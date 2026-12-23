@@ -64,7 +64,7 @@ On Linux, `arto -F <folder> <in.kcr>...` serves the sources of the crystals as a
 
 The catalog of noise categories, the set N\*, holds 45 categories. Each one gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. A term is a page, a depth along one axis, a list of points or a value for each frame. Of the 45, 18 have no term, and their draws are the floor. The Lean project in [`theory/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/theory/noise_catalog) states the catalog, and the C table in [`includes/instrument/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/includes/instrument/noise_catalog) follows it row for row.
 
-`arto -N` reads the source with ten readers, each for one kind of term:
+`arto -N` reads the source with 13 readers, each for one kind of term:
 
 1. the mean image, a page;
 2. the row bands, a depth along the rows;
@@ -75,7 +75,12 @@ The catalog of noise categories, the set N\*, holds 45 categories. Each one give
 7. the clipped samples, a list of points at the ends of the range;
 8. the impulses, a list of points far from their neighbors;
 9. the ranks at each site of the mosaic, a table for each color of a camera's filter;
-10. the step with its remainders, a step for each site of the mosaic.
+10. the step with its remainders, a step for each site of the mosaic;
+11. the row bands of each output, a median for each row of each output of a detector;
+12. the image of each integration, a mean image for each run of reads that share one reset;
+13. the ranks in bands of rows, a table for each of 16 bands.
+
+A detector reads its columns through one output or more, and its frames in one integration or more. The samples do not name either count. For the outputs, the sieve tries 1, 2, 4, 8 and 16. It prices each count on a crop from the middle rows of each frame, and takes the least. For the integrations, it takes the t axis of a source that has both t and z. Any other source goes through the same trial with 2, 3 and 4.
 
 The sieve runs in two passes. The first pass tries each reader alone on the source and prices it. The second pass offers the readers again, the cheapest first, each to the field that the kept terms leave.
 

@@ -10,6 +10,10 @@ import NoiseCatalog.Integrated
 import NoiseCatalog.Formulas.Term
 import NoiseCatalog.Formulas.Scales
 import NoiseCatalog.Formulas.Points
+import NoiseCatalog.Formulas.Groups
+import NoiseCatalog.Formulas.Causal
+import NoiseCatalog.Formulas.Parts
+import NoiseCatalog.Formulas.Ranks
 import NoiseCatalog.Arto
 import NoiseCatalog.Efficacy
 import NoiseCatalog.Hypotheses

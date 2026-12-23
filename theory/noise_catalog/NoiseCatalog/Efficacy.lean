@@ -14,6 +14,8 @@ magnitude that a coder of the rest meets. It measures the rest alone, since the 
 - `meanImageEfficacy`, `rowBandsEfficacy`, `columnBandsEfficacy` and `frameLevelsEfficacy`: where the read does not
   wrap, each rest is its sample less a value no larger than the sample (`term_lowers`). The hypothesis `NoWrap` asks
   that each value of the term less the least rest lies at or above 0.
+- `outputBandsEfficacy` and `resetPagesEfficacy`: the same for a term of groups, under any pick of the count
+  (`group_lowers`). `bandRanksEfficacy`: the ranks of `valueRanksEfficacy` under any grouping (`ranked_lowers`).
 - `clips16Efficacy`, `clips8Efficacy` and `impulsesEfficacy`: the span of the rest never widens (`points_lowers`). A
   marked sample becomes its prediction, a neighbor in its own row (`prediction_mem`). Thus each rest is a sample of
   the field. The total can rise here, since a clip at 0 takes its neighbor's value.
@@ -222,6 +224,63 @@ def siteRanksEfficacy : Efficacy siteRanks where
   witness_applies := by decide
   witness_falls := ⟨⟨1, 2, 2, [0, 0, 0, 0]⟩, (2, [[7], [3], [9], [8]]), rfl, by decide⟩
 
+/-- The ranks under any grouping never raise the total of the rest. -/
+theorem ranked_lowers (g : Grouping) (hlt : ∀ (L : Lattice) (i : Nat), empty L = false → g.group L i < g.count L)
+    (L R : Lattice) (t k : List (List Nat)) (hr : rankedRead g L = some t) (h : rankedStrip g L t = some (R, k)) :
+    total R ≤ total L := by
+  have ht : t = (List.range (g.count L)).map (tableOf g L) ∧ empty L = false := by
+    unfold rankedRead at hr
+    split at hr
+    · cases hr
+    · rename_i he
+      split at hr
+      · cases hr
+        exact ⟨rfl, by simpa using he⟩
+      · cases hr
+  obtain ⟨ht, he⟩ := ht
+  unfold rankedStrip at h
+  split at h
+  · cases h
+  · split at h
+    · rename_i _ hall
+      have hR := (Prod.mk.inj (Option.some.inj h)).1
+      subst hR
+      apply mapIdx_total_le
+      intro i hi
+      obtain ⟨r, hrank, hltr, hval⟩ := ranked_at g L t hall i hi
+      have htab : groupTable g t L i = tableOf g L (g.group L i) := by
+        rw [ht]
+        simp [groupTable, List.getD_eq_getElem?_getD, hlt L i he]
+      rw [hrank, Option.getD_some]
+      rw [htab] at hltr hval
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hltr, Option.getD_some] at hval
+      have := ascending_at _ 0 (tableOf_ascending g L _) (fun x _ => Nat.zero_le x) r hltr
+      omega
+    · cases h
+
+/-- The ranks in bands of rows: on two rows of two values each, the total falls from 133 to 3. -/
+def bandRanksEfficacy : Efficacy bandRanks where
+  measureName := "the sum of the rest's samples"
+  measure := total
+  Applies := fun L => (bandsRead L).isSome = true
+  applies_strips := fun L hv ha => by
+    cases hr : bandsRead L with
+    | none => rw [hr] at ha; cases ha
+    | some t =>
+      obtain ⟨R, k, hs⟩ := bandRanks.read_strips L t hv hr
+      exact ⟨R, k, by simp only [bandRanks, stripRead, hr, Option.bind_some]; exact hs⟩
+  lowers := fun L R k _ _ h => by
+    simp only [bandRanks, stripRead] at h
+    cases hr : bandsRead L with
+    | none => rw [hr] at h; cases h
+    | some t =>
+      rw [hr, Option.bind_some] at h
+      exact ranked_lowers rowBandsOf rowBandsOf_lt L R t k (bandsRead_some L t hr) h
+  witness := twoLevels
+  witness_valid := by decide
+  witness_applies := by decide
+  witness_falls := ⟨⟨1, 2, 3, [0, 1, 0, 1, 0, 1]⟩, [[7, 9], [30, 40]], rfl, by decide⟩
+
 /-! ## The terms -/
 
 /-- The read of a term does not wrap. The field holds a sample, and each value of the term less the least rest lies at
@@ -290,6 +349,134 @@ theorem term_lowers (shape : TermShape) (L : Lattice) (hv : L.Valid) (ha : NoWra
       unfold laneSub laneAdd laneOf laneWords at *
       omega
   · cases h
+
+/-! ## The terms of groups -/
+
+/-- The read of a term of groups does not wrap, as `NoWrap` says it of a page or a depth. -/
+def GroupNoWrap (of : List Nat → Nat) (g : Grouping) (L : Lattice) : Prop :=
+  empty L = false ∧
+    ∀ i, i < L.size → 0 ≤ ((groupValues of g L).getD (g.group L i) 0 : Int) + groupLeast g L (groupValues of g L)
+
+instance (of : List Nat → Nat) (g : Grouping) (L : Lattice) : Decidable (GroupNoWrap of g L) := by
+  unfold GroupNoWrap
+  infer_instance
+
+/-- Where the read does not wrap, the total of the rest never rises, for any value of a group and any grouping. -/
+theorem group_lowers (of : List Nat → Nat) (g : Grouping) (L : Lattice) (hv : L.Valid) (ha : GroupNoWrap of g L)
+    (R : Lattice) (u k : List Nat) (hr : groupRead of g L = some u) (h : groupStrip g L u = some (R, k)) :
+    total R ≤ total L := by
+  obtain ⟨hne, hw⟩ := ha
+  unfold groupRead at hr
+  rw [hne] at hr
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hr
+  subst hr
+  unfold groupStrip at h
+  split at h
+  · cases h
+    apply mapIdx_total_le
+    intro i hi
+    have hsz : i < L.size := by rw [← hv.1]; exact hi
+    have hs : L.samples[i] < laneWords := hv.2 _ (List.getElem_mem hi)
+    have hsa : sampleAt L i = L.samples[i] := by
+      unfold sampleAt
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+    have hlow : groupLeast g L (groupValues of g L) ≤
+        (sampleAt L i : Int) - ((groupValues of g L).getD (g.group L i) 0 : Int) :=
+      foldl_min_int_le _ _ _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hsz, rfl⟩)
+    have hwi := hw i hsz
+    rw [hsa] at hlow
+    dsimp only
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+    rw [List.getD_eq_getElem?_getD] at hlow hwi
+    cases hvi : (groupValues of g L)[g.group L i]? with
+    | none =>
+      simp only [Option.map_none, Option.getD_none]
+      unfold laneSub laneWords at *
+      omega
+    | some v =>
+      rw [hvi] at hlow hwi
+      simp only [Option.map_some, Option.getD_some] at hlow hwi ⊢
+      unfold laneSub laneAdd laneOf laneWords at *
+      omega
+  · cases h
+
+/-- What the hypothesis of a split asks: the reader offers the count that the pick gives, and its read does not wrap. -/
+def SplitApplies (s : Split) (of : List Nat → Nat) (pick : Lattice → Nat) (L : Lattice) : Prop :=
+  s.offered (s.taken pick L) L = true ∧ GroupNoWrap of (s.grouping (s.taken pick L)) L
+
+theorem split_applies_strips (s : Split) (of : List Nat → Nat) (pick : Lattice → Nat) (L : Lattice)
+    (ha : SplitApplies s of pick L) : ∃ R k, stripRead (splitRead s of pick) (splitStrip s) L = some (R, k) := by
+  have hr : ∃ t, splitRead s of pick L = some t := by
+    simp [splitRead, ha.1, groupRead, ha.2.1]
+  obtain ⟨t, hr⟩ := hr
+  obtain ⟨R, k, hs⟩ := splitRead_strips s of pick L t hr
+  exact ⟨R, k, by rw [stripRead, hr, Option.bind_some, hs]⟩
+
+theorem split_lowers (s : Split) (of : List Nat → Nat) (pick : Lattice → Nat) (L R : Lattice) (k : Nat × List Nat)
+    (hv : L.Valid) (ha : SplitApplies s of pick L)
+    (h : stripRead (splitRead s of pick) (splitStrip s) L = some (R, k)) : total R ≤ total L := by
+  cases hr : splitRead s of pick L with
+  | none => rw [stripRead, hr] at h; cases h
+  | some t =>
+    rw [stripRead, hr, Option.bind_some] at h
+    unfold splitRead at hr
+    rw [ha.1] at hr
+    obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hr
+    exact group_lowers of _ L hv ha.2 R u k.2 hu (splitStrip_some s L _ R k h).2.2
+
+/-- Two picks that agree on a field read one term there. -/
+theorem splitRead_pick (s : Split) (of : List Nat → Nat) (p q : Lattice → Nat) (L : Lattice) (h : p L = q L) :
+    splitRead s of p L = splitRead s of q L := by
+  unfold splitRead Split.taken
+  rw [h]
+
+/-- One row of two outputs of 16 columns, the first at 5 and the second at 9. -/
+def twoLevelRow : Lattice := ⟨1, 1, 32, List.replicate 16 5 ++ List.replicate 16 9⟩
+
+/-- The row bands of each output, under any pick. With two outputs the total of `twoLevelRow` falls from 224 to 0. -/
+def outputBandsEfficacy (pick : Lattice → Nat) (h : pick twoLevelRow = 2) : Efficacy (outputBands pick) where
+  measureName := "the sum of the rest's samples"
+  measure := total
+  Applies := SplitApplies outputSplit median pick
+  applies_strips := fun L _ ha => split_applies_strips _ _ pick L ha
+  lowers := fun L R k hv ha hs => split_lowers _ _ pick L R k hv ha hs
+  witness := twoLevelRow
+  witness_valid := by decide
+  witness_applies := by
+    unfold SplitApplies Split.taken
+    rw [h]
+    decide +kernel
+  witness_falls := by
+    have key : splitRead outputSplit median (fun _ => 2) twoLevelRow = some (2, [5, 9]) ∧
+        splitStrip outputSplit twoLevelRow (2, [5, 9]) = some (⟨1, 1, 32, List.replicate 32 0⟩, (2, [5, 9])) := by
+      decide +kernel
+    refine ⟨⟨1, 1, 32, List.replicate 32 0⟩, (2, [5, 9]), ?_, by decide⟩
+    show (splitRead outputSplit median pick twoLevelRow).bind (splitStrip outputSplit twoLevelRow) = _
+    rw [splitRead_pick outputSplit median pick (fun _ => 2) twoLevelRow h, key.1]
+    exact key.2
+
+/-- The image of each integration, under any pick. On `twoResets` the total falls from 122 to 0. -/
+def resetPagesEfficacy (pick : Lattice → Nat) (h : pick twoResets = 2) : Efficacy (resetPages pick) where
+  measureName := "the sum of the rest's samples"
+  measure := total
+  Applies := SplitApplies integrationSplit rounded pick
+  applies_strips := fun L _ ha => split_applies_strips _ _ pick L ha
+  lowers := fun L R k hv ha hs => split_lowers _ _ pick L R k hv ha hs
+  witness := twoResets
+  witness_valid := by decide
+  witness_applies := by
+    unfold SplitApplies Split.taken
+    rw [h]
+    decide +kernel
+  witness_falls := by
+    have key : splitRead integrationSplit rounded (fun _ => 2) twoResets = some (2, [10, 20, 14, 17]) ∧
+        splitStrip integrationSplit twoResets (2, [10, 20, 14, 17]) =
+          some (⟨4, 1, 2, List.replicate 8 0⟩, (2, [10, 20, 14, 17])) := by
+      decide +kernel
+    refine ⟨⟨4, 1, 2, List.replicate 8 0⟩, (2, [10, 20, 14, 17]), ?_, by decide⟩
+    show (splitRead integrationSplit rounded pick twoResets).bind (splitStrip integrationSplit twoResets) = _
+    rw [splitRead_pick integrationSplit rounded pick (fun _ => 2) twoResets h, key.1]
+    exact key.2
 
 /-- The efficacy of a term formula, with a field where the hypothesis holds and the total falls. -/
 def termEfficacy (name : String) (places : List Nat) (shapes : List Shape) (shape : TermShape) (w : Lattice)

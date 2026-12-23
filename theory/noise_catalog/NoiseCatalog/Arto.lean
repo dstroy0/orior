@@ -1,10 +1,12 @@
 import NoiseCatalog.Integrated
 import NoiseCatalog.Formulas.Points
+import NoiseCatalog.Formulas.Parts
+import NoiseCatalog.Formulas.Ranks
 
 /-!
 # arto's sieve: its readers, its two passes, and the count it holds
 
-`arto_sieve.c` runs the sieve over the ten readers of `arto_sieve_readers[]` in two passes.
+`arto_sieve.c` runs the sieve over the 13 readers of `arto_sieve_readers[]` in two passes.
 
 1. `arto_sieve_alone`: each reader alone on the source. Its count is the bytes of its term's crystal plus the bytes of
    the rest's crystal. The restore follows at once. Each reader that reads a term joins the order. It goes after
@@ -36,13 +38,19 @@ namespace NoiseCatalog.Arto
 
 open NoiseCatalog NoiseCatalog.Formulas Lattice
 
+/-- The counts that `arto_sieve_parts_picked` gives to the two readers of parts. The price of a crop sets them, and so
+each is any function of the field. The defaults serve the witnesses alone. -/
+structure Picks where
+  outputs : Lattice → Nat := fun _ => 1
+  integrations : Lattice → Nat := fun _ => 2
+
 /-- `arto_sieve_readers[]` in its order. `wide` is a parent of two bytes an element, whose top is 65,535. -/
-def readers (wide : Bool) : List Formula :=
+def readers (wide : Bool) (picks : Picks := {}) : List Formula :=
   [meanImage, rowBands, columnBands, frameLevels, commonStep, valueRanks, if wide then clips16 else clips8, impulses,
-    siteRanks, stepRemainders]
+    siteRanks, stepRemainders, outputBands picks.outputs, resetPages picks.integrations, bandRanks]
 
 /-- `ARTO_SIEVE_READERS`. -/
-theorem readers_count (wide : Bool) : (readers wide).length = 10 := by
+theorem readers_count (wide : Bool) (picks : Picks) : (readers wide picks).length = 13 := by
   cases wide <;> rfl
 
 /-- The bytes of a term's crystal. -/

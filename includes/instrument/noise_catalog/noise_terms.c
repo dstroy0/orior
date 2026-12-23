@@ -48,6 +48,17 @@ static int noise_term_fits(const NoiseField *field, const NoiseTerm *term)
     {
         return 0;
     }
+    if (term->parts > 1u)
+    {
+        // a part that does not divide its axis would leave the last run short, and its values would lie past the array
+        const int pages = (term->shape == NOISE_SHAPE_PAGE) && ((field->frames % term->parts) == 0u);
+        const int spans = (term->shape == NOISE_SHAPE_DEPTH) && (term->axis == NOISE_AXIS_ROW) &&
+                          ((field->columns % term->parts) == 0u);
+        if (!pages && !spans)
+        {
+            return 0;
+        }
+    }
     return term->values != (const unsigned short *)0;
 }
 
@@ -57,7 +68,13 @@ static unsigned short noise_term_value(const NoiseField *field, const NoiseTerm 
 {
     if (term->shape == NOISE_SHAPE_PAGE)
     {
-        return term->values[(row * field->columns) + column];
+        const unsigned long long part = (term->parts > 1u) ? (frame / (field->frames / term->parts)) : 0ULL;
+        return term->values[(((part * field->rows) + row) * field->columns) + column];
+    }
+    if (term->parts > 1u)
+    {
+        const unsigned long long part = column / (field->columns / term->parts);
+        return term->values[(((frame * field->rows) + row) * term->parts) + part];
     }
     if (term->shape == NOISE_SHAPE_SCALAR)
     {

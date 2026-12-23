@@ -20,8 +20,8 @@ so the restore finds the same groups as the strip. A new category of this kind g
 - `median_mem` and `median_half`: the lower median of a group is one of its samples, and half of them lie at it or
   below it.
 - `median_least`: no other value gives the samples of a group a smaller sum of distances.
-- `outputBands`: the row bands of each output of a detector.
-- `resetPages`: the image of each integration, for the draw of its reset.
+- `outputRows` and `integrations`: the rows of each output of a detector, and the images of its integrations.
+  The sieve picks the count of each by price, and `Parts.lean` gives their formulas under any pick.
 - `columnParity`: the bands of the even and the odd columns of each output (ACN).
 -/
 
@@ -229,59 +229,69 @@ theorem median_least (l : List Nat) (hl : ∀ v ∈ l, v < laneWords) (c : Nat) 
 def members (g : Grouping) (L : Lattice) (j : Nat) : List Nat :=
   ((List.range L.size).filter fun i => g.group L i == j).map (sampleAt L)
 
-/-- The median of each group. Each value then rises by the least of the rest, as `termRead` does, and the least of the
-rest is 0 where no sample wraps. -/
-def groupRead (g : Grouping) (L : Lattice) : Option (List Nat) :=
-  if empty L then none
-  else
-    let t := (List.range (g.count L)).map fun j => median (members g L j)
-    let least := ((List.range L.size).map fun i => (sampleAt L i : Int) - (t.getD (g.group L i) 0 : Int)).foldl min 65535
-    some (t.map fun v => laneAdd v (laneOf least))
+/-- The rounded mean of a group, as `noise_page_read` gives it. -/
+def rounded (l : List Nat) : Nat := roundedMean l.sum l.length
 
-theorem groupRead_strips (g : Grouping) (L : Lattice) (t : List Nat) (h : groupRead g L = some t) :
+/-- The value of each group under `of`: the median, the rounded mean, or any other. -/
+def groupValues (of : List Nat → Nat) (g : Grouping) (L : Lattice) : List Nat :=
+  (List.range (g.count L)).map fun j => of (members g L j)
+
+/-- The least of the samples less the values of their groups: `noise_term_lowest` on a term of groups. -/
+def groupLeast (g : Grouping) (L : Lattice) (t : List Nat) : Int :=
+  ((List.range L.size).map fun i => (sampleAt L i : Int) - (t.getD (g.group L i) 0 : Int)).foldl min 65535
+
+/-- The value of each group. Each value then rises by the least of the rest, as `termRead` does, and the least of the
+rest is 0 where no sample wraps. -/
+def groupRead (of : List Nat → Nat) (g : Grouping) (L : Lattice) : Option (List Nat) :=
+  if empty L then none
+  else some ((groupValues of g L).map fun v => laneAdd v (laneOf (groupLeast g L (groupValues of g L))))
+
+theorem groupRead_strips (of : List Nat → Nat) (g : Grouping) (L : Lattice) (t : List Nat)
+    (h : groupRead of g L = some t) :
     ∃ R k, groupStrip g L t = some (R, k) := by
   unfold groupRead at h
   split at h
   · cases h
   · cases h
     apply groupStrip_takes
-    simp only [groupFits, List.length_map, List.length_range, beq_self_eq_true, Bool.true_and, List.all_eq_true,
+    simp only [groupFits, groupValues, List.length_map, List.length_range, beq_self_eq_true, Bool.true_and, List.all_eq_true,
       List.mem_map]
     rintro v ⟨w, _, rfl⟩
     exact decide_eq_true (laneAdd_lt _ _)
 
 /-- The formula of any grouping. A category gives its grouping and a witness that `decide` checks. -/
-def groupFormula (name : String) (places : List Nat) (shapes : List Shape) (g : Grouping) (w : Lattice) (hw : w.Valid)
-    (ht : takes (groupRead g) (groupStrip g) w = true) : Formula where
+def groupFormula (name : String) (places : List Nat) (shapes : List Shape) (of : List Nat → Nat) (g : Grouping)
+    (w : Lattice) (hw : w.Valid) (ht : takes (groupRead of g) (groupStrip g) w = true) : Formula where
   name := name
   places := places
   kind := .additive
   shapes := shapes
   Term := List Nat
-  read := groupRead g
+  read := groupRead of g
   strip := groupStrip g
   restore := groupRestore g
   strip_valid := groupStrip_valid g
   restore_strip := groupRestore_strip g
-  read_strips := fun L t _ h => groupRead_strips g L t h
+  read_strips := fun L t _ h => groupRead_strips of g L t h
   witness := w
   witness_valid := hw
   witness_takes := ht
 
 /-! ## The groupings of a detector -/
 
-/-- One value for each row of each output. An output reads `width` columns, and a frame has `outputs` of them. -/
+/-- One value for each row of each output. An output reads `columns / outputs` columns, as `noise_term_value` splits
+them. -/
 def outputRows (outputs : Nat) : Grouping where
   count L := L.frames * L.rows * outputs
-  group L i := (L.frame i * L.rows + L.row i) * outputs + L.column i * outputs / L.columns
+  group L i := (L.frame i * L.rows + L.row i) * outputs + L.column i / (L.columns / outputs)
   extent L M h := by
     obtain ⟨h1, h2, h3⟩ := h
     simp [Lattice.frame, Lattice.row, Lattice.column, h1, h2, h3]
 
-/-- One image for each integration of `reads` frames. -/
-def integrations (reads : Nat) : Grouping where
-  count L := (L.frames + reads - 1) / reads * (L.rows * L.columns)
-  group L i := L.frame i / reads * (L.rows * L.columns) + (L.row i * L.columns + L.column i)
+/-- One image for each of `parts` integrations, each of `frames / parts` reads. -/
+def integrations (parts : Nat) : Grouping where
+  count L := parts * (L.rows * L.columns)
+  group L i := (L.frame i / (L.frames / parts) * L.rows + L.row i) * L.columns + L.column i
   extent L M h := by
     obtain ⟨h1, h2, h3⟩ := h
     simp [Lattice.frame, Lattice.row, Lattice.column, h1, h2, h3]
@@ -289,7 +299,7 @@ def integrations (reads : Nat) : Grouping where
 /-- One value for the even columns of each row of each output, and one for the odd. -/
 def parityRows (outputs : Nat) : Grouping where
   count L := L.frames * L.rows * outputs * 2
-  group L i := ((L.frame i * L.rows + L.row i) * outputs + L.column i * outputs / L.columns) * 2 + L.column i % 2
+  group L i := ((L.frame i * L.rows + L.row i) * outputs + L.column i / (L.columns / outputs)) * 2 + L.column i % 2
   extent L M h := by
     obtain ⟨h1, h2, h3⟩ := h
     simp [Lattice.frame, Lattice.row, Lattice.column, h1, h2, h3]
@@ -303,20 +313,12 @@ def twoResets : Lattice := ⟨4, 1, 2, [10, 20, 10, 20, 14, 17, 14, 17]⟩
 /-- One row of four columns, where the odd columns lie above the even. -/
 def twoParities : Lattice := ⟨1, 1, 4, [3, 8, 3, 8]⟩
 
-/-- "the row bands of each output", the 1/f noise that each output adds of its own. -/
-def outputBands : Formula :=
-  groupFormula "the row bands of each output" [37] [.depth] (outputRows 2) twoOutputs (by decide) (by decide)
-
-/-- "the image of each integration", the draw of the reset that the reads of one integration share. -/
-def resetPages : Formula :=
-  groupFormula "the image of each integration" [39] [.page] (integrations 2) twoResets (by decide) (by decide)
-
 /-- "the bands of the column parities", the category that detectors call ACN. -/
 def columnParity : Formula :=
-  groupFormula "the bands of the column parities" [38] [.depth] (parityRows 1) twoParities (by decide) (by decide)
+  groupFormula "the bands of the column parities" [38] [.depth] median (parityRows 1) twoParities (by decide) (by decide)
 
 /-- The medians of `twoOutputs` are 3, 9, 5 and 1, and the rest is 0 at each sample. -/
-example : groupRead (outputRows 2) twoOutputs = some [3, 9, 5, 1] ∧
+example : groupRead median (outputRows 2) twoOutputs = some [3, 9, 5, 1] ∧
     (groupStrip (outputRows 2) twoOutputs [3, 9, 5, 1]).map (·.1.samples) = some [0, 0, 0, 0, 0, 0, 0, 0] := by decide
 
 /-- A far sample moves a mean and leaves a median: the row 4, 4, 4, 88 has the mean 25 and the median 4. -/

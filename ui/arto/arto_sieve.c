@@ -16,6 +16,7 @@
 // the run restores the kept terms, last first, and compares each sample with the source. Each strip is a bijection
 // (Strip.lean), and the compare checks it on the set itself
 #include "arto_sieve.h"
+#include "../../includes/codecs/kcr/compression.h"
 #include "../../includes/entry/entry_crystal.h"
 #include "../../includes/instrument/noise_catalog/noise_catalog.h"
 #include "../../includes/platform/platform.h"
@@ -23,7 +24,7 @@
 
 #define ARTO_SIEVE_PLACE platform_place_g_program_owner
 #define ARTO_SIEVE_LINE_BYTES 2048u
-#define ARTO_SIEVE_READERS 10u
+#define ARTO_SIEVE_READERS 13u
 #define ARTO_SIEVE_NAMED_MOST 4u
 // the bytes of a term's shift, one word of the lane
 #define ARTO_SIEVE_LEVEL_BYTES 2ULL
@@ -40,6 +41,22 @@
 // Bayer mosaic (the ledger, "The sieve over 40 camera raws")
 #define ARTO_SIEVE_MOSAIC_SIDE 2u
 #define ARTO_SIEVE_MOSAIC_SITES (ARTO_SIEVE_MOSAIC_SIDE * ARTO_SIEVE_MOSAIC_SIDE)
+// The bands of rows that rank their samples apart. On HST ACS and Keck LRIS 16 bands took the least of 4 to 32 (the
+// ledger, "Seven noise categories and the readout of a detector")
+#define ARTO_SIEVE_RANK_BANDS 16u
+// The columns of the rows that hold the tables of the ranks for the coder. The tables of Keck LRIS took kcr 1,024,576
+// KB in one row, and 6,160 KB in rows of 32. Widths from 16 to 64 came within 104 bytes of each other on five sets
+#define ARTO_SIEVE_TABLE_COLUMNS 32u
+// The counts of outputs that the reader tries, 1 to 16 by doubles, and the counts of integrations, 2 to 4. A source
+// whose t and z axes both pass 1 names its integrations itself, one for each t
+#define ARTO_SIEVE_OUTPUTS_MOST 16u
+#define ARTO_SIEVE_OUTPUT_COLUMNS_LEAST 16u
+#define ARTO_SIEVE_INTEGRATIONS_LEAST 2u
+#define ARTO_SIEVE_INTEGRATIONS_MOST 4u
+// The count of the parts goes by the price of a crop. The crop takes this share of the rows from the middle of each
+// frame, and at least so many rows. A full price of each count would cost as much time as every other reader together
+#define ARTO_SIEVE_CROP_SHARE 8u
+#define ARTO_SIEVE_CROP_ROWS_LEAST 64u
 
 // the kinds of reader
 #define ARTO_READ_TERM 0u
@@ -49,6 +66,9 @@
 #define ARTO_READ_IMPULSES 4u
 #define ARTO_READ_SITE_RANKS 5u
 #define ARTO_READ_REMAINDERS 6u
+#define ARTO_READ_OUTPUTS 7u
+#define ARTO_READ_INTEGRATIONS 8u
+#define ARTO_READ_BAND_RANKS 9u
 
 // the answers of a read: a failure, a term that changes nothing, and a term taken out of the field
 #define ARTO_READ_FAILED 0
@@ -73,7 +93,8 @@ typedef struct
 // that bends. The clips stand for 22 clipped samples, and the impulses for 31 impulses and 10 clock-induced charge.
 //
 // The ranks at each site stand for 25 too, a curve for each color of the mosaic. The step with its remainders stands
-// for 14 too, a gain that most sites keep
+// for 14 too, a gain that most sites keep. The bands of the outputs stand for 37, the 1/f bands of each output. The
+// image of each integration stands for 39, the reset that its reads share. The ranks in bands of rows stand for 25
 static const ArtoSieveReader arto_sieve_readers[ARTO_SIEVE_READERS] = {
     {"the mean image", ARTO_READ_TERM, NOISE_SHAPE_PAGE, 0u, {1u, 17u, 23u, 24u}, 4u},
     {"the row bands", ARTO_READ_TERM, NOISE_SHAPE_DEPTH, NOISE_AXIS_ROW, {7u, 0u, 0u, 0u}, 1u},
@@ -85,6 +106,9 @@ static const ArtoSieveReader arto_sieve_readers[ARTO_SIEVE_READERS] = {
     {"the impulses", ARTO_READ_IMPULSES, NOISE_SHAPE_COORDINATE, 0u, {31u, 10u, 0u, 0u}, 2u},
     {"the ranks at each site of the mosaic", ARTO_READ_SITE_RANKS, NOISE_SHAPE_PAGE, 0u, {25u, 0u, 0u, 0u}, 1u},
     {"the step with its remainders", ARTO_READ_REMAINDERS, NOISE_SHAPE_PAGE, 0u, {14u, 0u, 0u, 0u}, 1u},
+    {"the row bands of each output", ARTO_READ_OUTPUTS, NOISE_SHAPE_DEPTH, NOISE_AXIS_ROW, {37u, 0u, 0u, 0u}, 1u},
+    {"the image of each integration", ARTO_READ_INTEGRATIONS, NOISE_SHAPE_PAGE, 0u, {39u, 0u, 0u, 0u}, 1u},
+    {"the ranks in bands of rows", ARTO_READ_BAND_RANKS, NOISE_SHAPE_PAGE, 0u, {25u, 0u, 0u, 0u}, 1u},
 };
 
 // The state of one run. Each reader keeps its term until the rebuild, since a kept term must come back last first.
@@ -106,6 +130,16 @@ typedef struct
     // the tables of the sites, each from its site times NOISE_SITE_VALUES, and their counts
     unsigned short *site_ranks;
     unsigned int site_counts[ARTO_SIEVE_MOSAIC_SITES];
+    // the tables of the bands of rows, as those of the sites
+    unsigned short *band_ranks;
+    unsigned int band_counts[ARTO_SIEVE_RANK_BANDS];
+    unsigned int bands;
+    // The parts of the term that a reader of parts took last. `integrations` is the count that the axes name, or 0
+    unsigned int parts[ARTO_SIEVE_READERS];
+    unsigned int integrations;
+    // the crop that picks the count of the parts, with room for `crop_rows` rows of each frame
+    unsigned short *crop;
+    unsigned int crop_rows;
     // a remainder for each sample, over the least and the step that the remainders' reader took
     unsigned short *remainders;
     unsigned short remainder_least;
@@ -149,8 +183,19 @@ static int arto_sieve_priced(const unsigned short *lanes, const unsigned long lo
     EngineStream stream;
     unsigned int floors = 0u;
     unsigned int kept = 0u;
-    const int ok = entry_iapx_encode(lanes, extent, planes, NULL, &stream, &floors, error) &&
-                   entry_iapx_formed(lanes, planes, ENTRY_FORMS_OF_WORDS, NULL, NULL, &stream, &kept, error);
+    int ok = entry_iapx_encode(lanes, extent, planes, NULL, &stream, &floors, error);
+    // The flat form is one job of the coder, on one core. The workers of the byte form thus code beside it
+    const unsigned long long raw = 2ULL * extent[0] * extent[1] * extent[2] * extent[3];
+    // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
+    CompressionBytesInput input = {(const unsigned char *)lanes, raw, NULL, ~0ULL};
+    CompressionBytesPending pending = {NULL};
+    ok = ok && compression_bytes_begun(&input, 1u, &pending, error);
+    ok = ok && entry_iapx_formed(lanes, planes, ENTRY_FORM_WORDS | ENTRY_FORM_FLAT, NULL, NULL, &stream, &kept, error);
+    // the end runs after a failure too, as its workers read the lanes
+    ok = compression_bytes_ended(&pending, error) && ok;
+    const EntryBytesAhead ahead = {NULL, input.length};
+    ok = ok && entry_iapx_formed(lanes, planes, ENTRY_FORM_WORDS | ENTRY_FORM_BYTES | ENTRY_FORM_RAW, &ahead, NULL,
+                                 &stream, &kept, error);
     if (ok != 0)
     {
         *bytes = krep_crystal_bytes(&stream, NULL);
@@ -158,10 +203,15 @@ static int arto_sieve_priced(const unsigned short *lanes, const unsigned long lo
     return ok;
 }
 
+static int arto_sieve_field_priced(const NoiseField *field, unsigned long long *bytes, EngineError *error)
+{
+    const unsigned long long extent[4] = {field->frames, 1ULL, field->rows, field->columns};
+    return arto_sieve_priced(field->samples, extent, 1u, bytes, error);
+}
+
 static int arto_sieve_rest_priced(ArtoSieveRun *run, unsigned long long *bytes)
 {
-    const unsigned long long extent[4] = {run->field.frames, 1ULL, run->field.rows, run->field.columns};
-    return arto_sieve_priced(run->field.samples, extent, 1u, bytes, &run->error);
+    return arto_sieve_field_priced(&run->field, bytes, &run->error);
 }
 
 // The extent of a reader's term as kcr codes it. A page codes as one image, and a depth as its lines in each frame. A
@@ -236,9 +286,35 @@ static int arto_sieve_step_read(ArtoSieveRun *run, unsigned long long *own)
     return ARTO_READ_TAKEN;
 }
 
+// A table of ranks into `coded` from `total` on: each value less the one before it, and the first as it is. The values
+// rise, and so no step wraps (Ranks.lean, table_gaps_restore). The answer is the total after it
+static unsigned long long arto_sieve_table_stepped(unsigned short *coded, unsigned long long total,
+                                                   const unsigned short *table, unsigned int count)
+{
+    unsigned int before = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        coded[total + at] = (unsigned short)(table[at] - before);
+        before = table[at];
+    }
+    return total + count;
+}
+
+// The price of the `total` steps in run->coded, in rows of ARTO_SIEVE_TABLE_COLUMNS. A step of 1 fills the last row, as
+// most steps are 1. The words of the counts tell the fill from the tables
+static int arto_sieve_tables_priced(ArtoSieveRun *run, unsigned long long total, unsigned long long *bytes)
+{
+    const unsigned long long rows = (total + ARTO_SIEVE_TABLE_COLUMNS - 1ULL) / ARTO_SIEVE_TABLE_COLUMNS;
+    for (unsigned long long at = total; at < (rows * ARTO_SIEVE_TABLE_COLUMNS); at += 1ULL)
+    {
+        run->coded[at] = 1u;
+    }
+    const unsigned long long extent[4] = {1ULL, 1ULL, rows, ARTO_SIEVE_TABLE_COLUMNS};
+    return arto_sieve_priced(run->coded, extent, 1u, bytes, &run->error);
+}
+
 // The ranks: a field whose values run from 0 with no gap maps each sample to itself, and the reader offers nothing.
-// The values come in order and differ, and so the last of them names that case alone.
-// The coder prices the table of the values present as one row
+// The values come in order and differ, and so the last of them names that case alone
 static int arto_sieve_ranks_read(ArtoSieveRun *run, unsigned long long *own)
 {
     if (noise_ranks_read(&run->field, 1u, run->ranks, &run->rank_count, ARTO_SIEVE_PLACE) == 0)
@@ -249,9 +325,9 @@ static int arto_sieve_ranks_read(ArtoSieveRun *run, unsigned long long *own)
     {
         return ARTO_READ_EMPTY;
     }
-    const unsigned long long extent[4] = {1ULL, 1ULL, 1ULL, run->rank_count};
+    const unsigned long long total = arto_sieve_table_stepped(run->coded, 0ULL, run->ranks, run->rank_count);
     unsigned long long bytes = 0ULL;
-    if ((arto_sieve_priced(run->ranks, extent, 1u, &bytes, &run->error) == 0) ||
+    if ((arto_sieve_tables_priced(run, total, &bytes) == 0) ||
         (noise_ranks_stripped(&run->field, 1u, run->ranks, &run->rank_count, ARTO_SIEVE_PLACE) == 0))
     {
         return ARTO_READ_FAILED;
@@ -260,40 +336,212 @@ static int arto_sieve_ranks_read(ArtoSieveRun *run, unsigned long long *own)
     return ARTO_READ_TAKEN;
 }
 
-// The ranks at each site of the mosaic, each site with a table of its own. Where each site's values run from 0 with
-// no gap, every sample maps to itself, and the reader offers nothing. The coder prices the tables, site after site, as
-// one row. Each site pays the word of its count
-static int arto_sieve_site_ranks_read(ArtoSieveRun *run, unsigned long long *own)
+// The pages as kcr codes them, into `coded`: the first as it is, and each later one less the page before it. Two
+// images of one scene differ by their resets alone, and the difference codes in fewer bytes than the image. Each
+// difference shifts by its least, and so it wraps at 0 nowhere
+static void arto_sieve_pages_coded(unsigned short *coded, const unsigned short *pages, unsigned long long plane,
+                                   unsigned int parts)
 {
-    unsigned int *const counts = run->site_counts;
-    if (noise_ranks_read(&run->field, ARTO_SIEVE_MOSAIC_SIDE, run->site_ranks, counts, ARTO_SIEVE_PLACE) == 0)
+    for (unsigned long long at = 0ULL; at < plane; at += 1ULL)
+    {
+        coded[at] = pages[at];
+    }
+    for (unsigned int part = 1u; part < parts; part += 1u)
+    {
+        const unsigned short *const page = &pages[part * plane];
+        const unsigned short *const before = page - plane;
+        int least = 65535;
+        for (unsigned long long at = 0ULL; at < plane; at += 1ULL)
+        {
+            const int step = (int)page[at] - (int)before[at];
+            least = (step < least) ? step : least;
+        }
+        for (unsigned long long at = 0ULL; at < plane; at += 1ULL)
+        {
+            coded[(part * plane) + at] = (unsigned short)((int)page[at] - (int)before[at] - least);
+        }
+    }
+}
+
+// A term of `parts` parts out of `field`, the run's field or its crop. The values shift by the least of the
+// rest, as arto_sieve_term_read shifts them. The pages code as towers of their own along t, each with a shift of one
+// word. The bands of the outputs code as the lines of each frame
+static int arto_sieve_parts_taken(ArtoSieveRun *run, NoiseField *field, unsigned int at, unsigned int parts,
+                                  unsigned long long *own)
+{
+    const int pages = arto_sieve_readers[at].kind == ARTO_READ_INTEGRATIONS;
+    const unsigned long long plane = (unsigned long long)field->rows * field->columns;
+    const unsigned long long count =
+        pages ? (parts * plane) : ((unsigned long long)field->frames * field->rows * parts);
+    unsigned short *const values = run->values[at];
+    const int read =
+        pages ? noise_pages_read(field, parts, values, ARTO_SIEVE_PLACE) : noise_row_medians_read(field, parts, values);
+    run->terms[at] = (NoiseTerm){
+        .shape = arto_sieve_readers[at].shape, .axis = arto_sieve_readers[at].axis, .parts = parts, .values = values};
+    long long lowest = 0LL;
+    if ((read == 0) || (noise_term_lowest(field, &run->terms[at], &lowest) == 0))
+    {
+        return 0;
+    }
+    if (pages)
+    {
+        arto_sieve_pages_coded(run->coded, values, plane, parts);
+    }
+    for (unsigned long long value = 0ULL; value < count; value += 1ULL)
+    {
+        run->coded[value] = pages ? run->coded[value] : values[value];
+        values[value] = (unsigned short)(values[value] + (unsigned short)lowest);
+    }
+    const unsigned long long page_extent[4] = {parts, 1ULL, field->rows, field->columns};
+    const unsigned long long line_extent[4] = {field->frames, 1ULL, field->rows, parts};
+    unsigned long long bytes = 0ULL;
+    if ((arto_sieve_priced(run->coded, pages ? page_extent : line_extent, pages ? parts : 1u, &bytes, &run->error) ==
+         0) ||
+        (noise_term_stripped(field, &run->terms[at]) == 0))
+    {
+        return 0;
+    }
+    *own = bytes + (ARTO_SIEVE_LEVEL_BYTES * (pages ? parts : 1u));
+    return 1;
+}
+
+// The rows from the middle of each frame of the field, as it stands, into the crop
+static NoiseField arto_sieve_cropped(ArtoSieveRun *run)
+{
+    const NoiseField *const field = &run->field;
+    const unsigned long long plane = (unsigned long long)field->rows * field->columns;
+    const unsigned long long crop_plane = (unsigned long long)run->crop_rows * field->columns;
+    const unsigned long long above = (unsigned long long)((field->rows - run->crop_rows) / 2u) * field->columns;
+    for (unsigned long long frame = 0ULL; frame < field->frames; frame += 1ULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &run->crop[frame * crop_plane],
+                   .src = &field->samples[(frame * plane) + above],
+                   .bytes = (size_t)(crop_plane * sizeof(unsigned short)));
+    }
+    return (NoiseField){
+        .samples = run->crop, .frames = field->frames, .rows = run->crop_rows, .columns = field->columns};
+}
+
+// Whether a reader of parts can take `parts`. An integration of one read would be the read itself, and its page would
+// hold every sample of it. An output of a column or two would hold most of its samples the same way
+static int arto_sieve_parts_fit(const ArtoSieveRun *run, unsigned int kind, unsigned int parts)
+{
+    if (kind == ARTO_READ_INTEGRATIONS)
+    {
+        return ((run->field.frames % parts) == 0u) && ((run->field.frames / parts) > 1u);
+    }
+    return ((run->field.columns % parts) == 0u) && ((run->field.columns / parts) >= ARTO_SIEVE_OUTPUT_COLUMNS_LEAST);
+}
+
+// The count of the parts whose term and rest take the least bytes on the crop, into `picked`, or 0 where no count
+// fits. A count that alone fits needs no price. 1, or 0 where a price fails
+static int arto_sieve_parts_picked(ArtoSieveRun *run, unsigned int at, unsigned int *picked)
+{
+    const unsigned int kind = arto_sieve_readers[at].kind;
+    const int pages = kind == ARTO_READ_INTEGRATIONS;
+    *picked = 0u;
+    if (pages && (run->integrations != 0u))
+    {
+        *picked = run->integrations;
+        return 1;
+    }
+    unsigned int counts[ARTO_SIEVE_OUTPUTS_MOST];
+    unsigned int fit = 0u;
+    const unsigned int most = pages ? ARTO_SIEVE_INTEGRATIONS_MOST : ARTO_SIEVE_OUTPUTS_MOST;
+    for (unsigned int parts = pages ? ARTO_SIEVE_INTEGRATIONS_LEAST : 1u; parts <= most; parts += pages ? 1u : parts)
+    {
+        if (arto_sieve_parts_fit(run, kind, parts))
+        {
+            counts[fit] = parts;
+            fit += 1u;
+        }
+    }
+    if (fit < 2u)
+    {
+        *picked = (fit != 0u) ? counts[0] : 0u;
+        return 1;
+    }
+    NoiseField crop = arto_sieve_cropped(run);
+    unsigned long long least = 0ULL;
+    for (unsigned int one = 0u; one < fit; one += 1u)
+    {
+        unsigned long long own = 0ULL;
+        unsigned long long rest = 0ULL;
+        if ((arto_sieve_parts_taken(run, &crop, at, counts[one], &own) == 0) ||
+            (arto_sieve_field_priced(&crop, &rest, &run->error) == 0) ||
+            (noise_term_restored(&crop, &run->terms[at]) == 0))
+        {
+            return 0;
+        }
+        if ((*picked == 0u) || ((own + rest) < least))
+        {
+            least = own + rest;
+            *picked = counts[one];
+        }
+    }
+    return 1;
+}
+
+static int arto_sieve_parts_read(ArtoSieveRun *run, unsigned int at, unsigned long long *own)
+{
+    unsigned int parts = 0u;
+    if (arto_sieve_parts_picked(run, at, &parts) == 0)
+    {
+        return ARTO_READ_FAILED;
+    }
+    run->parts[at] = parts;
+    if (parts == 0u)
+    {
+        return ARTO_READ_EMPTY;
+    }
+    return arto_sieve_parts_taken(run, &run->field, at, parts, own) ? ARTO_READ_TAKEN : ARTO_READ_FAILED;
+}
+
+// The ranks at each site of the mosaic or in each band of rows, each with a table of its own. Where the values of each
+// table run from 0 with no gap, every sample maps to itself, and the reader offers nothing. One band is the whole
+// field, which the ranks of the values take. The coder prices the tables one after another, and each table pays the
+// word of its count
+static int arto_sieve_split_ranks_read(ArtoSieveRun *run, unsigned int kind, unsigned long long *own)
+{
+    const int in_bands = kind == ARTO_READ_BAND_RANKS;
+    unsigned int *const counts = in_bands ? run->band_counts : run->site_counts;
+    unsigned short *const tables = in_bands ? run->band_ranks : run->site_ranks;
+    const unsigned int table_count = in_bands ? run->bands : ARTO_SIEVE_MOSAIC_SITES;
+    if (table_count < 2u)
+    {
+        return ARTO_READ_EMPTY;
+    }
+    const int read = in_bands ? noise_band_ranks_read(&run->field, run->bands, tables, counts, ARTO_SIEVE_PLACE)
+                              : noise_ranks_read(&run->field, ARTO_SIEVE_MOSAIC_SIDE, tables, counts, ARTO_SIEVE_PLACE);
+    if (read == 0)
     {
         return ARTO_READ_FAILED;
     }
     unsigned long long total = 0ULL;
     int moved = 0;
-    for (unsigned int site = 0u; site < ARTO_SIEVE_MOSAIC_SITES; site += 1u)
+    for (unsigned int one = 0u; one < table_count; one += 1u)
     {
-        const unsigned short *const table = &run->site_ranks[(unsigned long long)site * NOISE_SITE_VALUES];
-        for (unsigned int at = 0u; at < counts[site]; at += 1u)
-        {
-            run->coded[total] = table[at];
-            total += 1ULL;
-        }
-        moved = moved || ((counts[site] != 0u) && (table[counts[site] - 1u] != (counts[site] - 1u)));
+        const unsigned short *const table = &tables[(unsigned long long)one * NOISE_SITE_VALUES];
+        total = arto_sieve_table_stepped(run->coded, total, table, counts[one]);
+        moved = moved || ((counts[one] != 0u) && (table[counts[one] - 1u] != (counts[one] - 1u)));
     }
     if (moved == 0)
     {
         return ARTO_READ_EMPTY;
     }
-    const unsigned long long extent[4] = {1ULL, 1ULL, 1ULL, total};
     unsigned long long bytes = 0ULL;
-    if ((arto_sieve_priced(run->coded, extent, 1u, &bytes, &run->error) == 0) ||
-        (noise_ranks_stripped(&run->field, ARTO_SIEVE_MOSAIC_SIDE, run->site_ranks, counts, ARTO_SIEVE_PLACE) == 0))
+    if (arto_sieve_tables_priced(run, total, &bytes) == 0)
     {
         return ARTO_READ_FAILED;
     }
-    *own = bytes + (ARTO_SIEVE_MOSAIC_SITES * ARTO_SIEVE_COUNT_BYTES);
+    const int stripped =
+        in_bands ? noise_band_ranks_stripped(&run->field, run->bands, tables, counts, ARTO_SIEVE_PLACE)
+                 : noise_ranks_stripped(&run->field, ARTO_SIEVE_MOSAIC_SIDE, tables, counts, ARTO_SIEVE_PLACE);
+    if (stripped == 0)
+    {
+        return ARTO_READ_FAILED;
+    }
+    *own = bytes + (table_count * ARTO_SIEVE_COUNT_BYTES);
     return ARTO_READ_TAKEN;
 }
 
@@ -434,9 +682,13 @@ static int arto_sieve_read(ArtoSieveRun *run, unsigned int at, unsigned long lon
     {
         return arto_sieve_step_read(run, own);
     }
-    if (kind == ARTO_READ_SITE_RANKS)
+    if ((kind == ARTO_READ_SITE_RANKS) || (kind == ARTO_READ_BAND_RANKS))
     {
-        return arto_sieve_site_ranks_read(run, own);
+        return arto_sieve_split_ranks_read(run, kind, own);
+    }
+    if ((kind == ARTO_READ_OUTPUTS) || (kind == ARTO_READ_INTEGRATIONS))
+    {
+        return arto_sieve_parts_read(run, at, own);
     }
     if (kind == ARTO_READ_REMAINDERS)
     {
@@ -460,6 +712,10 @@ static void arto_sieve_restored(ArtoSieveRun *run, unsigned int at)
     else if (kind == ARTO_READ_SITE_RANKS)
     {
         (void)noise_ranks_restored(&run->field, ARTO_SIEVE_MOSAIC_SIDE, run->site_ranks, run->site_counts);
+    }
+    else if (kind == ARTO_READ_BAND_RANKS)
+    {
+        (void)noise_band_ranks_restored(&run->field, run->bands, run->band_ranks, run->band_counts);
     }
     else if (kind == ARTO_READ_REMAINDERS)
     {
@@ -486,8 +742,9 @@ static void arto_sieve_names(VerbaLinea *line, const ArtoSieveReader *reader)
 }
 
 // One line of an offer: the reader, its term and rest, the kept terms before it, the sum and what it weighed against
-static void arto_sieve_offer_said(unsigned int at, const char *pass, unsigned long long own, unsigned long long rest,
-                                  unsigned long long before, unsigned long long held, const char *end)
+static void arto_sieve_offer_said(const ArtoSieveRun *run, unsigned int at, const char *pass, unsigned long long own,
+                                  unsigned long long rest, unsigned long long before, unsigned long long held,
+                                  const char *end)
 {
     const ArtoSieveReader *const reader = &arto_sieve_readers[at];
     char text[ARTO_SIEVE_LINE_BYTES];
@@ -495,6 +752,12 @@ static void arto_sieve_offer_said(unsigned int at, const char *pass, unsigned lo
     mmgr_line_put(&line, pass);
     mmgr_line_put(&line, reader->name);
     arto_sieve_names(&line, reader);
+    if (run->parts[at] != 0u)
+    {
+        mmgr_line_put(&line, " in ");
+        mmgr_line_decimal(&line, run->parts[at], 1u);
+        mmgr_line_put(&line, (run->parts[at] == 1u) ? " part" : " parts");
+    }
     mmgr_line_put(&line, ": the term ");
     mmgr_line_decimal(&line, own, 1u);
     mmgr_line_put(&line, " bytes and the rest ");
@@ -517,7 +780,8 @@ static void arto_sieve_empty_said(const ArtoSieveRun *run, unsigned int at, cons
     mmgr_line_put(&line, pass);
     mmgr_line_put(&line, arto_sieve_readers[at].name);
     mmgr_line_put(&line, ": no term");
-    if (arto_sieve_readers[at].kind >= ARTO_READ_CLIPS)
+    const unsigned int kind = arto_sieve_readers[at].kind;
+    if ((kind == ARTO_READ_CLIPS) || (kind == ARTO_READ_IMPULSES))
     {
         mmgr_line_put(&line, ", ");
         mmgr_line_decimal(&line, run->counts[at], 1u);
@@ -559,7 +823,7 @@ static int arto_sieve_alone(ArtoSieveRun *run, unsigned long long start, unsigne
             return 0;
         }
         run->alone[at] = own + rest;
-        arto_sieve_offer_said(at, "  alone, ", own, rest, 0ULL, start,
+        arto_sieve_offer_said(run, at, "  alone, ", own, rest, 0ULL, start,
                               (run->alone[at] < start) ? ": pays\n" : ": costs\n");
         if ((goal != ENTRY_GOAL_SIZE) && (run->alone[at] >= start))
         {
@@ -632,7 +896,7 @@ static int arto_sieve_sieved(ArtoSieveRun *run)
         {
             arto_sieve_restored(run, at);
         }
-        arto_sieve_offer_said(at, "  sieve, ", own, rest, run->paid, held, kept ? ": kept\n" : ": passed over\n");
+        arto_sieve_offer_said(run, at, "  sieve, ", own, rest, run->paid, held, kept ? ": kept\n" : ": passed over\n");
         run->paid += (kept != 0) ? own : 0ULL;
     }
     return 1;
@@ -716,29 +980,57 @@ static int arto_sieve_cells(ArtoSieveRun *run, unsigned long long lanes)
     run->counts[1] = (unsigned long long)field->frames * field->rows;
     run->counts[2] = (unsigned long long)field->frames * field->columns;
     run->counts[3] = field->frames;
+    // Each count holds the most parts that arto_sieve_parts_fit lets a reader try, and 0 where none fits. The pages of
+    // the integrations thus take half the lanes at most
+    const unsigned int integrations = (run->integrations != 0u)                                ? run->integrations
+                                      : ((field->frames / 2u) < ARTO_SIEVE_INTEGRATIONS_LEAST) ? 0u
+                                      : ((field->frames / 2u) < ARTO_SIEVE_INTEGRATIONS_MOST)
+                                          ? (field->frames / 2u)
+                                          : ARTO_SIEVE_INTEGRATIONS_MOST;
+    const unsigned int spans = field->columns / ARTO_SIEVE_OUTPUT_COLUMNS_LEAST;
+    const unsigned int outputs = (spans < ARTO_SIEVE_OUTPUTS_MOST) ? spans : ARTO_SIEVE_OUTPUTS_MOST;
+    for (unsigned int at = 4u; at < ARTO_SIEVE_READERS; at += 1u)
+    {
+        const unsigned int kind = arto_sieve_readers[at].kind;
+        run->counts[at] = (kind == ARTO_READ_OUTPUTS)        ? (outputs * run->counts[1])
+                          : (kind == ARTO_READ_INTEGRATIONS) ? (integrations * run->counts[0])
+                                                             : 0ULL;
+    }
+    // a crop of every row would hold the field itself, and a source of few rows takes no more than that
+    run->crop_rows = field->rows / ARTO_SIEVE_CROP_SHARE;
+    run->crop_rows = (run->crop_rows < ARTO_SIEVE_CROP_ROWS_LEAST) ? ARTO_SIEVE_CROP_ROWS_LEAST : run->crop_rows;
+    run->crop_rows = (run->crop_rows > field->rows) ? field->rows : run->crop_rows;
+    run->bands = (field->rows < ARTO_SIEVE_RANK_BANDS) ? field->rows : ARTO_SIEVE_RANK_BANDS;
     run->room = (lanes / ARTO_SIEVE_POINTS_SHARE) + 1ULL;
     // The points and their squares take cells at their count at their read (arto_sieve_points_read). Thus `coded`
     // holds a page or a depth at most
     unsigned long long most = 0ULL;
-    for (unsigned int at = 0u; at < 4u; at += 1u)
+    for (unsigned int at = 0u; at < ARTO_SIEVE_READERS; at += 1u)
     {
         most = (run->counts[at] > most) ? run->counts[at] : most;
     }
-    // The tables of the sites lie one after another. Each value present at a site takes a sample. The tables thus hold
-    // no more values than the lanes
+    // The tables of the sites lie one after another, and so do those of the bands, the most of the two. Each value
+    // present in a table takes a sample. The tables thus hold no more values than the lanes
     const unsigned long long site_tables = ARTO_SIEVE_MOSAIC_SITES * (unsigned long long)NOISE_SITE_VALUES;
-    const unsigned long long site_most = (lanes < site_tables) ? lanes : site_tables;
+    const unsigned long long band_tables = ARTO_SIEVE_RANK_BANDS * (unsigned long long)NOISE_SITE_VALUES;
+    const unsigned long long site_most = (lanes < band_tables) ? lanes : band_tables;
     most = (site_most > most) ? site_most : most;
     run->source = (unsigned short *)arto_sieve_cell(1, lanes * sizeof(unsigned short));
-    run->coded = (unsigned short *)arto_sieve_cell(run->source != NULL, most * sizeof(unsigned short));
+    // the tables fill their last row past their values
+    run->coded = (unsigned short *)arto_sieve_cell(run->source != NULL,
+                                                   (most + ARTO_SIEVE_TABLE_COLUMNS) * sizeof(unsigned short));
     run->ranks = (unsigned short *)arto_sieve_cell(run->coded != NULL, ARTO_SIEVE_LANE_VALUES * sizeof(unsigned short));
     run->site_ranks = (unsigned short *)arto_sieve_cell(run->ranks != NULL, site_tables * sizeof(unsigned short));
-    run->remainders = (unsigned short *)arto_sieve_cell(run->site_ranks != NULL, lanes * sizeof(unsigned short));
+    run->band_ranks = (unsigned short *)arto_sieve_cell(run->site_ranks != NULL, band_tables * sizeof(unsigned short));
+    run->crop =
+        (unsigned short *)arto_sieve_cell(run->band_ranks != NULL, (unsigned long long)field->frames * run->crop_rows *
+                                                                       field->columns * sizeof(unsigned short));
+    run->remainders = (unsigned short *)arto_sieve_cell(run->crop != NULL, lanes * sizeof(unsigned short));
     int ok = run->remainders != NULL;
     for (unsigned int at = 0u; at < ARTO_SIEVE_READERS; at += 1u)
     {
-        const unsigned int kind = arto_sieve_readers[at].kind;
-        if (kind == ARTO_READ_TERM)
+        // a reader of a term holds its values, and the count names it: the others hold none
+        if (run->counts[at] != 0ULL)
         {
             run->values[at] = (unsigned short *)arto_sieve_cell(ok, run->counts[at] * sizeof(unsigned short));
             ok = ok && (run->values[at] != NULL);
@@ -760,6 +1052,8 @@ static void arto_sieve_cells_released(ArtoSieveRun *run)
         platform_cell_released(run->values[at - 1u], ARTO_SIEVE_PLACE);
     }
     platform_cell_released(run->remainders, ARTO_SIEVE_PLACE);
+    platform_cell_released(run->crop, ARTO_SIEVE_PLACE);
+    platform_cell_released(run->band_ranks, ARTO_SIEVE_PLACE);
     platform_cell_released(run->site_ranks, ARTO_SIEVE_PLACE);
     platform_cell_released(run->ranks, ARTO_SIEVE_PLACE);
     platform_cell_released(run->coded, ARTO_SIEVE_PLACE);
@@ -811,6 +1105,8 @@ static int arto_sieve_field(const char *name, unsigned short *lanes, const unsig
                              .frames = (unsigned int)(extent[0] * extent[1]),
                              .rows = (unsigned int)extent[2],
                              .columns = (unsigned int)extent[3]};
+    // t over z: a detector's file lays its integrations along t and the reads of each along z
+    run.integrations = ((extent[0] > 1ULL) && (extent[1] > 1ULL)) ? (unsigned int)extent[0] : 0u;
     unsigned long long start = 0ULL;
     int ok = narrow && (count != 0ULL) && arto_sieve_cells(&run, count) && arto_sieve_rest_priced(&run, &start);
     run.sieve = (NoiseSieve){.held = start, .kept = run.kept, .kept_count = 0u, .offered = 0u};

@@ -1,5 +1,4 @@
 import NoiseCatalog.Efficacy
-import NoiseCatalog.Formulas.Groups
 import NoiseCatalog.Formulas.Causal
 
 /-!
@@ -69,14 +68,16 @@ def namesRightly (f : Formula) (p : Nat) : Bool :=
   | none => false
 
 /-- Each reader of arto names its categories rightly, at each width of the parent. -/
-theorem readers_match_catalog : ∀ wide : Bool, (readers wide).all (fun f => f.places.all (namesRightly f)) = true := by
-  intro wide
-  cases wide <;> decide
+theorem readers_match_catalog : ∀ (wide : Bool) (picks : Picks),
+    (readers wide picks).all (fun f => f.places.all (namesRightly f)) = true := by
+  intro wide picks
+  cases wide <;> rfl
 
 /-- No reader of arto claims a drawn category: none strips the floor. -/
-theorem readers_not_drawn : ∀ wide : Bool, (readers wide).all (fun f => f.kind != .drawn) = true := by
-  intro wide
-  cases wide <;> decide
+theorem readers_not_drawn : ∀ (wide : Bool) (picks : Picks),
+    (readers wide picks).all (fun f => f.kind != .drawn) = true := by
+  intro wide picks
+  cases wide <;> rfl
 
 /-- The places of the categories with a term that no reader reads yet, as `arto_sieve_unread` lists them. -/
 def unread (wide : Bool) : List Nat :=
@@ -84,7 +85,7 @@ def unread (wide : Bool) : List Nat :=
     (catalog[p]?.map (·.shape)) != some .none && !((readers wide).any (fun f => f.places.contains p)))
 
 /-- The formulas that have their proofs and no reader in arto yet. -/
-def proposed : List Formula := [outputBands, columnParity, resetPages, persistence, chargeTrail]
+def proposed : List Formula := [columnParity, persistence, chargeTrail]
 
 /-- Each proposed formula names its categories rightly, and arto reads none of them. -/
 theorem proposed_match_catalog :
@@ -97,22 +98,21 @@ theorem proposed_witnessed : ∀ f ∈ proposed,
     ∃ R k, stripRead f.read f.strip f.witness = some (R, k) ∧ R ≠ f.witness ∧ f.restore R k = some f.witness :=
   fun f _ => f.witness_restores
 
-/-- The open work of the catalog: 13 categories with a term and no reader. -/
-theorem unread_places : ∀ wide : Bool, unread wide = [9, 13, 15, 18, 19, 20, 27, 30, 37, 38, 39, 40, 41] := by
+/-- The open work of the catalog: 11 categories with a term and no reader. -/
+theorem unread_places : ∀ wide : Bool, unread wide = [9, 13, 15, 18, 19, 20, 27, 30, 38, 40, 41] := by
   intro wide
   cases wide <;> decide
 
-theorem unread_names : [9, 13, 15, 18, 19, 20, 27, 30, 37, 38, 39, 40, 41].map (fun p => names.getD p "") =
+theorem unread_names : [9, 13, 15, 18, 19, 20, 27, 30, 38, 40, 41].map (fun p => names.getD p "") =
     ["shared light scale", "quantum efficiency", "optical crosstalk", "PRNU", "hot pixels", "dust",
-      "mitosis or lysis bump", "random telegraph noise", "output banding, 1/f", "alternating column noise",
-      "reset over an integration", "persistence", "charge transfer trail"] := by decide
+      "mitosis or lysis bump", "random telegraph noise", "alternating column noise", "persistence", "charge transfer trail"] := by decide
 
 /-! ## The witnesses of the formulas -/
 
 /-- Each reader of arto has a field that its reader reads, its strip changes, and its restore gives back. -/
-theorem formulas_witnessed : ∀ wide : Bool, ∀ f ∈ readers wide,
+theorem formulas_witnessed : ∀ (wide : Bool) (picks : Picks), ∀ f ∈ readers wide picks,
     ∃ R k, stripRead f.read f.strip f.witness = some (R, k) ∧ R ≠ f.witness ∧ f.restore R k = some f.witness :=
-  fun _ f _ => f.witness_restores
+  fun _ _ f _ => f.witness_restores
 
 /-- Each efficacy has a field where its hypothesis holds and its measure falls strictly. -/
 theorem efficacy_witnessed :
@@ -127,11 +127,18 @@ theorem efficacy_witnessed :
       (∃ R k, stripRead frameLevels.read frameLevels.strip twoFrames = some (R, k) ∧ total R < total twoFrames) ∧
       (∃ R k, stripRead clips16.read clips16.strip clippedRow = some (R, k) ∧ span R < span clippedRow) ∧
       (∃ R k, stripRead clips8.read clips8.strip clippedTop = some (R, k) ∧ span R < span clippedTop) ∧
-      (∃ R k, stripRead impulses.read impulses.strip spike = some (R, k) ∧ span R < span spike) :=
+      (∃ R k, stripRead impulses.read impulses.strip spike = some (R, k) ∧ span R < span spike) ∧
+      (∃ R k, stripRead bandRanks.read bandRanks.strip twoLevels = some (R, k) ∧ total R < total twoLevels) ∧
+      (∃ R k, stripRead (outputBands fun _ => 2).read (outputBands fun _ => 2).strip twoLevelRow = some (R, k) ∧
+        total R < total twoLevelRow) ∧
+      (∃ R k, stripRead (resetPages fun _ => 2).read (resetPages fun _ => 2).strip twoResets = some (R, k) ∧
+        total R < total twoResets) :=
   ⟨commonStepEfficacy.witness_falls, remaindersEfficacy.witness_falls, valueRanksEfficacy.witness_falls,
     siteRanksEfficacy.witness_falls, meanImageEfficacy.witness_falls, rowBandsEfficacy.witness_falls,
     columnBandsEfficacy.witness_falls, frameLevelsEfficacy.witness_falls, clips16Efficacy.witness_falls,
-    clips8Efficacy.witness_falls, impulsesEfficacy.witness_falls⟩
+    clips8Efficacy.witness_falls, impulsesEfficacy.witness_falls,
+    bandRanksEfficacy.witness_falls, (outputBandsEfficacy (fun _ => 2) rfl).witness_falls,
+    (resetPagesEfficacy (fun _ => 2) rfl).witness_falls⟩
 
 /-! ## The witnesses of arto's sieve -/
 

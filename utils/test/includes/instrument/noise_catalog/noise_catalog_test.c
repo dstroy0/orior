@@ -11,6 +11,9 @@
 #define TEST_ROWS 4u
 #define TEST_COLUMNS 5u
 #define TEST_SAMPLES (TEST_FRAMES * TEST_ROWS * TEST_COLUMNS)
+// the drawn fields of the parts: 4 frames of 12 samples
+#define TEST_DRAWN_PLANE 12u
+#define TEST_DRAWN_SAMPLES (4u * TEST_DRAWN_PLANE)
 
 typedef struct
 {
@@ -619,6 +622,199 @@ static void test_formula_rows(void)
                "Points.lean's spike: a fence of 0, and one point of 80 at column 4");
 }
 
+// The parts of Formulas/Parts.lean and the bands of Formulas/Ranks.lean, on the C, with the Lean's own values
+static void test_parts_rows(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    unsigned short outputs[8] = {3u, 3u, 9u, 9u, 5u, 5u, 1u, 1u};
+    const NoiseField output_field = {.samples = outputs, .frames = 1u, .rows = 2u, .columns = 4u};
+    unsigned short values[4] = {0u, 0u, 0u, 0u};
+    const unsigned short output_want[4] = {3u, 9u, 5u, 1u};
+    test_check(noise_row_medians_read(&output_field, 2u, values) && test_samples_are(values, output_want, 4u),
+               "Parts.lean's twoOutputs: the medians 3, 9, 5 and 1");
+    unsigned short resets[8] = {10u, 20u, 10u, 20u, 14u, 17u, 14u, 17u};
+    const NoiseField reset_field = {.samples = resets, .frames = 4u, .rows = 1u, .columns = 2u};
+    const unsigned short reset_want[4] = {10u, 20u, 14u, 17u};
+    test_check(noise_pages_read(&reset_field, 2u, values, place) && test_samples_are(values, reset_want, 4u),
+               "Parts.lean's twoResets: the images 10, 20 and 14, 17");
+    unsigned short row[4] = {4u, 4u, 4u, 88u};
+    const NoiseField row_field = {.samples = row, .frames = 1u, .rows = 1u, .columns = 4u};
+    test_check(noise_row_medians_read(&row_field, 1u, values) && (values[0] == 4u),
+               "Groups.lean's far sample: the median of 4, 4, 4 and 88 is 4");
+    unsigned short levels[6] = {7u, 9u, 7u, 40u, 30u, 40u};
+    NoiseField level_field = {.samples = levels, .frames = 1u, .rows = 2u, .columns = 3u};
+    unsigned int counts[2] = {0u, 0u};
+    const unsigned short level_ranks[6] = {0u, 1u, 0u, 1u, 0u, 1u};
+    const unsigned short *const second = &s_test.values[NOISE_SITE_VALUES];
+    const int read = noise_band_ranks_read(&level_field, 2u, s_test.values, counts, place);
+    test_check(read && (counts[0] == 2u) && (counts[1] == 2u) && (s_test.values[0] == 7u) && (s_test.values[1] == 9u) &&
+                   (second[0] == 30u) && (second[1] == 40u),
+               "Ranks.lean's twoLevels: the tables 7, 9 and 30, 40");
+    test_check(noise_band_ranks_stripped(&level_field, 2u, s_test.values, counts, place) &&
+                   test_samples_are(levels, level_ranks, 6u),
+               "Ranks.lean's twoLevels: the ranks 0, 1, 0 and 1, 0, 1");
+}
+
+// the lower median from its definition alone: the least sample of the run that half of the run lies at or below
+static unsigned short test_median(const unsigned short *run, unsigned int count)
+{
+    unsigned int least = 65535u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        unsigned int below = 0u;
+        for (unsigned int other = 0u; other < count; other += 1u)
+        {
+            below += (run[other] <= run[at]) ? 1u : 0u;
+        }
+        least = (((2u * below) >= count) && (run[at] < least)) ? run[at] : least;
+    }
+    return (unsigned short)least;
+}
+
+// Drawn fields against a plain count of each value. `mask` narrows the draw, and so runs with ties come up as well as
+// runs without. Each term goes out and comes back, wraps and all
+static void test_parts_drawn(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    static const unsigned short masks[4] = {0u, 3u, 255u, 65535u};
+    int medians = 1;
+    int pages = 1;
+    int back = 1;
+    int bands = 1;
+    for (unsigned int draw = 0u; draw < 64u; draw += 1u)
+    {
+        // 4 frames of 3 rows and 4 columns, or of 2 rows and 6. Parts of 2 and 3 thus come up beside 1 part and
+        // beside one part for each column. There a wrong split of the row can still look right
+        const unsigned int rows = ((draw & 1u) != 0u) ? 3u : 2u;
+        const unsigned int columns = TEST_DRAWN_PLANE / rows;
+        NoiseField field = {.samples = s_test.field, .frames = 4u, .rows = rows, .columns = columns};
+        for (unsigned int at = 0u; at < TEST_DRAWN_SAMPLES; at += 1u)
+        {
+            s_test.field[at] = (unsigned short)(test_word() & masks[(draw >> 1u) & 3u]);
+            s_test.kept[at] = s_test.field[at];
+        }
+        unsigned short values[TEST_DRAWN_SAMPLES];
+        for (unsigned int parts = 1u; parts <= columns; parts += 1u)
+        {
+            if ((columns % parts) != 0u)
+            {
+                continue;
+            }
+            medians = medians && noise_row_medians_read(&field, parts, values);
+            const unsigned int span = columns / parts;
+            for (unsigned int run = 0u; run < (4u * rows * parts); run += 1u)
+            {
+                medians = medians && (values[run] == test_median(&s_test.field[run * span], span));
+            }
+            const NoiseTerm term = {
+                .shape = NOISE_SHAPE_DEPTH, .axis = NOISE_AXIS_ROW, .parts = parts, .values = values};
+            back = back && noise_term_stripped(&field, &term);
+            for (unsigned int at = 0u; at < TEST_DRAWN_SAMPLES; at += 1u)
+            {
+                back = back && (s_test.field[at] == (unsigned short)(s_test.kept[at] - values[at / span]));
+            }
+            back = back && noise_term_restored(&field, &term) &&
+                   test_samples_are(s_test.field, s_test.kept, TEST_DRAWN_SAMPLES);
+        }
+        for (unsigned int parts = 1u; parts <= 4u; parts *= 2u)
+        {
+            pages = pages && noise_pages_read(&field, parts, values, place);
+            const unsigned int reads = 4u / parts;
+            for (unsigned int at = 0u; at < (parts * TEST_DRAWN_PLANE); at += 1u)
+            {
+                unsigned int sum = 0u;
+                for (unsigned int frame = 0u; frame < reads; frame += 1u)
+                {
+                    sum += s_test.field[((((at / TEST_DRAWN_PLANE) * reads) + frame) * TEST_DRAWN_PLANE) +
+                                        (at % TEST_DRAWN_PLANE)];
+                }
+                pages = pages && (values[at] == (unsigned short)((sum + (reads / 2u)) / reads));
+            }
+            const NoiseTerm term = {.shape = NOISE_SHAPE_PAGE, .parts = parts, .values = values};
+            back = back && noise_term_stripped(&field, &term);
+            for (unsigned int at = 0u; at < TEST_DRAWN_SAMPLES; at += 1u)
+            {
+                const unsigned int part = (at / TEST_DRAWN_PLANE) / reads;
+                back =
+                    back &&
+                    (s_test.field[at] ==
+                     (unsigned short)(s_test.kept[at] - values[(part * TEST_DRAWN_PLANE) + (at % TEST_DRAWN_PLANE)]));
+            }
+            back = back && noise_term_restored(&field, &term) &&
+                   test_samples_are(s_test.field, s_test.kept, TEST_DRAWN_SAMPLES);
+        }
+        for (unsigned int count = 1u; count <= rows; count += 1u)
+        {
+            unsigned int counts[3];
+            bands = bands && noise_band_ranks_read(&field, count, s_test.values, counts, place) &&
+                    noise_band_ranks_stripped(&field, count, s_test.values, counts, place);
+            for (unsigned int at = 0u; at < TEST_DRAWN_SAMPLES; at += 1u)
+            {
+                // the rank is the count of the distinct values of the band below the sample. A value counts at the
+                // first of its samples in the band
+                const unsigned int band = (((at / columns) % rows) * count) / rows;
+                unsigned int below = 0u;
+                for (unsigned int other = 0u; other < TEST_DRAWN_SAMPLES; other += 1u)
+                {
+                    int first = ((((other / columns) % rows) * count) / rows) == band;
+                    for (unsigned int before = 0u; first && (before < other); before += 1u)
+                    {
+                        first = (s_test.kept[before] != s_test.kept[other]) ||
+                                (((((before / columns) % rows) * count) / rows) != band);
+                    }
+                    below += (first && (s_test.kept[other] < s_test.kept[at])) ? 1u : 0u;
+                }
+                bands = bands && (s_test.field[at] == below);
+            }
+            bands = bands && noise_band_ranks_restored(&field, count, s_test.values, counts) &&
+                    test_samples_are(s_test.field, s_test.kept, TEST_DRAWN_SAMPLES);
+        }
+    }
+    test_check(medians, "64 drawn fields: each median is the least value that half of its run lies at or below");
+    test_check(pages, "64 drawn fields: each image is the rounded mean of its own reads");
+    test_check(back, "64 drawn fields: each sample loses the value of its own part, and the restore gives it back");
+    test_check(bands, "64 drawn fields: each sample takes its rank in its own band, and the restore gives it back");
+}
+
+static void test_parts_refused(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    test_fill();
+    NoiseField field = {.samples = s_test.field, .frames = TEST_FRAMES, .rows = TEST_ROWS, .columns = TEST_COLUMNS};
+    unsigned short values[TEST_SAMPLES] = {0u};
+    test_check(!noise_row_medians_read(&field, 0u, values) && !noise_row_medians_read(&field, 2u, values) &&
+                   !noise_row_medians_read(&field, 10u, values),
+               "the medians refuse 0 parts, 2 parts of 5 columns and more parts than columns");
+    test_check(!noise_pages_read(&field, 0u, values, place) && !noise_pages_read(&field, 2u, values, place) &&
+                   !noise_pages_read(&field, 6u, values, place),
+               "the images refuse 0 parts, 2 parts of 3 frames and more parts than frames");
+    int refused = 1;
+    const NoiseTerm terms[5] = {
+        {.shape = NOISE_SHAPE_PAGE, .parts = 2u, .values = values},
+        {.shape = NOISE_SHAPE_DEPTH, .axis = NOISE_AXIS_ROW, .parts = 2u, .values = values},
+        {.shape = NOISE_SHAPE_DEPTH, .axis = NOISE_AXIS_COLUMN, .parts = 5u, .values = values},
+        {.shape = NOISE_SHAPE_SCALAR, .parts = 3u, .values = values},
+        {.shape = NOISE_SHAPE_PAGE, .parts = 6u, .values = values},
+    };
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        long long lowest = 0LL;
+        refused = refused && !noise_term_stripped(&field, &terms[at]) && !noise_term_restored(&field, &terms[at]) &&
+                  !noise_term_lowest(&field, &terms[at], &lowest);
+    }
+    test_check(refused && test_field_kept(), "a term refuses parts that do not divide its axis, and keeps the field");
+    unsigned int counts[TEST_ROWS] = {0u, 0u, 0u, 0u};
+    test_check(!noise_band_ranks_read(&field, 0u, s_test.values, counts, place) &&
+                   !noise_band_ranks_read(&field, TEST_ROWS + 1u, s_test.values, counts, place),
+               "the ranks refuse 0 bands and more bands than rows");
+    const int read = noise_band_ranks_read(&field, 2u, s_test.values, counts, place);
+    s_test.field[TEST_SAMPLES - 1u] = (unsigned short)(s_test.field[TEST_SAMPLES - 1u] + 1u);
+    s_test.kept[TEST_SAMPLES - 1u] = s_test.field[TEST_SAMPLES - 1u];
+    counts[1] = 0u;
+    test_check(read && !noise_band_ranks_stripped(&field, 2u, s_test.values, counts, place) && test_field_kept(),
+               "the ranks refuse a sample off its band's table, and keep the field");
+}
+
 int program_main(int argc, char **argv)
 {
     if (!platform_open(PLATFORM_POOL_BYTES_LEAST))
@@ -641,5 +837,8 @@ int program_main(int argc, char **argv)
     test_sites();
     test_points();
     test_formula_rows();
+    test_parts_rows();
+    test_parts_drawn();
+    test_parts_refused();
     return (s_test.failed == 0u) ? 0 : 1;
 }

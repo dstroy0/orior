@@ -138,11 +138,17 @@ typedef struct
 
 // A term, in the lane. A page holds rows times columns values. A depth holds frames times the length of its axis, frame
 // first. Along the frame axis a depth holds one value in each frame, as a scalar does. A scalar holds one value in each
-// frame. A coordinate holds its points, and two points at one place add
+// frame. A coordinate holds its points, and two points at one place add.
+//
+// `parts` splits a term into equal parts, and 0 and 1 both leave it whole. A page of parts holds one page for each run
+// of frames / parts frames, page after page. It takes the reads of one integration as such a run. A row depth of parts
+// holds, for each row, a value for each run of columns / parts columns: the outputs of a detector. A strip refuses a
+// count that does not divide its axis, and it refuses parts on any other term
 typedef struct
 {
     unsigned int shape;
     unsigned int axis;
+    unsigned int parts;
     const unsigned short *values;
     const NoisePoint *points;
     unsigned long long point_count;
@@ -189,6 +195,17 @@ int noise_page_read(const NoiseField *field, unsigned short level, unsigned shor
 // none. 1, or 0 for an empty field, an axis past the three or a pool that cannot meet the cell
 int noise_depth_read(const NoiseField *field, unsigned int axis, unsigned short level, unsigned short *values,
                      unsigned int place);
+
+// The pages of the parts: noise_page_read over each run of frames / parts frames, into `pages` of parts times rows
+// times columns values. 1, or 0 for an empty field, a count of 0 or one that does not divide the frames, or where the
+// pool cannot meet the cell
+int noise_pages_read(const NoiseField *field, unsigned int parts, unsigned short *pages, unsigned int place);
+
+// The lower median of each run of columns / parts columns in each row: the least value that half of the run lies at or
+// below. No other value gives the run a smaller sum of distances (Groups.lean's `median_least`). `values` holds
+// frames times rows times parts values: frame, then row, then part. 1, or 0 for an empty field, a count of 0 or one
+// that does not divide the columns
+int noise_row_medians_read(const NoiseField *field, unsigned int parts, unsigned short *values);
 
 // The scale strips. A strip of scale maps the lane's alphabet onto itself by a bijection (C21), and its term is the
 // map. The step is the least map: each sample less the least sample, over the greatest common divisor of those
@@ -237,6 +254,17 @@ int noise_ranks_stripped(NoiseField *field, unsigned int side, const unsigned sh
 // passes its site's count. The field then keeps its samples
 int noise_ranks_restored(NoiseField *field, unsigned int side, const unsigned short *values,
                          const unsigned int *counts);
+
+// The ranks in bands of rows. The row r of a field of `rows` lies in the band r * bands / rows. Each band ranks its
+// samples in a table of its own. The tables, the counts and the refusals are those of the ranks at each site, with a
+// band in place of a site. A count of 0, past NOISE_RANK_BANDS_MOST or past the rows has no bands
+#define NOISE_RANK_BANDS_MOST 64u
+int noise_band_ranks_read(const NoiseField *field, unsigned int bands, unsigned short *values, unsigned int *counts,
+                          unsigned int place);
+int noise_band_ranks_stripped(NoiseField *field, unsigned int bands, const unsigned short *values,
+                              const unsigned int *counts, unsigned int place);
+int noise_band_ranks_restored(NoiseField *field, unsigned int bands, const unsigned short *values,
+                              const unsigned int *counts);
 
 // The coordinate readers. A point's value is its sample less its nearer neighbor in the row, the one neighbor at an
 // end. The strip then leaves that neighbor's value at the point. The prediction reads the field before any strip,

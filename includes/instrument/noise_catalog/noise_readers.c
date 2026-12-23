@@ -136,3 +136,66 @@ int noise_depth_read(const NoiseField *field, unsigned int axis, unsigned short 
     platform_cell_released(sums, place);
     return 1;
 }
+
+int noise_pages_read(const NoiseField *field, unsigned int parts, unsigned short *pages, unsigned int place)
+{
+    if (noise_field_empty(field) || (pages == (unsigned short *)0) || (parts == 0u) || ((field->frames % parts) != 0u))
+    {
+        return 0;
+    }
+    const unsigned int frames = field->frames / parts;
+    const unsigned long long plane = (unsigned long long)field->rows * field->columns;
+    int ok = 1;
+    for (unsigned int part = 0u; ok && (part < parts); part += 1u)
+    {
+        const NoiseField run = {.samples = &field->samples[(unsigned long long)part * frames * plane],
+                                .frames = frames,
+                                .rows = field->rows,
+                                .columns = field->columns};
+        ok = noise_page_read(&run, 0u, &pages[part * plane], place);
+    }
+    return ok;
+}
+
+// The lower median by halves over the lane: 16 counts of the run, each a plain walk that the compiler makes wide. A
+// census of the run would clear 65,536 words for a run of a few hundred samples
+static unsigned short noise_lower_median(const unsigned short *samples, unsigned int count)
+{
+    unsigned int low = 0u;
+    unsigned int high = 65535u;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        unsigned int below = 0u;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            below += (samples[at] <= middle) ? 1u : 0u;
+        }
+        // the half rounds up, and so twice the count needs no wider word
+        if (below >= (count - (count / 2u)))
+        {
+            high = middle;
+        }
+        else
+        {
+            low = middle + 1u;
+        }
+    }
+    return (unsigned short)low;
+}
+
+int noise_row_medians_read(const NoiseField *field, unsigned int parts, unsigned short *values)
+{
+    if (noise_field_empty(field) || (values == (unsigned short *)0) || (parts == 0u) ||
+        ((field->columns % parts) != 0u))
+    {
+        return 0;
+    }
+    const unsigned int span = field->columns / parts;
+    const unsigned long long runs = (unsigned long long)field->frames * field->rows * parts;
+    for (unsigned long long run = 0ULL; run < runs; run += 1ULL)
+    {
+        values[run] = noise_lower_median(&field->samples[run * span], span);
+    }
+    return 1;
+}
