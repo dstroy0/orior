@@ -6,4 +6,4 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../../.." && pwd)"
-ORIOR_CHECKS="$HERE" ORIOR_CHECKS_RUN=reddo2d_test exec bash "$TOP/utils/test/src/ui/gui/gui_test.sh" "$@"
+ORIOR_CHECKS="$HERE" ORIOR_CHECKS_RUN=reddo2d_test ORIOR_CHECKS_POOL=reddo exec bash "$TOP/utils/test/src/ui/gui/gui_test.sh" "$@"

@@ -17,8 +17,8 @@
 #define CHECK_RULES 4u
 #define CHECK_TABLE 16u
 #define CHECK_SIDE 20u
-// a side whose paint fits in the pool only where the filter uses its planes again
-#define LARGE_SIDE 1600u
+// a side whose paint fits in the pool of reddo, and in no pool with a large region of 65 MiB
+#define LARGE_SIDE 2048u
 
 static Reddo2dXmlNode s_nodes[CHECK_NODES];
 static Reddo2dXmlAttribute s_attributes[CHECK_ATTRIBUTES];
@@ -263,8 +263,8 @@ static void results_checked(void)
 static void large_checked(void)
 {
     static const char s_text[] =
-        "<svg width=\"1600\" height=\"1600\"><filter id=\"f\" filterUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" "
-        "width=\"1600\" height=\"1600\"><feGaussianBlur stdDeviation=\"4\"/><feOffset dx=\"100\"/></filter>"
+        "<svg width=\"2048\" height=\"2048\"><filter id=\"f\" filterUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" "
+        "width=\"2048\" height=\"2048\"><feGaussianBlur stdDeviation=\"4\"/><feOffset dx=\"100\"/></filter>"
         "<rect x=\"200\" y=\"200\" width=\"400\" height=\"400\" fill=\"red\" filter=\"url(#f)\"/></svg>";
     unsigned int answer = document_of(s_text);
     s_raster = (Raster){.width = LARGE_SIDE, .height = LARGE_SIDE, .pixels = s_large};

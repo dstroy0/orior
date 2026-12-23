@@ -41,12 +41,14 @@ case "$TARGET" in
     *) ;;
 esac
 
-# MMgr's include roots and capabilities, and the window block's own parts, as ui/cli/build.sh gives them
+# MMgr's include roots and capabilities, and the window block's own parts, as ui/cli/build.sh gives them. The regions
+# of the pool are those of reddo
 MMGR="$TOP/includes/mmgr"
+source "$HERE/../pool_words.sh"
 MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/include" -DMMGR_ENABLE_DMA=0
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
     -DMMGR_CARCER_OWNERS=1024u
-    -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
+    "${REDDO_REGION_WORDS[@]}")
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)')
 source "$TOP/ui/cli/lto_words.sh"
 
@@ -62,7 +64,7 @@ case "$TARGET" in
         LIBRARIES+=("$OUT/$NAME.res") ;;
     *) ;;
 esac
-SOURCES=("$HERE"/*.c "$BODY" "$BODY_PADS")
+SOURCES=("$HERE"/*.c "$BODY" "$BODY_PADS" "${REDDO_POOL_SOURCES[@]}")
 [ -n "$BODY_CLIENT" ] && SOURCES+=("$BODY_CLIENT" "$BODY_REQUESTS")
 [ -n "$BODY_AUDIO" ] && SOURCES+=("$BODY_AUDIO")
 "$CC" "--target=$TARGET" -std=c11 -O2 -g "${LTO_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" \

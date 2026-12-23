@@ -235,6 +235,15 @@ for optimized in -O1 -O2; do
     WORDS=("$CC" "${COMPILE_WORDS[@]}" "$optimized" -c)
     compile_objects "$OBJECT_FOLDER/${optimized#-}" "${SHARED[@]}" "${SOURCES[@]}" ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"} || true
 done
+# The checks of reddo and of r2d link the pool of reddo ahead of the library, as the builds of those programs do. The
+# caller asks for it with ORIOR_CHECKS_POOL=reddo. The two objects have a folder of their own, as their words differ
+POOL_OBJECTS=()
+if [ "${ORIOR_CHECKS_POOL:-}" = reddo ]; then
+    source "$TOP/includes/reddo/reddo2d/pool_words.sh"
+    WORDS=("$CC" "${COMPILE_WORDS[@]}" -UMMGR_CARCER_LARGE_REGION_BYTES "$REDDO_LARGE_REGION_WORD" -O2 -c)
+    compile_objects "$OBJECT_FOLDER/reddo_pool" "${REDDO_POOL_SOURCES[@]}" || { echo "test exit 1"; exit 1; }
+    POOL_OBJECTS=("${OBJECTS[@]}")
+fi
 # The objects that every check links, in one file of words for each optimization, with the newest of them. A source of
 # them that does not compile stops the run, and a source of one check stops that check alone
 SHARED_FAILED=0
@@ -251,6 +260,10 @@ for optimized in O1 O2; do
         if [ -z "$newest" ] || [ "$OBJECT" -nt "$newest" ]; then
             newest="$OBJECT"
         fi
+    done
+    for OBJECT in ${POOL_OBJECTS[@]+"${POOL_OBJECTS[@]}"}; do
+        objects+=("$OBJECT")
+        [ ! "$OBJECT" -nt "$newest" ] || newest="$OBJECT"
     done
     words_into "$RUN/shared_$optimized.words" "${objects[@]}"
     [ "$optimized" = O1 ] && NEWEST_O1="$newest" || NEWEST_O2="$newest"
