@@ -180,7 +180,7 @@ unsigned int physics_rigid_massed(const PhysicsRigidCfg *args)
         return 0u;
     }
     const unsigned int reach = rigid_reached(rigid, row, sum.x, sum.y);
-    // the inertia over the square of the reach stays above 2^10, as a reach is near the size of the body
+    // the reach is near the size of the body, and thus the inertia over its square is near the size of the mass
     const embed_i64 round = inertia / (1LL << (2u * reach));
     const embed_i64 turned = (round > 0) ? ((1LL << 56u) / round) : 0;
     const embed_i64 inverse = dynamic ? rigid_inverted(mass) : 0;

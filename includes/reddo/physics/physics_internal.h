@@ -41,7 +41,8 @@ static inline embed_i32 physics_inverse(embed_i64 value)
 // The sine of `angle` radians in 2.30, in 2.30. The angle first goes near the inside of pi either way by the nearest
 // whole turns. The turns come from a product with the inverse of a turn, and so they can be one off near a half turn.
 // The angle then stays inside 3 pi / 2, and a side past pi / 2 folds back by the mirror of the sine. The series of the
-// sine to the power 11 then gives it within 1 of 2.30. An angle must stay inside 2 to the power 47
+// sine to the power 11 then gives it within 61 parts of 2^30, and the most is near a quarter turn. An angle must stay
+// inside 2 to the power 47
 static inline embed_i64 physics_sine_fine(embed_i64 angle)
 {
     // an angle below 2^47 times the inverse of a turn below 2^16 fits 63 bits

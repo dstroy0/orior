@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_math_test.c: the check of the wide product and of the unit of a line, against numbers worked out by hand. The
 // product keeps each bit past 64 bits and goes toward 0. The unit of a line has the same bits for a short line and for
-// a long line. A turn holds the ways inside it and not its own two ways
+// a long line. The sine is farthest off near a quarter turn. A turn holds the ways inside it and not its own two ways
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_internal.h"
 #include "../../../ui/cli/cli_check.h"
@@ -10,6 +10,8 @@
 // 0.6 and 0.8 in 2.30, toward 0: 644245094.4 and 858993459.2
 #define CHECK_SIX_TENTHS 644245094LL
 #define CHECK_EIGHT_TENTHS 858993459LL
+// 60 parts below 1 in 2.30
+#define CHECK_QUARTER_SINE 1073741764LL
 // the most of a value of 64 bits with a sign
 #define CHECK_WIDE_MOST 9223372036854775807LL
 
@@ -46,6 +48,13 @@ static void unit_checked(void)
               "a long line keeps its length and its unit");
 }
 
+static void sine_checked(void)
+{
+    cli_check((physics_sine_fine(0) == 0) && (physics_sine_fine(PHYSICS_HALF_PI_FINE) == CHECK_QUARTER_SINE) &&
+                  (physics_sine_fine(-PHYSICS_HALF_PI_FINE) == -CHECK_QUARTER_SINE),
+              "the sine of a quarter turn is 60 parts below 1");
+}
+
 static void between_checked(void)
 {
     // clockwise on the screen: right, down, left, up
@@ -70,6 +79,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     scaled_checked();
     unit_checked();
+    sine_checked();
     between_checked();
     return cli_on_check();
 }
