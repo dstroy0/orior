@@ -17,14 +17,6 @@ int game_handle_of(const GameHandleCfg *args);
 // The handle nearest to `x`, `y` on the frame inside R2D_GAME_EDITOR_GRIP, or R2D_GAME_EDITOR_NONE. The last of two
 // handles at one distance is the answer, as it draws over the first
 unsigned int game_handle_nearest(const GameHandleCfg *args);
-// the drag of the handle `index` of the game of `runner` begun by a press at `x`, `y`
-void game_handle_taken(const GameHandleCfg *args);
-// The instance `index` moved with its handle to `x`, `y`, from its place at the press. The first write of a drag
-// begins a step of the undo in the view `key`, and each later write goes into that step. 1 where the text changed, and
-// 0 where no press holds a handle or the place did not change
-int game_handle_moved(const GameHandleCfg *args);
-// the drag of the handle ended
-void game_handle_released(const GameHandleCfg *args);
 
 struct GameHandleCfg
 {
@@ -33,7 +25,6 @@ struct GameHandleCfg
     unsigned int index;
     int x;
     int y;
-    const char *key;
     R2dGameEditorHandle *handle_out;
 };
 

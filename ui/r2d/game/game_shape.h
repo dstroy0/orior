@@ -21,6 +21,8 @@ void game_shape_read(const GameShapeCfg *args);
 // The point `index` of the shapes of the selection `selected` of `game` into `point_out`, on the frame through the lens
 // `lens`. 1, or 0 where the shapes have no such point
 int game_shape_point(const GameShapeCfg *args);
+// 1 where a point of the shapes of the selection is inside the grip of the place `x`, `y` of the frame, else 0
+int game_shape_near(const GameShapeCfg *args);
 // A press at `x`, `y` on the frame. A point inside R2D_GAME_EDITOR_GRIP takes the selection and the drag. Else an edge
 // inside half the grip gives the view `key` a new point after the first point of the edge. 1 where the press took a
 // point or an edge, and 0 where the press goes on to the handles

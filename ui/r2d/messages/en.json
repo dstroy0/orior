@@ -71,6 +71,10 @@
     "r2d.profile-time": "{last} / {most} ms",
     "r2d.profile-volume": "Volume",
     "r2d.refused": "r2d: {path}: {reason}",
+    "r2d.tool-center": "Center",
+    "r2d.tool-global": "Global",
+    "r2d.tool-local": "Local",
+    "r2d.tool-pivot": "Pivot",
     "r2d.usage": "r2d <skeleton|game>",
     "r2d.view-not-open": "the view does not open"
   }

@@ -21,10 +21,10 @@ static double place_value(embed_i32 value)
 
 void game_place_of(const GamePlaceCfg *args)
 {
-    const embed_i32 *const value = args->object->value;
-    const double across = place_value(value[REDDO2D_OBJECT_IMAGE_XSCALE]);
-    const double down = place_value(value[REDDO2D_OBJECT_IMAGE_YSCALE]);
-    const double turn = place_value(value[REDDO2D_OBJECT_IMAGE_ANGLE]) * PLACE_RADIANS;
+    const embed_i32 *const value = args->placement->value;
+    const double across = place_value(value[REDDO2D_PLACEMENT_IMAGE_XSCALE]);
+    const double down = place_value(value[REDDO2D_PLACEMENT_IMAGE_YSCALE]);
+    const double turn = place_value(value[REDDO2D_PLACEMENT_IMAGE_ANGLE]) * PLACE_RADIANS;
     const double cosine = arith_cos(turn);
     const double sine = arith_sin(turn);
     *args->place_out = (GamePlace){{across * cosine, down * sine, -across * sine, down * cosine}};

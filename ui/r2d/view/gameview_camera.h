@@ -4,8 +4,9 @@
 // editor.
 //
 // A drag of the middle button or the right button moves the room with the pointer. A drag of the left button with
-// Control and Alt does the same. The wheel zooms at the pointer, and so does a drag of the right button with Alt. An
-// arrow key moves the camera, and Shift makes it faster (gameview_camera.c)
+// Control and Alt does the same. With the tool View, each drag of the left button does it (game_tool.h). The wheel
+// zooms at the pointer, and so does a drag of the right button with Alt. An arrow key moves the camera, and Shift makes
+// it faster (gameview_camera.c)
 #ifndef R2D_GAMEVIEW_CAMERA_H
 #define R2D_GAMEVIEW_CAMERA_H
 #include "../../../includes/window/work.h"

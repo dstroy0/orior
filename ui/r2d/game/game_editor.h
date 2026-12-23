@@ -204,8 +204,11 @@ int r2d_game_editor_body(const R2dGameEditorCfg *args);
 // light batches or the 2D profiler are open, or the game plays, no handle shows, and the press does nothing. Else the
 // press goes to the first of these that it finds:
 // - a point of the shapes of the selection inside R2D_GAME_EDITOR_GRIP, which it selects and holds until the release.
+// - a part of the gizmo of the tool of the Scene, whose axes are `size` pixels long. It holds that part
+//   (game_tool.h).
 // - an edge of those shapes inside half the grip, where it adds a point to the view `key`.
-// - the nearest handle inside the grip, which it selects and holds. Else no handle stays selected.
+// - the nearest handle inside the grip, which it selects. A tool that moves an instance holds it too. Else no handle
+//   stays selected.
 int r2d_game_editor_pressed(const R2dGameEditorCfg *args);
 // The row `index` of those on show in the Hierarchy (game_tree.h) selected, and the rows of the inspector read for it.
 // An open edit of a row ends. This selects while the game plays too. 1, or 0 where the Hierarchy has no such row
@@ -219,9 +222,10 @@ void r2d_game_editor_folded(const R2dGameEditorCfg *args);
 int r2d_game_editor_created(const R2dGameEditorCfg *args);
 // 1 where the command `name` of those menus has no use now, as where no game runs. 0 for each other command
 int r2d_game_editor_barred(const R2dGameEditorCfg *args);
-// A move of the pointer to `x`, `y` on the frame while a press holds a handle or a point. It moves by the whole pixels
-// of the game that the pointer moved. The view `key` takes the new place as a replace of its statement. The first
-// replace of a drag begins a step of the undo, and each later one joins it. 1 where the text changed
+// A move of the pointer to `x`, `y` on the frame while a press holds a part of the gizmo or a point. A place moves by
+// the whole pixels of the game that the pointer moved. A corner of the box of Rect keeps the shape of the sprite where
+// `even` is 1. The view `key` takes the new values as a replace of the statement. The first replace of a drag begins a
+// step of the undo, and each later one joins it. 1 where the text changed
 int r2d_game_editor_moved(const R2dGameEditorCfg *args);
 // the press let go, and the selection kept
 void r2d_game_editor_released(const R2dGameEditorCfg *args);
@@ -323,6 +327,8 @@ struct R2dGameEditorCfg
     unsigned int ground;
     unsigned int margin;
     int steps;
+    int size;
+    int even;
 };
 
 typedef struct

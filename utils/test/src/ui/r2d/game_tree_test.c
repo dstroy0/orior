@@ -323,11 +323,12 @@ static void sections_checked(void)
 {
     row_pressed(4u);
     const unsigned int rows = shown_read().rows;
-    cli_check((lines_seen() == rows + 3u) && head_is(0u, "instance hero") && head_is(4u, "object hero"),
+    cli_check((lines_seen() == rows + 3u) && head_is(0u, "instance hero") &&
+                  head_is(4u + REDDO2D_PLACEMENT_VALUES, "object hero"),
               "each statement of the instance has a head with its words");
     cli_check((line_pressed(1u, 0u) == 1u) && (shown_read().editing == 0u), "a press on a row under a head opens it");
-    cli_check((line_pressed(0u, 0u) == R2D_GAMEVIEW_SECTIONS) && (lines_seen() == rows) && head_is(1u, "object hero") &&
-                  (shown_read().editing == R2D_GAME_EDITOR_NONE),
+    cli_check((line_pressed(0u, 0u) == R2D_GAMEVIEW_SECTIONS) && (lines_seen() == rows - REDDO2D_PLACEMENT_VALUES) &&
+                  head_is(1u, "object hero") && (shown_read().editing == R2D_GAME_EDITOR_NONE),
               "a press on a head closes its section, and an open edit under it ends");
     row_pressed(6u);
     cli_check(head_is(0u, "instance crate") && head_is(1u, "object crate"),

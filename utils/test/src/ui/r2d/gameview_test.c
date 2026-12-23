@@ -40,6 +40,9 @@ int r2d_refused(const R2dCfg *args)
 
 static char s_root[PATH_MAX_LEN];
 
+// the row of the name of the object of an instance, after the words and the keys of the instance
+#define HERO_ROW (3u + REDDO2D_PLACEMENT_VALUES)
+
 // A room of 32 by 24 under a white global light. The hero stands at its middle, a red square of eight units
 static const char s_game[] = "game lit\n"
                              "view 32 24\n"
@@ -215,11 +218,12 @@ static void frame_checked(Raster *raster, const Work *work, const WindowFrame *f
     cli_check((middle != palette->well) && (middle != 0u), "the hero's square stands at the middle of the frame");
     cli_check(pixel_at(raster, rect.x + 2, rect.y + 2) == palette->well, "the well stays round the frame");
     // the color of the outline lets a part of the ground through
-    const Color line = pixel_at(raster, frame_left(frame, &shown), frame_top(frame, &shown) + 5);
-    cli_check((line != palette->well) && (line != palette->guide) &&
-                  (pixel_at(raster, frame_left(frame, &shown) + 1, frame_top(frame, &shown) + 5) == palette->well) &&
-                  (pixel_at(raster, frame_left(frame, &shown) - 1, frame_top(frame, &shown) + 5) == palette->well),
-              "an outline shows the view of the game");
+    const Color line = pixel_at(raster, frame_left(frame, &shown), frame_top(frame, &shown) + tall - 5);
+    cli_check(
+        (line != palette->well) && (line != palette->guide) &&
+            (pixel_at(raster, frame_left(frame, &shown) + 1, frame_top(frame, &shown) + tall - 5) == palette->well) &&
+            (pixel_at(raster, frame_left(frame, &shown) - 1, frame_top(frame, &shown) + tall - 5) == palette->well),
+        "an outline shows the view of the game");
     const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
     const int edge = tree.x + tree.width - 2;
     cli_check((pixel_at(raster, edge, tree.y + 2) == palette->selection_idle) &&
@@ -381,12 +385,12 @@ static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     const int y = frame_top(frame, &shown) + (12 * scale);
     frame_pressed(work, frame, glyphs, x, y, 1);
     shown_read(frame, &shown);
-    cli_check((shown.selected == 0u) && (shown.rows > 9u) && (shown.editing == R2D_GAME_EDITOR_NONE),
+    cli_check((shown.selected == 0u) && (shown.rows > (HERO_ROW + 6u)) && (shown.editing == R2D_GAME_EDITOR_NONE),
               "a press on the hero shows its rows, and no edit is open");
     cli_check(row_holds(0u, "object", "hero") && row_holds(1u, "x", "16") && row_holds(2u, "y", "12"),
               "the first rows are the words of the instance");
-    cli_check(row_holds(3u, "name", "hero") && row_holds(4u, "sprite_index", "dot.dot.move") &&
-                  row_holds(9u, "light_x", ""),
+    cli_check(row_holds(HERO_ROW, "name", "hero") && row_holds(HERO_ROW + 1u, "sprite_index", "dot.dot.move") &&
+                  row_holds(HERO_ROW + 6u, "light_x", ""),
               "the rows of the object follow, and a key that the line does not give is empty");
     row_pressed(work, frame, glyphs, 1u);
     shown_read(frame, &shown);
@@ -416,13 +420,14 @@ static void fields_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
     cli_check((shown.editing == R2D_GAME_EDITOR_NONE) && (shown.key[0] != '\0') &&
                   view_holds(key, "instance hero 16 12\n"),
               "Escape ends the edit, writes nothing, and keeps the view open");
-    row_pressed(work, frame, glyphs, 9u);
+    row_pressed(work, frame, glyphs, HERO_ROW + 6u);
     (void)text_sent(work, frame, glyphs, "-4");
     cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
                   view_holds(key, "object hero sprite_index dot.dot.move light_x -4\n"),
               "a key that the line does not give goes after its last word");
-    cli_check(editor_stepped(key, "room/lit.game") && row_holds(9u, "light_x", "-4"), "the step reads the new key");
-    row_pressed(work, frame, glyphs, 9u);
+    cli_check(editor_stepped(key, "room/lit.game") && row_holds(HERO_ROW + 6u, "light_x", "-4"),
+              "the step reads the new key");
+    row_pressed(work, frame, glyphs, HERO_ROW + 6u);
     (void)key_sent(work, frame, glyphs, "Backspace");
     (void)key_sent(work, frame, glyphs, "Backspace");
     cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
@@ -475,8 +480,8 @@ static void turned_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
               "a drag of a point of a turned instance goes back through its scale and its turn");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = left, .y = top);
     cli_check(undone(key) && editor_stepped(key, "room/turned.game"), "one undo takes back the drag");
-    frame_pressed(work, frame, glyphs, left + (12 * scale), top + (12 * scale), 1);
-    cli_check(view_holds(key, "caster_point hero -4 -4\ncaster_point hero 0 -4\ncaster_point hero 4 -4\n"),
+    frame_pressed(work, frame, glyphs, left + (12 * scale), top + (8 * scale), 1);
+    cli_check(view_holds(key, "caster_point hero -4 -4\ncaster_point hero 2 -4\ncaster_point hero 4 -4\n"),
               "a press on an edge of a turned instance adds a point at its own place");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
 }
@@ -518,8 +523,8 @@ static void shapes_checked(Raster *raster, Work *work, const WindowFrame *frame,
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = left, .y = top);
     cli_check(undone(key) && view_holds(key, "light_point glow -4 -4\n") && editor_stepped(key, "room/shaped.game"),
               "one undo takes back the drag of the point");
-    frame_pressed(work, frame, glyphs, left + (16 * scale), top + (8 * scale), 1);
-    cli_check(view_holds(key, "light_point glow -4 -4\nlight_point glow 0 -4\nlight_point glow 4 -4\n"),
+    frame_pressed(work, frame, glyphs, left + (18 * scale), top + (8 * scale), 1);
+    cli_check(view_holds(key, "light_point glow -4 -4\nlight_point glow 2 -4\nlight_point glow 4 -4\n"),
               "a press on an edge adds a point after the first point of the edge");
     cli_check(editor_stepped(key, "room/shaped.game"), "the step reads the added point");
     shown_read(frame, &shown);

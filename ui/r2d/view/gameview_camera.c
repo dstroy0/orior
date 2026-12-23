@@ -7,6 +7,7 @@
 
 #include "../../../includes/command_line/commands.h"
 #include "../../../includes/window/input_event.h"
+#include "../game/game_tool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // what a press on the frame does until its release: nothing, a move of the room, or a zoom
@@ -57,7 +58,8 @@ int gameview_camera_pressed(const GameviewCameraCfg *args)
     const unsigned int both = MOD_CONTROL | MOD_ALT;
     const int alted = (work->mods & MOD_ALT) != 0u;
     const int zooms = (args->button == BUTTON_RIGHT) && alted;
-    const int pans = (args->button != BUTTON_LEFT) || ((work->mods & both) == both);
+    const int views = EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_VIEW;
+    const int pans = (args->button != BUTTON_LEFT) || views || ((work->mods & both) == both);
     s_camera = (GameviewCamera){.does = zooms ? CAMERA_ZOOMS : (pans ? CAMERA_PANS : CAMERA_FREE),
                                 .from_x = work->x,
                                 .from_y = work->y,

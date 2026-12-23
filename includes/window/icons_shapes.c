@@ -61,6 +61,7 @@ static const float s_logo_box[4] = {36.8f, 28.5f, 255.2f, 252.2f};
 static const float s_more_dots[] = {3.5f, 8.0f, 1.2f, 8.0f, 8.0f, 1.2f, 12.5f, 8.0f, 1.2f};
 static const float s_problems_dots[] = {8.0f, 11.1f, 0.9f};
 static const float s_git_dots[] = {5.0f, 3.0f, 1.5f, 5.0f, 13.0f, 1.5f, 11.0f, 4.6f, 1.5f};
+static const float s_rect_dots[] = {3.0f, 4.0f, 1.3f, 13.0f, 4.0f, 1.3f, 3.0f, 12.0f, 1.3f, 13.0f, 12.0f, 1.3f};
 static const float s_render_dots[] = {10.6f, 6.1f, 1.1f};
 static const float s_view_dots[] = {8.0f, 8.0f, 1.9f};
 static const float s_tag_dots[] = {5.4f, 5.4f, 1.0f};
@@ -127,6 +128,12 @@ const IconShape icons_shapes[] = {
     {"maximize", {"M4 4h8v8H4z", NULL, NULL}, NULL, 0u, 0},
     {"minimize", {"M3.5 8h9", NULL, NULL}, NULL, 0u, 0},
     {"more", {NULL, NULL, NULL}, s_more_dots, 3u, 0},
+    {"move",
+     {"M8 1.8v12.4M1.8 8h12.4", "M6.2 3.6 8 1.8l1.8 1.8M6.2 12.4 8 14.2l1.8-1.8",
+      "M3.6 6.2 1.8 8l1.8 1.8M12.4 6.2 14.2 8l-1.8 1.8"},
+     NULL,
+     0u,
+     0},
     {"next", {"M6 3.5 10.5 8 6 12.5", NULL, NULL}, NULL, 0u, 0},
     {"origin", {"M8 3v10M3 8h10", NULL, NULL}, NULL, 0u, 0},
     {"origin_held", {"M8 3v10M3 8h10", "M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2z", NULL}, NULL, 0u, 0},
@@ -160,14 +167,17 @@ const IconShape icons_shapes[] = {
      0},
     {"pull", {"M8 2.5v8M4.8 7.6 8 10.8l3.2-3.2", "M3 13.5h10", NULL}, NULL, 0u, 0},
     {"push", {"M8 13.5v-8M4.8 8.4 8 5.2l3.2 3.2", "M3 2.5h10", NULL}, NULL, 0u, 0},
+    {"rect", {"M3 4h10v8H3z", NULL, NULL}, s_rect_dots, 4u, 0},
     {"references", {"M6 3.5h7.5M6 8h7.5M6 12.5h7.5", "M2.5 3.5h1M2.5 8h1M2.5 12.5h1", NULL}, NULL, 0u, 0},
     {"refresh", {"M13 8a5 5 0 1 1-1.5-3.6", "M13 2.4v3.2H9.8", NULL}, NULL, 0u, 0},
     {"render", {ICONS_BOX, "M2.4 11.4 6 7.8l2.6 2.6 1.6-1.6 3.4 3.4", NULL}, s_render_dots, 1u, 0},
     {"restore", {"M4 6h6v6H4z", "M6 6V4h6v6h-2", NULL}, NULL, 0u, 0},
     {"reverse", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M12 2.5v11L3 8z"},
     {"review", {"M2.5 3h11v7.5H7.6l-3.1 2.6v-2.6h-2z", "M5 5.8h6M5 8h4", NULL}, NULL, 0u, 0},
+    {"rotate", {"M13 8a5 5 0 1 1-1.5-3.6", "M13 2.4v3.2H9.8", "M8 7.9v.2"}, NULL, 0u, 0},
     {"run", {"M2 13.5h12", "M3.2 10.8 6.4 7.3l2.7 2.2 3.7-4.8", NULL}, NULL, 0u, 0},
     {"runs", {"M1.5 8.5h2.8l1.6-4.2 2.7 7.4 1.6-3.2h4.3", NULL, NULL}, NULL, 0u, 0},
+    {"scale", {"M2.5 9h4.5v4.5H2.5z", "M8.5 7.5l5-5M9.8 2.5h3.7v3.7", NULL}, NULL, 0u, 0},
     {"search", {"M6.8 2.4a4.4 4.4 0 1 1 0 8.8a4.4 4.4 0 0 1 0-8.8z", "M10 10l3.9 3.9", NULL}, NULL, 0u, 0},
     {"sim", {"M1.8 8.6C3.3 3.4 4.9 3.4 6.4 8.2s3.2 4.8 4.7.4c.9-2.6 2-3.4 3.1-2.6", NULL, NULL}, NULL, 0u, 0},
     {"skin",
@@ -184,6 +194,7 @@ const IconShape icons_shapes[] = {
      NULL,
      0u,
      0},
+    {"transform", {"M8 2.2v11.6M2.2 8h11.6", "M8 4.4a3.6 3.6 0 1 1 0 7.2a3.6 3.6 0 0 1 0-7.2z", NULL}, NULL, 0u, 0},
     {"undo", {"M5.5 4 2.5 7l3 3", "M2.8 7H10a3.5 3.5 0 0 1 0 7H7", NULL}, NULL, 0u, 0},
     {"unlock", {ICONS_LOCK_BODY, "M5.9 7.4V5.6a2.1 2.1 0 0 1 4-.9", NULL}, NULL, 0u, 0},
     {"view",

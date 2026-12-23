@@ -1,13 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// game_shape_write.c: the changes of the text that the shapes and the instance drag give (game_shape.h). Each change
-// reads its line inside the call that reads the text, then goes to the view as one replace. The replace copies the
-// write of the inspector (game_inspector.c)
+// game_shape_write.c: the changes of the text that the shapes give (game_shape.h). Each change reads its line inside
+// the call that reads the text, then goes to the view as one replace. The replace copies the write of the inspector
+// (game_inspector.c)
 #include "game_inspector.h"
+#include "game_replace.h"
 #include "game_shape.h"
 
-#include "../../../includes/editor/document.h"
-#include "../../../includes/editor/view.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -15,20 +14,14 @@
 #define GAME_SHAPE_LINE_BYTES ((2u * REDDO2D_CHAIN_BYTES) + R2D_GAME_EDITOR_LINE_BYTES)
 
 // A change of the text, laid against a line inside the call that reads the text. First the place of the line, and the
-// place of a point in whole pixels of the game. Then the text that goes in and its bytes. Then the span that the text
-// replaces, in lines from 0 and UTF-16 units. Last, whether the change is ready
+// place of a point in whole pixels of the game. Then the text that goes in, and the span that it replaces
 typedef struct
 {
     unsigned int at;
     long long x;
     long long y;
     char put[GAME_SHAPE_LINE_BYTES];
-    unsigned long long length;
-    unsigned long long from_line;
-    unsigned long long from_column;
-    unsigned long long to_line;
-    unsigned long long to_column;
-    int ready;
+    GameReplace replace;
 } GameShapeEntry;
 
 // the bytes that part the words of a line
@@ -62,31 +55,20 @@ static GameShapeEntry shape_entry(const GameShapeCfg *args)
     return (GameShapeEntry){.at = args->at,
                             .x = args->place_x + game_lens_whole(&args->lens, args->x),
                             .y = args->place_y + game_lens_whole(&args->lens, args->y),
-                            .from_line = (unsigned long long)args->line - 1ULL,
-                            .to_line = (unsigned long long)args->line - 1ULL};
+                            .replace = {.from_line = (unsigned long long)args->line - 1ULL,
+                                        .to_line = (unsigned long long)args->line - 1ULL}};
 }
 
 // the change `entry` read against the text of the view `key` by `each`, then sent as one replace with the drag `drag`
 static int shape_sent(const char *key, GameShapeEntry *entry, void (*each)(const EachTextLengthCfg *args),
                       unsigned int drag)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = each, .context = entry);
-    if (!entry->ready)
-    {
-        return 0;
-    }
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = entry->put,
-                                .length = entry->length,
-                                .from = {entry->from_line, entry->from_column},
-                                .to = {entry->to_line, entry->to_column},
-                                .drag = drag};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
+    entry->replace.put = entry->put;
+    return game_replace_sent(
+        &(GameReplaceCfg){.key = key, .each = each, .context = entry, .replace = &entry->replace, .drag = drag});
 }
 
-// The new place of a point or an instance laid against its line, inside the call that reads the text. The line holds
+// The new place of a point laid against its line, inside the call that reads the text. The line holds
 // its statement and its owner, then x and y. The span from x to y takes the new place
 static void shape_place_read(const EachTextLengthCfg *args)
 {
@@ -110,12 +92,12 @@ static void shape_place_read(const EachTextLengthCfg *args)
     mmgr_line_decimal_signed(&put, entry->x);
     mmgr_line_ch(&put, ' ');
     mmgr_line_decimal_signed(&put, entry->y);
-    entry->length = mmgr_line_finish(&put);
-    entry->from_column = game_inspector_units(line, from);
-    entry->to_column = game_inspector_units(line, at);
-    entry->ready =
-        ((at - from) != entry->length) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + from, .other = entry->put,
-                                                      .bytes = (embed_word)entry->length) != 0);
+    entry->replace.length = mmgr_line_finish(&put);
+    entry->replace.from_column = game_inspector_units(line, from);
+    entry->replace.to_column = game_inspector_units(line, at);
+    entry->replace.ready = ((at - from) != entry->replace.length) ||
+                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + from, .other = entry->put,
+                                       .bytes = (embed_word)entry->replace.length) != 0);
 }
 
 // The new line of a point after the line of the change, inside the call that reads the text. It takes the statement and
@@ -140,10 +122,10 @@ static void shape_add_read(const EachTextLengthCfg *args)
     mmgr_line_decimal_signed(&put, entry->x);
     mmgr_line_ch(&put, ' ');
     mmgr_line_decimal_signed(&put, entry->y);
-    entry->length = mmgr_line_finish(&put);
-    entry->from_column = game_inspector_units(line, bytes);
-    entry->to_column = entry->from_column;
-    entry->ready = 1;
+    entry->replace.length = mmgr_line_finish(&put);
+    entry->replace.from_column = game_inspector_units(line, bytes);
+    entry->replace.to_column = entry->replace.from_column;
+    entry->replace.ready = 1;
 }
 
 // The line of a point taken out, inside the call that reads the text. A line with an end takes its end with it. The
@@ -159,22 +141,22 @@ static void shape_cut_read(const EachTextLengthCfg *args)
     const char *const line = args->text + entry->at;
     const size_t rest = (size_t)(args->length - entry->at);
     const size_t bytes = shape_line_bytes(line, rest);
-    entry->length = 0ULL;
-    entry->from_column = 0ULL;
-    entry->to_column = 0ULL;
-    entry->ready = 1;
+    entry->replace.length = 0ULL;
+    entry->replace.from_column = 0ULL;
+    entry->replace.to_column = 0ULL;
+    entry->replace.ready = 1;
     if (bytes < rest)
     {
-        entry->to_line = entry->from_line + 1ULL;
+        entry->replace.to_line = entry->replace.from_line + 1ULL;
         return;
     }
     const char *const before =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->text, .cap = entry->at - 1u, .byte = '\n');
     // the end of the line before lies inside the text, before the line
     const size_t start = (before != NULL) ? ((size_t)(before - args->text) + 1u) : 0u;
-    entry->from_line -= 1ULL;
-    entry->from_column = game_inspector_units(args->text + start, (entry->at - 1u) - start);
-    entry->to_column = game_inspector_units(line, bytes);
+    entry->replace.from_line -= 1ULL;
+    entry->replace.from_column = game_inspector_units(args->text + start, (entry->at - 1u) - start);
+    entry->replace.to_column = game_inspector_units(line, bytes);
 }
 
 int game_shape_placed(const GameShapeCfg *args)

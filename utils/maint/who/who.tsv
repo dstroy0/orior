@@ -4091,3 +4091,4 @@ number	source
 0x0ffd	utils/test/src/includes/reddo/reddo2d/edit_slots_test.c
 0x0ffe	utils/test/src/includes/reddo/reddo2d/runner_seen_test.c
 0x0fff	utils/test/src/ui/r2d/game_camera_test.c
+0x1000	utils/test/src/ui/r2d/game_tool_test.c

@@ -71,7 +71,7 @@ static unsigned int shapes_of(const GameShapeCfg *args, GameShapes *shapes)
     const Reddo2dPlacement *const placement = &game->placements[args->selected];
     const Reddo2dObject *const object = &game->objects[placement->object];
     long long lit[2];
-    game_place_of(&(GamePlaceCfg){.object = object, .place_out = &shapes->way});
+    game_place_of(&(GamePlaceCfg){.placement = placement, .place_out = &shapes->way});
     game_place_out(&(GamePlaceCfg){.place = &shapes->way,
                                    .own_x = object->value[REDDO2D_OBJECT_LIGHT_X],
                                    .own_y = object->value[REDDO2D_OBJECT_LIGHT_Y],
@@ -260,6 +260,13 @@ static int shape_added(const GameShapeCfg *args, const GameShapes *shapes, unsig
     added.x = back[0];
     added.y = back[1];
     return game_shape_added(&added);
+}
+
+int game_shape_near(const GameShapeCfg *args)
+{
+    GameShapes shapes;
+    const unsigned int count = shapes_of(args, &shapes);
+    return shape_nearest(args, &shapes, count) != R2D_GAME_EDITOR_NONE;
 }
 
 int game_shape_pressed(const GameShapeCfg *args)

@@ -16,7 +16,7 @@ typedef struct
     double way[4];
 } GamePlace;
 
-// the matrix of an instance of `object` into `place_out`, from its scales and its turn
+// the matrix of the instance `placement` into `place_out`, from its scales and its turn
 void game_place_of(const GamePlaceCfg *args);
 // the own place `own_x`, `own_y` in 16.16 as the way from the origin of the instance `place` into `way_out`, in 16.16
 void game_place_out(const GamePlaceCfg *args);
@@ -26,7 +26,7 @@ void game_place_back(const GamePlaceCfg *args);
 
 struct GamePlaceCfg
 {
-    const Reddo2dObject *object;
+    const Reddo2dPlacement *placement;
     GamePlace *place_out;
     const GamePlace *place;
     embed_i32 own_x;
