@@ -48,7 +48,8 @@ typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 // place that is not there is 0
 unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args);
 // The box of the setup pose of the skeleton at `text_out`, put at the end of that text as `x`, `y` and `size`. The text
-// holds that skeleton alone. A read of a skeleton takes the last line of each of the three.
+// holds that skeleton alone. A read of a skeleton takes the last line of each of the three. The pose has the default
+// skin. Where that skin gives no box, the pose has the first skin that gives one, in the order of the text.
 //
 // A skeleton with no region and no mesh of a size gets `size 1 1`. So does a box with a side below a half of one
 // hundredth, as the head keeps two decimals. The cell comes from `owner` on the temporary tier, and goes back before
@@ -60,8 +61,12 @@ unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args);
 // The image `name` of Spine put into `file_out`, REDDO2D_CHAIN_BYTES bytes, as the path of its PNG file in the folder
 // of the art, with no `.png`. Where nothing but digits follows the last `_` of the name, that `_` becomes `-`, as the
 // digits would else give the index of a frame (png_art.h). The import names each image of an attachment by the part of
-// that file, and the cut writes each region into that file. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG for a
-// name past REDDO2D_CHAIN_BYTES
+// that file, and the cut writes each region into that file.
+//
+// No name takes its file out of that folder. `%5c` stands for a `\`, and `%3a` for a `:`. `%2e` stands for a dot that
+// begins or ends a part of the path, and for a dot after a dot. `%2f` stands for a slash next to an empty part. Thus
+// the file of `../a` is `%2e%2e/a`. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG for a name past
+// REDDO2D_CHAIN_BYTES
 unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 // The atlases of Spine beside the JSON at `path` cut into the folder of the art. That folder is the folder that
 // `images` names from the folder of the JSON, as the art of the skeleton reads it (art.h). The cut takes its atlases by
@@ -76,7 +81,8 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 //
 // Where `images` is empty and `text_out` is NULL, the cut does nothing, as the skeleton then names no art. With a
 // `text_out`, an empty `images` is the folder `./images/`. The cut puts the line `images ./images/` at the end of that
-// text of the skeleton, where the folder has an image of the atlas.
+// text of the skeleton, where the folder has an image of the atlas. An `images` that begins with a drive names no
+// folder that the art reads, and thus it is `./images/` too. A note then names it.
 //
 // Each region goes into the file that reddo2d_spine_image_named gives its name. The file has the whole size of the
 // frame of the region, with the pixels at their offsets in the frame. A region that its page turns 90, 180 or 270
@@ -88,9 +94,9 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 // a format, a filter or a repeat with a word that the format does not give.
 //
 // Where `record` is not NULL, each file goes through it (import_record.h). `record` is a record of the folder of the
-// JSON. Thus a file of the last import that no person changed gets its new bytes, and another file stays with the new
-// one beside it. A record holds no file outside its folder. Where `images` leaves that folder, the cut thus takes no
-// record, and a note names it.
+// JSON. Thus a file of the last import that no person changed gets its new bytes. One that a person changed stays with
+// the new one beside it, and a file that no import wrote stays alone. A record holds no file outside its folder. Where
+// `images` leaves that folder, the cut thus takes no record, and a note names it.
 //
 // With no record, a file that is there stays, as the images of the project of Spine are the art itself. Where
 // `written_out` is not NULL, it gets the count of the images that the cut put. Where `kept_out` is not NULL, it gets

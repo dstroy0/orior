@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spine_box.c: the place and the size of the head of an import, where the file of Spine does not give them. The text of
-// the import reads back as a skeleton, and its setup pose goes into the world with the default skin. The box of that
-// pose is the head that a later version of Spine gives. The tables, the pose and the places of a mesh take one cell of
+// the import reads back as a skeleton, and its setup pose goes into the world with the default skin. A skeleton whose
+// art is in its other skins alone takes the first of them that gives a box. The box of that pose is the head that a
+// later version of Spine gives. The tables, the pose and the places of a mesh take one cell of
 // the temporary tier, and it goes back before the call returns
 #include "../../arith/arith.h"
 #include "pose.h"
@@ -29,14 +30,23 @@ static int spine_box_held(double side)
     return (side > -SPINE_BOX_MOST) && (side < SPINE_BOX_MOST);
 }
 
-// The box of the setup pose of `skeleton` put on `out` as `x`, `y` and `size`. `pose` takes the pose, and `places` has
+// The box of a setup pose as the head has it: its left, its top, its width and its height
+typedef struct
+{
+    double left;
+    double top;
+    double width;
+    double height;
+} SpineBox;
+
+// The box of the setup pose of `skeleton` in the skin `skin` into `box_out`. `pose` takes the pose, and `places` has
 // room for `room` numbers. A head holds no size of 0, and a side that rounds to 0 thus gives no box. The answer is
-// REDDO2D_READ, or REDDO2D_RANGE for a box past SPINE_BOX_MOST
-static unsigned int spine_box_put(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, float *places, unsigned int room,
-                                  VerbaLinea *out)
+// REDDO2D_READ, REDDO2D_NONE for a pose with no box, or REDDO2D_RANGE for a box past SPINE_BOX_MOST
+static unsigned int spine_box_read(const Reddo2dSkeleton *skeleton, unsigned int skin, Reddo2dPose *pose, float *places,
+                                   unsigned int room, SpineBox *box_out)
 {
     float box[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE);
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = skin);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
     const int boxed = EMBED_CALL(reddo2d_pose.boxed, Reddo2dPoseCfg, .pose_read = pose, .positions_out = places,
                                  .room = room, .box_out = box);
@@ -49,18 +59,37 @@ static unsigned int spine_box_put(const Reddo2dSkeleton *skeleton, Reddo2dPose *
     {
         return REDDO2D_RANGE;
     }
-    if (!boxed || (width <= 0.0) || (height <= 0.0))
+    *box_out = (SpineBox){spine_box_side(left), spine_box_side(top), width, height};
+    return (boxed && (width > 0.0) && (height > 0.0)) ? REDDO2D_READ : REDDO2D_NONE;
+}
+
+// The box of the setup pose of `skeleton` put on `out` as `x`, `y` and `size`, from the default skin, else from the
+// first skin that gives one. The answer is REDDO2D_READ or REDDO2D_RANGE
+static unsigned int spine_box_put(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, float *places, unsigned int room,
+                                  VerbaLinea *out)
+{
+    SpineBox box = {0.0, 0.0, 0.0, 0.0};
+    unsigned int answer = spine_box_read(skeleton, REDDO2D_NONE, pose, places, room, &box);
+    for (unsigned int skin = 0u; (answer == REDDO2D_NONE) && (skin < skeleton->count.skins); skin += 1u)
+    {
+        answer = spine_box_read(skeleton, skin, pose, places, room, &box);
+    }
+    if (answer == REDDO2D_NONE)
     {
         mmgr_line_put(out, "size 1 1\n");
         return REDDO2D_READ;
     }
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
     mmgr_line_put(out, "x");
-    spine_number_put(out, spine_box_side(left));
+    spine_number_put(out, box.left);
     mmgr_line_put(out, "\ny");
-    spine_number_put(out, spine_box_side(top));
+    spine_number_put(out, box.top);
     mmgr_line_put(out, "\nsize");
-    spine_number_put(out, width);
-    spine_number_put(out, height);
+    spine_number_put(out, box.width);
+    spine_number_put(out, box.height);
     mmgr_line_ch(out, '\n');
     return REDDO2D_READ;
 }

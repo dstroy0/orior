@@ -344,6 +344,35 @@ static void spine_checked(void)
               "a skeleton of Spine that does not import stops the play at its path and its line in the JSON");
 }
 
+// A JSON of version 3.7 with no box and no folder of images, with two atlases beside it. The play takes the box of the
+// setup pose. The atlas that has the image of the skeleton cuts into ./images/, as in an import of r2d
+static void spine_beside_checked(void)
+{
+    char folder[PATH_MAX_LEN];
+    path_of("beside", folder);
+    (void)platform_folder_made(folder);
+    png_written("beside/a.png", 8u, 8u, CHECK_GRAY);
+    text_written("beside/a.atlas", "a.png\nsize: 8, 8\nsquare\n  bounds: 0, 0, 8, 8\n");
+    text_written("beside/b.atlas", "b.png\nsize: 8, 8\nother\n  bounds: 0, 0, 8, 8\n");
+    text_written("beside/hero.json",
+                 "{\"skeleton\":{\"spine\":\"3.7.94\"},\n\"bones\":[{\"name\":\"root\"}],\n"
+                 "\"slots\":[{\"name\":\"body\",\"bone\":\"root\",\"attachment\":\"square\"}],\n"
+                 "\"skins\":{\"default\":{\"body\":{\"square\":{\"width\":8,\"height\":8}}}},\n"
+                 "\"animations\":{\"move\":{\"bones\":{\"root\":{\"translate\":[{},{\"time\":1,\"x\":4}]}}}}}\n");
+    text_written("game.game", "game play\nview 32 24\natlas hero beside/hero.json\n"
+                              "object runner sprite_index hero.hero.move\n");
+    const unsigned int answer = play_of();
+    cli_check(answer == REDDO2D_READ, "a skeleton of Spine with no box and with two atlases beside it plays");
+    const Reddo2dSceneFrame *const frame = (answer == REDDO2D_READ) ? &s_play.scene.frames[0] : NULL;
+    const Raster *const page = (frame != NULL) ? &s_play.images[frame->image] : NULL;
+    cli_check((frame != NULL) && (frame->width >= 8u) && (frame->height >= 8u) && (frame->left <= -4) &&
+                  (frame->top <= -4) &&
+                  (page->pixels[((frame->source_y + (frame->height / 2u)) * page->width) + frame->source_x + 4u] ==
+                   CHECK_GRAY),
+              "its frame has the box of its setup pose and the image of the atlas that has it");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+}
+
 // The binary of a skeleton of Spine imports and bakes as its JSON does. A binary that ends too early stops the play at
 // its path, with no line
 static void spine_binary_checked(void)
@@ -429,6 +458,7 @@ int program_main(int word_count, char **words)
     painted_checked();
     svg_outlined_checked();
     spine_checked();
+    spine_beside_checked();
     spine_binary_checked();
     refusals_checked();
     sounds_checked();

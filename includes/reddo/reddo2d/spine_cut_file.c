@@ -17,18 +17,66 @@
 static const char s_decimal[] = "0123456789";
 static const char s_png_end[] = ".png";
 
+// The bytes of a name that can take its file out of the folder of the art
+static const char s_leaving[] = "./\\:";
+
 // the permission bits of each folder that the cut makes
 #define SPINE_CUT_FOLDER_MODE 0755u
 
+// The byte at `at` of the `length` bytes of the image `name`, one of s_leaving, as its file has it. The byte itself is
+// one character of `one`, and an escape is the text that the call gives.
+//
+// A dot begins no part of the path, ends none, and follows no other dot. Thus no part is `.` or `..`, and Windows drops
+// no dot from the end of a part. A slash goes between two parts that have a byte each. A `\` and a `:` have an escape,
+// as Windows takes them for a folder and for a drive
+static const char *spine_byte_named(const char *name, size_t length, size_t at, const char *one)
+{
+    const char byte = name[at];
+    // the byte 0 stands for each end of the name
+    const char before = (at == 0u) ? '\0' : name[at - 1u];
+    const char after = ((at + 1u) == length) ? '\0' : name[at + 1u];
+    const embed_bool first = (before == '\0') || (before == '/') || (before == '\\');
+    const embed_bool last = (after == '\0') || (after == '/') || (after == '\\');
+    if (byte == '.')
+    {
+        return (first || last || (before == '.')) ? "%2e" : one;
+    }
+    if (byte == '/')
+    {
+        return ((before == '\0') || (before == '/') || (after == '\0')) ? "%2f" : one;
+    }
+    return (byte == ':') ? "%3a" : "%5c";
+}
+
 unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = REDDO2D_CHAIN_BYTES);
-    if (length >= REDDO2D_CHAIN_BYTES)
+    const char *const name = args->name;
+    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    if (whole >= REDDO2D_CHAIN_BYTES)
     {
         return REDDO2D_TEXT_LONG;
     }
     char *const file = args->file_out;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = file, .src = args->name, .bytes = length + 1u);
+    VerbaLinea line = mmgr_line_over(file, REDDO2D_CHAIN_BYTES);
+    size_t at = 0u;
+    while (at < whole)
+    {
+        const size_t run =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name + at, .cap = whole - at, .other = s_leaving);
+        mmgr_line_put_n(&line, name + at, run);
+        at += run;
+        if (at < whole)
+        {
+            const char one[2] = {name[at], '\0'};
+            mmgr_line_put(&line, spine_byte_named(name, whole, at, one));
+            at += 1u;
+        }
+    }
+    const size_t length = (size_t)mmgr_line_finish(&line);
+    if (!mmgr_line_ok(&line))
+    {
+        return REDDO2D_TEXT_LONG;
+    }
     const char *const mark = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = length, .byte = '_');
     // the mark lies inside the name
     const size_t mark_at = (mark != NULL) ? (size_t)(mark - file) : length;
@@ -243,6 +291,16 @@ static unsigned int spine_cut_bytes_put(SpineCut *cut, const unsigned char *byte
     char path[REDDO2D_ART_PATH];
     if (cut->record != NULL)
     {
+        // An image that no import wrote is the art of a person. It stays as it is with nothing beside it, and the
+        // record gets no line of it
+        if ((EMBED_CALL(reddo2d_import_record.lined, Reddo2dImportRecordCfg, .record = cut->record, .path = cut->art) ==
+             0u) &&
+            (EMBED_CALL(reddo2d_import_record.changed, Reddo2dImportRecordCfg, .record = cut->record, .bytes = bytes,
+                        .size = size, .path = cut->art, .owner = cut->args->owner) != 0u))
+        {
+            spine_cut_file_done(cut, 1u);
+            return REDDO2D_READ;
+        }
         const unsigned int kept = cut->record->kept;
         const unsigned int answer =
             EMBED_CALL(reddo2d_import_record.put, Reddo2dImportRecordCfg, .record = cut->record, .bytes = bytes,

@@ -84,7 +84,7 @@ static int r2d_tab_started(const char *root, const char *command, const char *pa
 
 // The command `command` of the File menu of tab run on the path `path`. The request goes to the other windows of the
 // tree, as this thread answers the door of r2d. Where no window of tab is open on the tree, tab starts and runs the
-// command itself. 1, or 0 with the reason said
+// command itself. 1, or 0 with the reason shown
 static int r2d_tab_asked(R2d *r2d, const char *command, const char *path)
 {
     char reason[ERR_MSG_MAX_LEN];
@@ -137,7 +137,7 @@ static void r2d_import_picked(void *context)
     }
 }
 
-// the picker of the system opened: 1, or 0 with the reason said where one is open or none starts
+// the picker of the system opened: 1, or 0 with the reason shown where one is open or none starts
 static int r2d_import_asked(R2d *r2d)
 {
     if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_pick.state) != R2D_PICK_IDLE)

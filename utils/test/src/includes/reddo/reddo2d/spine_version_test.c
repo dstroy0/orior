@@ -295,6 +295,12 @@ static int box_refused(const char *json)
     "\"bone\":\"root\",\"attachment\":\"art\"}],\"skins\":{\"default\":{\"body\":{\"art\":{\"width\":" width_          \
     ",\"height\":40}}}}}"
 
+// The body of CHECK_BODY with the skins `skins_`, and the region of that body with the height `height_`
+#define CHECK_SKINS(skins_)                                                                                            \
+    "{\"skeleton\":{\"spine\":\"3.7.94\"},\"bones\":[{\"name\":\"root\",\"x\":10}],\"slots\":[{\"name\":\"body\","     \
+    "\"bone\":\"root\",\"attachment\":\"art\"}],\"skins\":" skins_ "}"
+#define CHECK_ART(height_) "\"body\":{\"art\":{\"y\":50,\"rotation\":-90,\"width\":100,\"height\":" height_ "}}"
+
 // The place and the size of the head, by the version of the file and by the box of the setup pose
 static void head_checked(void)
 {
@@ -318,6 +324,13 @@ static void head_checked(void)
     cli_check(box_closed(s_early, "x -10\ny -100\nsize 40 100\n"), "the box of the setup pose closes a head");
     cli_check(box_closed(s_flat, "x -10\ny -100\nsize 40 100\n"), "the box closes a head whose width is 0");
     cli_check(box_closed(s_empty, "bone root\nsize 1 1\n"), "a skeleton with no box gets a size of 1");
+    cli_check(box_closed(CHECK_SKINS("{\"default\":{},\"bare\":{},\"red\":{" CHECK_ART("40") "},\"wide\":{" CHECK_ART(
+                             "80") "}}"),
+                         "x -10\ny -100\nsize 40 100\n"),
+              "where the default skin has no art, the first skin with art gives the box");
+    cli_check(box_closed(CHECK_SKINS("{\"default\":{" CHECK_ART("40") "},\"wide\":{" CHECK_ART("80") "}}"),
+                         "x -10\ny -100\nsize 40 100\n"),
+              "where the default skin has art, no other skin gives the box");
     cli_check(box_closed(CHECK_WIDE("\"scaleX\":0.00001", "100"), "end\nsize 1 1\n"),
               "a box with a side that the head rounds to 0 is no box");
     cli_check(box_refused(CHECK_WIDE("\"scaleX\":1e15", "1e15")) &&

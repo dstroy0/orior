@@ -301,8 +301,11 @@ static embed_bool play_of_spine(const char *path)
 
 // The JSON or the binary of Spine at `path`, `length` bytes at `text`, written onto `skeleton_out` as the text of a
 // skeleton. The skeleton takes the name of the file without its end. Then the atlas beside the JSON cuts into the
-// folder of the art, before the bake reads that art. The answer is REDDO2D_READ, or a refusal put into the play. A
-// refusal of the import names its line in the JSON. A refusal of the cut names its file and its line in the atlas
+// folder of the art, before the bake reads that art. A head with no box takes the box of its setup pose. A
+// folder with more atlases gives the images that the skeleton names. An import of r2d does the same.
+//
+// The answer is REDDO2D_READ, or a refusal put into the play. A refusal of the import names its line in the JSON. A
+// refusal of the cut names its file and its line in the atlas
 static unsigned int play_spine_imported(Reddo2dPlay *play, const char *path, const char *text, unsigned int length,
                                         PlatformText *skeleton_out, const CellOwner *owner)
 {
@@ -319,17 +322,32 @@ static unsigned int play_spine_imported(Reddo2dPlay *play, const char *path, con
         return play_refused(play, path, 0u, REDDO2D_TEXT_LONG);
     }
     unsigned int line = 0u;
+    unsigned int boxed = 0u;
     char images[REDDO2D_CHAIN_BYTES];
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = text, .length = length, .name = name,
-                   .text_out = skeleton_out, .owner = owner, .line_out = &line, .images_out = images);
+    // the images that the skeleton names grow across many writes, as the text of the skeleton does
+    PlatformText parts;
+    // the place of an owner is a row of the list of owners, which an unsigned int holds
+    platform_text_begun(&parts, PLAY_FILE_BYTES, (unsigned int)owner->place, PLATFORM_TIER_MOVABLE);
+    unsigned int answer = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = text, .length = length,
+                                     .name = name, .text_out = skeleton_out, .owner = owner, .line_out = &line,
+                                     .images_out = images, .parts = &parts, .boxed_out = &boxed);
+    if ((answer == REDDO2D_READ) && (boxed == 0u))
+    {
+        answer = EMBED_CALL(reddo2d_spine.boxed, Reddo2dSpineCfg, .text_out = skeleton_out, .owner = owner,
+                            .line_out = &line);
+        // a line of the text of the import is no line of the JSON
+        line = 0u;
+    }
     if (answer != REDDO2D_READ)
     {
+        platform_text_ended(&parts);
         return play_refused(play, path, line, answer);
     }
     char refused[REDDO2D_ART_PATH];
-    const unsigned int cut = EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = images,
-                                        .owner = owner, .line_out = &line, .path_out = refused);
+    const unsigned int cut =
+        EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = images, .text_out = skeleton_out,
+                   .parts = &parts, .owner = owner, .line_out = &line, .path_out = refused);
+    platform_text_ended(&parts);
     // a cut that refuses before it names a file names the JSON
     return (cut == REDDO2D_READ) ? cut : play_refused(play, (refused[0u] != '\0') ? refused : path, line, cut);
 }

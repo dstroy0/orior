@@ -346,6 +346,11 @@ unsigned int reddo2d_import_record_changed(const Reddo2dImportRecordCfg *args)
     return ((answer != REDDO2D_READ) || (state == RECORD_CHANGED)) ? 1u : 0u;
 }
 
+unsigned int reddo2d_import_record_lined(const Reddo2dImportRecordCfg *args)
+{
+    return (record_file_found(args->record, args->path) != NULL) ? 1u : 0u;
+}
+
 // The path `path` with `.new` before the end of its name into `out` of REDDO2D_ART_PATH bytes. The end of a name begins
 // at its last dot, where the name does not begin with that dot. 1, or 0 where the path does not fit
 static int record_new_named(char *out, const char *path)

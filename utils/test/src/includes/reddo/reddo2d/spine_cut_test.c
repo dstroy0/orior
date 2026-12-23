@@ -269,6 +269,29 @@ static void values_checked(void)
               "a value that the import does not know gives one note, and so does a region with no size");
 }
 
+// the record `name` of `folder` begun for the cuts of the check. Its end writes the file of that record
+static void record_begun(const char *folder, const char *name)
+{
+    static Reddo2dImportRecord s_kept_record;
+    char path[PATH_MAX_LEN];
+    path_joined(folder, "", path);
+    s_record = &s_kept_record;
+    cli_check(EMBED_CALL(reddo2d_import_record.begun, Reddo2dImportRecordCfg, .record = s_record, .folder = path,
+                         .name = name, .kind = "spine", .source = "hero.json", .bytes = "", .size = 0ULL,
+                         .owner = g_view_owner, .text_place = platform_place_g_view_owner) == REDDO2D_READ,
+              "a record begins");
+}
+
+static void record_ended(const char *folder, const char *file)
+{
+    char path[PATH_MAX_LEN];
+    path_joined(folder, file, path);
+    cli_check(EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = s_record, .path = path,
+                         .owner = g_view_owner) == REDDO2D_READ,
+              "a record ends");
+    s_record = NULL;
+}
+
 // a JSON with no `images`, and a folder with no atlas
 static void images_checked(void)
 {
@@ -287,6 +310,17 @@ static void images_checked(void)
     file_made("strange", "page.atlas", "page.png\nsize: 4, 1\n");
     cli_check((json_cut("strange", "hero.json", s_no_images) == REDDO2D_READ) && text_ends(s_text, "\nend\n"),
               "an atlas with no region names no folder in the text");
+    folder_made("drive");
+    page_made("drive", "page.png", 0xff00ff00u);
+    file_made("drive", "page.atlas", "page.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    record_begun("drive", "hero");
+    cli_check((json_cut("drive", "hero.json",
+                        "{\"skeleton\":{\"spine\":\"4.2.11\",\"images\":\"C:/art/\"}," CHECK_BODY) == REDDO2D_READ) &&
+                  (image_color("drive", "images/arm.png") == 0xff00ff00u) && (s_written == 2u) &&
+                  (s_errors[0] == '\0') && text_ends(s_text, "images ./images/\n") &&
+                  same(s_notes, "0: the images are on a drive, and the cut takes ./images/ for them: C:/art/\n"),
+              "a JSON whose images are on a drive cuts into ./images/, and the text names that folder at its end");
+    record_ended("drive", "hero.import");
 }
 
 // The line of the refusals that begins with the path of the file `name` of `folder`, and then `rest`. The answer is
@@ -350,29 +384,6 @@ static void refusals_checked(void)
               "an atlas that does not read gives one line");
 }
 
-// the record `name` of `folder` begun for the cuts of the check. Its end writes the file of that record
-static void record_begun(const char *folder, const char *name)
-{
-    static Reddo2dImportRecord s_kept_record;
-    char path[PATH_MAX_LEN];
-    path_joined(folder, "", path);
-    s_record = &s_kept_record;
-    cli_check(EMBED_CALL(reddo2d_import_record.begun, Reddo2dImportRecordCfg, .record = s_record, .folder = path,
-                         .name = name, .kind = "spine", .source = "hero.json", .bytes = "", .size = 0ULL,
-                         .owner = g_view_owner, .text_place = platform_place_g_view_owner) == REDDO2D_READ,
-              "a record begins");
-}
-
-static void record_ended(const char *folder, const char *file)
-{
-    char path[PATH_MAX_LEN];
-    path_joined(folder, file, path);
-    cli_check(EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = s_record, .path = path,
-                         .owner = g_view_owner) == REDDO2D_READ,
-              "a record ends");
-    s_record = NULL;
-}
-
 // Three cuts of one atlas with a record, whose page changes before each. A person changes an image before the third
 // one. The atlas gives the file of `run_0` two times, and the region with no index is the first
 static void record_checked(void)
@@ -406,6 +417,21 @@ static void record_checked(void)
     record_ended("again", "hero.import");
     cli_check((json_cut("again", "hero.json", s_json) == REDDO2D_READ) && (s_written == 0u) && (s_kept == 3u),
               "with no record, each file that is there stays");
+    folder_made("own");
+    page_made("own", "a.png", 0xffff0000u);
+    file_made("own", "hero.atlas", "a.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    folder_made("own/images");
+    page_made("own", "images/arm.png", 0xff112233u);
+    for (unsigned int turn = 0u; turn < 2u; turn += 1u)
+    {
+        record_begun("own", "hero");
+        cli_check((json_cut("own", "hero.json", s_json) == REDDO2D_READ) &&
+                      (image_color("own", "images/arm.png") == 0xff112233u) &&
+                      (image_color("own", "images/arm.new.png") == 0u) &&
+                      (image_color("own", "images/leg.png") == 0xffff0000u) && (s_written == 1u) && (s_kept == 1u),
+                  "an image that no import wrote stays, and nothing goes beside it");
+        record_ended("own", "hero.import");
+    }
     folder_made("out");
     folder_made("out/export");
     page_made("out/export", "a.png", 0xffff0000u);

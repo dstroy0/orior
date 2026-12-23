@@ -14,36 +14,36 @@
 #include "../cli/cli_check.h"
 
 // the bytes of the texts that one command gives, and of a file of the check, at most
-#define CHECK_SAID_BYTES 16384u
+#define CHECK_SHOWN_BYTES 16384u
 #define CHECK_FILE_BYTES 16384u
 
 // The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c
 R2d g_r2d;
 
-static char s_said[CHECK_SAID_BYTES];
-static VerbaLinea s_said_line;
+static char s_shown[CHECK_SHOWN_BYTES];
+static VerbaLinea s_shown_line;
 static char s_file[CHECK_FILE_BYTES];
 
 // the text kept after the texts before it
 void r2d_said(const R2dCfg *args)
 {
-    mmgr_line_put(&s_said_line, args->text);
+    mmgr_line_put(&s_shown_line, args->text);
 }
 
 // the refusal kept on a line of its own. The answer is 1, as main.c gives it
 int r2d_refused(const R2dCfg *args)
 {
-    mmgr_line_put(&s_said_line, "refused ");
-    mmgr_line_put(&s_said_line, args->text);
-    mmgr_line_ch(&s_said_line, '\n');
+    mmgr_line_put(&s_shown_line, "refused ");
+    mmgr_line_put(&s_shown_line, args->text);
+    mmgr_line_ch(&s_shown_line, '\n');
     return 1;
 }
 
 // whether the terminated `text` holds the terminated `part`
 static int text_has(const char *text, const char *part)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SAID_BYTES);
-    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = CHECK_SAID_BYTES, .other = part,
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SHOWN_BYTES);
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = CHECK_SHOWN_BYTES, .other = part,
                       .other_len = length)
                ? 1
                : 0;
@@ -67,15 +67,15 @@ static void file_read(const char *name)
     s_file[filled ? size : 0ULL] = '\0';
 }
 
-// The file `name` of the tree imported by the command, with its texts into s_said. The answer of the command
+// The file `name` of the tree imported by the command, with its texts into s_shown. The answer of the command
 static int imported(const char *name)
 {
     const char *const words[1u] = {name};
-    s_said_line = mmgr_line_over(s_said, sizeof(s_said));
+    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     const int answer =
         EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &g_r2d, .text = "import-spine", .words = words, .count = 1u);
-    (void)mmgr_line_finish(&s_said_line);
+    (void)mmgr_line_finish(&s_shown_line);
     return answer;
 }
 
@@ -129,7 +129,7 @@ static void atlases_checked(void)
     file_made("hero/hero-pma.atlas", s_pma, sizeof(s_pma) - 1u);
     page_made("hero/hero.png", 0xffff0000u);
     page_made("hero/hero-pma.png", 0xff0000ffu);
-    cli_check((imported("hero/hero-ess.json") == 1) && !text_has(s_said, "note: "),
+    cli_check((imported("hero/hero-ess.json") == 1) && !text_has(s_shown, "note: "),
               "an export with two atlases beside it imports with no note");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero/images/arm.png",
                .joined = path);
@@ -155,15 +155,15 @@ int program_main(int word_count, char **words)
     cli_check(imported("late.json") == 1, "a JSON of a version after 4.3 imports");
     file_read("late.skeleton");
     cli_check(text_has(s_file, "bone root.arm\n"), "the skeleton of the JSON is beside it");
-    cli_check(text_has(s_said, "late.json:1: note: the version is not one that the import knows, and it reads as 4.3: "
-                               "5.0.00-beta\n"),
+    cli_check(text_has(s_shown, "late.json:1: note: the version is not one that the import knows, and it reads as 4.3: "
+                                "5.0.00-beta\n"),
               "a version that the import does not know gives a note with its file and its line");
-    cli_check(text_has(s_said, "late.json:2: note: a member that the import does not know: mood\n"
-                               "late.json:2: note: a member that the import does not know: glow\n") &&
-                  !text_has(s_said, "refused"),
+    cli_check(text_has(s_shown, "late.json:2: note: a member that the import does not know: mood\n"
+                                "late.json:2: note: a member that the import does not know: glow\n") &&
+                  !text_has(s_shown, "refused"),
               "a member that the import does not know gives one note, in the order of the file");
     const R2dConsoleRow *row = NULL;
-    cli_check(text_has(s_said, "late.json: note: no atlas is beside the export\n"),
+    cli_check(text_has(s_shown, "late.json: note: no atlas is beside the export\n"),
               "an export with no atlas beside it gives a note");
     cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 5u) &&
                   EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
@@ -175,16 +175,16 @@ int program_main(int word_count, char **words)
               "a binary of a version after 4.3 that does not read takes the JSON beside it");
     file_read("both.skeleton");
     cli_check(text_has(s_file, "skeleton both\n") && text_has(s_file, "bone root.arm\n") &&
-                  text_has(s_said, "both.skel: note: ") && text_has(s_said, "both.json:2: note: "),
+                  text_has(s_shown, "both.skel: note: ") && text_has(s_shown, "both.json:2: note: "),
               "the skeleton is that of the JSON, and a note names both files");
     file_made("one.skel", s_head, sizeof(s_head));
-    cli_check((imported("one.skel") == 0) && text_has(s_said, "refused one.skel: "),
+    cli_check((imported("one.skel") == 0) && text_has(s_shown, "refused one.skel: "),
               "a binary that does not read with no JSON beside it is a refusal");
     file_read("one.skeleton");
     cli_check(s_file[0] == '\0', "a refusal writes no skeleton");
     file_made("odd.skel", s_head, sizeof(s_head));
     file_made("odd.json", s_odd, sizeof(s_odd) - 1u);
-    cli_check((imported("odd.skel") == 0) && text_has(s_said, "refused odd.json:2: "),
+    cli_check((imported("odd.skel") == 0) && text_has(s_shown, "refused odd.json:2: "),
               "a JSON beside a binary that does not read either is a refusal at its own line");
     file_made("early.json", s_early, sizeof(s_early) - 1u);
     cli_check(imported("early.json") == 1, "a JSON of version 3.7 imports");

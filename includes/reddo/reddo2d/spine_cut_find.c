@@ -19,6 +19,9 @@ _Static_assert((sizeof(s_atlas_end) - 1u) == SPINE_CUT_ATLAS_END_BYTES,
 // the folder of the art of a skeleton that names none, from the folder of the JSON
 static const char s_images[] = "./images/";
 
+// the bytes between two folders of a path
+static const char s_slashes[] = "/\\";
+
 // the name of an atlas of the folder, 0 after its end, and whether the atlas does not read
 typedef struct
 {
@@ -227,28 +230,41 @@ static unsigned int spine_atlases_cut(SpineCut *cut)
     return answer;
 }
 
+// the place in the `length` bytes of the folder `images` after the `./` and the slashes before its first name
+static size_t spine_images_start(const char *images, size_t length)
+{
+    const size_t here = ((images[0] == '.') && (images[1] == '/')) ? 2u : 0u;
+    return here +
+           EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = images + here, .cap = length - here, .other = s_slashes);
+}
+
+// whether the folder `images` begins with a drive. The read of the art joins the folder of the JSON and `images`, and
+// thus it finds no folder of a drive (art.h)
+static embed_bool spine_images_drive(const char *images)
+{
+    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = images, .cap = REDDO2D_ART_PATH);
+    const size_t start = spine_images_start(images, whole);
+    // the path ends in a 0, and thus the byte after its first one is there where it has one byte
+    return (start < whole) && (images[start + 1u] == ':');
+}
+
 // The folder `images` of the art put into the cut as a path from the folder of the JSON, with no `./` and no slash
 // before it. The read of the art joins the two paths, and thus a slash before `images` names no root (art.h).
 //
-// The record of the call goes into the cut where that path stays in the folder, and else a note names it. A path with a
-// drive does not stay, as a record takes none. A cut with no record takes none. The answer is REDDO2D_READ or
-// REDDO2D_TEXT_LONG
+// The record of the call goes into the cut where that path stays in the folder, and else a note names it. A cut with no
+// record takes none. The answer is REDDO2D_READ or REDDO2D_TEXT_LONG
 static unsigned int spine_images_laid(SpineCut *cut, const char *images)
 {
-    static const char s_slashes[] = "/\\";
     const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = images, .cap = REDDO2D_ART_PATH);
     if (whole >= REDDO2D_ART_PATH)
     {
         return REDDO2D_TEXT_LONG;
     }
-    const size_t here = ((images[0] == '.') && (images[1] == '/')) ? 2u : 0u;
-    const size_t skipped =
-        here + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = images + here, .cap = whole - here, .other = s_slashes);
+    const size_t skipped = spine_images_start(images, whole);
     const char *const start = images + skipped;
     const size_t length = whole - skipped;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->images, .src = start, .bytes = length + 1u);
-    // the path ends in a 0, and thus its second byte is there where it has one byte
-    embed_bool inside = (length == 0u) || (start[1] != ':');
+    embed_bool inside = EMBED_TRUE;
     size_t at = 0u;
     while (inside && (at < length))
     {
@@ -279,8 +295,9 @@ unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args)
     *kept_out = 0u;
     *args->line_out = 0u;
     args->path_out[0u] = '\0';
-    const embed_bool unnamed = args->images[0u] == '\0';
-    if (unnamed && (args->text_out == NULL))
+    const embed_bool drive = spine_images_drive(args->images);
+    const embed_bool unnamed = drive || (args->images[0u] == '\0');
+    if ((args->images[0u] == '\0') && (args->text_out == NULL))
     {
         return REDDO2D_READ;
     }
@@ -303,7 +320,15 @@ unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args)
     {
         answer = spine_atlases_cut(cut);
     }
-    if (unnamed && (cut->filed != 0u))
+    if (drive && (cut->filed != 0u) && (args->notes_out != NULL))
+    {
+        mmgr_line_put(&args->notes_out->line, "0: the images are on a drive, and the cut takes ");
+        mmgr_line_put(&args->notes_out->line, s_images);
+        mmgr_line_put(&args->notes_out->line, " for them: ");
+        mmgr_line_put(&args->notes_out->line, args->images);
+        mmgr_line_ch(&args->notes_out->line, '\n');
+    }
+    if (unnamed && (args->text_out != NULL) && (cut->filed != 0u))
     {
         mmgr_line_put(&args->text_out->line, "images ");
         mmgr_line_put(&args->text_out->line, s_images);

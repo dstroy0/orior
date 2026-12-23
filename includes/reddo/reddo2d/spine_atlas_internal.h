@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_atlas_internal.h: what the sources of the atlas share. The walks of the lines
-// call the read of one line and the test of a pair. Both sources call the test of a name in quotes. The atlas's own
-// sources alone include this (atlas.c, atlas_read.c)
+// spine_atlas_internal.h: what the sources of the atlas share. The walks of the lines call the read of one line and the
+// test of a pair. Both sources call the test of a name in quotes. The atlas's own sources alone include this (atlas.c,
+// atlas_read.c)
 #ifndef REDDO2D_SPINE_ATLAS_INTERNAL_H
 #define REDDO2D_SPINE_ATLAS_INTERNAL_H
 #include "atlas.h"

@@ -15,7 +15,7 @@
 #include "../cli/cli_check.h"
 
 // the bytes of the texts that one command gives, and of a file of the check, at most
-#define CHECK_SAID_BYTES 16384u
+#define CHECK_SHOWN_BYTES 16384u
 #define CHECK_FILE_BYTES 16384u
 
 // the end of the file that the program of this check writes beside the skeleton that it opens
@@ -28,31 +28,31 @@
 // The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c
 R2d g_r2d;
 
-static char s_said[CHECK_SAID_BYTES];
-static VerbaLinea s_said_line;
+static char s_shown[CHECK_SHOWN_BYTES];
+static VerbaLinea s_shown_line;
 static char s_file[CHECK_FILE_BYTES];
 static unsigned char s_png[CHECK_FILE_BYTES];
 
 // the text kept after the texts before it
 void r2d_said(const R2dCfg *args)
 {
-    mmgr_line_put(&s_said_line, args->text);
+    mmgr_line_put(&s_shown_line, args->text);
 }
 
 // the refusal kept on a line of its own. The answer is 1, as main.c gives it
 int r2d_refused(const R2dCfg *args)
 {
-    mmgr_line_put(&s_said_line, "refused ");
-    mmgr_line_put(&s_said_line, args->text);
-    mmgr_line_ch(&s_said_line, '\n');
+    mmgr_line_put(&s_shown_line, "refused ");
+    mmgr_line_put(&s_shown_line, args->text);
+    mmgr_line_ch(&s_shown_line, '\n');
     return 1;
 }
 
 // whether the terminated `text` holds the terminated `part`
 static int text_has(const char *text, const char *part)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SAID_BYTES);
-    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = CHECK_SAID_BYTES, .other = part,
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = CHECK_SHOWN_BYTES);
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = CHECK_SHOWN_BYTES, .other = part,
                       .other_len = length)
                ? 1
                : 0;
@@ -144,14 +144,14 @@ static Color image_color(const char *name)
     return color;
 }
 
-// The `count` files at `words` imported by one command, with its texts into s_said. The answer of the command
+// The `count` files at `words` imported by one command, with its texts into s_shown. The answer of the command
 static int files_imported(const char *const *words, unsigned int count)
 {
-    s_said_line = mmgr_line_over(s_said, sizeof(s_said));
+    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     const int answer =
         EMBED_CALL(r2d_import_run, R2dCfg, .r2d = &g_r2d, .text = "import-spine", .words = words, .count = count);
-    (void)mmgr_line_finish(&s_said_line);
+    (void)mmgr_line_finish(&s_shown_line);
     return answer;
 }
 
@@ -207,18 +207,18 @@ static void files_checked(void)
     file_made("two/page.atlas", s_atlas);
     page_made("two/page.png", 0xffff0000u);
     const char *const words[3u] = {"two/bad.json", "two/good.json", "two/last.json"};
-    cli_check((files_imported(words, 3u) == 0) && text_has(s_said, "refused two/bad.json:2: "),
+    cli_check((files_imported(words, 3u) == 0) && text_has(s_shown, "refused two/bad.json:2: "),
               "a command with a file that does not read answers 0, with the line of that file");
     cli_check(!file_there("two/bad.skeleton") && text_has(file_read("two/good.skeleton"), "bone root.arm x 1\n") &&
                   text_has(file_read("two/last.skeleton"), "bone root.arm x 2\n"),
               "a file that does not read does not stop the next ones");
-    cli_check(text_has(s_said, "Imported two/good.skeleton\n") && text_has(s_said, "Imported two/last.skeleton\n"),
+    cli_check(text_has(s_shown, "Imported two/good.skeleton\n") && text_has(s_shown, "Imported two/last.skeleton\n"),
               "each import names the skeleton that it writes");
     cli_check(image_color("two/art/arm.png") == 0xffff0000u,
               "the atlas of a skeleton that does not read cuts into the folder that its head names");
     cli_check(skeleton_opened("two/good.skeleton") && !file_there("two/last.skeleton" CHECK_OPENED),
               "r2d opens the first skeleton that it writes");
-    cli_check((files_imported(words, 0u) == 0) && text_has(s_said, "Usage: r2d import-spine <json|skel>..."),
+    cli_check((files_imported(words, 0u) == 0) && text_has(s_shown, "Usage: r2d import-spine <json|skel>..."),
               "a command with no file gives its use");
 }
 
@@ -229,7 +229,7 @@ static void damaged_checked(void)
     file_made("none/hero.json", "{\"skeleton\":");
     file_made("none/hero.atlas", s_atlas);
     page_made("none/page.png", 0xff00ff00u);
-    cli_check((file_imported("none/hero.json") == 0) && text_has(s_said, "refused none/hero.json:1: ") &&
+    cli_check((file_imported("none/hero.json") == 0) && text_has(s_shown, "refused none/hero.json:1: ") &&
                   (image_color("none/images/leg.png") == 0xff00ff00u),
               "the atlas of a skeleton whose head does not read cuts into ./images/");
     cli_check(text_has(file_read("none/hero.import"), "import spine none/hero.json ") &&
@@ -237,7 +237,7 @@ static void damaged_checked(void)
               "the record holds the images of that cut alone");
     folder_made("bare");
     bytes_made("bare/hero.skel", s_head, sizeof(s_head));
-    cli_check((file_imported("bare/hero.skel") == 0) && text_has(s_said, "refused bare/hero.skel: byte 15: ") &&
+    cli_check((file_imported("bare/hero.skel") == 0) && text_has(s_shown, "refused bare/hero.skel: byte 15: ") &&
                   !file_there("bare/hero.import"),
               "a binary that does not read names its byte, and an import that writes nothing leaves no record");
     // a JSON at the bound of a file, which the system makes from its last byte alone
@@ -247,10 +247,10 @@ static void damaged_checked(void)
     char large[PATH_MAX_LEN];
     path_whole("large/hero.json", large);
     cli_check(platform_file_written_at(large, REDDO2D_FILE_BYTES - 1ULL, "}", 1ULL), "large/hero.json");
-    cli_check((file_imported("large/hero.skel") == 0) && text_has(s_said, "refused large/hero.json: ") &&
-                  !text_has(s_said, "refused large/hero.json: byte"),
+    cli_check((file_imported("large/hero.skel") == 0) && text_has(s_shown, "refused large/hero.json: ") &&
+                  !text_has(s_shown, "refused large/hero.json: byte"),
               "a JSON that takes the place of a binary and does not read names no byte of that binary");
-    cli_check((file_imported("bare/gone.json") == 0) && text_has(s_said, "refused bare/gone.json: ") &&
+    cli_check((file_imported("bare/gone.json") == 0) && text_has(s_shown, "refused bare/gone.json: ") &&
                   !file_there("bare/images"),
               "a file that is not there is a refusal alone");
 }
@@ -263,7 +263,7 @@ static void again_checked(void)
     file_made("again/hero.atlas", s_atlas);
     page_made("again/page.png", 0xffff0000u);
     cli_check((file_imported("again/hero.json") == 1) &&
-                  same(s_said, "Images: 2 written, 0 already there\nImported again/hero.skeleton\n"),
+                  same(s_shown, "Images: 2 written, 0 already there\nImported again/hero.skeleton\n"),
               "an import names its skeleton and counts its images");
     cli_check(text_has(file_read("again/hero.import"), "import spine again/hero.json ") &&
                   text_has(s_file, "\nfile images/arm.png ") && text_has(s_file, "\nfile images/leg.png ") &&
@@ -282,8 +282,8 @@ static void again_checked(void)
     cli_check((file_imported("again/hero.json") == 1) && same(file_read("again/hero.skeleton"), "; mine\n") &&
                   text_has(file_read("again/hero.new.skeleton"), "bone root.arm x 3\n"),
               "a skeleton that a person changed stays, and the new one goes beside it");
-    cli_check(same(s_said, "Images: 1 written, 1 already there\nYou changed again/hero.skeleton, so it stays. "
-                           "The new import is in again/hero.new.skeleton\n"),
+    cli_check(same(s_shown, "Images: 1 written, 1 already there\nYou changed again/hero.skeleton, so it stays. "
+                            "The new import is in again/hero.new.skeleton\n"),
               "the import names both skeletons, and counts the image that stays");
     cli_check((image_color("again/images/arm.png") == 0xff0000ffu) &&
                   (image_color("again/images/arm.new.png") == 0xffffff00u) &&
@@ -321,8 +321,8 @@ static void refusals_checked(void)
         "/pages/gone.png: ", "/pages/odd.png: ", "/pages/hero.atlas:15: ", "/pages/hero.atlas:18: "};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_refused[at], .cap = CHECK_SAID_BYTES);
-        const char *const first = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_said, .cap = CHECK_SAID_BYTES,
+        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_refused[at], .cap = CHECK_SHOWN_BYTES);
+        const char *const first = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_shown, .cap = CHECK_SHOWN_BYTES,
                                              .other = s_refused[at], .other_len = length);
         cli_check((first != NULL) && !text_has(first + length, s_refused[at]), s_refused[at]);
     }

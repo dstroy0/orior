@@ -63,6 +63,8 @@ unsigned int reddo2d_import_record_begun(const Reddo2dImportRecordCfg *args);
 // 1 where the file `path` does not take the `size` bytes at `bytes`: a person changed it, or it does not read. Else 0.
 // The call writes nothing. With `bytes` of NULL, the digest of its line alone decides
 unsigned int reddo2d_import_record_changed(const Reddo2dImportRecordCfg *args);
+// 1 where the last record has a line of the file `path`, thus where the last import wrote that file. Else 0
+unsigned int reddo2d_import_record_lined(const Reddo2dImportRecordCfg *args);
 // The name that the file `path` gets beside itself, `<stem>.new<end>`, into `path_out` of REDDO2D_ART_PATH bytes. The
 // answer is REDDO2D_READ or REDDO2D_TEXT_LONG
 unsigned int reddo2d_import_record_renamed(const Reddo2dImportRecordCfg *args);
@@ -100,14 +102,16 @@ typedef struct
 {
     unsigned int (*begun)(const Reddo2dImportRecordCfg *args);
     unsigned int (*changed)(const Reddo2dImportRecordCfg *args);
+    unsigned int (*lined)(const Reddo2dImportRecordCfg *args);
     unsigned int (*renamed)(const Reddo2dImportRecordCfg *args);
     unsigned int (*put)(const Reddo2dImportRecordCfg *args);
     unsigned int (*ended)(const Reddo2dImportRecordCfg *args);
 } Reddo2dImportRecordNs;
-EMBED_TABLE_LAYOUT(Reddo2dImportRecordNs, begun, changed, renamed, put, ended);
+EMBED_TABLE_LAYOUT(Reddo2dImportRecordNs, begun, changed, lined, renamed, put, ended);
 EMBED_TABLE_STORAGE Reddo2dImportRecordNs reddo2d_import_record EMBED_UNUSED = {
     .begun = reddo2d_import_record_begun,
     .changed = reddo2d_import_record_changed,
+    .lined = reddo2d_import_record_lined,
     .renamed = reddo2d_import_record_renamed,
     .put = reddo2d_import_record_put,
     .ended = reddo2d_import_record_ended,

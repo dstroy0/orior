@@ -147,15 +147,19 @@ stop the next one. For each file, the import:
 
    With more `.atlas` files, each gives the regions that the skeleton uses. A page with straight
    alpha goes before one with premultiplied alpha. Where the export names no images folder, the PNGs
-   go into `images/` beside it, and the skeleton names that folder.
+   go into `images/` beside it, and the skeleton names that folder. The same goes for a folder on a
+   drive, such as `C:/art/`.
+
+   Each PNG stays in the images folder. A `..` in the name of a region, a drive or a `\` becomes its
+   percent escape, such as `%2e%2e`.
 3. Writes a digest of each file into `<name>.import` beside the export.
 
 Then r2d opens the first new skeleton.
 
-A second import writes over the files of the first one. A file that you changed stays, and so does a
-file that no import wrote. The new file then goes beside it, such as `hero.new.skeleton` or
-`arm.new.png`. An images folder outside the folder of the export has no digests, and each PNG that is
-already there stays.
+A second import writes over the files of the first one. A file that you changed stays, and the new
+file goes beside it, such as `hero.new.skeleton` or `arm.new.png`. A skeleton that no import wrote
+stays in the same way. A PNG that no import wrote stays, with no new file beside it. An images folder
+outside the folder of the export has no digests, and each PNG that is already there stays.
 
 Spine is y-up, and a positive rotation is counterclockwise. reddo2d is y-down, and a positive
 rotation is clockwise. Thus the import negates each y, each rotation and each shear, and it flips the

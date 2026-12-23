@@ -369,31 +369,31 @@ static void sample_baked(const CheckSample *sample, const char *bytes, unsigned 
         EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_view_owner);
     }
     char message[REDDO2D_ART_PATH + 256u];
-    VerbaLinea said = {message, sizeof(message), 0ULL};
-    mmgr_line_put(&said, "the sample ");
-    mmgr_line_put(&said, sample->name);
-    mmgr_line_put(&said, " reads back, cuts its atlas and finds its art: the read gives ");
-    mmgr_line_decimal(&said, read_answer, 1u);
-    mmgr_line_put(&said, " at line ");
-    mmgr_line_decimal(&said, read_line, 1u);
-    mmgr_line_put(&said, ", the cut ");
-    mmgr_line_decimal(&said, cut, 1u);
-    mmgr_line_put(&said, " at ");
-    mmgr_line_put(&said, refused);
-    mmgr_line_ch(&said, ':');
-    mmgr_line_decimal(&said, cut_line, 1u);
-    mmgr_line_put(&said, ", the bake ");
-    mmgr_line_decimal(&said, baked, 1u);
-    mmgr_line_put(&said, " at step ");
-    mmgr_line_decimal(&said, step, 1u);
-    mmgr_line_put(&said, " line ");
-    mmgr_line_decimal(&said, bake_line, 1u);
-    mmgr_line_put(&said, " onto ");
-    mmgr_line_decimal(&said, pages, 1u);
-    mmgr_line_put(&said, " pages of ");
-    mmgr_line_decimal(&said, s_page_bytes, 1u);
-    mmgr_line_put(&said, " bytes");
-    (void)mmgr_line_finish(&said);
+    VerbaLinea shown = {message, sizeof(message), 0ULL};
+    mmgr_line_put(&shown, "the sample ");
+    mmgr_line_put(&shown, sample->name);
+    mmgr_line_put(&shown, " reads back, cuts its atlas and finds its art: the read gives ");
+    mmgr_line_decimal(&shown, read_answer, 1u);
+    mmgr_line_put(&shown, " at line ");
+    mmgr_line_decimal(&shown, read_line, 1u);
+    mmgr_line_put(&shown, ", the cut ");
+    mmgr_line_decimal(&shown, cut, 1u);
+    mmgr_line_put(&shown, " at ");
+    mmgr_line_put(&shown, refused);
+    mmgr_line_ch(&shown, ':');
+    mmgr_line_decimal(&shown, cut_line, 1u);
+    mmgr_line_put(&shown, ", the bake ");
+    mmgr_line_decimal(&shown, baked, 1u);
+    mmgr_line_put(&shown, " at step ");
+    mmgr_line_decimal(&shown, step, 1u);
+    mmgr_line_put(&shown, " line ");
+    mmgr_line_decimal(&shown, bake_line, 1u);
+    mmgr_line_put(&shown, " onto ");
+    mmgr_line_decimal(&shown, pages, 1u);
+    mmgr_line_put(&shown, " pages of ");
+    mmgr_line_decimal(&shown, s_page_bytes, 1u);
+    mmgr_line_put(&shown, " bytes");
+    (void)mmgr_line_finish(&shown);
     cli_check(whole && (cut == REDDO2D_READ) && (baked == REDDO2D_READ) && (pages != 0u), message);
 }
 
@@ -442,16 +442,16 @@ static void sample_binary_checked(const CheckSample *sample, const char *folder,
         g_platform_guard->buf_release(cell, g_view_owner);
     }
     char message[256u];
-    VerbaLinea said = {message, sizeof(message), 0ULL};
-    mmgr_line_put(&said, "the binary of the sample ");
-    mmgr_line_put(&said, sample->name);
-    mmgr_line_put(&said, " gives the records of its JSON: the import gives ");
-    mmgr_line_decimal(&said, imported, 1u);
-    mmgr_line_put(&said, ", the read ");
-    mmgr_line_decimal(&said, read_answer, 1u);
-    mmgr_line_put(&said, " at line ");
-    mmgr_line_decimal(&said, read_line, 1u);
-    (void)mmgr_line_finish(&said);
+    VerbaLinea shown = {message, sizeof(message), 0ULL};
+    mmgr_line_put(&shown, "the binary of the sample ");
+    mmgr_line_put(&shown, sample->name);
+    mmgr_line_put(&shown, " gives the records of its JSON: the import gives ");
+    mmgr_line_decimal(&shown, imported, 1u);
+    mmgr_line_put(&shown, ", the read ");
+    mmgr_line_decimal(&shown, read_answer, 1u);
+    mmgr_line_put(&shown, " at line ");
+    mmgr_line_decimal(&shown, read_line, 1u);
+    (void)mmgr_line_finish(&shown);
     cli_check(same, message);
     platform_text_ended(&text);
 }
@@ -491,14 +491,14 @@ static void samples_checked(void)
         path_joined(out, sample->name, ".skeleton", path);
         (void)((bytes != NULL) && platform_file_written(path, bytes, written));
         char message[256u];
-        VerbaLinea said = {message, sizeof(message), 0ULL};
-        mmgr_line_put(&said, "the sample ");
-        mmgr_line_put(&said, sample->name);
-        mmgr_line_put(&said, " imports: the import gives ");
-        mmgr_line_decimal(&said, imported, 1u);
-        mmgr_line_put(&said, " at line ");
-        mmgr_line_decimal(&said, line, 1u);
-        (void)mmgr_line_finish(&said);
+        VerbaLinea shown = {message, sizeof(message), 0ULL};
+        mmgr_line_put(&shown, "the sample ");
+        mmgr_line_put(&shown, sample->name);
+        mmgr_line_put(&shown, " imports: the import gives ");
+        mmgr_line_decimal(&shown, imported, 1u);
+        mmgr_line_put(&shown, " at line ");
+        mmgr_line_decimal(&shown, line, 1u);
+        (void)mmgr_line_finish(&shown);
         cli_check((imported == REDDO2D_READ) && (bytes != NULL), message);
         if ((imported == REDDO2D_READ) && (bytes != NULL))
         {
@@ -585,6 +585,21 @@ static void cut_checked(void)
                   image_named_as("a_b", "a_b") && image_named_as("x_", "x_") &&
                   image_named_as("girl/hair-strand-back-1", "girl/hair-strand-back-1"),
               "the `_` before the digits that end a name of an image becomes `-`, and nothing else changes");
+    cli_check(image_named_as("../a", "%2e%2e/a") && image_named_as("a/../../b", "a/%2e%2e/%2e%2e/b") &&
+                  image_named_as("./a", "%2e/a") && image_named_as("..\\a", "%2e%2e%5ca") &&
+                  image_named_as("/a", "%2fa") && image_named_as("a//b/", "a/%2fb%2f") &&
+                  image_named_as("c:/a", "c%3a/a") && image_named_as("a..b.", "a.%2eb%2e") &&
+                  image_named_as("arm.left/hand.2", "arm.left/hand.2"),
+              "a name of an image stays in the folder of the art, and each of its folders has a name");
+    char bytes[REDDO2D_CHAIN_BYTES];
+    char named[REDDO2D_CHAIN_BYTES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bytes, .val = 'a', .bytes = sizeof(bytes));
+    bytes[REDDO2D_CHAIN_BYTES - 1u] = '\0';
+    cli_check(image_named_as(bytes, bytes), "a name at the bound of a chain stays as it is");
+    bytes[0u] = '/';
+    cli_check(EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg, .name = bytes, .file_out = named) ==
+                  REDDO2D_TEXT_LONG,
+              "a name that its escapes put past the bound of a chain is a refusal");
     for (unsigned int at = 0u; at < (CUT_PAGE_WIDTH * CUT_PAGE_HEIGHT); at += 1u)
     {
         s_page[at] = 0xff000000u | (at * 0x00010101u);
@@ -716,18 +731,18 @@ static void shapes_checked(void)
             g_platform_guard->buf_release(cell, g_view_owner);
         }
         char message[256];
-        VerbaLinea said = {message, sizeof(message), 0ULL};
-        mmgr_line_put(&said, "the fixture ");
-        mmgr_line_put(&said, s_names[at]);
-        mmgr_line_put(&said, " imports, and its text reads back: the import gives ");
-        mmgr_line_decimal(&said, imported, 1u);
-        mmgr_line_put(&said, " at line ");
-        mmgr_line_decimal(&said, line, 1u);
-        mmgr_line_put(&said, ", the read ");
-        mmgr_line_decimal(&said, read_answer, 1u);
-        mmgr_line_put(&said, " at line ");
-        mmgr_line_decimal(&said, read_line, 1u);
-        (void)mmgr_line_finish(&said);
+        VerbaLinea shown = {message, sizeof(message), 0ULL};
+        mmgr_line_put(&shown, "the fixture ");
+        mmgr_line_put(&shown, s_names[at]);
+        mmgr_line_put(&shown, " imports, and its text reads back: the import gives ");
+        mmgr_line_decimal(&shown, imported, 1u);
+        mmgr_line_put(&shown, " at line ");
+        mmgr_line_decimal(&shown, line, 1u);
+        mmgr_line_put(&shown, ", the read ");
+        mmgr_line_decimal(&shown, read_answer, 1u);
+        mmgr_line_put(&shown, " at line ");
+        mmgr_line_decimal(&shown, read_line, 1u);
+        (void)mmgr_line_finish(&shown);
         cli_check((imported == REDDO2D_READ) && (read_answer == REDDO2D_READ), message);
     }
 }
@@ -750,12 +765,12 @@ static void binaries_checked(void)
         const char *const file = (const char *)(const void *)s_binaries[at];
         const unsigned int imported = bytes_imported(file, size, s_names[at], &line);
         char message[128];
-        VerbaLinea said = {message, sizeof(message), 0ULL};
-        mmgr_line_put(&said, "the text of the binary ");
-        mmgr_line_put(&said, s_names[at]);
-        mmgr_line_put(&said, " is the text of its JSON: the import gives ");
-        mmgr_line_decimal(&said, imported, 1u);
-        (void)mmgr_line_finish(&said);
+        VerbaLinea shown = {message, sizeof(message), 0ULL};
+        mmgr_line_put(&shown, "the text of the binary ");
+        mmgr_line_put(&shown, s_names[at]);
+        mmgr_line_put(&shown, " is the text of its JSON: the import gives ");
+        mmgr_line_decimal(&shown, imported, 1u);
+        (void)mmgr_line_finish(&shown);
         cli_check((imported == REDDO2D_READ) &&
                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_file, .other = s_texts[at], .cap = CHECK_FILE),
                   message);

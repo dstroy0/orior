@@ -72,32 +72,32 @@ typedef struct
     Reddo2dImportRecord record;
 } R2dImport;
 
-// the terminated line `line` of `length` bytes said, and put into the Console as a log
-static void r2d_import_log_said(const char *line, size_t length)
+// the terminated line `line` of `length` bytes put on the standard output and into the Console as a log
+static void r2d_import_log_put(const char *line, size_t length)
 {
     EMBED_CALL(r2d_said, R2dCfg, .text = line);
     EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = line, .length = length, .type = R2D_CONSOLE_LOG);
 }
 
-// the message `message` said on a line of its own, and put into the Console as a log
-static void r2d_import_message_said(const MessageCfg *message)
+// the message `message` put as a line of its own, as above
+static void r2d_import_message_put(const MessageCfg *message)
 {
-    char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = mmgr_line_over(said, sizeof(said));
+    char shown[ERR_MSG_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(shown, sizeof(shown));
     MessageCfg put = *message;
     put.out = &line;
     command_line_message_put(&put);
     mmgr_line_ch(&line, '\n');
     const size_t length = mmgr_line_finish(&line);
-    r2d_import_log_said(said, length);
+    r2d_import_log_put(shown, length);
 }
 
 // The refusal `answer` of the file `path` at the line `line`, or at the byte `byte`. A line and a byte of 0 are none.
 // The answer is 0
 static int r2d_import_refused(R2d *r2d, const char *path, unsigned int line, unsigned int byte, unsigned int answer)
 {
-    char said[ERR_MSG_MAX_LEN];
-    VerbaLinea out = mmgr_line_over(said, sizeof(said));
+    char shown[ERR_MSG_MAX_LEN];
+    VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
     const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer);
     if (answer == REDDO2D_UNWRITTEN)
     {
@@ -131,16 +131,15 @@ static int r2d_import_refused(R2d *r2d, const char *path, unsigned int line, uns
         mmgr_line_put(&out, reason);
     }
     (void)mmgr_line_finish(&out);
-    return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = said) == 0;
+    return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = shown) == 0;
 }
 
-// The note `text` of `length` bytes on the file `path` at the line of the `line_length` digits at `line` said, and put
+// The note `text` of `length` bytes on the file `path` at the line of the `line_length` digits at `line` shown, and put
 // into the Console as a log. A line of 0 names no line. A note past R2D_NOTE_BYTES ends with three dots
-static void r2d_import_note_said(const char *path, const char *line, size_t line_length, const char *text,
-                                 size_t length)
+static void r2d_import_note_put(const char *path, const char *line, size_t line_length, const char *text, size_t length)
 {
-    char said[ERR_MSG_MAX_LEN];
-    VerbaLinea out = mmgr_line_over(said, sizeof(said));
+    char shown[ERR_MSG_MAX_LEN];
+    VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
     const embed_bool lined = (line_length != 1u) || (line[0] != '0');
     const embed_bool whole = length <= R2D_NOTE_BYTES;
     mmgr_line_put(&out, path);
@@ -149,8 +148,8 @@ static void r2d_import_note_said(const char *path, const char *line, size_t line
     mmgr_line_put(&out, ": note: ");
     (void)mmgr_line_put_n(&out, text, whole ? length : R2D_NOTE_BYTES);
     mmgr_line_put(&out, whole ? "\n" : "...\n");
-    const size_t said_length = mmgr_line_finish(&out);
-    r2d_import_log_said(said, said_length);
+    const size_t shown_length = mmgr_line_finish(&out);
+    r2d_import_log_put(shown, shown_length);
 }
 
 // The line of `size` bytes at `text` that begins at `at`: its length with no line end
@@ -161,17 +160,17 @@ static size_t r2d_import_line_length(const char *text, size_t size, size_t at)
     return (end != NULL) ? (size_t)(end - (text + at)) : (size - at);
 }
 
-// Each note of the import on the text `notes` said for the file `path`, and the text emptied. A note is a line
+// Each note of the import on the text `notes` shown for the file `path`, and the text emptied. A note is a line
 // `<line>: <text>` (spine.h)
-static void r2d_import_notes_said(const char *path, PlatformText *notes)
+static void r2d_import_notes_put(const char *path, PlatformText *notes)
 {
-    // the notes come from the pool, and with no room for their copy they stay unsaid but for this one refusal
+    // the notes come from the pool, and with no room for their copy this one refusal goes out in place of them
     const char *const bytes = platform_text_bytes(notes);
     if (bytes == NULL)
     {
         const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_NO_CELL);
-        r2d_import_note_said(path, "0", 1u, reason,
-                             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason, .cap = ERR_MSG_MAX_LEN));
+        r2d_import_note_put(path, "0", 1u, reason,
+                            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason, .cap = ERR_MSG_MAX_LEN));
         platform_text_reset(notes);
         return;
     }
@@ -186,16 +185,15 @@ static void r2d_import_notes_said(const char *path, PlatformText *notes)
             EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = note, .cap = length, .other = "0123456789");
         // each note has a colon and a blank after its line
         const size_t start = ((digits + 2u) < length) ? (digits + 2u) : length;
-        r2d_import_note_said(path, note, digits, note + start, length - start);
+        r2d_import_note_put(path, note, digits, note + start, length - start);
         at += length + 1u;
     }
     platform_text_reset(notes);
 }
 
-// Each refusal of the cut said, a line each. `answer` is the first one, at the file `path` and the line `line`. It goes
-// alone where the text of the refusals does not read, or holds none
-static void r2d_import_errors_said(R2d *r2d, R2dImport *import, const char *path, unsigned int line,
-                                   unsigned int answer)
+// Each refusal of the cut shown, a line each. `answer` is the first one, at the file `path` and the line `line`. It
+// goes alone where the text of the refusals does not read, or holds none
+static void r2d_import_errors_put(R2d *r2d, R2dImport *import, const char *path, unsigned int line, unsigned int answer)
 {
     const char *const bytes = platform_text_bytes(&import->errors);
     // the refusals are below REDDO2D_FILE_BYTES, which a size holds
@@ -207,13 +205,13 @@ static void r2d_import_errors_said(R2d *r2d, R2dImport *import, const char *path
     size_t at = 0u;
     while (at < size)
     {
-        char said[ERR_MSG_MAX_LEN];
-        VerbaLinea out = mmgr_line_over(said, sizeof(said));
+        char shown[ERR_MSG_MAX_LEN];
+        VerbaLinea out = mmgr_line_over(shown, sizeof(shown));
         const size_t length = r2d_import_line_length(bytes, size, at);
         // a path, a line and a reason are far below ERR_MSG_MAX_LEN bytes
         (void)mmgr_line_put_n(&out, bytes + at, length);
         (void)mmgr_line_finish(&out);
-        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = said);
+        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = shown);
         at += length + 1u;
     }
 }
@@ -252,7 +250,7 @@ static unsigned int r2d_import_read(R2dImport *import)
                       .late_out = &import->late, .boxed_out = &import->boxed);
 }
 
-// The file of `import` imported as r2d_import_read gives it, and its notes said. A binary of a version after 4.3 that
+// The file of `import` imported as r2d_import_read gives it, and its notes shown. A binary of a version after 4.3 that
 // does not read takes the JSON of its name beside it, where that file is there. A note then names the reason and the
 // JSON. The paths of `import` become those of that JSON
 static unsigned int r2d_import_found(R2dImport *import)
@@ -282,14 +280,14 @@ static unsigned int r2d_import_found(R2dImport *import)
             mmgr_line_put(&line, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer));
             mmgr_line_put(&line, ", and the import takes ");
             mmgr_line_put(&line, import->source);
-            r2d_import_note_said(binary, "0", 1u, instead, mmgr_line_finish(&line));
+            r2d_import_note_put(binary, "0", 1u, instead, mmgr_line_finish(&line));
             platform_text_cut(&import->notes, 0ULL);
             // the read of a version gave these bytes, and thus they are there
             g_platform_guard->buf_release(import->bytes, g_r2d_owner);
             answer = r2d_import_read(import);
         }
     }
-    r2d_import_notes_said(import->source, &import->notes);
+    r2d_import_notes_put(import->source, &import->notes);
     return answer;
 }
 
@@ -338,9 +336,9 @@ static int r2d_import_joined(char *out, const char *folder, const char *parting,
     return mmgr_line_finish(&line) != 0u;
 }
 
-// The atlases beside the file of the import cut, and their notes and refusals said. A skeleton that does not read,
+// The atlases beside the file of the import cut, and their notes and refusals shown. A skeleton that does not read,
 // where `read` is 0, names no images, and thus the cut takes no list of them. The count of the images that the cut put
-// goes into `images`. 1, or 0 with each reason said
+// goes into `images`. 1, or 0 with each reason shown
 static int r2d_import_cut(R2d *r2d, R2dImport *import, int read, unsigned int *images)
 {
     char refused[REDDO2D_ART_PATH] = {'\0'};
@@ -353,24 +351,24 @@ static int r2d_import_cut(R2d *r2d, R2dImport *import, int read, unsigned int *i
                                            .parts = read ? &import->parts : NULL, .owner = g_skeleton_owner,
                                            .line_out = &line, .path_out = refused, .errors_out = &import->errors,
                                            .record = &import->record, .written_out = &written, .kept_out = &kept);
-    r2d_import_notes_said(import->source, &import->notes);
+    r2d_import_notes_put(import->source, &import->notes);
     if (answer != REDDO2D_READ)
     {
-        r2d_import_errors_said(r2d, import, refused, line, answer);
+        r2d_import_errors_put(r2d, import, refused, line, answer);
     }
     *images = written + kept;
     if (*images != 0u)
     {
-        r2d_import_message_said(&(MessageCfg){.id = "r2d.import-spine-images",
-                                              .number_names = (const char *const[]){"written", "kept"},
-                                              .numbers = (const unsigned long long[]){written, kept},
-                                              .number_count = 2u});
+        r2d_import_message_put(&(MessageCfg){.id = "r2d.import-spine-images",
+                                             .number_names = (const char *const[]){"written", "kept"},
+                                             .numbers = (const unsigned long long[]){written, kept},
+                                             .number_count = 2u});
     }
     return answer == REDDO2D_READ;
 }
 
 // The text of the skeleton put through the record, and the files named. The path of the skeleton from the top of the
-// tree goes into `opened`, PATH_MAX_LEN bytes. It is empty where the text does not go. 1, or 0 with the reason said
+// tree goes into `opened`, PATH_MAX_LEN bytes. It is empty where the text does not go. 1, or 0 with the reason shown
 static int r2d_import_put(R2d *r2d, R2dImport *import, char *opened)
 {
     char file[PATH_MAX_LEN];
@@ -394,23 +392,23 @@ static int r2d_import_put(R2d *r2d, R2dImport *import, char *opened)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = opened, .src = relative, .bytes = sizeof(relative));
     if (import->record.kept == kept)
     {
-        r2d_import_message_said(&(MessageCfg){.id = "r2d.import-spine-written",
-                                              .names = (const char *const[]){"file"},
-                                              .values = (const char *const[]){relative},
-                                              .count = 1u});
+        r2d_import_message_put(&(MessageCfg){.id = "r2d.import-spine-written",
+                                             .names = (const char *const[]){"file"},
+                                             .values = (const char *const[]){relative},
+                                             .count = 1u});
         return 1;
     }
     // the put wrote that file, and thus its path from the top of the tree fits but for the `.new` in it
     const int named = r2d_import_joined(other, import->beside, "", put, "");
-    r2d_import_message_said(&(MessageCfg){.id = "r2d.import-spine-kept",
-                                          .names = (const char *const[]){"file", "other"},
-                                          .values = (const char *const[]){relative, named ? other : put},
-                                          .count = 2u});
+    r2d_import_message_put(&(MessageCfg){.id = "r2d.import-spine-kept",
+                                         .names = (const char *const[]){"file", "other"},
+                                         .values = (const char *const[]){relative, named ? other : put},
+                                         .count = 2u});
     return 1;
 }
 
 // The import of the file of `import`, whose texts are empty, into its folder. The path of a skeleton that went goes
-// into `opened`. 1, or 0 with each reason said
+// into `opened`. 1, or 0 with each reason shown
 static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
 {
     const unsigned int answer = r2d_import_found(import);
@@ -462,7 +460,7 @@ static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
 }
 
 // The file `path` from the top of the tree imported. The path of a skeleton that went goes into `opened`, which stays
-// empty where none does. 1, or 0 with each reason said
+// empty where none does. 1, or 0 with each reason shown
 static int r2d_import_file(R2d *r2d, const char *path, char *opened)
 {
     opened[0] = '\0';

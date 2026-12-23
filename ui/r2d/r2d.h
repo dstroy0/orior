@@ -290,21 +290,21 @@ void r2d_tool_used(const R2dCfg *args);
 void r2d_tools_lit(const R2dCfg *args);
 // The command `text` of Import Spine Skeleton, with the paths of its files from the top of the tree as its words. The
 // files import as r2d_import_files gives it. Where a person chose the command with no word, the picker of the system
-// opens. 1 where each file went, 0 with each reason said, and REACH_NONE where `text` is another command (r2d_import.c)
+// opens. 1 where each file went, 0 with each reason shown, and REACH_NONE where `text` is another command (r2d_import.c)
 int r2d_import_run(const R2dCfg *args);
 // The `count` files at `words`, each a JSON or a binary of Spine at its path from the top of the tree, imported in
 // their order. Each imports into a skeleton beside it, and the atlases beside it cut into the folder of the art. A file
 // that does not import does not stop the next one, and its atlases cut too.
 //
 // A file of the last import that a person changed stays, and the new one goes beside it. Then r2d starts on the first
-// skeleton that went. 1 where each file went, or 0 with each reason said (r2d_import_file.c)
+// skeleton that went. 1 where each file went, or 0 with each reason shown (r2d_import_file.c)
 int r2d_import_files(const R2dCfg *args);
 // The file `text`, a path from the top of the tree, opened. A game or a skeleton opens in an r2d of its own, and
 // another file opens in the window of tab. Tab starts where no window of it is open on the tree. 1, or 0 with the
-// reason said (r2d_import.c)
+// reason shown (r2d_import.c)
 int r2d_file_opened(const R2dCfg *args);
 // The file outside the tree at the whole path `text`, opened in the window of tab, which puts it beside its tree. Tab
-// starts where no window of it is open on the tree. 1, or 0 with the reason said (r2d_import.c)
+// starts where no window of it is open on the tree. 1, or 0 with the reason shown (r2d_import.c)
 int r2d_mount_opened(const R2dCfg *args);
 // The command `text` of the Help menu. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is no
 // command of that menu (r2d_help.c)
