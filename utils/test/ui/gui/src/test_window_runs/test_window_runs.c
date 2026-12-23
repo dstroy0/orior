@@ -2018,12 +2018,12 @@ void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_o
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-on"), s_dialog_body);
     s_trusted = 0;
-    s_window.preferences.displayed = 1;
-    s_window.preferences.focused = 1;
+    s_window.preferences_view.preferences.displayed = 1;
+    s_window.preferences_view.preferences.focused = 1;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-off"), s_dialog_body);
     TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
-    s_window.preferences.focused = 0;
+    s_window.preferences_view.preferences.focused = 0;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_window.trust_asked = 0;
@@ -2085,15 +2085,15 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
     TEST_ASSERT_TRUE(s_window.rights_asked);
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_window.rights_asked = 0;
-    s_window.preferences.displayed = 1;
-    s_window.preferences.focused = 1;
+    s_window.preferences_view.preferences.displayed = 1;
+    s_window.preferences_view.preferences.focused = 1;
     rights_asked();
     TEST_ASSERT_TRUE(s_window.rights_asked);
     TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
     TEST_ASSERT_EQUAL_STRING("wants the network", s_dialog_body);
     // the dialog over the main window where Preferences do not have the keys
     s_window.rights_asked = 0;
-    s_window.preferences.focused = 0;
+    s_window.preferences_view.preferences.focused = 0;
     rights_asked();
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_window.rights_asked = 0;
