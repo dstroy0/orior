@@ -56,7 +56,7 @@ static unsigned int tree_first(const WorkCfg *args, Rect body)
 // the box of the arrow of a row at `line`, stepped in by its depth
 static Rect tree_arrow(const WorkCfg *args, Rect line, unsigned int depth)
 {
-    // the depth of a row is 2 at most
+    // the depth of a row is below the count of the instances, and its steps are far inside an int
     return (Rect){line.x + (2 * gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND)) +
                       gameview_scaled(args, GUI_PANE_PAD_LEFT) + ((int)depth * gameview_scaled(args, GUI_PANE_GUIDE)),
                   line.y, gameview_scaled(args, GAMEVIEW_TREE_TWISTY), line.height};
@@ -96,7 +96,8 @@ static void tree_icon_draw(const WorkCfg *args, Rect line, int left, const char 
     }
 }
 
-// One row at `line`: the line of each row over it, then its arrow where rows stand under it, then its name
+// One row at `line`: the line of each row over it, then its arrow where rows stand under it, then its name. The name
+// of an instance that is not active is dim
 static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *row, int pointed)
 {
     const int one = gameview_scaled(args, 1);
@@ -125,7 +126,7 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
     const int name_x = box.x + box.width;
     gameview_text_draw(args, (Rect){name_x, line.y, line.x + line.width - name_x, line.height}, row->name,
                        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = sizeof(row->name)),
-                       args->palette->text, args->rect);
+                       (row->dim != 0u) ? args->palette->text_2 : args->palette->text, args->rect);
 }
 
 void gameview_tree_draw(const WorkCfg *args, Rect body)

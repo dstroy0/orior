@@ -5,6 +5,7 @@
 // (game_camera.c)
 #include "game_tool.h"
 #include "game_live.h"
+#include "game_nested.h"
 #include "game_snap.h"
 
 #include "../../../includes/arith/arith.h"
@@ -18,12 +19,18 @@
 // the part of the size of a gizmo that a drag of the middle of Scale adds to the scale at each pixel
 #define TOOL_SCALE_PIXEL 0.8
 
+// the least area of two axes of the length 1 that go along two ways
+#define TOOL_AREA_LEAST 1.0e-9
+
 // the reach outside a corner of the box where a drag turns the instance, in reaches of a press
 #define TOOL_CORNER 3
 
 // The instance that a gizmo is at. First its place in pixels of the room, its two scales, and its turn in degrees with
-// the cosine and the sine. Then the middle of the gizmo in pixels of the room. Then the box of its sprite from its
-// origin, in its own pixels: the left, the top, the right and the bottom. Last, whether the sprite has a box
+// the cosine and the sine. Then its skew in degrees, with the cosine and the sine of the turn of its way down. That
+// skew comes from a parent with two sizes of scale (transform.h).
+//
+// Then the middle of the gizmo in pixels of the room. Then the box of its sprite from its origin, in its own pixels:
+// the left, the top, the right and the bottom. Last, whether the sprite has a box
 typedef struct
 {
     double place[2];
@@ -31,6 +38,9 @@ typedef struct
     double angle;
     double cosine;
     double sine;
+    double shear;
+    double rise_cosine;
+    double rise_sine;
     double middle[2];
     double box[4];
     int boxed;
@@ -128,24 +138,50 @@ static void tool_back(const GameToolPose *pose, double x, double y, double out[2
     out[1] = (y * pose->cosine) + (x * pose->sine);
 }
 
-// the pose of the instance `index` of the game of `args` at the start of the game
+// The way `x`, `y` along the own axes of `pose` as a way of the room into `out`. The way down has the skew of the
+// instance
+static void tool_skewed(const GameToolPose *pose, double x, double y, double out[2])
+{
+    out[0] = (x * pose->cosine) + (y * pose->rise_sine);
+    out[1] = (y * pose->rise_cosine) - (x * pose->sine);
+}
+
+// the own place `x`, `y` of the sprite of `pose` as the way from its place in the room into `out`
+static void tool_out(const GameToolPose *pose, double x, double y, double out[2])
+{
+    tool_skewed(pose, x * pose->scale[0], y * pose->scale[1], out);
+}
+
+// The way `x`, `y` of the room into `out`, as a way along each own axis of `pose`. An instance whose two axes go along
+// one line has no such way, and `out` is then 0, 0
+static void tool_in(const GameToolPose *pose, double x, double y, double out[2])
+{
+    const double area = (pose->cosine * pose->rise_cosine) + (pose->sine * pose->rise_sine);
+    const int flat = arith_abs(area) < TOOL_AREA_LEAST;
+    out[0] = flat ? 0.0 : (((x * pose->rise_cosine) - (y * pose->rise_sine)) / area);
+    out[1] = flat ? 0.0 : (((y * pose->cosine) + (x * pose->sine)) / area);
+}
+
+// the pose of the instance `index` of the game of `args` in the room
 static GameToolPose tool_pose(const GameToolCfg *args)
 {
     const Reddo2dWorld *const world = &args->runner->world;
-    Reddo2dPlacement live;
-    const Reddo2dPlacement *const placement = &live;
-    (void)game_live_placement(&(GameLiveCfg){.index = args->index, .drawn = 1, .placement_out = &live});
+    Reddo2dTransform frame = {0};
+    (void)game_nested_frame(&(GameNestedCfg){.index = args->index, .frame_out = &frame});
+    const Reddo2dPlacement *const placement = &args->runner->play.game.placements[args->index];
     // the instance of a game that plays shows the sprite that the world gives it
     const unsigned int row = game_live_plays(&(GameLiveCfg){.index = args->index})
                                  ? game_live_row(&(GameLiveCfg){.index = args->index})
                                  : REDDO2D_NONE;
     const unsigned int sprite = (row != REDDO2D_NONE) ? world->sprite[row] : world->object_sprite[placement->object];
-    GameToolPose pose = {.place = {tool_value(placement->x), tool_value(placement->y)},
-                         .scale = {tool_value(placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE]),
-                                   tool_value(placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE])},
-                         .angle = tool_value(placement->value[REDDO2D_PLACEMENT_IMAGE_ANGLE])};
+    GameToolPose pose = {.place = {tool_value(frame.x), tool_value(frame.y)},
+                         .scale = {tool_value(frame.xscale), tool_value(frame.yscale)},
+                         .angle = tool_value(frame.angle),
+                         .shear = tool_value(frame.shear)};
     pose.cosine = arith_cos(pose.angle / TOOL_DEGREES);
     pose.sine = arith_sin(pose.angle / TOOL_DEGREES);
+    pose.rise_cosine = arith_cos((pose.angle + pose.shear) / TOOL_DEGREES);
+    pose.rise_sine = arith_sin((pose.angle + pose.shear) / TOOL_DEGREES);
     pose.middle[0] = pose.place[0];
     pose.middle[1] = pose.place[1];
     if (sprite == REDDO2D_NONE)
@@ -161,8 +197,7 @@ static GameToolPose tool_pose(const GameToolCfg *args)
     if (pose.boxed && s_tool.center)
     {
         double way[2];
-        tool_turned(&pose, pose.scale[0] * (pose.box[0] + pose.box[2]) * 0.5,
-                    pose.scale[1] * (pose.box[1] + pose.box[3]) * 0.5, way);
+        tool_out(&pose, (pose.box[0] + pose.box[2]) * 0.5, (pose.box[1] + pose.box[3]) * 0.5, way);
         pose.middle[0] += way[0];
         pose.middle[1] += way[1];
     }
@@ -172,8 +207,8 @@ static GameToolPose tool_pose(const GameToolCfg *args)
 // 1 where the game has the instance of `args`, and the world has it still while the game plays. Else 0
 static int tool_lives(const GameToolCfg *args)
 {
-    Reddo2dPlacement live;
-    return game_live_placement(&(GameLiveCfg){.index = args->index, .placement_out = &live});
+    Reddo2dTransform frame;
+    return game_nested_frame(&(GameNestedCfg){.index = args->index, .frame_out = &frame});
 }
 
 int game_tool_placed(const GameToolCfg *args)
@@ -240,7 +275,7 @@ int game_tool_gizmo(const GameToolCfg *args)
         const int right = (corner == 1u) || (corner == 2u);
         const int low = corner >= 2u;
         double way[2];
-        tool_turned(&pose, pose.scale[0] * pose.box[right ? 2 : 0], pose.scale[1] * pose.box[low ? 3 : 1], way);
+        tool_out(&pose, pose.box[right ? 2 : 0], pose.box[low ? 3 : 1], way);
         tool_framed(args, pose.place[0] + way[0], pose.place[1] + way[1], gizmo->corner[corner]);
     }
     return 1;
@@ -450,8 +485,8 @@ static unsigned int tool_scaled(double wide, double tall, double value[GAME_TOOL
 {
     const GameToolPose *const start = &s_tool.start;
     double way[2];
-    tool_back(start, start->place[0] - start->middle[0], start->place[1] - start->middle[1], way);
-    tool_turned(start, way[0] * wide, way[1] * tall, way);
+    tool_in(start, start->place[0] - start->middle[0], start->place[1] - start->middle[1], way);
+    tool_skewed(start, way[0] * wide, way[1] * tall, way);
     value[GAME_TOOL_X] = start->middle[0] + way[0];
     value[GAME_TOOL_Y] = start->middle[1] + way[1];
     value[GAME_TOOL_XSCALE] = start->scale[0] * wide;
@@ -492,7 +527,7 @@ static unsigned int tool_boxed(const GameToolCfg *args, double value[GAME_TOOL_V
     const unsigned int part = s_tool.grip - R2D_SCENE_GRIP_BOX;
     const unsigned int side[2] = {part % 3u, part / 3u};
     double way[2];
-    tool_back(start, (double)args->x - s_tool.pressed[0], (double)args->y - s_tool.pressed[1], way);
+    tool_in(start, (double)args->x - s_tool.pressed[0], (double)args->y - s_tool.pressed[1], way);
     double steps[2] = {tool_way(args, way[0]), tool_way(args, way[1])};
     // the box snaps to no line of the grid, and thus its axes count as those of a turned instance
     const int snapped = game_snap_moved(&(GameSnapCfg){
@@ -517,8 +552,7 @@ static unsigned int tool_boxed(const GameToolCfg *args, double value[GAME_TOOL_V
         times[1] = both;
     }
     double shift[2];
-    tool_turned(start, fixed[0] * start->scale[0] * (1.0 - times[0]), fixed[1] * start->scale[1] * (1.0 - times[1]),
-                shift);
+    tool_out(start, fixed[0] * (1.0 - times[0]), fixed[1] * (1.0 - times[1]), shift);
     value[GAME_TOOL_X] = start->place[0] + shift[0];
     value[GAME_TOOL_Y] = start->place[1] + shift[1];
     value[GAME_TOOL_XSCALE] = start->scale[0] * times[0];

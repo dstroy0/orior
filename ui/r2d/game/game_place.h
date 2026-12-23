@@ -5,18 +5,19 @@
 // the instance and then through its turn. A drag of the pointer goes the way back (game_place.c)
 #ifndef R2D_GAME_PLACE_H
 #define R2D_GAME_PLACE_H
+#include "../../../includes/reddo/reddo2d/transform.h"
 #include "game_editor.h"
 
 typedef struct GamePlaceCfg GamePlaceCfg;
 
-// The matrix of an instance as its game begins it. A place of its own across goes to the room by the numbers 0 and 2,
+// The matrix of an instance in the room. A place of its own across goes to the room by the numbers 0 and 2,
 // and a place down goes by the numbers 1 and 3
 typedef struct
 {
     double way[4];
 } GamePlace;
 
-// the matrix of the instance `placement` into `place_out`, from its scales and its turn
+// the matrix of the Transform `frame` of the room into `place_out`, from its scales, its turn and its skew
 void game_place_of(const GamePlaceCfg *args);
 // the own place `own_x`, `own_y` in 16.16 as the way from the origin of the instance `place` into `way_out`, in 16.16
 void game_place_out(const GamePlaceCfg *args);
@@ -26,7 +27,7 @@ void game_place_back(const GamePlaceCfg *args);
 
 struct GamePlaceCfg
 {
-    const Reddo2dPlacement *placement;
+    const Reddo2dTransform *frame;
     GamePlace *place_out;
     const GamePlace *place;
     embed_i32 own_x;

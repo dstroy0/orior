@@ -34,13 +34,18 @@ typedef struct R2dGameTreeCfg R2dGameTreeCfg;
 // state.
 //
 // `hidden` is 1 where its eye is off, and `hidden_mixed` is 1 where a row under it has the other state of that.
-// `before` is the state of its eye from before an isolation. `id` is the identity that keeps each state over a read
+// `before` is the state of its eye from before an isolation. `id` is the identity that keeps each state over a read.
+//
+// `dim` is 1 for an instance that is not active, and for the light that it carries. `over` is the place of the row over
+// it among all rows, REDDO2D_NONE for the room
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int kind;
     unsigned int index;
     unsigned int line;
+    unsigned int over;
+    unsigned int dim;
     unsigned int depth;
     unsigned int parent;
     unsigned int closed;

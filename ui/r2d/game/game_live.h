@@ -7,6 +7,7 @@
 #ifndef R2D_GAME_LIVE_H
 #define R2D_GAME_LIVE_H
 #include "../../../includes/reddo/reddo2d/runner.h"
+#include "../../../includes/reddo/reddo2d/transform.h"
 #include "game_editor.h"
 #include "game_lens.h"
 
@@ -21,9 +22,14 @@ int game_live_plays(const GameLiveCfg *args);
 // The row of the world that has the instance of the placement `index`, REDDO2D_NONE where the world has it no more
 unsigned int game_live_row(const GameLiveCfg *args);
 // The placement `index` into `placement_out`. While the game plays, its place, its scales, its turn and its other
-// values are those of its instance. Where `drawn` is 1, its place is that of the last frame, between two steps. 1, or 0
-// where the game has no such placement or the world has its instance no more
+// values are those of its instance. They are inside its parent, as those of the line are. 1, or 0 where the game has
+// no such placement or the world has its instance no more
 int game_live_placement(const GameLiveCfg *args);
+// The Transform in the room of the instance of the placement `index` into `frame_out`, while the game plays. Its place
+// is that of the last frame, between two steps. 1, or 0 where the world has the instance no more
+int game_live_frame(const GameLiveCfg *args);
+// 1 where the world has the instance of the placement `index`, and it and each instance above it are active, else 0
+int game_live_active(const GameLiveCfg *args);
 // the lens of the view of the game at the last frame, between two steps, into `lens_out`
 void game_live_lens(const GameLiveCfg *args);
 // The value `value` put into the variable `variable` (reddo2d.h) of the instance of the placement `index`. 1, or 0
@@ -34,8 +40,8 @@ struct GameLiveCfg
 {
     Reddo2dRunner *runner;
     unsigned int index;
-    int drawn;
     Reddo2dPlacement *placement_out;
+    Reddo2dTransform *frame_out;
     GameLens *lens_out;
     unsigned int variable;
     double value;

@@ -611,7 +611,8 @@ typedef struct
 // A key of a statement of a game. `key` is the word of the key, or the name of a word that the statement holds by its
 // place. `at` and `length` are the place and the bytes of its value in the text, and `at` is REDDO2D_NONE where the
 // line gives no value. For a key that the line writes before its value, `from` is the place of that word. `keyed` is 1
-// for such a key, and 0 for a word by its place or a word that stands alone
+// for such a key, and 0 for a word by its place or a word that stands alone. `spaced` is 1 for a key whose value is a
+// text, which can have blanks in quotes
 typedef struct
 {
     const char *key;
@@ -619,6 +620,7 @@ typedef struct
     unsigned int length;
     unsigned int from;
     unsigned int keyed;
+    unsigned int spaced;
 } Reddo2dGameKey;
 
 // the keys of one statement at most: the words by their place, then each row of its table of keys

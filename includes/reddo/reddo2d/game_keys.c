@@ -60,7 +60,8 @@ static void keys_laid(Reddo2dGameKey *rows, const StatementKey *keys, unsigned i
                                     .at = REDDO2D_NONE,
                                     .length = 0u,
                                     .from = REDDO2D_NONE,
-                                    .keyed = (keys[at].type != alone) ? 1u : 0u};
+                                    .keyed = (keys[at].type != alone) ? 1u : 0u,
+                                    .spaced = (keys[at].type == STATEMENT_TEXT) ? 1u : 0u};
     }
 }
 

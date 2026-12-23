@@ -7,6 +7,7 @@
 
 #include "../../../includes/editor/view.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "game_nested.h"
 #include "game_place.h"
 
 // The shapes of the selection. First the first point and the count of the points of its light, and whether the light
@@ -68,18 +69,24 @@ static unsigned int shapes_of(const GameShapeCfg *args, GameShapes *shapes)
     {
         return 0u;
     }
-    const Reddo2dPlacement *const placement = &game->placements[args->selected];
-    const Reddo2dObject *const object = &game->objects[placement->object];
+    const Reddo2dObject *const object = &game->objects[game->placements[args->selected].object];
+    // an instance that is not active draws no light and casts no shadow, and thus it shows no shape
+    Reddo2dTransform frame = {0};
+    const GameNestedCfg nested = {.index = args->selected, .frame_out = &frame};
+    if (!game_nested_frame(&nested) || !game_nested_active(&nested))
+    {
+        return 0u;
+    }
     long long lit[2];
-    game_place_of(&(GamePlaceCfg){.placement = placement, .place_out = &shapes->way});
+    game_place_of(&(GamePlaceCfg){.frame = &frame, .place_out = &shapes->way});
     game_place_out(&(GamePlaceCfg){.place = &shapes->way,
                                    .own_x = object->value[REDDO2D_OBJECT_LIGHT_X],
                                    .own_y = object->value[REDDO2D_OBJECT_LIGHT_Y],
                                    .way_out = lit});
-    shapes->place_x = placement->x;
-    shapes->place_y = placement->y;
-    shapes->light_x = placement->x + lit[0];
-    shapes->light_y = placement->y + lit[1];
+    shapes->place_x = frame.x;
+    shapes->place_y = frame.y;
+    shapes->light_x = frame.x + lit[0];
+    shapes->light_y = frame.y + lit[1];
     if (object->lamp != REDDO2D_NONE)
     {
         const Reddo2dLight *const light = &game->lights[object->lamp];

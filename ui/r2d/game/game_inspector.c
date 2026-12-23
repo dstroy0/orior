@@ -160,6 +160,7 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
                                         .line = line,
                                         .given = given ? 1u : 0u,
                                         .keyed = read->keyed,
+                                        .spaced = read->spaced,
                                         .refused = (given && !fits) ? 1u : 0u};
         const char *const value = (given && fits) ? text + read->at
                                                   : ((given) ? EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg,
@@ -386,8 +387,11 @@ int r2d_game_editor_typed(const R2dGameEditorCfg *args)
         return 0;
     }
     const unsigned long long room = R2D_GAME_EDITOR_VALUE_BYTES - 1u - s_inspector.field_length;
+    // a text takes a blank, the first of the gaps, and its write puts it in quotes
+    R2dGameEditorRow row = {.spaced = 0u};
+    const unsigned int blank = (inspector_row(s_inspector.editing, &row) && (row.spaced != 0u)) ? 1u : 0u;
     const int parted = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->text, .cap = args->length,
-                                  .other = s_gaps, .other_cap = sizeof(s_gaps) - 1u) != args->length;
+                                  .other = s_gaps + blank, .other_cap = sizeof(s_gaps) - 1u - blank) != args->length;
     s_inspector.refused = (args->length > room) ? REDDO2D_TEXT_LONG : (parted ? REDDO2D_WORD_COUNT : REDDO2D_READ);
     if (s_inspector.refused != REDDO2D_READ)
     {

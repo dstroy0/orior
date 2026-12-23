@@ -5,6 +5,7 @@
 // of the line, and it copies each other word. The replace is that of the shapes (game_shape_write.c)
 #include "game_inspector.h"
 #include "game_live.h"
+#include "game_nested.h"
 #include "game_replace.h"
 #include "game_tool.h"
 
@@ -160,6 +161,29 @@ static int tool_live_written(const GameToolCfg *args)
     return taken;
 }
 
+// The values `args->value` of the room as the values of the line into `local`: those inside the parent of the instance.
+// A value that does not go in is that of the instance now. 1, or 0 where the parent gives no way back
+static int tool_local(const GameToolCfg *args, double local[GAME_TOOL_VALUES])
+{
+    Reddo2dTransform frame = {0};
+    int taken = game_nested_frame(&(GameNestedCfg){.index = args->index, .frame_out = &frame});
+    embed_i32 *const rooms[GAME_TOOL_VALUES] = {&frame.x, &frame.y, &frame.xscale, &frame.yscale, &frame.angle};
+    for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
+    {
+        taken = taken && ((((args->written >> value) & 1u) == 0u) ||
+                          (statement_fixed(args->value[value], rooms[value]) == REDDO2D_READ));
+    }
+    EMBED_CALL(reddo2d_transform.turned, Reddo2dTransformCfg, .transform = &frame);
+    Reddo2dTransform inside = {0};
+    taken = taken && game_nested_local(&(GameNestedCfg){.index = args->index, .frame = &frame, .local_out = &inside});
+    const embed_i32 lines[GAME_TOOL_VALUES] = {inside.x, inside.y, inside.xscale, inside.yscale, inside.angle};
+    for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
+    {
+        local[value] = (double)lines[value] / 65536.0;
+    }
+    return taken;
+}
+
 int game_tool_written(const GameToolCfg *args)
 {
     if (game_live_plays(&(GameLiveCfg){.index = args->index}))
@@ -168,9 +192,16 @@ int game_tool_written(const GameToolCfg *args)
     }
     const Reddo2dGame *const game = &args->runner->play.game;
     const Reddo2dPlacement *const placement = &game->placements[args->index];
+    // an instance with no parent keeps each value as the drag gives it
+    double local[GAME_TOOL_VALUES];
+    const int nested = placement->parent != REDDO2D_NONE;
+    if (nested && !tool_local(args, local))
+    {
+        return 0;
+    }
     GameToolEntry entry = {.placement = placement,
                            .object = &game->objects[placement->object],
-                           .value = args->value,
+                           .value = nested ? local : args->value,
                            .written = args->written};
     return game_replace_sent(&(GameReplaceCfg){
         .key = args->key, .each = tool_line_read, .context = &entry, .replace = &entry.replace, .drag = args->drag});

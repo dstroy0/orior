@@ -15,6 +15,7 @@
 #include "game_handle.h"
 #include "game_inspector.h"
 #include "game_live.h"
+#include "game_nested.h"
 #include "game_options.h"
 #include "game_play.h"
 #include "game_profile.h"
@@ -182,6 +183,7 @@ static void editor_stopped(void)
 {
     s_editor.running = 0u;
     game_live_begun(&(GameLiveCfg){.runner = NULL});
+    game_nested_read(&(GameNestedCfg){.game = NULL});
     game_frame_cleared(&(GameFrameCfg){.runner = NULL});
     game_batch_cleared(&(GameBatchCfg){.runner = NULL});
     game_body_cleared(&(GameBodyCfg){.world = NULL});
@@ -280,6 +282,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
         s_editor.running = 1u;
         s_editor.owed = 1u;
         game_live_begun(&(GameLiveCfg){.runner = &s_editor.runner});
+        game_nested_read(&(GameNestedCfg){.game = &s_editor.runner.play.game});
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
         if (EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL))
         {

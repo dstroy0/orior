@@ -21,13 +21,14 @@ static double place_value(embed_i32 value)
 
 void game_place_of(const GamePlaceCfg *args)
 {
-    const embed_i32 *const value = args->placement->value;
-    const double across = place_value(value[REDDO2D_PLACEMENT_IMAGE_XSCALE]);
-    const double down = place_value(value[REDDO2D_PLACEMENT_IMAGE_YSCALE]);
-    const double turn = place_value(value[REDDO2D_PLACEMENT_IMAGE_ANGLE]) * PLACE_RADIANS;
-    const double cosine = arith_cos(turn);
-    const double sine = arith_sin(turn);
-    *args->place_out = (GamePlace){{across * cosine, down * sine, -across * sine, down * cosine}};
+    const Reddo2dTransform *const frame = args->frame;
+    const double across = place_value(frame->xscale);
+    const double down = place_value(frame->yscale);
+    const double turn = place_value(frame->angle) * PLACE_RADIANS;
+    // the way down has the skew too
+    const double rise = turn + (place_value(frame->shear) * PLACE_RADIANS);
+    *args->place_out = (GamePlace){
+        {across * arith_cos(turn), down * arith_sin(rise), -across * arith_sin(turn), down * arith_cos(rise)}};
 }
 
 void game_place_out(const GamePlaceCfg *args)

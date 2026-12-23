@@ -92,6 +92,38 @@ void game_live_lens(const GameLiveCfg *args)
                                  live_between(world->view_yprevious, world->view_y), s_live.runner->scale, 1u};
 }
 
+// the value of the variable `variable` of the row `row` of the world
+static embed_i32 live_value(unsigned int row, unsigned int variable)
+{
+    return EMBED_CALL(reddo2d_world.value, Reddo2dWorldCfg, .world_read = &s_live.runner->world, .row = row,
+                      .variable = variable);
+}
+
+int game_live_frame(const GameLiveCfg *args)
+{
+    const unsigned int row = game_live_row(args);
+    if (row == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    const Reddo2dWorld *const world = &s_live.runner->world;
+    *args->frame_out = (Reddo2dTransform){
+        .x = live_between(world->xprevious[row], world->x[row]),
+        .y = live_between(world->yprevious[row], world->y[row]),
+        .xscale = world->image_xscale[row],
+        .yscale = world->image_yscale[row],
+        .angle = world->image_angle[row],
+        .shear = world->image_shear[row],
+        .turn = {world->turn_cosine[row], world->turn_sine[row], world->rise_cosine[row], world->rise_sine[row]}};
+    return 1;
+}
+
+int game_live_active(const GameLiveCfg *args)
+{
+    const unsigned int row = game_live_row(args);
+    return (row != REDDO2D_NONE) && REDDO2D_ACTIVE(s_live.runner->world.flags[row]);
+}
+
 int game_live_placement(const GameLiveCfg *args)
 {
     if ((s_live.runner == NULL) || (args->index >= s_live.runner->play.game.count.placements))
@@ -110,15 +142,15 @@ int game_live_placement(const GameLiveCfg *args)
         return 0;
     }
     const Reddo2dWorld *const world = &s_live.runner->world;
-    placement->x = args->drawn ? live_between(world->xprevious[row], world->x[row]) : world->x[row];
-    placement->y = args->drawn ? live_between(world->yprevious[row], world->y[row]) : world->y[row];
+    placement->x = live_value(row, REDDO2D_VARIABLE_LOCAL_X);
+    placement->y = live_value(row, REDDO2D_VARIABLE_LOCAL_Y);
     embed_i32 *const value = placement->value;
     value[REDDO2D_PLACEMENT_DEPTH] = world->depth[row];
     value[REDDO2D_PLACEMENT_VISIBLE] = ((world->flags[row] & REDDO2D_VISIBLE) != 0u) ? REDDO2D_FIXED(1) : 0;
     value[REDDO2D_PLACEMENT_IMAGE_SPEED] = world->image_speed[row];
-    value[REDDO2D_PLACEMENT_IMAGE_XSCALE] = world->image_xscale[row];
-    value[REDDO2D_PLACEMENT_IMAGE_YSCALE] = world->image_yscale[row];
-    value[REDDO2D_PLACEMENT_IMAGE_ANGLE] = world->image_angle[row];
+    value[REDDO2D_PLACEMENT_IMAGE_XSCALE] = live_value(row, REDDO2D_VARIABLE_LOCAL_XSCALE);
+    value[REDDO2D_PLACEMENT_IMAGE_YSCALE] = live_value(row, REDDO2D_VARIABLE_LOCAL_YSCALE);
+    value[REDDO2D_PLACEMENT_IMAGE_ANGLE] = live_value(row, REDDO2D_VARIABLE_LOCAL_ANGLE);
     value[REDDO2D_PLACEMENT_IMAGE_ALPHA] = world->image_alpha[row];
     value[REDDO2D_PLACEMENT_ACTIVE] = ((world->flags[row] & REDDO2D_INACTIVE_SELF) == 0u) ? REDDO2D_FIXED(1) : 0;
     return 1;

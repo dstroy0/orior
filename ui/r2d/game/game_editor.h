@@ -44,8 +44,10 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 #define R2D_GAME_EDITOR_SAMPLES 120u
 
 // A row of the inspector: a key of a statement and its value. `line` is the line of the statement, from 1. `given` is
-// 1 where the line gives the value. `keyed` is 1 for a key that the line writes before its value. A value past
-// R2D_GAME_EDITOR_VALUE_BYTES is a refusal. Then `refused` is 1 and `value` holds the reason in its place.
+// 1 where the line gives the value. `keyed` is 1 for a key that the line writes before its value. `spaced` is 1 for a
+// value that is a text, which can have blanks.
+//
+// A value past R2D_GAME_EDITOR_VALUE_BYTES is a refusal. Then `refused` is 1 and `value` holds the reason in its place.
 //
 // `kind` is a R2D_GAME_EDITOR_ROW_* kind. The key of a batch or a lamp is its name, and it has no line
 typedef struct
@@ -56,6 +58,7 @@ typedef struct
     unsigned int line;
     unsigned int given;
     unsigned int keyed;
+    unsigned int spaced;
     unsigned int refused;
     unsigned int kind;
 } R2dGameEditorRow;
@@ -243,8 +246,8 @@ int r2d_game_editor_inspected(const R2dGameEditorCfg *args);
 // began. While the light batches or the 2D profiler are open, no edit begins. The row of a lamp or of the profiler
 // selects it, and the answer is 1 where the selection changed
 int r2d_game_editor_row_pressed(const R2dGameEditorCfg *args);
-// The `length` bytes of `text` added to the field of the edit. A text past the field or with a gap in it is a refusal.
-// Then the field stays as it was and holds the reason. 1 where the field changed
+// The `length` bytes of `text` added to the field of the edit. A text past the field is a refusal. So is a text with a
+// blank, where the value is no text. Then the field stays as it was and holds the reason. 1 where the field changed
 int r2d_game_editor_typed(const R2dGameEditorCfg *args);
 // The key `name` while an edit is open. Backspace takes the last character of the field, and Escape ends the edit.
 // Enter writes the field into the view `key` as one step of the undo, and ends the edit:

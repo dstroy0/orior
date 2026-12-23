@@ -5,18 +5,21 @@
 // It stays from one read of the game to the next.
 //
 // The arrows copy those of the tree of a skeleton (ui/r2d/skeleton/skeleton_editor_fold.c). The identity of a row is a
-// digest of its kind, its name and the identity of its parent. That of an instance has its turn among the instances of
-// its object too, as they have one name. A read puts the identities of the closed rows into one
+// digest of its kind, its name and the identity of its parent. That of an instance with no name has its turn among such
+// instances of its object too, as they show one name. A read puts the identities of the closed rows into one
 // temporary cell at their count and sorts it once. A binary search then finds each new row in it. The rows in each
-// other state go into a cell of the same shape
+// other state go into a cell of the same shape.
+//
+// An instance with a parent has its row under that of its parent. The instances have the order of the text, and the
+// rows have that of the tree. One temporary cell gives the first child and the next sibling of each instance for the
+// fill
 #include "game_tree.h"
 #include "../../../includes/compositor/compositor_internal.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the depth of the light of an instance, the deepest row
-#define GAME_TREE_DEEPEST 2u
+#include "game_nested.h"
 
 // the rows of an instance: its own, and that of the light that its object carries
 #define GAME_TREE_INSTANCE_ROWS 2u
@@ -40,12 +43,11 @@ typedef struct
 } GameTreePick;
 
 // The tree: its rows and their count, and the places of the rows on show with theirs. Both are in the cell of `rows`,
-// which has room for `room` of each. A byte for each layer, each light and each placement is in that cell too, for the
-// draw of the Scene.
+// which has room for `room` of each. The place of the row of each instance is in that cell too. Then comes a byte for
+// each layer, each light and each placement, for the draw of the Scene.
 //
-// Then comes the place of the first row of an instance. The rows from there to the last are in the order of the
-// instances. Then whether the rows show, which a refusal of the game takes away, and whether the cell is on the
-// temporary tier.
+// Then comes the count of the instances. Then whether the rows show, which a refusal of the game takes away, and
+// whether the cell is on the temporary tier.
 //
 // Then come the selection, and the counts of the layers and the lights. Last, whether an isolation runs, and whether
 // the switch of the eyes shows each row
@@ -53,6 +55,7 @@ typedef struct
 {
     R2dGameTreeRow *rows;
     unsigned int *seen;
+    unsigned int *placed;
     unsigned char *hides;
     size_t room;
     unsigned int count;
@@ -157,19 +160,17 @@ static void tree_seen_listed(void)
 }
 
 // The identity of each row, whether rows stand under it, and its states from the sorted rows `folds` of each state.
-// Until here the identity of an instance is its turn among the instances of its object, and 0 for each other row
+// Until here the identity of an instance with no name is its turn among those of its object, and 0 for each other row
 static void tree_folds_put(const GameTreeFolds *folds)
 {
-    // the identity of the last row at each depth, after a 0 for the rows at the top
-    unsigned long long above[GAME_TREE_DEEPEST + 2u] = {0ULL};
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
         R2dGameTreeRow *const row = &s_tree.rows[at];
-        row->id =
-            EMBED_CALL(compositor_kept_digest, CompositorDigestCfg,
-                       .seed = above[row->depth] + row->kind + (row->id << 8u), .bytes = row->name,
-                       .count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES));
-        above[row->depth + 1u] = row->id;
+        // the row over a row comes before it, and thus it has its identity
+        const unsigned long long over = (row->over != REDDO2D_NONE) ? s_tree.rows[row->over].id : 0ULL;
+        row->id = EMBED_CALL(
+            compositor_kept_digest, CompositorDigestCfg, .seed = over + row->kind + (row->id << 8u), .bytes = row->name,
+            .count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES));
         row->parent = (((at + 1u) < s_tree.count) && (s_tree.rows[at + 1u].depth > row->depth)) ? 1u : 0u;
         row->closed = row->parent & tree_fold_held(&folds[GAME_TREE_CLOSED], row->id);
         row->off = tree_fold_held(&folds[GAME_TREE_OFF], row->id);
@@ -241,13 +242,88 @@ static int tree_carried(const Reddo2dGame *game, unsigned int light)
     return object < game->count.objects;
 }
 
+// The children of each instance of `game` put into `links`, in the order of their lines. The first numbers have the
+// first child of each instance, at the place of the instance. As many numbers after them have its next sibling. The
+// answer is the first instance with no parent, and its siblings are the others with none
+static unsigned int tree_linked(const Reddo2dGame *game, unsigned int *links)
+{
+    const unsigned int count = game->count.placements;
+    unsigned int *const next = links + count;
+    // each byte of REDDO2D_NONE is 0xff
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = links, .val = 0xff, .bytes = 2u * (size_t)count * sizeof(*links));
+    unsigned int first = REDDO2D_NONE;
+    // the last instance goes first, and thus each one stands before its later siblings
+    for (unsigned int left = count; left > 0u; left -= 1u)
+    {
+        const unsigned int at = left - 1u;
+        const unsigned int up = game->placements[at].parent;
+        unsigned int *const head = (up == REDDO2D_NONE) ? &first : &links[up];
+        next[at] = *head;
+        *head = at;
+    }
+    return first;
+}
+
+// The row of the instance `at` of `game` put after the last row, then that of the light which its object carries. An
+// instance with no name shows the name of its object, and `turns` counts such instances of each object
+static void tree_instance_added(const Reddo2dGame *game, unsigned int at, unsigned int *turns)
+{
+    const Reddo2dPlacement *const placement = &game->placements[at];
+    const Reddo2dObject *const object = &game->objects[placement->object];
+    const int named = placement->name[0] != '\0';
+    const unsigned int turn = named ? 0u : turns[placement->object];
+    turns[placement->object] += named ? 0u : 1u;
+    const unsigned int over = (placement->parent == REDDO2D_NONE) ? 0u : s_tree.placed[placement->parent];
+    const unsigned int row = s_tree.count;
+    s_tree.placed[at] = row;
+    const unsigned int depth = s_tree.rows[over].depth + 1u;
+    tree_added((R2dGameTreeRow){.kind = R2D_GAME_TREE_INSTANCE,
+                                .index = at,
+                                .line = placement->line,
+                                .over = over,
+                                .depth = depth,
+                                .id = turn},
+               named ? placement->name : object->name);
+    if (object->lamp != REDDO2D_NONE)
+    {
+        const Reddo2dLight *const light = &game->lights[object->lamp];
+        tree_added(
+            (R2dGameTreeRow){
+                .kind = R2D_GAME_TREE_CARRIED, .index = at, .line = light->line, .over = row, .depth = depth + 1u},
+            light->name);
+    }
+}
+
+// The rows of the instances of `game`, each one before its children and those before its next sibling. The numbers at
+// `links` have room for two of each instance, then for one of each object, all 0. The walk goes from a last sibling up
+// to its parent, and it needs no other memory
+static void tree_instances_filled(const Reddo2dGame *game, unsigned int *links)
+{
+    const unsigned int count = game->count.placements;
+    unsigned int *const turns = links + (2u * (size_t)count);
+    const unsigned int *const next = links + count;
+    unsigned int at = tree_linked(game, links);
+    s_tree.instances = count;
+    while (at != REDDO2D_NONE)
+    {
+        tree_instance_added(game, at, turns);
+        unsigned int after = links[at];
+        for (unsigned int up = at; (after == REDDO2D_NONE) && (up != REDDO2D_NONE); up = game->placements[up].parent)
+        {
+            after = next[up];
+        }
+        at = after;
+    }
+}
+
 // The rows of `play` for its room `room`. The room takes the name of its map. Where the game has no map, it takes the
-// name in the statement `game`. `turns` counts the instances of each object, and it is NULL where the pool has no cell
-static void tree_filled(const Reddo2dPlay *play, unsigned int room, unsigned int *turns)
+// name in the statement `game`. `links` is as tree_instances_filled takes it
+static void tree_filled(const Reddo2dPlay *play, unsigned int room, unsigned int *links)
 {
     const Reddo2dGame *const game = &play->game;
     const int mapped = room < game->count.maps;
     tree_added((R2dGameTreeRow){.kind = R2D_GAME_TREE_ROOM,
+                                .over = REDDO2D_NONE,
                                 .line = mapped ? game->maps[room].line : game->head[REDDO2D_HEAD_GAME].line},
                mapped ? game->maps[room].name : game->name);
     for (unsigned int at = 0u; mapped && (at < play->maps[room].layers_count); at += 1u)
@@ -264,34 +340,13 @@ static void tree_filled(const Reddo2dPlay *play, unsigned int room, unsigned int
                 game->lights[at].name);
         }
     }
-    s_tree.instances = s_tree.count;
-    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
-    {
-        const Reddo2dPlacement *const placement = &game->placements[at];
-        const Reddo2dObject *const object = &game->objects[placement->object];
-        unsigned int turn = 0u;
-        if (turns != NULL)
-        {
-            turn = turns[placement->object];
-            turns[placement->object] = turn + 1u;
-        }
-        tree_added(
-            (R2dGameTreeRow){
-                .kind = R2D_GAME_TREE_INSTANCE, .index = at, .line = placement->line, .depth = 1u, .id = turn},
-            object->name);
-        if (object->lamp != REDDO2D_NONE)
-        {
-            const Reddo2dLight *const light = &game->lights[object->lamp];
-            tree_added((R2dGameTreeRow){.kind = R2D_GAME_TREE_CARRIED, .index = at, .line = light->line, .depth = 2u},
-                       light->name);
-        }
-    }
+    tree_instances_filled(game, links);
 }
 
 // the bytes of a cell with room for `room` rows, their places and their bytes for the draw
 static size_t tree_bytes(size_t room)
 {
-    return room * (sizeof(*s_tree.rows) + sizeof(*s_tree.seen) + sizeof(*s_tree.hides));
+    return room * (sizeof(*s_tree.rows) + sizeof(*s_tree.seen) + sizeof(*s_tree.placed) + sizeof(*s_tree.hides));
 }
 
 // `cell` made the cell of the tree, with room for `room` rows. The places of the rows on show come after the last row
@@ -301,8 +356,9 @@ static void tree_cell_put(void *cell, size_t room)
     s_tree.room = room;
     // Explicit cast reads the end of the cell, after the last row, as the places of the rows on show
     s_tree.seen = (unsigned int *)(void *)(s_tree.rows + room);
-    // and the end of those places as the bytes for the draw
-    s_tree.hides = (unsigned char *)(void *)(s_tree.seen + room);
+    s_tree.placed = s_tree.seen + room;
+    // and the end of the places of the instances as the bytes for the draw
+    s_tree.hides = (unsigned char *)(void *)(s_tree.placed + room);
 }
 
 // The cell of the tree copied into `cell` and given back. The tree then reads `cell`
@@ -361,24 +417,24 @@ void r2d_game_tree_read(const R2dGameTreeCfg *args)
     const size_t count =
         1u + (size_t)s_tree.layers + s_tree.lights + ((size_t)play->game.count.placements * GAME_TREE_INSTANCE_ROWS);
     void *const cell = g_platform_guard->persistent_buf_alloc(tree_bytes(count), g_game_editor_owner);
-    if (cell != NULL)
+    // a game with no instance and no object still takes one number, as a cell of no byte is no cell
+    const size_t numbers =
+        ((2u * (size_t)play->game.count.placements) + play->game.count.objects + 1u) * sizeof(unsigned int);
+    unsigned int *const links =
+        (cell != NULL) ? g_platform_guard->temporary_buf_alloc(numbers, g_game_editor_owner) : NULL;
+    if (links != NULL)
     {
         tree_cell_put(cell, count);
         s_tree.shows = 1u;
-        const size_t objects = (size_t)play->game.count.objects * sizeof(unsigned int);
-        unsigned int *const turns =
-            (objects != 0u) ? g_platform_guard->temporary_buf_alloc(objects, g_game_editor_owner) : NULL;
-        if (turns != NULL)
-        {
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = turns, .val = 0, .bytes = objects);
-        }
-        tree_filled(play, args->room, turns);
-        if (turns != NULL)
-        {
-            g_platform_guard->buf_release(turns, g_game_editor_owner);
-        }
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = links, .val = 0, .bytes = numbers);
+        tree_filled(play, args->room, links);
+        g_platform_guard->buf_release(links, g_game_editor_owner);
         tree_folds_put(folds);
         s_tree.pick = tree_pick_of(tree_pick_found(&before.pick));
+    }
+    else if (cell != NULL)
+    {
+        g_platform_guard->buf_release(cell, g_game_editor_owner);
     }
     // the last cell goes back first
     for (unsigned int left = GAME_TREE_STATES; left > 0u; left -= 1u)
@@ -436,6 +492,9 @@ int r2d_game_tree_row(const R2dGameTreeCfg *args)
     args->row_out->lit = (row == s_tree.pick.row) ? 1u : 0u;
     args->row_out->mixed = tree_mixed(row, GAME_TREE_OFF);
     args->row_out->hidden_mixed = tree_mixed(row, GAME_TREE_HIDDEN);
+    const unsigned int kind = s_tree.rows[row].kind;
+    const int placed = (kind == R2D_GAME_TREE_INSTANCE) || (kind == R2D_GAME_TREE_CARRIED);
+    args->row_out->dim = (placed && !game_nested_active(&(GameNestedCfg){.index = s_tree.rows[row].index})) ? 1u : 0u;
     return 1;
 }
 
@@ -645,20 +704,10 @@ int r2d_game_tree_hides(const R2dGameTreeCfg *args)
     return (count[R2D_GAME_TREE_LAYER] + count[R2D_GAME_TREE_LIGHT] + instances) != 0u;
 }
 
-// The row of the instance `index`, or NULL for none. It is the first row whose instance is `index` or a later one, as
-// the row of an instance comes before that of its light
+// the row of the instance `index`, or NULL for none
 static const R2dGameTreeRow *tree_instance(unsigned int index)
 {
-    unsigned int low = s_tree.instances;
-    unsigned int high = s_tree.count;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const int before = s_tree.rows[middle].index < index;
-        low = before ? (middle + 1u) : low;
-        high = before ? high : middle;
-    }
-    return ((low < s_tree.count) && (s_tree.rows[low].index == index)) ? &s_tree.rows[low] : NULL;
+    return (index < s_tree.instances) ? &s_tree.rows[s_tree.placed[index]] : NULL;
 }
 
 int r2d_game_tree_barred(const R2dGameTreeCfg *args)
@@ -682,14 +731,11 @@ void r2d_game_tree_chosen(const R2dGameTreeCfg *args)
     }
     // the room is the first row
     s_tree.pick = tree_pick_of((row < s_tree.count) ? row : 0u);
-    // each row over the selection that is less deep than the last parent found is its next parent
-    unsigned int depth = (s_tree.count != 0u) ? s_tree.rows[s_tree.pick.row].depth : 0u;
-    for (unsigned int at = s_tree.pick.row; at > 0u; at -= 1u)
+    unsigned int over = (s_tree.count != 0u) ? s_tree.rows[s_tree.pick.row].over : REDDO2D_NONE;
+    while (over != REDDO2D_NONE)
     {
-        R2dGameTreeRow *const over = &s_tree.rows[at - 1u];
-        const int parent = over->depth < depth;
-        over->closed = parent ? 0u : over->closed;
-        depth = parent ? over->depth : depth;
+        s_tree.rows[over].closed = 0u;
+        over = s_tree.rows[over].over;
     }
     tree_seen_listed();
 }
