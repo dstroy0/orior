@@ -160,6 +160,28 @@ static void masses_checked(void)
               "a static body takes a hull past 1024 pixels, and its inverses are 0");
 }
 
+static void turns_checked(void)
+{
+    // the corner of a box of 100 pixels is at 70.7 pixels, and that of a box of 200 at 141.4: the reach goes from 2^7
+    // to 2^8
+    world_begun(0);
+    s_pieces[0] = box_of(-50, -50, 50, 50);
+    s_pieces[1] = box_of(-100, -100, 100, 100);
+    const unsigned int box = row_made(PHYSICS_RIGID_DYNAMIC, 0u, 1u);
+    (void)row_massed(box, CHECK_KILOGRAM);
+    s_rigid.turn[box] = PHYSICS_ONE;
+    stepped(1u);
+    const embed_i64 angle = s_rigid.angle[box];
+    s_rigid.piece_first[box] = 1u;
+    (void)row_massed(box, CHECK_KILOGRAM);
+    stepped(1u);
+    cli_check((s_rigid.reach[box] == 8u) && (angle > 0) && near_to(s_rigid.angle[box], 2 * angle, 8),
+              "a body whose pieces grow keeps its spin");
+    s_rigid.piece_first[box] = 0u;
+    (void)row_massed(box, CHECK_KILOGRAM);
+    cli_check((s_rigid.reach[box] == 7u) && (s_rigid.turn[box] == PHYSICS_ONE), "and so does one whose pieces shrink");
+}
+
 static void forces_checked(void)
 {
     world_begun(0);
@@ -333,6 +355,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     falls_checked();
     masses_checked();
+    turns_checked();
     forces_checked();
     kinds_checked();
     compaction_checked();

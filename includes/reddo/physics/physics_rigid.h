@@ -258,12 +258,13 @@ typedef struct
 // `fixed`, `fixed_count` and `effectors`
 void physics_rigid_begun(const PhysicsRigidCfg *args);
 // The mass of the row `row` from its pieces, or `mass`, `inertia` and the center of the call where `given` has their
-// bit. Then its inverses, its center and its reach. A mass of the call scales the inertia of the pieces. Its place does
-// not change, and thus a caller whose center moves puts the row again.
+// bit. Then its inverses, its center and its reach. A mass of the call scales the inertia of the pieces. The spin
+// stays, and thus `turn` goes to the new reach. The place does not change, and a caller whose center moves puts the row
+// again.
 //
 // The answer is 1. It is 0 for a dynamic row with no mass, or with a hull past the span of physics_hull_massed. The
-// row then stays as it is. Such a hull of another row has no mass. A mass of the call is
-// from 1/65536 kilogram up. Each place of a piece is less than 16384 pixels from the center on each axis
+// row then stays as it is. Such a hull of another row has no mass. A mass of the call is from 1/65536 kilogram up. Each
+// place of a piece is less than 16384 pixels from the center on each axis
 unsigned int physics_rigid_massed(const PhysicsRigidCfg *args);
 // The part of a speed that one substep keeps, in 2.30, at the damping `damping` in 16.16 for each second and `speed`
 // steps a second. The damping is 0 or more, and `speed` is from 1 to 16384

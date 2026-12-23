@@ -157,6 +157,9 @@ unsigned int physics_rigid_massed(const PhysicsRigidCfg *args)
     const embed_i64 turned = (round > 0) ? ((1LL << 56u) / round) : 0;
     const embed_i64 inverse = dynamic ? rigid_inverted(mass) : 0;
     const embed_u32 flags = rigid->flags[row];
+    // `turn` is the spin at the reach, and it goes to the new reach. A turn below 2^46 and a reach of 16 at most keep
+    // the product inside 63 bits
+    rigid->turn[row] = (rigid->turn[row] * (1LL << reach)) / (1LL << rigid->reach[row]);
     rigid->mass[row] = mass;
     rigid->center_x[row] = sum.x;
     rigid->center_y[row] = sum.y;
