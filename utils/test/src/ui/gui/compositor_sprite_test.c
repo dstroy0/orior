@@ -6,8 +6,9 @@
 // four texels.
 //
 // The same sprite again marks no tile, and each field that changes marks its tiles. A matrix of no area draws nothing.
-// The lamps read the normal map and the mask of a sprite through its matrix. Its normals turn with it. Last, sprites of
-// many matrices draw, and each pixel is the texel that a lamp reads there
+// The lamps read the normal map and the mask of a sprite through its matrix. Its normals turn with it. A region with
+// the diagonal flip has the pixels, the normals and the mask of the sprite of the same turn. Last, sprites of many
+// matrices draw, and each pixel is the texel that a lamp reads there
 #include "../../../../../includes/compositor/compositor.h"
 #include "../../../../../includes/compositor/compositor_internal.h"
 #include "../cli/cli_check.h"
@@ -115,14 +116,16 @@ static int pixels_same(const embed_u32 *other)
     return same;
 }
 
-// the whole rectangle of the image `image` as a region at x, y with the flip `flip`, composed into s_region
-static int region_composed(embed_u32 image, embed_i32 x, embed_i32 y, embed_u32 flip, int lit)
+// The whole rectangle of the image `image` as a region at x, y with the flip `flip`, composed into s_region. It reads
+// the normals of the check where `lit` is 1, and the mask of the check where `masked` is 1
+static int region_composed(embed_u32 image, embed_i32 x, embed_i32 y, embed_u32 flip, int lit, int masked)
 {
     begun();
-    const int recorded = EMBED_CALL(
-        compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor, .surface = 0u,
-        .layer = COMPOSITOR_CONTENT, .x = COMPOSITOR_FIXED(x), .y = COMPOSITOR_FIXED(y), .image = image, .width = 4u,
-        .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .flip = flip, .lit = lit, .normals = lit ? TEST_NORMALS : 0u);
+    const int recorded =
+        EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor, .surface = 0u,
+                   .layer = COMPOSITOR_CONTENT, .x = COMPOSITOR_FIXED(x), .y = COMPOSITOR_FIXED(y), .image = image,
+                   .width = 4u, .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .flip = flip, .lit = lit,
+                   .normals = lit ? TEST_NORMALS : 0u, .masked = masked, .mask = masked ? TEST_MASK : 0u);
     (void)ended();
     __builtin_memcpy(s_region, s_pixels, sizeof(s_region));
     return recorded;
@@ -145,7 +148,7 @@ static void matrix_checked(void)
     cli_check(sprite_composed(&mirrored, &marked) && (pixel(49u, 10u) == TEST_RED) && (pixel(46u, 10u) == TEST_WHITE) &&
                   (pixel(50u, 10u) == TEST_GROUND) && (pixel(45u, 10u) == TEST_GROUND),
               "a scale of -1 across puts the last texel first");
-    const int region = region_composed(TEST_COLORS, 62, 10, 0u, 0);
+    const int region = region_composed(TEST_COLORS, 62, 10, 0u, 0, 0);
     const CompositorSpriteCfg plain = colors_sprite(62.0, 10.0, 1.0, 0.0, 0.0, 1.0);
     cli_check(region && sprite_composed(&plain, &marked) && pixels_same(s_region),
               "a sprite with no scale and no turn gives the pixels of a region, over two tiles");
@@ -263,6 +266,42 @@ static CompositorSpriteCfg gray_sprite(double x, double y, double across_x, doub
     return sprite;
 }
 
+// A region with the diagonal flip is the sprite whose matrix takes the way across the image down, and the way down the
+// image across. The two have the same pixels with no light on them. They have the same pixels where a lamp reads their
+// normals, and where a style reads their mask. The region of 2 by 4 pixels goes over the edge of a tile
+static void diagonals_checked(void)
+{
+    embed_u32 marked = 0u;
+    int same[3] = {1, 1, 1};
+    for (embed_u32 turn = 0u; turn < 4u; turn += 1u)
+    {
+        const embed_u32 flip = COMPOSITOR_FLIP_DIAGONAL | turn;
+        const double across = ((flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0 : 1.0;
+        const double down = ((flip & COMPOSITOR_FLIP_DOWN) != 0u) ? -1.0 : 1.0;
+        const double x = (across < 0.0) ? 65.0 : 63.0;
+        const double y = (down < 0.0) ? 34.0 : 30.0;
+        const CompositorSpriteCfg plain = colors_sprite(x, y, 0.0, across, down, 0.0);
+        same[0] &= spot_set(70.0f, 20.0f, 0u) && region_composed(TEST_COLORS, 63, 30, flip, 0, 0) &&
+                   sprite_composed(&plain, &marked) && pixels_same(s_region) && (pixel(63u, 30u) != TEST_GROUND);
+        const CompositorSpriteCfg lit = gray_sprite(x, y, 0.0, across, down, 0.0, TEST_NORMALS);
+        same[1] &= region_composed(TEST_GRAY, 63, 30, flip, 1, 0) && sprite_composed(&lit, &marked) &&
+                   pixels_same(s_region) && (pixel(63u, 30u) != TEST_GROUND);
+        CompositorSpriteCfg masked = lit;
+        masked.lit = 0;
+        masked.masked = 1;
+        masked.mask = TEST_MASK;
+        same[2] &= spot_set(64.0f, 32.0f, 2u) && region_composed(TEST_GRAY, 63, 30, flip, 0, 1) &&
+                   sprite_composed(&masked, &marked) && pixels_same(s_region);
+        // the first column of the mask is the first row of the region, or its last where the region turns over down
+        const embed_u32 whole = (down < 0.0) ? 33u : 30u;
+        same[2] &= ((pixel(63u, whole) & 0xffu) != 0u) && ((pixel(64u, whole) & 0xffu) != 0u) &&
+                   ((pixel(63u, 63u - whole) & 0xffu) == 0u);
+    }
+    cli_check(same[0], "a region turned across its diagonal has the pixels of the sprite of the same turn");
+    cli_check(same[1], "a lamp lights its normals as it lights those of that sprite");
+    cli_check(same[2], "a style reads its mask as it reads the mask of that sprite");
+}
+
 static void lamps_checked(void)
 {
     embed_u32 marked = 0u;
@@ -271,12 +310,13 @@ static void lamps_checked(void)
     {
         const double across = ((flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0 : 1.0;
         const double down = ((flip & COMPOSITOR_FLIP_DOWN) != 0u) ? -1.0 : 1.0;
-        same &= region_composed(TEST_GRAY, 62, 30, flip, 1);
+        same &= region_composed(TEST_GRAY, 62, 30, flip, 1, 0);
         const CompositorSpriteCfg sprite =
             gray_sprite((across < 0.0) ? 66.0 : 62.0, (down < 0.0) ? 32.0 : 30.0, across, 0.0, 0.0, down, TEST_NORMALS);
         same &= sprite_composed(&sprite, &marked) && pixels_same(s_region) && (pixel(62u, 30u) != TEST_GROUND);
     }
     cli_check(same, "a lamp lights a mirrored sprite as it lights the region of the same flip");
+    diagonals_checked();
     // the normal goes across the image, and the turn takes that way up on the surface
     const CompositorSpriteCfg turned = gray_sprite(40.0, 34.0, 0.0, 1.0, -1.0, 0.0, TEST_ACROSS);
     const int above = spot_set(41.0f, 8.0f, 0u) && sprite_composed(&turned, &marked);

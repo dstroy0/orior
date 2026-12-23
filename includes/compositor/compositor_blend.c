@@ -5,7 +5,8 @@
 // at a time in a vector where the target has one, else one at a time. Both ways give the same pixels.
 //
 // A region draws a row of a tile at a time. A region turned over across reads its row of the image from the end into
-// a row of its own, and then blends that row
+// a row of its own, and then blends that row. A region that turns across its diagonal reads a column of the image in
+// the same way
 #include "compositor_internal.h"
 
 typedef struct

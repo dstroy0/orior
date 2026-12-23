@@ -1558,7 +1558,11 @@ static embed_u32 lamp_texel(const CompositorCommand *command, const CompositorIm
     const embed_u32 height = (embed_u32)COMPOSITOR_PIXEL(command->height);
     const embed_u32 source_x = ((command->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? (width - 1u - across) : across;
     const embed_u32 source_y = ((command->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? (height - 1u - down) : down;
-    return image->pixels[((embed_u64)(command->source_y + source_y) * image->width) + command->source_x + source_x];
+    // the diagonal comes before the other flips, and thus its inverse comes last
+    const int diagonal = (command->flip & COMPOSITOR_FLIP_DIAGONAL) != 0u;
+    const embed_u32 texel_x = diagonal ? source_y : source_x;
+    const embed_u32 texel_y = diagonal ? source_x : source_y;
+    return image->pixels[((embed_u64)(command->source_y + texel_y) * image->width) + command->source_x + texel_x];
 }
 
 // The image of a region or a sprite that `handle` names, its handle plus 1, or NULL for none or for an image no longer
@@ -1578,11 +1582,15 @@ static const CompositorImage *lamp_image(const Compositor *compositor, const Com
 // The way across is in 0 and 1, and the way up in 2 and 3, each with a length of 1
 static void lamp_normal_ways(const CompositorCommand *command, float way[4])
 {
-    // green is the way up the image, and down the surface is the other way
-    way[0] = ((command->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
-    way[1] = 0.0f;
-    way[2] = 0.0f;
-    way[3] = ((command->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? 1.0f : -1.0f;
+    // Green is the way up the image, and down the surface is the other way. The diagonal takes the way across the image
+    // down the surface, and the way up the image to the left
+    const int diagonal = (command->flip & COMPOSITOR_FLIP_DIAGONAL) != 0u;
+    const float over_x = ((command->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
+    const float over_y = ((command->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? -1.0f : 1.0f;
+    way[0] = diagonal ? 0.0f : over_x;
+    way[1] = diagonal ? over_y : 0.0f;
+    way[2] = diagonal ? -over_x : 0.0f;
+    way[3] = diagonal ? 0.0f : -over_y;
     if (command->type == COMPOSITOR_SPRITE)
     {
         // The columns of a matrix are those of its inverse turned a quarter, times its area. A record has an area. Thus

@@ -682,9 +682,9 @@ int compositor_put(const CompositorPutCfg *args)
 int compositor_region(const CompositorRegionCfg *args)
 {
     if ((args->image >= COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == NULL) ||
-        (args->mode >= COMPOSITOR_MODES) || (args->flip > (COMPOSITOR_FLIP_ACROSS | COMPOSITOR_FLIP_DOWN)) ||
-        (args->source_x > 0xffffu) || (args->source_y > 0xffffu) || (args->width > 0xffffu) ||
-        (args->height > 0xffffu) || !compositor_shadow_valid(args->shadow, args->cutoff, args->caster_layers))
+        (args->mode >= COMPOSITOR_MODES) || (args->flip > COMPOSITOR_FLIPS) || (args->source_x > 0xffffu) ||
+        (args->source_y > 0xffffu) || (args->width > 0xffffu) || (args->height > 0xffffu) ||
+        !compositor_shadow_valid(args->shadow, args->cutoff, args->caster_layers))
     {
         return 0;
     }
@@ -706,6 +706,10 @@ int compositor_region(const CompositorRegionCfg *args)
     {
         return 0;
     }
+    // the rows of a region that turns across its diagonal are the columns of its rectangle
+    const int diagonal = (args->flip & COMPOSITOR_FLIP_DIAGONAL) != 0u;
+    const embed_u32 width = diagonal ? args->height : args->width;
+    const embed_u32 height = diagonal ? args->width : args->height;
     // The sides are 65535 at most, and their 16.16 fits an int. The places fit 16 bits, and the mode and the flip fit a
     // byte. A handle of the normals plus 1 fits 16 bits. The shadow role, the cutoff and the caster layers each fit a
     // byte
@@ -713,8 +717,8 @@ int compositor_region(const CompositorRegionCfg *args)
                                        .color = args->light,
                                        .x = COMPOSITOR_FIXED(COMPOSITOR_PIXEL(args->x)),
                                        .y = COMPOSITOR_FIXED(COMPOSITOR_PIXEL(args->y)),
-                                       .width = (embed_i32)(args->width << COMPOSITOR_FIXED_SHIFT),
-                                       .height = (embed_i32)(args->height << COMPOSITOR_FIXED_SHIFT),
+                                       .width = (embed_i32)(width << COMPOSITOR_FIXED_SHIFT),
+                                       .height = (embed_i32)(height << COMPOSITOR_FIXED_SHIFT),
                                        .image = args->image,
                                        .dark = args->dark & 0x00ffffffu,
                                        .source_x = (embed_u16)args->source_x,

@@ -223,9 +223,10 @@ struct CompositorPartCfg
     CompositorRect *part_out;
 };
 
-// The read of a row of a region. It holds the command, the image that it reads and the row of the image. It holds the
-// first pixel of the part from the left of the region, and how many pixels. A region turned over across reads into
-// `turned`
+// The read of a row of a region. It holds the command and the image that it reads. `source_row` is the row of the
+// rectangle that it reads, or the column of the rectangle for a region that turns across its diagonal. Then come the
+// first pixel of the part from the left of the region, and how many pixels. A region that turns over across or across
+// its diagonal reads into `turned`
 typedef struct
 {
     const CompositorCommand *command;
@@ -237,19 +238,34 @@ typedef struct
 } RegionCtx;
 
 // The `count` pixels of a row of the region in the image, from `across` on, in the order that the region draws them.
-// A region turned over across reads its row from the end into `turned`
+// A region turned over across reads its row from the end into `turned`. A region that turns across its diagonal reads a
+// column of its rectangle into `turned`
 EMBED_INLINE const embed_u32 *region_row(const RegionCtx *args)
 {
     const CompositorCommand *const command = args->command;
+    // the region's width is a whole pixel count, not negative
+    const embed_u32 wide = (embed_u32)COMPOSITOR_PIXEL(command->width);
+    const int over = (command->flip & COMPOSITOR_FLIP_ACROSS) != 0u;
+    if ((command->flip & COMPOSITOR_FLIP_DIAGONAL) != 0u)
+    {
+        const embed_u32 *const column = args->image->pixels + ((embed_u64)command->source_y * args->image->width) +
+                                        command->source_x + args->source_row;
+        for (embed_u32 at = 0u; at < args->count; at += 1u)
+        {
+            const embed_u32 step = args->across + at;
+            const embed_u32 down = over ? (wide - 1u - step) : step;
+            args->turned[at] = column[(embed_u64)down * args->image->width];
+        }
+        return args->turned;
+    }
     const embed_u32 *const from = args->image->pixels +
                                   ((embed_u64)(command->source_y + args->source_row) * args->image->width) +
                                   command->source_x;
-    if ((command->flip & COMPOSITOR_FLIP_ACROSS) == 0u)
+    if (!over)
     {
         return from + args->across;
     }
-    // the region's width is a whole pixel count, not negative
-    const embed_u32 *const end = from + (embed_u32)COMPOSITOR_PIXEL(command->width) - 1u - args->across;
+    const embed_u32 *const end = from + wide - 1u - args->across;
     for (embed_u32 at = 0u; at < args->count; at += 1u)
     {
         args->turned[at] = *(end - at);

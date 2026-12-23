@@ -104,9 +104,12 @@ _Static_assert((1u << COMPOSITOR_TILE_SHIFT) == COMPOSITOR_TILE, "the tile shift
 #define COMPOSITOR_SCREEN 3u
 #define COMPOSITOR_MODES 4u
 
-// the bits of the flip of a region: the region turned over across, and turned over down
+// The bits of the flip of a region. The turn across the diagonal comes first, and it makes the rows of the source the
+// columns of the region. Then the region turns over across, and then down
 #define COMPOSITOR_FLIP_ACROSS 1u
 #define COMPOSITOR_FLIP_DOWN 2u
+#define COMPOSITOR_FLIP_DIAGONAL 4u
+#define COMPOSITOR_FLIPS 7u
 
 // the filters of a sprite: the nearest texel, or the four texels about the place by their shares
 #define COMPOSITOR_FILTER_NEAREST 0u
@@ -195,7 +198,7 @@ typedef struct
 // A freeform lamp has its points `first_point` on, `point_count` of them, in the point table of the surface. Its band
 // is `falloff` pixels wide. A mesh lamp has its points in the same way, three for each triangle, and no band. A sprite
 // lamp reads the rectangle of `image` from `source_x`, `source_y`, `width` by `height` texels. That rectangle covers
-// the box from `left`, `top`, `wide` by `high` pixels.
+// the box from `left`, `top`, `wide` by `high` pixels. A lamp does not use the flips of a region.
 //
 // A spot, a freeform lamp or a mesh lamp with `cookie` 1 reads that rectangle too, as the Light2D material of Unity
 // samples a texture by UV0. Its box then turns about its middle with the way that the lamp faces, and the lamp faces up
@@ -340,8 +343,9 @@ typedef struct
 // which differs for a run with other glyphs. Then it holds the first and last tile that it covers across and down.
 //
 // A region holds more. Its color is the light color of its tint, and `dark` is the dark color. It holds the top left
-// of its rectangle in the image, its blend mode, and its flip. Then it holds the handle of its normal map plus 1, or 0
-// for none.
+// of its rectangle in the image, its blend mode, and its flip. Its size is that of the drawn region. Thus a region with
+// the diagonal flip has the height of its rectangle as its width. Then it holds the handle of its normal map plus 1, or
+// 0 for none.
 //
 // The lights of the surface light a region with a normal map. A layer that a lamp lights reads the map for its lamps
 // instead. Last a region holds the handle of its mask plus 1, or 0 for none. The normal map and the mask have the
@@ -349,12 +353,13 @@ typedef struct
 //
 // A capsule holds the box that it covers in its place and its size, and its radius in `count`, in 16.16. Its line
 // goes from the top of the box to the bottom, each end the radius and half a pixel in from the edges. The bit
-// COMPOSITOR_FLIP_ACROSS of its flip puts the top end at the right.
+// COMPOSITOR_FLIP_ACROSS of its flip puts the top end at the right. It does not use the other bits.
 //
-// A sprite holds the fields of a region but the flip, and the box that it covers in its place and its size. Its filter
-// is in `count`. `inverse` is the inverse of its matrix, the way back from a pixel to its texel. `from_x` and `from_y`
-// are the place in its rectangle of the top left of the first pixel of the box. `reach_x` and `reach_y` are the texels
-// that it covers across and down, and `source_width` and `source_height` the sides of its rectangle.
+// A sprite holds the fields of a region but the flip, and the box that it covers in its place and its size. Its matrix
+// does the work of each flip, the diagonal too. Its filter is in `count`. `inverse` is the inverse of its matrix, the
+// way back from a pixel to its texel. `from_x` and `from_y` are the place in its rectangle of the top left of the first
+// pixel of the box. `reach_x` and `reach_y` are the texels that it covers across and down, and `source_width` and
+// `source_height` the sides of its rectangle.
 //
 // A region, a sprite and a capsule hold more on a layer that a lamp lights. `rendering` holds the bits of their
 // rendering layers, 0 for each layer. `unlit` is 1 where the lamps do not light them. `shadow` is their part in the
@@ -713,8 +718,11 @@ int compositor_fill(const CompositorFillCfg *args);
 int compositor_put(const CompositorPutCfg *args);
 // The rectangle of the image `image` from `source_x`, `source_y`, `width` by `height` pixels, recorded with its top
 // left at x, y in 16.16, without its fraction. It goes through the tint of `light` and `dark`, turns over as `flip`
-// says, and blends by `mode`. Where `lit` is 1, the image `normals` is its normal map, and the lights of the surface
-// light it through that map. Where `masked` is 1, the image `mask` is its mask for the blend styles of the lamps.
+// says, and blends by `mode`. With COMPOSITOR_FLIP_DIAGONAL it draws `height` pixels across and `width` pixels down.
+//
+// Where `lit` is 1, the image `normals` is its normal map, and the lights of the surface light it through that map.
+// Where `masked` is 1, the image `mask` is its mask for the blend styles of the lamps. The normal map and the mask turn
+// with the region at each flip.
 //
 // `shadow`, `cutoff` and `caster_layers` are its part in the shadows, as the command holds them. `rendering` holds the
 // bits of its rendering layers, 0 for each layer. Where `unlit` is 1, the lamps do not light it, as the Unlit material

@@ -29,7 +29,8 @@
 #define LIGHT_BYTE (1.0f / 255.0f)
 
 // The lights of a row, each read once: the place, and the color times the strength as a share of 1 on each channel.
-// The ambient light on each channel. The signs of the normal across and down, which the flip of the region sets
+// The ambient light on each channel. The signs of the normal across and down, and the bit where the channel of each
+// starts, which the flip of the region sets
 typedef struct
 {
     float x[COMPOSITOR_LIGHTS];
@@ -44,6 +45,8 @@ typedef struct
     float ambient_blue;
     float sign_x;
     float sign_y;
+    embed_u32 shift_x;
+    embed_u32 shift_y;
 } LightSet;
 
 EMBED_INLINE float light_root(float value)
@@ -91,16 +94,22 @@ static void light_set_read(LightSet *set, const CompositorLightRowCfg *args)
     set->ambient_red = (float)((args->ambient >> 16u) & 0xffu) * LIGHT_BYTE;
     set->ambient_green = (float)((args->ambient >> 8u) & 0xffu) * LIGHT_BYTE;
     set->ambient_blue = (float)(args->ambient & 0xffu) * LIGHT_BYTE;
-    // green is the way up the image, and down the surface is the other way
-    set->sign_x = ((args->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
-    set->sign_y = ((args->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? 1.0f : -1.0f;
+    // Red is the way across the image. Green is the way up the image, and down the surface is the other way. The
+    // diagonal gives the way across the surface from green and the way down from red
+    const int diagonal = (args->flip & COMPOSITOR_FLIP_DIAGONAL) != 0u;
+    const float over_x = ((args->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
+    const float over_y = ((args->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? -1.0f : 1.0f;
+    set->sign_x = diagonal ? -over_x : over_x;
+    set->sign_y = diagonal ? over_y : -over_y;
+    set->shift_x = diagonal ? 8u : 16u;
+    set->shift_y = diagonal ? 16u : 8u;
 }
 
 // one pixel lit, at `place_x`, `place_y` of the surface
 static embed_u32 light_one(const LightSet *set, embed_u32 pixel, embed_u32 normal, float place_x, float place_y)
 {
-    const float normal_x = (((float)((normal >> 16u) & 0xffu) - 128.0f) * LIGHT_UNIT) * set->sign_x;
-    const float normal_y = (((float)((normal >> 8u) & 0xffu) - 128.0f) * LIGHT_UNIT) * set->sign_y;
+    const float normal_x = (((float)((normal >> set->shift_x) & 0xffu) - 128.0f) * LIGHT_UNIT) * set->sign_x;
+    const float normal_y = (((float)((normal >> set->shift_y) & 0xffu) - 128.0f) * LIGHT_UNIT) * set->sign_y;
     const float normal_z = ((float)(normal & 0xffu) - 128.0f) * LIGHT_UNIT;
     float diffuse_red = set->ambient_red;
     float diffuse_green = set->ambient_green;
@@ -181,8 +190,8 @@ static void light_four(const LightSet *set, embed_u32 *pixels, const embed_u32 *
     const LightFloats zero = light_splat(0.0f);
     const LightFloats one = light_splat(1.0f);
     const LightFloats near = light_splat(LIGHT_NEAR);
-    const LightFloats normal_x = ((light_bytes(ways, 16u) - middle) * unit) * light_splat(set->sign_x);
-    const LightFloats normal_y = ((light_bytes(ways, 8u) - middle) * unit) * light_splat(set->sign_y);
+    const LightFloats normal_x = ((light_bytes(ways, set->shift_x) - middle) * unit) * light_splat(set->sign_x);
+    const LightFloats normal_y = ((light_bytes(ways, set->shift_y) - middle) * unit) * light_splat(set->sign_y);
     const LightFloats normal_z = (light_bytes(ways, 0u) - middle) * unit;
     LightFloats diffuse_red = light_splat(set->ambient_red);
     LightFloats diffuse_green = light_splat(set->ambient_green);

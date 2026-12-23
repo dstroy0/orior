@@ -52,12 +52,12 @@ static embed_u32 premultiplied(embed_u32 seed)
 static int blurred(embed_u32 *field, embed_u32 width, embed_u32 height, float sigma, int scalar)
 {
     const CompositorBlurCfg blur = {.pixels = field,
-                                       .width = width,
-                                       .height = height,
-                                       .stride = width,
-                                       .work = s_work,
-                                       .work_bytes = sizeof(s_work),
-                                       .sigma = sigma};
+                                    .width = width,
+                                    .height = height,
+                                    .stride = width,
+                                    .work = s_work,
+                                    .work_bytes = sizeof(s_work),
+                                    .sigma = sigma};
     return scalar ? compositor_blur_table.blur_scalar(&blur) : compositor_blur_table.blur(&blur);
 }
 
@@ -113,12 +113,12 @@ static void blurs_checked(void)
     cli_check(!blurred(s_field, TEST_SIDE, TEST_SIDE, 200.0f, 0) && (at_field(15u, 15u) == 0xffffffffu),
               "a blur wider than the widest box changes nothing");
     const CompositorBlurCfg short_work = {.pixels = s_field,
-                                             .width = TEST_SIDE,
-                                             .height = TEST_SIDE,
-                                             .stride = TEST_SIDE,
-                                             .work = s_work,
-                                             .work_bytes = 16ULL,
-                                             .sigma = 2.0f};
+                                          .width = TEST_SIDE,
+                                          .height = TEST_SIDE,
+                                          .stride = TEST_SIDE,
+                                          .work = s_work,
+                                          .work_bytes = 16ULL,
+                                          .sigma = 2.0f};
     cli_check(!compositor_blur_table.blur(&short_work) && (at_field(15u, 15u) == 0xffffffffu),
               "a blur with short work changes nothing");
     cli_check(blurred(s_field, TEST_SIDE, TEST_SIDE, 2.0f, 0) && (at_field(15u, 15u) < 0xffffffffu) &&
@@ -133,9 +133,9 @@ static void blurs_checked(void)
                   (at_field(15u, 14u) == 0u) && (at_field(15u, 16u) == 0u),
               "a blur with its sigmas apart spreads a point across alone where the sigma down is 0");
     field_filled(0u, 0xffffffffu);
-    cli_check(EMBED_CALL(compositor_blur_table.blur_scalar, CompositorBlurCfg, .pixels = s_field,
-                         .width = TEST_SIDE, .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work,
-                         .work_bytes = sizeof(s_work), .sigma = 0.0f, .sigma_down = 2.0f, .apart = 1u) &&
+    cli_check(EMBED_CALL(compositor_blur_table.blur_scalar, CompositorBlurCfg, .pixels = s_field, .width = TEST_SIDE,
+                         .height = TEST_SIDE, .stride = TEST_SIDE, .work = s_work, .work_bytes = sizeof(s_work),
+                         .sigma = 0.0f, .sigma_down = 2.0f, .apart = 1u) &&
                   (at_field(15u, 13u) != 0u) && (at_field(14u, 15u) == 0u),
               "a blur with its sigmas apart spreads a point down alone where the sigma across is 0");
 
@@ -179,9 +179,8 @@ static embed_u32 lit(embed_u32 pixel, embed_u32 normal, embed_u32 flip, embed_u3
 {
     const CompositorLight light = {.x = x, .y = 0.5f, .z = z, .strength = 1.0f, .color = 0xffffffu};
     embed_u32 made = pixel;
-    EMBED_CALL(compositor_light.row_scalar, CompositorLightRowCfg, .pixels = &made, .normals = &normal,
-               .count = 1u, .x = 0.5f, .y = 0.5f, .flip = flip, .lights = &light, .light_count = light_count,
-               .ambient = ambient);
+    EMBED_CALL(compositor_light.row_scalar, CompositorLightRowCfg, .pixels = &made, .normals = &normal, .count = 1u,
+               .x = 0.5f, .y = 0.5f, .flip = flip, .lights = &light, .light_count = light_count, .ambient = ambient);
     return made;
 }
 
@@ -194,10 +193,10 @@ static int lights_same(embed_u32 flip)
     {
         // a light from -512 to 511 across and down, 1 to 256 up, with a strength from 0 to 2
         lights[at] = (CompositorLight){.x = (float)(int)(stepped(&seed) % 1024u) - 512.0f,
-                                          .y = (float)(int)(stepped(&seed) % 1024u) - 512.0f,
-                                          .z = (float)(stepped(&seed) % 256u) + 1.0f,
-                                          .strength = (float)(stepped(&seed) % 512u) / 256.0f,
-                                          .color = stepped(&seed) & 0xffffffu};
+                                       .y = (float)(int)(stepped(&seed) % 1024u) - 512.0f,
+                                       .z = (float)(stepped(&seed) % 256u) + 1.0f,
+                                       .strength = (float)(stepped(&seed) % 512u) / 256.0f,
+                                       .color = stepped(&seed) & 0xffffffu};
     }
     for (embed_u32 at = 0u; at < TEST_ROW_PIXELS; at += 1u)
     {
@@ -206,14 +205,14 @@ static int lights_same(embed_u32 flip)
         s_normals[at] = stepped(&seed) | 0xff000000u;
     }
     const CompositorLightRowCfg row = {.pixels = s_pixels,
-                                          .normals = s_normals,
-                                          .count = TEST_ROW_PIXELS,
-                                          .x = -300.5f,
-                                          .y = 17.5f,
-                                          .flip = flip,
-                                          .lights = lights,
-                                          .light_count = COMPOSITOR_LIGHTS,
-                                          .ambient = 0x203040u};
+                                       .normals = s_normals,
+                                       .count = TEST_ROW_PIXELS,
+                                       .x = -300.5f,
+                                       .y = 17.5f,
+                                       .flip = flip,
+                                       .lights = lights,
+                                       .light_count = COMPOSITOR_LIGHTS,
+                                       .ambient = 0x203040u};
     compositor_light.row(&row);
     CompositorLightRowCfg scalar = row;
     scalar.pixels = s_scalar;
@@ -230,7 +229,8 @@ static int lights_same(embed_u32 flip)
 static void lights_checked(void)
 {
     cli_check(lights_same(0u) && lights_same(COMPOSITOR_FLIP_ACROSS) && lights_same(COMPOSITOR_FLIP_DOWN) &&
-                  lights_same(COMPOSITOR_FLIP_ACROSS | COMPOSITOR_FLIP_DOWN),
+                  lights_same(COMPOSITOR_FLIP_ACROSS | COMPOSITOR_FLIP_DOWN) && lights_same(COMPOSITOR_FLIP_DIAGONAL) &&
+                  lights_same(COMPOSITOR_FLIPS),
               "the vector light gives the same pixels as the scalar light with each flip");
     cli_check(lit(0xff404040u, COMPOSITOR_FLAT, 0u, 0u, 0.0f, 1.0f, 0xffffffu) == 0xff404040u,
               "a white light from no place and no other light changes nothing");
@@ -244,6 +244,11 @@ static void lights_checked(void)
               "a normal turned to a light takes more of it than a normal turned away");
     cli_check(lit(0xff808080u, 0xffff8080u, COMPOSITOR_FLIP_ACROSS, 1u, 1000.0f, 1.0f, 0u) == away,
               "a flip across turns the normals across");
+    // a normal with green alone leans up the image. The diagonal turns it to the left of the surface
+    cli_check(lit(0xffffffffu, 0xff80ff80u, COMPOSITOR_FLIP_DIAGONAL, 1u, -99.5f, 0.0f, 0u) == 0xffffffffu,
+              "a turned region takes the light at its left through the normal that leans up its image");
+    cli_check(lit(0xffffffffu, 0xff80ff80u, COMPOSITOR_FLIP_DIAGONAL, 1u, 100.5f, 0.0f, 0u) == 0xff000000u,
+              "and no light from its right");
 }
 
 // the dirty tiles of surface 0 made into the check's raster
@@ -259,8 +264,8 @@ static void regions_checked(void)
     const CompositorLimitsCfg limits = {TEST_WIDTH, TEST_HEIGHT, 64u, 4u, 16u, 64u, 2u, 64u, 64u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
-                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
-                             .surface = 0u, .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR) &&
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 0u,
                              .pixels = s_image, .width = 2u, .height = 2u) &&
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 1u,
@@ -273,8 +278,8 @@ static void regions_checked(void)
                .layer = COMPOSITOR_CONTENT);
     const int recorded =
         EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor, .surface = 0u,
-                   .layer = COMPOSITOR_CONTENT, .x = COMPOSITOR_FIXED(8), .y = COMPOSITOR_FIXED(8),
-                   .image = 0u, .width = 2u, .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .lit = 1, .normals = 1u);
+                   .layer = COMPOSITOR_CONTENT, .x = COMPOSITOR_FIXED(8), .y = COMPOSITOR_FIXED(8), .image = 0u,
+                   .width = 2u, .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .lit = 1, .normals = 1u);
     const int refused = EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg,
                                    .compositor = &s_compositor, .surface = 0u, .layer = COMPOSITOR_CONTENT, .image = 0u,
                                    .width = 2u, .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .lit = 1, .normals = 2u);
@@ -286,8 +291,8 @@ static void regions_checked(void)
     cli_check(EMBED_CALL(compositor_light.set, CompositorLightsCfg, .compositor = &s_compositor, .surface = 0u,
                          .lights = NULL, .count = 0u, .ambient = 0u) &&
                   (composed() == 1u) && (s_raster[(9u * TEST_WIDTH) + 9u] == 0xff000000u) &&
-                  !EMBED_CALL(compositor_light.set, CompositorLightsCfg, .compositor = &s_compositor,
-                              .surface = 0u, .lights = NULL, .count = COMPOSITOR_LIGHTS + 1u),
+                  !EMBED_CALL(compositor_light.set, CompositorLightsCfg, .compositor = &s_compositor, .surface = 0u,
+                              .lights = NULL, .count = COMPOSITOR_LIGHTS + 1u),
               "a change of the lights draws a lit region again, and more lights than the table holds change nothing");
 }
 

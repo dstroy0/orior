@@ -5,9 +5,9 @@
 // pixels of its formula. The tint gives the dark color to the dark parts and the light color to the light parts. A
 // cover keeps each channel of a pixel by its share.
 //
-// A region draws its rectangle of an image at its place, turned over as its flip says, across the edge of a tile. A
-// region recorded again marks nothing, and one with another tint marks its tile. A region past its image, or with a
-// mode or a flip past its table, records nothing
+// A region draws its rectangle of an image at its place, turned over as its flip says, across the edge of a tile. The
+// flip across the diagonal draws the rows of the rectangle as columns. A region recorded again marks nothing, and one
+// with another tint marks its tile. A region past its image, or with a mode or a flip past its table, records nothing
 #include "../../../../../includes/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
@@ -155,6 +155,30 @@ static void regions_checked(void)
     cli_check((composed() == 1u) &&
                   (pixel(10u, 10u) == blended(TEST_CLEAR, s_image[1], COMPOSITOR_NORMAL, 0x80808080u, 0u)),
               "the region draws through its tint");
+    (void)region_recorded(10, 10, 1u, 3u, COMPOSITOR_LIGHT_NONE, COMPOSITOR_FLIP_DIAGONAL);
+    (void)composed();
+    cli_check((pixel(10u, 10u) == s_image[1]) && (pixel(11u, 10u) == s_image[9]) && (pixel(10u, 12u) == s_image[3]) &&
+                  (pixel(11u, 12u) == s_image[11]) && (pixel(12u, 10u) == TEST_CLEAR) &&
+                  (pixel(10u, 13u) == TEST_CLEAR),
+              "a region of 3 by 2 turned across its diagonal draws 2 by 3, its rows as columns");
+    (void)region_recorded(10, 10, 1u, 3u, COMPOSITOR_LIGHT_NONE, COMPOSITOR_FLIP_DIAGONAL | COMPOSITOR_FLIP_ACROSS);
+    (void)composed();
+    cli_check((pixel(11u, 10u) == s_image[1]) && (pixel(10u, 10u) == s_image[9]) && (pixel(10u, 12u) == s_image[11]),
+              "the diagonal and then across is a quarter turn clockwise");
+    (void)region_recorded(10, 10, 1u, 3u, COMPOSITOR_LIGHT_NONE, COMPOSITOR_FLIP_DIAGONAL | COMPOSITOR_FLIP_DOWN);
+    (void)composed();
+    cli_check((pixel(10u, 10u) == s_image[3]) && (pixel(10u, 12u) == s_image[1]) && (pixel(11u, 10u) == s_image[11]),
+              "the diagonal and then down is a quarter turn the other way");
+    cli_check(region_recorded(20, 60, 0u, TEST_IMAGE_WIDTH, COMPOSITOR_LIGHT_NONE, COMPOSITOR_FLIP_DIAGONAL) == 1u,
+              "a region that turns below the surface marks the tile that it moved from and that it covers");
+    (void)composed();
+    cli_check((pixel(20u, 60u) == s_image[0]) && (pixel(21u, 63u) == s_image[11]) && (pixel(22u, 60u) == TEST_CLEAR),
+              "a region that turns past the edge of the surface draws its part on the surface");
+    (void)region_recorded(63, 20, 0u, TEST_IMAGE_WIDTH, COMPOSITOR_LIGHT_NONE, COMPOSITOR_FLIPS);
+    (void)composed();
+    cli_check((pixel(63u, 20u) == s_image[15]) && (pixel(64u, 20u) == s_image[7]) && (pixel(63u, 27u) == s_image[8]) &&
+                  (pixel(64u, 27u) == s_image[0]) && (pixel(65u, 20u) == TEST_CLEAR),
+              "a region with all three flips draws across the edge of a tile");
     cli_check(region_recorded(60, 20, 0u, TEST_IMAGE_WIDTH, COMPOSITOR_LIGHT_NONE,
                               COMPOSITOR_FLIP_ACROSS | COMPOSITOR_FLIP_DOWN) == 2u,
               "a region across the edge of a tile marks both tiles, and the region it moved from");
@@ -173,7 +197,7 @@ static void regions_checked(void)
                               .light = COMPOSITOR_LIGHT_NONE, .mode = COMPOSITOR_MODES) &&
                   !EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor,
                               .surface = 0u, .layer = COMPOSITOR_CONTENT, .image = 0u, .width = 1u, .height = 1u,
-                              .light = COMPOSITOR_LIGHT_NONE, .flip = 4u) &&
+                              .light = COMPOSITOR_LIGHT_NONE, .flip = 8u) &&
                   !EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor,
                               .surface = 0u, .layer = COMPOSITOR_CONTENT, .image = 1u, .width = 1u, .height = 1u,
                               .light = COMPOSITOR_LIGHT_NONE),
@@ -198,8 +222,8 @@ int program_main(int word_count, char **words)
     const CompositorLimitsCfg limits = {TEST_WIDTH, TEST_HEIGHT, 64u, 4u, 16u, 64u, 2u, 64u, 64u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
-                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
-                             .surface = 0u, .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR),
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR),
               "the compositor is placed and a surface opens");
     regions_checked();
     return cli_on_check();
