@@ -92,34 +92,26 @@ static Rect panel_body(const WindowFrame *frame, unsigned int panel)
     return laid.body[panel];
 }
 
-// the room of the frame across: the Scene inside the pad
-static int room_across(const WindowFrame *frame)
-{
-    return panel_body(frame, R2D_PANEL_SCENE).width - (2 * R2D_GAMEVIEW_PAD);
-}
-
-// the room of the frame down: the Scene inside the pad
-static int room_down(const WindowFrame *frame)
-{
-    return panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD);
-}
-
-// what the editor shows for the room of the frame of the view of `frame`
+// what the editor shows for the Scene of the view of `frame`
 static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
 {
-    // the room of the check is far wider and taller than the pads and the inspector
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)room_across(frame),
-               .height = (unsigned int)room_down(frame), .shown_out = shown);
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    (void)gameview_laid(&work, shown);
 }
 
-// whether a body of `kind` goes from `x0`, `y0` to `x1`, `y1` on the frame, each end inside `slack` pixels
+// Whether a body of `kind` goes from `ends[0]`, `ends[1]` to `ends[2]`, `ends[3]` on the view of the game, each end
+// inside `slack` pixels
 static int body_found(const R2dGameEditorShown *shown, unsigned int kind, const int *ends, int slack)
 {
     int found = 0;
     for (unsigned int index = 0u; index < shown->bodies; index += 1u)
     {
-        R2dGameEditorBody body;
+        R2dGameEditorBody body = {0};
         const int read = EMBED_CALL(r2d_game_editor.body, R2dGameEditorCfg, .index = index, .body_out = &body);
+        body.x0 -= shown->view.x;
+        body.x1 -= shown->view.x;
+        body.y0 -= shown->view.y;
+        body.y1 -= shown->view.y;
         const int near = (body.x0 - ends[0] <= slack) && (ends[0] - body.x0 <= slack) && (body.y0 - ends[1] <= slack) &&
                          (ends[1] - body.y0 <= slack) && (body.x1 - ends[2] <= slack) && (ends[2] - body.x1 <= slack) &&
                          (body.y1 - ends[3] <= slack) && (ends[3] - body.y1 <= slack);
@@ -194,11 +186,8 @@ int program_main(int word_count, char **words)
         .dst = raster.pixels, .val = 0, .bytes = (unsigned long long)raster.width * raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
                .palette = palette);
-    // the frame stands in the middle of its room, and its sides are far inside an int
-    const int left =
-        panel_body(&frame, R2D_PANEL_SCENE).x + R2D_GAMEVIEW_PAD + ((room_across(&frame) - (int)shown.width) / 2);
-    const int top =
-        panel_body(&frame, R2D_PANEL_SCENE).y + R2D_GAMEVIEW_PAD + ((room_down(&frame) - (int)shown.height) / 2);
+    const int left = panel_body(&frame, R2D_PANEL_SCENE).x + shown.view.x;
+    const int top = panel_body(&frame, R2D_PANEL_SCENE).y + shown.view.y;
     // the middle of the bone of the arm lies inside the raster
     const Color middle =
         raster.pixels[((unsigned int)(top + (12 * scale)) * raster.width) + (unsigned int)(left + (20 * scale))];

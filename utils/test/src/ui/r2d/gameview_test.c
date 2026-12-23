@@ -168,30 +168,27 @@ static int room_down(const WindowFrame *frame)
     return panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD);
 }
 
-// what the editor shows for the room of the frame of the view of `frame`
+// what the editor shows for the Scene of the view of `frame`
 static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
 {
-    // the room of the check is far wider and taller than the pads and the inspector
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)room_across(frame),
-               .height = (unsigned int)room_down(frame), .shown_out = shown);
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    (void)gameview_laid(&work, shown);
 }
 
-// the left of the frame that `shown` lays, in the middle of its room
+// the left of the view of the game that `shown` lays on the frame of the Scene
 static int frame_left(const WindowFrame *frame, const R2dGameEditorShown *shown)
 {
-    // the sides of a frame are far inside an int
-    return panel_body(frame, R2D_PANEL_SCENE).x + R2D_GAMEVIEW_PAD + ((room_across(frame) - (int)shown->width) / 2);
+    return panel_body(frame, R2D_PANEL_SCENE).x + shown->view.x;
 }
 
-// the top of the frame that `shown` lays, in the middle of its room
+// the top of the view of the game that `shown` lays on the frame of the Scene
 static int frame_top(const WindowFrame *frame, const R2dGameEditorShown *shown)
 {
-    // the sides of a frame are far inside an int
-    return panel_body(frame, R2D_PANEL_SCENE).y + R2D_GAMEVIEW_PAD + ((room_down(frame) - (int)shown->height) / 2);
+    return panel_body(frame, R2D_PANEL_SCENE).y + shown->view.y;
 }
 
-// The frame of the room at the largest whole scale that fits its room, in the middle of that room. The hero's red
-// square stands at the middle of the frame, and the well stays at the corner of the view
+// The view of the game at the largest whole scale that fits the Scene, in the middle of it. The hero's red square
+// stands at the middle of the view, and the well stays at the corner of the Scene
 static void frame_checked(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs,
                           const Palette *palette)
 {
@@ -204,13 +201,25 @@ static void frame_checked(Raster *raster, const Work *work, const WindowFrame *f
     const unsigned int down = (unsigned int)room_down(frame) / 24u;
     const unsigned int scale = (across < down) ? across : down;
     cli_check((shown.framed != 0u) && (shown.refusal_length == 0u), "the game shows a frame and no refusal");
-    cli_check((shown.width == 32u * scale) && (shown.height == 24u * scale),
-              "the frame comes at the largest whole scale that fits the room");
     // the sides of a frame are far inside an int
-    const Color middle = pixel_at(raster, frame_left(frame, &shown) + ((int)shown.width / 2),
-                                  frame_top(frame, &shown) + ((int)shown.height / 2));
+    const int wide = 32 * (int)scale;
+    const int tall = 24 * (int)scale;
+    cli_check((shown.view.width == wide) && (shown.view.height == tall) && ((int)shown.width == rect.width) &&
+                  ((int)shown.height == rect.height),
+              "the view of the game comes at the largest whole scale that fits the Scene, which the frame covers");
+    const int left = shown.view.x - (rect.width - wide - shown.view.x);
+    const int top = shown.view.y - (rect.height - tall - shown.view.y);
+    cli_check((left >= -1) && (left <= 1) && (top >= -1) && (top <= 1), "the view of the game stands in the middle");
+    const Color middle =
+        pixel_at(raster, frame_left(frame, &shown) + (wide / 2) + 3, frame_top(frame, &shown) + (tall / 2) + 3);
     cli_check((middle != palette->well) && (middle != 0u), "the hero's square stands at the middle of the frame");
     cli_check(pixel_at(raster, rect.x + 2, rect.y + 2) == palette->well, "the well stays round the frame");
+    // the color of the outline lets a part of the ground through
+    const Color line = pixel_at(raster, frame_left(frame, &shown), frame_top(frame, &shown) + 5);
+    cli_check((line != palette->well) && (line != palette->guide) &&
+                  (pixel_at(raster, frame_left(frame, &shown) + 1, frame_top(frame, &shown) + 5) == palette->well) &&
+                  (pixel_at(raster, frame_left(frame, &shown) - 1, frame_top(frame, &shown) + 5) == palette->well),
+              "an outline shows the view of the game");
     const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
     const int edge = tree.x + tree.width - 2;
     cli_check((pixel_at(raster, edge, tree.y + 2) == palette->selection_idle) &&
@@ -452,12 +461,12 @@ static void turned_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     const int top = frame_top(frame, &shown);
     R2dGameEditorHandle handle;
     cli_check(EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = 0u, .handle_out = &handle) &&
-                  (handle.light_x == (16 * scale)) && (handle.light_y == (6 * scale)),
+                  (handle.light_x == (shown.view.x + (16 * scale))) && (handle.light_y == (shown.view.y + (6 * scale))),
               "the light of a turned instance stands at its turned and scaled place");
     frame_pressed(work, frame, glyphs, left + (16 * scale), top + (12 * scale), 1);
     R2dGameEditorPoint point;
     cli_check(EMBED_CALL(r2d_game_editor.point, R2dGameEditorCfg, .index = 1u, .point_out = &point) &&
-                  (point.x == (12 * scale)) && (point.y == (4 * scale)),
+                  (point.x == (shown.view.x + (12 * scale))) && (point.y == (shown.view.y + (4 * scale))),
               "a point of a turned instance stands at its turned and scaled place");
     frame_pressed(work, frame, glyphs, left + (12 * scale), top + (4 * scale), 0);
     cli_check((EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
@@ -492,7 +501,8 @@ static void shapes_checked(Raster *raster, Work *work, const WindowFrame *frame,
     R2dGameEditorPoint point;
     cli_check((shown.points == 7u) && (shown.point == R2D_GAME_EDITOR_NONE) &&
                   EMBED_CALL(r2d_game_editor.point, R2dGameEditorCfg, .index = 4u, .point_out = &point) &&
-                  (point.x == 14 * scale) && (point.y == 10 * scale) && (point.line == 10u) && (point.next == 5u),
+                  (point.x == shown.view.x + (14 * scale)) && (point.y == shown.view.y + (10 * scale)) &&
+                  (point.line == 10u) && (point.next == 5u),
               "the hero shows the 4 points of its light, then the 3 points of its caster");
     frame_pressed(work, frame, glyphs, left + (12 * scale), top + (8 * scale), 0);
     shown_read(frame, &shown);

@@ -105,31 +105,22 @@ static Rect panel_body(const WindowFrame *frame, unsigned int panel)
     return laid.body[panel];
 }
 
-// the room of the frame across: the Scene inside the pad
-static int room_across(const WindowFrame *frame)
-{
-    return panel_body(frame, R2D_PANEL_SCENE).width - (2 * R2D_GAMEVIEW_PAD);
-}
-
-// the room of the frame down: the Scene inside the pad
-static int room_down(const WindowFrame *frame)
-{
-    return panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD);
-}
-
-// what the editor shows for the room of the frame of the view of `frame`
+// what the editor shows for the Scene of the view of `frame`
 static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
 {
-    // the room of the check is far wider and taller than the pads and the inspector
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)room_across(frame),
-               .height = (unsigned int)room_down(frame), .shown_out = shown);
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    (void)gameview_laid(&work, shown);
 }
 
 // the row of the frame of `shown` through the middle of the hero, into the PIXELS of `pixels`
 static int middle_read(const R2dGameEditorShown *shown, Color *pixels)
 {
-    return (shown->width <= PIXELS) && r2d_game_editor_row(&(WindowImageRowCfg){
-                                           .x = 0u, .y = 90u * shown->scale, .width = shown->width, .out = pixels});
+    // the view of the game stands inside the frame, and thus its place and its sides are not negative
+    return ((unsigned int)shown->view.width <= PIXELS) &&
+           r2d_game_editor_row(&(WindowImageRowCfg){.x = (unsigned int)shown->view.x,
+                                                    .y = (unsigned int)shown->view.y + (90u * shown->scale),
+                                                    .width = (unsigned int)shown->view.width,
+                                                    .out = pixels});
 }
 
 // whether the row `index` is one of the profiler, with the name `key` and a value that begins with `value`
@@ -207,11 +198,9 @@ static void chart_checked(Work *work, const WindowFrame *frame, Raster *raster, 
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
                .palette = palette);
     shown_read(frame, &shown);
-    // the frame stands in the middle of its room, and each place of the check lies inside the raster
-    const int left =
-        panel_body(frame, R2D_PANEL_SCENE).x + R2D_GAMEVIEW_PAD + ((room_across(frame) - (int)shown.width) / 2);
-    const int top =
-        panel_body(frame, R2D_PANEL_SCENE).y + R2D_GAMEVIEW_PAD + ((room_down(frame) - (int)shown.height) / 2);
+    // the frame covers the Scene, and each place of the check lies inside the raster
+    const int left = panel_body(frame, R2D_PANEL_SCENE).x;
+    const int top = panel_body(frame, R2D_PANEL_SCENE).y;
     const int right = left + (int)shown.width - 1;
     const int foot = top + (int)shown.height - 1;
     const int head = foot - ((int)shown.height / 4) + 1;
@@ -240,7 +229,8 @@ static int world_moves(const WindowFrame *frame, const char *key, const char *pa
 static int middle_moved(const R2dGameEditorShown *shown)
 {
     return middle_read(shown, s_moved) &&
-           (memor.cmp(&(MemoriaCfg){.src = s_begun, .other = s_moved, .bytes = shown->width * sizeof(Color)}) != 0);
+           (memor.cmp(&(MemoriaCfg){
+                .src = s_begun, .other = s_moved, .bytes = (unsigned int)shown->view.width * sizeof(Color)}) != 0);
 }
 
 // Play, Pause and Step of a game, with the world as it begins before and after
@@ -254,12 +244,11 @@ static void play_checked(const WindowFrame *frame, const char *key, const char *
     (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
     // The frame stands between the last two steps, and after one step it can still show the start. After two it cannot
     const int moved = world_moves(frame, key, path, &shown) && world_moves(frame, key, path, &shown);
-    cli_check(moved && (shown.playing != 0u) && (shown.profiling == 0u) &&
-                  middle_moved(&shown),
+    cli_check(moved && (shown.playing != 0u) && (shown.profiling == 0u) && middle_moved(&shown),
               "the world of a game that plays moves, with no profiler");
     // the scale is far inside an int
-    cli_check(!EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = 172 * (int)shown.scale,
-                          .y = 100 * (int)shown.scale),
+    cli_check(!EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = shown.view.x + (172 * (int)shown.scale),
+                          .y = shown.view.y + (100 * (int)shown.scale)),
               "a press on the frame takes no handle while the game plays");
     cli_check((command_run("r2d-pause") == 1) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL) &&
                   !EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
@@ -327,6 +316,9 @@ int program_main(int word_count, char **words)
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_gameview_table, .frame = &frame);
+    // the first draw gives the frame the color of its ground
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
+               .palette = palette);
     R2dGameEditorShown shown;
     shown_read(&frame, &shown);
     const unsigned int keys = shown.rows;
@@ -350,13 +342,14 @@ int program_main(int word_count, char **words)
     frames_waited(&frame, key, path, &shown);
     cli_check(
         (shown.samples >= FRAMES) && middle_read(&shown, s_moved) &&
-            (memor.cmp(&(MemoriaCfg){.src = s_begun, .other = s_moved, .bytes = shown.width * sizeof(Color)}) != 0),
+            (memor.cmp(&(MemoriaCfg){
+                 .src = s_begun, .other = s_moved, .bytes = (unsigned int)shown.view.width * sizeof(Color)}) != 0),
         "the world steps while the profiler is open, and each frame is kept");
     rows_checked(&frame);
     chart_checked(&work, &frame, &raster, &glyphs, palette);
     // the scale is far inside an int
-    cli_check(!EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = 172 * (int)shown.scale,
-                          .y = 100 * (int)shown.scale),
+    cli_check(!EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = shown.view.x + (172 * (int)shown.scale),
+                          .y = shown.view.y + (100 * (int)shown.scale)),
               "a press on the frame takes no handle while the profiler is open");
     cli_check(command_run("r2d-batching") == 1, "the command opens the light batches");
     shown_read(&frame, &shown);
@@ -373,7 +366,8 @@ int program_main(int word_count, char **words)
     shown_read(&frame, &shown);
     cli_check(
         (shown.profiling == 0u) && (shown.rows == keys) && middle_read(&shown, s_moved) &&
-            (memor.cmp(&(MemoriaCfg){.src = s_begun, .other = s_moved, .bytes = shown.width * sizeof(Color)}) == 0),
+            (memor.cmp(&(MemoriaCfg){
+                 .src = s_begun, .other = s_moved, .bytes = (unsigned int)shown.view.width * sizeof(Color)}) == 0),
         "the editor shows the keys again and the world as it begins");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
     return cli_on_check();

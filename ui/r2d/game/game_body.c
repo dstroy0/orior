@@ -98,13 +98,6 @@ void game_body_read(const GameBodyCfg *args)
     }
 }
 
-// The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, at `scale`
-static int body_on_frame(embed_i32 place, embed_i32 view, unsigned int scale)
-{
-    // a place of a room and a whole scale give a pixel of the window far inside an int
-    return (int)((((long long)place - (long long)view) * (long long)scale) >> REDDO2D_FIXED_SHIFT);
-}
-
 int game_body_body(const GameBodyCfg *args)
 {
     if (args->index >= s_bodies.count)
@@ -112,11 +105,10 @@ int game_body_body(const GameBodyCfg *args)
         return 0;
     }
     const GameBody *const body = &s_bodies.body[args->index];
-    const Reddo2dWorld *const world = args->world;
-    *args->body_out = (R2dGameEditorBody){.x0 = body_on_frame(body->x0, world->view_x, args->scale),
-                                          .y0 = body_on_frame(body->y0, world->view_y, args->scale),
-                                          .x1 = body_on_frame(body->x1, world->view_x, args->scale),
-                                          .y1 = body_on_frame(body->y1, world->view_y, args->scale),
+    *args->body_out = (R2dGameEditorBody){.x0 = game_lens_across(&args->lens, body->x0),
+                                          .y0 = game_lens_down(&args->lens, body->y0),
+                                          .x1 = game_lens_across(&args->lens, body->x1),
+                                          .y1 = game_lens_down(&args->lens, body->y1),
                                           .kind = body->kind};
     return 1;
 }

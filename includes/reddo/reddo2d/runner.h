@@ -67,13 +67,14 @@ typedef struct
 } Reddo2dProfile;
 
 // The view of an editor in place of the view of the game. First its top left in 16.16 of the room, then the size of the
-// raster that shows it, in pixels
+// raster that shows it, in pixels. Last, the color of the raster where the room draws nothing
 typedef struct
 {
     embed_i32 x;
     embed_i32 y;
     unsigned int width;
     unsigned int height;
+    Color clear;
 } Reddo2dRunnerSeen;
 
 // A runner. It holds the play, the world and the pads. It holds the compositor of the view with its block, and the
@@ -109,16 +110,22 @@ typedef struct
 //
 // Where `text` is not NULL, its `length` bytes are the game in place of its file. Where
 // `open_texts` is not NULL, the text files of the game read through it, as reddo2d_play_made reads them. Where `seen`
-// is not NULL, the runner begins with that view at the scale `scale`
+// is not NULL, the runner begins with that view at the scale `scale`. A
+// scale of 0 is the largest whole scale of the view of the game that fits `width` by `height`
 unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args);
 // The view of `runner`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale`.
 // The world goes on. The answer is REDDO2D_READ, or a refusal of the play, and a refusal gives back each cell of the
 // runner.
 //
 // Where `seen` is not NULL, the runner shows that view of the room in place of the view of the game. The world keeps
-// its own view, and no step changes. A view that moves at the same scale takes no cell. A view that changes its size
-// takes none where its cells have the room
+// its own view, and no step changes. A view that moves at the same scale takes no cell. A view of
+// another size or another scale takes none where the cells of the last one have the room. Cells of far more room than
+// the view needs go back first
 unsigned int reddo2d_runner_rescaled(const Reddo2dRunnerCfg *args);
+// The view of an editor on show in `runner` moved to `seen` at the whole scale `scale`, where that takes no cell. A new
+// size opens the surface of the view again on the same block. 1, or 0 with no change. It is 0 where the runner shows
+// the view of the game, where the scale is another one, or where the size needs other cells
+int reddo2d_runner_moved(const Reddo2dRunnerCfg *args);
 // the largest whole scale of the view of `runner_read` that fits `width` by `height`, 1 at least
 unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args);
 // The clock of `runner` begun at `speed` steps a second, else at the speed of its game, with no step yet. Then the
@@ -187,8 +194,10 @@ typedef struct
     void (*drawn)(const Reddo2dRunnerCfg *args);
     void (*ended)(const Reddo2dRunnerCfg *args);
     void (*sounded)(const Reddo2dRunnerCfg *args);
+    int (*moved)(const Reddo2dRunnerCfg *args);
 } Reddo2dRunnerNs;
-EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended, sounded);
+EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended, sounded,
+                   moved);
 EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .begun = reddo2d_runner_begun,
     .rescaled = reddo2d_runner_rescaled,
@@ -201,6 +210,7 @@ EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .drawn = reddo2d_runner_drawn,
     .ended = reddo2d_runner_ended,
     .sounded = reddo2d_runner_sounded,
+    .moved = reddo2d_runner_moved,
 };
 
 #endif

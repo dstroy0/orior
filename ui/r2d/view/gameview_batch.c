@@ -18,20 +18,22 @@ static void batch_tiles_draw(const WorkCfg *args, Rect place, const R2dGameEdito
     // a tile is 64 pixels, and the last side stands inside the frame
     const int side = (int)COMPOSITOR_TILE;
     const Rect frame = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = place, .other = args->rect);
-    const int left = place.x + (tiles.x * side);
-    const int top = place.y + (tiles.y * side);
-    const int right = batch_lesser(left + (tiles.width * side), place.x + place.width - 1);
-    const int bottom = batch_lesser(top + (tiles.height * side), place.y + place.height - 1);
+    // a zoom below 1 takes `shrink` pixels of a tile for one pixel of the frame
+    const int shrink = (int)shown->shrink;
+    const int left = place.x + ((tiles.x * side) / shrink);
+    const int top = place.y + ((tiles.y * side) / shrink);
+    const int right = batch_lesser(left + ((tiles.width * side) / shrink), place.x + place.width - 1);
+    const int bottom = batch_lesser(top + ((tiles.height * side) / shrink), place.y + place.height - 1);
     for (int column = 0; column <= tiles.width; column += 1)
     {
-        const Rect line = {batch_lesser(left + (column * side), right), top, 1, bottom - top + 1};
+        const Rect line = {batch_lesser(left + ((column * side) / shrink), right), top, 1, bottom - top + 1};
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = frame),
                    .color = args->palette->guide);
     }
     for (int row = 0; row <= tiles.height; row += 1)
     {
-        const Rect line = {left, batch_lesser(top + (row * side), bottom), right - left + 1, 1};
+        const Rect line = {left, batch_lesser(top + ((row * side) / shrink), bottom), right - left + 1, 1};
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = frame),
                    .color = args->palette->guide);

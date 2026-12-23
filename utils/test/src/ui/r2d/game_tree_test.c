@@ -125,10 +125,8 @@ static Rect panel_body(unsigned int panel)
 static R2dGameEditorShown shown_read(void)
 {
     R2dGameEditorShown shown;
-    const Rect scene = panel_body(R2D_PANEL_SCENE);
-    // the room of the check is far wider and taller than the pads
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)(scene.width - (2 * R2D_GAMEVIEW_PAD)),
-               .height = (unsigned int)(scene.height - (2 * R2D_GAMEVIEW_PAD)), .shown_out = &shown);
+    const WorkCfg work = {.frame = &s_check.frame, .rect = s_check.frame.editor};
+    (void)gameview_laid(&work, &shown);
     return shown;
 }
 
@@ -223,9 +221,9 @@ static void handle_pressed(int x, int y)
 {
     const R2dGameEditorShown shown = shown_read();
     const Rect scene = panel_body(R2D_PANEL_SCENE);
-    // the sides and the scale of the frame are far inside an int
-    const int left = scene.x + ((scene.width - (int)shown.width) / 2);
-    const int top = scene.y + ((scene.height - (int)shown.height) / 2);
+    // the scale of the frame is far inside an int
+    const int left = scene.x + shown.view.x;
+    const int top = scene.y + shown.view.y;
     (void)pressed(left + (x * (int)shown.scale), top + (y * (int)shown.scale), 0u);
 }
 
@@ -461,6 +459,13 @@ static void scroll_checked(void)
                      .glyphs = &s_check.glyphs, .x = body.x + 4, .y = body.y + 4, .rows = 100);
     cli_check(pressed(body.x + body.width - 8, body.y + 4, 0u) == R2D_GAMEVIEW_TREE_ROWS + (TREE_ROWS - held),
               "the wheel moves the rows until the last one stands at the foot");
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
+                     .glyphs = &s_check.glyphs, .x = body.x + 4, .y = body.y + 4, .rows = -100);
+    // the camera keeps its zoom in the low view. The command puts the whole room into it
+    (void)shown_read();
+    cli_check(EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = 0u) &&
+                  EMBED_CALL(r2d_game_camera.commanded, R2dGameEditorCfg, .name = "frame-selected"),
+              "Frame Selected shows the room");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
                      .glyphs = &s_check.glyphs, .x = body.x + 4, .y = body.y + 4, .rows = -100);
     handle_pressed(16, 4);

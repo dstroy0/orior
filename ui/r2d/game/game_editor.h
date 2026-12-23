@@ -5,9 +5,10 @@
 // world as it begins and does not step it. Thus the editor shows the room of the first placement still. The world steps
 // only while the game plays (game_play.h), as in the play mode of the Unity editor.
 //
-// Each change of the text begins the game again. The frame of the room comes at the largest whole scale that fits
-// the room that the window gives. A text that the read refuses gives its refusal in place of the frame. The refusal
-// holds the path, the line and the reason, as a compiler gives a fault (game_editor.c)
+// Each change of the text begins the game again. The Game shows the view of the game at the largest whole scale that
+// fits the room that the window gives. The Scene shows the room through a camera of its own (game_camera.h). A text
+// that the read refuses gives its refusal in place of the frame. The refusal holds the path, the line and the reason,
+// as a compiler gives a fault (game_editor.c)
 #ifndef R2D_GAME_EDITOR_H
 #define R2D_GAME_EDITOR_H
 #include "../../../includes/command_line/command_line_base.h"
@@ -78,8 +79,11 @@ typedef struct
 #define R2D_GAME_EDITOR_LINE_BYTES 64u
 
 // The editor as the window shows it. First the key of the view, empty where no editor is open. Then whether a frame
-// shows, its width and height in the pixels of the window, and its scale. Then the count of the handles and the
-// selected handle, R2D_GAME_EDITOR_NONE for none. Then the text of the refusal and its bytes, 0 where none.
+// shows, its width and height in the pixels of the window, and its scale. A Scene with a zoom below 1 has the
+// scale 1. One pixel of its frame then covers `shrink` pixels of the room on each side.
+//
+// Then come the view of the game and the room on the frame. Then the count of the handles and the selected handle,
+// R2D_GAME_EDITOR_NONE for none. Then the text of the refusal and its bytes, 0 where none.
 //
 // Then come the rows of the inspector and the row of the edit, R2D_GAME_EDITOR_NONE for none. Then the text of the
 // field of the edit and its bytes, and the reason that the field refused its last text, NULL for none.
@@ -99,6 +103,9 @@ typedef struct
     unsigned int width;
     unsigned int height;
     unsigned int scale;
+    unsigned int shrink;
+    CompositorRect view;
+    CompositorRect room;
     unsigned int handles;
     unsigned int selected;
     char refusal[R2D_GAME_EDITOR_REFUSAL_BYTES];
@@ -178,7 +185,11 @@ void r2d_game_editor_closed(const R2dGameEditorCfg *args);
 // world that ends begins again at the next step. 1 where the frame or the refusal changed
 int r2d_game_editor_step(const R2dGameEditorCfg *args);
 // The frame laid for a room `width` by `height` in the pixels of the window, at the largest whole scale that fits it.
-// The frame draws where the scale moved or the game began. Then the editor goes into `shown_out`
+// The frame draws where the scale moved or the game began. Then the editor goes into `shown_out`.
+//
+// Where `camera` is 1, the frame is the Scene: it covers the whole room with the color `ground` where the game draws
+// nothing. The camera of the Scene then gives the place and the zoom, and it first leaves `margin` pixels free round
+// the view of the game
 void r2d_game_editor_view(const R2dGameEditorCfg *args);
 // The `width` pixels of the row `y` of the frame from the pixel `x` copied into `out`. 1, or 0 where no frame shows or
 // the row passes the frame
@@ -277,6 +288,15 @@ void r2d_game_editor_counting(const R2dGameEditorCfg *args);
 // the row `index` of the Stats into `row_out`. 1, or 0 past the rows and while the Stats are off
 int r2d_game_editor_counted(const R2dGameEditorCfg *args);
 
+// The room moved on the Scene by `x`, `y` pixels of the window. A camera that follows an instance lets it go
+void r2d_game_editor_panned(const R2dGameEditorCfg *args);
+// The zoom of the Scene moved by `steps` steps, toward the room where `steps` is above 0. The place of the room at
+// `x`, `y` of the frame stays there
+void r2d_game_editor_zoomed(const R2dGameEditorCfg *args);
+// The command `name` of the menu Edit run on the selection, where it is one of the camera (game_camera.h). 1, or 0 for
+// each other command
+int r2d_game_editor_commanded(const R2dGameEditorCfg *args);
+
 struct R2dGameEditorCfg
 {
     const char *key;
@@ -299,6 +319,10 @@ struct R2dGameEditorCfg
     const Input *input;
     int on;
     unsigned int scale;
+    int camera;
+    unsigned int ground;
+    unsigned int margin;
+    int steps;
 };
 
 typedef struct
@@ -368,6 +392,20 @@ EMBED_TABLE_STORAGE R2dGameSelectionNs r2d_game_selection EMBED_UNUSED = {
     .folded = r2d_game_editor_folded,
     .created = r2d_game_editor_created,
     .barred = r2d_game_editor_barred,
+};
+
+// the camera of the Scene (game_camera.c)
+typedef struct
+{
+    void (*panned)(const R2dGameEditorCfg *args);
+    void (*zoomed)(const R2dGameEditorCfg *args);
+    int (*commanded)(const R2dGameEditorCfg *args);
+} R2dGameCameraNs;
+EMBED_TABLE_LAYOUT(R2dGameCameraNs, panned, zoomed, commanded);
+EMBED_TABLE_STORAGE R2dGameCameraNs r2d_game_camera EMBED_UNUSED = {
+    .panned = r2d_game_editor_panned,
+    .zoomed = r2d_game_editor_zoomed,
+    .commanded = r2d_game_editor_commanded,
 };
 
 // the play of the editor (game_play.c)

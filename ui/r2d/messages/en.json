@@ -8,6 +8,8 @@
     "menu.component.rendering.composite-shadow-caster-2d": "Composite Shadow Caster 2D",
     "menu.component.rendering.light-2d": "Light 2D",
     "menu.component.rendering.shadow-caster-2d": "Shadow Caster 2D",
+    "menu.edit.frame-selected": "Frame Selected",
+    "menu.edit.lock-view-to-selected": "Lock View to Selected",
     "menu.edit.r2d-pause": "Pause",
     "menu.edit.r2d-play": "Play",
     "menu.edit.r2d-preferences": "Preferences",

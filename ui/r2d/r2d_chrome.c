@@ -383,7 +383,8 @@ int r2d_command_run(const R2dCfg *args)
     {
         return r2d_view_saved(r2d);
     }
-    if (chrome_panel_run(name) || r2d_toolbar_run(args))
+    if (chrome_panel_run(name) || r2d_toolbar_run(args) ||
+        EMBED_CALL(r2d_game_camera.commanded, R2dGameEditorCfg, .name = name))
     {
         return 1;
     }

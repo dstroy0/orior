@@ -22,6 +22,9 @@
 // the pixels of the largest frame that the check keeps
 #define SEEN_KEPT (320u * 180u)
 
+// the ground of an editor
+#define PAGE_GROUND 0xff102030u
+
 // The most that a channel of a lit pixel differs between the two views. The places of a lamp are floats of the window,
 // and thus their last bits move with the view
 #define SEEN_NEAR 2
@@ -105,7 +108,7 @@ static void drawn(void)
 // the view of the runner at `x`, `y` whole pixels of the room, `width` by `height` pixels of the window at `scale`
 static unsigned int seen(embed_i32 x, embed_i32 y, unsigned int width, unsigned int height, unsigned int scale)
 {
-    const Reddo2dRunnerSeen view = {REDDO2D_FIXED(x), REDDO2D_FIXED(y), width, height};
+    const Reddo2dRunnerSeen view = {REDDO2D_FIXED(x), REDDO2D_FIXED(y), width, height, SEEN_CLEAR};
     return EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &s_runner, .seen = &view, .scale = scale,
                       .width_max = ~0u, .height_max = ~0u);
 }
@@ -194,16 +197,32 @@ static void views_checked(void)
     cli_check((pixel_at(12u, 2u) == SEEN_RED) && (pixel_at(15u, 5u) == SEEN_RED) && (pixel_at(28u, 10u) == SEEN_RED) &&
                   (pixel_at(16u, 6u) == SEEN_CLEAR),
               "the heroes stand at their places at that scale");
+    // 10 pixels of the window at the scale 3 are no whole pixels of the room, and the start of the view rounds down
+    const Reddo2dRunnerSeen third = {-((10 * REDDO2D_FIXED(1)) / 3) - 1, 0, 230u, 70u, PAGE_GROUND};
+    cli_check(EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &s_runner, .seen = &third, .scale = 3u,
+                         .width_max = ~0u, .height_max = ~0u) == REDDO2D_READ,
+              "the view takes a start between two pixels of the room");
+    drawn();
+    cli_check((pixel_at(28u, 3u) == SEEN_RED) && (pixel_at(27u, 3u) == PAGE_GROUND) &&
+                  (s_runner.play.scene.laid_bars[0].back.x == 22),
+              "the hero and the bar stand at whole pixels of the window over the ground of the editor");
     // a view at the far end of the numbers of a room shows nothing
     cli_check(seen(-32767, 32767, 230u, 70u, 2u) == REDDO2D_READ, "the view goes to the far corner of the numbers");
     drawn();
     cli_check((pixel_at(0u, 0u) == SEEN_CLEAR) && (pixel_at(229u, 69u) == SEEN_CLEAR), "and no hero wraps into it");
+    // a far larger view takes larger cells, and a small view after it gives them back
+    cli_check((seen(0, 0, 1500u, 1100u, 2u) == REDDO2D_READ) && (s_runner.compositor.limits.width_max >= 1500u) &&
+                  (seen(0, 0, 230u, 70u, 2u) == REDDO2D_READ) && (s_runner.compositor.limits.width_max < 1500u),
+              "a small view does not keep the cells of a far larger one");
+    const unsigned int room = s_runner.compositor.limits.width_max;
     cli_check(EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &s_runner, .scale = SEEN_SCALE,
                          .width_max = ~0u, .height_max = ~0u) == REDDO2D_READ,
               "the runner goes back to the view of the game");
     drawn();
     cli_check((s_runner.view.width == SEEN_WIDTH) && (frame_apart(0u, 0u, SEEN_WIDTH, SEEN_HEIGHT, 0) == 0u),
               "the view of the game has its pixels again");
+    cli_check((s_runner.compositor.limits.width_max == room) && (room > SEEN_WIDTH),
+              "a view that fits the cells of the last one keeps them, at another scale too");
     EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
 }
 

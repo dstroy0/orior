@@ -30,7 +30,8 @@ typedef struct
 
 // The batches of the last read. First whether they are open, and the bits of the layers of each batch with their count.
 // Then the rows and their count. Then the selected row, R2D_GAME_EDITOR_NONE for none, and the count of its edges at
-// the last show. Last the runner of the read, NULL for none
+// the last show. Then the pixels of the raster that one pixel of the frame covers on each side. Last the runner of the
+// read, NULL for none
 typedef struct
 {
     unsigned int open;
@@ -40,10 +41,11 @@ typedef struct
     unsigned int count;
     unsigned int selected;
     unsigned int edges;
+    unsigned int shrink;
     Reddo2dRunner *runner;
 } GameBatches;
 
-static GameBatches s_batches = {.selected = R2D_GAME_EDITOR_NONE};
+static GameBatches s_batches = {.selected = R2D_GAME_EDITOR_NONE, .shrink = 1u};
 
 // the first layer of the batch `batch`, whose bits are not 0
 static unsigned int batch_first_layer(unsigned int batch)
@@ -235,6 +237,7 @@ void game_batch_shown(const GameBatchCfg *args)
     shown->batch_edges = 0u;
     shown->batch_tiles = (CompositorRect){0, 0, 0, 0};
     s_batches.edges = 0u;
+    s_batches.shrink = (shown->shrink != 0u) ? shown->shrink : 1u;
     if (s_batches.open == 0u)
     {
         return;
@@ -266,13 +269,14 @@ int r2d_game_editor_edge(const R2dGameEditorCfg *args)
         return 0;
     }
     const Compositor *const compositor = &s_batches.runner->compositor;
+    const float share = 1.0f / (float)s_batches.shrink;
     const CompositorEdge *const edge =
         &compositor->surface[GAME_BATCH_SURFACE].edge[compositor->lane[0].edge_reaching[args->index]];
     // an edge of a room lies far inside an int, and its fraction of a pixel does not show
-    *args->body_out = (R2dGameEditorBody){.x0 = (int)edge->x0,
-                                          .y0 = (int)edge->y0,
-                                          .x1 = (int)edge->x1,
-                                          .y1 = (int)edge->y1,
+    *args->body_out = (R2dGameEditorBody){.x0 = (int)(edge->x0 * share),
+                                          .y0 = (int)(edge->y0 * share),
+                                          .x1 = (int)(edge->x1 * share),
+                                          .y1 = (int)(edge->y1 * share),
                                           .kind = R2D_GAME_EDITOR_EDGE};
     return 1;
 }

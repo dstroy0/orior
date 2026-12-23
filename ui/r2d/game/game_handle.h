@@ -7,10 +7,12 @@
 #define R2D_GAME_HANDLE_H
 #include "../../../includes/reddo/reddo2d/runner.h"
 #include "game_editor.h"
+#include "game_lens.h"
 
 typedef struct GameHandleCfg GameHandleCfg;
 
-// the handle `index` of the game of `runner` into `handle_out`. 1, or 0 where the game has no such instance
+// The handle `index` of the game of `runner` into `handle_out`, on the frame through the lens `lens`. 1, or 0 where the
+// game has no such instance
 int game_handle_of(const GameHandleCfg *args);
 // The handle nearest to `x`, `y` on the frame inside R2D_GAME_EDITOR_GRIP, or R2D_GAME_EDITOR_NONE. The last of two
 // handles at one distance is the answer, as it draws over the first
@@ -27,6 +29,7 @@ void game_handle_released(const GameHandleCfg *args);
 struct GameHandleCfg
 {
     const Reddo2dRunner *runner;
+    GameLens lens;
     unsigned int index;
     int x;
     int y;

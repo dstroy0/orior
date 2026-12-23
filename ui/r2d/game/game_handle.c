@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// game_handle.c: the handles of the instances on the frame (game_handle.h). A place of the room goes onto the frame by
-// the view of the world and its whole scale
+// game_handle.c: the handles of the instances on the frame (game_handle.h). A place of the room goes onto the frame
+// through the lens of the editor
 #include "game_handle.h"
 #include "../../../includes/editor/view.h"
 #include "game_place.h"
@@ -22,16 +22,6 @@ typedef struct
 
 static GameHandleDrag s_drag;
 
-// The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of
-// the window
-static int handle_on_frame(const GameHandleCfg *args, long long place, embed_i32 view)
-{
-    const long long pixel = ((place - (long long)view) * (long long)args->runner->scale) >> REDDO2D_FIXED_SHIFT;
-    // the clamp keeps the pixel far inside an int
-    return (int)((pixel < -R2D_GAME_EDITOR_FAR) ? -R2D_GAME_EDITOR_FAR
-                                                : ((pixel > R2D_GAME_EDITOR_FAR) ? R2D_GAME_EDITOR_FAR : pixel));
-}
-
 int game_handle_of(const GameHandleCfg *args)
 {
     const Reddo2dGame *const game = &args->runner->play.game;
@@ -41,8 +31,8 @@ int game_handle_of(const GameHandleCfg *args)
     }
     const Reddo2dPlacement *const placement = &game->placements[args->index];
     const Reddo2dObject *const object = &game->objects[placement->object];
-    const int x = handle_on_frame(args, placement->x, args->runner->world.view_x);
-    const int y = handle_on_frame(args, placement->y, args->runner->world.view_y);
+    const int x = game_lens_across(&args->lens, placement->x);
+    const int y = game_lens_down(&args->lens, placement->y);
     const int lit = object->light[0] != '\0';
     // the light of an instance takes its scale and its turn, as the scene puts it
     GamePlace way;
@@ -56,8 +46,8 @@ int game_handle_of(const GameHandleCfg *args)
         .x = x,
         .y = y,
         .line = placement->line,
-        .light_x = handle_on_frame(args, placement->x + light[0], args->runner->world.view_x),
-        .light_y = handle_on_frame(args, placement->y + light[1], args->runner->world.view_y),
+        .light_x = game_lens_across(&args->lens, placement->x + light[0]),
+        .light_y = game_lens_down(&args->lens, placement->y + light[1]),
         .lit = lit ? 1u : 0u,
     };
     return 1;
@@ -100,7 +90,7 @@ int game_handle_moved(const GameHandleCfg *args)
     const Reddo2dPlacement *const placement = &args->runner->play.game.placements[args->index];
     const int taken = game_shape_placed(&(GameShapeCfg){
         .key = args->key,
-        .scale = args->runner->scale,
+        .lens = args->lens,
         .x = args->x - s_drag.pressed_x,
         .y = args->y - s_drag.pressed_y,
         .at = placement->at,

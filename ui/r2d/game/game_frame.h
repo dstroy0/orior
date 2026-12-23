@@ -11,7 +11,8 @@
 typedef struct GameFrameCfg GameFrameCfg;
 
 // The world of `runner` drawn into its view. The box of the tiles that it made then goes into the frame, with the texts
-// of the game over it. A view of another size takes a new cell for the frame first. 1, or 0 where the pool has no cell
+// of the game over it. A view of another size takes a new cell for the frame where its cell has no room for it. Each
+// `shrink` by `shrink` pixels of the view then give one pixel of the frame. 1, or 0 where the pool has no cell
 int game_frame_drawn(const GameFrameCfg *args);
 // the cell of the frame given back, with no frame left
 void game_frame_cleared(const GameFrameCfg *args);
@@ -19,6 +20,7 @@ void game_frame_cleared(const GameFrameCfg *args);
 struct GameFrameCfg
 {
     Reddo2dRunner *runner;
+    unsigned int shrink;
 };
 
 #endif

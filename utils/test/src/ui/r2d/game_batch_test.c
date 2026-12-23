@@ -87,24 +87,11 @@ static Rect panel_body(const WindowFrame *frame, unsigned int panel)
     return laid.body[panel];
 }
 
-// the room of the frame across: the Scene inside the pad
-static int room_across(const WindowFrame *frame)
-{
-    return panel_body(frame, R2D_PANEL_SCENE).width - (2 * R2D_GAMEVIEW_PAD);
-}
-
-// the room of the frame down: the Scene inside the pad
-static int room_down(const WindowFrame *frame)
-{
-    return panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD);
-}
-
-// what the editor shows for the room of the frame of the view of `frame`
+// what the editor shows for the Scene of the view of `frame`
 static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
 {
-    // the room of the check is far wider and taller than the pads and the inspector
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)room_across(frame),
-               .height = (unsigned int)room_down(frame), .shown_out = shown);
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    (void)gameview_laid(&work, shown);
 }
 
 // whether the row `index` has the kind `kind`, the name `key` and a value that begins with `value`
@@ -119,24 +106,27 @@ static int row_is(unsigned int index, unsigned int kind, const char *key, const 
 }
 
 // The tiles along a side of `pixels` pixels that the spot reaches, about `middle` in units of the room, at `scale`. The
-// light has half the scale of the window, and thus a texel reaches 2 pixels. The first goes into `first_out`
-static int tiles_reached(int middle, int scale, int pixels, int *first_out)
+// view of the game starts at `start` on the frame. The light has half the scale of the window. A texel
+// of it thus reaches 2 pixels, and 3 along a side with one pixel more. The first goes into `first_out`
+static int tiles_reached(int middle, int scale, int start, int pixels, int *first_out)
 {
     const int side = (int)COMPOSITOR_TILE;
-    const int low = ((middle - 20) * scale) - 2;
-    const int high = ((middle + 20) * scale) + 2;
+    const int reach = 2 + (pixels % 2);
+    const int low = start + ((middle - 20) * scale) - reach;
+    const int high = start + ((middle + 20) * scale) + reach;
     const int last = (((high < pixels) ? high : pixels) - 1) / side;
     *first_out = low / side;
     return last - *first_out + 1;
 }
 
-// the count of the edges of the selected lamp whose two ends are corners of the crate, at `scale`
-static unsigned int crate_edges(int scale)
+// The count of the edges of the selected lamp whose two ends are corners of the crate, at `scale`. The view of the game
+// starts at `x`, `y` on the frame
+static unsigned int crate_edges(int scale, int x, int y)
 {
-    const int left = 168 * scale;
-    const int right = 176 * scale;
-    const int top = 96 * scale;
-    const int bottom = 104 * scale;
+    const int left = x + (168 * scale);
+    const int right = x + (176 * scale);
+    const int top = y + (96 * scale);
+    const int bottom = y + (104 * scale);
     unsigned int found = 0u;
     R2dGameEditorBody edge;
     for (unsigned int index = 0u;
@@ -266,26 +256,24 @@ int program_main(int word_count, char **words)
     const int scale = (int)shown.scale;
     int tiles_x = 0;
     int tiles_y = 0;
-    const int tiles_wide = tiles_reached(160, scale, (int)shown.width, &tiles_x);
-    const int tiles_high = tiles_reached(90, scale, (int)shown.height, &tiles_y);
+    const int tiles_wide = tiles_reached(160, scale, shown.view.x, (int)shown.width, &tiles_x);
+    const int tiles_high = tiles_reached(90, scale, shown.view.y, (int)shown.height, &tiles_y);
     cli_check((shown.batch_row == 4u) && (shown.batch_tiles.x == tiles_x) && (shown.batch_tiles.y == tiles_y) &&
                   (shown.batch_tiles.width == tiles_wide) && (shown.batch_tiles.height == tiles_high),
               "the spot reaches the tiles about its box, with the reach of a texel of its light");
-    cli_check((shown.batch_edges == 4u) && (crate_edges(scale) == 4u),
+    cli_check((shown.batch_edges == 4u) && (crate_edges(scale, shown.view.x, shown.view.y) == 4u),
               "the edges of the spot are the four sides of the crate");
     memor.set(&(MemoriaCfg){
         .dst = raster.pixels, .val = 0, .bytes = (unsigned long long)raster.width * raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
                .palette = palette);
-    // the frame stands in the middle of its room, and each place of the check lies inside the raster
-    const int left =
-        panel_body(&frame, R2D_PANEL_SCENE).x + R2D_GAMEVIEW_PAD + ((room_across(&frame) - (int)shown.width) / 2);
-    const int top =
-        panel_body(&frame, R2D_PANEL_SCENE).y + R2D_GAMEVIEW_PAD + ((room_down(&frame) - (int)shown.height) / 2);
+    // the frame covers the Scene, and each place of the check lies inside the raster
+    const int left = panel_body(&frame, R2D_PANEL_SCENE).x;
+    const int top = panel_body(&frame, R2D_PANEL_SCENE).y;
     const Color grid = raster.pixels[((unsigned int)(top + (tiles_y * (int)COMPOSITOR_TILE) + 5) * raster.width) +
                                      (unsigned int)(left + (tiles_x * (int)COMPOSITOR_TILE))];
-    const Color side =
-        raster.pixels[((unsigned int)(top + (100 * scale)) * raster.width) + (unsigned int)(left + (168 * scale))];
+    const Color side = raster.pixels[((unsigned int)(top + shown.view.y + (100 * scale)) * raster.width) +
+                                     (unsigned int)(left + shown.view.x + (168 * scale))];
     cli_check((grid == palette->guide) && (side == palette->warning),
               "the view draws the tiles in the guide color and the edges in the warning color");
     (void)row_pressed(&work, &frame, &glyphs, 0u);

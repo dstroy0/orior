@@ -59,15 +59,6 @@ typedef struct
 
 static GameShape s_shape = {.selected = R2D_GAME_EDITOR_NONE};
 
-// the place `place` in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of the window
-static int shape_on_frame(long long place, embed_i32 view, unsigned int scale)
-{
-    const long long pixel = ((place - (long long)view) * (long long)scale) >> REDDO2D_FIXED_SHIFT;
-    // the clamp keeps the pixel far inside an int
-    return (int)((pixel < -R2D_GAME_EDITOR_FAR) ? -R2D_GAME_EDITOR_FAR
-                                                : ((pixel > R2D_GAME_EDITOR_FAR) ? R2D_GAME_EDITOR_FAR : pixel));
-}
-
 // The shapes of the selection into `shapes`. The answer is the count of their points, 0 where the selection has none
 static unsigned int shapes_of(const GameShapeCfg *args, GameShapes *shapes)
 {
@@ -161,8 +152,8 @@ static int shape_framed(const GameShapeCfg *args, const GameShapes *shapes, unsi
     {
         return 0;
     }
-    *framed = (R2dGameEditorPoint){.x = shape_on_frame(point.room_x, args->view_x, args->scale),
-                                   .y = shape_on_frame(point.room_y, args->view_y, args->scale),
+    *framed = (R2dGameEditorPoint){.x = game_lens_across(&args->lens, point.room_x),
+                                   .y = game_lens_down(&args->lens, point.room_y),
                                    .line = point.line,
                                    .next = point.next,
                                    .mesh = point.mesh};
@@ -263,8 +254,8 @@ static int shape_added(const GameShapeCfg *args, const GameShapes *shapes, unsig
     added.place_y = 0LL;
     int back[2];
     game_place_back(&(GamePlaceCfg){.place = &shapes->way,
-                                    .x = args->x - shape_on_frame(point.origin_x, args->view_x, args->scale),
-                                    .y = args->y - shape_on_frame(point.origin_y, args->view_y, args->scale),
+                                    .x = args->x - game_lens_across(&args->lens, point.origin_x),
+                                    .y = args->y - game_lens_down(&args->lens, point.origin_y),
                                     .pixels_out = back});
     added.x = back[0];
     added.y = back[1];

@@ -110,10 +110,8 @@ static Rect panel_body(unsigned int panel)
 static R2dGameEditorShown shown_read(void)
 {
     R2dGameEditorShown shown;
-    const Rect scene = panel_body(R2D_PANEL_SCENE);
-    // the room of the check is far wider and taller than the pads
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)(scene.width - (2 * R2D_GAMEVIEW_PAD)),
-               .height = (unsigned int)(scene.height - (2 * R2D_GAMEVIEW_PAD)), .shown_out = &shown);
+    const WorkCfg work = {.frame = &s_check.frame, .rect = s_check.frame.editor};
+    (void)gameview_laid(&work, &shown);
     return shown;
 }
 

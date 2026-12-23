@@ -10,6 +10,7 @@
 #ifndef R2D_GAME_SHAPE_H
 #define R2D_GAME_SHAPE_H
 #include "game_editor.h"
+#include "game_lens.h"
 
 typedef struct GameShapeCfg GameShapeCfg;
 
@@ -17,8 +18,8 @@ typedef struct GameShapeCfg GameShapeCfg;
 void game_shape_cleared(const GameShapeCfg *args);
 // The selected point kept where the selection `selected` of `game` still has it. Else no point stays selected
 void game_shape_read(const GameShapeCfg *args);
-// The point `index` of the shapes of the selection `selected` of `game` into `point_out`, on the frame whose view
-// starts at `view_x`, `view_y` at the scale `scale`. 1, or 0 where the shapes have no such point
+// The point `index` of the shapes of the selection `selected` of `game` into `point_out`, on the frame through the lens
+// `lens`. 1, or 0 where the shapes have no such point
 int game_shape_point(const GameShapeCfg *args);
 // A press at `x`, `y` on the frame. A point inside R2D_GAME_EDITOR_GRIP takes the selection and the drag. Else an edge
 // inside half the grip gives the view `key` a new point after the first point of the edge. 1 where the press took a
@@ -36,12 +37,12 @@ int game_shape_keyed(const GameShapeCfg *args);
 int game_shape_line(const GameShapeCfg *args);
 // the count of the points of the shapes and the selected point into `shown_out`
 void game_shape_shown(const GameShapeCfg *args);
-// The place `place_x`, `place_y` in whole pixels of the game, moved by `x`, `y` pixels of the window at the scale
-// `scale`. The new place goes over the third and the fourth word of the line `line` at `at` of the view `key`, with
+// The place `place_x`, `place_y` in whole pixels of the game, moved by `x`, `y` pixels of the frame through the lens
+// `lens`. The new place goes over the third and the fourth word of the line `line` at `at` of the view `key`, with
 // the drag `drag` of view.h. 1 where the view took a change
 int game_shape_placed(const GameShapeCfg *args);
 // A new line after the line `line` at `at` of the view `key`, with the first two words of that line. Its place is
-// `place_x`, `place_y` moved by `x`, `y` pixels of the window at the scale `scale`. 1 where the view took it
+// `place_x`, `place_y` moved by `x`, `y` pixels of the frame through the lens `lens`. 1 where the view took it
 int game_shape_added(const GameShapeCfg *args);
 // the line `line` at `at` taken out of the view `key`, with one end of a line. 1 where the view took it
 int game_shape_cut(const GameShapeCfg *args);
@@ -49,9 +50,7 @@ int game_shape_cut(const GameShapeCfg *args);
 struct GameShapeCfg
 {
     const Reddo2dGame *game;
-    embed_i32 view_x;
-    embed_i32 view_y;
-    unsigned int scale;
+    GameLens lens;
     unsigned int selected;
     const char *key;
     unsigned int index;

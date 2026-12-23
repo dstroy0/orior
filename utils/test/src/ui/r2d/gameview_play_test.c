@@ -133,31 +133,28 @@ static void view_drawn(R2dGameEditorShown *shown)
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
                .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
     const WorkCfg work = work_made();
-    const R2dViewPanels laid = panels_laid();
-    const Rect body = laid.body[R2D_PANEL_SCENE];
-    const int game = laid.middle_on == R2D_MIDDLE_GAME;
-    const Rect scene = game ? EMBED_CALL(gameview_bar.room, GameviewBarCfg, .work = &work, .panel = body) : body;
-    // the room of the check is far wider and taller than the pads
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)(scene.width - (2 * R2D_GAMEVIEW_PAD)),
-               .height = (unsigned int)(scene.height - (2 * R2D_GAMEVIEW_PAD)),
-               .scale = game ? EMBED_CALL(gameview_bar.scale, GameviewBarCfg, .work = &work) : 0u, .shown_out = shown);
+    (void)gameview_laid(&work, shown);
 }
 
-// The left side of the hero in the row of the frame through it, in the pixels of the game. PIXELS for none
+// The left side of the hero in the row of the view of the game through it, in the pixels of the game. PIXELS for none
 static unsigned int hero_left(void)
 {
     R2dGameEditorShown shown;
     view_drawn(&shown);
-    const int read =
-        (shown.width <= PIXELS) &&
-        r2d_game_editor_row(&(WindowImageRowCfg){.x = 0u, .y = 90u * shown.scale, .width = shown.width, .out = s_row});
+    // the view of the game stands inside the frame, and thus its place and its sides are not negative
+    const unsigned int wide = (unsigned int)shown.view.width;
+    const int read = (wide <= PIXELS) &&
+                     r2d_game_editor_row(&(WindowImageRowCfg){.x = (unsigned int)shown.view.x,
+                                                              .y = (unsigned int)shown.view.y + (90u * shown.scale),
+                                                              .width = wide,
+                                                              .out = s_row});
     const Color ground = s_row[0];
     unsigned int at = read ? 0u : PIXELS;
-    while ((at < shown.width) && (s_row[at] == ground))
+    while ((at < wide) && (s_row[at] == ground))
     {
         at += 1u;
     }
-    return (read && (at < shown.width)) ? (at / shown.scale) : PIXELS;
+    return (read && (at < wide)) ? (at / shown.scale) : PIXELS;
 }
 
 // the count of the pixels of the color `color` in the body of the Scene
@@ -218,6 +215,12 @@ static int key_sent(const char *name)
                       .glyphs = &s_check.glyphs, .name = name) != 0;
 }
 
+// 1 where the game takes the press of the key `name`. An arrow key that the game leaves moves the camera of the Scene
+static int game_given(const char *name)
+{
+    return EMBED_CALL(gameview_play.given, GameviewPlayCfg, .input = KEY_PRESSED_INPUT(name, 0u, 0u)) != 0;
+}
+
 // The two tabs with no play. A press on each puts its panel on show. The handle of the hero stands on the Scene alone.
 // The commands of the menu Window do the same
 static void tabs_checked(void)
@@ -268,7 +271,7 @@ static void play_checked(void)
     cli_check(key_sent("Right"), "a press on the frame gives the keys to the game again");
     cli_check((command_run("r2d-play") == 1) && (panels_laid().middle_on == R2D_MIDDLE_SCENE) &&
                   EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path) &&
-                  (hero_left() == start) && !key_sent("Right"),
+                  (hero_left() == start) && !game_given("Right"),
               "the end of the play shows the Scene and the world as it begins, and the keys are of the editor");
     cli_check((command_run("r2d-game") == 1) && (command_run("r2d-play") == 1) && (command_run("r2d-play") == 1) &&
                   (panels_laid().middle_on == R2D_MIDDLE_GAME),
@@ -411,7 +414,7 @@ static void bar_play_checked(void)
     (void)command_run("r2d-scene");
     (void)command_run("r2d-play");
     cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_UNFOCUSED) &&
-                  (panels_laid().middle_on == R2D_MIDDLE_SCENE) && !key_sent("Right"),
+                  (panels_laid().middle_on == R2D_MIDDLE_SCENE) && !game_given("Right"),
               "Play Unfocused leaves the Scene on show and the keys with the editor");
     (void)command_run("r2d-play");
     (void)command_run("r2d-game");

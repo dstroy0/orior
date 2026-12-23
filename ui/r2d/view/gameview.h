@@ -7,9 +7,9 @@
 // shows the frame alone, as the player sees it, and Play puts it on show (gameview_play.h).
 //
 // The Hierarchy stands at the left, and a press on one of its rows selects it (gameview_tree.c). The inspector stands
-// at the right inside the pad. The frame of the room stands in the middle of the Scene between them, at the largest
-// whole scale that fits. A text that the read refuses shows its refusal at the top left in place of the frame, in the
-// signal color.
+// at the right inside the pad. The Scene between them shows the room through a camera that the pointer and the keys
+// move (gameview_camera.h). An outline shows the room, and another shows the view of the game. A text that the read
+// refuses shows its refusal at the top left in place of the frame, in the signal color.
 //
 // The inspector shows a section for each statement of the selection, with a head that closes and opens it
 // (gameview_inspector.c). A section has a row for each key, its key at the left and its value at the right. A press on
@@ -25,6 +25,7 @@
 #ifndef R2D_GAMEVIEW_H
 #define R2D_GAMEVIEW_H
 #include "../../../includes/window/work.h"
+#include "../game/game_editor.h"
 #include "viewpanels.h"
 
 // the pad round the frame, the text size, and the width of the inspector, in unscaled pixels
@@ -43,6 +44,11 @@
 
 // the panels of the view in the rectangle of the work. Play Maximized leaves the middle alone (gameview_play.h)
 R2dViewPanels gameview_panels(const WorkCfg *args);
+
+// The frame of the middle laid, with the editor into `shown`. The answer is the place of the frame, and an empty place
+// where no frame shows. The Scene covers the whole body of the middle. The Game stands in the middle of the room under
+// its bar, as the bar scales and moves it
+Rect gameview_laid(const WorkCfg *args, R2dGameEditorShown *shown);
 
 // the table of the game view
 extern const WorkTable r2d_gameview_table;

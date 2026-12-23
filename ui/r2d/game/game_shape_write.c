@@ -56,20 +56,12 @@ static size_t shape_line_bytes(const char *text, size_t bytes)
     return (end != NULL) ? (size_t)(end - text) : bytes;
 }
 
-// `pixels` of the window in whole pixels of the game at the scale `scale`, rounded down
-static long long shape_in_game(int pixels, unsigned int scale)
-{
-    const long long whole_scale = (scale != 0u) ? (long long)scale : 1LL;
-    const long long whole = pixels / whole_scale;
-    return ((pixels < 0) && ((whole * whole_scale) != pixels)) ? (whole - 1LL) : whole;
-}
-
 // The change of `args` laid against its line: the place of the line in the text, and its new place in whole pixels
 static GameShapeEntry shape_entry(const GameShapeCfg *args)
 {
     return (GameShapeEntry){.at = args->at,
-                            .x = args->place_x + shape_in_game(args->x, args->scale),
-                            .y = args->place_y + shape_in_game(args->y, args->scale),
+                            .x = args->place_x + game_lens_whole(&args->lens, args->x),
+                            .y = args->place_y + game_lens_whole(&args->lens, args->y),
                             .from_line = (unsigned long long)args->line - 1ULL,
                             .to_line = (unsigned long long)args->line - 1ULL};
 }

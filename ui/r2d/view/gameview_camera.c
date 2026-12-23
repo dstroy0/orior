@@ -1,0 +1,147 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// gameview_camera.c: the pointer and the keys of the camera of the Scene (gameview_camera.h). The hold of a press is
+// one static record, as that of the bar of the Game is (gameview_bar.c). The camera itself is part of the editor
+// (ui/r2d/game/game_camera.c)
+#include "gameview_camera.h"
+
+#include "../../../includes/command_line/commands.h"
+#include "../../../includes/window/input_event.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+
+// what a press on the frame does until its release: nothing, a move of the room, or a zoom
+#define CAMERA_FREE 0
+#define CAMERA_PANS 1
+#define CAMERA_ZOOMS 2
+
+// the pixels of a drag that make one step of the zoom
+#define CAMERA_DRAG 32
+
+// the pixels that an arrow key moves the camera, and the times that Shift makes them more
+#define CAMERA_KEY 32
+#define CAMERA_FAST 4
+
+// The hold: what the press does, and the last place of the pointer. Then the place of the press, where the zoom stays,
+// and the pixels of a zoom that made no step yet
+typedef struct
+{
+    int does;
+    int from_x;
+    int from_y;
+    int pressed_x;
+    int pressed_y;
+    int rest;
+} GameviewCamera;
+
+static GameviewCamera s_camera;
+
+// an arrow key, and the way that the room moves on the Scene with it
+typedef struct
+{
+    const char *name;
+    int across;
+    int down;
+} CameraArrow;
+
+static const CameraArrow s_arrows[] = {
+    {"Left", CAMERA_KEY, 0}, {"Right", -CAMERA_KEY, 0}, {"Up", 0, CAMERA_KEY}, {"Down", 0, -CAMERA_KEY}};
+#define CAMERA_ARROWS ((unsigned int)(sizeof(s_arrows) / sizeof(s_arrows[0])))
+
+// the bytes of the word of Shift before the name of a key
+#define CAMERA_SHIFT "Shift+"
+#define CAMERA_SHIFT_BYTES (sizeof(CAMERA_SHIFT) - 1u)
+
+int gameview_camera_pressed(const GameviewCameraCfg *args)
+{
+    const WorkCfg *const work = args->work;
+    const unsigned int both = MOD_CONTROL | MOD_ALT;
+    const int alted = (work->mods & MOD_ALT) != 0u;
+    const int zooms = (args->button == BUTTON_RIGHT) && alted;
+    const int pans = (args->button != BUTTON_LEFT) || ((work->mods & both) == both);
+    s_camera = (GameviewCamera){.does = zooms ? CAMERA_ZOOMS : (pans ? CAMERA_PANS : CAMERA_FREE),
+                                .from_x = work->x,
+                                .from_y = work->y,
+                                .pressed_x = work->x - args->place.x,
+                                .pressed_y = work->y - args->place.y};
+    return s_camera.does != CAMERA_FREE;
+}
+
+int gameview_camera_moved(const GameviewCameraCfg *args)
+{
+    if (s_camera.does == CAMERA_FREE)
+    {
+        return 0;
+    }
+    const int across = args->work->x - s_camera.from_x;
+    const int down = args->work->y - s_camera.from_y;
+    s_camera.from_x = args->work->x;
+    s_camera.from_y = args->work->y;
+    if (s_camera.does == CAMERA_PANS)
+    {
+        EMBED_CALL(r2d_game_camera.panned, R2dGameEditorCfg, .x = across, .y = down);
+        return 1;
+    }
+    s_camera.rest += across + down;
+    const int steps = s_camera.rest / CAMERA_DRAG;
+    s_camera.rest -= steps * CAMERA_DRAG;
+    EMBED_CALL(r2d_game_camera.zoomed, R2dGameEditorCfg, .steps = steps, .x = s_camera.pressed_x,
+               .y = s_camera.pressed_y);
+    return 1;
+}
+
+void gameview_camera_released(const GameviewCameraCfg *args)
+{
+    (void)args;
+    s_camera.does = CAMERA_FREE;
+}
+
+void gameview_camera_wheel(const GameviewCameraCfg *args)
+{
+    const WorkCfg *const work = args->work;
+    EMBED_CALL(r2d_game_camera.zoomed, R2dGameEditorCfg, .steps = (work->rows < 0) ? 1 : ((work->rows > 0) ? -1 : 0),
+               .x = work->x - args->place.x, .y = work->y - args->place.y);
+}
+
+int gameview_camera_keyed(const GameviewCameraCfg *args)
+{
+    const int fast =
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = args->name, .cap = LABEL_MAX_LEN, .other = CAMERA_SHIFT);
+    const char *const name = args->name + (fast ? CAMERA_SHIFT_BYTES : 0u);
+    const int times = fast ? CAMERA_FAST : 1;
+    for (unsigned int at = 0u; at < CAMERA_ARROWS; at += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = s_arrows[at].name, .cap = LABEL_MAX_LEN))
+        {
+            EMBED_CALL(r2d_game_camera.panned, R2dGameEditorCfg, .x = s_arrows[at].across * times,
+                       .y = s_arrows[at].down * times);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// the outline of `box` of the frame at `place`, in `color`, no further than the Scene
+static void camera_outline_draw(const WorkCfg *work, Rect place, CompositorRect box, Color color)
+{
+    const int left = place.x + box.x;
+    const int top = place.y + box.y;
+    const int right = left + box.width - 1;
+    const int bottom = top + box.height - 1;
+    const Rect edges[4] = {{left, top, box.width, 1},
+                           {left, bottom, box.width, 1},
+                           {left, top, 1, box.height},
+                           {right, top, 1, box.height}};
+    for (unsigned int edge = 0u; edge < 4u; edge += 1u)
+    {
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = edges[edge], .other = work->rect),
+                   .color = color);
+    }
+}
+
+void gameview_camera_draw(const GameviewCameraCfg *args)
+{
+    const Palette *const palette = args->work->palette;
+    camera_outline_draw(args->work, args->place, args->shown->room, palette->guide);
+    camera_outline_draw(args->work, args->place, args->shown->view, palette->text_2);
+}

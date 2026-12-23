@@ -9,6 +9,7 @@
 #include "../console.h"
 #include "game_batch.h"
 #include "game_body.h"
+#include "game_camera.h"
 #include "game_create.h"
 #include "game_frame.h"
 #include "game_handle.h"
@@ -33,7 +34,10 @@
 // The Hierarchy holds the selection (game_tree.h), and `selected` is the instance of that selection. Then it holds
 // the room of the world whose rows the Hierarchy holds. Then it holds the kind and the index of the row that the next
 // read of the text selects. The kind is R2D_GAME_EDITOR_NONE for none. After them it holds the scale that
-// the last view asked for, 0 for the largest that fits. Last, it holds the scale that the game refused, 0 for none
+// the last view asked for, 0 for the largest that fits. Then it holds the scale that the game refused, 0 for none.
+//
+// Then come the view and the lens of the Scene, with a width of 0 where the last view was not the Scene. Last, it holds
+// the margin that the last view asked for round the view of the game
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -53,18 +57,26 @@ typedef struct
     unsigned int made_index;
     unsigned int scale;
     unsigned int scale_refused;
+    Reddo2dRunnerSeen seen;
+    GameLens lens;
+    unsigned int margin;
 } GameEditor;
 
 static GameEditor s_editor = {.made_kind = R2D_GAME_EDITOR_NONE};
 
+// the lens of the frame: that of the camera while the runner shows the Scene, and else that of the view of the world
+static GameLens editor_lens(void)
+{
+    const Reddo2dRunner *const runner = &s_editor.runner;
+    return (runner->seen.width != 0u) ? s_editor.lens
+                                      : (GameLens){runner->world.view_x, runner->world.view_y, runner->scale, 1u};
+}
+
 // the shapes of the selection as the game and the frame of the editor give them, for the view `key`
 static GameShapeCfg editor_shape(const char *key)
 {
-    const Reddo2dWorld *const world = &s_editor.runner.world;
     return (GameShapeCfg){.game = (s_editor.running != 0u) ? &s_editor.runner.play.game : NULL,
-                          .view_x = world->view_x,
-                          .view_y = world->view_y,
-                          .scale = s_editor.runner.scale,
+                          .lens = editor_lens(),
                           .selected = s_editor.selected,
                           .key = key};
 }
@@ -193,8 +205,36 @@ static void editor_made(void)
     }
 }
 
+// the side `side` of the last view inside its margin, 1 at least
+static unsigned int editor_inside(unsigned int side)
+{
+    const unsigned int margins = 2u * s_editor.margin;
+    return (side > margins) ? (side - margins) : 1u;
+}
+
+// The game of the text `args` begun into the runner with the view `seen` of the Scene, or with the view of the game
+// where `seen` is NULL. The answer is that of the runner, with the file and the line of a refusal in `refused` and
+// `line`
+static unsigned int editor_begun(const EachTextLengthCfg *args, const Reddo2dRunnerSeen *seen, const char **refused,
+                                 unsigned int *line)
+{
+    *refused = s_editor.path;
+    *line = 0u;
+    game_texts_begun(&(GameTextsCfg){.key = s_editor.key, .path = s_editor.path});
+    // a text of a game is 64 MiB at most, which an unsigned int holds
+    return (args->length > REDDO2D_FILE_BYTES)
+               ? REDDO2D_TOO_LARGE
+               : EMBED_CALL(reddo2d_runner.begun, Reddo2dRunnerCfg, .runner = &s_editor.runner, .path = s_editor.path,
+                            .text = args->text, .length = (unsigned int)args->length, .owner = g_game_editor_owner,
+                            .width = editor_inside(s_editor.width), .height = editor_inside(s_editor.height),
+                            .width_max = ~0u, .height_max = ~0u, .open_texts = game_texts_each, .path_out = refused,
+                            .line_out = line, .seen = seen, .scale = s_editor.lens.scale);
+}
+
 // The whole text of the view made into the game, inside the call that reads the text. The game that ran before ends
-// first. The runner holds the world as it begins, and the sounds go on where the game plays
+// first. The runner holds the world as it begins, and the sounds go on where the game plays. The runner can refuse
+// a game at the zoom of the Scene. That game begins with its own view, and the next view of the editor finds the zoom
+// that the game takes
 static void editor_text_read(const EachTextLengthCfg *args)
 {
     (void)args->context;
@@ -202,15 +242,20 @@ static void editor_text_read(const EachTextLengthCfg *args)
     EMBED_CALL(r2d_game_tree.lifted, R2dGameTreeCfg, .at = 0u);
     const char *refused = s_editor.path;
     unsigned int line = 0u;
-    game_texts_begun(&(GameTextsCfg){.key = s_editor.key, .path = s_editor.path});
-    // a text of a game is 64 MiB at most, which an unsigned int holds
-    const unsigned int answer =
-        (args->length > REDDO2D_FILE_BYTES)
-            ? REDDO2D_TOO_LARGE
-            : EMBED_CALL(reddo2d_runner.begun, Reddo2dRunnerCfg, .runner = &s_editor.runner, .path = s_editor.path,
-                         .text = args->text, .length = (unsigned int)args->length, .owner = g_game_editor_owner,
-                         .width = editor_room(s_editor.width), .height = editor_room(s_editor.height), .width_max = ~0u,
-                         .height_max = ~0u, .open_texts = game_texts_each, .path_out = &refused, .line_out = &line);
+    const int scene = s_editor.seen.width != 0u;
+    unsigned int answer = editor_begun(args, scene ? &s_editor.seen : NULL, &refused, &line);
+    if (scene && (answer != REDDO2D_READ))
+    {
+        const unsigned int first = answer;
+        answer = editor_begun(args, NULL, &refused, &line);
+        s_editor.seen = (Reddo2dRunnerSeen){0};
+        // the game takes its own view, and thus the zoom of the Scene is the reason of the refusal
+        if ((answer == REDDO2D_READ) && !game_camera_refused(&(GameCameraCfg){.runner = NULL}))
+        {
+            EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_editor.runner);
+            answer = first;
+        }
+    }
     game_texts_kept(
         &(GameTextsCfg){.play_read = &s_editor.runner.play, .path = (answer == REDDO2D_READ) ? NULL : refused});
     if (answer == REDDO2D_READ)
@@ -254,6 +299,13 @@ static void editor_rows_again(void)
                      .context = NULL);
 }
 
+// the camera of the Scene with no place, and no view of the Scene
+static void editor_camera_cleared(void)
+{
+    game_camera_cleared(&(GameCameraCfg){.runner = NULL});
+    s_editor.seen = (Reddo2dRunnerSeen){0};
+}
+
 int r2d_game_editor_opened(const R2dGameEditorCfg *args)
 {
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->key, .cap = NAME_MAX_LEN) == NAME_MAX_LEN)
@@ -261,6 +313,7 @@ int r2d_game_editor_opened(const R2dGameEditorCfg *args)
         return 0;
     }
     editor_ended();
+    editor_camera_cleared();
     game_profile_cleared(&(GameProfileCfg){.runner = NULL});
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.key, .src = args->key, .cap = NAME_MAX_LEN);
     s_editor.read = 0u;
@@ -276,6 +329,7 @@ void r2d_game_editor_closed(const R2dGameEditorCfg *args)
         return;
     }
     editor_ended();
+    editor_camera_cleared();
     s_editor.key[0] = '\0';
     s_editor.read = 0u;
     editor_unselected();
@@ -344,26 +398,77 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     return 1;
 }
 
-// The view made again where its scale moved. The scale is that of the last view, or the largest whole scale that fits
-// the room. A game that refuses the scale of a view begins again at the largest that fits. A larger block of the runner
-// needs the place over the last block. Thus the cells of the frame and of the Hierarchy leave that place first. A
-// refusal ends the game and keeps its reason
-static void editor_rescaled(void)
+// The view of the Scene of the call `args` into the editor, by the camera. The answer is its whole scale
+static unsigned int editor_looked(const R2dGameEditorCfg *args)
 {
+    game_camera_looked(&(GameCameraCfg){.runner = &s_editor.runner,
+                                        .width = editor_room(args->width),
+                                        .height = editor_room(args->height),
+                                        .margin = args->margin,
+                                        .seen_out = &s_editor.seen,
+                                        .lens_out = &s_editor.lens});
+    s_editor.seen.clear = args->ground;
+    return s_editor.lens.scale;
+}
+
+// The view `args` of an editor with no game yet. The next game begins with cells of the size of the Scene, at the scale
+// that the camera then takes. Thus the first look of the camera takes no other cells. After a refusal, the next game
+// begins with the last look of the camera
+static void editor_awaited(const R2dGameEditorCfg *args)
+{
+    if ((args->camera != 0) && (s_editor.seen.width != 0u))
+    {
+        return;
+    }
+    s_editor.lens = (GameLens){0};
+    s_editor.seen = (args->camera != 0) ? (Reddo2dRunnerSeen){.width = editor_room(args->width),
+                                                              .height = editor_room(args->height),
+                                                              .clear = args->ground}
+                                        : (Reddo2dRunnerSeen){0};
+}
+
+// 1 where the runner shows the view of the editor already: that of the Scene where `scene` is 1, or that of the game
+static int editor_still(int scene)
+{
+    const Reddo2dRunnerSeen *const now = &s_editor.runner.seen;
+    const Reddo2dRunnerSeen *const next = &s_editor.seen;
+    return scene ? ((now->x == next->x) && (now->y == next->y) && (now->width == next->width) &&
+                    (now->height == next->height) && (now->clear == next->clear))
+                 : (now->width == 0u);
+}
+
+// The view made again where its scale or its camera moved. The scale is that of the last view, or the largest whole
+// scale that fits the room. A game that refuses the scale of a view begins again at the largest that fits. A game that
+// refuses the view of the Scene begins again with it, as each cell of the game is then free.
+//
+// A larger block of the runner needs the place over the last block. Thus the cells of the frame and of the Hierarchy
+// leave that place first. A refusal ends the game and keeps its reason
+static void editor_rescaled(const R2dGameEditorCfg *args)
+{
+    const int scene = args->camera != 0;
     const unsigned int fit = EMBED_CALL(reddo2d_runner.scale, Reddo2dRunnerCfg, .runner_read = &s_editor.runner,
                                         .width = editor_room(s_editor.width), .height = editor_room(s_editor.height));
-    const int asked = (s_editor.scale != 0u) && (s_editor.scale != s_editor.scale_refused);
-    const unsigned int whole = asked ? s_editor.scale : fit;
-    if (whole == s_editor.runner.scale)
+    const int asked = !scene && (s_editor.scale != 0u) && (s_editor.scale != s_editor.scale_refused);
+    s_editor.seen = (Reddo2dRunnerSeen){0};
+    const unsigned int whole = scene ? editor_looked(args) : (asked ? s_editor.scale : fit);
+    if ((whole == s_editor.runner.scale) && editor_still(scene))
+    {
+        return;
+    }
+    s_editor.owed = 1u;
+    const Reddo2dRunnerCfg view = {.runner = &s_editor.runner,
+                                   .seen = scene ? &s_editor.seen : NULL,
+                                   .scale = whole,
+                                   .width_max = ~0u,
+                                   .height_max = ~0u};
+    if (reddo2d_runner.moved(&view))
     {
         return;
     }
     game_frame_cleared(&(GameFrameCfg){.runner = NULL});
     EMBED_CALL(r2d_game_tree.lifted, R2dGameTreeCfg, .at = 0u);
-    const unsigned int answer = EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &s_editor.runner,
-                                           .scale = whole, .width_max = ~0u, .height_max = ~0u);
+    const unsigned int answer = reddo2d_runner.rescaled(&view);
     EMBED_CALL(r2d_game_tree.placed, R2dGameTreeCfg, .at = 0u);
-    s_editor.owed = 1u;
     if (answer != REDDO2D_READ)
     {
         // the refused runner gave back its cells, and its play keeps the path and the line of the refusal
@@ -373,7 +478,7 @@ static void editor_rescaled(void)
         game_texts_kept(&(GameTextsCfg){.play_read = &s_editor.runner.play, .path = s_editor.runner.play.game_path});
         editor_refused(s_editor.runner.play.game_path, s_editor.runner.play.line, answer);
         s_editor.scale_refused = asked ? whole : s_editor.scale_refused;
-        s_editor.read = asked ? 0u : s_editor.read;
+        s_editor.read = (scene || asked) ? 0u : s_editor.read;
     }
 }
 
@@ -382,7 +487,7 @@ static void editor_rescaled(void)
 static void editor_drawn(void)
 {
     s_editor.owed = 0u;
-    if (!game_frame_drawn(&(GameFrameCfg){.runner = &s_editor.runner}))
+    if (!game_frame_drawn(&(GameFrameCfg){.runner = &s_editor.runner, .shrink = editor_lens().shrink}))
     {
         editor_ended();
         editor_refused(s_editor.path, 0u, REDDO2D_NO_CELL);
@@ -392,14 +497,28 @@ static void editor_drawn(void)
     game_profile_kept(&(GameProfileCfg){.runner = &s_editor.runner});
 }
 
+// The place of the room from `x`, `y` on, `width` by `height`, on the frame. Each number is in 16.16 of the room
+static CompositorRect editor_framed(const GameLens *lens, long long x, long long y, long long width, long long height)
+{
+    const int left = game_lens_across(lens, x);
+    const int top = game_lens_down(lens, y);
+    return (CompositorRect){left, top, game_lens_across(lens, x + width) - left,
+                            game_lens_down(lens, y + height) - top};
+}
+
 void r2d_game_editor_view(const R2dGameEditorCfg *args)
 {
     s_editor.width = args->width;
     s_editor.height = args->height;
     s_editor.scale = args->scale;
+    s_editor.margin = args->margin;
     if (s_editor.running != 0u)
     {
-        editor_rescaled();
+        editor_rescaled(args);
+    }
+    else
+    {
+        editor_awaited(args);
     }
     if ((s_editor.running != 0u) && (s_editor.owed != 0u))
     {
@@ -408,8 +527,16 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     R2dGameEditorShown *const shown = args->shown_out;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = shown->key, .src = s_editor.key, .cap = NAME_MAX_LEN);
     shown->framed = s_editor.running;
-    shown->width = (s_editor.running != 0u) ? s_editor.runner.view.width : 0u;
-    shown->height = (s_editor.running != 0u) ? s_editor.runner.view.height : 0u;
+    const GameLens lens = editor_lens();
+    const Reddo2dWorld *const world = &s_editor.runner.world;
+    const int runs = s_editor.running != 0u;
+    shown->width = runs ? (s_editor.runner.view.width / lens.shrink) : 0u;
+    shown->height = runs ? (s_editor.runner.view.height / lens.shrink) : 0u;
+    shown->shrink = runs ? lens.shrink : 1u;
+    shown->view = runs ? editor_framed(&lens, world->view_x, world->view_y, world->view_width, world->view_height)
+                       : (CompositorRect){0, 0, 0, 0};
+    shown->room =
+        runs ? editor_framed(&lens, 0LL, 0LL, world->room_width, world->room_height) : (CompositorRect){0, 0, 0, 0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown->refusal, .src = s_editor.refusal, .bytes = s_editor.refusal_length);
     shown->refusal_length = s_editor.refusal_length;
     shown->scale = (s_editor.running != 0u) ? s_editor.runner.scale : 0u;
@@ -495,6 +622,7 @@ int r2d_game_editor_handle(const R2dGameEditorCfg *args)
 {
     return (s_editor.running != 0u) && game_handle_of(&(GameHandleCfg){
                                            .runner = &s_editor.runner,
+                                           .lens = editor_lens(),
                                            .index = args->index,
                                            .handle_out = args->handle_out,
                                        });
@@ -510,10 +638,8 @@ int r2d_game_editor_point(const R2dGameEditorCfg *args)
 
 int r2d_game_editor_body(const R2dGameEditorCfg *args)
 {
-    return game_body_body(&(GameBodyCfg){.world = &s_editor.runner.world,
-                                         .scale = s_editor.runner.scale,
-                                         .index = args->index,
-                                         .body_out = args->body_out});
+    return game_body_body(&(GameBodyCfg){
+        .world = &s_editor.runner.world, .lens = editor_lens(), .index = args->index, .body_out = args->body_out});
 }
 
 int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
@@ -535,9 +661,9 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     }
     const unsigned int before = s_editor.selected;
     const unsigned int nearest =
-        (s_editor.running != 0u)
-            ? game_handle_nearest(&(GameHandleCfg){.runner = &s_editor.runner, .x = args->x, .y = args->y})
-            : R2D_GAME_EDITOR_NONE;
+        (s_editor.running != 0u) ? game_handle_nearest(&(GameHandleCfg){
+                                       .runner = &s_editor.runner, .lens = editor_lens(), .x = args->x, .y = args->y})
+                                 : R2D_GAME_EDITOR_NONE;
     editor_chosen((nearest != R2D_GAME_EDITOR_NONE) ? R2D_GAME_TREE_INSTANCE : R2D_GAME_TREE_ROOM,
                   (nearest != R2D_GAME_EDITOR_NONE) ? nearest : 0u);
     if (nearest != R2D_GAME_EDITOR_NONE)
@@ -564,7 +690,7 @@ int r2d_game_editor_chosen(const R2dGameEditorCfg *args)
 }
 
 // a command of the menus GameObject and Component for the game and its selection. A new instance goes to the middle of
-// the view of the world
+// the Scene. While the Scene has no camera, it goes to the middle of the view of the world
 static GameCreateCfg editor_create(const char *name)
 {
     const Reddo2dGame *const game = (s_editor.running != 0u) ? &s_editor.runner.play.game : NULL;
@@ -572,18 +698,30 @@ static GameCreateCfg editor_create(const char *name)
     // the size of a view is far inside a long long
     const long long across = (game != NULL) ? ((long long)game->view_width / 2) : 0LL;
     const long long down = (game != NULL) ? ((long long)game->view_height / 2) : 0LL;
-    return (GameCreateCfg){.game = game,
-                           .key = s_editor.key,
-                           .name = name,
-                           .selected = s_editor.selected,
-                           .place_x = ((long long)world->view_x >> REDDO2D_FIXED_SHIFT) + across,
-                           .place_y = ((long long)world->view_y >> REDDO2D_FIXED_SHIFT) + down};
+    GameCreateCfg create = {.game = game,
+                            .key = s_editor.key,
+                            .name = name,
+                            .selected = s_editor.selected,
+                            .place_x = ((long long)world->view_x >> REDDO2D_FIXED_SHIFT) + across,
+                            .place_y = ((long long)world->view_y >> REDDO2D_FIXED_SHIFT) + down};
+    (void)game_camera_middle(&(GameCameraCfg){.x_out = &create.place_x, .y_out = &create.place_y});
+    return create;
+}
+
+int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
+{
+    const R2dGameTreeRow row = editor_picked();
+    return game_camera_commanded(&(GameCameraCfg){.runner = (s_editor.running != 0u) ? &s_editor.runner : NULL,
+                                                  .name = args->name,
+                                                  .kind = row.kind,
+                                                  .index = row.index});
 }
 
 int r2d_game_editor_barred(const R2dGameEditorCfg *args)
 {
     const GameCreateCfg create = editor_create(args->name);
-    return game_create_named(&create) && !game_create_offered(&create);
+    const int camera = game_camera_named(&(GameCameraCfg){.name = args->name});
+    return camera ? (s_editor.running == 0u) : (game_create_named(&create) && !game_create_offered(&create));
 }
 
 int r2d_game_editor_created(const R2dGameEditorCfg *args)
@@ -614,6 +752,7 @@ int r2d_game_editor_moved(const R2dGameEditorCfg *args)
     }
     return (s_editor.running != 0u) && (s_editor.selected != R2D_GAME_EDITOR_NONE) &&
            game_handle_moved(&(GameHandleCfg){.runner = &s_editor.runner,
+                                              .lens = editor_lens(),
                                               .index = s_editor.selected,
                                               .x = args->x,
                                               .y = args->y,

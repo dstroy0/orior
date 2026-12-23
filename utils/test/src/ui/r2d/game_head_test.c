@@ -71,11 +71,8 @@ static Rect panel_body(const WindowFrame *frame, unsigned int panel)
 // what the editor shows for the room of the frame of the view of `frame`
 static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
 {
-    // the room of the check is far wider and taller than the pads and the inspector
-    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg,
-               .width = (unsigned int)(panel_body(frame, R2D_PANEL_SCENE).width - (2 * R2D_GAMEVIEW_PAD)),
-               .height = (unsigned int)(panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD)),
-               .shown_out = shown);
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    (void)gameview_laid(&work, shown);
 }
 
 // the text of a view copied into the text of the context, cut at its room
