@@ -43,7 +43,7 @@ typedef struct
 //
 // It holds the normal maps and the masks of those pages in one list, with their count. A page with no companion is not
 // in the list. A scene names REDDO2D_SCENE_BASES pages at most, and each has two of them at most. A skeleton that two
-// atlases name bakes two times and counts two times.
+// atlases name gives them for the first of the two alone. The scene has one image for each page of the two.
 //
 // It holds the live limbs of a skeleton of strokes alone, and their cell (live.h). It holds each map, and the list of
 // the atlases and of the maps that the scene and the world take.

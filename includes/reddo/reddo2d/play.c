@@ -238,18 +238,33 @@ static int play_companion_plain(unsigned int kind, const Raster *raster)
                                           .bytes = (pixels - 1u) * sizeof(Color)) == 0));
 }
 
+// Whether an atlas of the game of `play` before the atlas `file` names the same file. The scene has one image for each
+// page of the two, and that image is the page of the first (scene.c)
+static int play_atlas_shared(const Reddo2dPlay *play, unsigned int file)
+{
+    int shared = 0;
+    for (unsigned int at = 0u; !shared && (at < file); at += 1u)
+    {
+        shared = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = play->game.atlases[at].path,
+                            .other = play->game.atlases[file].path, .cap = REDDO2D_PATH_BYTES);
+    }
+    return shared;
+}
+
 // The copy of the companion `kind` of the page `page` of a bake. It goes into the list of the play, or into the table
 // of the bake where the bake has one. Its cell is persistent, as the compositor reads the pixels while the play lasts.
-// A companion with nothing on it takes no cell and no place
+//
+// A companion with nothing on it takes no cell and no place. The list also has no companion of an atlas whose file an
+// atlas before it names, as the scene reads those of the first
 static void play_companion_put(void *context, unsigned int kind, unsigned int page, const Raster *raster)
 {
     PlayBake *const bake = (PlayBake *)context;
     Reddo2dPlay *const play = bake->play;
-    if (play_companion_plain(kind, raster))
+    const int listed = bake->companions == NULL;
+    if (play_companion_plain(kind, raster) || (listed && play_atlas_shared(play, bake->file)))
     {
         return;
     }
-    const int listed = bake->companions == NULL;
     const int full = listed ? (play->companions_count == (REDDO2D_COMPANIONS * REDDO2D_SCENE_BASES))
                             : (page >= REDDO2D_SCENE_IMAGES);
     if (full)

@@ -417,6 +417,50 @@ static void companion_pages_checked(void)
     (void)platform_file_removed(path);
 }
 
+// the atlases of a game that names one skeleton more times than a scene has images of files
+#define CHECK_SHARED (REDDO2D_SCENE_BASES + 1u)
+
+// A game that names one skeleton in CHECK_SHARED atlases. Each of them has the same page, and the scene has one image
+// for them all. Thus the play keeps one normal map and one mask, and the page draws with both at each scale
+static void companions_shared_checked(void)
+{
+    char game[2048];
+    VerbaLinea line = mmgr_line_over(game, sizeof(game));
+    mmgr_line_put(&line, "game play\nview 32 24\n");
+    for (unsigned int at = 0u; at < CHECK_SHARED; at += 1u)
+    {
+        mmgr_line_put(&line, "atlas face");
+        mmgr_line_decimal(&line, at, 1u);
+        mmgr_line_put(&line, " face.skeleton\n");
+    }
+    mmgr_line_put(&line, "object hero sprite_index face0.face.still\n");
+    cli_check(mmgr_line_finish(&line) != 0u, "the text of the game fits the check");
+    text_written("game.game", game);
+    png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
+    png_written("faces/face_m.png", 4u, 4u, CHECK_MASK);
+    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const unsigned int made = play_of();
+    cli_check((made == REDDO2D_READ) && (s_play.scene.bases == 1u) && (s_play.companions_count == 2u),
+              "a skeleton that many atlases name gives its normal map and its mask once");
+    for (unsigned int scale = 1u; (made == REDDO2D_READ) && (scale < 3u); scale += 1u)
+    {
+        const unsigned int answer = scaled_to(scale);
+        const Reddo2dSceneFrame *const frame = &s_play.scene.drawn_frames[0];
+        const Raster *const normals = drawn_companion(REDDO2D_COMPANION_NORMALS, frame);
+        const Raster *const mask = drawn_companion(REDDO2D_COMPANION_MASK, frame);
+        cli_check((answer == REDDO2D_READ) && (normals != NULL) && (mask != NULL) &&
+                      (frame_texel(normals, frame) == CHECK_RIGHT) && (frame_texel(mask, frame) == CHECK_MASK),
+                  "the page of these atlases draws with its normal map and its mask at each scale");
+    }
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+    cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of the shared skeleton goes back");
+    char path[PATH_MAX_LEN];
+    path_of("faces/face_n.png", path);
+    (void)platform_file_removed(path);
+    path_of("faces/face_m.png", path);
+    (void)platform_file_removed(path);
+}
+
 // A tileset whose image is an SVG file paints the file once at its own size, with its colors multiplied by their
 // alpha. An SVG with no size stops the play at its path
 static void painted_checked(void)
@@ -638,6 +682,7 @@ int program_main(int word_count, char **words)
     made_checked();
     companions_checked();
     companion_pages_checked();
+    companions_shared_checked();
     painted_checked();
     svg_outlined_checked();
     spine_checked();
