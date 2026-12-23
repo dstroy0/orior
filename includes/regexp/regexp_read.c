@@ -239,7 +239,8 @@ EMBED_INLINE unsigned int regexp_quantified(const RegexpReadCtxState *args)
     }
     reader->at += 1u;
     const unsigned int type = reader->regexp->node[args->atom].type;
-    if ((type == REGEXP_START) || (type == REGEXP_END) || (type == REGEXP_BOUNDARY) || (type == REGEXP_LOOK))
+    if ((type == REGEXP_START) || (type == REGEXP_END) || (type == REGEXP_BOUNDARY) || (type == REGEXP_LOOK) ||
+        (type == REGEXP_BEHIND))
     {
         return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
                           .why = "a quantifier after an assertion");
@@ -386,7 +387,7 @@ static void regexp_on_fill(const RegexpReadCtxState *args)
         EMBED_CALL(regexp_on_fill, RegexpReadCtxState, .regexp = regexp, .index = node->child);
         node->one_way = EMBED_CALL(regexp_index.one_way, RegexpIndexCfg, .regexp = regexp, .index = node->child);
     }
-    else if ((node->type == REGEXP_GROUP) || (node->type == REGEXP_LOOK))
+    else if ((node->type == REGEXP_GROUP) || (node->type == REGEXP_LOOK) || (node->type == REGEXP_BEHIND))
     {
         EMBED_CALL(regexp_on_fill, RegexpReadCtxState, .regexp = regexp, .index = node->child);
     }
@@ -426,6 +427,10 @@ EMBED_INLINE int regexp_read_by(const RegexpReadCtxState *args)
     if (reader->at < reader->length)
     {
         EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader, .why = "an unmatched )");
+        return 0;
+    }
+    if (!EMBED_CALL(regexp_read_name_internal.given, RegexpReadNameCtx, .reader = reader))
+    {
         return 0;
     }
     regexp->root = root;

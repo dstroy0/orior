@@ -4,12 +4,10 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/regexp/regexp_walk.c
 //
-// Its cases come from the first suite test_regexp.
-//
-// test_regexp.c: patterns: characters, classes and quantifiers, sticky matches with anchors and boundaries,
-// alternation, groups, lookahead and laziness, backreferences and case, Unicode's properties under the u flag, refused
-// syntax, a string of any length taken a pass at a time, and a pattern that goes too deep or runs away gives up. Each
-// runs on the program's own thread, whose stack has room for more than a match may use
+// The cases are characters, classes and quantifiers, anchors and boundaries, alternation, groups and their names. Then
+// come lookahead and lookbehind, laziness, backreferences, case, and the properties of Unicode under the u flag. The
+// last are the syntax that the reader refuses, a string of any length, and a pattern that goes too deep. Each case runs
+// on the thread of the program, whose stack has room for more than a match can use
 #include "includes/regexp/regexp.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -31,7 +29,7 @@ static char s_text[1u << 18u];
 
 static char s_found[1u << 18u];
 
-// `source` with `flags` read: 1, or 0 where it is refused
+// `source` with `flags` read: 1, or 0 where the reader refuses it
 static int pattern_read(const char *source, const char *flags)
 {
     char why[512];
@@ -350,6 +348,90 @@ void test_the_case_flag_folds_a_literal(void)
 void test_the_case_flag_folds_a_range(void)
 {
     assert_match("MiXed", "[a-z]+", "i", "MiXed1", 0ULL);
+}
+
+void test_a_lookbehind_that_holds(void)
+{
+    assert_match("b", "(?<=a)b", "", "ab", 1ULL);
+    assert_no_match("(?<=a)b", "", "cb", 1ULL);
+    assert_no_match("(?<=a)b", "", "b", 0ULL);
+}
+
+void test_a_negative_lookbehind(void)
+{
+    assert_match("b", "(?<!a)b", "", "cb", 1ULL);
+    assert_match("b", "(?<!a)b", "", "b", 0ULL);
+    assert_no_match("(?<!a)b", "", "ab", 1ULL);
+}
+
+void test_a_lookbehind_reads_a_sequence_in_its_order(void)
+{
+    assert_match("7", "(?<=map_)\\d", "", "map_7", 4ULL);
+    assert_no_match("(?<=map_)\\d", "", "_pam7", 4ULL);
+    assert_match("7", "(?<=^(?:map|room)_\\d*)\\d", "", "room_127", 7ULL);
+    assert_no_match("(?<=^(?:map|room)_\\d*)\\d", "", "rooms_127", 8ULL);
+}
+
+void test_a_lookbehind_repeats_a_group(void)
+{
+    assert_match("!", "(?<=^(?:ab|c){3})!", "", "abcab!", 5ULL);
+    assert_no_match("(?<=^(?:ab|c){3})!", "", "abab!", 4ULL);
+    assert_match("!", "(?<=^(a|bc)+?)!", "", "abca!", 4ULL);
+}
+
+void test_a_lookbehind_stops_at_a_boundary(void)
+{
+    assert_match("x", "(?<=\\b\\w{2})x", "", "a bcx", 4ULL);
+    assert_no_match("(?<=\\b\\w{2})x", "", "abcx", 3ULL);
+}
+
+// the captures of a lookbehind go from its end to its start, as in JavaScript: the last group takes the most
+void test_a_lookbehind_takes_its_groups_from_its_end(void)
+{
+    assert_match("!", "(?<=(\\d+)(\\d+))!", "", "1053!", 4ULL);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_groups[1].from);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_groups[1].to);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, s_groups[2].from);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, s_groups[2].to);
+}
+
+void test_a_backreference_in_a_lookbehind(void)
+{
+    // the walk goes back, and thus it takes the group on the right of the number before the number
+    assert_match("!", "(?<=\\1(ab))!", "", "abab!", 4ULL);
+    assert_no_match("(?<=\\1(ab))!", "", "cbab!", 4ULL);
+    assert_no_match("(?<=\\1(ab))!", "", "bab!", 3ULL);
+}
+
+void test_a_lookahead_in_a_lookbehind_looks_ahead(void)
+{
+    assert_match("c", "(?<=a(?=bc)b)c", "", "abc", 2ULL);
+    assert_no_match("(?<=a(?=bd)b)c", "", "abc", 2ULL);
+    assert_match("a", "a(?=b(?<=ab)c)", "", "abc", 0ULL);
+}
+
+void test_a_lookbehind_over_a_long_line_ends(void)
+{
+    run_written(100000u, "b");
+    unsigned long long taken = 0ULL;
+    TEST_ASSERT_TRUE(matched_at("(?<=^a*)b", "", s_text, 100000ULL, &taken));
+    TEST_ASSERT_FALSE(matched_at("(?<=c)b", "", s_text, 100000ULL, &taken));
+}
+
+void test_named_groups_have_the_number_of_their_place(void)
+{
+    assert_groups("map_3_4|3|4", "map_(?<x>\\d+)_(?P<y>\\d+)", "map_3_4.tmx");
+    assert_groups("abc|a|b|c", "(a)(?'mid'b)(c)", "abc");
+}
+
+void test_a_backreference_to_a_name(void)
+{
+    assert_match("'a\"b'", "(?<quote>['\"]).*?\\k<quote>", "", "'a\"b' c", 0ULL);
+    assert_match("abab", "(?<two>ab)\\k{two}", "", "abab", 0ULL);
+    assert_match("abab", "(?P<two>ab)(?P=two)", "", "abab", 0ULL);
+    assert_match("abab", "(?'two'ab)\\k'two'", "", "abab", 0ULL);
+    // a name can come before its group, which took no part there
+    assert_match("ab", "\\k<late>a(?<late>b)", "", "ab", 0ULL);
 }
 
 void test_with_no_case_flag_case_matters(void)

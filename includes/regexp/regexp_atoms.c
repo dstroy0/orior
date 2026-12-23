@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // regexp_atoms.c: the read of an atom of a pattern. That is a character, `.`, `^`, `$`, a class, a group, a lookahead,
-// a boundary, a backreference, or an escape. An escape is a class item or one character
+// a lookbehind, a boundary, a backreference, or an escape. An escape is a class item or one character
 #include "regexp_read_internal.h"
 
 // what an escape read is: a class item, one character, or a failure reported
@@ -393,32 +393,27 @@ EMBED_INLINE unsigned int regexp_on_wrap(const RegexpAtomsCtx *args)
     return made;
 }
 
-// a group after its `(`: one that does not capture, a lookahead, or one that does
-EMBED_INLINE unsigned int regexp_group(const RegexpAtomsCtx *args)
+// The inner of a group up to its `)`, as a node of `type` with the flag `negated`. It captures as `group`, or not where
+// that is REGEXP_NONE
+EMBED_INLINE unsigned int regexp_group_inner(const RegexpAtomsCtx *args)
 {
-    RegexpReader *reader = args->reader;
-    if (EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = '?'))
+    RegexpReader *const reader = args->reader;
+    const unsigned int inner = EMBED_CALL(regexp_read_internal.alternation, RegexpReadCtx, .reader = reader);
+    if ((inner != REGEXP_NONE) &&
+        !EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = ')'))
     {
-        unsigned int way = 0u;
-        if (!EMBED_CALL(regexp_read_character_internal.next, RegexpReadLetterCtx, .reader = reader,
-                        .character = &way) ||
-            ((way != ':') && (way != '=') && (way != '!')))
-        {
-            return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
-                              .why = "a group not read here");
-        }
-        const unsigned int inner = EMBED_CALL(regexp_read_internal.alternation, RegexpReadCtx, .reader = reader);
-        if ((inner != REGEXP_NONE) &&
-            !EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = ')'))
-        {
-            return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
-                              .why = (way == ':') ? "an unclosed group" : "an unclosed lookahead");
-        }
-        return (way == ':') ? EMBED_CALL(regexp_on_wrap, RegexpAtomsCtx, .reader = reader, .type = REGEXP_GROUP,
-                                         .child = inner, .negated = 0, .group = REGEXP_NONE)
-                            : EMBED_CALL(regexp_on_wrap, RegexpAtomsCtx, .reader = reader, .type = REGEXP_LOOK,
-                                         .child = inner, .negated = way == '!', .group = REGEXP_NONE);
+        const char *const looked = (args->type == REGEXP_LOOK) ? "an unclosed lookahead" : "an unclosed lookbehind";
+        return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
+                          .why = (args->type == REGEXP_GROUP) ? "an unclosed group" : looked);
     }
+    return EMBED_CALL(regexp_on_wrap, RegexpAtomsCtx, .reader = reader, .type = args->type, .child = inner,
+                      .negated = args->negated, .group = args->group);
+}
+
+// a group that captures, with the name up to the character `count`, or with no name where that is 0
+EMBED_INLINE unsigned int regexp_group_captured(const RegexpAtomsCtx *args)
+{
+    RegexpReader *const reader = args->reader;
     if ((reader->groups + 1u) >= REGEXP_GROUPS)
     {
         return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
@@ -426,15 +421,61 @@ EMBED_INLINE unsigned int regexp_group(const RegexpAtomsCtx *args)
     }
     reader->groups += 1u;
     const unsigned int index = reader->groups;
-    const unsigned int inner = EMBED_CALL(regexp_read_internal.alternation, RegexpReadCtx, .reader = reader);
-    if ((inner != REGEXP_NONE) &&
-        !EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = ')'))
+    if (args->count != 0u)
+    {
+        RegexpName name;
+        if (!EMBED_CALL(regexp_read_name_internal.read, RegexpReadNameCtx, .reader = reader, .closes = args->count,
+                        .name = &name))
+        {
+            return REGEXP_NONE;
+        }
+        name.group = index;
+        if (!EMBED_CALL(regexp_read_name_internal.put, RegexpReadNameCtx, .reader = reader, .name = &name))
+        {
+            return REGEXP_NONE;
+        }
+    }
+    return EMBED_CALL(regexp_group_inner, RegexpAtomsCtx, .reader = reader, .type = REGEXP_GROUP, .group = index);
+}
+
+// A group after its `(`. It captures, with a name or with none, or it does not capture. It can also be a lookahead, a
+// lookbehind, or a backreference to a name
+EMBED_INLINE unsigned int regexp_group(const RegexpAtomsCtx *args)
+{
+    RegexpReader *const reader = args->reader;
+    if (!EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = '?'))
+    {
+        return EMBED_CALL(regexp_group_captured, RegexpAtomsCtx, .reader = reader);
+    }
+    unsigned int way = 0u;
+    (void)EMBED_CALL(regexp_read_character_internal.next, RegexpReadLetterCtx, .reader = reader, .character = &way);
+    const int extended = way == 'P';
+    if (extended && EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = '='))
+    {
+        return EMBED_CALL(regexp_read_name_internal.back, RegexpReadNameCtx, .reader = reader, .closes = ')');
+    }
+    const int angled = (way == '<') || (extended && EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx,
+                                                               .reader = reader, .required = '<'));
+    const int behind =
+        (way == '<') && EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = '=');
+    const int not_behind = (way == '<') && !behind &&
+                           EMBED_CALL(regexp_read_internal.eat, RegexpReadCtx, .reader = reader, .required = '!');
+    if (behind || not_behind)
+    {
+        return EMBED_CALL(regexp_group_inner, RegexpAtomsCtx, .reader = reader, .type = REGEXP_BEHIND,
+                          .negated = not_behind, .group = REGEXP_NONE);
+    }
+    if (angled || (way == '\''))
+    {
+        return EMBED_CALL(regexp_group_captured, RegexpAtomsCtx, .reader = reader, .count = angled ? '>' : '\'');
+    }
+    if ((way != ':') && (way != '=') && (way != '!'))
     {
         return EMBED_CALL(regexp_read_error_internal.fail, RegexpReadErrorCtx, .reader = reader,
-                          .why = "an unclosed group");
+                          .why = "a group not read here");
     }
-    return EMBED_CALL(regexp_on_wrap, RegexpAtomsCtx, .reader = reader, .type = REGEXP_GROUP, .child = inner,
-                      .negated = 0, .group = index);
+    return EMBED_CALL(regexp_group_inner, RegexpAtomsCtx, .reader = reader,
+                      .type = (way == ':') ? REGEXP_GROUP : REGEXP_LOOK, .negated = way == '!', .group = REGEXP_NONE);
 }
 
 // a node of the one character `count`
@@ -470,6 +511,18 @@ EMBED_INLINE unsigned int regexp_atom_item(const RegexpAtomsCtx *args)
     return made;
 }
 
+// The character that closes the name of a backreference `k<`, `k'` or `k{` where the read is, or 0 where none is there
+EMBED_INLINE unsigned int regexp_name_closes(const RegexpReader *reader)
+{
+    if (((reader->at + 1ULL) >= reader->length) || (reader->characters[reader->at] != 'k'))
+    {
+        return 0u;
+    }
+    const unsigned int opens = reader->characters[reader->at + 1ULL];
+    const unsigned int braced = (opens == '{') ? '}' : 0u;
+    return (opens == '<') ? '>' : ((opens == '\'') ? '\'' : braced);
+}
+
 // an atom after its backslash: a word boundary, a backreference, an escape's class item, or the character it escapes
 EMBED_INLINE unsigned int regexp_atom_escape(const RegexpAtomsCtx *args)
 {
@@ -499,6 +552,12 @@ EMBED_INLINE unsigned int regexp_atom_escape(const RegexpAtomsCtx *args)
             reader->regexp->node[made].group = index;
         }
         return made;
+    }
+    const unsigned int named = regexp_name_closes(reader);
+    if (named != 0u)
+    {
+        reader->at += 2ULL;
+        return EMBED_CALL(regexp_read_name_internal.back, RegexpReadNameCtx, .reader = reader, .closes = named);
     }
     unsigned int character = 0u;
     RegexpItem item;

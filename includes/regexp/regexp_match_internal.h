@@ -23,7 +23,10 @@ typedef struct RegexpMatchACtx RegexpMatchACtx;
 // Where a match is: the text and its length, each group's span, the steps taken, and where the match passed its end.
 // It holds the address of its stack as it began. It holds the passes' ends of the one-way repeats on the stack, each
 // repeat's from where it began, with their count and their room. The ends stay on the match's own stack until they
-// outgrow it, and then go into a cell at their max. `ends_reserved` is 1 while they are in a cell
+// outgrow it, and then go into a cell at their max. `ends_reserved` is 1 while they are in a cell.
+//
+// `back` is 1 while the match goes through the text to its start, as in a lookbehind. The lookbehind sets it for its
+// inner alone
 typedef struct
 {
     const unsigned int *text;
@@ -36,6 +39,7 @@ typedef struct
     unsigned long long ends_top;
     unsigned long long ends_capacity;
     int ends_reserved;
+    unsigned int back;
 } RegexpRun;
 
 // What comes after a node, given the place it stops at. It is the match's end, or the rest of the sequence `node`
@@ -74,7 +78,8 @@ int regexp_chain(const RegexpMatchIndexCtx *args);
 int regexp_repeat(const RegexpMatchIndexCtx *args);
 int regexp_count(const RegexpMatchThenCtx *args);
 int regexp_on_pass(const RegexpMatchThenCtx *args);
-// A node walked from `at`, with the place it stops passed to `then` (regexp_walk.c). Then where a pass of a one-way
+// A node walked from `at`, with the place it stops passed to `then` (regexp_walk.c). Where `back` of the
+// run is 1, `at` is the end of what the node takes, and the walk stops at its start. Then where a pass of a one-way
 // node that takes the text at `at` ends, or REGEXP_NO_PASS
 int regexp_walk(const RegexpMatchIndexCtx *args);
 unsigned long long regexp_pass(const RegexpMatchIndexAtCtx *args);

@@ -3,14 +3,18 @@
 // regexp.h: regular expressions in JavaScript's syntax, matched at one place of a line as a sticky pattern is. The
 // reader takes characters and escapes (`\d \w \s` and their opposites, `\b \B`,
 // `\t \n \r \f \v \0`, `\xHH`, `\uHHHH`, `\u{H...}`, an escaped sign), and `.`. It takes classes with ranges and
-// escapes, `^` and `$` at the ends of the line, and groups that capture and that do not. It also takes lookahead that
-// matches and that does not, alternation, the quantifiers
+// escapes, `^` and `$` at the ends of the line, and groups that capture and that do not. It also takes lookahead and
+// lookbehind that match and that do not, alternation, the quantifiers
 // `* + ? {n} {n,} {n,m}` greedy and lazy, and backreferences.
+//
+// A group can have a name, as `(?<name>...)`, `(?P<name>...)` or `(?'name'...)`. It captures by its number, as each
+// other group does. A backreference to a name is `\k<name>`, `\k'name'`, `\k{name}` or `(?P=name)`. A lookbehind goes
+// through the text from its end to its start, as in JavaScript. Thus a pattern of any length can stand in it, and its
+// last group takes the most.
 //
 // The reader takes the flag
 // `i`, which compares characters without case. It takes the flag `u`, under which `\p{...}` and `\P{...}` read
-// characters, numbers, and upper and lower case. Any other flag is no matter for a single line. The reader refuses
-// lookbehind and named groups.
+// characters, numbers, and upper and lower case. Any other flag is no matter for a single line.
 //
 // A match backtracks. Some quantifiers take the text one way at a place or not at all. They are those over one
 // character or a sequence of them, or over alternatives where no two start with the same character. Such a
@@ -155,7 +159,8 @@ enum
     REGEXP_CONCAT,
     REGEXP_ALT,
     REGEXP_REPEAT,
-    REGEXP_BACK
+    REGEXP_BACK,
+    REGEXP_BEHIND
 };
 
 enum

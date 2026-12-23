@@ -7,8 +7,13 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_lookbehind_is_refused(void);
-extern void test_a_named_group_is_refused(void);
+extern void test_a_lookbehind_reads(void);
+extern void test_an_unclosed_lookbehind_is_refused(void);
+extern void test_a_quantifier_after_a_lookbehind_is_refused(void);
+extern void test_a_named_group_reads_in_each_form(void);
+extern void test_a_group_with_no_name_or_a_wrong_one_is_refused(void);
+extern void test_two_groups_of_one_name_are_refused(void);
+extern void test_a_backreference_to_a_name_of_no_group_is_refused(void);
 extern void test_a_property_not_read_is_refused(void);
 extern void test_an_unclosed_group_is_refused(void);
 extern void test_an_unopened_group_is_refused(void);
@@ -82,9 +87,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/includes/regexp/test_regexp_read/test_regexp_read.");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_lookbehind_is_refused");
+      UnityPrint("  test_a_lookbehind_reads");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_named_group_is_refused");
+      UnityPrint("  test_an_unclosed_lookbehind_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_quantifier_after_a_lookbehind_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_named_group_reads_in_each_form");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_group_with_no_name_or_a_wrong_one_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_groups_of_one_name_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_backreference_to_a_name_of_no_group_is_refused");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_property_not_read_is_refused");
       UNITY_PRINT_EOL();
@@ -100,12 +115,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/regexp/test_regexp_read/test_regexp_read.c");
-  run_test(test_lookbehind_is_refused, "test_lookbehind_is_refused", 39);
-  run_test(test_a_named_group_is_refused, "test_a_named_group_is_refused", 44);
-  run_test(test_a_property_not_read_is_refused, "test_a_property_not_read_is_refused", 49);
-  run_test(test_an_unclosed_group_is_refused, "test_an_unclosed_group_is_refused", 54);
-  run_test(test_an_unopened_group_is_refused, "test_an_unopened_group_is_refused", 59);
-  run_test(test_a_quantifier_of_nothing_is_refused, "test_a_quantifier_of_nothing_is_refused", 64);
+  run_test(test_a_lookbehind_reads, "test_a_lookbehind_reads", 37);
+  run_test(test_an_unclosed_lookbehind_is_refused, "test_an_unclosed_lookbehind_is_refused", 43);
+  run_test(test_a_quantifier_after_a_lookbehind_is_refused, "test_a_quantifier_after_a_lookbehind_is_refused", 48);
+  run_test(test_a_named_group_reads_in_each_form, "test_a_named_group_reads_in_each_form", 53);
+  run_test(test_a_group_with_no_name_or_a_wrong_one_is_refused, "test_a_group_with_no_name_or_a_wrong_one_is_refused", 59);
+  run_test(test_two_groups_of_one_name_are_refused, "test_two_groups_of_one_name_are_refused", 68);
+  run_test(test_a_backreference_to_a_name_of_no_group_is_refused, "test_a_backreference_to_a_name_of_no_group_is_refused", 74);
+  run_test(test_a_property_not_read_is_refused, "test_a_property_not_read_is_refused", 79);
+  run_test(test_an_unclosed_group_is_refused, "test_an_unclosed_group_is_refused", 84);
+  run_test(test_an_unopened_group_is_refused, "test_an_unopened_group_is_refused", 89);
+  run_test(test_a_quantifier_of_nothing_is_refused, "test_a_quantifier_of_nothing_is_refused", 94);
 
   return UNITY_END();
 }

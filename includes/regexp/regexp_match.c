@@ -178,7 +178,8 @@ int regexp_allows(const RegexpCfg *args)
                : args->first->other;
 }
 
-// the parts of a sequence from `index` taken in turn, the rest passed to `then`
+// the parts of a sequence from `index` taken in turn, the rest passed to `then`. A walk to the start of the text takes
+// the last part first
 int regexp_chain(const RegexpMatchIndexCtx *args)
 {
     const RegexpNode *const concat = &args->regexp->node[args->node];
@@ -187,8 +188,9 @@ int regexp_chain(const RegexpMatchIndexCtx *args)
         return regexp_match_index_internal.regexp_then(args);
     }
     const RegexpThen frame = {REGEXP_THEN_CHAIN, args->node, args->index + 1u, 0u, 0ULL, args->then};
+    const unsigned int part = (args->run->back != 0u) ? (concat->count - 1u - args->index) : args->index;
     return EMBED_CALL(regexp_match_index_internal.regexp_walk, RegexpMatchIndexCtx, .regexp = args->regexp,
-                      .index = args->regexp->part[concat->first + args->index], .at = args->at, .run = args->run,
+                      .index = args->regexp->part[concat->first + part], .at = args->at, .run = args->run,
                       .then = &frame);
 }
 
@@ -252,7 +254,10 @@ int regexp_then(const RegexpMatchIndexCtx *args)
                           .then = args->then->next);
     case REGEXP_THEN_GROUP: {
         const RegexpSpan group_span = args->run->groups[args->then->index];
-        args->run->groups[args->then->index] = (RegexpSpan){args->then->from, args->at, 1};
+        // a walk to the start of the text ends a group before the place where the group began
+        const unsigned long long least = (args->at < args->then->from) ? args->at : args->then->from;
+        const unsigned long long most = (args->at < args->then->from) ? args->then->from : args->at;
+        args->run->groups[args->then->index] = (RegexpSpan){least, most, 1};
         if (EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = args->regexp,
                        .then = args->then->next, .at = args->at, .run = args->run))
         {
@@ -277,14 +282,16 @@ int regexp_then(const RegexpMatchIndexCtx *args)
 }
 
 // A repeat over one character. It counts how far the run goes, then passes on from the longest to the shortest, or
-// the other way where lazy
+// the other way where lazy. A walk to the start of the text counts the characters before its place
 int regexp_count(const RegexpMatchThenCtx *args)
 {
+    const int back = args->run->back != 0u;
+    const unsigned long long room = back ? args->at : (args->run->length - args->at);
     unsigned long long reach = 0ULL;
-    while (((args->repeat->max == REGEXP_UNBOUNDED) || (reach < args->repeat->max)) &&
-           ((args->at + reach) < args->run->length) &&
+    while (((args->repeat->max == REGEXP_UNBOUNDED) || (reach < args->repeat->max)) && (reach < room) &&
            (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx, .regexp = args->regexp,
-                       .index = args->repeat->child, .character = args->run->text[args->at + reach]) == 1))
+                       .index = args->repeat->child,
+                       .character = args->run->text[back ? (args->at - 1ULL - reach) : (args->at + reach)]) == 1))
     {
         reach += 1ULL;
     }
@@ -296,7 +303,7 @@ int regexp_count(const RegexpMatchThenCtx *args)
     {
         const unsigned long long count = args->repeat->greedy ? (reach - step) : (args->repeat->min + step);
         if (EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = args->regexp,
-                       .then = args->then, .at = args->at + count, .run = args->run))
+                       .then = args->then, .at = back ? (args->at - count) : (args->at + count), .run = args->run))
         {
             return 1;
         }

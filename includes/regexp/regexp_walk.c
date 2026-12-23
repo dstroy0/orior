@@ -267,8 +267,8 @@ unsigned long long regexp_pass(const RegexpMatchIndexAtCtx *args)
     }
 }
 
-// A lookahead at `at`. The rest passes on where the inner matches, or where it does not for `(?!`. Where the rest
-// does not pass on, each group the lookahead set lets go
+// A lookahead or a lookbehind at `at`. The rest passes on where the inner matches, or where it does not for `(?!` and
+// `(?<!`. Where the rest does not pass on, each group that the inner set lets go
 EMBED_INLINE int regexp_on_look(const RegexpWalkCtx *args)
 {
     const Regexp *regexp = args->regexp;
@@ -279,8 +279,12 @@ EMBED_INLINE int regexp_on_look(const RegexpWalkCtx *args)
     memor.cpy(&(MemoriaCfg){
         .dst = saved_groups, .src = run->groups, .bytes = (regexp->groups + 1u) * sizeof(saved_groups[0])});
     const RegexpThen frame = {REGEXP_THEN_TRUE, 0u, 0u, 0u, 0ULL, NULL};
+    // the inner ends at its own frame, and thus the rest goes on in the direction of before
+    const unsigned int back = run->back;
+    run->back = (args->node_regexp_node_pointer->type == REGEXP_BEHIND) ? 1u : 0u;
     const int found = EMBED_CALL(regexp_match_index_internal.regexp_walk, RegexpMatchIndexCtx, .regexp = regexp,
                                  .index = args->node_regexp_node_pointer->child, .at = at, .run = run, .then = &frame);
+    run->back = back;
     if (args->node_regexp_node_pointer->negated)
     {
         memor.cpy(&(MemoriaCfg){
@@ -306,6 +310,7 @@ int regexp_walk(const RegexpMatchIndexCtx *args)
         return 0;
     }
     const RegexpNode *const node = &args->regexp->node[args->index];
+    const int back = args->run->back != 0u;
     switch (node->type)
     {
     case REGEXP_EMPTY:
@@ -313,11 +318,12 @@ int regexp_walk(const RegexpMatchIndexCtx *args)
     case REGEXP_CHAR:
     case REGEXP_ANY:
     case REGEXP_CLASS:
-        return (args->at < args->run->length) &&
+        return (back ? (args->at > 0ULL) : (args->at < args->run->length)) &&
                (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx, .regexp = args->regexp,
-                           .index = args->index, .character = args->run->text[args->at]) == 1) &&
+                           .index = args->index,
+                           .character = args->run->text[back ? (args->at - 1ULL) : args->at]) == 1) &&
                EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = args->regexp,
-                          .then = args->then, .at = args->at + 1ULL, .run = args->run);
+                          .then = args->then, .at = back ? (args->at - 1ULL) : (args->at + 1ULL), .run = args->run);
     case REGEXP_START:
         return (args->at == 0ULL) && regexp_match_index_internal.regexp_then(args);
     case REGEXP_END:
@@ -341,6 +347,7 @@ int regexp_walk(const RegexpMatchIndexCtx *args)
                           .index = node->child, .at = args->at, .run = args->run, .then = &frame);
     }
     case REGEXP_LOOK:
+    case REGEXP_BEHIND:
         return EMBED_CALL(regexp_on_look, RegexpWalkCtx, .regexp = args->regexp, .node_regexp_node_pointer = node,
                           .at = args->at, .run = args->run, .then = args->then);
     case REGEXP_CONCAT:
@@ -350,9 +357,11 @@ int regexp_walk(const RegexpMatchIndexCtx *args)
         for (unsigned int option = 0u; option < node->count; option += 1u)
         {
             const RegexpFirst *const first = &args->regexp->part_first[node->first + option];
-            const int may = first->empty || ((args->at < args->run->length) &&
-                                             EMBED_CALL(regexp_first_set.allows, RegexpCfg, .first = first,
-                                                        .character = args->run->text[args->at]));
+            // the first characters of an alternative are at its start, which a walk to the start of the text finds last
+            const int may =
+                back || first->empty ||
+                ((args->at < args->run->length) && EMBED_CALL(regexp_first_set.allows, RegexpCfg, .first = first,
+                                                              .character = args->run->text[args->at]));
             if (may && EMBED_CALL(regexp_match_index_internal.regexp_walk, RegexpMatchIndexCtx, .regexp = args->regexp,
                                   .index = args->regexp->part[node->first + option], .at = args->at, .run = args->run,
                                   .then = args->then))
@@ -368,7 +377,8 @@ int regexp_walk(const RegexpMatchIndexCtx *args)
             return EMBED_CALL(regexp_match_then_internal.regexp_count, RegexpMatchThenCtx, .regexp = args->regexp,
                               .repeat = node, .at = args->at, .run = args->run, .then = args->then);
         }
-        if (node->one_way)
+        // the ends of the passes of one way go up through the text alone
+        if (node->one_way && !back)
         {
             return EMBED_CALL(regexp_match_then_internal.regexp_pass, RegexpMatchThenCtx, .regexp = args->regexp,
                               .repeat = node, .at = args->at, .run = args->run, .then = args->then);
@@ -384,20 +394,21 @@ int regexp_walk(const RegexpMatchIndexCtx *args)
         }
         const unsigned long long from = args->run->groups[node->group].from;
         const unsigned long long length = args->run->groups[node->group].to - from;
-        if ((args->at + length) > args->run->length)
+        if (length > (back ? args->at : (args->run->length - args->at)))
         {
             return 0;
         }
+        const unsigned long long start = back ? (args->at - length) : args->at;
         for (unsigned long long step = 0ULL; step < length; step += 1ULL)
         {
             if (!EMBED_CALL(regexp_match_a_internal.regexp_same, RegexpMatchACtx, .regexp = args->regexp,
-                            .a = args->run->text[from + step], .b = args->run->text[args->at + step]))
+                            .a = args->run->text[from + step], .b = args->run->text[start + step]))
             {
                 return 0;
             }
         }
         return EMBED_CALL(regexp_match_index_internal.regexp_then, RegexpMatchIndexCtx, .regexp = args->regexp,
-                          .then = args->then, .at = args->at + length, .run = args->run);
+                          .then = args->then, .at = back ? start : (args->at + length), .run = args->run);
     }
     }
 }
@@ -419,8 +430,17 @@ int regexp_match_into(const RegexpTextU32sCfg *args)
     const char mark = 0;
     // the repeats' ends stored on this stack until they outgrow it
     unsigned int ends[REGEXP_ENDS_STACKED];
-    RegexpRun run = {
-        args->text_u32s, args->length, args->groups, 0ULL, 0ULL, (embed_word)&mark, ends, 0ULL, REGEXP_ENDS_STACKED, 0};
+    RegexpRun run = {args->text_u32s,
+                     args->length,
+                     args->groups,
+                     0ULL,
+                     0ULL,
+                     (embed_word)&mark,
+                     ends,
+                     0ULL,
+                     REGEXP_ENDS_STACKED,
+                     0,
+                     0u};
     const RegexpThen end = {REGEXP_THEN_END, 0u, 0u, 0u, 0ULL, NULL};
     const int found = EMBED_CALL(regexp_match_index_internal.regexp_walk, RegexpMatchIndexCtx, .regexp = args->regexp,
                                  .index = args->regexp->root, .at = args->at, .run = &run, .then = &end);

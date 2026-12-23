@@ -788,8 +788,6 @@ utils/test/includes/platform/posix/test_posix_compile_db/test_posix_compile_db.c
 utils/test/includes/platform/posix/test_posix_qry_run/test_posix_qry_run.c	2
 utils/test/includes/platform/posix/test_posix_transfer/test_posix_transfer.c	6
 utils/test/includes/platform/windows/test_windows_transfer/test_windows_transfer.c	6
-utils/test/includes/regexp/test_regexp_read/test_regexp_read.c	2
-utils/test/includes/regexp/test_regexp_walk/test_regexp_walk.c	2
 utils/test/includes/tessera/tessera_burn.c	1
 utils/test/includes/tessera/tessera_crossing_test.sh	1
 utils/test/includes/tessera/tessera_run_test.sh	2
