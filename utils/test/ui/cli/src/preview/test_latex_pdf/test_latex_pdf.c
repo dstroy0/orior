@@ -116,7 +116,7 @@ void test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotate
         cellul.starts(&(CatenaFinitaCfg){.src = s_pdf, .cap = (size_t)s_pdf_bytes, .other = "%PDF-1.4\n"}));
     TEST_ASSERT_TRUE(s_pdf_bytes > 6ULL);
     TEST_ASSERT_TRUE(cellul.eq(&(CatenaFinitaCfg){.src = s_pdf + s_pdf_bytes - 6u, .cap = 7u, .other = "%%EOF\n"}));
-    // a letter page is 8.5 by 11 inches, 612 by 792 PDF points to a tenth of a TeX point
+    // a letter page is 8.5 by 11 inches, 612 by 792 PDF points to a hundredth of a TeX point
     TEST_ASSERT_TRUE(pdf_holds("/MediaBox [0 0 612.0"));
     TEST_ASSERT_TRUE(pdf_holds(" 792.0"));
     TEST_ASSERT_TRUE(pdf_holds("/Count 1 "));

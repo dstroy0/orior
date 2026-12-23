@@ -1645,11 +1645,12 @@ static unsigned int math_list(const MathCtx *args)
     return list;
 }
 
-// LaTeX's math sizes, as \DeclareMathSizes gives them for the sizes of the classes, in tenths of a point. A row holds a
+// LaTeX's math sizes, as \DeclareMathSizes gives them for the sizes of the classes, in hundredths of a point. A row holds a
 // text size, then its script size and its scriptscript size. The rows go in the order of their text sizes
 static const unsigned int s_math_sizes[12][3] = {
-    {50u, 50u, 50u},  {60u, 50u, 50u},  {70u, 50u, 50u},   {80u, 60u, 50u},    {90u, 60u, 50u},    {100u, 70u, 50u},
-    {110u, 80u, 60u}, {120u, 80u, 60u}, {144u, 100u, 70u}, {173u, 120u, 100u}, {207u, 144u, 120u}, {249u, 207u, 144u}};
+    {500u, 500u, 500u},    {600u, 500u, 500u},   {700u, 500u, 500u},    {800u, 600u, 500u},
+    {900u, 600u, 500u},    {1000u, 700u, 500u},  {1095u, 800u, 600u},   {1200u, 800u, 600u},
+    {1440u, 1000u, 700u},  {1728u, 1200u, 1000u}, {2074u, 1440u, 1200u}, {2488u, 2074u, 1440u}};
 
 // The em of `style` in pixels for a body of `size`. It is the body's in display and text style. Under unicode-math the
 // math face gives the script sizes of the size that it declared. Else LaTeX's table gives them. A size that the table
@@ -2580,7 +2581,7 @@ static void math_measure(const MathCtx *args)
         {
             if (((s_nodes[child].flags & MATH_SCALED) != 0u) && (s_nodes[child].value == 0))
             {
-                s_nodes[child].value = (2 * half * 1000) / (int)(size > 0u ? size : 1u);
+                s_nodes[child].value = (int)((2000LL * half) / (long long)(size > 0u ? size : 1u));
                 scaled = 1;
             }
         }

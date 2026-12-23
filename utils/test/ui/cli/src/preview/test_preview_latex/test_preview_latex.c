@@ -57,7 +57,7 @@ static int runs_touch(const CliPreviewItem *before, const CliPreviewItem *after)
 {
     const int gap = after->x - (before->x + before->width);
     return (before->type == CLI_PREVIEW_ITEM_TEXT) && (after->type == CLI_PREVIEW_ITEM_TEXT) &&
-           (after->y == before->y) && (gap >= -15) && (gap <= 8);
+           (after->y == before->y) && (gap >= -150) && (gap <= 80);
 }
 
 // The letters of the run `run` of `items` into `out` of `capacity`, a ligature as the letters that it joins. The result
@@ -307,7 +307,7 @@ void test_a_paragraph_justifies_each_line_but_its_last(void)
     TEST_ASSERT_TRUE(lines >= 3u);
     for (unsigned int line = 1u; line + 1u < lines; line += 1u)
     {
-        TEST_ASSERT_INT_WITHIN(2, rights[0], rights[line]);
+        TEST_ASSERT_INT_WITHIN(20, rights[0], rights[line]);
     }
     TEST_ASSERT_TRUE(rights[lines - 1u] < rights[0] - 2);
     released(&items);
@@ -375,7 +375,7 @@ void test_a_relation_that_starts_the_right_cell_of_an_align_row_is_spaced_on_bot
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "=", &equals));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x89\xa4", &less));
     // the relations of the two rows start at one column
-    TEST_ASSERT_INT_WITHIN(1, equals.x, less.x);
+    TEST_ASSERT_INT_WITHIN(10, equals.x, less.x);
     released(&items);
 }
 
@@ -391,7 +391,7 @@ void test_implies_sets_the_long_double_arrow_as_a_relation(void)
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x9f\xb9", &arrow));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x9f\xb8", NULL));
     // amsmath sets \implies as \;\Longrightarrow\;, a thick space and the relation's own thick space on each side
-    TEST_ASSERT_TRUE(arrow.x - (before.x + before.width) >= 8);
+    TEST_ASSERT_TRUE(arrow.x - (before.x + before.width) >= 80);
     released(&items);
 }
 
@@ -407,7 +407,7 @@ void test_a_formula_longer_than_its_line_breaks_after_a_relation_or_a_binary_ato
     // first line starts at the paragraph's 15pt indent
     CliPreviewItem words = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Words", &words));
-    const int right = items.page_width - (words.x - 150);
+    const int right = items.page_width - (words.x - 1500);
     int first_y = -1;
     int other_lines = 0;
     for (unsigned int at = 0u; at < items.items; at += 1u)
@@ -419,7 +419,7 @@ void test_a_formula_longer_than_its_line_breaks_after_a_relation_or_a_binary_ato
         }
         first_y = (first_y < 0) ? item.y : first_y;
         other_lines += (item.y > first_y + item.height) ? 1 : 0;
-        TEST_ASSERT_TRUE(item.x + item.width <= right + 1);
+        TEST_ASSERT_TRUE(item.x + item.width <= right + 10);
     }
     TEST_ASSERT_TRUE(other_lines > 0);
     released(&items);
@@ -458,21 +458,21 @@ void test_the_article_class_sets_its_text_block_on_letter_paper_with_the_page_nu
     positioned(s_text, &items);
     // letter paper is 614.295pt by 794.97pt, and a page has 12pt of gap above it
     TEST_ASSERT_EQUAL_UINT(1u, items.pages);
-    TEST_ASSERT_EQUAL_INT(6143, items.page_width);
-    TEST_ASSERT_EQUAL_INT(7950, items.page_height);
-    TEST_ASSERT_EQUAL_INT(120, items.page_gap);
+    TEST_ASSERT_EQUAL_INT(61430, items.page_width);
+    TEST_ASSERT_EQUAL_INT(79497, items.page_height);
+    TEST_ASSERT_EQUAL_INT(1200, items.page_gap);
     // The measure starts 1in and \oddsidemargin of 62pt in, and the paragraph's 15pt indent after that. The text block
     // is 1in, \topmargin of 16pt, \headheight and \headsep down. The first baseline is \topskip below its top
     CliPreviewItem hello = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Hello", &hello));
-    TEST_ASSERT_INT_WITHIN(1, 1343 + 150, hello.x);
-    TEST_ASSERT_INT_WITHIN(1, 120 + 1253 + 100, baseline_of(&hello));
-    TEST_ASSERT_EQUAL_UINT(100u, hello.size);
+    TEST_ASSERT_INT_WITHIN(10, 13430 + 1500, hello.x);
+    TEST_ASSERT_INT_WITHIN(10, 1200 + 12530 + 1000, baseline_of(&hello));
+    TEST_ASSERT_EQUAL_UINT(1000u, hello.size);
     // the page's number is \footskip under the 550pt text block, centered on the measure
     CliPreviewItem number = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "1", &number));
-    TEST_ASSERT_INT_WITHIN(1, 120 + 1253 + 5500 + 300, baseline_of(&number));
-    TEST_ASSERT_INT_WITHIN(1, 1343 + 1725, number.x + (number.width / 2));
+    TEST_ASSERT_INT_WITHIN(10, 1200 + 12530 + 55000 + 3000, baseline_of(&number));
+    TEST_ASSERT_INT_WITHIN(10, 13430 + 17250, number.x + (number.width / 2));
     released(&items);
 }
 
@@ -495,7 +495,7 @@ void test_the_words_of_a_last_line_stand_a_space_of_the_face_apart(void)
         TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, runs_reading(&items, s_words[at], &word), shown);
         if (at > 0u)
         {
-            TEST_ASSERT_INT_WITHIN_MESSAGE(4, 27, word.x - (last.x + last.width), shown);
+            TEST_ASSERT_INT_WITHIN_MESSAGE(40, 270, word.x - (last.x + last.width), shown);
         }
         last = word;
     }
@@ -514,16 +514,16 @@ void test_a_size_option_a_paper_and_a_set_length_move_the_text_block(void)
     CliPreviewItems items;
     positioned(s_text, &items);
     // a4 paper is 210mm wide, and the 12pt measure of 390pt starts 1in and 31pt in
-    TEST_ASSERT_EQUAL_INT(5975, items.page_width);
+    TEST_ASSERT_EQUAL_INT(59751, items.page_width);
     CliPreviewItem first = {0};
     CliPreviewItem second = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "First", &first));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Second", &second));
-    TEST_ASSERT_INT_WITHIN(1, 1033, first.x);
-    TEST_ASSERT_EQUAL_UINT(120u, second.size);
+    TEST_ASSERT_INT_WITHIN(10, 10330, first.x);
+    TEST_ASSERT_EQUAL_UINT(1200u, second.size);
     // the paragraph's indent is the 0pt that the text set, and the baselines are the 12pt class's 14.5pt apart
     TEST_ASSERT_EQUAL_INT(first.x, second.x);
-    TEST_ASSERT_INT_WITHIN(1, 145, baseline_of(&second) - baseline_of(&first));
+    TEST_ASSERT_INT_WITHIN(10, 1450, baseline_of(&second) - baseline_of(&first));
     released(&items);
 }
 
@@ -544,10 +544,10 @@ void test_the_geometry_package_and_the_line_spread_set_the_margins_and_the_basel
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "One.", &one));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Two.", &two));
     // the text block starts one inch in and one inch down, and the paragraph's 15pt indent is inside it
-    TEST_ASSERT_INT_WITHIN(1, 723 + 150, one.x);
-    TEST_ASSERT_INT_WITHIN(1, 120 + 723 + 100, baseline_of(&one));
+    TEST_ASSERT_INT_WITHIN(10, 7230 + 1500, one.x);
+    TEST_ASSERT_INT_WITHIN(10, 1200 + 7230 + 1000, baseline_of(&one));
     // the baselines are twice the 12pt baselineskip apart
-    TEST_ASSERT_INT_WITHIN(1, 240, baseline_of(&two) - baseline_of(&one));
+    TEST_ASSERT_INT_WITHIN(10, 2400, baseline_of(&two) - baseline_of(&one));
     released(&items);
 }
 
@@ -571,13 +571,13 @@ void test_newgeometry_sets_a_new_block_on_the_next_page_and_restoregeometry_puts
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Two.", &two));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Three.", &three));
     // each sits on a page of its own, one inch in, then two inches in, then one inch in again
-    TEST_ASSERT_INT_WITHIN(1, 723, one.x);
-    TEST_ASSERT_INT_WITHIN(1, 1445, two.x);
-    TEST_ASSERT_INT_WITHIN(1, 723, three.x);
-    TEST_ASSERT_TRUE(two.y > one.y + 7000);
-    TEST_ASSERT_TRUE(three.y > two.y + 7000);
+    TEST_ASSERT_INT_WITHIN(10, 7230, one.x);
+    TEST_ASSERT_INT_WITHIN(10, 14450, two.x);
+    TEST_ASSERT_INT_WITHIN(10, 7230, three.x);
+    TEST_ASSERT_TRUE(two.y > one.y + 70000);
+    TEST_ASSERT_TRUE(three.y > two.y + 70000);
     // the new block starts one inch down on its page, as the first did, to the pixel that a page top rounds to
-    TEST_ASSERT_INT_WITHIN(1, baseline_of(&two) - baseline_of(&one), baseline_of(&three) - baseline_of(&two));
+    TEST_ASSERT_INT_WITHIN(10, baseline_of(&two) - baseline_of(&one), baseline_of(&three) - baseline_of(&two));
     released(&items);
 }
 
@@ -773,10 +773,10 @@ void test_arraystretch_scales_the_rows_of_a_table_inside_its_group(void)
     positioned(s_text, &items);
     // a row's strut is 0.7 and 0.3 of the 12pt baselineskip, and a stretch scales it inside its group alone
     const int plain = rows_apart(&items, "a", "c");
-    TEST_ASSERT_INT_WITHIN(1, 120, plain);
-    TEST_ASSERT_INT_WITHIN(1, 2 * plain, rows_apart(&items, "e", "g"));
-    TEST_ASSERT_INT_WITHIN(1, (3 * plain) / 2, rows_apart(&items, "i", "k"));
-    TEST_ASSERT_INT_WITHIN(1, plain, rows_apart(&items, "m", "o"));
+    TEST_ASSERT_INT_WITHIN(10, 1200, plain);
+    TEST_ASSERT_INT_WITHIN(10, 2 * plain, rows_apart(&items, "e", "g"));
+    TEST_ASSERT_INT_WITHIN(10, (3 * plain) / 2, rows_apart(&items, "i", "k"));
+    TEST_ASSERT_INT_WITHIN(10, plain, rows_apart(&items, "m", "o"));
     released(&items);
 }
 
@@ -797,8 +797,8 @@ void test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_it
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "2", NULL));
     // The footnote ends at the foot of the first page's text block, under every line of the text on that page. The
     // lines that the page cannot hold go to the second page, whose text block starts a page and a gap down
-    const int foot = 120 + 1253 + 5500;
-    const int second_top = 120 + 7950 + 120 + 1253;
+    const int foot = 1200 + 12527 + 55000;
+    const int second_top = 1200 + 79497 + 1200 + 12527;
     CliPreviewItem note = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Footnoted", &note));
     TEST_ASSERT_TRUE(baseline_of(&note) <= foot);
@@ -853,19 +853,19 @@ void test_a_longtable_repeats_its_head_on_each_page_and_wraps_its_paragraph_cell
     // with \LTleft at 0pt and @{} at the left edge, the first column starts at the left of the measure
     CliPreviewItem name = {0};
     (void)runs_reading(&items, "Name", &name);
-    TEST_ASSERT_INT_WITHIN(1, 1343, name.x);
+    TEST_ASSERT_INT_WITHIN(10, 13430, name.x);
     // the paragraph cell is 0.3 of the 345pt measure, less the two column gaps, and its text wraps inside it
     CliPreviewItem one = {0};
     CliPreviewItem ten = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "one", &one));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "ten", &ten));
     TEST_ASSERT_TRUE(baseline_of(&ten) > baseline_of(&one));
-    TEST_ASSERT_TRUE(ten.x + ten.width <= one.x + 915);
+    TEST_ASSERT_TRUE(ten.x + ten.width <= one.x + 9150);
     released(&items);
 }
 
-// the place of a page's top and the gap above it, in tenths of a point: the pages stand one under the other
-#define PAGE_PITCH (120 + 7950)
+// the place of a page's top and the gap above it, in hundredths of a point: the pages stand one under the other
+#define PAGE_PITCH (1200 + 79497)
 
 // the head and the foot of a long table of booktabs around rows that read "Key", each a line
 #define BOOKTABS_HEAD                                                                                                  \
@@ -941,7 +941,7 @@ void test_the_text_after_a_long_table_stands_ltpost_and_a_baseline_under_its_bot
         const CliPreviewItem item = item_of(&items, at);
         bottom = ((item.type == CLI_PREVIEW_ITEM_RULE) && (baseline_of(&item) > bottom)) ? baseline_of(&item) : bottom;
     }
-    TEST_ASSERT_INT_WITHIN(2, 240, baseline_of(&after) - bottom);
+    TEST_ASSERT_INT_WITHIN(20, 2400, baseline_of(&after) - bottom);
     released(&items);
 }
 
@@ -975,7 +975,7 @@ void test_a_display_under_a_short_line_takes_the_short_skips(void)
                                  "\\[ x \\]\n"
                                  "\\noindent After.\n"
                                  "\\end{document}\n";
-    TEST_ASSERT_INT_WITHIN(2, 100 + 40, display_span(s_long, "middle") - display_span(s_short, "Short."));
+    TEST_ASSERT_INT_WITHIN(20, 1000 + 400, display_span(s_long, "middle") - display_span(s_short, "Short."));
 }
 
 #define NOTE_TEN "note note note note note note note note note note "
@@ -992,8 +992,8 @@ void test_a_footnote_that_the_page_cannot_hold_splits_and_its_rest_ends_at_the_n
     positioned(s_text, &items);
     // The mark stays on the first page, and the footnote's first lines go to that page's foot. The rest goes to the
     // second page, and its last baseline is at that page's foot. Each word of the footnote sets once
-    const int foot = 120 + 1253 + 5500;
-    const int second_top = 120 + 7950 + 120 + 1253;
+    const int foot = 1200 + 12527 + 55000;
+    const int second_top = 1200 + 79497 + 1200 + 12527;
     CliPreviewItem marked = {0};
     CliPreviewItem alpha = {0};
     CliPreviewItem omega = {0};
@@ -1002,7 +1002,7 @@ void test_a_footnote_that_the_page_cannot_hold_splits_and_its_rest_ends_at_the_n
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Omega.", &omega));
     TEST_ASSERT_TRUE(baseline_of(&marked) < baseline_of(&alpha));
     TEST_ASSERT_TRUE(baseline_of(&alpha) <= foot);
-    TEST_ASSERT_INT_WITHIN(1, second_top + 5500, baseline_of(&omega));
+    TEST_ASSERT_INT_WITHIN(10, second_top + 55000, baseline_of(&omega));
     released(&items);
 }
 
@@ -1178,9 +1178,9 @@ void test_a_caption_of_the_caption_package_hangs_its_lines_under_its_text_in_its
     TEST_ASSERT_EQUAL_INT(baseline_of(&label), baseline_of(&alpha));
     TEST_ASSERT_TRUE(label.x < alpha.x);
     TEST_ASSERT_TRUE(baseline_of(&alpha) < baseline_of(&omega));
-    TEST_ASSERT_INT_WITHIN(1, alpha.x, omega.x);
-    TEST_ASSERT_EQUAL_UINT(90u, alpha.size);
-    TEST_ASSERT_EQUAL_UINT(90u, label.size);
+    TEST_ASSERT_INT_WITHIN(10, alpha.x, omega.x);
+    TEST_ASSERT_EQUAL_UINT(900u, alpha.size);
+    TEST_ASSERT_EQUAL_UINT(900u, label.size);
     released(&items);
 }
 
@@ -1201,7 +1201,7 @@ void test_a_tall_delimiter_is_built_of_its_pieces_and_a_big_one_takes_a_larger_s
     TEST_ASSERT_TRUE(runs_reading(&items, "\xe2\x8e\x9c", NULL) >= 1u);
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\x9e", NULL));
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "\xe2\x8e\xa0", NULL));
-    TEST_ASSERT_INT_WITHIN(1, top.x, bottom.x);
+    TEST_ASSERT_INT_WITHIN(10, top.x, bottom.x);
     TEST_ASSERT_TRUE(baseline_of(&top) < baseline_of(&bottom));
     // a parenthesis of the text keeps its own glyph, and \Big takes a size of its own
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "(\xf0\x9d\x91\xa5)", NULL));
@@ -1225,13 +1225,13 @@ void test_a_radical_starts_its_rule_at_its_advance_and_raises_its_degree(void)
     for (unsigned int at = 0u; at < items.items; at += 1u)
     {
         const CliPreviewItem item = item_of(&items, at);
-        rules += ((item.type == CLI_PREVIEW_ITEM_RULE) && (item.x >= sign.x + sign.width - 1) &&
-                  (item.x <= sign.x + sign.width + 1))
+        rules += ((item.type == CLI_PREVIEW_ITEM_RULE) && (item.x >= sign.x + sign.width - 10) &&
+                  (item.x <= sign.x + sign.width + 10))
                      ? 1u
                      : 0u;
     }
     TEST_ASSERT_EQUAL_UINT(1u, rules);
-    TEST_ASSERT_INT_WITHIN(1, sign.x + sign.width, body.x);
+    TEST_ASSERT_INT_WITHIN(10, sign.x + sign.width, body.x);
     // the degree sits over the tick of the glyph, above the body's baseline
     TEST_ASSERT_TRUE(degree.x < sign.x + (sign.width / 2));
     TEST_ASSERT_TRUE(baseline_of(&degree) < baseline_of(&body));
@@ -1374,8 +1374,8 @@ void test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin(vo
                         "Two.\n"
                         "\\end{document}\n",
                         &size, &apart);
-    TEST_ASSERT_EQUAL_UINT(110u, size);
-    TEST_ASSERT_INT_WITHIN(1, 165, apart);
+    TEST_ASSERT_EQUAL_UINT(1095u, size);
+    TEST_ASSERT_INT_WITHIN(10, 1650, apart);
     paragraphs_measured("\\documentclass{scrartcl}\n"
                         "\\begin{document}\n"
                         "One.\n"
@@ -1383,8 +1383,8 @@ void test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin(vo
                         "Two.\n"
                         "\\end{document}\n",
                         &size, &apart);
-    TEST_ASSERT_EQUAL_UINT(110u, size);
-    TEST_ASSERT_INT_WITHIN(1, 136, apart);
+    TEST_ASSERT_EQUAL_UINT(1095u, size);
+    TEST_ASSERT_INT_WITHIN(10, 1360, apart);
     // the KOMA-Script key fontsize=12pt runs the 12pt option, whose baselineskip is 14.5pt
     paragraphs_measured("\\documentclass[fontsize=12pt]{scrartcl}\n"
                         "\\begin{document}\n"
@@ -1393,6 +1393,6 @@ void test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin(vo
                         "Two.\n"
                         "\\end{document}\n",
                         &size, &apart);
-    TEST_ASSERT_EQUAL_UINT(120u, size);
-    TEST_ASSERT_INT_WITHIN(1, 145, apart);
+    TEST_ASSERT_EQUAL_UINT(1200u, size);
+    TEST_ASSERT_INT_WITHIN(10, 1450, apart);
 }

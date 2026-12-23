@@ -32,8 +32,8 @@ static const char s_kept[PDF_KEPT][5] = {"cvt ", "fpgm", "glyf", "head", "hhea",
 // the tables that a subset cannot go without: glyf, head, hhea, hmtx, loca and maxp
 static const int s_needed[PDF_KEPT] = {0, 0, 1, 1, 1, 1, 1, 1, 0};
 
-// the width of a box's border, \fboxrule, 0.4pt in tenths of a point
-#define PDF_BORDER 4LL
+// the width of a box's border, \fboxrule, 0.4pt in hundredths of a point
+#define PDF_BORDER 40LL
 
 // the bytes of a font's name, its tag and the terminator among them. A PostScript name holds 63 at most
 #define PDF_NAME 80u
@@ -80,10 +80,10 @@ static unsigned long long pdf_padded(unsigned long long length)
     return (length + 3ULL) & ~3ULL;
 }
 
-// `tenths` of a TeX point in thousandths of a PDF point, which is 72.27 / 72 of it, rounded
-static long long pdf_milli(long long tenths)
+// `hundredths` of a TeX point in thousandths of a PDF point, which is 72.27 / 72 of it, rounded
+static long long pdf_milli(long long hundredths)
 {
-    const long long scaled = tenths * 720000LL;
+    const long long scaled = hundredths * 72000LL;
     return (scaled >= 0LL) ? ((scaled + 3613LL) / 7227LL) : -((3613LL - scaled) / 7227LL);
 }
 

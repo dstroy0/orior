@@ -17,11 +17,11 @@
 // space for it
 #define LATEX_JOIN '\x1f'
 
-// An item's places and sizes are in tenths of a TeX point, the unit of the page. The layout's places are in thousandths
+// An item's places and sizes are in hundredths of a TeX point, the unit of the page. The layout's places are in thousandths
 // of that unit. LATEX_BODY is ten points in that unit, the length that the layout reads a point, an inch or a
 // millimeter against
 #define LATEX_MILLI 1000
-#define LATEX_BODY 100u
+#define LATEX_BODY 1000u
 
 // the bounds of the tables: the glyphs and rules placed on a line at once. Then the bytes of a name and of a label's
 // number. Then the labels, the macros, how deep an expansion or a formula goes, and the arguments of a macro

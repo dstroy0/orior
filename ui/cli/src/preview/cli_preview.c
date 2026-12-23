@@ -111,7 +111,7 @@ EMBED_INLINE int pixels_units(const PreviewCtx *args)
     {
         return args->pixels;
     }
-    // a rectangle's pixels times a page's width in tenths of a point is far inside a long long
+    // a rectangle's pixels times a page's width in hundredths of a point is far inside a long long
     return (int)(((long long)args->pixels * (long long)s_preview.items.page_width) /
                  (long long)EMBED_CALL(pages_wide, PreviewCtx, .pixels = 0));
 }

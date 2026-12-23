@@ -18,8 +18,8 @@
 // counts the items, the blocks and the text's bytes. The third writes them into cells taken at those counts, and once
 // into movable cells with the size of what they carry.
 //
-// Every place is in the layout's unit until an item takes it: a thousandth of a tenth of a point. An item's places and
-// sizes are in tenths of a point
+// Every place is in the layout's unit until an item takes it: a thousandth of a hundredth of a point. An item's places and
+// sizes are in hundredths of a point
 #include "latex_internal.h"
 
 #include "../../../../includes/text/text.h"
@@ -95,10 +95,10 @@ static int s_space;
 #define LAY_QUOTE 2500
 #define LAY_RULE 40
 
-// a point in the layout's unit: ten thousandths of a tenth of a point
-#define LAY_PT 10000
+// a point in the layout's unit, which is a thousandth of a hundredth of a point
+#define LAY_PT 100000
 // a TeX inch, 72.27 points, in the layout's unit
-#define LAY_INCH 722700
+#define LAY_INCH 7227000
 // the gap above each page in the column of pages that the preview shows
 #define LAY_PAGE_GAP (12 * LAY_PT)
 
@@ -300,7 +300,7 @@ static const unsigned int s_block_lengths[LAY_BLOCK_LENGTHS] = {
 #define LAY_PENALTIES 3u
 #define LAY_NO_BREAK 10000
 
-// The ten sizes of the type, from \tiny to \Huge, and the baselineskip of each, in tenths of a point. The plugin's
+// The ten sizes of the type, from \tiny to \Huge, and the baselineskip of each, in hundredths of a point. The plugin's
 // commands give each size command its place. The text's definition of each, as \@setfontsize\small{9}{11} in a
 // class's size option, sets its size and its baselineskip. Then the place of the body's size
 #define LAY_SIZES 10u
@@ -1230,12 +1230,18 @@ unsigned int latex_symbol(const char *name, unsigned int length, unsigned int *k
 // ---- the items, as preview_markdown.c puts them ----
 
 // Thousandths of a pixel rounded to a whole pixel. A place down the column of pages passes an int in thousandths past
-// some 250 pages. Thus the thousandths come in a long long
+// some 25 pages. Thus the thousandths come in a long long
 static int px(long long milli)
 {
     const long long whole = (milli >= 0) ? ((milli + 500) / 1000) : -((-milli + 500) / 1000);
     // a column of pages in whole pixels fits an int
     return (int)whole;
+}
+
+// `thousandths` of the length `length`. A baselineskip times a few thousand passes an int, and the share does not
+static int length_share(int length, int thousandths)
+{
+    return (int)(((long long)length * (long long)thousandths) / 1000LL);
 }
 
 // the item `item` put after the items, the height that every item fills grown to its foot: its row
@@ -2451,8 +2457,9 @@ static void text_space(unsigned int at)
     }
     const int factor = s_lay.sf;
     const int extra = (factor >= 2000) ? LAY_EXTRA * size : 0;
-    glue_put((LAY_SPACE * size) + extra, (LAY_STRETCH * size * factor) / 1000, (LAY_SHRINK * size * 1000) / factor, 0,
-             0, at);
+    // the space factor is 999 or more, and the shrink divides by it
+    glue_put((LAY_SPACE * size) + extra, length_share(LAY_STRETCH * size, factor),
+             (int)(((long long)LAY_SHRINK * size * 1000LL) / factor), 0, 0, at);
 }
 
 // The badness of a line `natural` wide in `width` with `stretch` and `shrink`, as the badness function of TeX counts
@@ -3401,11 +3408,11 @@ int latex_length_read(unsigned int from, unsigned int to)
     }
     else if (range_named(place, unit_end, "cm"))
     {
-        milli = (value * (long long)LATEX_BODY * 2845LL) / 1000LL;
+        milli = (value * (long long)LATEX_BODY * 7227LL) / 2540LL;
     }
     else if (range_named(place, unit_end, "mm"))
     {
-        milli = (value * (long long)LATEX_BODY * 2845LL) / 10000LL;
+        milli = (value * (long long)LATEX_BODY * 7227LL) / 25400LL;
     }
     else if (range_named(place, unit_end, "in"))
     {
@@ -3750,15 +3757,15 @@ static void area_set(int width, int height)
     len[LEN_TEXTWIDTH] = width;
     len[LEN_ODDSIDEMARGIN] = inner - LAY_INCH;
     len[LEN_EVENSIDEMARGIN] = (across - (across / 3)) - LAY_INCH;
-    len[LEN_HEADHEIGHT] = (skip * 1250) / 1000;
-    len[LEN_HEADSEP] = (skip * 1500) / 1000;
-    len[LEN_FOOTSKIP] = (skip * 3387) / 1000;
+    len[LEN_HEADHEIGHT] = length_share(skip, 1250);
+    len[LEN_HEADSEP] = length_share(skip, 1500);
+    len[LEN_FOOTSKIP] = length_share(skip, 3387);
     const int head = s_lay.head_included ? len[LEN_HEADHEIGHT] + len[LEN_HEADSEP] : 0;
-    const int foot = s_lay.foot_included ? (skip * 3673) / 1000 : 0;
+    const int foot = s_lay.foot_included ? length_share(skip, 3673) : 0;
     len[LEN_TEXTHEIGHT] = height - head - foot;
     len[LEN_TOPMARGIN] =
         ((len[LEN_PAPERHEIGHT] - height) / 3) + head - LAY_INCH - len[LEN_HEADHEIGHT] - len[LEN_HEADSEP];
-    s_lay.head_raise = (skip * 1916) / 1000;
+    s_lay.head_raise = length_share(skip, 1916);
 }
 
 // The options of \documentclass from `from` to before `to` read, for the class named from `name_from` to before
@@ -4577,10 +4584,10 @@ static void heading_set(unsigned int level, int numbered, const LayTitle *title,
     // the unit of titlesec is 1ex of the font at its load, which classicthesis selects before it loads titlesec
     const int unit = (thesis && s_lay.koma && !spaced) ? em(s_lay.ex) : 0;
     const int before =
-        spaced ? (baseline_skip() * s_thesis_before[level]) / 1000 : ((unit != 0) ? 3 * unit : em(s_before[level]));
+        spaced ? length_share(baseline_skip(), s_thesis_before[level]) : ((unit != 0) ? 3 * unit : em(s_before[level]));
     vspace_added(follows ? 0 : before);
     const int body_skip = baseline_skip();
-    const int after = spaced ? (baseline_skip() * s_thesis_after[level]) / 1000
+    const int after = spaced ? length_share(baseline_skip(), s_thesis_after[level])
                              : (((unit != 0) && (level <= 3u)) ? 2 * unit : em(s_after[level]));
     const LayScope saved = scope_saved();
     s_lay.scope.font = (LayFont){.family = LAY_ROMAN,
@@ -4628,7 +4635,7 @@ static void heading_set(unsigned int level, int numbered, const LayTitle *title,
         return;
     }
     // a heading of a paragraph runs into the text after it
-    glue_put(spaced ? (baseline_skip() * s_thesis_after[level]) / 1000 : em(1000), 0, 0, 0, 0, at);
+    glue_put(spaced ? length_share(baseline_skip(), s_thesis_after[level]) : em(1000), 0, 0, 0, 0, at);
     scope_restored(&saved);
     s_lay.run_in_words = s_lay.words;
 }
@@ -5809,7 +5816,8 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
     table.long_table = long_table;
     table_spec_read(&table, spec_from, spec_to, 0u);
     table.cols = (table.cols == 0u) ? 1u : table.cols;
-    table.rule = (lay_len(LEN_ARRAYRULEWIDTH) > 1000) ? lay_len(LEN_ARRAYRULEWIDTH) : 1000;
+    // a rule is a tenth of a point at least
+    table.rule = (lay_len(LEN_ARRAYRULEWIDTH) > (LAY_PT / 10)) ? lay_len(LEN_ARRAYRULEWIDTH) : (LAY_PT / 10);
     // A row's strut is 0.7 of a baseline high and 0.3 deep, as \strutbox is, at the spread baselines. Then
     // \arraystretch scales it, as LaTeX's \@arstrut does
     const long long skip = (long long)baseline_skip();
@@ -7431,20 +7439,20 @@ static void chapter_lined(const char *number, unsigned int length, const LayTitl
 {
     const int skip = (int)s_skips[LAY_NORMAL] * LATEX_MILLI;
     const int left = s_lay.page_left;
-    long long rule = s_lay.page_top + s_lay.text_top + ((skip * LAY_LINED_RULE) / 1000);
+    long long rule = s_lay.page_top + s_lay.text_top + length_share(skip, LAY_LINED_RULE);
     if (length != 0u)
     {
-        rule += (skip * LAY_LINED_NUMBER) / 1000;
+        rule += length_share(skip, LAY_LINED_NUMBER);
         LatexPlaced glyphs[LATEX_NUMBER];
         unsigned int count = 0u;
         const int width = ascii_row(number, 7u * s_sizes[LAY_NORMAL], CLI_PREVIEW_ROLE_QUIET, glyphs, &count);
         if (!s_lay.quiet)
         {
-            row_emit(glyphs, count, left + s_lay.page_width - width, rule - ((skip * LAY_LINED_RAISE) / 1000));
+            row_emit(glyphs, count, left + s_lay.page_width - width, rule - length_share(skip, LAY_LINED_RAISE));
         }
     }
     rule_drawn(left, rule, s_lay.page_width, at);
-    pen_before(rule + ((skip * LAY_LINED_TITLE) / 1000));
+    pen_before(rule + length_share(skip, LAY_LINED_TITLE));
     const LayScope saved = scope_saved();
     s_lay.scope.font = (LayFont){.family = LAY_ROMAN, .size = s_sizes[LAY_NORMAL], .role = CLI_PREVIEW_ROLE_TEXT};
     s_lay.scope.align = LAY_LEFT;
@@ -7456,14 +7464,14 @@ static void chapter_lined(const char *number, unsigned int length, const LayTitl
     title_walked(title, 0, at);
     para_end();
     scope_restored(&saved);
-    const long long under = s_lay.pen + ((skip * LAY_LINED_UNDER) / 1000);
+    const long long under = s_lay.pen + length_share(skip, LAY_LINED_UNDER);
     rule_drawn(left, under, s_lay.page_width, at);
     // the rule leaves no depth. Thus TeX puts no interline glue under it. The next line's top goes the `\titlespacing`
     // after the chapter, 1.2 baselines, under the rule
     s_lay.page_fresh = 0;
     s_lay.pen = under;
     s_lay.depth = LAY_IGNORE;
-    s_lay.pending = (baseline_skip() * 1200) / 1000;
+    s_lay.pending = length_share(baseline_skip(), 1200);
 }
 
 // The head of a chapter as book.cls sets it, 50 points under the text block's top. Where it has a number, "Chapter"
@@ -7649,7 +7657,7 @@ static void contents_set(unsigned int at)
     chapter_set(0, 0, 1, &title, at);
     if (s_lay.thesis)
     {
-        s_lay.pen -= ((int)s_skips[LAY_NORMAL] * LATEX_MILLI * 255) / 1000;
+        s_lay.pen -= length_share((int)s_skips[LAY_NORMAL] * LATEX_MILLI, 255);
     }
     int first = 1;
     for (unsigned int entry = 0u; entry < s_content_count; entry += 1u)
@@ -10040,16 +10048,16 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
     }
 }
 
-// The tenths of a point in the number from `from` to before `to` of `body`, rounded
-static unsigned int size_tenths(const char *body, unsigned int from, unsigned int to)
+// The hundredths of a point in the number from `from` to before `to` of `body`, rounded
+static unsigned int size_hundredths(const char *body, unsigned int from, unsigned int to)
 {
     const int thousandths = thousandths_of(body, from, to);
     // a size is a few dozen points, far inside a word
-    return (thousandths > 0) ? (unsigned int)((thousandths + 50) / 100) : 0u;
+    return (thousandths > 0) ? (unsigned int)((thousandths + 5) / 10) : 0u;
 }
 
 // The size and the baselineskip that the body of `length` bytes of a size command's definition gives. They go into
-// `size_out` and `skip_out` in tenths of a point. The body sets them with \@setfontsize\small{9}{11}, or with
+// `size_out` and `skip_out` in hundredths of a point. The body sets them with \@setfontsize\small{9}{11}, or with
 // \fontsize{9}{11}. The two groups after the command hold them. Each stays as it is where the body gives neither
 static void size_defined(const char *body, unsigned int length, unsigned int *size_out, unsigned int *skip_out)
 {
@@ -10084,8 +10092,8 @@ static void size_defined(const char *body, unsigned int length, unsigned int *si
         }
         if (got == 2u)
         {
-            *size_out = size_tenths(body, value[0][0], value[0][1]);
-            *skip_out = size_tenths(body, value[1][0], value[1][1]);
+            *size_out = size_hundredths(body, value[0][0], value[0][1]);
+            *skip_out = size_hundredths(body, value[1][0], value[1][1]);
             return;
         }
     }
