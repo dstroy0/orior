@@ -3,10 +3,11 @@
 // svg_filter_blend.c: the primitives of a filter of SVG that work on two inputs, `in` over `in2`.
 //
 // The primitive feComposite puts them together by an operator of Porter and Duff, by lighter, or by arithmetic. The
-// primitive feBlend mixes them by a blend mode of the compositing of the W3C. Each mode mixes the colors without their
-// alpha where both pixels have alpha. It keeps each pixel where the other has none
+// primitive feBlend mixes them by a blend mode of the compositing of the W3C (blend_mode.c). Each mode mixes the colors
+// without their alpha where both pixels have alpha. It keeps each pixel where the other has none
 #include "../../arith/arith.h"
 #include "../../compositor/compositor.h"
+#include "blend_mode.h"
 #include "svg_filter_internal.h"
 
 // the operators of feComposite
@@ -17,24 +18,6 @@
 #define BLEND_XOR 4u
 #define BLEND_LIGHTER 5u
 #define BLEND_ARITHMETIC 6u
-
-// the blend modes of feBlend, in the order of the compositing of the W3C
-#define BLEND_NORMAL 0u
-#define BLEND_MULTIPLY 1u
-#define BLEND_SCREEN 2u
-#define BLEND_OVERLAY 3u
-#define BLEND_DARKEN 4u
-#define BLEND_LIGHTEN 5u
-#define BLEND_DODGE 6u
-#define BLEND_BURN 7u
-#define BLEND_HARD 8u
-#define BLEND_SOFT 9u
-#define BLEND_DIFFERENCE 10u
-#define BLEND_EXCLUSION 11u
-#define BLEND_HUE 12u
-#define BLEND_SATURATION 13u
-#define BLEND_COLOR 14u
-#define BLEND_LUMINOSITY 15u
 
 // a word of an attribute and its code
 typedef struct
@@ -54,16 +37,16 @@ static const BlendWord s_operators[BLEND_OPERATORS] = {
     {"xor", BLEND_XOR},
 };
 
-#define BLEND_MODES 16u
-static const BlendWord s_modes[BLEND_MODES] = {
-    {"color", BLEND_COLOR},           {"color-burn", BLEND_BURN},
-    {"color-dodge", BLEND_DODGE},     {"darken", BLEND_DARKEN},
-    {"difference", BLEND_DIFFERENCE}, {"exclusion", BLEND_EXCLUSION},
-    {"hard-light", BLEND_HARD},       {"hue", BLEND_HUE},
-    {"lighten", BLEND_LIGHTEN},       {"luminosity", BLEND_LUMINOSITY},
-    {"multiply", BLEND_MULTIPLY},     {"normal", BLEND_NORMAL},
-    {"overlay", BLEND_OVERLAY},       {"saturation", BLEND_SATURATION},
-    {"screen", BLEND_SCREEN},         {"soft-light", BLEND_SOFT},
+#define BLEND_WORDS 16u
+static const BlendWord s_modes[BLEND_WORDS] = {
+    {"color", REDDO2D_BLEND_COLOR},           {"color-burn", REDDO2D_BLEND_BURN},
+    {"color-dodge", REDDO2D_BLEND_DODGE},     {"darken", REDDO2D_BLEND_DARKEN},
+    {"difference", REDDO2D_BLEND_DIFFERENCE}, {"exclusion", REDDO2D_BLEND_EXCLUSION},
+    {"hard-light", REDDO2D_BLEND_HARD},       {"hue", REDDO2D_BLEND_HUE},
+    {"lighten", REDDO2D_BLEND_LIGHTEN},       {"luminosity", REDDO2D_BLEND_LUMINOSITY},
+    {"multiply", REDDO2D_BLEND_MULTIPLY},     {"normal", REDDO2D_BLEND_NORMAL},
+    {"overlay", REDDO2D_BLEND_OVERLAY},       {"saturation", REDDO2D_BLEND_SATURATION},
+    {"screen", REDDO2D_BLEND_SCREEN},         {"soft-light", REDDO2D_BLEND_SOFT},
 };
 
 // The code of the attribute `name` of the primitive among the `count` words of `words`, by a binary search, into
@@ -176,115 +159,10 @@ unsigned int svg_filter_composited(const SvgPrimitive *primitive)
     return REDDO2D_READ;
 }
 
-// the light of a color, red, green and blue, as the compositing of the W3C weighs it
-EMBED_INLINE float blend_light(const float *color)
-{
-    return (0.3f * color[0]) + (0.59f * color[1]) + (0.11f * color[2]);
-}
-
-// the color moved to the light `light`, with each channel brought back inside 0 to 1 round its light
-static void blend_light_set(float *color, float light)
-{
-    const float step = light - blend_light(color);
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        color[at] += step;
-    }
-    const float own = blend_light(color);
-    const float least = arith_min_f32(arith_min_f32(color[0], color[1]), color[2]);
-    const float most = arith_max_f32(arith_max_f32(color[0], color[1]), color[2]);
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        color[at] = (least < 0.0f) ? (own + (((color[at] - own) * own) / (own - least))) : color[at];
-        color[at] = (most > 1.0f) ? (own + (((color[at] - own) * (1.0f - own)) / (most - own))) : color[at];
-    }
-}
-
-// the color with the saturation `saturation`: its least channel 0, its most `saturation`, and its middle in step
-static void blend_saturation_set(float *color, float saturation)
-{
-    const float least = arith_min_f32(arith_min_f32(color[0], color[1]), color[2]);
-    const float most = arith_max_f32(arith_max_f32(color[0], color[1]), color[2]);
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        color[at] = (most > least) ? (((color[at] - least) * saturation) / (most - least)) : 0.0f;
-    }
-}
-
-// the saturation of a color: its most channel less its least
-EMBED_INLINE float blend_saturation(const float *color)
-{
-    return arith_max_f32(arith_max_f32(color[0], color[1]), color[2]) -
-           arith_min_f32(arith_min_f32(color[0], color[1]), color[2]);
-}
-
-// the mix of one channel of a mode that mixes each channel alone, `under` the backdrop and `over` the source
-static float blend_channel(unsigned int mode, float under, float over)
-{
-    const float doubled = 2.0f * over;
-    const float hard = (over <= 0.5f) ? (under * doubled) : (under + (doubled - 1.0f) - (under * (doubled - 1.0f)));
-    const float dark = (under <= 0.25f) ? ((((16.0f * under) - 12.0f) * under) + 4.0f) * under : arith_root_f32(under);
-    switch (mode)
-    {
-    case BLEND_MULTIPLY:
-        return under * over;
-    case BLEND_SCREEN:
-        return under + over - (under * over);
-    case BLEND_OVERLAY:
-        return (under <= 0.5f) ? (over * 2.0f * under)
-                               : (over + ((2.0f * under) - 1.0f) - (over * ((2.0f * under) - 1.0f)));
-    case BLEND_DARKEN:
-        return arith_min_f32(under, over);
-    case BLEND_LIGHTEN:
-        return arith_max_f32(under, over);
-    case BLEND_DODGE:
-        return (under <= 0.0f) ? 0.0f : ((over >= 1.0f) ? 1.0f : arith_min_f32(1.0f, under / (1.0f - over)));
-    case BLEND_BURN:
-        return (under >= 1.0f) ? 1.0f : ((over <= 0.0f) ? 0.0f : (1.0f - arith_min_f32(1.0f, (1.0f - under) / over)));
-    case BLEND_HARD:
-        return hard;
-    case BLEND_SOFT:
-        return (over <= 0.5f) ? (under - ((1.0f - doubled) * under * (1.0f - under)))
-                              : (under + ((doubled - 1.0f) * (dark - under)));
-    case BLEND_DIFFERENCE:
-        return (under > over) ? (under - over) : (over - under);
-    case BLEND_EXCLUSION:
-        return under + over - (2.0f * under * over);
-    default:
-        return over;
-    }
-}
-
-// the mix of the colors `under`, the backdrop, and `over`, the source, by `mode`, into `made`
-static void blend_mixed(unsigned int mode, const float *under, const float *over, float *made)
-{
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        made[at] = (mode < BLEND_HUE) ? blend_channel(mode, under[at], over[at]) : over[at];
-    }
-    if ((mode == BLEND_HUE) || (mode == BLEND_SATURATION))
-    {
-        made[0] = (mode == BLEND_HUE) ? over[0] : under[0];
-        made[1] = (mode == BLEND_HUE) ? over[1] : under[1];
-        made[2] = (mode == BLEND_HUE) ? over[2] : under[2];
-        blend_saturation_set(made, blend_saturation((mode == BLEND_HUE) ? under : over));
-    }
-    if (mode == BLEND_LUMINOSITY)
-    {
-        made[0] = under[0];
-        made[1] = under[1];
-        made[2] = under[2];
-    }
-    if (mode >= BLEND_HUE)
-    {
-        blend_light_set(made, blend_light((mode == BLEND_LUMINOSITY) ? over : under));
-    }
-}
-
 unsigned int svg_filter_blended(const SvgPrimitive *primitive)
 {
-    unsigned int mode = BLEND_NORMAL;
-    const unsigned int answer = blend_word_read(primitive, "mode", s_modes, BLEND_MODES, BLEND_NORMAL, &mode);
+    unsigned int mode = REDDO2D_BLEND_NORMAL;
+    const unsigned int answer = blend_word_read(primitive, "mode", s_modes, BLEND_WORDS, REDDO2D_BLEND_NORMAL, &mode);
     const size_t count = svg_filter_pixels(primitive->filter);
     for (size_t at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
     {
@@ -306,7 +184,7 @@ unsigned int svg_filter_blended(const SvgPrimitive *primitive)
             under[channel] = (under_alpha > 0.0f) ? arith_min_f32(under_whole[channel] / under_alpha, 1.0f) : 0.0f;
         }
         float mixed[3];
-        blend_mixed(mode, under, over, mixed);
+        EMBED_CALL(reddo2d_blend.mixed, Reddo2dBlendCfg, .mode = mode, .under = under, .over = over, .made = mixed);
         const float alpha = over_alpha + under_alpha - (over_alpha * under_alpha);
         // each channel of the result is a byte, and a color passes no alpha
         embed_u32 result = (embed_u32)((alpha * 255.0f) + 0.5f) << 24u;
