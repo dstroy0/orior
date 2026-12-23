@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_rigid.h: the bodies of a world, as columns with a row for each instance. A body has pieces, and each piece is
-// a hull with a surface. The step adds the forces, moves each body in PHYSICS_SUBSTEPS substeps and turns it. The
-// record belongs to the caller, near 4 MB at its static bounds, and no call takes memory (physics_rigid.c)
+// a hull with a surface. The step finds the contacts of the pieces. In PHYSICS_SUBSTEPS substeps it adds the forces,
+// solves the contacts, and moves and turns each body. The record belongs to the caller, near 4 MB at its static bounds,
+// and no call takes memory (physics_rigid.c, physics_rigid_pairs.c, physics_rigid_contact.c)
 #ifndef PHYSICS_RIGID_H
 #define PHYSICS_RIGID_H
 #include "physics_contact.h"
@@ -48,6 +49,17 @@ typedef struct PhysicsRigidCfg PhysicsRigidCfg;
 #define PHYSICS_MIX_MAXIMUM 4u
 
 #define PHYSICS_NO_EFFECTOR 0xffffffffu
+
+// The bits of the state of a contact. TOUCHES is a point with a gap of 0 or less, or with an impulse in the step.
+// TRIGGER is a contact with a trigger, which has no point and no force. HIT is the first step that touches, at a speed
+// past `hit_speed`. PASSES is a contact that an effector lets through. ONE_FREE and OTHER_FREE are a side that takes no
+// force, by the layers of the two surfaces
+#define PHYSICS_CONTACT_TOUCHES 1u
+#define PHYSICS_CONTACT_TRIGGER 2u
+#define PHYSICS_CONTACT_PASSES 4u
+#define PHYSICS_CONTACT_HIT 8u
+#define PHYSICS_CONTACT_ONE_FREE 16u
+#define PHYSICS_CONTACT_OTHER_FREE 32u
 
 // The surface and the filter of a collider. First its material: the numbers in 16.16, the mixes and their priorities.
 // The tangent speed is in 16.16 pixels for each step. Then its layer and the bits of its layer overrides, with their
@@ -146,7 +158,7 @@ typedef struct
 
 // A contact of two pieces: its key as PhysicsRigidKept has it, and its state. Then come the rows of its bodies and the
 // places of its pieces in their tables. The unit from the first body to the second is in 2.30. Then come the numbers of
-// its two materials, the impulse against its roll, and its points
+// its two materials, with `rolling` as a length in 16.16 pixels. Last are the impulse against its roll, and its points
 typedef struct
 {
     embed_u32 serial_one;

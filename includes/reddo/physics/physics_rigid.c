@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_rigid.c: the bodies of a world, massed, moved, pushed and compacted. A substep first adds the gravity and the
-// forces to the speeds and takes the damping off. Then it moves each body by a part of its speeds, and turns it. The
+// forces to the speeds and takes the damping off. The contacts then solve, and each body moves by a part of its speeds
+// and turns. The contacts solve once more with no push, and thus an overlap that goes leaves no speed behind. The
 // compaction moves the columns up over each row that goes, and gives the contacts their new rows
 #include "physics_rigid.h"
 #include "memoria_operor/memoria_operor.h"
@@ -246,6 +247,8 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
     rigid_frozen(rigid);
+    rigid_contacts_made(rigid);
+    rigid_contacts_prepared(rigid);
     for (unsigned int substep = 0u; substep < PHYSICS_SUBSTEPS; substep += 1u)
     {
         for (unsigned int row = 0u; row < rigid->count; row += 1u)
@@ -255,6 +258,8 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
                 rigid_row_forced(rigid, row);
             }
         }
+        rigid_contacts_warmed(rigid);
+        rigid_contacts_solved(rigid, 1);
         for (unsigned int row = 0u; row < rigid->count; row += 1u)
         {
             if (rigid_active(rigid, row) != 0u)
@@ -262,7 +267,10 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
                 rigid_row_moved(rigid, row);
             }
         }
+        rigid_contacts_solved(rigid, 0);
     }
+    rigid_contacts_bounced(rigid);
+    rigid_contacts_kept(rigid);
     const size_t bytes = rigid->count * sizeof(embed_i64);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_x, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_y, .val = 0, .bytes = bytes);

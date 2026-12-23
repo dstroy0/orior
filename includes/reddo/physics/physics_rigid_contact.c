@@ -1,0 +1,302 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// physics_rigid_contact.c: the solver of the contacts. Each point has a mass along the normal and along the tangent,
+// from the inverses of its two bodies. A pass takes the contacts one by one in the order of their keys. An impulse
+// along the normal stops the speed of the two into each other. An impulse along the tangent is the friction, inside a
+// share of it.
+//
+// An overlap goes by a soft spring that turns once in 8 substeps with a damping of 10. A pass with no push then takes
+// the speed of that spring off, and thus a body does not jump out of an overlap. The bounce goes in once, after the
+// substeps
+#include "physics_rigid_internal.h"
+
+// The softness of a contact in 2.30: the push rate for each step, and the part of the mass that a pass takes. The last
+// one is the part of the impulse that a pass gives back
+#define RIGID_PUSH_RATE 162289863LL
+#define RIGID_MASS_PART 1011764717LL
+#define RIGID_IMPULSE_PART 61977107LL
+
+// whether the contact has points that take a force on one side at least
+static int contact_solves(const PhysicsRigidContact *contact)
+{
+    const unsigned int free = PHYSICS_CONTACT_ONE_FREE | PHYSICS_CONTACT_OTHER_FREE;
+    return (contact->count != 0u) && ((contact->state & free) != free);
+}
+
+// the inverse of the mass that the two sides of the contact show along the unit at their arms, in 31.32. A side that
+// takes no force has none
+static embed_i64 contact_inverse(const PhysicsRigid *rigid, const PhysicsRigidContact *contact, embed_i64 unit_x,
+                                 embed_i64 unit_y, embed_i64 arm_one, embed_i64 arm_other)
+{
+    const embed_i64 one = ((contact->state & PHYSICS_CONTACT_ONE_FREE) != 0u)
+                              ? 0
+                              : rigid_inverse(rigid, contact->one, unit_x, unit_y, arm_one);
+    const embed_i64 other = ((contact->state & PHYSICS_CONTACT_OTHER_FREE) != 0u)
+                                ? 0
+                                : rigid_inverse(rigid, contact->other, unit_x, unit_y, arm_other);
+    return one + other;
+}
+
+// the mass in 33.30 of an inverse in 31.32, 0 for an inverse of 0
+static embed_i64 contact_mass(embed_i64 inverse)
+{
+    // 2^62 over an inverse in 31.32 is a mass in 33.30
+    return (inverse > 0) ? ((1LL << 62u) / inverse) : 0;
+}
+
+// the speed of the second body less that of the first along the unit at their arms, in 16.16 pixels for each step
+static embed_i64 contact_speed(const PhysicsRigid *rigid, const PhysicsRigidContact *contact, embed_i64 unit_x,
+                               embed_i64 unit_y, embed_i64 arm_one, embed_i64 arm_other)
+{
+    return rigid_speed(rigid, contact->other, unit_x, unit_y, arm_other) -
+           rigid_speed(rigid, contact->one, unit_x, unit_y, arm_one);
+}
+
+// the impulse `impulse` along the unit on the second body, and its minus on the first. A side that takes no force stays
+static void contact_put(PhysicsRigid *rigid, const PhysicsRigidContact *contact, embed_i64 unit_x, embed_i64 unit_y,
+                        embed_i64 arm_one, embed_i64 arm_other, embed_i64 impulse)
+{
+    if ((contact->state & PHYSICS_CONTACT_ONE_FREE) == 0u)
+    {
+        rigid_put(rigid, contact->one, unit_x, unit_y, arm_one, -impulse);
+    }
+    if ((contact->state & PHYSICS_CONTACT_OTHER_FREE) == 0u)
+    {
+        rigid_put(rigid, contact->other, unit_x, unit_y, arm_other, impulse);
+    }
+}
+
+// the way from the place of the point on the first body to that on the second along the normal, in 16.16
+static embed_i64 contact_line(const PhysicsRigid *rigid, const PhysicsRigidContact *contact,
+                              const PhysicsRigidPoint *point)
+{
+    embed_i64 place[2];
+    embed_i64 other_place[2];
+    rigid_turned(rigid, contact->one, point->one_x, point->one_y, place);
+    rigid_turned(rigid, contact->other, point->other_x, point->other_y, other_place);
+    const embed_i64 across = rigid_way(rigid->x[contact->other], rigid->x[contact->one]) + other_place[0] - place[0];
+    const embed_i64 down = rigid_way(rigid->y[contact->other], rigid->y[contact->one]) + other_place[1] - place[1];
+    return physics_scaled(across, contact->normal_x, PHYSICS_FINE_SHIFT) +
+           physics_scaled(down, contact->normal_y, PHYSICS_FINE_SHIFT);
+}
+
+// the gap of the point at the places of its bodies now, in 16.16
+static embed_i64 contact_gap_now(const PhysicsRigid *rigid, const PhysicsRigidContact *contact,
+                                 const PhysicsRigidPoint *point)
+{
+    return point->separation + contact_line(rigid, contact, point);
+}
+
+static void contact_point_prepared(const PhysicsRigid *rigid, const PhysicsRigidContact *contact,
+                                   PhysicsRigidPoint *point)
+{
+    const embed_i64 normal_x = contact->normal_x;
+    const embed_i64 normal_y = contact->normal_y;
+    embed_i64 place[2];
+    embed_i64 other_place[2];
+    rigid_turned(rigid, contact->one, point->one_x, point->one_y, place);
+    rigid_turned(rigid, contact->other, point->other_x, point->other_y, other_place);
+    // the tangent is the normal a quarter turn on, -normal_y, normal_x
+    point->arm_one = rigid_arm(rigid, contact->one, place[0], place[1], normal_x, normal_y);
+    point->arm_other = rigid_arm(rigid, contact->other, other_place[0], other_place[1], normal_x, normal_y);
+    point->slide_one = rigid_arm(rigid, contact->one, place[0], place[1], -normal_y, normal_x);
+    point->slide_other = rigid_arm(rigid, contact->other, other_place[0], other_place[1], -normal_y, normal_x);
+    point->mass_normal =
+        contact_mass(contact_inverse(rigid, contact, normal_x, normal_y, point->arm_one, point->arm_other));
+    point->mass_tangent =
+        contact_mass(contact_inverse(rigid, contact, -normal_y, normal_x, point->slide_one, point->slide_other));
+    point->speed_before = contact_speed(rigid, contact, normal_x, normal_y, point->arm_one, point->arm_other);
+    // the line is the rest of two rounds, near 0, and thus the gap without it fits 32 bits
+    point->separation -= (embed_i32)contact_line(rigid, contact, point);
+}
+
+void rigid_contacts_prepared(PhysicsRigid *rigid)
+{
+    for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
+    {
+        PhysicsRigidContact *const contact = &rigid->contact[at];
+        unsigned int fast = 0u;
+        for (unsigned int point = 0u; point < contact->count; point += 1u)
+        {
+            contact_point_prepared(rigid, contact, &contact->point[point]);
+            fast |= (unsigned int)(contact->point[point].speed_before < -(embed_i64)rigid->rules.hit_speed);
+        }
+        contact->state &= (fast != 0u) ? ~0u : ~PHYSICS_CONTACT_HIT;
+    }
+}
+
+// The arms at which the turns of the two bodies count as speeds at one lever from their centers, into `arms`. The
+// answer is that lever, as a power of 2 in pixels. An impulse there times the lever is an impulse about the center
+static unsigned int contact_lever(const PhysicsRigid *rigid, const PhysicsRigidContact *contact, embed_i64 *arms)
+{
+    const unsigned int reach = rigid->reach[contact->one];
+    const unsigned int other_reach = rigid->reach[contact->other];
+    const int turns = rigid->inverse_turn[contact->one] > 0;
+    const int other_turns = rigid->inverse_turn[contact->other] > 0;
+    const unsigned int nearer = (reach < other_reach) ? reach : other_reach;
+    const unsigned int lever = (turns && other_turns) ? nearer : (turns ? reach : other_reach);
+    // a reach is 15 at most, as a room has 32768 pixels, and thus each arm is from 2^15 to 2^45
+    arms[0] = 1LL << ((PHYSICS_FINE_SHIFT + lever) - reach);
+    arms[1] = 1LL << ((PHYSICS_FINE_SHIFT + lever) - other_reach);
+    return lever;
+}
+
+void rigid_contacts_warmed(PhysicsRigid *rigid)
+{
+    for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
+    {
+        const PhysicsRigidContact *const contact = &rigid->contact[at];
+        const unsigned int points = contact_solves(contact) ? contact->count : 0u;
+        for (unsigned int each = 0u; each < points; each += 1u)
+        {
+            const PhysicsRigidPoint *const point = &contact->point[each];
+            contact_put(rigid, contact, contact->normal_x, contact->normal_y, point->arm_one, point->arm_other,
+                        point->normal);
+            contact_put(rigid, contact, -contact->normal_y, contact->normal_x, point->slide_one, point->slide_other,
+                        point->tangent);
+        }
+        if ((points != 0u) && (contact->rolling > 0))
+        {
+            embed_i64 arms[2];
+            (void)contact_lever(rigid, contact, arms);
+            contact_put(rigid, contact, 0, 0, arms[0], arms[1], contact->roll);
+        }
+    }
+}
+
+// the impulse along the normal goes to `next`, 0 at the least
+static void contact_normal_put(PhysicsRigid *rigid, const PhysicsRigidContact *contact, PhysicsRigidPoint *point,
+                               embed_i64 next)
+{
+    const embed_i64 kept = (next > 0) ? next : 0;
+    const embed_i64 change = kept - point->normal;
+    point->normal = kept;
+    point->most = (kept > point->most) ? kept : point->most;
+    contact_put(rigid, contact, contact->normal_x, contact->normal_y, point->arm_one, point->arm_other, change);
+}
+
+static void contact_normal(PhysicsRigid *rigid, const PhysicsRigidContact *contact, PhysicsRigidPoint *point, int push)
+{
+    const embed_i64 gap = contact_gap_now(rigid, contact, point);
+    const embed_i64 speed =
+        contact_speed(rigid, contact, contact->normal_x, contact->normal_y, point->arm_one, point->arm_other);
+    const int soft = (gap <= 0) && push;
+    const embed_i64 least = -(embed_i64)rigid->rules.contact_speed;
+    const embed_i64 rate = physics_scaled(gap, RIGID_PUSH_RATE, PHYSICS_FINE_SHIFT);
+    const embed_i64 pushed = (rate > least) ? rate : least;
+    // a gap that stays closes in one substep at most. An overlap goes at the push rate, up to the contact speed
+    const embed_i64 bias = (gap > 0) ? (gap * RIGID_SUBSTEPS) : (soft ? pushed : 0);
+    // a mass in 33.30 times a speed in 16.16 over 2^22 is an impulse in 39.24
+    const embed_i64 whole = physics_scaled(speed + bias, point->mass_normal, 22u);
+    const embed_i64 given = soft ? (physics_scaled(whole, RIGID_MASS_PART, PHYSICS_FINE_SHIFT) +
+                                    physics_scaled(point->normal, RIGID_IMPULSE_PART, PHYSICS_FINE_SHIFT))
+                                 : whole;
+    contact_normal_put(rigid, contact, point, point->normal - given);
+}
+
+// `value` kept inside `most` either way
+static embed_i64 contact_bounded(embed_i64 value, embed_i64 most)
+{
+    const embed_i64 above = (value < most) ? value : most;
+    return (above > -most) ? above : -most;
+}
+
+static void contact_friction(PhysicsRigid *rigid, const PhysicsRigidContact *contact, PhysicsRigidPoint *point)
+{
+    const embed_i64 across = -contact->normal_y;
+    const embed_i64 down = contact->normal_x;
+    const embed_i64 speed = contact_speed(rigid, contact, across, down, point->slide_one, point->slide_other);
+    const embed_i64 most = physics_scaled(point->normal, contact->friction, 16u);
+    // a mass in 33.30 times a speed in 16.16 over 2^22 is an impulse in 39.24
+    const embed_i64 whole = physics_scaled(speed - contact->tangent_speed, point->mass_tangent, 22u);
+    const embed_i64 next = contact_bounded(point->tangent - whole, most);
+    const embed_i64 change = next - point->tangent;
+    point->tangent = next;
+    contact_put(rigid, contact, across, down, point->slide_one, point->slide_other, change);
+}
+
+// The turn of the second body against the first one, inside `rolling` of the contact times its normal impulse
+static void contact_roll(PhysicsRigid *rigid, PhysicsRigidContact *contact)
+{
+    embed_i64 arms[2];
+    const unsigned int lever = contact_lever(rigid, contact, arms);
+    embed_i64 normal = 0;
+    for (unsigned int point = 0u; point < contact->count; point += 1u)
+    {
+        normal += contact->point[point].normal;
+    }
+    const embed_i64 mass = contact_mass(contact_inverse(rigid, contact, 0, 0, arms[0], arms[1]));
+    const embed_i64 speed = contact_speed(rigid, contact, 0, 0, arms[0], arms[1]);
+    const embed_i64 most = physics_scaled(normal, contact->rolling, 16u + lever);
+    // a mass in 33.30 times a speed in 16.16 over 2^22 is an impulse in 39.24
+    const embed_i64 next = contact_bounded(contact->roll - physics_scaled(speed, mass, 22u), most);
+    const embed_i64 change = next - contact->roll;
+    contact->roll = next;
+    contact_put(rigid, contact, 0, 0, arms[0], arms[1], change);
+}
+
+void rigid_contacts_solved(PhysicsRigid *rigid, int push)
+{
+    for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
+    {
+        PhysicsRigidContact *const contact = &rigid->contact[at];
+        const unsigned int points = contact_solves(contact) ? contact->count : 0u;
+        for (unsigned int point = 0u; point < points; point += 1u)
+        {
+            contact_normal(rigid, contact, &contact->point[point], push);
+        }
+        for (unsigned int point = 0u; point < points; point += 1u)
+        {
+            contact_friction(rigid, contact, &contact->point[point]);
+        }
+        if ((points != 0u) && (contact->rolling > 0))
+        {
+            contact_roll(rigid, contact);
+        }
+    }
+}
+
+void rigid_contacts_bounced(PhysicsRigid *rigid)
+{
+    for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
+    {
+        const PhysicsRigidContact *const contact = &rigid->contact[at];
+        const unsigned int points = (contact_solves(contact) && (contact->bounciness > 0)) ? contact->count : 0u;
+        for (unsigned int each = 0u; each < points; each += 1u)
+        {
+            PhysicsRigidPoint *const point = &rigid->contact[at].point[each];
+            if ((point->speed_before >= -(embed_i64)rigid->rules.bounce_speed) || (point->most == 0))
+            {
+                continue;
+            }
+            const embed_i64 speed =
+                contact_speed(rigid, contact, contact->normal_x, contact->normal_y, point->arm_one, point->arm_other);
+            // the speed goes to the minus of the bounce times the speed before the step
+            const embed_i64 back = speed + physics_scaled(point->speed_before, contact->bounciness, 16u);
+            contact_normal_put(rigid, contact, point, point->normal - physics_scaled(back, point->mass_normal, 22u));
+        }
+    }
+}
+
+void rigid_contacts_kept(PhysicsRigid *rigid)
+{
+    for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
+    {
+        PhysicsRigidContact *const contact = &rigid->contact[at];
+        PhysicsRigidKept kept = {.serial_one = contact->serial_one,
+                                 .serial_other = contact->serial_other,
+                                 .pieces = contact->pieces,
+                                 .count = contact->count};
+        for (unsigned int point = 0u; point < contact->count; point += 1u)
+        {
+            contact->state |= (contact->point[point].most > 0) ? PHYSICS_CONTACT_TOUCHES : 0u;
+            kept.feature[point] = contact->point[point].feature;
+            kept.normal[point] = contact->point[point].normal;
+            kept.tangent[point] = contact->point[point].tangent;
+        }
+        contact->state &= ((contact->state & PHYSICS_CONTACT_TOUCHES) != 0u) ? ~0u : ~PHYSICS_CONTACT_HIT;
+        kept.state = contact->state;
+        rigid->kept_contact[at] = kept;
+    }
+    rigid->kept = rigid->contacts;
+}

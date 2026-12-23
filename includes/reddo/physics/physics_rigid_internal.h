@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// physics_rigid_internal.h: the math of a body that its contacts and its joints share. A place of a body has an arm
-// across a unit, as a part of the reach of the body. The arm gives the speed of that place along the unit, and the
-// inverse of the mass that it shows. An impulse at the arm changes the speeds of the body. Each value is whole, so that
-// each target gives the same values
+// physics_rigid_internal.h: the math of a body that its contacts and its joints share, and the parts of a step. A place
+// of a body has an arm across a unit, as a part of the reach of the body. The arm gives the speed of that place along
+// the unit, and the inverse of the mass that it shows. An impulse at the arm changes the speeds of the body. Each value
+// is whole, so that each target gives the same values
 #ifndef PHYSICS_RIGID_INTERNAL_H
 #define PHYSICS_RIGID_INTERNAL_H
 #include "physics_internal.h"
@@ -55,5 +55,51 @@ static inline void rigid_put(PhysicsRigid *rigid, unsigned int row, embed_i64 un
     rigid->vspeed[row] += physics_scaled(physics_scaled(impulse, unit_y, 30u), rigid->inverse_y[row], 40u);
     rigid->turn[row] += physics_scaled(physics_scaled(impulse, arm, 30u), rigid->inverse_turn[row], 40u);
 }
+
+// the way from the place `from` to the place `at` on one axis. Two places near each other have it past a wrap too
+static inline embed_i32 rigid_way(embed_i32 at, embed_i32 from)
+{
+    // a word with no sign wraps, and each form of a word holds the same bits
+    return (embed_i32)((embed_u32)at - (embed_u32)from);
+}
+
+// The way `x`, `y` in 16.16 of a body before its turn, turned with the row `row`, into `turned`
+static inline void rigid_turned(const PhysicsRigid *rigid, unsigned int row, embed_i64 x, embed_i64 y,
+                                embed_i64 *turned)
+{
+    // a side inside 2^31 times a sine or a cosine inside 2^30 fits 61 bits
+    turned[0] = ((x * rigid->cosine[row]) - (y * rigid->sine[row])) / (1LL << PHYSICS_FINE_SHIFT);
+    turned[1] = ((x * rigid->sine[row]) + (y * rigid->cosine[row])) / (1LL << PHYSICS_FINE_SHIFT);
+}
+
+// the way `x`, `y` in 16.16 of the room, turned back into the row `row`, into `back`
+static inline void rigid_turned_back(const PhysicsRigid *rigid, unsigned int row, embed_i64 x, embed_i64 y,
+                                     embed_i64 *back)
+{
+    // a side inside 2^31 times a sine or a cosine inside 2^30 fits 61 bits
+    back[0] = ((x * rigid->cosine[row]) + (y * rigid->sine[row])) / (1LL << PHYSICS_FINE_SHIFT);
+    back[1] = ((y * rigid->cosine[row]) - (x * rigid->sine[row])) / (1LL << PHYSICS_FINE_SHIFT);
+}
+
+// the piece `piece` of the row `row`, counted from the first one of the row or of the ground
+const PhysicsPiece *rigid_piece(const PhysicsRigid *rigid, unsigned int row, unsigned int piece);
+// `hull` turned with the row `row`, with the center of the mass at `x`, `y`, into `hull_out`
+void rigid_hull_placed(const PhysicsRigid *rigid, unsigned int row, const PhysicsHull *hull, embed_i32 x, embed_i32 y,
+                       PhysicsHull *hull_out);
+// 1 where a piece of the row `row` with the surface `one` has contacts with one of the row `other_row` with the surface
+// `other`. The types, the edges, the groups and the layers decide it. A contact with a trigger has no force
+unsigned int rigid_filtered(const PhysicsRigid *rigid, unsigned int row, unsigned int other_row,
+                            const PhysicsSurface *one, const PhysicsSurface *other);
+// the contacts of the step, with the impulses that the step before kept (physics_rigid_pairs.c)
+void rigid_contacts_made(PhysicsRigid *rigid);
+
+// The parts of the solver, in the order of the step (physics_rigid_contact.c). The first gives each point its arms, its
+// masses and its speed. In each substep, the kept impulses go in after the forces. The contacts then solve with the
+// push before the move, and with none after it. Last, the bounce goes in once, and the table of the next step fills
+void rigid_contacts_prepared(PhysicsRigid *rigid);
+void rigid_contacts_warmed(PhysicsRigid *rigid);
+void rigid_contacts_solved(PhysicsRigid *rigid, int push);
+void rigid_contacts_bounced(PhysicsRigid *rigid);
+void rigid_contacts_kept(PhysicsRigid *rigid);
 
 #endif
