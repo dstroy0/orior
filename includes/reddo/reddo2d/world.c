@@ -66,6 +66,17 @@ static void world_columns(Reddo2dWorld *world, embed_u32 **columns)
     columns[WORLD_COLUMNS - 1u] = (embed_u32 *)world->flags;
 }
 
+// The tables of the turn of each row. The digest holds them only where the game can turn an instance, and thus they are
+// not in world_columns
+#define WORLD_TURN_COLUMNS 3u
+static void world_turn_columns(Reddo2dWorld *world, embed_u32 **columns)
+{
+    // explicit casts read the rows as words, as world_columns reads them
+    columns[0] = (embed_u32 *)world->image_angle;
+    columns[1] = (embed_u32 *)world->turn_cosine;
+    columns[2] = (embed_u32 *)world->turn_sine;
+}
+
 // the place of the sprite of the terminated `name` among the sprites, REDDO2D_NONE where none has it
 static unsigned int world_sprite_found(const Reddo2dWorld *world, const char *name)
 {
@@ -232,6 +243,7 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     world->image_speed[row] = kept->value[REDDO2D_OBJECT_IMAGE_SPEED];
     world->image_xscale[row] = kept->value[REDDO2D_OBJECT_IMAGE_XSCALE];
     world->image_yscale[row] = kept->value[REDDO2D_OBJECT_IMAGE_YSCALE];
+    world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ANGLE, kept->value[REDDO2D_OBJECT_IMAGE_ANGLE]);
     world->image_alpha[row] = kept->value[REDDO2D_OBJECT_IMAGE_ALPHA];
     world->depth[row] = kept->value[REDDO2D_OBJECT_DEPTH];
     world->strength[row] = kept->value[REDDO2D_OBJECT_STRENGTH];
@@ -270,23 +282,37 @@ void world_gone(Reddo2dWorld *world, unsigned int row)
     world_kind_run(world, row, REDDO2D_EVENT_DESTROY);
 }
 
+// The rows of the table `rows` whose instance is in the world, moved to its start in their order. The answer is their
+// count
+static unsigned int world_column_kept(embed_u32 *rows, const embed_u32 *flags, unsigned int count)
+{
+    unsigned int kept = 0u;
+    for (unsigned int row = 0u; row < count; row += 1u)
+    {
+        const embed_u32 alive = flags[row] & REDDO2D_ALIVE;
+        rows[kept] = rows[row];
+        kept += alive;
+    }
+    return kept;
+}
+
 void world_compacted(Reddo2dWorld *world)
 {
+    embed_u32 *turned[WORLD_TURN_COLUMNS];
+    world_turn_columns(world, turned);
     embed_u32 *columns[WORLD_COLUMNS];
     world_columns(world, columns);
     world_ragdolls_given(world);
     const embed_u32 *const flags = (const embed_u32 *)world->flags;
+    for (unsigned int column = 0u; column < WORLD_TURN_COLUMNS; column += 1u)
+    {
+        (void)world_column_kept(turned[column], flags, world->count);
+    }
+    // the flags are the last of the columns, and thus each pass before the last reads them whole
     unsigned int kept = 0u;
     for (unsigned int column = 0u; column < WORLD_COLUMNS; column += 1u)
     {
-        embed_u32 *const rows = columns[column];
-        kept = 0u;
-        for (unsigned int row = 0u; row < world->count; row += 1u)
-        {
-            const embed_u32 alive = flags[row] & REDDO2D_ALIVE;
-            rows[kept] = rows[row];
-            kept += alive;
-        }
+        kept = world_column_kept(columns[column], flags, world->count);
     }
     world->count = kept;
 }
@@ -326,9 +352,15 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     world->ragdolls_across = 0u;
     world->ragdolls_down = 0u;
     world_objects_worked(world);
+    world->turns = 0u;
+    for (unsigned int object = 0u; object < game->count.objects; object += 1u)
+    {
+        world->turns |= (game->objects[object].value[REDDO2D_OBJECT_IMAGE_ANGLE] != 0) ? 1u : 0u;
+    }
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
         const Reddo2dAction *const action = &game->rules[rule].action;
+        world->turns |= (action->variable == REDDO2D_VARIABLE_IMAGE_ANGLE) ? 1u : 0u;
         const int sprite =
             (action->variable == REDDO2D_VARIABLE_SPRITE_INDEX) || (action->variable == REDDO2D_VARIABLE_MASK_INDEX);
         world->rule_sprite[rule] = sprite ? world_sprite_found(world, action->name) : REDDO2D_NONE;
@@ -430,5 +462,11 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     blake3_taken(&hash, world->reaches_planted, sizeof(world->reaches_planted));
     blake3_taken(&hash, world->sound_played, (unsigned long long)world->sounds_played * sizeof(unsigned int));
     blake3_taken(&hash, &world->step, sizeof(world->step));
+    embed_u32 *turned[WORLD_TURN_COLUMNS];
+    world_turn_columns(world, turned);
+    for (unsigned int column = 0u; (world->turns != 0u) && (column < WORLD_TURN_COLUMNS); column += 1u)
+    {
+        blake3_taken(&hash, turned[column], (unsigned long long)world->count * sizeof(embed_u32));
+    }
     blake3_digest(&hash, args->digest_out);
 }

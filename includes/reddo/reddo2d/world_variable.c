@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_variable.c: the read and the write of a variable of an instance, as GameMaker gives each one. Most variables
 // are a row of their table. `speed` and `direction` come from `hspeed` and `vspeed`, and a write of either keeps the
-// other. A write of the gravity or its direction works out the pull of the gravity across and down once. A strength
-// or a damping stays from 0 to 1.
+// other. A write of the gravity or its direction works out the pull of the gravity across and down once. A write of
+// `image_angle` works out its cosine and its sine once, and a write of a scale keeps its value. A strength or a damping
+// stays from 0 to 1.
 //
 // `phy_mass` reads the mass of the body, and a write leaves it. `phy_rotation` is its angle in degrees, and
 // `phy_angular_velocity` is its spin in degrees for each second
@@ -70,6 +71,15 @@ static void variable_moved(Reddo2dWorld *world, unsigned int row, double speed, 
     world->vspeed[row] = variable_fixed(-speed * arith_sin(turn));
 }
 
+// the turn `value` of the row in degrees in 16.16, with its cosine and its sine
+static void variable_turned(Reddo2dWorld *world, unsigned int row, embed_i32 value)
+{
+    const double turn = variable_pixels(value) * (3.14159265358979323846 / 180.0);
+    world->image_angle[row] = value;
+    world->turn_cosine[row] = variable_fixed(arith_cos(turn));
+    world->turn_sine[row] = variable_fixed(arith_sin(turn));
+}
+
 embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned int variable)
 {
     if (variable >= REDDO2D_VARIABLE_OWN)
@@ -108,6 +118,8 @@ embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned i
         return world->image_xscale[row];
     case REDDO2D_VARIABLE_IMAGE_YSCALE:
         return world->image_yscale[row];
+    case REDDO2D_VARIABLE_IMAGE_ANGLE:
+        return world->image_angle[row];
     case REDDO2D_VARIABLE_IMAGE_ALPHA:
         return world->image_alpha[row];
     case REDDO2D_VARIABLE_DEPTH:
@@ -206,10 +218,13 @@ void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int vari
         world->image_speed[row] = value;
         break;
     case REDDO2D_VARIABLE_IMAGE_XSCALE:
-        world->image_xscale[row] = (value < 0) ? -REDDO2D_FIXED(1) : REDDO2D_FIXED(1);
+        world->image_xscale[row] = value;
         break;
     case REDDO2D_VARIABLE_IMAGE_YSCALE:
-        world->image_yscale[row] = (value < 0) ? -REDDO2D_FIXED(1) : REDDO2D_FIXED(1);
+        world->image_yscale[row] = value;
+        break;
+    case REDDO2D_VARIABLE_IMAGE_ANGLE:
+        variable_turned(world, row, value);
         break;
     case REDDO2D_VARIABLE_IMAGE_ALPHA:
         world->image_alpha[row] = (value < 0) ? 0 : ((value > REDDO2D_FIXED(1)) ? REDDO2D_FIXED(1) : value);

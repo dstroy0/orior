@@ -95,6 +95,9 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // place, its sprite and its image index before the step. The blend of its live limbs keeps the sprite and the image
 // index that it starts from, and the steps left.
 //
+// The turn of the sprite of an instance is in degrees in 16.16. Its cosine and its sine are in 16.16 too, and the
+// write of the turn works out the two.
+//
 // The strength and the damping of the ragdoll of an instance come next. Then come its
 // angle and its spin, and its inverse mass and inverse inertia, as includes/reddo/physics gives them. Last is the place
 // of its ragdoll, REDDO2D_NONE for none.
@@ -107,7 +110,8 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 //
 // Then the view, with its place before the step, the room and the step. The sounds that the step plays come next, in
 // their order, REDDO2D_SOUNDS_PLAYED at most. Last are the keys, and what the world works out once from its game. That
-// is the objects that each object descends from, and the rules of each kind of each object
+// is the objects that each object descends from, and the rules of each kind of each object. `turns` is 1 where the
+// game can turn an instance, and the digest then holds the turns
 typedef struct
 {
     const Reddo2dGame *game;
@@ -143,6 +147,9 @@ typedef struct
     embed_i32 image_speed[REDDO2D_INSTANCES];
     embed_i32 image_xscale[REDDO2D_INSTANCES];
     embed_i32 image_yscale[REDDO2D_INSTANCES];
+    embed_i32 image_angle[REDDO2D_INSTANCES];
+    embed_i32 turn_cosine[REDDO2D_INSTANCES];
+    embed_i32 turn_sine[REDDO2D_INSTANCES];
     embed_i32 image_alpha[REDDO2D_INSTANCES];
     embed_i32 depth[REDDO2D_INSTANCES];
     embed_i32 strength[REDDO2D_INSTANCES];
@@ -204,6 +211,7 @@ typedef struct
     PhysicsBox boxes[REDDO2D_INSTANCES];
     PhysicsBox boxes_spare[REDDO2D_INSTANCES];
     PhysicsPair pairs[REDDO2D_PAIRS];
+    unsigned int turns;
 } Reddo2dWorld;
 
 // The world `world` begun from `game` and its `sprites_count` sprites `sprites`. The world works out what it needs
@@ -226,7 +234,8 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args);
 // An instance of `object` at `x` and `y` in 16.16, with its create event. The answer is its row, or REDDO2D_NONE
 // where the table of instances is full, which `refused` counts
 unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args);
-// the digest of `world_read`, from the instances, the view, the room, the ragdolls and the step, into `digest_out`
+// The digest of `world_read`, from the instances, the view, the room, the ragdolls and the step, into `digest_out`. The
+// turns of the instances join it where the game can turn an instance
 void reddo2d_world_digest(const Reddo2dWorldCfg *args);
 // Whether each condition of the rule `rule` holds in `world_read` for the row `row` as `self`, REDDO2D_NONE for no
 // instance. The answer is 1 where they hold, else 0. The call changes nothing, as the draw of the GUI reads it

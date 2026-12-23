@@ -64,6 +64,7 @@ const StatementKey g_game_object_keys[] = {
     {"image_speed", REDDO2D_OBJECT_IMAGE_SPEED, STATEMENT_NUMBER, 0u},
     {"image_xscale", REDDO2D_OBJECT_IMAGE_XSCALE, STATEMENT_NUMBER, 0u},
     {"image_yscale", REDDO2D_OBJECT_IMAGE_YSCALE, STATEMENT_NUMBER, 0u},
+    {"image_angle", REDDO2D_OBJECT_IMAGE_ANGLE, STATEMENT_NUMBER, 0u},
     {"image_alpha", REDDO2D_OBJECT_IMAGE_ALPHA, STATEMENT_NUMBER, 0u},
     {"hspeed", REDDO2D_OBJECT_HSPEED, STATEMENT_NUMBER, 0u},
     {"vspeed", REDDO2D_OBJECT_VSPEED, STATEMENT_NUMBER, 0u},
@@ -97,7 +98,7 @@ const unsigned int g_game_object_keys_count =
 // frames. Its light is at its place, and it has no shadow caster.
 //
 // A caster casts its shadow and cuts at an alpha of 0.1, as a Shadow Caster 2D of Unity does. It has no trim edge and
-// no composite group. The sprite is lit, and the tint is white
+// no composite group. The sprite is lit, the tint is white, and the sprite has no turn
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -129,7 +130,8 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    0,
                                                                    0,
                                                                    REDDO2D_FIXED(REDDO2D_MATERIAL_LIT),
-                                                                   0x00ffffff};
+                                                                   0x00ffffff,
+                                                                   0};
 
 unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
 {
@@ -194,25 +196,22 @@ static unsigned int game_font_read(const GameRead *read, const StatementWord *wo
     return game_whole(words[2], (double)FONT_PROGRAM_PIXELS_MIN, (double)FONT_PROGRAM_PIXELS_MAX, &game->font_size);
 }
 
-// The values of the keys that an object gives, as the read of the keys put them in `number`, put in 16.16. A scale is
-// 1 or -1. An opacity, a strength, a damping, a falloff, an alpha cutoff, a friction and a restitution are from 0 to 1.
-// A pushbox is
-// not below 0. A density is from 0 to REDDO2D_DENSITY_MOST, and a slack from 0 to pi. The answer is REDDO2D_READ,
-// or REDDO2D_RANGE
+// The values of the keys that an object gives, as the read of the keys put them in `number`, put in 16.16. A scale and
+// a turn are each number of 16.16. An opacity, a strength, a damping, a falloff, an alpha cutoff, a friction and a
+// restitution are from 0 to 1. A pushbox is not below 0. A density is from 0 to REDDO2D_DENSITY_MOST, and a slack from
+// 0 to pi. The answer is REDDO2D_READ, or REDDO2D_RANGE
 static unsigned int game_object_values(Reddo2dObject *object, const double *number)
 {
     unsigned int answer = REDDO2D_READ;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_OBJECT_IMAGE_BLEND); at += 1u)
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_OBJECT_VALUES); at += 1u)
     {
-        answer = game_given(object, at) ? statement_fixed(number[at], &object->value[at]) : REDDO2D_READ;
+        const int fixed = game_given(object, at) && (at != REDDO2D_OBJECT_IMAGE_BLEND);
+        answer = fixed ? statement_fixed(number[at], &object->value[at]) : REDDO2D_READ;
     }
     // a color of 6 hex digits is below 2 to the power 24, and it keeps its bits
     object->value[REDDO2D_OBJECT_IMAGE_BLEND] =
         game_given(object, REDDO2D_OBJECT_IMAGE_BLEND) ? (embed_i32)number[REDDO2D_OBJECT_IMAGE_BLEND] : 0;
-    const double xscale = number[REDDO2D_OBJECT_IMAGE_XSCALE];
-    const double yscale = number[REDDO2D_OBJECT_IMAGE_YSCALE];
     const double alpha = number[REDDO2D_OBJECT_IMAGE_ALPHA];
-    const int scales = ((xscale == 1.0) || (xscale == -1.0)) && ((yscale == 1.0) || (yscale == -1.0));
     const int pushes = number[REDDO2D_OBJECT_PUSHBOX] >= 0.0;
     const double strength = number[REDDO2D_OBJECT_STRENGTH];
     const double damping = number[REDDO2D_OBJECT_DAMPING];
@@ -234,7 +233,7 @@ static unsigned int game_object_values(Reddo2dObject *object, const double *numb
     const int groups =
         (group >= 0.0) && (group <= (double)REDDO2D_COMPOSITE_MOST) && ((double)(embed_i32)group == group);
     const int trims = number[REDDO2D_OBJECT_TRIM_EDGE] >= 0.0;
-    const int fits = scales && pushes && shares && weighs && contacts && bends && groups && trims;
+    const int fits = pushes && shares && weighs && contacts && bends && groups && trims;
     return ((answer == REDDO2D_READ) && !fits) ? REDDO2D_RANGE : answer;
 }
 
@@ -265,9 +264,9 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0,  1.0, 0.0, 1.0, 1.0,  1.0, 1.0, 0.0, 0.0, 0.0,       270.0,
-                                            0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8, 0.5,       0.1,
-                                            0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 0.0, 16777215.0};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0,  1.0, 0.0, 1.0, 1.0,  1.0, 1.0, 0.0, 0.0, 0.0,        270.0,
+                                            0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8, 0.5,        0.1,
+                                            0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 0.0, 16777215.0, 0.0};
     unsigned int text[10] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(g_game_object_keys), number, object->given);
     record.text = text;

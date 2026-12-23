@@ -84,10 +84,12 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // the most composite group of a caster, which a value in 16.16 holds
 #define REDDO2D_COMPOSITE_MOST 32767
 // The material of the sprite, a code of REDDO2D_MATERIAL_*. Then the tint of the sprite: the bits 0x00rrggbb of a
-// color, outside the 16.16 of the other values. The tint is the last value
+// color, outside the 16.16 of the other values. The tint is not in 16.16, and the read of the values leaves it out
 #define REDDO2D_OBJECT_MATERIAL 30u
 #define REDDO2D_OBJECT_IMAGE_BLEND 31u
-#define REDDO2D_OBJECT_VALUES 32u
+// the turn of the sprite in degrees, as GameMaker turns: 90 is up
+#define REDDO2D_OBJECT_IMAGE_ANGLE 32u
+#define REDDO2D_OBJECT_VALUES 33u
 // the words of the bits that say which values the line of an object gives
 #define REDDO2D_GIVEN_WORDS ((REDDO2D_OBJECT_VALUES + 31u) / 32u)
 
@@ -234,6 +236,8 @@ extern const char *const g_reddo2d_room_layers[REDDO2D_ROOM_LAYERS];
 #define REDDO2D_VARIABLE_PHY_MASS 21u
 #define REDDO2D_VARIABLE_PHY_ROTATION 22u
 #define REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY 23u
+// the turn of the sprite in degrees, as GameMaker turns: 90 is up
+#define REDDO2D_VARIABLE_IMAGE_ANGLE 24u
 // the codes below the alarms that no variable has are free for a variable that the world keeps
 #define REDDO2D_VARIABLE_ALARM 32u
 #define REDDO2D_VARIABLE_OWN 40u

@@ -229,7 +229,8 @@ value of its parent, and of the default where it has no parent.
 | `visible` | a truth | `true` |
 | `solid` | a truth: the solid tiles of the room stop the instance | `false` |
 | `image_speed` | the frames of the sprite that each step moves, times the speed of the sprite | 1 |
-| `image_xscale`, `image_yscale` | 1, or -1 to mirror the sprite | 1 |
+| `image_xscale`, `image_yscale` | the scale of the sprite across and down, as GameMaker gives it: 1 is no scale, and a scale below 0 also mirrors the sprite | 1 |
+| `image_angle` | the turn of the sprite in degrees, as GameMaker turns: 90 is up | 0 |
 | `image_alpha` | the opacity, from 0 to 1 | 1 |
 | `image_blend` | the tint of the sprite, 6 hex digits of red, green and blue | `ffffff` |
 | `hspeed`, `vspeed` | the speed across and down | 0 |
@@ -624,9 +625,12 @@ An action or a condition is a chain: who it moves, a dot, the verb, and the valu
 
 The variables that the world keeps are `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`,
 `gravity_direction`, `friction`, `image_index`, `image_speed`, `image_xscale`, `image_yscale`, `image_alpha`, `depth`,
-`visible`, `sprite_index`, `mask_index`, `strength`, `damping`, `phy_mass`, `phy_rotation` and
-`phy_angular_velocity`. `sprite_index` and `mask_index` take a sprite, and they take `set` alone. A `strength` or a
-`damping` stays from 0 to 1. A place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
+`visible`, `sprite_index`, `mask_index`, `strength`, `damping`, `phy_mass`, `phy_rotation`, `phy_angular_velocity` and
+`image_angle`. `sprite_index` and `mask_index` take a sprite, and they take `set` alone. A `strength` or a `damping`
+stays from 0 to 1. A place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
+
+A scale and an `image_angle` keep the value that a rule writes. An `add` that takes an `image_angle` past 32767 or below
+-32768 takes whole turns off, and thus the turn stays the same.
 
 `phy_mass` is the mass of the body, and a write does not change it. `phy_rotation` is the angle of the body in
 degrees, and `phy_angular_velocity` is its spin in degrees for each second.

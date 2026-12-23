@@ -509,6 +509,24 @@ static void codes_checked(void)
               "the first variable of an object has the code after the alarms");
 }
 
+// a scale takes each number of 16.16, and a turn takes degrees
+static void turns_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(read_of("game g\nobject a image_xscale 2 image_yscale -0.5 image_angle 45\nobject a.b\n"
+                      "step.a self.image_angle.add(deg 5)\n",
+                      &line) == REDDO2D_READ,
+              "a scale is any number, and a turn is in degrees");
+    cli_check((object_of("a")->value[REDDO2D_OBJECT_IMAGE_XSCALE] == REDDO2D_FIXED(2)) &&
+                  (object_of("a")->value[REDDO2D_OBJECT_IMAGE_YSCALE] == -32768) &&
+                  (object_of("a")->value[REDDO2D_OBJECT_IMAGE_ANGLE] == REDDO2D_FIXED(45)),
+              "the scales and the turn read in 16.16");
+    cli_check(object_of("a.b")->value[REDDO2D_OBJECT_IMAGE_ANGLE] == REDDO2D_FIXED(45),
+              "an object takes the turn of its parent");
+    cli_check(rule_of(REDDO2D_EVENT_STEP, index_of("a"))->action.variable == REDDO2D_VARIABLE_IMAGE_ANGLE,
+              "a rule names the turn and takes its degrees");
+}
+
 static void refusals_checked(void)
 {
     cli_check(refused("object a\n", REDDO2D_NO_HEAD, 1u), "a statement before the head is a refusal at its line");
@@ -516,8 +534,7 @@ static void refusals_checked(void)
     cli_check(refused("game g\nobject a\nobject a\n", REDDO2D_TWICE, 3u), "a name that comes twice is a refusal");
     cli_check(refused("game g\nobject a size 2\n", REDDO2D_UNKNOWN, 2u), "an unknown key is a refusal");
     cli_check(refused("game g\nobject a pushbox -1\n", REDDO2D_RANGE, 2u), "a pushbox below 0 is a refusal");
-    cli_check(refused("game g\nobject a image_xscale 2\n", REDDO2D_RANGE, 2u),
-              "a scale other than 1 or -1 is a refusal");
+    cli_check(refused("game g\nobject a image_xscale 40000\n", REDDO2D_RANGE, 2u), "a scale past 16.16 is a refusal");
     cli_check(refused("game g\nobject self.a\n", REDDO2D_UNKNOWN, 2u), "a word of the game for an object is a refusal");
     cli_check(refused("game g\nobject a.b\nobject a\n", REDDO2D_NAME_UNKNOWN, 2u),
               "an object before its parent is a refusal");
@@ -746,6 +763,7 @@ int program_main(int word_count, char **words)
     rules_checked();
     grown_checked();
     codes_checked();
+    turns_checked();
     refusals_checked();
     lights_checked();
     light_refusals_checked();

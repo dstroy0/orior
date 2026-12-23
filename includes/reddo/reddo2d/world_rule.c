@@ -136,8 +136,14 @@ static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row, e
     }
     const embed_i32 value = rule_value(world, rule, number);
     const embed_i32 held = world_variable(world, row, action->variable);
-    // a sum wraps through 32 bits without a fault, as the motion adds
-    const embed_i32 added = (embed_i32)((embed_u32)held + (embed_u32)value);
+    // A sum wraps through 32 bits without a fault, as the motion adds. A turn past 16.16 loses whole turns instead, and
+    // thus the picture does not jump
+    const embed_i64 sum = (embed_i64)held + (embed_i64)value;
+    const int past = (sum > 2147483647LL) || (sum < -2147483648LL);
+    const int unwound = past && (action->variable == REDDO2D_VARIABLE_IMAGE_ANGLE);
+    // the rest of whole turns is inside 360 degrees, and any other sum keeps its low 32 bits
+    const embed_i32 added =
+        unwound ? (embed_i32)(sum % REDDO2D_FIXED(360)) : (embed_i32)((embed_u32)held + (embed_u32)value);
     const embed_i64 product = ((embed_i64)held * (embed_i64)value) / 65536;
     const embed_i64 kept =
         (product < -2147483647LL) ? -2147483647LL : ((product > 2147483647LL) ? 2147483647LL : product);

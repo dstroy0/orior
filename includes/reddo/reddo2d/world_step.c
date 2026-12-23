@@ -165,8 +165,8 @@ static embed_i32 step_root(const Reddo2dSprite *sprite, embed_i32 frames, embed_
 }
 
 // The frame of each row moved by its image speed. A frame that passes the end of the sprite, or its start, wraps and
-// runs the event of the end of the animation. A row with root motion moves across by the change of the root, and a
-// scale of -1 turns the move round
+// runs the event of the end of the animation. A row with root motion moves across by the change of the root times its
+// `image_xscale`, and a scale below 0 turns the move round
 static void step_frames(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -188,8 +188,9 @@ static void step_frames(Reddo2dWorld *world, unsigned int count)
         if (rooted)
         {
             const embed_i32 root = step_root(shown, frames, index) - step_root(shown, frames, world->image_index[row]);
-            // a scale is 1 or -1 in 16.16, and the move of a step is far inside 32 bits
-            world->x[row] += (embed_i32)(((embed_i64)root * (embed_i64)world->image_xscale[row]) / 65536);
+            const embed_i64 across = ((embed_i64)root * (embed_i64)world->image_xscale[row]) / 65536;
+            // the sum wraps through 32 bits without a fault, as the motion adds
+            world->x[row] = (embed_i32)((embed_u32)world->x[row] + (embed_u32)across);
         }
         world->image_index[row] = (frames > 0) ? (((index % frames) + frames) % frames) : 0;
         if (past)
