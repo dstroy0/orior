@@ -167,6 +167,10 @@ void r2d_game_tree_moved(const R2dGameTreeCfg *args)
     s_moved_count = args->count;
     for (unsigned int at = 0u; at < s_tree.instances; at += 1u)
     {
+        if (args->places[at] == REDDO2D_NONE)
+        {
+            continue;
+        }
         const unsigned int row = s_tree.placed[at];
         const unsigned int light = row + 1u;
         const int carries = (light < s_tree.count) && (s_tree.rows[light].kind == R2D_GAME_TREE_CARRIED);

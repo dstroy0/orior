@@ -15,6 +15,18 @@
         { "label": "menu.edit.undo", "command": "undo", "keys": "Ctrl+Z" },
         { "label": "menu.edit.redo", "command": "redo", "keys": "Ctrl+Y", "also": "Ctrl+Shift+Z" },
         "-",
+        { "label": "menu.edit.cut", "command": "cut", "keys": "Ctrl+X" },
+        { "label": "menu.edit.copy", "command": "copy", "keys": "Ctrl+C" },
+        { "label": "menu.edit.paste", "command": "paste", "keys": "Ctrl+V" },
+        { "label": "menu.edit.paste-special", "items": [
+            { "label": "menu.edit.paste-special.world", "command": "paste-as-child-world" },
+            { "label": "menu.edit.paste-special.local", "command": "paste-as-child-local", "keys": "Ctrl+Shift+V" }
+          ]
+        },
+        "-",
+        { "label": "menu.edit.duplicate", "command": "duplicate", "keys": "Ctrl+D" },
+        { "label": "menu.edit.delete", "command": "delete", "keys": "Delete" },
+        "-",
         { "label": "menu.edit.frame-selected", "command": "frame-selected", "keys": "F" },
         { "label": "menu.edit.lock-view-to-selected", "command": "lock-view-to-selected", "keys": "Shift+F" },
         "-",

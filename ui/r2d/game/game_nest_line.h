@@ -5,6 +5,7 @@
 #ifndef R2D_GAME_NEST_LINE_H
 #define R2D_GAME_NEST_LINE_H
 #include "../../../includes/reddo/reddo2d/game.h"
+#include "../../../includes/reddo/reddo2d/transform.h"
 #include "game_tool.h"
 #include "verba_scribo/verba_scribo.h"
 
@@ -14,8 +15,8 @@ typedef struct GameNestLineCfg GameNestLineCfg;
 #define GAME_NEST_LINE_ADDED ((2u * REDDO2D_CHAIN_BYTES) + 512u)
 
 // The changes of a line. `parented` is 1 where the line gets the parent `parent`, and a parent of NULL takes that key
-// out of the line. `name` is the new name of a line that has none, or NULL. `value` has the values of GAME_TOOL_*, and
-// `written` has the bit of each one that goes in
+// out of the line. `name` is the new name of the line, or NULL where its name stays. `value` has the values of
+// GAME_TOOL_*, and `written` has the bit of each one that goes in
 typedef struct
 {
     unsigned int parented;
@@ -26,8 +27,10 @@ typedef struct
 } GameNestEdit;
 
 // The line of the instance `index` of `game` in the `length` bytes at `text` put onto `out` with the changes `edit`,
-// with no line end. 1, or 0 where the text has another line there
+// with no line end. With a `game` of NULL, the line begins at `at`. 1, or 0 where the text has another line there
 int game_nest_line_put(const GameNestLineCfg *args);
+// The values of the Transform `now` put into the changes `edit_out`, each one that is not that of `before`
+void game_nest_line_moved(const GameNestLineCfg *args);
 // The place past the last byte of the line that begins at `at`, before its line end
 unsigned int game_nest_line_end(const GameNestLineCfg *args);
 // A name for an instance of the object `base` that has none, into `name_out` of REDDO2D_CHAIN_BYTES. It is the last
@@ -46,6 +49,9 @@ struct GameNestLineCfg
     const GameNestEdit *edit;
     VerbaLinea *out;
     char *name_out;
+    const Reddo2dTransform *now;
+    const Reddo2dTransform *before;
+    GameNestEdit *edit_out;
 };
 
 #endif

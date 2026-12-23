@@ -10,6 +10,7 @@
 #include "game_batch.h"
 #include "game_body.h"
 #include "game_camera.h"
+#include "game_copy.h"
 #include "game_create.h"
 #include "game_frame.h"
 #include "game_handle.h"
@@ -865,6 +866,17 @@ static GameNestCfg editor_nest(const char *name)
                          .index_out = &s_editor.made_index};
 }
 
+// The copies of the selected instance, for the command `name`. While the game plays, they have no game
+static GameCopyCfg editor_copy(const char *name)
+{
+    return (GameCopyCfg){.game = editor_nest(name).game,
+                         .key = s_editor.key,
+                         .name = name,
+                         .index = s_editor.selected,
+                         .kind_out = &s_editor.made_kind,
+                         .index_out = &s_editor.made_index};
+}
+
 int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
 {
     const R2dGameTreeRow row = editor_picked();
@@ -875,7 +887,8 @@ int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
         return 1;
     }
     const GameNestCfg nest = editor_nest(args->name);
-    if (game_nest_adopted(&nest))
+    const GameCopyCfg copy = editor_copy(args->name);
+    if (game_nest_adopted(&nest) || game_copy_kept(&copy))
     {
         return 1;
     }
@@ -906,6 +919,11 @@ int r2d_game_editor_barred(const R2dGameEditorCfg *args)
     {
         return !game_nest_offered(&nest);
     }
+    const GameCopyCfg copy = editor_copy(args->name);
+    if (game_copy_named(&copy))
+    {
+        return !game_copy_offered(&copy);
+    }
     const GameCreateCfg create = editor_create(args->name);
     const int camera = game_camera_named(&(GameCameraCfg){.name = args->name});
     const unsigned int snap = game_snap_command(&(GameSnapCfg){.name = args->name});
@@ -924,6 +942,11 @@ int r2d_game_editor_created(const R2dGameEditorCfg *args)
         const int nested = game_nest_commanded(&nest);
         s_editor.made_kind = nested ? R2D_GAME_TREE_INSTANCE : s_editor.made_kind;
         return nested ? R2D_GAME_EDITOR_WRITTEN : R2D_GAME_EDITOR_TAKEN;
+    }
+    const GameCopyCfg copy = editor_copy(args->name);
+    if (game_copy_named(&copy))
+    {
+        return game_copy_written(&copy) ? R2D_GAME_EDITOR_WRITTEN : R2D_GAME_EDITOR_TAKEN;
     }
     GameCreateCfg create = editor_create(args->name);
     if (!game_create_named(&create))

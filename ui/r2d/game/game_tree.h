@@ -68,7 +68,8 @@ typedef struct
 // - else it goes to the row with its name, and the room is the selection where no row has that name
 void r2d_game_tree_read(const R2dGameTreeCfg *args);
 // A write of the editor gives each instance a new place among the instances. The next read keeps the states of the rows
-// by those places. The instance `at` goes to the place `places[at]` of the `count` instances of the new text
+// by those places. The instance `at` goes to the place `places[at]` of the `count` instances of the new text. A place of
+// REDDO2D_NONE is an instance that the new text does not have
 void r2d_game_tree_moved(const R2dGameTreeCfg *args);
 // The cell of the rows put on the temporary tier, before the runner of the editor takes its block again. A persistent
 // cell over that block would hold the pool apart, and a larger block would find no room. `placed` puts the cell back in

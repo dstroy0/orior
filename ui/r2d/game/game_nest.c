@@ -14,7 +14,6 @@
 #include "game_replace.h"
 #include "game_tree.h"
 
-#include "../../../includes/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -30,9 +29,6 @@
 
 static const char *const s_nest_commands[GAME_NEST_COMMANDS] = {
     "clear-parent", "set-as-first-sibling", "set-as-last-sibling", "set-as-default-parent", "clear-default-parent"};
-
-// the least change of a value that the write of a number shows
-#define NEST_LEAST 0.0005
 
 // The write of a place. `after` is the instance whose line the block goes after, and REDDO2D_NONE where it goes before
 // the line of `args->before`. `name` is the name of the new parent, and `named` is 1 where its line gets that name.
@@ -127,16 +123,12 @@ static void nest_edited(GameNestEntry *entry)
     {
         return;
     }
-    const embed_i32 now[GAME_TOOL_VALUES] = {inside.x, inside.y, inside.xscale, inside.yscale, inside.angle};
-    const embed_i32 before[GAME_TOOL_VALUES] = {
-        placement->x, placement->y, placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE],
-        placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE], placement->value[REDDO2D_PLACEMENT_IMAGE_ANGLE]};
-    for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
-    {
-        entry->edit.value[value] = (double)now[value] / 65536.0;
-        const double change = entry->edit.value[value] - ((double)before[value] / 65536.0);
-        entry->edit.written |= (arith_abs(change) >= NEST_LEAST) ? (1u << value) : 0u;
-    }
+    const Reddo2dTransform before = {.x = placement->x,
+                                     .y = placement->y,
+                                     .xscale = placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE],
+                                     .yscale = placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE],
+                                     .angle = placement->value[REDDO2D_PLACEMENT_IMAGE_ANGLE]};
+    EMBED_CALL(game_nest_line_moved, GameNestLineCfg, .now = &inside, .before = &before, .edit_out = &entry->edit);
 }
 
 // The span of the text at `text` that changes, and the room of the text that goes in for it. Inside the call that reads

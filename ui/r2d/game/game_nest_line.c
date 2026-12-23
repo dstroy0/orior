@@ -5,6 +5,7 @@
 // (game_tool_write.c). The keys that the line does not have go after its last word
 #include "game_nest_line.h"
 
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -15,16 +16,22 @@
 #define NEST_PARENT (NEST_PLACES + REDDO2D_PLACEMENT_PARENT)
 #define NEST_NAME (NEST_PLACES + REDDO2D_PLACEMENT_NAME)
 
-// the changes of a line: its values, then its parent
-#define NEST_CHANGES (GAME_TOOL_VALUES + 1u)
+// the changes of a line: its values, then its parent and its name
+#define NEST_CHANGE_PARENT GAME_TOOL_VALUES
+#define NEST_CHANGE_NAME (GAME_TOOL_VALUES + 1u)
+#define NEST_CHANGES (GAME_TOOL_VALUES + 2u)
 
-// the row of each value of GAME_TOOL_* among the words of the line, then that of the parent
+// the least change of a value that the write of a number shows
+#define NEST_LEAST 0.0005
+
+// the row of each value of GAME_TOOL_* among the words of the line, then those of the parent and the name
 static const unsigned int s_rows[NEST_CHANGES] = {1u,
                                                   2u,
                                                   NEST_PLACES + REDDO2D_PLACEMENT_IMAGE_XSCALE,
                                                   NEST_PLACES + REDDO2D_PLACEMENT_IMAGE_YSCALE,
                                                   NEST_PLACES + REDDO2D_PLACEMENT_IMAGE_ANGLE,
-                                                  NEST_PARENT};
+                                                  NEST_PARENT,
+                                                  NEST_NAME};
 
 // a change of a word that the line has: its place among the changes, and the span of the text that it replaces
 typedef struct
@@ -37,7 +44,8 @@ typedef struct
 // 1 where `edit` has the change `change`
 static int nest_changes(const GameNestEdit *edit, unsigned int change)
 {
-    return (change < GAME_TOOL_VALUES) ? (int)((edit->written >> change) & 1u) : (edit->parented != 0u);
+    const int named = (change == NEST_CHANGE_NAME) ? (edit->name != NULL) : (edit->parented != 0u);
+    return (change < GAME_TOOL_VALUES) ? (int)((edit->written >> change) & 1u) : named;
 }
 
 // The span of the word of the key `key` for the change `change`. A parent that goes out of the line takes its key with
@@ -50,17 +58,21 @@ static NestSpan nest_span(const GameNestLineCfg *args, const Reddo2dGameKey *key
                      .from = (unsigned int)(statement_word_from(args->text, word) - args->text),
                      .to = (unsigned int)(statement_word_end(args->text + args->length, word) - args->text)};
     // the key stands after other words of the line, and a blank is before it
-    const int out = (change == GAME_TOOL_VALUES) && (args->edit->parent == NULL);
+    const int out = (change == NEST_CHANGE_PARENT) && (args->edit->parent == NULL);
     span.from = out ? (key->from - 1u) : span.from;
     return span;
 }
 
-// the value `value`, or the parent for the value past them, of the changes onto the line
+// the value, the parent or the name of the change `change` onto the line
 static void nest_value_put(const GameNestLineCfg *args, unsigned int change)
 {
     if (change < GAME_TOOL_VALUES)
     {
         statement_value_put(args->out, args->edit->value[change]);
+    }
+    else if (change == NEST_CHANGE_NAME)
+    {
+        statement_name_put(args->out, args->edit->name);
     }
     else if (args->edit->parent != NULL)
     {
@@ -127,7 +139,7 @@ unsigned int game_nest_line_end(const GameNestLineCfg *args)
 
 int game_nest_line_put(const GameNestLineCfg *args)
 {
-    const unsigned int begin = args->game->placements[args->index].at;
+    const unsigned int begin = (args->game != NULL) ? args->game->placements[args->index].at : args->at;
     Reddo2dGameKey keys[REDDO2D_GAME_KEYS];
     unsigned int count = 0u;
     const int reads = (begin < args->length) &&
@@ -172,6 +184,20 @@ int game_nest_line_put(const GameNestLineCfg *args)
         EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = args->length, .at = begin);
     mmgr_line_put_n(args->out, args->text + last, end - last);
     return 1;
+}
+
+void game_nest_line_moved(const GameNestLineCfg *args)
+{
+    const Reddo2dTransform *const now = args->now;
+    const Reddo2dTransform *const before = args->before;
+    const embed_i32 values[GAME_TOOL_VALUES] = {now->x, now->y, now->xscale, now->yscale, now->angle};
+    const embed_i32 old[GAME_TOOL_VALUES] = {before->x, before->y, before->xscale, before->yscale, before->angle};
+    for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
+    {
+        args->edit_out->value[value] = (double)values[value] / 65536.0;
+        const double change = args->edit_out->value[value] - ((double)old[value] / 65536.0);
+        args->edit_out->written |= (arith_abs(change) >= NEST_LEAST) ? (1u << value) : 0u;
+    }
 }
 
 int game_nest_line_named(const GameNestLineCfg *args)
