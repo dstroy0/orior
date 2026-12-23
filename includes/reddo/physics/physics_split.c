@@ -142,7 +142,7 @@ static unsigned int split_path_taken(SplitWork *work, const PhysicsSplitCfg *arg
                                      unsigned int path)
 {
     unsigned int apart = 0u;
-    if (end < (first + 3u))
+    if ((end > args->count) || (end < (first + 3u)))
     {
         return 0u;
     }

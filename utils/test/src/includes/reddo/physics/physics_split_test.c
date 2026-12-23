@@ -303,6 +303,11 @@ static void refusals_checked(void)
     outline_cleared();
     path_added(line, 3u, 1);
     cli_check(outline_split(0u, CHECK_ROOM) == PHYSICS_SPLIT_FEW, "three points on one line are too few");
+    outline_cleared();
+    path_added(s_square, 4u, 1);
+    s_outline.path_end[0] = 5u;
+    cli_check((outline_split(0u, CHECK_ROOM) == PHYSICS_SPLIT_FEW) && (s_hulls_count == 0u),
+              "a path that ends past the points has too few");
     static const embed_i32 outside[] = {200, 0, 250, 0, 250, 50, 200, 50};
     outline_cleared();
     path_added(s_square, 4u, 1);
