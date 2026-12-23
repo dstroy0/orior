@@ -78,6 +78,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
                    ? WORK_EDITED
                    : WORK_TAKEN;
     }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+H", .cap = 16ULL}))
+    {
+        EMBED_CALL(r2d_skeleton_hide.none, R2dSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+C", .cap = 16ULL}))
     {
         (void)EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL);

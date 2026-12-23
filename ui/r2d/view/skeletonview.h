@@ -171,8 +171,9 @@
 // From R2D_SKELETONVIEW_ROW_ARROWS on, the arrow of the row of the tree whose index is the number less
 // R2D_SKELETONVIEW_ROW_ARROWS. A row with no rows under it has none
 #define R2D_SKELETONVIEW_ROW_ARROWS 0xf00000u
-// From R2D_SKELETONVIEW_ROW_CLIPS on, the paperclip icon of the row of the tree whose index is the number less
-// R2D_SKELETONVIEW_ROW_CLIPS. Only an attachment has one
+// From R2D_SKELETONVIEW_ROW_CLIPS on, the icon at the left of the button of the row of the tree whose index is the
+// number less R2D_SKELETONVIEW_ROW_CLIPS. That is the paperclip of an attachment, or the visibility dot of a bone or a
+// `slot`
 #define R2D_SKELETONVIEW_ROW_CLIPS 0x1000000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the

@@ -145,9 +145,11 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active,
                    .opened = editor->skins_opened, .every_skin = (unsigned int)(every_skin != 0));
     // the rows of the last read have the state of each arrow, and the room can take their cell away
-    const SkeletonFolds folds = skeleton_editor_folds_taken();
+    const SkeletonFolds folds = skeleton_editor_folds_taken(0u);
+    const SkeletonFolds hidden_folds = skeleton_editor_folds_taken(1u);
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
     {
+        skeleton_editor_folds_ended(&hidden_folds);
         skeleton_editor_folds_ended(&folds);
         return;
     }
@@ -158,6 +160,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         // a larger cell holds no row yet
         editor->rows = 0u;
         editor->seen = 0u;
+        skeleton_editor_folds_ended(&hidden_folds);
         skeleton_editor_folds_ended(&folds);
         return;
     }
@@ -223,8 +226,10 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         skeleton_editor_link_found(at);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
-    skeleton_editor_folds_put(&folds);
+    skeleton_editor_folds_put(&folds, &hidden_folds);
+    skeleton_editor_folds_ended(&hidden_folds);
     skeleton_editor_folds_ended(&folds);
+    skeleton_editor_hidden_read();
     skeleton_editor_visible_setup(skeleton);
     skeleton_editor_shape_followed(skeleton);
 }

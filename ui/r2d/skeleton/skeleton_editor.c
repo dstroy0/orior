@@ -137,6 +137,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bones_shown, .val = 0xff, .bytes = sizeof(editor->bones_shown));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->constraints_shown, .val = 0xff,
                .bytes = sizeof(editor->constraints_shown));
+    skeleton_editor_hidden_read();
     skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
@@ -277,7 +278,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_NAMES),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_TREE_SKIN),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN)},
-        .bones_shown = g_skeleton_editor.bones_shown,
+        .bones_shown = g_skeleton_editor.bones_viewed,
         .field_open = g_skeleton_editor.field_open,
         .field = g_skeleton_editor.field,
         .field_text = g_skeleton_editor.field_text,
@@ -341,7 +342,7 @@ unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];
-        const int shown = skeleton_editor_bone_shown(at);
+        const int shown = skeleton_editor_bone_viewed(at);
         // the place of the press along the bone, from 0 at its origin to 1 at its tip
         const float across = bone->x1 - bone->x0;
         const float down = bone->y1 - bone->y0;

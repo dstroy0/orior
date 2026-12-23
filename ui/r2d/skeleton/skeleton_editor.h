@@ -414,6 +414,9 @@ typedef struct
 // The Mesh of an attachment comes after the line, one of R2D_SKELETON_MESH_*, then 1 for a mesh with Wireframe on. Then
 // comes 1 for a linked mesh with Inherit timelines on.
 //
+// A bone and a `slot` of the hierarchy have a visibility dot for the viewport, R2D_SKELETON_TREE_DOT_ON or
+// R2D_SKELETON_TREE_DOT_OFF. It is R2D_SKELETON_TREE_DOT_NONE for each other row.
+//
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
 // where its arrow hides them (skeleton_editor_fold.c)
 typedef struct
@@ -429,6 +432,7 @@ typedef struct
     unsigned int inherits;
     unsigned int key_state;
     unsigned int clip;
+    unsigned int viewport;
     unsigned int dot;
     unsigned int picked;
     unsigned int hidden;
@@ -1525,6 +1529,23 @@ EMBED_TABLE_LAYOUT(R2dSkeletonFoldNs, turned, revealed);
 EMBED_TABLE_STORAGE R2dSkeletonFoldNs r2d_skeleton_fold EMBED_UNUSED = {
     .turned = r2d_skeleton_fold_turned,
     .revealed = r2d_skeleton_fold_revealed,
+};
+
+// A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two
+// states, and with `every` each dot under it takes the same state (skeleton_editor_hide.c)
+void r2d_skeleton_hide_turned(const R2dSkeletonEditorCfg *args);
+// each bone and each `slot` on show in the viewport again (skeleton_editor_hide.c)
+void r2d_skeleton_hide_none(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*none)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonHideNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonHideNs, turned, none);
+EMBED_TABLE_STORAGE R2dSkeletonHideNs r2d_skeleton_hide EMBED_UNUSED = {
+    .turned = r2d_skeleton_hide_turned,
+    .none = r2d_skeleton_hide_none,
 };
 
 // the clipboard of the keys

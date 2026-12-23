@@ -111,6 +111,7 @@ static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     skeleton_editor_posed(skeleton, pose);
+    skeleton_editor_hidden_posed(pose);
     pose_bones_kept(skeleton, pose);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -157,6 +158,8 @@ static int pose_sheet_drawn(void)
         return 0;
     }
     skeleton_editor_posed(skeleton, pose);
+    // the mesh of Edit Mesh shows also in a hidden `slot`
+    skeleton_editor_hidden_posed(pose);
     skeleton_editor_mesh_posed(skeleton, pose);
     pose_bones_kept(skeleton, pose);
     unsigned int line = 0u;
@@ -208,7 +211,7 @@ void skeleton_editor_changes_followed(void)
     // A pose bake of an older put of the file reads the text again. With Hide viewport skin bones off, each bone is
     // active, and the pose bake shows the attachments of the skin bones
     const int posing = (editor->change_count != 0u) || skeleton_editor_visible_held() || skeleton_editor_skinned() ||
-                       skeleton_editor_mesh_viewed() ||
+                       skeleton_editor_mesh_viewed() || skeleton_editor_slots_hidden() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
     if (!posing || ((editor->posed_puts != editor->head.puts) && !skeleton_editor_mesh_still()))
     {

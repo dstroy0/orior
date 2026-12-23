@@ -104,6 +104,7 @@ typedef struct
     // the skins that a press on a skin icon opened, a bit for each place
     unsigned long long skins_opened;
     unsigned long long bones_shown[REDDO2D_POSE_BONE_WORDS];
+    unsigned long long bones_viewed[REDDO2D_POSE_BONE_WORDS];
     unsigned long long constraints_shown[REDDO2D_POSE_CONSTRAINT_WORDS];
     int bones_skinned;
     unsigned int skin_plain;
@@ -303,17 +304,28 @@ typedef struct
 int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor_tree.c)
 void skeleton_editor_tree_read(void);
-// the sorted identities of the closed rows of the tree, in a temporary cell, NULL for none
+// the sorted identities of the rows of the tree with a state to keep, in a temporary cell, NULL for none
 typedef struct
 {
     unsigned long long *ids;
     unsigned int count;
 } SkeletonFolds;
-// The closed rows of the tree on show taken before a read makes its rows again. The put gives each new row its identity
-// and its state, and lists the rows on show. The end gives the cell back (skeleton_editor_fold.c)
-SkeletonFolds skeleton_editor_folds_taken(void);
-void skeleton_editor_folds_put(const SkeletonFolds *folds);
+// The closed rows of the tree on show taken before a read makes its rows again. With `hidden` at 1, they are the rows
+// whose visibility dot is off. The put gives each new row its identity and its two states, and lists the rows on show.
+// The end gives the cell back (skeleton_editor_fold.c)
+SkeletonFolds skeleton_editor_folds_taken(unsigned int hidden);
+void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden);
 void skeleton_editor_folds_ended(const SkeletonFolds *folds);
+// the bones and the slots with a visibility dot in the state off, read from the rows of the tree
+// (skeleton_editor_hide.c)
+void skeleton_editor_hidden_read(void);
+// 1 where the viewport shows the bone `bone`: the tree shows it, and its visibility dot is on (skeleton_editor_hide.c)
+int skeleton_editor_bone_viewed(unsigned int bone);
+// 1 where the visibility dot of a `slot` is off (skeleton_editor_hide.c)
+int skeleton_editor_slots_hidden(void);
+// The attachments of the hidden slots taken out of `pose`, a pose for the viewport alone. It goes after the world, as a
+// hidden path still moves its bones (skeleton_editor_hide.c)
+void skeleton_editor_hidden_posed(Reddo2dPose *pose);
 // A read of the text of the view: the text, the use of its skeleton, and the place of a press or a move. The keys and
 // the grip of the press follow. The line of a row of the tree from 1 follows, then a key or a count of presses, and
 // whether a drag begins. The line from 1 of the statement of the selected attachment that the read finds comes next. A

@@ -169,7 +169,7 @@ EMBED_INLINE Rect skeletonview_row_key(const SkeletonviewCtx *args)
     return (Rect){row.x + row.width - side - (2 * inset), row.y + inset, side, side};
 }
 
-// the paperclip icon of the row `rect` of the tree, a square at the left of the button of the row
+// The paperclip icon or the visibility dot of the row `rect` of the tree, a square at the left of the button of the row
 EMBED_INLINE Rect skeletonview_row_clip(const SkeletonviewCtx *args)
 {
     const Rect button = EMBED_CALL(skeletonview_row_key, SkeletonviewCtx, .rect = args->rect);

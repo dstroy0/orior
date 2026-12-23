@@ -187,8 +187,8 @@ void skeletonview_clip_draw(const SkeletonviewCtx *args)
     }
 }
 
-// The button `at` of R2D_SKELETON_TREE_DOT_* in `rect`. The skin icon of Spine stands in the color of a text of the
-// second rank. The visibility dot of a skin is a square in the line color, filled in the text color where it is on
+// The button `at` of R2D_SKELETON_TREE_DOT_* in `rect`. The skin icon of Spine stands in the second text color. A
+// visibility dot is a square with its outline in the second text color, filled in the text color where it is on
 void skeletonview_dot_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -211,7 +211,7 @@ void skeletonview_dot_draw(const SkeletonviewCtx *args)
     const int side = args->rect.width / 2;
     const int inset = (args->rect.width - side) / 2;
     const Rect dot = {args->rect.x + inset, args->rect.y + inset, side, side};
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = dot, .color = palette->line);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = dot, .color = palette->text_2);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){dot.x + 1, dot.y + 1, dot.width - 2, dot.height - 2},
                .color = (args->at == R2D_SKELETON_TREE_DOT_ON) ? palette->text : palette->surface);

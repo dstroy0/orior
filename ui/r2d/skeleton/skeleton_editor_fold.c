@@ -20,14 +20,21 @@ static int fold_order(const void *left, const void *right)
     return (one > other) ? 1 : ((one < other) ? -1 : 0);
 }
 
-SkeletonFolds skeleton_editor_folds_taken(void)
+// 1 where the row `row` has the state that the identities keep, else 0. That is a dot in the state off with `hidden` at
+// 1, or else a closed arrow
+static unsigned int fold_kept(const R2dSkeletonTreeRow *row, unsigned int hidden)
+{
+    return (hidden != 0u) ? (unsigned int)(row->viewport == R2D_SKELETON_TREE_DOT_OFF) : row->closed;
+}
+
+SkeletonFolds skeleton_editor_folds_taken(unsigned int hidden)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     SkeletonFolds folds = {NULL, 0u};
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
-        count += editor->tree[at].closed;
+        count += fold_kept(&editor->tree[at], hidden);
     }
     if (count == 0u)
     {
@@ -42,7 +49,7 @@ SkeletonFolds skeleton_editor_folds_taken(void)
     }
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
-        if (editor->tree[at].closed != 0u)
+        if (fold_kept(&editor->tree[at], hidden) != 0u)
         {
             ids[folds.count] = editor->tree[at].id;
             folds.count += 1u;
@@ -98,11 +105,13 @@ static void fold_seen_listed(void)
     }
 }
 
-void skeleton_editor_folds_put(const SkeletonFolds *folds)
+void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     // the identity of the last row at each depth
     unsigned long long above[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0ULL};
+    // the bones and the slots of the hierarchy come before the first group, and a bone under a skin has no dot
+    unsigned int grouped = 0u;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
         R2dSkeletonTreeRow *const row = &editor->tree[at];
@@ -114,6 +123,11 @@ void skeleton_editor_folds_put(const SkeletonFolds *folds)
         above[depth + 1u] = row->id;
         row->parent = (unsigned int)(((at + 1u) < editor->rows) && (editor->tree[at + 1u].depth > row->depth));
         row->closed = row->parent & fold_held(folds, row->id);
+        grouped |= (unsigned int)(row->kind == REDDO2D_TREE_GROUP);
+        const int dotted = (grouped == 0u) && ((row->kind == REDDO2D_TREE_BONE) || (row->kind == REDDO2D_TREE_SLOT));
+        const unsigned int dot =
+            (fold_held(hidden, row->id) != 0u) ? R2D_SKELETON_TREE_DOT_OFF : R2D_SKELETON_TREE_DOT_ON;
+        row->viewport = dotted ? dot : R2D_SKELETON_TREE_DOT_NONE;
     }
     fold_seen_listed();
 }

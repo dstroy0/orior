@@ -148,10 +148,11 @@ static int skeletonview_hit(const WorkCfg *args)
             *args->index_out = R2D_SKELETONVIEW_ROW_ARROWS + row;
             return 1;
         }
-        if ((row < shown.rows) && (shown.tree[row].clip != R2D_SKELETON_TREE_CLIP_NONE) &&
-            EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                       .rect = EMBED_CALL(skeletonview_row_clip, SkeletonviewCtx, .rect = rect), .x = args->x,
-                       .y = args->y))
+        const int clipped = (row < shown.rows) && ((shown.tree[row].clip != R2D_SKELETON_TREE_CLIP_NONE) ||
+                                                   (shown.tree[row].viewport != R2D_SKELETON_TREE_DOT_NONE));
+        if (clipped && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                                  .rect = EMBED_CALL(skeletonview_row_clip, SkeletonviewCtx, .rect = rect),
+                                  .x = args->x, .y = args->y))
         {
             *args->index_out = R2D_SKELETONVIEW_ROW_CLIPS + row;
             return 1;
@@ -348,6 +349,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if ((args->index >= R2D_SKELETONVIEW_ROW_CLIPS) &&
         (args->index < (R2D_SKELETONVIEW_ROW_CLIPS + R2D_SKELETON_EDITOR_TREE_ROWS)))
     {
+        const unsigned int row = args->index - R2D_SKELETONVIEW_ROW_CLIPS;
+        if ((row < shown.rows) && (shown.tree[row].viewport != R2D_SKELETON_TREE_DOT_NONE))
+        {
+            EMBED_CALL(r2d_skeleton_hide.turned, R2dSkeletonEditorCfg, .at = row);
+            return WORK_TAKEN;
+        }
         return EMBED_CALL(r2d_skeleton_visible.turned, R2dSkeletonEditorCfg, .key = shown.key,
                           .at = args->index - R2D_SKELETONVIEW_ROW_CLIPS)
                    ? WORK_EDITED
@@ -450,8 +457,9 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
 }
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
-// Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. In
-// Edit Path, it changes the tool. Elsewhere the view passes it
+// Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. On the
+// visibility dot of a bone it takes each dot under it too. In Edit Path, it changes the tool. Elsewhere the view
+// passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     if (args->index == R2D_SKELETONVIEW_FILTERING)
@@ -468,6 +476,13 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
     if (previewed != WORK_PASSED)
     {
         return previewed;
+    }
+    if ((args->index >= R2D_SKELETONVIEW_ROW_CLIPS) &&
+        (args->index < (R2D_SKELETONVIEW_ROW_CLIPS + R2D_SKELETON_EDITOR_TREE_ROWS)))
+    {
+        EMBED_CALL(r2d_skeleton_hide.turned, R2dSkeletonEditorCfg, .at = args->index - R2D_SKELETONVIEW_ROW_CLIPS,
+                   .every = 1);
+        return WORK_TAKEN;
     }
     // in Edit Path and Edit Mesh, a right press in the viewport changes the tool, as in Spine
     if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && ((shown.path_editing | shown.mesh.editing) != 0u))

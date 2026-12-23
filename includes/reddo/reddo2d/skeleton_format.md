@@ -529,6 +529,11 @@ In animate mode the press is a change that no key holds, and the viewport shows 
 it with the other changes. The row of each `slot` has a key button there. A press on it keys the attachment that the
 `slot` shows at the frame on show, and a key with empty brackets shows none. The colors of the button are those of a path.
 
+Each bone and each `slot` in the tree has a visibility dot, as in Spine. A press on the dot hides the bone, or the
+attachments of the `slot`, in the viewport. A press of the right button on the dot of a bone takes each bone and each
+`slot` under it too. Ctrl+H shows them all again. The dots change the viewport alone: the text keeps no trace of them, and
+no key holds them. The Preview and the bake show each attachment.
+
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones. The groups Skins, Constraints, Events and Animations follow, each
 with its records under it.
