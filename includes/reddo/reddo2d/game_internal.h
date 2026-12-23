@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_internal.h: what the sources of the read of a game share. That is the state of the read, and the reads of
-// the statements of the first walk. Then it is the reads of the lines that name an object or a light. The sources of
-// the game alone include this (game.c, game_statement.c, game_light.c, game_caster.c, game_rule.c, game_world.c)
+// the statements of the first walk. Then it is the reads of the lines that name an object, a light or a map. The
+// sources of the game alone include this (game*.c)
 #ifndef REDDO2D_GAME_INTERNAL_H
 #define REDDO2D_GAME_INTERNAL_H
 #include "game.h"
@@ -40,18 +40,22 @@ typedef struct
 #define GAME_STATEMENT_CASTER_POINT 13u
 #define GAME_STATEMENT_HDR_SCALE 14u
 #define GAME_STATEMENT_LIGHT_SCALE 15u
-#define GAME_STATEMENTS 16u
+#define GAME_STATEMENT_TILEMAP 16u
+#define GAME_STATEMENTS 17u
 
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;
 // The keys of an object and their count (game_statement.c), and the keys of an instance and their count
-// (game_instance.c). Then the keys of a light and their count (game_light.c)
+// (game_instance.c). Then the keys of a light and their count (game_light.c), and those of a tilemap
+// (game_tilemap.c)
 extern const StatementKey g_game_object_keys[];
 extern const unsigned int g_game_object_keys_count;
 extern const StatementKey g_game_instance_keys[];
 extern const unsigned int g_game_instance_keys_count;
 extern const StatementKey g_game_light_keys[];
 extern const unsigned int g_game_light_keys_count;
+extern const StatementKey g_game_tilemap_keys[];
+extern const unsigned int g_game_tilemap_keys_count;
 
 // The statement of the words of one line of the first walk, which begins at `at` in the text. The answer is
 // REDDO2D_READ, or a refusal of game_format.md (game_statement.c)
@@ -98,6 +102,12 @@ void game_caster_parented(Reddo2dObject *object, const Reddo2dObject *parent);
 // caster is REDDO2D_UNKNOWN at the line of the point. A shape caster of 1 or 2 points is REDDO2D_RANGE at the line of
 // its object. The answer is REDDO2D_READ, or one of those refusals at the line in `line_out` (game_caster.c)
 unsigned int game_casters_checked(const Reddo2dGame *game, unsigned int *line_out);
+// A tilemap from the words of one line of the first walk. It keeps `at`, the place of its line in the text, and no map
+// yet. The answer is REDDO2D_READ, or a refusal of game_format.md (game_tilemap.c)
+unsigned int game_tilemap_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
+// The map of each tilemap found among the sorted names. The answer is REDDO2D_READ, or a refusal at the line in
+// `line_out`. The text is the `length` bytes at `text` (game_tilemap.c)
+unsigned int game_tilemaps_resolved(Reddo2dGame *game, const char *text, unsigned int length, unsigned int *line_out);
 // Whether the name of a sprite begins with the name of an atlas: REDDO2D_READ, or REDDO2D_NAME_UNKNOWN. An empty name
 // names no sprite, and the answer is REDDO2D_READ (game_statement.c)
 unsigned int game_sprite_found(const Reddo2dGame *game, const char *sprite);
@@ -108,10 +118,10 @@ unsigned int game_line_named(const Reddo2dGame *game, const char *text, unsigned
 // The word read as a whole number from `low` to `high` into `value`. The answer is REDDO2D_READ, REDDO2D_NUMBER, or
 // REDDO2D_RANGE (game_statement.c)
 unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value);
-// The object of each variable, each instance and each caster point found. Then come the parent of each object, and
-// the values, the caster layers and the points that each object takes from its parent. Then come the variables of
-// each object, those of its parents first. Last comes the check of the casters. The answer is REDDO2D_READ, or a
-// refusal at the line in `line_out`. The text is the `length` bytes at `text` (game_statement.c)
+// The object of each variable, each instance and each caster point found, and the map of each tilemap. Then come the
+// parent of each object, and the values, the caster layers and the points that each object takes from its parent. Then
+// come the variables of each object, those of its parents first. Last comes the check of the casters. The answer is
+// REDDO2D_READ, or a refusal at the line in `line_out`. The text is the `length` bytes at `text` (game_statement.c)
 unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned int length, const CellOwner *owner,
                                    unsigned int *line_out);
 // The rule of the line at the place `at` of the `length` bytes at `text`, read into `rule`. The answer is

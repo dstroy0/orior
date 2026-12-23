@@ -575,6 +575,36 @@ static unsigned int scene_lights_found(Reddo2dScene *scene, const Reddo2dSceneCf
     return REDDO2D_READ;
 }
 
+// The place of each `tilemap` of `game` at its layer, REDDO2D_NONE for a layer with none. A statement takes the first
+// layer of tiles that has its name. The answer is REDDO2D_READ, or a refusal with the line of the statement in
+// `line_out`. That is REDDO2D_NAME_UNKNOWN where the map has no such layer, or REDDO2D_TWICE for a layer that has one
+static unsigned int scene_tilemaps_found(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
+{
+    const Reddo2dGame *const game = args->game_read;
+    // each byte of REDDO2D_NONE is 0xff
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = scene->layer_tilemap, .val = 0xff, .bytes = sizeof(scene->layer_tilemap));
+    for (unsigned int at = 0u; at < game->count.tilemaps; at += 1u)
+    {
+        const Reddo2dTilemap *const tilemap = &game->tilemaps[at];
+        const Reddo2dMap *const map = args->maps[tilemap->map];
+        unsigned int found = REDDO2D_NONE;
+        for (unsigned int layer = 0u; (found == REDDO2D_NONE) && (layer < map->layers_count); layer += 1u)
+        {
+            const int named = (map->layers[layer].kind == REDDO2D_MAP_TILE_LAYER) &&
+                              EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = map->layers[layer].name,
+                                         .other = tilemap->layer, .cap = REDDO2D_CHAIN_BYTES);
+            found = named ? layer : found;
+        }
+        if ((found == REDDO2D_NONE) || (scene->layer_tilemap[tilemap->map][found] != REDDO2D_NONE))
+        {
+            *args->line_out = tilemap->line;
+            return (found == REDDO2D_NONE) ? REDDO2D_NAME_UNKNOWN : REDDO2D_TWICE;
+        }
+        scene->layer_tilemap[tilemap->map][found] = at;
+    }
+    return REDDO2D_READ;
+}
+
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
 {
     Reddo2dScene *const scene = args->scene;
@@ -586,6 +616,7 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
     answer = (answer == REDDO2D_READ) ? scene_sprites_made(scene, args) : answer;
     answer = (answer == REDDO2D_READ) ? scene_lights_found(scene, args) : answer;
     answer = (answer == REDDO2D_READ) ? scene_casters_found(scene, args) : answer;
+    answer = (answer == REDDO2D_READ) ? scene_tilemaps_found(scene, args) : answer;
     if (answer != REDDO2D_READ)
     {
         scene->sprites_count = 0u;

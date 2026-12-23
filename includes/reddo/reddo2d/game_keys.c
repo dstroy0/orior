@@ -25,7 +25,7 @@ static const GameKeysShape s_shapes[GAME_STATEMENTS] = {
     {{"object", "name", "value"}, 3u, 0u}, {{"object", "x", "y"}, 3u, 4u},      {{"path", "size", NULL}, 2u, 0u},
     {{"name", "path", NULL}, 2u, 0u},      {{"name", "kind", NULL}, 2u, 3u},    {{"light", "x", "y"}, 3u, 0u},
     {{"index", "mode", NULL}, 2u, 3u},     {{"object", "x", "y"}, 3u, 0u},      {{"scale", NULL, NULL}, 1u, 0u},
-    {{"scale", NULL, NULL}, 1u, 0u}};
+    {{"scale", NULL, NULL}, 1u, 0u},       {{"map", "layer", NULL}, 2u, 3u}};
 
 // the keys of a blend style after its mode: a mask of one word, and a word alone
 static const StatementKey s_style_keys[] = {{"mask", 0u, STATEMENT_WORD, 0u}, {"inverted", 0u, STATEMENT_TRUTH, 0u}};
@@ -140,6 +140,11 @@ unsigned int reddo2d_game_keys(const Reddo2dGameCfg *args)
     {
         keys = g_game_light_keys;
         keys_count = g_game_light_keys_count;
+    }
+    if (statement == GAME_STATEMENT_TILEMAP)
+    {
+        keys = g_game_tilemap_keys;
+        keys_count = g_game_tilemap_keys_count;
     }
     if (statement == GAME_STATEMENT_BLEND_STYLE)
     {

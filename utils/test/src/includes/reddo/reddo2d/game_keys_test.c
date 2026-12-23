@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_keys_test.c: the check of the keys of one statement of a game. An instance gives its object, x and y by their
 // place. An object gives its name, then each row of the table of keys of an object, with a value where the line gives
-// one. A key takes the next word as its value. A blend style gives its mask and the word `inverted` alone.
-// A line that is not a statement, or a key that the table does not hold, is a refusal
+// one. A key takes the next word as its value.
+//
+// A blend style gives its mask and the word `inverted` alone. A `tilemap` gives its map and its layer by their place,
+// then its keys. A line that is not a statement, or a key that the table does not hold, is a refusal
 #include "../../../../../../includes/reddo/reddo2d/game.h"
 #include "../../../ui/cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -15,7 +17,8 @@ static const char s_text[] = "game keys\n"
                              "blend_style 1 additive mask r inverted\n"
                              "light torch spot color ff8000 intensity 2\n"
                              "; a comment\n"
-                             "object hero wobble 3\n";
+                             "object hero wobble 3\n"
+                             "tilemap one \"back wall\" tile_anchor_x 0 rendering_layers 2\n";
 
 static Reddo2dGameKey s_keys[REDDO2D_GAME_KEYS];
 static unsigned int s_count;
@@ -98,5 +101,9 @@ int program_main(int word_count, char **words)
               "a light gives its name and its kind, then each key of the table of a light");
     cli_check((keys_read(6u) == REDDO2D_UNKNOWN) && (s_count == 0u), "a comment is not a statement, and has no keys");
     cli_check(keys_read(7u) == REDDO2D_UNKNOWN, "a key that the table of an object does not hold is a refusal");
+    cli_check((keys_read(8u) == REDDO2D_READ) && (s_count == 11u) && row_holds("map", "one", 0u) &&
+                  row_holds("layer", "back wall", 0u) && row_holds("tile_anchor_x", "0", 1u) &&
+                  row_holds("rendering_layers", "2", 1u) && row_empty("sort_order") && row_empty("material"),
+              "a tilemap gives its map and its layer by their place, then the nine keys of its table");
     return cli_on_check();
 }

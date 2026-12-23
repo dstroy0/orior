@@ -5,8 +5,8 @@
 // value that it leaves out takes the value of its parent. The variables of an object follow those of its parent.
 //
 // Each rule holds its event and its object, its conditions and its action, and the rules sort by their event. A name of
-// the object of an event is `self`. In an event of the game, the object of the action runs the line. Each refusal
-// names its line
+// the object of an event is `self`. In an event of the game, the object of the action runs the line. A `tilemap` holds
+// its map, its layer and its keys. Each refusal names its line
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/game.h"
 #include "../../../../../../includes/window/gamepad.h"
@@ -75,6 +75,12 @@ static unsigned int read_of(const char *text, unsigned int *line)
 static int same(const char *one, const char *other)
 {
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .cap = 4096u, .other = other);
+}
+
+// whether the text at `at` begins with the terminated `word`
+static int same_bytes(const char *at, const char *word)
+{
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = at, .other = word, .bytes = length_of(word)) == 0;
 }
 
 // the object that `name` names
@@ -872,6 +878,71 @@ static void bound_lights_checked(void)
               "a light with keys that name variables past the bound is a refusal");
 }
 
+// A map with a comment after it, then the keys of its layer `back wall` on the line 4. The line 5 gives no key
+static const char s_tilemaps_text[] =
+    "game g\n"
+    "map one a.tmx\n"
+    "; the layer of the wall\n"
+    "tilemap one \"back wall\" animation_frame_rate 2 tile_anchor_y 1 sort_order bottom_left material unlit "
+    "rendering_layers 1 detect_chunk_culling_bounds manual chunk_culling_bounds_x 32\n"
+    "tilemap one floor\n";
+
+static void tilemaps_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((read_of(s_tilemaps_text, &line) == REDDO2D_READ) && (s_game.count.tilemaps == 2u),
+              "a game with two tilemap statements reads");
+    const Reddo2dTilemap *const wall = &s_game.tilemaps[0];
+    cli_check((wall->map == 0u) && same(wall->layer, "back wall") && (wall->line == 4u) &&
+                  same_bytes(s_tilemaps_text + wall->at, "tilemap one \"back wall\""),
+              "a tilemap statement holds the place of its map, the name of its layer, and its line");
+    cli_check(
+        (wall->value[REDDO2D_TILEMAP_ANIMATION_FRAME_RATE] == REDDO2D_FIXED(2)) &&
+            (wall->value[REDDO2D_TILEMAP_TILE_ANCHOR_X] == 32768) &&
+            (wall->value[REDDO2D_TILEMAP_TILE_ANCHOR_Y] == REDDO2D_FIXED(1)) &&
+            (wall->value[REDDO2D_TILEMAP_SORT_ORDER] == REDDO2D_FIXED(REDDO2D_SORT_BOTTOM_LEFT)) &&
+            (wall->value[REDDO2D_TILEMAP_MATERIAL] == REDDO2D_FIXED(REDDO2D_MATERIAL_UNLIT)) &&
+            (wall->value[REDDO2D_TILEMAP_DETECT_CHUNK_CULLING_BOUNDS] == REDDO2D_FIXED(REDDO2D_CHUNK_CULLING_MANUAL)) &&
+            (wall->value[REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_X] == REDDO2D_FIXED(32)) &&
+            (wall->value[REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_Y] == 0) && (wall->rendering == 2u),
+        "a tilemap statement reads with its keys, and a key that the line does not give has its default");
+    const Reddo2dTilemap *const ground = &s_game.tilemaps[1];
+    cli_check(
+        (ground->value[REDDO2D_TILEMAP_ANIMATION_FRAME_RATE] == REDDO2D_FIXED(1)) &&
+            (ground->value[REDDO2D_TILEMAP_TILE_ANCHOR_X] == 32768) &&
+            (ground->value[REDDO2D_TILEMAP_TILE_ANCHOR_Y] == 32768) &&
+            (ground->value[REDDO2D_TILEMAP_SORT_ORDER] == REDDO2D_FIXED(REDDO2D_SORT_TOP_LEFT)) &&
+            (ground->value[REDDO2D_TILEMAP_MATERIAL] == REDDO2D_FIXED(REDDO2D_MATERIAL_LIT)) &&
+            (ground->value[REDDO2D_TILEMAP_DETECT_CHUNK_CULLING_BOUNDS] == REDDO2D_FIXED(REDDO2D_CHUNK_CULLING_AUTO)) &&
+            (ground->rendering == REDDO2D_RENDERING_DEFAULT) && (ground->given == 0u) && (ground->line == 5u),
+        "a tilemap statement with no key has each default");
+    cli_check(((wall->given >> REDDO2D_TILEMAP_SORT_ORDER) & 1u) != 0u,
+              "a tilemap statement marks the keys that its line gives");
+}
+
+static void tilemap_refusals_checked(void)
+{
+    cli_check(refused("game g\nmap one a.tmx\ntilemap two back\n", REDDO2D_NAME_UNKNOWN, 3u) &&
+                  refused("game g\natlas one a.atlas\ntilemap one back\n", REDDO2D_NAME_UNKNOWN, 3u),
+              "a tilemap of no map is a refusal at its line");
+    cli_check(refused("game g\nmap one a.tmx\ntilemap one\n", REDDO2D_WORD_COUNT, 3u) &&
+                  refused("game g\nmap one a.tmx\ntilemap one back tile_anchor_x\n", REDDO2D_WORD_COUNT, 3u),
+              "a tilemap with no layer, or a key with no value, is a refusal");
+    cli_check(refused("game g\nmap one a.tmx\ntilemap one back sort_order middle\n", REDDO2D_UNKNOWN, 3u) &&
+                  refused("game g\nmap one a.tmx\ntilemap one back wobble 1\n", REDDO2D_UNKNOWN, 3u),
+              "a sort order and a key with no meaning are refusals");
+    cli_check(refused("game g\nmap one a.tmx\ntilemap one back animation_frame_rate -1\n", REDDO2D_RANGE, 3u) &&
+                  refused("game g\nmap one a.tmx\ntilemap one back chunk_culling_bounds_x -1\n", REDDO2D_RANGE, 3u) &&
+                  refused("game g\nmap one a.tmx\ntilemap one back chunk_culling_bounds_y -1\n", REDDO2D_RANGE, 3u),
+              "a rate and a bound below 0 are refusals");
+    cli_check(refused("game g\nmap one a.tmx\ntilemap one back rendering_layers 32\n", REDDO2D_RANGE, 3u) &&
+                  refused("game g\nmap one a.tmx\ntilemap one back tile_anchor_x 40000\n", REDDO2D_RANGE, 3u),
+              "a rendering layer past the 32 layers and an anchor past 16.16 are refusals");
+    cli_check(refused("game g\nmap one a.tmx\ntilemap one back tile_anchor_x 1 tile_anchor_x 0\n", REDDO2D_TWICE, 3u),
+              "a key of a tilemap that comes twice is a refusal");
+    cli_check(refused("tilemap one back\ngame g\n", REDDO2D_NO_HEAD, 1u), "a tilemap before the head is a refusal");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -887,6 +958,8 @@ int program_main(int word_count, char **words)
     lights_checked();
     light_refusals_checked();
     bound_lights_checked();
+    tilemaps_checked();
+    tilemap_refusals_checked();
     placements_checked();
     parents_checked();
     children_checked();

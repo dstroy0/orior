@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_statement.c: the statements of the top of a game, and the names that they give found after the sort of the
 // names. The walk reads the head, the atlases, the maps, the sounds and the objects. It keeps the place of the line of
-// each variable and each instance. After the sort, each of those lines reads again for the object that it names
+// each variable, each instance and each tilemap. After the sort, each of those lines reads again for the name that it
+// gives
 #include "../../arith/arith.h"
 #include "../../font/font_program.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -25,7 +26,8 @@ static const char *const s_statements[GAME_STATEMENTS] = {"game",
                                                           "blend_style",
                                                           "caster_point",
                                                           "hdr_emulation_scale",
-                                                          "light_render_scale"};
+                                                          "light_render_scale",
+                                                          "tilemap"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
@@ -408,6 +410,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_style_read(read, words, count, at);
     case GAME_STATEMENT_CASTER_POINT:
         return game_caster_point_read(read, words, count, at);
+    case GAME_STATEMENT_TILEMAP:
+        return game_tilemap_read(read, words, count, at);
     case GAME_STATEMENT_HDR_SCALE:
         return game_head_kept(read, REDDO2D_HEAD_HDR, at,
                               game_scale_read(words, count, 1.0, 32767.0, &game->hdr_scale));
@@ -604,6 +608,7 @@ unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned
         return REDDO2D_NO_CELL;
     }
     answer = game_caster_points_resolved(game, text, length, owner, line_out);
+    answer = (answer == REDDO2D_READ) ? game_tilemaps_resolved(game, text, length, line_out) : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.objects); at += 1u)
     {
         *line_out = game->objects[at].line;

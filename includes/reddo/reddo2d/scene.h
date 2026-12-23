@@ -140,7 +140,8 @@ typedef struct
 //
 // Then it holds the images with the handle of each page, tileset and image layer. It holds the filter of each image for
 // a sprite, a code of COMPOSITOR_FILTER_*. It holds the layer of the compositor for each layer of each map. It holds
-// the reach of each map: how far its largest tile draws past the box of its cell on each side.
+// the reach of each map: how far its largest tile draws past the box of its cell on each side. It holds the place of
+// the `tilemap` of each layer of each map among the tilemaps of the game, REDDO2D_NONE for none.
 //
 // It holds the count of the images of files. The normal map of the image `n` of those is the image `n + bases`, and its
 // mask is the image `n + 2 * bases`. It holds the sprite of each sprite light and the cookie of each light,
@@ -201,6 +202,7 @@ typedef struct
     unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned char layer_place[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     embed_i64 reach[REDDO2D_MAPS][REDDO2D_REACH_SIDES];
+    unsigned int layer_tilemap[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned int bases;
     unsigned int light_sprite[REDDO2D_LIGHTS];
     unsigned int light_cookie[REDDO2D_LIGHTS];
@@ -265,7 +267,8 @@ typedef struct
 // - REDDO2D_NAME_UNKNOWN, at the line of the `light` statement, for a sprite light whose sprite the atlases do not
 // hold.
 //   Also at the line of the `object` statement, for a sprite renderer shadow caster with no mask and no sprite that
-//   they hold.
+//   they hold. Also at the line of the `tilemap` statement, for a layer that is not a layer of tiles of its map.
+// - REDDO2D_TWICE, at the line of the `tilemap` statement, for a second one of a layer.
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
 // The outlines of `scene` at each of its cutoffs, from the alpha of `images`. These are the pixels of each image of the
 // scene at the scale 1. Each frame of a sprite of pixels has an outline at each cutoff. Thus a change of the sprite at

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game.h: a game of reddo2d as its read gives it (game_format.md). A game holds its head, its atlases and its maps,
 // its objects and their variables, the instances of its start, and its events as rules. It also holds its lights and
-// the blend styles of their light. Each record has a fixed size, with its names inline. The read counts the lines
-// first, and the caller takes one cell for the tables at that count. Then the read fills the tables, sorts the names
-// once, and sorts the rules once by their event (game.c)
+// the blend styles of their light, and the keys of its tilemaps. Each record has a fixed size, with its names inline.
+// The read counts the lines first, and the caller takes one cell for the tables at that count. Then the read fills the
+// tables, sorts the names once, and sorts the rules once by their event (game.c)
 #ifndef REDDO2D_GAME_H
 #define REDDO2D_GAME_H
 #include "../../platform/platform_pool.h"
@@ -466,6 +466,46 @@ typedef struct
     unsigned int at;
 } Reddo2dCasterPoint;
 
+// The values of a `tilemap`, each in 16.16, with the names of the Tilemap and the Tilemap Renderer of Unity:
+// - the rate of its animations, a multiple of the rate of the map file.
+// - the anchor of a tile in its cell, from the left and from the bottom, 0.5 for the middle.
+// - its sort order, a code of REDDO2D_SORT_*, and its material, a code of REDDO2D_MATERIAL_*.
+// - how the draw finds the bounds of its tiles, a code of REDDO2D_CHUNK_CULLING_*. Then those bounds, the pixels past a
+//   cell across and down that the draw still shows a tile for. They count for REDDO2D_CHUNK_CULLING_MANUAL alone
+#define REDDO2D_TILEMAP_ANIMATION_FRAME_RATE 0u
+#define REDDO2D_TILEMAP_TILE_ANCHOR_X 1u
+#define REDDO2D_TILEMAP_TILE_ANCHOR_Y 2u
+#define REDDO2D_TILEMAP_SORT_ORDER 3u
+#define REDDO2D_TILEMAP_MATERIAL 4u
+#define REDDO2D_TILEMAP_DETECT_CHUNK_CULLING_BOUNDS 5u
+#define REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_X 6u
+#define REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_Y 7u
+#define REDDO2D_TILEMAP_VALUES 8u
+
+// the sort orders of a tilemap, in the order of Unity's: the corner of the map whose tiles draw first
+#define REDDO2D_SORT_BOTTOM_LEFT 0u
+#define REDDO2D_SORT_BOTTOM_RIGHT 1u
+#define REDDO2D_SORT_TOP_LEFT 2u
+#define REDDO2D_SORT_TOP_RIGHT 3u
+
+// how the draw finds the bounds of the tiles of a tilemap: from their size, or from the two keys of the bounds
+#define REDDO2D_CHUNK_CULLING_AUTO 0u
+#define REDDO2D_CHUNK_CULLING_MANUAL 1u
+
+// A `tilemap`: the place of its map among the maps of the game, and the name of its layer. Then come its values, each
+// that its line gives or its default, and the bits of its rendering layers. Then comes the bit of each value that its
+// line gives. Last, its line and the place of its line in the text
+typedef struct
+{
+    unsigned int map;
+    char layer[REDDO2D_CHAIN_BYTES];
+    embed_i32 value[REDDO2D_TILEMAP_VALUES];
+    embed_u32 rendering;
+    unsigned int given;
+    unsigned int line;
+    unsigned int at;
+} Reddo2dTilemap;
+
 // A blend style: the factor of the light that multiplies the color and the factor that adds to it, each in 16.16. Then
 // the channel of the mask, a code of REDDO2D_CHANNEL_*, and 1 where the mask is 1 less its channel
 typedef struct
@@ -569,6 +609,7 @@ typedef struct
     unsigned int lights;
     unsigned int light_points;
     unsigned int caster_points;
+    unsigned int tilemaps;
 } Reddo2dGameCounts;
 
 // A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
@@ -606,6 +647,7 @@ typedef struct
     Reddo2dLight *lights;
     Reddo2dLightPoint *light_points;
     Reddo2dCasterPoint *caster_points;
+    Reddo2dTilemap *tilemaps;
 } Reddo2dGame;
 
 // A key of a statement of a game. `key` is the word of the key, or the name of a word that the statement holds by its

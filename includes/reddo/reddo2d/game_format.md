@@ -79,6 +79,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
 | `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
 | `sound <name> <path>` | a sound, a `.wav` file of PCM | none |
+| `tilemap <map> <layer>` | the draw of a layer of tiles of a map, and its keys (Tilemaps) | the default of each key |
 | `light <name> <kind>` | a light and its keys (Lights) | none |
 | `light_point <light> <x> <y>` | a point of the shape of a freeform or a mesh light (Lights) | none |
 | `caster_point <object> <x> <y>` | a point of the shape of a `shape_editor` shadow caster (Lights) | none |
@@ -143,6 +144,31 @@ index. The bake of a skeleton names each region `<skeleton>.<animation>`. Thus a
 The origin of a frame is the pivot of its region. A region with no pivot has its origin at the top left of its
 frame before the trim. The `duration` of the first region gives the time of each frame, and a sprite with none
 moves a frame each step. A region that turns does not draw, and the game stops at its start.
+
+## Tilemaps
+
+A `tilemap` gives a layer of tiles the properties of the Tilemap and the Tilemap Renderer of Unity. It stands on one
+line:
+
+```text
+tilemap level1 "back wall" sort_order bottom_left tile_anchor_y 1 material unlit
+```
+
+`<map>` is the name of a `map`. `<layer>` is the name of a layer of tiles in that map, in double quotes where it holds a
+blank. Where layers of tiles share a name, the statement goes to the first of them. A layer has one `tilemap` at most. A
+layer that the map does not hold, and a second `tilemap` of a layer, stop the game at the line of the statement.
+
+| Key | Value | Default |
+|---|---|---|
+| `animation_frame_rate` | a multiple of the rate of the animations of the map file, 0 or more | 1 |
+| `tile_anchor_x` | the place of a tile in its cell from the left, 0.5 for the middle | 0.5 |
+| `tile_anchor_y` | the place of a tile in its cell from the bottom, 0.5 for the middle | 0.5 |
+| `sort_order` | the corner whose tiles draw first: `bottom_left`, `bottom_right`, `top_left` or `top_right` | `top_left` |
+| `material` | the material of the tiles: `lit` takes the light of the lights, and `unlit` shows its own colors (Lights) | `lit` |
+| `rendering_layers` | the rendering layers of the tiles, from 0 to 31, with a comma between two (Lights) | 0 |
+| `detect_chunk_culling_bounds` | `auto` finds the bounds of the tiles, and `manual` takes them from the two next keys | `auto` |
+| `chunk_culling_bounds_x` | the pixels past a cell to the left and the right that the draw still shows its tile for | 0 |
+| `chunk_culling_bounds_y` | the pixels past a cell up and down that the draw still shows its tile for | 0 |
 
 ## Sounds
 

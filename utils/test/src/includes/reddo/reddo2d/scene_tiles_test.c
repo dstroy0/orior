@@ -13,7 +13,10 @@
 // layer of tiles or of an image.
 //
 // A gid between the tiles of two tilesets draws nothing. The offset of a tileset moves its tiles, and a tile that it
-// moves into the view shows there. An animated tile shows the tile of its frame at the time of the step
+// moves into the view shows there. An animated tile shows the tile of its frame at the time of the step.
+//
+// The scene finds the layer of each `tilemap`. It refuses one whose layer is not a layer of tiles of the map, and a
+// second one for a layer
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -316,17 +319,22 @@ static void grids_checked(void)
               "a hexagonal map that staggers on x puts its second column half a cell lower");
 }
 
-// Whether the scene refuses the map `map` with REDDO2D_RANGE at the line 4 of the game, which names the map
-static int turn_refused(const char *map)
+// whether the scene of the game `text` with the map `map` answers `answer` at the line `at` of the game
+static int made_is(const char *text, const char *map, unsigned int answer, unsigned int at)
 {
     unsigned int line = 0u;
     s_atlases[0] = &s_atlas;
     s_maps[0] = &s_map;
-    return texts_read(s_text, map) &&
+    return texts_read(text, map) &&
            (EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
-                       .atlases = s_atlases, .maps = s_maps, .owner = g_view_owner,
-                       .line_out = &line) == REDDO2D_RANGE) &&
-           (line == 4u);
+                       .atlases = s_atlases, .maps = s_maps, .owner = g_view_owner, .line_out = &line) == answer) &&
+           (line == at);
+}
+
+// Whether the scene refuses the map `map` with REDDO2D_RANGE at the line 4 of the game, which names the map
+static int turn_refused(const char *map)
+{
+    return made_is(s_text, map, REDDO2D_RANGE, 4u);
 }
 
 // The gid 536870914 has the turn of 60 degrees, and the gid 268435458 the turn of 120 degrees. The gid 3221225473
@@ -523,6 +531,42 @@ static void slants_checked(void)
               "two shadow tiles on two lines of a hexagonal map give ten sides");
 }
 
+// the game of the check with the lines `lines` from its line 5
+#define CHECK_TILEMAPS(lines)                                                                                          \
+    "game tiles\n"                                                                                                     \
+    "view 32 24\n"                                                                                                     \
+    "atlas a a.atlas\n"                                                                                                \
+    "map one maps/one.tmx\n" lines "\n"
+
+// a map of one cell with the layers `layers`
+#define CHECK_ONE_CELL(layers)                                                                                         \
+    "<map width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"8\">"                                                 \
+    "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">"              \
+    "<image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>" layers "</map>"
+
+// The map has the layer of tiles `ground` and then the image layer `sky`
+static void tilemaps_found_checked(void)
+{
+    cli_check(made_is(CHECK_TILEMAPS("tilemap one ground"), CHECK_TINTED(""), REDDO2D_READ, 0u) &&
+                  (s_scene.layer_tilemap[0][0] == 0u) && (s_scene.layer_tilemap[0][1] == REDDO2D_NONE),
+              "a scene finds the tilemap of a layer, and a layer with no statement has none");
+    cli_check(made_is(s_text, CHECK_TINTED(""), REDDO2D_READ, 0u) && (s_scene.layer_tilemap[0][0] == REDDO2D_NONE),
+              "a scene of a game with no tilemap finds none for each layer");
+    cli_check(made_is(CHECK_TILEMAPS("tilemap one roof"), CHECK_TINTED(""), REDDO2D_NAME_UNKNOWN, 5u),
+              "a tilemap of a layer that the map does not hold is a refusal at its line");
+    cli_check(made_is(CHECK_TILEMAPS("tilemap one sky"), CHECK_TINTED(""), REDDO2D_NAME_UNKNOWN, 5u),
+              "a tilemap of a layer that is not of tiles is a refusal at its line");
+    cli_check(made_is(CHECK_TILEMAPS("tilemap one ground\ntilemap one ground"), CHECK_TINTED(""), REDDO2D_TWICE, 6u),
+              "a second tilemap of a layer is a refusal at its line");
+    cli_check(made_is(CHECK_TILEMAPS("tilemap one sky"),
+                      CHECK_ONE_CELL("<imagelayer name=\"sky\"><image source=\"tiles.png\"/></imagelayer>"
+                                     "<layer name=\"sky\" width=\"1\" height=\"1\"><data encoding=\"csv\">1</data>"
+                                     "</layer>"),
+                      REDDO2D_READ, 0u) &&
+                  (s_scene.layer_tilemap[0][0] == REDDO2D_NONE) && (s_scene.layer_tilemap[0][1] == 0u),
+              "a tilemap finds its layer of tiles after a layer of an image with the same name");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -538,6 +582,7 @@ int program_main(int word_count, char **words)
     gaps_checked();
     moves_checked();
     frames_checked();
+    tilemaps_found_checked();
     shadows_checked();
     slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
