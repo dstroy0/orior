@@ -13,7 +13,7 @@
 // layer of tiles or of an image.
 //
 // A gid between the tiles of two tilesets draws nothing. The offset of a tileset moves its tiles, and a tile that it
-// moves into the view shows there
+// moves into the view shows there. An animated tile shows the tile of its frame at the time of the step
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -427,6 +427,44 @@ static void moves_checked(void)
               "the reach of the greatest offset passes the range of 16.16 in 32 bits");
 }
 
+// A map of 3 by 1 cells of 8 by 8 with the gids 1, 2 and 1 turned over across. Its tileset has the two halves of the
+// image, and the frames `frames` animate its tile 0
+#define CHECK_ANIMATED(frames)                                                                                         \
+    "<map width=\"3\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"                                                  \
+    "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">"               \
+    "<image source=\"tiles.png\" width=\"16\" height=\"8\"/>"                                                          \
+    "<tile id=\"0\"><animation>" frames "</animation></tile></tileset>"                                                \
+    "<layer name=\"ground\" width=\"3\" height=\"1\"><data encoding=\"csv\">1,2,2147483649</data></layer></map>"
+
+// whether the animated tiles show the color `color` at the step `step` of the world
+static int frame_is(unsigned long long step, Color color)
+{
+    s_world.step = step;
+    return (drawn() == 0u) && pixel_is(0u, 0u, color) && pixel_is(7u, 7u, color) && pixel_is(16u, 0u, color) &&
+           pixel_is(8u, 0u, CHECK_YELLOW);
+}
+
+// The game runs at 60 steps a second. Thus the step 6 is at 100 milliseconds, and the step 9 at 150
+static void frames_checked(void)
+{
+    cli_check(shown_of(s_text, CHECK_ANIMATED("<frame tileid=\"0\" duration=\"100\"/>"
+                                              "<frame tileid=\"1\" duration=\"50\"/>")) &&
+                  frame_is(0ULL, CHECK_GRAY) && frame_is(5ULL, CHECK_GRAY) && frame_is(6ULL, CHECK_YELLOW) &&
+                  frame_is(8ULL, CHECK_YELLOW),
+              "an animated tile shows each frame for its duration");
+    cli_check(frame_is(9ULL, CHECK_GRAY) && frame_is(14ULL, CHECK_GRAY) && frame_is(15ULL, CHECK_YELLOW) &&
+                  frame_is(900000006ULL, CHECK_YELLOW),
+              "the frames start again after the last one");
+    cli_check(shown_of(s_text, CHECK_ANIMATED("<frame tileid=\"0\" duration=\"100\"/>"
+                                              "<frame tileid=\"1\" duration=\"0\"/>"
+                                              "<frame tileid=\"0\" duration=\"100\"/>")) &&
+                  frame_is(5ULL, CHECK_GRAY) && frame_is(6ULL, CHECK_YELLOW) && frame_is(6000ULL, CHECK_YELLOW),
+              "an animation stays on a frame with a duration of 0");
+    cli_check(shown_of(s_text, CHECK_ANIMATED("<frame tileid=\"1\" duration=\"100\"/>")) &&
+                  frame_is(0ULL, CHECK_YELLOW) && frame_is(77ULL, CHECK_YELLOW),
+              "an animation of one frame shows the tile of that frame");
+}
+
 // whether an edge of the surface goes from x0, y0 to x1, y1
 static int edge_found(float x0, float y0, float x1, float y1)
 {
@@ -492,6 +530,7 @@ int program_main(int word_count, char **words)
     tints_checked();
     gaps_checked();
     moves_checked();
+    frames_checked();
     shadows_checked();
     slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);

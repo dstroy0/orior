@@ -99,6 +99,10 @@ The data of a layer is CSV, or base64 with no compression, zlib, gzip or zstd. A
 or `.tsj` file of its own. The `tileoffset` of a tileset moves each of its tiles in the draw, `x` to the right and `y`
 down. A gid that no tileset takes draws nothing. A room is the size of its map, at most 32767 pixels across and down.
 
+An animated tile of a tileset plays its frames in the draw, each for its `duration` in milliseconds. The time is that of
+the steps of the game, and each such tile of the map shows the same frame at a step. The animation starts again after
+its last frame, and it stays on a frame with a `duration` of 0. The flags of the tile stay those of the tile in the map.
+
 A property of a tile that is a bool and true is a flag of the tile. The flag `solid` makes the tile solid, and a
 solid instance stops at it. The event `tile.<object>.<flag>` runs for an instance over a tile with the flag. The flag
 `shadow` makes the tile a shadow caster. Each side of the tile that no other tile with the flag covers blocks the

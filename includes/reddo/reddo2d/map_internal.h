@@ -20,8 +20,16 @@ typedef struct
     const CfgJsonToken *tokens;
 } MapSource;
 
+// the counts of the tiles of a tileset: its flags, its animations, and the frames of all of them
+typedef struct
+{
+    unsigned int flags;
+    unsigned int animations;
+    unsigned int frames;
+} MapTileCounts;
+
 // The counts of a file: the node of its map, its layers, and its layers of tiles. Then its tilesets, its objects,
-// and the flags of its tilesets
+// and the counts of the tiles of all its tilesets together
 typedef struct
 {
     unsigned int root;
@@ -29,7 +37,7 @@ typedef struct
     unsigned int tile_layers;
     unsigned int tilesets;
     unsigned int objects;
-    unsigned int flags;
+    MapTileCounts tiles;
 } MapCounts;
 
 // What a group gives the layers inside it. That is the sum of the offsets, and the product of the parallaxes and
@@ -75,7 +83,7 @@ unsigned int map_number(StatementWord word, double *value);
 // The head of the map at the node `node` into the map of `read`: its size, its tiles and its grid. The answer is
 // REDDO2D_READ or a refusal of reddo2d_map_read
 unsigned int map_head_filled(MapRead *read, unsigned int node);
-// The tileset at the node `node` into `tileset`, without its image or its flags. The answer is as above
+// The tileset at the node `node` into `tileset`, without its image, its flags or its animations. The answer is as above
 unsigned int map_tileset_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset);
 // The image of a tileset from the fields `names` of the node `node`: its path, its width and its height
 unsigned int map_image_filled(MapRead *read, unsigned int node, const char *const names[3], Reddo2dMapTileset *tileset);
@@ -86,6 +94,13 @@ unsigned int map_offset_filled(MapRead *read, unsigned int node, Reddo2dMapTiles
 // answer is REDDO2D_READ with `kept` 1 for a flag and 0 for any other property, or a refusal
 unsigned int map_flag_filled(MapRead *read, unsigned int node, unsigned int tile, Reddo2dMapFlag *flag,
                              unsigned int *kept);
+// The frame at the node `node` put next in `tileset`, in its last animation. The answer is REDDO2D_READ, or a refusal.
+// It is REDDO2D_RANGE for a tile past those of the tileset, or an animation whose time passes 32 bits
+unsigned int map_frame_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset);
+// The tables of the next tileset of the map file into `tileset`, at the next free flag, animation and frame of `map`
+void map_tiles_begun(const Reddo2dMap *map, Reddo2dMapTileset *tileset);
+// The flags, the animations and the frames of `tileset` counted in the tables of `map`, after its read
+void map_tiles_ended(Reddo2dMap *map, const Reddo2dMapTileset *tileset);
 // The layer at the node `node` of the kind `kind`, inside the groups `group`, put next in the map. The answer is as
 // above
 unsigned int map_layer_put(MapRead *read, unsigned int node, unsigned int kind, const MapGroup *group);
@@ -121,13 +136,14 @@ unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer, uns
 unsigned int map_tmx_counted(const Reddo2dXml *xml, MapCounts *counts);
 // The TMX of `read` into its map, in its laid tables. The answer is REDDO2D_READ or a refusal
 unsigned int map_tmx_read(MapRead *read);
-// The count of the flags of the TSX `xml`, and the TSX read into `tileset` with its flags. The answer is as above
-unsigned int map_tsx_counted(const Reddo2dXml *xml, unsigned int *flags);
+// The counts of the tiles of the TSX `xml` into `tiles`, and the TSX read into `tileset` with its flags and its
+// animations. The answer is as above
+unsigned int map_tsx_counted(const Reddo2dXml *xml, MapTileCounts *tiles);
 unsigned int map_tsx_read(MapRead *read, Reddo2dMapTileset *tileset);
 // The same four of TMJ and TSJ, from the `tokens` of `text`
 unsigned int map_tmj_counted(const char *text, const CfgJsonToken *tokens, MapCounts *counts);
 unsigned int map_tmj_read(MapRead *read);
-unsigned int map_tsj_counted(const char *text, const CfgJsonToken *tokens, unsigned int *flags);
+unsigned int map_tsj_counted(const char *text, const CfgJsonToken *tokens, MapTileCounts *tiles);
 unsigned int map_tsj_read(MapRead *read, Reddo2dMapTileset *tileset);
 
 #endif

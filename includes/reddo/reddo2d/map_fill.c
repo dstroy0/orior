@@ -242,6 +242,41 @@ unsigned int map_flag_filled(MapRead *read, unsigned int node, unsigned int tile
     return (*kept == 1u) ? map_text(source, node, "name", flag->name, REDDO2D_CHAIN_BYTES) : REDDO2D_READ;
 }
 
+unsigned int map_frame_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
+{
+    const MapSource *const source = read->source;
+    Reddo2dMapAnimation *const animation = &tileset->animations[tileset->animations_count - 1u];
+    Reddo2dMapFrame *const frame = &tileset->frames[tileset->frames_count];
+    *frame = (Reddo2dMapFrame){0u, 0u};
+    read->node = node;
+    unsigned int answer = map_whole(map_word(source, node, "tileid"), (double)REDDO2D_MAP_GID, &frame->tile);
+    answer = ((answer == REDDO2D_READ) && (frame->tile >= tileset->tiles)) ? REDDO2D_RANGE : answer;
+    // the most that the time of the animation has room for in 32 bits
+    answer = (answer == REDDO2D_READ) ? map_whole(map_word(source, node, "duration"),
+                                                  (double)(0xffffffffu - animation->total), &frame->duration)
+                                      : answer;
+    // a time of 0 after a frame is that of an animation that stays
+    const int stays = (frame->duration == 0u) || ((animation->count != 0u) && (animation->total == 0u));
+    animation->total = stays ? 0u : (animation->total + frame->duration);
+    animation->count += 1u;
+    tileset->frames_count += 1u;
+    return answer;
+}
+
+void map_tiles_begun(const Reddo2dMap *map, Reddo2dMapTileset *tileset)
+{
+    tileset->flags = map->flags + map->flags_count;
+    tileset->animations = map->animations + map->animations_count;
+    tileset->frames = map->frames + map->frames_count;
+}
+
+void map_tiles_ended(Reddo2dMap *map, const Reddo2dMapTileset *tileset)
+{
+    map->flags_count += tileset->flags_count;
+    map->animations_count += tileset->animations_count;
+    map->frames_count += tileset->frames_count;
+}
+
 // The color of the field into `value` as 0xaarrggbb: `#rrggbb`, whose alpha is whole, or `#aarrggbb`. It keeps its
 // value where the node has no such field, or an empty one. The answer is REDDO2D_READ or REDDO2D_NUMBER
 static unsigned int map_color(StatementWord word, embed_u32 *value)

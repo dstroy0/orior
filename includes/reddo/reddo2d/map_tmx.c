@@ -39,26 +39,75 @@ static unsigned int tmx_child(const Reddo2dXml *xml, unsigned int node, const ch
     return REDDO2D_NONE;
 }
 
-// The count of the properties of the tiles of the tileset at `node`. Each property is a step, and the walk passes over
-// the rest of each element that holds no tile
-static unsigned int tmx_flags_counted(const Reddo2dXml *xml, unsigned int node)
+// the count of the children of the node `node` whose name is `name`, 0 where `node` is REDDO2D_NONE
+static unsigned int tmx_children(const Reddo2dXml *xml, unsigned int node, const char *name)
 {
-    unsigned int flags = 0u;
-    for (unsigned int tile = node + 1u; tile < xml->nodes[node].end; tile = xml->nodes[tile].end)
+    unsigned int count = 0u;
+    for (unsigned int child = node + 1u; (node != REDDO2D_NONE) && (child < xml->nodes[node].end);
+         child = xml->nodes[child].end)
     {
-        const unsigned int properties = tmx_is(xml, tile, "tile") ? tmx_child(xml, tile, "properties") : REDDO2D_NONE;
-        for (unsigned int property = properties + 1u;
-             (properties != REDDO2D_NONE) && (property < xml->nodes[properties].end);
-             property = xml->nodes[property].end)
-        {
-            flags += tmx_is(xml, property, "property") ? 1u : 0u;
-        }
+        count += tmx_is(xml, child, name) ? 1u : 0u;
     }
-    return flags;
+    return count;
 }
 
-// The image, the offset and the flags of the tileset at `node` into `tileset`, its flags at `tileset->flags`. The
-// answer is REDDO2D_READ, or a refusal
+// The counts of the tiles of the tileset at `node` added to `tiles`: the properties, the animations that have a frame,
+// and the frames. The walk passes over each element that is no tile
+static void tmx_tiles_counted(const Reddo2dXml *xml, unsigned int node, MapTileCounts *tiles)
+{
+    for (unsigned int tile = node + 1u; tile < xml->nodes[node].end; tile = xml->nodes[tile].end)
+    {
+        const int is = tmx_is(xml, tile, "tile");
+        const unsigned int properties = is ? tmx_child(xml, tile, "properties") : REDDO2D_NONE;
+        const unsigned int frames = tmx_children(xml, is ? tmx_child(xml, tile, "animation") : REDDO2D_NONE, "frame");
+        tiles->flags += tmx_children(xml, properties, "property");
+        tiles->animations += (frames != 0u) ? 1u : 0u;
+        tiles->frames += frames;
+    }
+}
+
+// The flags and the animation of the tile at `node` put next in `tileset`. The answer is REDDO2D_READ, or a refusal. It
+// is REDDO2D_RANGE for a tile past those of the tileset that has any of them
+static unsigned int tmx_tile_read(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
+{
+    const Reddo2dXml *const xml = read->source->xml;
+    const unsigned int properties = tmx_child(xml, node, "properties");
+    const unsigned int animation = tmx_child(xml, node, "animation");
+    const unsigned int frames = tmx_children(xml, animation, "frame");
+    unsigned int id = 0u;
+    if ((properties == REDDO2D_NONE) && (frames == 0u))
+    {
+        return REDDO2D_READ;
+    }
+    read->node = node;
+    unsigned int answer = map_whole(map_word(read->source, node, "id"), (double)REDDO2D_MAP_GID, &id);
+    answer = ((answer == REDDO2D_READ) && (id >= tileset->tiles)) ? REDDO2D_RANGE : answer;
+    for (unsigned int property = properties + 1u;
+         (answer == REDDO2D_READ) && (properties != REDDO2D_NONE) && (property < xml->nodes[properties].end);
+         property = xml->nodes[property].end)
+    {
+        unsigned int kept = 0u;
+        answer = tmx_is(xml, property, "property")
+                     ? map_flag_filled(read, property, id, &tileset->flags[tileset->flags_count], &kept)
+                     : REDDO2D_READ;
+        tileset->flags_count += kept;
+    }
+    if ((answer != REDDO2D_READ) || (frames == 0u))
+    {
+        return answer;
+    }
+    tileset->animations[tileset->animations_count] = (Reddo2dMapAnimation){id, tileset->frames_count, 0u, 0u};
+    tileset->animations_count += 1u;
+    for (unsigned int frame = animation + 1u; (answer == REDDO2D_READ) && (frame < xml->nodes[animation].end);
+         frame = xml->nodes[frame].end)
+    {
+        answer = tmx_is(xml, frame, "frame") ? map_frame_filled(read, frame, tileset) : REDDO2D_READ;
+    }
+    return answer;
+}
+
+// The image, the offset, the flags and the animations of the tileset at `node` into `tileset`, each in the tables that
+// `tileset` has. The answer is REDDO2D_READ, or a refusal
 static unsigned int tmx_tileset_read(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
 {
     static const char *const names[3] = {"source", "width", "height"};
@@ -70,24 +119,7 @@ static unsigned int tmx_tileset_read(MapRead *read, unsigned int node, Reddo2dMa
     for (unsigned int tile = node + 1u; (answer == REDDO2D_READ) && (tile < xml->nodes[node].end);
          tile = xml->nodes[tile].end)
     {
-        const unsigned int properties = tmx_is(xml, tile, "tile") ? tmx_child(xml, tile, "properties") : REDDO2D_NONE;
-        unsigned int id = 0u;
-        read->node = tile;
-        answer = (properties != REDDO2D_NONE)
-                     ? map_whole(map_word(read->source, tile, "id"), (double)REDDO2D_MAP_GID, &id)
-                     : REDDO2D_READ;
-        answer = ((answer == REDDO2D_READ) && (properties != REDDO2D_NONE) && (id >= tileset->tiles)) ? REDDO2D_RANGE
-                                                                                                      : answer;
-        for (unsigned int property = properties + 1u;
-             (answer == REDDO2D_READ) && (properties != REDDO2D_NONE) && (property < xml->nodes[properties].end);
-             property = xml->nodes[property].end)
-        {
-            unsigned int kept = 0u;
-            answer = tmx_is(xml, property, "property")
-                         ? map_flag_filled(read, property, id, &tileset->flags[tileset->flags_count], &kept)
-                         : REDDO2D_READ;
-            tileset->flags_count += kept;
-        }
+        answer = tmx_is(xml, tile, "tile") ? tmx_tile_read(read, tile, tileset) : REDDO2D_READ;
     }
     return answer;
 }
@@ -109,7 +141,7 @@ static unsigned int tmx_groups(MapRead *read, unsigned int node, unsigned int ro
 
 unsigned int map_tmx_counted(const Reddo2dXml *xml, MapCounts *counts)
 {
-    *counts = (MapCounts){0u, 0u, 0u, 0u, 0u, 0u};
+    *counts = (MapCounts){0u, 0u, 0u, 0u, 0u, {0u, 0u, 0u}};
     const unsigned int root = tmx_root(xml);
     if ((root == REDDO2D_NONE) || !tmx_is(xml, root, "map"))
     {
@@ -125,7 +157,10 @@ unsigned int map_tmx_counted(const Reddo2dXml *xml, MapCounts *counts)
         counts->layers += (tiles || objects || tmx_is(xml, node, "imagelayer")) ? 1u : 0u;
         counts->tile_layers += tiles ? 1u : 0u;
         counts->tilesets += tileset ? 1u : 0u;
-        counts->flags += tileset ? tmx_flags_counted(xml, node) : 0u;
+        if (tileset)
+        {
+            tmx_tiles_counted(xml, node, &counts->tiles);
+        }
         for (unsigned int object = node + 1u; objects && (object < xml->nodes[node].end);
              object = xml->nodes[object].end)
         {
@@ -185,7 +220,7 @@ unsigned int map_tmx_read(MapRead *read)
         {
             Reddo2dMapTileset *const tileset = &map->tilesets[map->tilesets_count];
             map->tilesets_count += 1u;
-            tileset->flags = map->flags + map->flags_count;
+            map_tiles_begun(map, tileset);
             answer = map_tileset_filled(read, node, tileset);
             answer = (answer == REDDO2D_READ) ? map_whole(map_word(read->source, node, "firstgid"),
                                                           (double)REDDO2D_MAP_GID, &tileset->first_gid)
@@ -195,7 +230,7 @@ unsigned int map_tmx_read(MapRead *read)
                          : answer;
             answer = (answer == REDDO2D_READ) ? tmx_tileset_read(read, node, tileset) : answer;
             tileset->read = (tileset->source[0] == '\0') ? 1u : 0u;
-            map->flags_count += tileset->flags_count;
+            map_tiles_ended(map, tileset);
         }
         else if (tmx_is(xml, node, "layer"))
         {
@@ -214,14 +249,15 @@ unsigned int map_tmx_read(MapRead *read)
     return answer;
 }
 
-unsigned int map_tsx_counted(const Reddo2dXml *xml, unsigned int *flags)
+unsigned int map_tsx_counted(const Reddo2dXml *xml, MapTileCounts *tiles)
 {
     const unsigned int root = tmx_root(xml);
     if ((root == REDDO2D_NONE) || !tmx_is(xml, root, "tileset"))
     {
         return REDDO2D_MARKUP;
     }
-    *flags = tmx_flags_counted(xml, root);
+    *tiles = (MapTileCounts){0u, 0u, 0u};
+    tmx_tiles_counted(xml, root, tiles);
     return REDDO2D_READ;
 }
 

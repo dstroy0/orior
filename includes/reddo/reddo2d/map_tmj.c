@@ -19,19 +19,20 @@ static unsigned int tmj_count(const char *text, const CfgJsonToken *tokens, unsi
     return ((member != 0u) && (tokens[member].type == CFG_JSON_ARRAY)) ? tokens[member].count : 0u;
 }
 
-// the count of the properties of the tiles of the tileset `node`
-static unsigned int tmj_flags_counted(const char *text, const CfgJsonToken *tokens, unsigned int node)
+// The counts of the tiles of the tileset `node` added to `tiles`: the properties, the animations that have a frame, and
+// the frames
+static void tmj_tiles_counted(const char *text, const CfgJsonToken *tokens, unsigned int node, MapTileCounts *tiles)
 {
-    const unsigned int tiles = cfg_json_member(text, tokens, node, "tiles");
-    unsigned int flags = 0u;
-    unsigned int tile = tiles + 1u;
-    for (unsigned int at = 0u; (tiles != 0u) && (tokens[tiles].type == CFG_JSON_ARRAY) && (at < tokens[tiles].count);
-         at += 1u)
+    const unsigned int count = tmj_count(text, tokens, node, "tiles");
+    unsigned int tile = cfg_json_member(text, tokens, node, "tiles") + 1u;
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        flags += tmj_count(text, tokens, tile, "properties");
+        const unsigned int frames = tmj_count(text, tokens, tile, "animation");
+        tiles->flags += tmj_count(text, tokens, tile, "properties");
+        tiles->animations += (frames != 0u) ? 1u : 0u;
+        tiles->frames += frames;
         tile = tokens[tile].next;
     }
-    return flags;
 }
 
 // The counts of the layers of the array `layers` into `counts`, and of the layers of each group inside them
@@ -57,7 +58,7 @@ static void tmj_layers_counted(const char *text, const CfgJsonToken *tokens, uns
 
 unsigned int map_tmj_counted(const char *text, const CfgJsonToken *tokens, MapCounts *counts)
 {
-    *counts = (MapCounts){0u, 0u, 0u, 0u, 0u, 0u};
+    *counts = (MapCounts){0u, 0u, 0u, 0u, 0u, {0u, 0u, 0u}};
     if (tokens[0].type != CFG_JSON_OBJECT)
     {
         return REDDO2D_MARKUP;
@@ -68,14 +69,49 @@ unsigned int map_tmj_counted(const char *text, const CfgJsonToken *tokens, MapCo
     unsigned int tileset = tilesets + 1u;
     for (unsigned int at = 0u; at < counts->tilesets; at += 1u)
     {
-        counts->flags += tmj_flags_counted(text, tokens, tileset);
+        tmj_tiles_counted(text, tokens, tileset, &counts->tiles);
         tileset = tokens[tileset].next;
     }
     return REDDO2D_READ;
 }
 
-// The image, the offset and the flags of the tileset `node` into `tileset`, its flags at `tileset->flags`. The answer
-// is REDDO2D_READ, or a refusal
+// The flags and the animation of the tile `node` put next in `tileset`. The answer is REDDO2D_READ, or a refusal. It is
+// REDDO2D_RANGE for a tile past those of the tileset that has any of them
+static unsigned int tmj_tile_read(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
+{
+    const CfgJsonToken *const tokens = read->source->tokens;
+    const unsigned int listed = tmj_count(read->source->text, tokens, node, "properties");
+    const unsigned int frames = tmj_count(read->source->text, tokens, node, "animation");
+    unsigned int id = 0u;
+    read->node = node;
+    unsigned int answer = map_whole(map_word(read->source, node, "id"), (double)REDDO2D_MAP_GID, &id);
+    answer = ((answer == REDDO2D_READ) && ((listed != 0u) || (frames != 0u)) && (id >= tileset->tiles)) ? REDDO2D_RANGE
+                                                                                                        : answer;
+    unsigned int property = tmj_member(read->source, node, "properties") + 1u;
+    for (unsigned int place = 0u; (answer == REDDO2D_READ) && (place < listed); place += 1u)
+    {
+        unsigned int kept = 0u;
+        answer = map_flag_filled(read, property, id, &tileset->flags[tileset->flags_count], &kept);
+        tileset->flags_count += kept;
+        property = tokens[property].next;
+    }
+    if ((answer != REDDO2D_READ) || (frames == 0u))
+    {
+        return answer;
+    }
+    tileset->animations[tileset->animations_count] = (Reddo2dMapAnimation){id, tileset->frames_count, 0u, 0u};
+    tileset->animations_count += 1u;
+    unsigned int frame = tmj_member(read->source, node, "animation") + 1u;
+    for (unsigned int place = 0u; (answer == REDDO2D_READ) && (place < frames); place += 1u)
+    {
+        answer = map_frame_filled(read, frame, tileset);
+        frame = tokens[frame].next;
+    }
+    return answer;
+}
+
+// The image, the offset, the flags and the animations of the tileset `node` into `tileset`, each in the tables that
+// `tileset` has. The answer is REDDO2D_READ, or a refusal
 static unsigned int tmj_tileset_read(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
 {
     static const char *const names[3] = {"image", "imagewidth", "imageheight"};
@@ -88,20 +124,7 @@ static unsigned int tmj_tileset_read(MapRead *read, unsigned int node, Reddo2dMa
     unsigned int tile = tiles + 1u;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
     {
-        const unsigned int properties = tmj_member(read->source, tile, "properties");
-        const unsigned int listed = tmj_count(read->source->text, tokens, tile, "properties");
-        unsigned int id = 0u;
-        read->node = tile;
-        answer = map_whole(map_word(read->source, tile, "id"), (double)REDDO2D_MAP_GID, &id);
-        answer = ((answer == REDDO2D_READ) && (listed != 0u) && (id >= tileset->tiles)) ? REDDO2D_RANGE : answer;
-        unsigned int property = properties + 1u;
-        for (unsigned int place = 0u; (answer == REDDO2D_READ) && (place < listed); place += 1u)
-        {
-            unsigned int kept = 0u;
-            answer = map_flag_filled(read, property, id, &tileset->flags[tileset->flags_count], &kept);
-            tileset->flags_count += kept;
-            property = tokens[property].next;
-        }
+        answer = tmj_tile_read(read, tile, tileset);
         tile = tokens[tile].next;
     }
     return answer;
@@ -203,7 +226,7 @@ unsigned int map_tmj_read(MapRead *read)
     {
         Reddo2dMapTileset *const tileset = &map->tilesets[map->tilesets_count];
         map->tilesets_count += 1u;
-        tileset->flags = map->flags + map->flags_count;
+        map_tiles_begun(map, tileset);
         answer = map_tileset_filled(read, node, tileset);
         answer = (answer == REDDO2D_READ)
                      ? map_whole(map_word(source, node, "firstgid"), (double)REDDO2D_MAP_GID, &tileset->first_gid)
@@ -212,20 +235,21 @@ unsigned int map_tmj_read(MapRead *read)
                                           : answer;
         answer = (answer == REDDO2D_READ) ? tmj_tileset_read(read, node, tileset) : answer;
         tileset->read = (tileset->source[0] == '\0') ? 1u : 0u;
-        map->flags_count += tileset->flags_count;
+        map_tiles_ended(map, tileset);
         node = source->tokens[node].next;
     }
     const MapGroup top = {0.0, 0.0, 1.0, 1.0, 1.0, 1u, MAP_TINT_NONE};
     return (answer == REDDO2D_READ) ? tmj_layers_read(read, tmj_member(source, 0u, "layers"), &top) : answer;
 }
 
-unsigned int map_tsj_counted(const char *text, const CfgJsonToken *tokens, unsigned int *flags)
+unsigned int map_tsj_counted(const char *text, const CfgJsonToken *tokens, MapTileCounts *tiles)
 {
     if (tokens[0].type != CFG_JSON_OBJECT)
     {
         return REDDO2D_MARKUP;
     }
-    *flags = tmj_flags_counted(text, tokens, 0u);
+    *tiles = (MapTileCounts){0u, 0u, 0u};
+    tmj_tiles_counted(text, tokens, 0u, tiles);
     return REDDO2D_READ;
 }
 

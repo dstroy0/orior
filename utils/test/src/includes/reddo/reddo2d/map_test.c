@@ -6,7 +6,8 @@
 // tables.
 //
 // The data of a layer reads the same in base64 with no compression, zlib, gzip and zstd. An isometric, a staggered and
-// a hexagonal map each read with their grid. Last, each refusal comes with its line
+// a hexagonal map each read with their grid. An animated tile has its frames, from each form of a tileset. Last, each
+// refusal comes with its line
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
@@ -23,6 +24,9 @@ static const char s_tmx[] =
     "tilewidth=\"16\" tileheight=\"16\" infinite=\"0\">\n"
     " <tileset firstgid=\"1\" name=\"ground\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"4\" columns=\"2\">\n"
     "  <image source=\"ground.png\" width=\"32\" height=\"32\"/>\n"
+    "  <tile id=\"0\">\n"
+    "   <animation><frame tileid=\"0\" duration=\"100\"/><frame tileid=\"1\" duration=\"50\"/></animation>\n"
+    "  </tile>\n"
     "  <tile id=\"1\">\n"
     "   <properties>\n"
     "    <property name=\"solid\" type=\"bool\" value=\"true\"/>\n"
@@ -67,6 +71,7 @@ static const char s_tsx[] =
     "  <properties>\n"
     "   <property name=\"spike\" type=\"bool\" value=\"true\"/>\n"
     "  </properties>\n"
+    "  <animation><frame tileid=\"0\" duration=\"100\"/><frame tileid=\"1\" duration=\"50\"/></animation>\n"
     " </tile>\n"
     "</tileset>\n";
 
@@ -75,7 +80,9 @@ static const char s_tmj[] =
     " \"tileheight\": 16,\n"
     " \"tilesets\": [{\"firstgid\": 1, \"name\": \"ground\", \"tilewidth\": 16, \"tileheight\": 16, \"tilecount\": 4,\n"
     "   \"columns\": 2, \"image\": \"ground.png\", \"imagewidth\": 32, \"imageheight\": 32,\n"
-    "   \"tiles\": [{\"id\": 1, \"properties\": [{\"name\": \"solid\", \"type\": \"bool\", \"value\": true}]},\n"
+    "   \"tiles\": [{\"id\": 0, \"animation\": [{\"tileid\": 0, \"duration\": 100}, {\"tileid\": 1, \"duration\": "
+    "50}]},\n"
+    "    {\"id\": 1, \"properties\": [{\"name\": \"solid\", \"type\": \"bool\", \"value\": true}]},\n"
     "    {\"id\": 2, \"properties\": [{\"name\": \"water\", \"type\": \"bool\", \"value\": false},\n"
     "     {\"name\": \"note\", \"type\": \"string\", \"value\": \"deep\"}]}]},\n"
     "  {\"firstgid\": 5, \"source\": \"props.tsj\"}],\n"
@@ -94,7 +101,8 @@ static const char s_tsj[] =
     "{\"name\": \"props\", \"tilewidth\": 16, \"tileheight\": 16, \"tilecount\": 2, \"columns\": 2,\n"
     " \"image\": \"props.png\", \"imagewidth\": 32, \"imageheight\": 16,\n"
     " \"tiles\": [{\"id\": 0, \"properties\": [{\"name\": \"spike\", \"type\": \"bool\", "
-    "\"value\": true}]}]}\n";
+    "\"value\": true}],\n"
+    "  \"animation\": [{\"tileid\": 0, \"duration\": 100}, {\"tileid\": 1, \"duration\": 50}]}]}\n";
 
 // the length of a terminated text of the check, a few thousand bytes at most
 static unsigned int length_of(const char *text)
@@ -113,6 +121,24 @@ static unsigned int read_of(Reddo2dMap *map, const char *text, unsigned int *lin
 static int same(const void *left, const void *right, size_t count)
 {
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = count) == 0;
+}
+
+// Whether each tileset of `map` has the one animation of its tile 0, with the tile 0 for 100 milliseconds and the tile
+// 1 for 50. Then whether the first gid of each tileset alone has an animation
+static int animations_read(const Reddo2dMap *map)
+{
+    static const Reddo2dMapAnimation animation = {0u, 0u, 2u, 150u};
+    static const Reddo2dMapFrame frames[2] = {{0u, 100u}, {1u, 50u}};
+    static const embed_u32 gids[7] = {0u, 1u, 0u, 0u, 0u, 1u, 0u};
+    int read = (map->tilesets_count == 2u) && (map->gid_end == 7u) && same(map->gid_animation, gids, sizeof(gids));
+    for (unsigned int at = 0u; read && (at < map->tilesets_count); at += 1u)
+    {
+        const Reddo2dMapTileset *const tileset = &map->tilesets[at];
+        read = (tileset->animations_count == 1u) && (tileset->frames_count == 2u) &&
+               same(tileset->animations, &animation, sizeof(animation)) &&
+               same(tileset->frames, frames, sizeof(frames));
+    }
+    return read;
 }
 
 static void tmx_checked(void)
@@ -168,6 +194,7 @@ static void tmx_checked(void)
                   (map->tiles.rows == 3u) && (map->tiles.width == REDDO2D_FIXED(16)) &&
                   (map->tiles.height == REDDO2D_FIXED(16)),
               "the flag solid fills the grid of solid tiles by rows and by columns");
+    cli_check(animations_read(map), "an animated tile of TMX and of TSX has its frames, and its gid has the animation");
     cli_check((EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = 6u) == 1u) &&
                   (EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map,
                               .gid = 3u | REDDO2D_MAP_FLIP_ACROSS) == 0u) &&
@@ -209,6 +236,7 @@ static void tmj_checked(void)
                   same(twin->bits, s_map.bits, sizeof(embed_u32) * 12u) && same(twin->solid, s_map.solid, 12u) &&
                   same(twin->names, s_map.names, sizeof(twin->names)),
               "the gids, the bits and the solid tiles of TMJ are those of TMX");
+    cli_check(animations_read(twin), "an animated tile of TMJ and of TSJ has its frames, and its gid the animation");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_twin, .owner = g_view_owner);
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
 }
@@ -340,6 +368,40 @@ static void offsets_checked(void)
     }
 }
 
+// Three animations of one tileset, each with its first frame after the frames of the one before it. The time of an
+// animation is 0 where a frame has a duration of 0. An animation with no frame is no animation
+static void animations_checked(void)
+{
+    static const char *const maps[2] = {
+        "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"><tileset firstgid=\"1\" tilecount=\"5\">"
+        "<tile id=\"0\"><animation/></tile>"
+        "<tile id=\"1\"><animation><frame tileid=\"1\" duration=\"10\"/></animation></tile>"
+        "<tile id=\"4\"><animation><frame tileid=\"0\" duration=\"10\"/><frame tileid=\"2\" duration=\"0\"/>"
+        "<frame tileid=\"3\" duration=\"10\"/></animation></tile>"
+        "<tile id=\"3\"><animation><frame tileid=\"4\" duration=\"7\"/><frame tileid=\"0\" duration=\"8\"/>"
+        "</animation></tile></tileset></map>",
+        "{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"layers\": [], \"tilesets\": [\n"
+        " {\"firstgid\": 1, \"tilecount\": 5, \"tiles\": [{\"id\": 0, \"animation\": []},\n"
+        "  {\"id\": 1, \"animation\": [{\"tileid\": 1, \"duration\": 10}]},\n"
+        "  {\"id\": 4, \"animation\": [{\"tileid\": 0, \"duration\": 10}, {\"tileid\": 2, \"duration\": 0},\n"
+        "   {\"tileid\": 3, \"duration\": 10}]},\n"
+        "  {\"id\": 3, \"animation\": [{\"tileid\": 4, \"duration\": 7}, {\"tileid\": 0, \"duration\": 8}]}]}]}"};
+    static const Reddo2dMapAnimation animations[3] = {{1u, 0u, 1u, 10u}, {4u, 1u, 3u, 0u}, {3u, 4u, 2u, 15u}};
+    static const embed_u32 gids[6] = {0u, 0u, 1u, 0u, 3u, 2u};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        unsigned int line = 0u;
+        cli_check((read_of(&s_map, maps[at], &line) == REDDO2D_READ) &&
+                      (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner,
+                                  .line_out = &line) == REDDO2D_READ) &&
+                      (s_map.tilesets[0].animations_count == 3u) && (s_map.tilesets[0].frames_count == 6u) &&
+                      same(s_map.tilesets[0].animations, animations, sizeof(animations)) &&
+                      same(s_map.gid_animation, gids, sizeof(gids)),
+                  "each animation has its place, its frames and its time, and one with no frame is none");
+        EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    }
+}
+
 // An isometric map of 1 by 1 with 2 layers. Its tile 1 is solid, and its second layer, at the line 4, holds `gid`
 #define CHECK_SOLID(gid)                                                                                               \
     "<map orientation=\"isometric\" width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"8\">\n"                     \
@@ -367,6 +429,28 @@ static int refused(const char *text, unsigned int answer, unsigned int line)
     unsigned int at = 0u;
     const unsigned int read = read_of(&s_map, text, &at);
     return (read == answer) && (at == line) && (s_map.cells[0] == NULL);
+}
+
+// a map whose tileset of 2 tiles has an animation of the tile `id`, with the frames `frames` at the line 3
+#define CHECK_FRAMES(id, frames)                                                                                       \
+    "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"><tileset firstgid=\"1\" tilecount=\"2\">\n"        \
+    "<tile id=\"" id "\"><animation>\n" frames "</animation></tile></tileset></map>"
+
+static void frames_refused(void)
+{
+    cli_check(refused(CHECK_FRAMES("0", "<frame tileid=\"2\" duration=\"9\"/>"), REDDO2D_RANGE, 3u) &&
+                  refused(CHECK_FRAMES("2", "<frame tileid=\"0\" duration=\"9\"/>"), REDDO2D_RANGE, 2u) &&
+                  refused("{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"tilesets\": [\n"
+                          " {\"firstgid\": 1, \"tilecount\": 2, \"tiles\": [{\"id\": 0, \"animation\": [\n"
+                          "  {\"tileid\": 2, \"duration\": 9}]}]}]}",
+                          REDDO2D_RANGE, 3u),
+              "a frame or an animated tile past the tiles of its tileset is past its bounds");
+    cli_check(refused(CHECK_FRAMES("0", "<frame tileid=\"0\" duration=\"-1\"/>"), REDDO2D_RANGE, 3u) &&
+                  refused(CHECK_FRAMES("0", "<frame tileid=\"0\" duration=\"4000000000\"/>\n"
+                                            "<frame tileid=\"1\" duration=\"4000000000\"/>"),
+                          REDDO2D_RANGE, 4u) &&
+                  refused(CHECK_FRAMES("0", "<frame tileid=\"0\" duration=\"long\"/>"), REDDO2D_NUMBER, 3u),
+              "a duration below 0, no number, or whose sum passes 32 bits is refused at the line of its frame");
 }
 
 static void refusals_checked(void)
@@ -470,6 +554,8 @@ int program_main(int word_count, char **words)
     solids_checked();
     tints_checked();
     offsets_checked();
+    animations_checked();
+    frames_refused();
     refusals_checked();
     return cli_on_check();
 }

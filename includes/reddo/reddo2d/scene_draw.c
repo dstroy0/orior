@@ -227,13 +227,30 @@ static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned i
     *y = place_y - (((embed_i64)draw->own_y * layer->parallax_y) / SCENE_WHOLE) - draw->view_y;
 }
 
+// The tile that the animation `animation` of `tileset` shows at the time `time` in milliseconds. A frame shows from its
+// start to before its end, and a frame with a duration of 0 stays
+static unsigned int draw_frame_tile(const Reddo2dMapTileset *tileset, const Reddo2dMapAnimation *animation,
+                                    unsigned long long time)
+{
+    unsigned long long left = (animation->total != 0u) ? (time % animation->total) : time;
+    unsigned int at = 0u;
+    while (((at + 1u) < animation->count) && (tileset->frames[animation->first + at].duration != 0u) &&
+           (left >= tileset->frames[animation->first + at].duration))
+    {
+        left -= tileset->frames[animation->first + at].duration;
+        at += 1u;
+    }
+    return tileset->frames[animation->first + at].tile;
+}
+
 // The tile of the gid `raw` of `map`, with its flips. The bottom left of the box of its cell is at `x`, `bottom` in
 // 16.16, and the offset of its tileset moves it from there. A tile taller than the cell grows up from the bottom of the
 // cell, as Tiled draws it. A tile that turns across its diagonal is as high as it was wide, and its bottom stays on the
 // bottom of the cell.
 //
 // A tile with the flag `shadow` is the renderer of a caster with no self shadows, at the cutoff of Unity, on each
-// layer. A gid that no tileset of the map takes has no picture, and it draws nothing
+// layer. A gid that no tileset of the map takes has no picture, and it draws nothing. An animated tile draws the tile
+// of its frame at the time of the step, with the flips and the flags of the gid
 static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, embed_u32 raw, embed_i64 x,
                       embed_i64 bottom, embed_u32 layer, embed_u32 light)
 {
@@ -248,7 +265,11 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
                                                                           : COMPOSITOR_SHADOW_TAKES,
                            SCENE_CASTER_CUTOFF, REDDO2D_LAYERS_ALL, REDDO2D_RENDERING_DEFAULT, 0};
     const Reddo2dMapTileset *const tileset = &map->tilesets[at];
-    const unsigned int local = gid - tileset->first_gid;
+    // the finish gives each gid of a tileset its place in the table
+    const embed_u32 animated = map->gid_animation[gid];
+    const unsigned long long time = (draw->world->step * 1000ULL) / draw->world->game->speed;
+    const unsigned int local = (animated != 0u) ? draw_frame_tile(tileset, &tileset->animations[animated - 1u], time)
+                                                : (gid - tileset->first_gid);
     // the scale of a window is a small whole number
     const unsigned int scale = (unsigned int)draw->scale;
     const Reddo2dSceneFrame frame = {

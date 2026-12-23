@@ -9,7 +9,8 @@
 //
 // The data of a layer of tiles is CSV, or base64 with no compression, zlib, gzip, or zstd. Each tile is its gid, with
 // the flips of Tiled in its top four bits. A tileset that a map names by its `source` reads from its own TSX or TSJ
-// file, which the caller gives. A property of a tile that is a bool and true is a flag of the tile.
+// file, which the caller gives. A property of a tile that is a bool and true is a flag of the tile. An animated tile
+// has its frames, each a tile of the same tileset with its time.
 //
 // Last, the finish gives each flag a bit, and each place of the map the bits of its tiles in all the layers. The flag
 // `solid` fills the grid of solid tiles of the physics, by rows and by columns (map.c). That grid is a box for each
@@ -86,9 +87,30 @@ typedef struct
     char name[REDDO2D_CHAIN_BYTES];
 } Reddo2dMapFlag;
 
+// A frame of an animated tile: the tile in its tileset, and its time in milliseconds
+typedef struct
+{
+    unsigned int tile;
+    unsigned int duration;
+} Reddo2dMapFrame;
+
+// An animation of a tile of a tileset: the tile, its first frame in the frames of the tileset, and their count. Then
+// the time of all its frames in milliseconds. That time is 0 where a frame has a duration of 0, and the animation then
+// stays on that frame
+typedef struct
+{
+    unsigned int tile;
+    unsigned int first;
+    unsigned int count;
+    unsigned int total;
+} Reddo2dMapAnimation;
+
 // A tileset: its first gid, its count of tiles, its columns, and its tiles in pixels. It holds the move of each of its
 // tiles in 16.16, down where `offset_y` is above 0. It holds its name, the path of its own file where it has one, and
-// its image with the size of the image. Last are its flags with their count, and whether the map has its tiles, 1 or 0
+// its image with the size of the image.
+//
+// Then come its flags, its animations and the frames of its animations, each with its count. Last is whether the map
+// has its tiles, 1 or 0
 typedef struct
 {
     unsigned int first_gid;
@@ -107,6 +129,10 @@ typedef struct
     unsigned int image_height;
     Reddo2dMapFlag *flags;
     unsigned int flags_count;
+    Reddo2dMapAnimation *animations;
+    unsigned int animations_count;
+    Reddo2dMapFrame *frames;
+    unsigned int frames_count;
     unsigned int read;
     unsigned int line;
 } Reddo2dMapTileset;
@@ -129,7 +155,8 @@ typedef struct
     unsigned int line;
 } Reddo2dMapObject;
 
-// the cells of a map: its tables, its finish, and the flags of each tileset of its own file
+// the cells of a map: its tables, its finish, and the flags, the animations and the frames of each tileset of its own
+// file
 #define REDDO2D_MAP_CELLS (2u + REDDO2D_MAP_TILESETS)
 
 // A map as the read gives it. It holds its size in tiles, and the width and the height of a tile in pixels, each
@@ -140,11 +167,12 @@ typedef struct
 // where the first row or column moves, as the index `even` of Tiled has it.
 //
 // Then come its tables, each with its count. They are the layers, the tilesets, the objects, and the gids of its layers
-// of tiles, layer after layer. Last of them are the flags of the tilesets in the map file.
+// of tiles, layer after layer. Last of them are the flags, the animations and the frames of the tilesets in the map
+// file.
 //
-// The finish gives the names of the flags in order, each a bit, and the bits of each gid. Then it gives the bits of
-// each place, the flips that the gids of its layers hold, and the grid of the solid tiles. Last are the cells of the
-// map and their tier
+// The finish gives the names of the flags in order, each a bit, and the bits of each gid. For each gid it also gives
+// the place of its animation in its tileset plus 1, 0 for none. Then it gives the bits of each place, the flips that
+// the gids of its layers hold, and the grid of the solid tiles. Last are the cells of the map and their tier
 typedef struct
 {
     unsigned int width;
@@ -165,9 +193,14 @@ typedef struct
     unsigned int gids_count;
     Reddo2dMapFlag *flags;
     unsigned int flags_count;
+    Reddo2dMapAnimation *animations;
+    unsigned int animations_count;
+    Reddo2dMapFrame *frames;
+    unsigned int frames_count;
     char names[REDDO2D_MAP_FLAGS][REDDO2D_CHAIN_BYTES];
     unsigned int names_count;
     embed_u32 *gid_bits;
+    embed_u32 *gid_animation;
     unsigned int gid_end;
     embed_u32 *bits;
     embed_u32 flips;
@@ -221,17 +254,18 @@ typedef struct
 // - REDDO2D_UNKNOWN for an oblique map, an infinite map, or data in a form that Tiled does not write.
 // - REDDO2D_NUMBER for a number or data that does not read, and REDDO2D_RANGE for a number past its bounds. A map or a
 //   tile with no width or no height is past its bounds. So is a staggered or a hexagonal map whose cells have none, as
-//   those of a tile 1 pixel wide. So are data of another count of tiles than the map.
+//   those of a tile 1 pixel wide. So are data of another count of tiles than the map. So are a frame past the tiles of
+//   its tileset, and an animation whose time in milliseconds passes 32 bits.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES or a path past REDDO2D_MAP_PATH_BYTES.
 // - REDDO2D_TOO_LARGE for a table past its bound, and REDDO2D_NO_CELL.
 //
 // The line of a refusal goes into `line_out`. A refusal gives back each cell of the map
 unsigned int reddo2d_map_read(const Reddo2dMapCfg *args);
-// The `length` bytes at `text`, the TSX or TSJ file of the tileset `tileset` of `map`, read into its flags. The answer
-// is REDDO2D_READ, or a refusal of reddo2d_map_read. A refusal changes nothing of the map
+// The `length` bytes at `text`, the TSX or TSJ file of the tileset `tileset` of `map`, read into its flags and its
+// animations. The answer is REDDO2D_READ, or a refusal of reddo2d_map_read. A refusal changes nothing of the map
 unsigned int reddo2d_map_tileset_read(const Reddo2dMapCfg *args);
 // The finish of `map` after the read of each tileset. It gives the bits of the flags, of each gid and of each place,
-// and the grid of solid tiles. The answer is REDDO2D_READ, or one of these refusals:
+// the animation of each gid, and the grid of solid tiles. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_NAME_UNKNOWN for a tileset that the caller did not read, or a gid past the tiles of the last tileset. A gid
 //   between the tiles of two tilesets, or before those of the first, is a tile with no picture and no flag.
 // - REDDO2D_UNKNOWN for a map that is not orthogonal with a layer that holds a solid tile, at the line of that layer.
