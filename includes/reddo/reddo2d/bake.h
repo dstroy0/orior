@@ -94,9 +94,11 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // can be NULL. Each page goes to `page_put` with `context`, and `atlas` takes the pages and a region for each frame.
 //
 // Where `companion_put` is not NULL, it takes the companions of each page with `context`. They are one page for each
-// kind that an image of the skeleton has in the art. A normal turns with its image on the page. The cover of the image
-// and the alpha of its `slot` blend it, and the tint and the blend mode of the `slot` do not. A skeleton that plays
-// live and a pose bake give no companion.
+// kind that an image of the skeleton has in the art. A normal turns with its image on the page.
+//
+// A pixel of one image has its texel whole, whatever the alpha of the color. A pixel of more than one has the mean of
+// their texels by their shares of the color. The tint of a `slot` changes no companion. A skeleton that plays live and
+// a pose bake give none.
 //
 // A frame draws at the whole scale `scale`, 1 where it is 0: each unit of the skeleton is that many pixels across and
 // down. The places, the boxes and the pivots of the regions are in those pixels.

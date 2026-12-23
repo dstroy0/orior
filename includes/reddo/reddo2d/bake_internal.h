@@ -346,10 +346,11 @@ void bake_companion_whole(const Raster *raster, const unsigned int *box, unsigne
 // the box `box` of `raster` filled with the flat normal or with white, by `kind`
 void bake_companion_filled(Raster *raster, const unsigned int *box, unsigned int kind);
 // The companions of the attachment `at` of the `slot` `slot` blended into their frames, for each kind of the pass. The
-// layer holds the color of the attachment with its clip. `box` is its covered box, and `within` is the box that its
-// draw can reach. The answer is REDDO2D_READ, or the refusal of a paint at the line of the attachment
+// layer holds the color of the attachment before its clip, and the frame does not have that color yet. `clipped` is 1
+// where the clip of the bake cuts it. `box` is its covered box, and `within` is the box that its draw can reach. The
+// answer is REDDO2D_READ, or the refusal of a paint at the line of the attachment
 unsigned int bake_companions_blended(Bake *bake, unsigned int slot, unsigned int at, const unsigned int *box,
-                                     const unsigned int *within);
+                                     const unsigned int *within, unsigned int clipped);
 // The capsules of each attachment of a live skeleton, through the place of its keys (bake_live.c)
 void bake_live_made(Bake *bake);
 // The joint of each `slot` of the pose of a live skeleton, and the draw order, into the frame `frame` of its tables

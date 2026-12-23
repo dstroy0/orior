@@ -208,8 +208,8 @@ static void frame_reach_ended(Bake *bake)
 
 // The layer of the attachment `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. Only
 // the box `within` of the layer can have cover. The clip and the blend work in the covered box of the layer alone, and
-// the box goes clear after. The companions of the attachment go into their frames by the same cover. The answer is
-// REDDO2D_READ, or the refusal of the paint of a companion
+// the box goes clear after. The companions of the attachment go into their frames by the same cover first, as they read
+// the alpha that the frame has under it. The answer is REDDO2D_READ, or the refusal of the paint of a companion
 static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped,
                                         const unsigned int *within)
 {
@@ -220,6 +220,8 @@ static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned 
         return REDDO2D_READ;
     }
     frame_reached(bake, box);
+    const unsigned int answer =
+        (bake->companions != 0u) ? bake_companions_blended(bake, slot, at, box, within, clipped) : REDDO2D_READ;
     // the blend code of a `slot` is a whole number from 0 to 3
     const embed_u32 mode = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND];
     const embed_u32 light = bake_light(posed, &bake->skeleton->attachments[at]);
@@ -235,8 +237,6 @@ static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned 
         EMBED_CALL(compositor_blend.row, CompositorBlendCfg, .target = bake->frame.pixels + start,
                    .source = bake->layer.pixels + start, .count = box[2], .light = light, .dark = dark, .mode = mode);
     }
-    const unsigned int answer =
-        (bake->companions != 0u) ? bake_companions_blended(bake, slot, at, box, within) : REDDO2D_READ;
     bake_cleared(&bake->layer, box);
     return answer;
 }

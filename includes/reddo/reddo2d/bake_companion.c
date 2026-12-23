@@ -4,8 +4,12 @@
 // image `<path>`, and `<path>_m` is its mask. Each is a group of the SVG art, or a part of the folder of the art.
 //
 // A companion draws right after its image, through the same matrix or the same triangles. The layer then has the cover
-// of the image with its clip. That cover, times the alpha of the light of the `slot`, blends the companion into a frame
-// of its own. An image with no companion blends the flat normal, or white.
+// of the image. A mesh can lie over itself. Thus each texel of its companion goes in by the alpha of its color, and the
+// cover of the layer divides the sum.
+//
+// A lamp blends the normal and the mask of a page by the cover of the pixel. Thus the frame of a companion keeps each
+// texel whole. A pixel of more than one image has the mean of their texels by their shares of the color. An image with
+// no companion gives the flat normal, or white.
 //
 // A normal holds a way and not a color. Its red is the way to the right across its image, and its green is the way up.
 // Thus a normal turns with its image. The way up stays at a right angle to the way across, as Unity takes the bitangent
@@ -20,16 +24,14 @@ static const char *const s_companion_ends[REDDO2D_COMPANIONS] = {"_n", "_m"};
 // the texel of an image with no companion: the flat normal, and white
 static const Color s_companion_none[REDDO2D_COMPANIONS] = {0xff8080ffu, 0xffffffffu};
 
-// The alpha of a normal that has its turn already, one below the 255 of a texel that the fill puts down
-#define COMPANION_TURNED 0xfe000000u
 // the furthest place on an image that a corner of a box takes, in widths and heights of the image
 #define COMPANION_FURTHEST 4096.0f
 
-// the turn of the normals of an image: the way to the right across it, and the way down at a right angle to that
+// The turn of the normals of an image: the way to the right across it, and the way down at a right angle to that. Each
+// is its x and its y, as the draw of a mesh takes them (compositor.h)
 typedef struct
 {
-    float across[2];
-    float down[2];
+    float way[4];
 } CompanionTurn;
 
 // whether the call `args` takes companions. A live skeleton paints nothing, and a pose bake gives no page
@@ -161,16 +163,11 @@ void bake_companion_images_laid(Bake *bake)
     }
 }
 
-// The texel `made` of a paint with the cover of its edge taken off, or `none` where the paint gave no cover
-static Color companion_uncovered(Color made, Color none)
+// the four channels of the texel `made` divided by the cover `cover` that they have, which is above 0
+static Color companion_uncovered(Color made, embed_u32 cover)
 {
-    const embed_u32 cover = made >> 24u;
-    if (cover == 0u)
-    {
-        return none;
-    }
-    embed_u32 out = 0xff000000u;
-    for (embed_u32 shift = 0u; shift < 24u; shift += 8u)
+    embed_u32 out = 0u;
+    for (embed_u32 shift = 0u; shift < 32u; shift += 8u)
     {
         const embed_u32 channel = ((((made >> shift) & 0xffu) * 255u) + (cover / 2u)) / cover;
         out |= ((channel < 255u) ? channel : 255u) << shift;
@@ -185,7 +182,9 @@ void bake_companion_whole(const Raster *raster, const unsigned int *box, unsigne
         Color *const row = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0];
         for (unsigned int x = 0u; x < box[2]; x += 1u)
         {
-            row[x] = companion_uncovered(row[x], s_companion_none[kind]);
+            const embed_u32 cover = ALPHA_OF(row[x]);
+            // a color has its alpha as its cover, and the divide thus gives an alpha of 255
+            row[x] = (cover != 0u) ? companion_uncovered(row[x], cover) : s_companion_none[kind];
         }
     }
 }
@@ -199,30 +198,10 @@ static CompanionTurn companion_turn(const VectorTransform *transform)
     const float y = (length > 0.0f) ? (transform->skew_y / length) : 0.0f;
     const float area = (transform->scale_x * transform->scale_y) - (transform->skew_x * transform->skew_y);
     const float side = (area < 0.0f) ? -1.0f : 1.0f;
-    return (CompanionTurn){{x, y}, {-y * side, x * side}};
+    return (CompanionTurn){{x, y, -y * side, x * side}};
 }
 
-// A way from -1 to 1 as a byte, with 0 at 128. A byte 0 is a step past -1, and it stays a byte 0 with no turn
-static embed_u32 companion_byte(float way)
-{
-    const float kept = arith_clamp_f32((way * 127.0f) + 128.0f, 0.0f, 255.0f);
-    // the kept value and its half are inside a byte
-    return (embed_u32)(kept + 0.5f);
-}
-
-// the normal `texel` turned by `turn`, with its blue as it is and an alpha of 0
-static Color companion_turned(Color texel, const CompanionTurn *turn)
-{
-    // a byte of a texel is a whole number that a float holds. Green is the way up, and the page goes down
-    const float right = ((float)RED_OF(texel) - 128.0f) / 127.0f;
-    const float down = -((float)GREEN_OF(texel) - 128.0f) / 127.0f;
-    const float x = (right * turn->across[0]) + (down * turn->down[0]);
-    const float y = (right * turn->across[1]) + (down * turn->down[1]);
-    return (companion_byte(x) << 16u) | (companion_byte(-y) << 8u) | BLUE_OF(texel);
-}
-
-// Each normal of the raster of the companion with an alpha of 255 in the box `box` turned by `turn`. A normal that has
-// its turn takes the alpha of COMPANION_TURNED, and no later triangle of its mesh turns it again
+// each normal of the raster of the companion in the box `box` turned by `turn`
 static void companion_box_turned(const Bake *bake, const unsigned int *box, const CompanionTurn *turn)
 {
     for (unsigned int y = 0u; y < box[3]; y += 1u)
@@ -230,7 +209,8 @@ static void companion_box_turned(const Bake *bake, const unsigned int *box, cons
         Color *const row = bake->companion.pixels + ((size_t)(box[1] + y) * bake->width) + box[0];
         for (unsigned int x = 0u; x < box[2]; x += 1u)
         {
-            row[x] = (ALPHA_OF(row[x]) == 255u) ? (companion_turned(row[x], turn) | COMPANION_TURNED) : row[x];
+            row[x] =
+                EMBED_CALL(compositor_mesh.normal_turned, CompositorNormalCfg, .normal = row[x], .turn = turn->way);
         }
     }
 }
@@ -289,7 +269,7 @@ static CompanionTurn companion_triangle_turn(const float *positions, const float
     const float area = (across[0] * down[1]) - (across[1] * down[0]);
     if (area == 0.0f)
     {
-        return (CompanionTurn){{1.0f, 0.0f}, {0.0f, 1.0f}};
+        return (CompanionTurn){{1.0f, 0.0f, 0.0f, 1.0f}};
     }
     const float x[2] = {second[0] - first[0], third[0] - first[0]};
     const float y[2] = {second[1] - first[1], third[1] - first[1]};
@@ -300,31 +280,25 @@ static CompanionTurn companion_triangle_turn(const float *positions, const float
     return companion_turn(&transform);
 }
 
-// The box of the triangle at `corner` in the pixels of the frame, inside the box `box`, into `part`
-static void companion_triangle_box(const Bake *bake, const embed_u32 *corner, const unsigned int *box,
-                                   unsigned int *part)
+// The sum of the texels of a mesh in the box `box` divided by the cover of its color, which the layer has
+static void companion_mesh_whole(const Bake *bake, const unsigned int *box)
 {
-    const unsigned int sides[2] = {bake->width, bake->height};
-    for (unsigned int side = 0u; side < 2u; side += 1u)
+    for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        const float one = bake->positions[(2u * corner[0]) + side];
-        const float two = bake->positions[(2u * corner[1]) + side];
-        const float three = bake->positions[(2u * corner[2]) + side];
-        unsigned int span[2];
-        bake_span(arith_min_f32(arith_min_f32(one, two), three), arith_max_f32(arith_max_f32(one, two), three),
-                  sides[side], span);
-        const unsigned int first = (span[0] > box[side]) ? span[0] : box[side];
-        const unsigned int end = span[0] + span[1];
-        const unsigned int box_end = box[side] + box[2u + side];
-        const unsigned int last = (end < box_end) ? end : box_end;
-        part[side] = first;
-        part[2u + side] = (last > first) ? (last - first) : 0u;
+        const size_t start = ((size_t)(box[1] + y) * bake->width) + box[0];
+        const Color *const layer = bake->layer.pixels + start;
+        Color *const row = bake->companion.pixels + start;
+        for (unsigned int x = 0u; x < box[2]; x += 1u)
+        {
+            const embed_u32 cover = ALPHA_OF(layer[x]);
+            row[x] = (cover != 0u) ? companion_uncovered(row[x], cover) : row[x];
+        }
     }
 }
 
 // The companion `companion` of the mesh of the attachment `at` drawn on its triangles, at the places of its vertices in
-// the pose. A mask goes in one draw. The normals go triangle after triangle, as each triangle has a turn of its own.
-// The answer is 0 where the image has no pixels
+// the pose. The alpha of the color of the mesh is the share of each texel. A mask goes in one draw. The normals go
+// triangle after triangle, as each triangle has a turn of its own. The answer is 0 where the image has no pixels
 static int companion_mesh_drawn(Bake *bake, unsigned int at, const BakeCompanion *companion, unsigned int kind,
                                 const unsigned int *box)
 {
@@ -339,17 +313,16 @@ static int companion_mesh_drawn(Bake *bake, unsigned int at, const BakeCompanion
     int drawn = (companion->image.width != 0u) && (companion->image.height != 0u);
     for (unsigned int place = 0u; drawn && (place < mesh->triangles); place += step)
     {
+        const CompanionTurn turn = companion_triangle_turn(bake->positions, uvs, &triangles[place]);
         drawn = EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &bake->companion,
                            .source = &companion->image, .positions = bake->positions, .uvs = uvs,
                            .triangles = &triangles[place], .vertices = mesh->vertices, .count = step, .linear = 1,
-                           .texels = normals ? COMPOSITOR_TEXELS_WHOLE : COMPOSITOR_TEXELS_KEPT);
-        if (drawn && normals)
-        {
-            const CompanionTurn turn = companion_triangle_turn(bake->positions, uvs, &triangles[place]);
-            unsigned int part[4];
-            companion_triangle_box(bake, &triangles[place], box, part);
-            companion_box_turned(bake, part, &turn);
-        }
+                           .texels = COMPOSITOR_TEXELS_WEIGHED, .weights = &bake->regions[at].image,
+                           .turn = normals ? turn.way : NULL);
+    }
+    if (drawn)
+    {
+        companion_mesh_whole(bake, box);
     }
     return drawn;
 }
@@ -406,23 +379,29 @@ static unsigned int companion_drawn(Bake *bake, unsigned int slot, unsigned int 
     return REDDO2D_READ;
 }
 
-// The texel `made` over the texel `under` by the cover `cover`, 0 to 255, in each of the four channels
-static Color companion_over(Color under, Color made, embed_u32 cover)
+// The mean of the texel `under` by the share `kept` and the texel `made` by the share `cover`, in each of the four
+// channels. The two shares are 255 times 255 at most, and `cover` is above 0
+static Color companion_mean(Color under, embed_u32 kept, Color made, embed_u32 cover)
 {
+    const embed_u32 whole = kept + cover;
     embed_u32 out = 0u;
     for (embed_u32 shift = 0u; shift < 32u; shift += 8u)
     {
         const embed_u32 low = (under >> shift) & 0xffu;
         const embed_u32 high = (made >> shift) & 0xffu;
-        out |= (((low * (255u - cover)) + (high * cover) + 127u) / 255u) << shift;
+        out |= (((low * kept) + (high * cover) + (whole / 2u)) / whole) << shift;
     }
     return out;
 }
 
 // The raster of the companion blended into the frame of the kind `kind` in the box `box`. Where `drawn` is 0, the texel
-// of an image with no companion takes its place. The cover is the alpha of the layer times `light`, the alpha of the
-// light
-static void companion_blended(const Bake *bake, unsigned int kind, const unsigned int *box, int drawn, embed_u32 light)
+// of an image with no companion takes its place. The cover of the image is the alpha of the layer times its clip, where
+// `clipped` is 1, times `light`, the alpha of the light.
+//
+// The frame of the colors does not have the image yet. Its alpha is the share of what is there, less the part that the
+// image covers. An image with the blend mode of `added` covers nothing
+static void companion_blended(const Bake *bake, unsigned int kind, const unsigned int *box, int drawn, embed_u32 light,
+                              unsigned int clipped, int added)
 {
     // a normal has an alpha of 255, and the alpha of a mask is a value
     const Color whole = (kind == REDDO2D_COMPANION_NORMALS) ? 0xff000000u : 0u;
@@ -431,20 +410,27 @@ static void companion_blended(const Bake *bake, unsigned int kind, const unsigne
         const size_t start = ((size_t)(box[1] + y) * bake->width) + box[0];
         const Color *const layer = bake->layer.pixels + start;
         const Color *const made = bake->companion.pixels + start;
+        const Color *const color = bake->frame.pixels + start;
         Color *const frame = bake->companion_frame[kind].pixels + start;
         for (unsigned int x = 0u; x < box[2]; x += 1u)
         {
-            const embed_u32 cover = ((ALPHA_OF(layer[x]) * light) + 127u) / 255u;
+            // a cover of 0 to 1 is a share of 255 once scaled and rounded
+            const embed_u32 clip = (clipped != 0u) ? (embed_u32)((bake->cover[start + x] * 255.0f) + 0.5f) : 255u;
+            const embed_u32 cut = ((ALPHA_OF(layer[x]) * clip) + 127u) / 255u;
+            const embed_u32 cover = ((cut * light) + 127u) / 255u;
+            const embed_u32 kept = ALPHA_OF(color[x]) * (added ? 255u : (255u - cover));
             const Color texel = (drawn != 0) ? (made[x] | whole) : s_companion_none[kind];
-            frame[x] = (cover != 0u) ? companion_over(frame[x], texel, cover) : frame[x];
+            frame[x] = (cover != 0u) ? companion_mean(frame[x], kept, texel, cover * 255u) : frame[x];
         }
     }
 }
 
 unsigned int bake_companions_blended(Bake *bake, unsigned int slot, unsigned int at, const unsigned int *box,
-                                     const unsigned int *within)
+                                     const unsigned int *within, unsigned int clipped)
 {
     const embed_u32 light = bake_light(&bake->pose.slots[slot], &bake->skeleton->attachments[at]) >> 24u;
+    // the blend code of a `slot` is a whole number from 0 to 3
+    const int added = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND] == COMPOSITOR_ADDITIVE;
     unsigned int answer = REDDO2D_READ;
     for (unsigned int kind = 0u; (answer == REDDO2D_READ) && (kind < REDDO2D_COMPANIONS); kind += 1u)
     {
@@ -456,7 +442,7 @@ unsigned int bake_companions_blended(Bake *bake, unsigned int slot, unsigned int
         answer = companion_drawn(bake, slot, at, kind, box, &drawn);
         if (answer == REDDO2D_READ)
         {
-            companion_blended(bake, kind, box, drawn, light);
+            companion_blended(bake, kind, box, drawn, light, clipped, added);
         }
         // a transparent edge of the image has no cover, and its companion can have texels there
         unsigned int made[4];

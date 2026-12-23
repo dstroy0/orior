@@ -53,6 +53,7 @@ typedef struct CompositorGlyphRangeCfg CompositorGlyphRangeCfg;
 typedef struct CompositorGlyphBakeCfg CompositorGlyphBakeCfg;
 typedef struct CompositorGlyphFindCfg CompositorGlyphFindCfg;
 typedef struct CompositorTrianglesCfg CompositorTrianglesCfg;
+typedef struct CompositorNormalCfg CompositorNormalCfg;
 typedef struct CompositorCapsuleCfg CompositorCapsuleCfg;
 typedef struct CompositorCapsuleRowCfg CompositorCapsuleRowCfg;
 typedef struct CompositorSpriteCfg CompositorSpriteCfg;
@@ -128,9 +129,11 @@ _Static_assert((1u << COMPOSITOR_TILE_SHIFT) == COMPOSITOR_TILE, "the tile shift
 //   - color: the color multiplied by the alpha, over the target.
 //   - whole: the color with an alpha of 255, whatever alpha the image has, over the target.
 //   - kept: the four channels as the image has them, in the place of the pixel of the target.
+//   - weighed: the four channels by the alpha of another image at the same UV, over the target.
 #define COMPOSITOR_TEXELS_COLOR 0u
 #define COMPOSITOR_TEXELS_WHOLE 1u
 #define COMPOSITOR_TEXELS_KEPT 2u
+#define COMPOSITOR_TEXELS_WEIGHED 3u
 
 // The most lights over a surface. The widest box of a blur, in pixels: three boxes of it blur by a sigma near 127
 #define COMPOSITOR_LIGHTS 4u
@@ -871,11 +874,18 @@ void compositor_covered_row(const CompositorCoverCfg *args);
 //
 // Where `linear` is 1, the color is the mix of the four nearest texels, else the nearest texel. A UV past an edge of
 // the image takes the texel at that edge. Where `premultiplied` is 0, the call multiplies each texel by its alpha.
-// `texels` is a way of COMPOSITOR_TEXELS_COLOR to COMPOSITOR_TEXELS_KEPT, and only the first reads `premultiplied`.
+// `texels` is a way of COMPOSITOR_TEXELS_COLOR to COMPOSITOR_TEXELS_WEIGHED, and only the first reads `premultiplied`.
+//
+// The last alone reads `weights` and `turn`. The alpha of `weights` is the share of each texel. Thus the target keeps
+// the sum of the texels by their shares. Where `turn` is not NULL, each texel is a normal, and it takes the turn first.
+// `turn` holds the way to the right across the image and the way down it, x then y, each of length 1.
 //
 // The target has its colors multiplied by its alpha. The result is 1, or 0 with no pixel drawn. It is 0 where the
 // count is no multiple of 3, a place passes `vertices`, the image is empty, or a vertex lies past 65535 pixels
 int compositor_triangles(const CompositorTrianglesCfg *args);
+// The normal `normal` of an image turned by `turn`, as compositor_triangles turns it. Its red is the way to the right
+// from 0x01 to 0xff, and its green is the way up. The blue and the alpha stay
+embed_u32 compositor_normal_turned(const CompositorNormalCfg *args);
 
 struct CompositorInitCfg
 {
@@ -1220,6 +1230,14 @@ struct CompositorTrianglesCfg
     int linear;
     int premultiplied;
     embed_u32 texels;
+    const Raster *weights;
+    const float *turn;
+};
+
+struct CompositorNormalCfg
+{
+    embed_u32 normal;
+    const float *turn;
 };
 
 struct CompositorCoverCfg
@@ -1377,10 +1395,12 @@ EMBED_TABLE_STORAGE CompositorBlurNs compositor_blur_table EMBED_UNUSED = {
 typedef struct
 {
     int (*triangles)(const CompositorTrianglesCfg *args);
+    embed_u32 (*normal_turned)(const CompositorNormalCfg *args);
 } CompositorMeshNs;
-EMBED_TABLE_LAYOUT(CompositorMeshNs, triangles);
+EMBED_TABLE_LAYOUT(CompositorMeshNs, triangles, normal_turned);
 EMBED_TABLE_STORAGE CompositorMeshNs compositor_mesh EMBED_UNUSED = {
     .triangles = compositor_triangles,
+    .normal_turned = compositor_normal_turned,
 };
 
 #endif

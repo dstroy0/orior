@@ -10,7 +10,10 @@
 // The image gives the nearest texel, or the mix of the four nearest texels. The mix goes across and then down, with
 // the four channels of a texel as lanes of 16 bits in one word. The result goes over the target. Each pixel of the
 // target has its colors multiplied by its alpha. A normal map and a mask hold values and no colors. Thus a texel can
-// also go with an alpha of 255, or with its four channels in the place of the pixel of the target
+// also go with an alpha of 255, or with its four channels in the place of the pixel of the target.
+//
+// A mesh can lie over itself, and a clear texel of its color then shows the color under it. Thus a texel of its normal
+// map or of its mask goes over the target by the alpha of that color. A normal turns with its triangle first
 #include "../arith/arith.h"
 #include "compositor_internal.h"
 
@@ -125,6 +128,41 @@ EMBED_INLINE embed_u32 mesh_over(embed_u32 target, embed_u32 source)
     return mesh_pack(kept + mesh_spread(source));
 }
 
+// `source` over `target` by the share `share` of 255. Each of the four channels rounds as compositor_rounded rounds,
+// and a sum stays at 255
+EMBED_INLINE embed_u32 mesh_weighed(embed_u32 target, embed_u32 source, embed_u32 share)
+{
+    const unsigned long long lifted = (mesh_spread(source) * share) + MESH_LANE_HALF;
+    const unsigned long long over = ((lifted + ((lifted >> 8u) & MESH_LANES)) >> 8u) & MESH_LANES;
+    const unsigned long long under = (mesh_spread(target) * (255u - share)) + MESH_LANE_HALF;
+    const unsigned long long kept = ((under + ((under >> 8u) & MESH_LANES)) >> 8u) & MESH_LANES;
+    return mesh_pack(kept + over);
+}
+
+// A way from -1 to 1 as a byte, with 0 at 128. A byte 0 is a step past -1, and it stays a byte 0 with no turn
+EMBED_INLINE embed_u32 mesh_way(float way)
+{
+    const float kept = arith_clamp_f32((way * 127.0f) + 128.0f, 0.0f, 255.0f);
+    // the kept value and its half are inside a byte
+    return (embed_u32)(kept + 0.5f);
+}
+
+// the normal `normal` turned by `turn` (compositor_normal_turned)
+EMBED_INLINE embed_u32 mesh_turned(embed_u32 normal, const float *turn)
+{
+    // a byte of a texel is a whole number that a float holds. Green is the way up, and the target goes down
+    const float right = ((float)((normal >> 16u) & 0xffu) - 128.0f) / 127.0f;
+    const float down = -((float)((normal >> 8u) & 0xffu) - 128.0f) / 127.0f;
+    const float x = (right * turn[0]) + (down * turn[2]);
+    const float y = (right * turn[1]) + (down * turn[3]);
+    return (normal & 0xff0000ffu) | (mesh_way(x) << 16u) | (mesh_way(-y) << 8u);
+}
+
+embed_u32 compositor_normal_turned(const CompositorNormalCfg *args)
+{
+    return mesh_turned(args->normal, args->turn);
+}
+
 // Twice the area of the triangle `from`, `to`, and the place `x`, `y`, in steps squared. It is above 0 where the place
 // lies to the side of the edge where a triangle of the fill lies
 EMBED_INLINE long long mesh_edge(const MeshVertex *from, const MeshVertex *to, long long x, long long y)
@@ -226,7 +264,16 @@ EMBED_INLINE void mesh_row_filled(const CompositorTrianglesCfg *args, const Mesh
         const float u = (part_a * vertex[0]->u) + (part_b * vertex[1]->u) + (part_c * vertex[2]->u);
         const float v = (part_a * vertex[0]->v) + (part_b * vertex[1]->v) + (part_c * vertex[2]->v);
         const embed_u32 made = mesh_sampled(&source, u, v, linear, premultiplied, texels);
-        row[x] = (texels == COMPOSITOR_TEXELS_KEPT) ? made : mesh_over(row[x], made);
+        if (texels == COMPOSITOR_TEXELS_WEIGHED)
+        {
+            // the alpha of the color mixes as the draw of the color mixes it
+            const embed_u32 share = mesh_sampled(args->weights, u, v, linear, 1, COMPOSITOR_TEXELS_COLOR) >> 24u;
+            row[x] = mesh_weighed(row[x], (args->turn != NULL) ? mesh_turned(made, args->turn) : made, share);
+        }
+        else
+        {
+            row[x] = (texels == COMPOSITOR_TEXELS_KEPT) ? made : mesh_over(row[x], made);
+        }
         weight_a += edges[0].step;
         weight_b += edges[1].step;
         weight_c += edges[2].step;
@@ -265,6 +312,10 @@ static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshV
         {
             mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_KEPT);
         }
+        else if (args->texels == COMPOSITOR_TEXELS_WEIGHED)
+        {
+            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_WEIGHED);
+        }
         else if (args->linear == 0)
         {
             mesh_row_filled(args, vertex, edges, span, share, row, 0, args->premultiplied, COMPOSITOR_TEXELS_COLOR);
@@ -282,8 +333,11 @@ static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshV
 
 int compositor_triangles(const CompositorTrianglesCfg *args)
 {
+    const Raster *const weights = args->weights;
+    const int weighed = args->texels == COMPOSITOR_TEXELS_WEIGHED;
     if (((args->count % 3u) != 0u) || (args->source == NULL) || (args->source->width == 0u) ||
-        (args->source->height == 0u))
+        (args->source->height == 0u) ||
+        (weighed && ((weights == NULL) || (weights->width == 0u) || (weights->height == 0u))))
     {
         return 0;
     }

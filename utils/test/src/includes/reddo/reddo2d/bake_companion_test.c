@@ -4,9 +4,12 @@
 // the image `face`, and `face_m` gives its mask. A normal turns with its region, its bone and each triangle of its
 // mesh. A mirror turns it over. A mask keeps its four channels as its file has them.
 //
-// The cover of the color, its clip and the alpha of its `slot` blend a companion. An image with no companion gives the
-// flat normal or white. A group of the SVG art gives a companion too. Two frames with the same colors and other normals
-// take two places. A bake with no companion takes the bytes of a bake that asks for none
+// The companion of a pixel that one image alone covers is whole, as a lamp blends it by the cover of the pixel. Two
+// images blend theirs by their shares of the color. A clear texel of a mesh keeps the normal under it. An image with no
+// companion gives the flat normal or white.
+//
+// A group of the SVG art gives a companion too. Two frames with the same colors and other normals take two places. A
+// bake with no companion takes the bytes of a bake that asks for none
 #include "../../../../../../includes/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
@@ -57,6 +60,16 @@ static const char s_over[] = "skeleton over\nx -8\ny -8\nsize 16 16\nfps 1\nbone
                              "slot root.body attachment face\nslot root.front attachment plain\nskin default\n"
                              "attachment root.body.face region width 4 height 4\n"
                              "attachment root.front.plain region width 4 height 4\n" CHECK_STILL;
+// The image `plain` at half alpha over the image `face`, then the same with the two at half alpha. Last, `plain` adds
+// its color to that of `face`
+#define CHECK_PAIR(BODY, FRONT)                                                                                        \
+    "skeleton pair\nx -8\ny -8\nsize 16 16\nfps 1\nbone root\n"                                                        \
+    "slot root.body attachment face" BODY "\nslot root.front attachment plain" FRONT "\nskin default\n"                \
+    "attachment root.body.face region width 4 height 4\n"                                                              \
+    "attachment root.front.plain region width 4 height 4\n" CHECK_STILL
+static const char s_over_half[] = CHECK_PAIR("", " color ffffff80");
+static const char s_half_both[] = CHECK_PAIR(" color ffffff80", " color ffffff80");
+static const char s_over_added[] = CHECK_PAIR("", " blend additive");
 // the image `face` under a clip whose right side cuts its third column in half
 static const char s_clipped[] = "skeleton cut\nx -8\ny -8\nsize 16 16\nfps 1\nbone root\n"
                                 "slot root.mask attachment half\nslot root.body attachment face\nskin default\n"
@@ -86,6 +99,12 @@ static const char s_mesh[] = CHECK_MESH "triangles 0 1 2 0 2 3\nvertices -4 -4 4
 static const char s_mesh_turned[] = CHECK_MESH "triangles 0 1 2 0 2 3\nvertices 4 -4 4 4 -4 4 -4 -4\nend\n" CHECK_STILL;
 static const char s_mesh_twice[] =
     CHECK_MESH "triangles 0 1 2 0 2 3 0 1 2\nvertices -4 -4 4 -4 4 4 -4 4\nend\n" CHECK_STILL;
+// A mesh of two squares of 8 by 8 pixels at one place. The first shows the left column of its image, and the second
+// shows the right column over it
+static const char s_mesh_fold[] = CHECK_HEAD "attachment root.body.face mesh\n"
+                                             "uvs 0 0 0.25 0 0.25 1 0 1 0.75 0 1 0 1 1 0.75 1\n"
+                                             "triangles 0 1 2 0 2 3 4 5 6 4 6 7\n"
+                                             "vertices -4 -4 4 -4 4 4 -4 4 -4 -4 4 -4 4 4 -4 4\nend\n" CHECK_STILL;
 
 // The art of SVG: a green box, its normals to the right, and its mask at two times its size. Each lies at a place of
 // its own on the file
@@ -311,24 +330,53 @@ static void mask_checked(void)
     }
 }
 
-// The cover of the color blends the companion. The cases are a soft edge, a `slot` of half alpha, a clip, and an image
-// with no companion on top. Half of the way from the flat normal to the right is a red of 0xc0
+// whether each channel of `color` is within 2 of that of `middle`
+static int color_near(Color color, Color middle)
+{
+    return near(RED_OF(color), RED_OF(middle)) && near(GREEN_OF(color), GREEN_OF(middle)) &&
+           near(BLUE_OF(color), BLUE_OF(middle)) && near(ALPHA_OF(color), ALPHA_OF(middle));
+}
+
+// The colors of the image `face` at the alpha `left` in its left column and at `right` in its right column
+static void face_alphas(embed_u32 left, embed_u32 right)
+{
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        s_colors[at] = (s_colors[at] & 0x00ffffffu) | ((((at % 2u) == 0u) ? left : right) << 24u);
+    }
+}
+
+// The companion of a pixel that one image covers is whole. The cases are a soft edge, a `slot` of half alpha, an image
+// of half alpha and a clip. Two images take their shares. Half of the way from the flat normal to the right is a red
+// of 0xc0
 static void covers_checked(void)
 {
-    cli_check((baked(s_between) == REDDO2D_READ) && (s_regions[0].width == 5u), "a region between two pixels bakes");
-    const Color soft = normal_of(0u, 1u);
-    cli_check(near(RED_OF(soft), 0xc0u) && (GREEN_OF(soft) == 0x80u) && near(BLUE_OF(soft), 0xc0u) &&
-                  (ALPHA_OF(soft) == 0xffu) && near(RED_OF(normal_of(4u, 1u)), 0xc0u) &&
-                  (normal_of(1u, 1u) == CHECK_RIGHT),
-              "a normal at a soft edge fades to the flat normal");
-    cli_check(near(ALPHA_OF(mask_of(0u, 1u)), 0xa0u) && near(GREEN_OF(mask_of(0u, 1u)), 0xb0u),
-              "a mask at a soft edge fades to white in each channel");
-    cli_check((baked(s_faint) == REDDO2D_READ) && near(RED_OF(normal_of(1u, 1u)), 0xc0u) &&
-                  near(ALPHA_OF(mask_of(1u, 1u)), 0xa0u),
-              "the alpha of the slot takes its share, and its color does not");
-    cli_check((baked(s_clipped) == REDDO2D_READ) && (s_regions[0].width == 3u) && (normal_of(1u, 1u) == CHECK_RIGHT) &&
-                  near(RED_OF(normal_of(2u, 1u)), 0xc0u),
-              "a clip cuts the normals as it cuts the colors");
+    cli_check((baked(s_between) == REDDO2D_READ) && (s_regions[0].width == 5u) &&
+                  near(ALPHA_OF(pixel_of(s_page, 0u, 0u, 1u)), 0x80u),
+              "a region between two pixels bakes with soft edges");
+    cli_check((normal_of(0u, 1u) == CHECK_RIGHT) && (normal_of(4u, 1u) == CHECK_RIGHT) &&
+                  (normal_of(1u, 1u) == CHECK_RIGHT) && (mask_of(0u, 1u) == CHECK_MASK),
+              "a soft edge has the whole normal and the whole mask of its image");
+    cli_check((baked(s_faint) == REDDO2D_READ) && companion_is(REDDO2D_COMPANION_NORMALS, CHECK_RIGHT) &&
+                  companion_is(REDDO2D_COMPANION_MASK, CHECK_MASK),
+              "a slot of half alpha keeps the whole normal and the whole mask");
+    face_alphas(0x80u, 0x80u);
+    cli_check((baked(s_face) == REDDO2D_READ) && near(ALPHA_OF(pixel_of(s_page, 0u, 1u, 1u)), 0x80u) &&
+                  companion_is(REDDO2D_COMPANION_NORMALS, CHECK_RIGHT) &&
+                  companion_is(REDDO2D_COMPANION_MASK, CHECK_MASK),
+              "an image of half alpha keeps the whole normal and the whole mask");
+    face_alphas(0xffu, 0xffu);
+    cli_check((baked(s_clipped) == REDDO2D_READ) && (s_regions[0].width == 3u) &&
+                  near(ALPHA_OF(pixel_of(s_page, 0u, 2u, 1u)), 0x80u) && (normal_of(1u, 1u) == CHECK_RIGHT) &&
+                  (normal_of(2u, 1u) == CHECK_RIGHT) && (mask_of(2u, 1u) == CHECK_MASK),
+              "a pixel that a clip cuts in half keeps the whole normal and the whole mask");
+    cli_check((baked(s_over_half) == REDDO2D_READ) && color_near(normal_of(1u, 1u), 0xffc080c0u) &&
+                  color_near(mask_of(1u, 1u), 0xa0c0b090u),
+              "an image of half alpha over another takes half of the normal and of the mask");
+    cli_check((baked(s_half_both) == REDDO2D_READ) && color_near(normal_of(1u, 1u), 0xffaa80d5u),
+              "two images of half alpha give the upper one two thirds");
+    cli_check((baked(s_over_added) == REDDO2D_READ) && color_near(normal_of(1u, 1u), 0xffc080c0u),
+              "an image that adds its color takes half, as the color under it stays whole");
     cli_check((baked(s_over) == REDDO2D_READ) && companion_is(REDDO2D_COMPANION_NORMALS, CHECK_FLAT) &&
                   companion_is(REDDO2D_COMPANION_MASK, CHECK_WHITE),
               "an image with no companion puts the flat normal and white over the image under it");
@@ -371,6 +419,27 @@ static void meshes_checked(void)
     cli_check((baked(s_mesh_twice) == REDDO2D_READ) && companion_is(REDDO2D_COMPANION_NORMALS, CHECK_RIGHT) &&
                   companion_is(REDDO2D_COMPANION_MASK, CHECK_MASK),
               "a triangle over another one takes the place of its normals and its mask");
+    s_right[1] = 0xff80ff80u;
+    s_right[3] = 0xff80ff80u;
+    s_mask[1] = CHECK_WHITE;
+    s_mask[3] = CHECK_WHITE;
+    face_alphas(0xffu, 0u);
+    cli_check((baked(s_mesh_fold) == REDDO2D_READ) && companion_is(REDDO2D_COMPANION_NORMALS, CHECK_RIGHT) &&
+                  companion_is(REDDO2D_COMPANION_MASK, CHECK_MASK),
+              "a clear texel of a triangle keeps the normal and the mask of the triangle under it");
+    face_alphas(0xffu, 0x80u);
+    cli_check((baked(s_mesh_fold) == REDDO2D_READ) && color_near(normal_of(4u, 4u), 0xffbfc080u) &&
+                  color_near(mask_of(4u, 4u), 0xa0c0b090u),
+              "a texel of half alpha takes half of the normal and of the mask under it");
+    face_alphas(0x80u, 0xffu);
+    cli_check((baked(s_mesh) == REDDO2D_READ) && color_near(normal_of(0u, 4u), CHECK_RIGHT) &&
+                  color_near(mask_of(0u, 4u), CHECK_MASK),
+              "a mesh of half alpha keeps the whole normal and the whole mask");
+    face_alphas(0xffu, 0xffu);
+    s_right[1] = CHECK_RIGHT;
+    s_right[3] = CHECK_RIGHT;
+    s_mask[1] = CHECK_MASK;
+    s_mask[3] = CHECK_MASK;
 }
 
 // the art `text` read, and the skeleton `skeleton` baked from it and from `count` parts at `parts`

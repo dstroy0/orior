@@ -128,6 +128,38 @@ static void values_checked(void)
               "a kept texel with an alpha of 0 takes the place of the pixel");
 }
 
+// The quad drawn from the value `value` over a target of white, by the alpha of the texel `weight` and through the turn
+// `turn`. The first pixel
+static embed_u32 weighed_read(embed_u32 value, embed_u32 weight, const float *turn)
+{
+    embed_u32 value_pixel[1] = {value};
+    embed_u32 weight_pixel[1] = {weight};
+    const Raster values = {1u, 1u, value_pixel, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster weights = {1u, 1u, weight_pixel, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const float corners[8] = {0.0f, 0.0f, 2.0f, 0.0f, 2.0f, 2.0f, 0.0f, 2.0f};
+    cleared();
+    s_pixels[0] = 0xffffffffu;
+    (void)EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target, .source = &values,
+                     .positions = corners, .uvs = s_whole, .triangles = s_quad, .vertices = 4u, .count = 6u,
+                     .linear = 1, .texels = COMPOSITOR_TEXELS_WEIGHED, .weights = &weights, .turn = turn);
+    return s_pixels[0];
+}
+
+// A weighed texel goes over the target by the alpha of another image, and not by its own alpha. A turn changes the two
+// ways of a normal first
+static void weighed_checked(void)
+{
+    // the turn of 90 degrees: a step to the right goes down, and a step down goes to the left
+    static const float s_turn[4] = {0.0f, 1.0f, -1.0f, 0.0f};
+    cli_check(weighed_read(0x40c0e020u, 0xff102030u, NULL) == 0x40c0e020u,
+              "a weighed texel under a whole weight takes the place of the pixel with its four channels");
+    cli_check(weighed_read(0x40c0e020u, 0x00ffffffu, NULL) == 0xffffffffu, "a texel with no weight changes nothing");
+    cli_check(weighed_read(0x40c0e020u, 0x80000000u, NULL) == 0x9fdfef8fu,
+              "a half weight takes half of the texel and half of the pixel");
+    cli_check(weighed_read(0xffff8080u, 0xff000000u, s_turn) == 0xff800180u,
+              "a turn of 90 points a normal to the right down");
+}
+
 // Each refusal draws nothing
 static void refusals_checked(void)
 {
@@ -158,6 +190,7 @@ int program_main(int word_count, char **words)
     mix_checked();
     straight_checked();
     values_checked();
+    weighed_checked();
     refusals_checked();
     return cli_on_check();
 }
