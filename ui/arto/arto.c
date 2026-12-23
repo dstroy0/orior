@@ -1179,5 +1179,8 @@ int program_main(int argc, char **argv)
     {
         arto_phases_said(platform_clock_ns() - begun);
     }
+    // A run that refuses its source early can come here while the worker still starts the device. The worker pins
+    // pages of the pool, and the close frees them. This call waits for the worker, and so the close comes after it
+    (void)entry_on_device();
     return failed;
 }

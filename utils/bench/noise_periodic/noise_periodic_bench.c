@@ -240,5 +240,8 @@ int program_main(int argc, char **argv)
     mmgr_line_decimal(&line, (unsigned long long)failed, 1u);
     mmgr_line_put(&line, " failed\n");
     noise_periodic_bench_said(&line);
+    // The worker that starts the device pins pages of the pool, and the close frees them. This call waits for the
+    // worker, and so the close comes after it
+    (void)entry_on_device();
     return (failed == 0) ? 0 : 1;
 }

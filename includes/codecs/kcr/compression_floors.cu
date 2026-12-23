@@ -428,12 +428,16 @@ static int floors_slot_filled(const KcrFloorsJobRequest *request, FloorsSlot *sl
     // strips of a floor lie in order in the plan, each segment after the one before it
     for (unsigned int level = 1u; ok && (request->role == KCR_ROLE_DECODE) && (level <= request->cut); level += 1u)
     {
+        // a floor with no strips has no segment to read
+        if (request->level_count[level] == 0u)
+        {
+            continue;
+        }
         const unsigned int first = request->level_first[level];
         const unsigned int last = first + request->level_count[level] - 1u;
         const unsigned long long from = request->segment_at[first];
         const unsigned long long to = request->segment_at[last] + request->segment_room[last];
-        ok = (request->level_count[level] == 0u) ||
-             floors_carried_in((unsigned char *)cells->bytes + from, request->bytes + from, to - from);
+        ok = floors_carried_in((unsigned char *)cells->bytes + from, request->bytes + from, to - from);
     }
     if (ok == 0)
     {
@@ -537,14 +541,18 @@ static int floors_slot_emptied(const KcrFloorsJobRequest *request, FloorsSlot *s
         // past its room, and the copy then stops at the end of the room. The host codes that floor again
         for (unsigned int level = 1u; ok && (level <= request->cut); level += 1u)
         {
+            // a floor with no strips has no segment to read
+            if (request->level_count[level] == 0u)
+            {
+                continue;
+            }
             const unsigned int first = request->level_first[level];
             const unsigned int last = first + request->level_count[level] - 1u;
             const unsigned long long from = request->segment_at[first];
             const unsigned long long to =
                 request->segment_at[last] +
                 ((request->segment_overflow[last] == 0) ? request->segment_length[last] : request->segment_room[last]);
-            ok = (request->level_count[level] == 0u) ||
-                 floors_carried_out(request->bytes + from, floors->bytes + from, to - from);
+            ok = floors_carried_out(request->bytes + from, floors->bytes + from, to - from);
         }
         // the 0s at the end of each strip, which the range's finish leaves out as kcr_range_finish does
         for (unsigned long long strip = 0ULL; ok && (strip < strips); strip += 1ULL)
