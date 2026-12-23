@@ -86,9 +86,9 @@ typedef struct
     char name[REDDO2D_CHAIN_BYTES];
 } Reddo2dMapFlag;
 
-// A tileset: its first gid, its count of tiles, its columns, and its tiles in pixels. It holds its name, the path of
-// its own file where it has one, and its image with the size of the image. Last are its flags with their count, and
-// whether the map has its tiles, 1 or 0
+// A tileset: its first gid, its count of tiles, its columns, and its tiles in pixels. It holds the move of each of its
+// tiles in 16.16, down where `offset_y` is above 0. It holds its name, the path of its own file where it has one, and
+// its image with the size of the image. Last are its flags with their count, and whether the map has its tiles, 1 or 0
 typedef struct
 {
     unsigned int first_gid;
@@ -98,6 +98,8 @@ typedef struct
     unsigned int tile_height;
     unsigned int spacing;
     unsigned int margin;
+    embed_i32 offset_x;
+    embed_i32 offset_y;
     char name[REDDO2D_CHAIN_BYTES];
     char source[REDDO2D_MAP_PATH_BYTES];
     char image[REDDO2D_MAP_PATH_BYTES];
@@ -230,7 +232,8 @@ unsigned int reddo2d_map_read(const Reddo2dMapCfg *args);
 unsigned int reddo2d_map_tileset_read(const Reddo2dMapCfg *args);
 // The finish of `map` after the read of each tileset. It gives the bits of the flags, of each gid and of each place,
 // and the grid of solid tiles. The answer is REDDO2D_READ, or one of these refusals:
-// - REDDO2D_NAME_UNKNOWN for a tileset that the caller did not read, or a gid of no tileset.
+// - REDDO2D_NAME_UNKNOWN for a tileset that the caller did not read, or a gid past the tiles of the last tileset. A gid
+//   between the tiles of two tilesets, or before those of the first, is a tile with no picture and no flag.
 // - REDDO2D_UNKNOWN for a map that is not orthogonal with a layer that holds a solid tile, at the line of that layer.
 // - REDDO2D_TABLE_FULL for more names of flags than REDDO2D_MAP_FLAGS, and REDDO2D_NO_CELL.
 unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args);

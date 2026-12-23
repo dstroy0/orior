@@ -79,6 +79,9 @@ unsigned int map_head_filled(MapRead *read, unsigned int node);
 unsigned int map_tileset_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset);
 // The image of a tileset from the fields `names` of the node `node`: its path, its width and its height
 unsigned int map_image_filled(MapRead *read, unsigned int node, const char *const names[3], Reddo2dMapTileset *tileset);
+// The move of the tiles of a tileset at the node `node` into `tileset`: the `tileoffset` element of TMX, or the member
+// of that name in TMJ. The answer is as above
+unsigned int map_offset_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset);
 // The flag of the property at the node `node` of the tile `tile` into `flag`, where it is a bool that is true. The
 // answer is REDDO2D_READ with `kept` 1 for a flag and 0 for any other property, or a refusal
 unsigned int map_flag_filled(MapRead *read, unsigned int node, unsigned int tile, Reddo2dMapFlag *flag,

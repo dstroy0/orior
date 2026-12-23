@@ -310,6 +310,36 @@ static void tints_checked(void)
     }
 }
 
+// The offset of the tiles of a tileset in the map file, in TMX and in TMJ. Then the tileset of a file of its own, in
+// TSX and in TSJ. A tileset that gives no offset has 0 and 0
+static void offsets_checked(void)
+{
+    static const char *const maps[2] = {
+        "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"
+        "<tileset firstgid=\"1\" tilecount=\"1\"><tileoffset x=\"3\" y=\"-4\"/></tileset>"
+        "<tileset firstgid=\"2\" tilecount=\"1\"/><tileset firstgid=\"3\" source=\"own\"/></map>",
+        "{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"layers\": [], \"tilesets\": [\n"
+        " {\"firstgid\": 1, \"tilecount\": 1, \"tileoffset\": {\"x\": 3, \"y\": -4}},\n"
+        " {\"firstgid\": 2, \"tilecount\": 1}, {\"firstgid\": 3, \"source\": \"own\"}]}"};
+    static const char *const own[2] = {"<tileset tilecount=\"1\"><tileoffset x=\"-1.5\"/></tileset>",
+                                       "{\"tilecount\": 1, \"tileoffset\": {\"x\": -1.5}}"};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        unsigned int line = 0u;
+        cli_check((read_of(&s_map, maps[at], &line) == REDDO2D_READ) &&
+                      (s_map.tilesets[0].offset_x == REDDO2D_FIXED(3)) &&
+                      (s_map.tilesets[0].offset_y == REDDO2D_FIXED(-4)) && (s_map.tilesets[1].offset_x == 0) &&
+                      (s_map.tilesets[1].offset_y == 0),
+                  "a tileset has the offset of its tiles, 0 where it gives none");
+        cli_check(
+            (EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .map = &s_map, .tileset = 2u, .text = own[at],
+                        .length = length_of(own[at]), .owner = g_view_owner, .line_out = &line) == REDDO2D_READ) &&
+                (s_map.tilesets[2].offset_x == (REDDO2D_FIXED(-3) / 2)) && (s_map.tilesets[2].offset_y == 0),
+            "a tileset of its own file has the offset of its tiles");
+        EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    }
+}
+
 // An isometric map of 1 by 1 with 2 layers. Its tile 1 is solid, and its second layer, at the line 4, holds `gid`
 #define CHECK_SOLID(gid)                                                                                               \
     "<map orientation=\"isometric\" width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"8\">\n"                     \
@@ -377,6 +407,13 @@ static void refusals_checked(void)
                     "<layer tintcolor=\"ffff8040\"/></map>",
                     REDDO2D_NUMBER, 2u),
         "a tint that is no color of 6 or 8 digits after a # is refused at its line");
+    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<tileset firstgid=\"1\">\n"
+                      "<tileoffset x=\"wide\"/></tileset></map>",
+                      REDDO2D_NUMBER, 3u) &&
+                  refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<tileset firstgid=\"1\">\n"
+                          "<tileoffset y=\"40000\"/></tileset></map>",
+                          REDDO2D_RANGE, 3u),
+              "an offset of the tiles that is no number, or past 32767 pixels, is refused at its line");
     cli_check(refused("<map width=\"2\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<layer>\n"
                       "<data encoding=\"csv\">1</data></layer></map>",
                       REDDO2D_RANGE, 3u),
@@ -432,6 +469,7 @@ int program_main(int word_count, char **words)
     orientations_checked();
     solids_checked();
     tints_checked();
+    offsets_checked();
     refusals_checked();
     return cli_on_check();
 }

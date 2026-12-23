@@ -430,9 +430,37 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
     return (answer == REDDO2D_READ) ? scene_companions_made(scene, args) : answer;
 }
 
-// The layer of the compositor of each layer of each map of `game`. Then the reach of the largest tile of each map past
-// the box of its cell. A tile stands on the bottom left of its cell. Thus it reaches to the right and up. Each tile
-// counts by its greater side, as a turn across the diagonal swaps its sides
+// The reach `reach` of the tiles of `map` past the box of their cell, the greatest of its tilesets on each side and 0
+// at least. A tile stands on the bottom left of its cell. Thus it reaches to the right and up, and the offset of its
+// tileset moves it. Each tile counts by its greater side, as a turn across the diagonal swaps its sides
+static void scene_reached(const Reddo2dMap *map, embed_i64 reach[REDDO2D_REACH_SIDES])
+{
+    Reddo2dGridForm form;
+    EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
+    for (unsigned int side = 0u; side < REDDO2D_REACH_SIDES; side += 1u)
+    {
+        reach[side] = 0;
+    }
+    for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
+    {
+        const Reddo2dMapTileset *const tileset = &map->tilesets[at];
+        const unsigned int greater =
+            (tileset->tile_width > tileset->tile_height) ? tileset->tile_width : tileset->tile_height;
+        // a side of a tile is 4096 pixels at most, which 16.16 holds
+        const embed_i64 side = REDDO2D_FIXED(greater);
+        const embed_i64 past[REDDO2D_REACH_SIDES] = {[REDDO2D_REACH_LEFT] = -(embed_i64)tileset->offset_x,
+                                                     [REDDO2D_REACH_RIGHT] =
+                                                         (side - form.cell_width) + tileset->offset_x,
+                                                     [REDDO2D_REACH_UP] = (side - form.cell_height) - tileset->offset_y,
+                                                     [REDDO2D_REACH_DOWN] = tileset->offset_y};
+        for (unsigned int way = 0u; way < REDDO2D_REACH_SIDES; way += 1u)
+        {
+            reach[way] = (past[way] > reach[way]) ? past[way] : reach[way];
+        }
+    }
+}
+
+// the layer of the compositor of each layer of each map of `game`, and the reach of the tiles of each map
 static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, const Reddo2dMap *const *maps)
 {
     for (unsigned int file = 0u; file < game->count.maps; file += 1u)
@@ -449,23 +477,7 @@ static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, co
             tiles = tiles || (kind == REDDO2D_MAP_TILE_LAYER);
             objects = objects || (kind == REDDO2D_MAP_OBJECT_LAYER);
         }
-        unsigned int largest = 0u;
-        for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
-        {
-            const unsigned int side = (map->tilesets[at].tile_width > map->tilesets[at].tile_height)
-                                          ? map->tilesets[at].tile_width
-                                          : map->tilesets[at].tile_height;
-            largest = (side > largest) ? side : largest;
-        }
-        // a side of a tile is 4096 pixels at most, which 16.16 holds
-        const embed_i32 side = REDDO2D_FIXED(largest);
-        Reddo2dGridForm form;
-        EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
-        embed_i32 *const reach = scene->reach[file];
-        reach[REDDO2D_REACH_LEFT] = 0;
-        reach[REDDO2D_REACH_RIGHT] = (side > form.cell_width) ? (side - form.cell_width) : 0;
-        reach[REDDO2D_REACH_UP] = (side > form.cell_height) ? (side - form.cell_height) : 0;
-        reach[REDDO2D_REACH_DOWN] = 0;
+        scene_reached(map, scene->reach[file]);
     }
 }
 

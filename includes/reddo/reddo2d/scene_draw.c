@@ -228,18 +228,25 @@ static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned i
 }
 
 // The tile of the gid `raw` of `map`, with its flips. The bottom left of the box of its cell is at `x`, `bottom` in
-// 16.16. A tile taller than the cell grows up from the bottom of the cell, as Tiled draws it. A tile that turns across
-// its diagonal is as high as it was wide, and its bottom stays on the bottom of the cell. A tile with the flag `shadow`
-// is the renderer of a caster with no self shadows, at the cutoff of Unity, on each layer
+// 16.16, and the offset of its tileset moves it from there. A tile taller than the cell grows up from the bottom of the
+// cell, as Tiled draws it. A tile that turns across its diagonal is as high as it was wide, and its bottom stays on the
+// bottom of the cell.
+//
+// A tile with the flag `shadow` is the renderer of a caster with no self shadows, at the cutoff of Unity, on each
+// layer. A gid that no tileset of the map takes has no picture, and it draws nothing
 static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, embed_u32 raw, embed_i64 x,
                       embed_i64 bottom, embed_u32 layer, embed_u32 light)
 {
     const unsigned int gid = raw & REDDO2D_MAP_GID;
+    const unsigned int at = EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = gid);
+    if (at == REDDO2D_NONE)
+    {
+        return;
+    }
     const embed_u32 bits = map->gid_bits[(gid < map->gid_end) ? gid : 0u];
     const DrawRole role = {((bits & draw->scene->shadow_bit[file]) != 0u) ? COMPOSITOR_SHADOW_UNSHADOWED
                                                                           : COMPOSITOR_SHADOW_TAKES,
                            SCENE_CASTER_CUTOFF, REDDO2D_LAYERS_ALL, REDDO2D_RENDERING_DEFAULT, 0};
-    const unsigned int at = EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = gid);
     const Reddo2dMapTileset *const tileset = &map->tilesets[at];
     const unsigned int local = gid - tileset->first_gid;
     // the scale of a window is a small whole number
@@ -259,7 +266,8 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
                            (diagonal ? COMPOSITOR_FLIP_DIAGONAL : 0u);
     // the tiles of a tileset are inside 32767 pixels
     const embed_i32 high = (embed_i32)(diagonal ? tileset->tile_width : tileset->tile_height);
-    draw_region(draw, layer, x, bottom - REDDO2D_FIXED(high), 0, 0, &frame, light, flip, role);
+    draw_region(draw, layer, x + tileset->offset_x, (bottom + tileset->offset_y) - REDDO2D_FIXED(high), 0, 0, &frame,
+                light, flip, role);
 }
 
 // The tiles of the layer `at` of `map` that the view shows, line after line of its grid. A cell outside the view counts
@@ -267,7 +275,7 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
 static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, unsigned int at)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
-    const embed_i32 *const reach = draw->scene->reach[file];
+    const embed_i64 *const reach = draw->scene->reach[file];
     Reddo2dGridForm form;
     EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
     embed_i64 origin_x = 0;

@@ -57,14 +57,16 @@ static unsigned int tmx_flags_counted(const Reddo2dXml *xml, unsigned int node)
     return flags;
 }
 
-// The image and the flags of the tileset at `node` into `tileset`, its flags at `tileset->flags`. The answer is
-// REDDO2D_READ, or a refusal
+// The image, the offset and the flags of the tileset at `node` into `tileset`, its flags at `tileset->flags`. The
+// answer is REDDO2D_READ, or a refusal
 static unsigned int tmx_tileset_read(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
 {
     static const char *const names[3] = {"source", "width", "height"};
     const Reddo2dXml *const xml = read->source->xml;
     const unsigned int image = tmx_child(xml, node, "image");
+    const unsigned int offset = tmx_child(xml, node, "tileoffset");
     unsigned int answer = (image != REDDO2D_NONE) ? map_image_filled(read, image, names, tileset) : REDDO2D_READ;
+    answer = ((answer == REDDO2D_READ) && (offset != REDDO2D_NONE)) ? map_offset_filled(read, offset, tileset) : answer;
     for (unsigned int tile = node + 1u; (answer == REDDO2D_READ) && (tile < xml->nodes[node].end);
          tile = xml->nodes[tile].end)
     {

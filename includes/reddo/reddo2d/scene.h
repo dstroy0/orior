@@ -25,7 +25,8 @@
 
 typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 
-// the sides of the reach of a map, each in 16.16: how far a tile draws past the box of its cell on that side
+// The sides of the reach of a map: how far a tile draws past the box of its cell on that side. Each is 16.16 in 64
+// bits, as the greatest offset of a tileset and the side of its tile pass 32767 pixels together
 #define REDDO2D_REACH_LEFT 0u
 #define REDDO2D_REACH_RIGHT 1u
 #define REDDO2D_REACH_UP 2u
@@ -199,7 +200,7 @@ typedef struct
     unsigned int tileset_image[REDDO2D_MAPS][REDDO2D_MAP_TILESETS];
     unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned char layer_place[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
-    embed_i32 reach[REDDO2D_MAPS][REDDO2D_REACH_SIDES];
+    embed_i64 reach[REDDO2D_MAPS][REDDO2D_REACH_SIDES];
     unsigned int bases;
     unsigned int light_sprite[REDDO2D_LIGHTS];
     unsigned int light_cookie[REDDO2D_LIGHTS];

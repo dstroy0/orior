@@ -10,7 +10,10 @@
 //
 // The tiles of an isometric or a hexagonal map stand at the bottom left of the box of their cells. A lower line draws
 // over the line above it. The scene refuses a hexagonal map with a tile that turns. A tint multiplies each color of a
-// layer of tiles or of an image
+// layer of tiles or of an image.
+//
+// A gid between the tiles of two tilesets draws nothing. The offset of a tileset moves its tiles, and a tile that it
+// moves into the view shows there
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -365,6 +368,65 @@ static void tints_checked(void)
               "a white tint keeps each color");
 }
 
+// A map of 4 by 1 cells of 8 by 8 with the gids `gids`. Its first tileset has the gid 3, and its second one the gid 10
+#define CHECK_GAPS(gids)                                                                                               \
+    "<map width=\"4\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"                                                  \
+    "<tileset firstgid=\"3\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">"               \
+    "<image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>"                                                \
+    "<tileset firstgid=\"10\" name=\"u\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">"              \
+    "<image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>"                                                \
+    "<layer name=\"ground\" width=\"4\" height=\"1\"><data encoding=\"csv\">" gids "</data></layer></map>"
+
+// The gid 1 is before the tiles of the first tileset, and the gid 5 between those of the two
+static void gaps_checked(void)
+{
+    cli_check(shown_of(s_text, CHECK_GAPS("1,3,5,11")) && pixel_is(0u, 0u, CHECK_BLACK) &&
+                  pixel_is(8u, 0u, CHECK_GRAY) && pixel_is(16u, 0u, CHECK_BLACK) && pixel_is(24u, 0u, CHECK_YELLOW),
+              "a gid that no tileset takes draws nothing, and the tiles beside it draw");
+}
+
+// A map of 5 by 5 cells of 8 by 8 pixels with the tile of 16 by 8 at the gids `gids`. The tileset moves its tile by
+// `x`, `y`
+#define CHECK_MOVED(x, y, gids)                                                                                        \
+    "<map width=\"5\" height=\"5\" tilewidth=\"8\" tileheight=\"8\">"                                                  \
+    "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">"              \
+    "<tileoffset x=\"" x "\" y=\"" y "\"/><image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>"           \
+    "<layer name=\"ground\" width=\"5\" height=\"5\"><data encoding=\"csv\">" gids "</data></layer></map>"
+
+// whether the reach of the map is `left`, `right`, `up` and `down` in pixels
+static int reach_is(int left, int right, int up, int down)
+{
+    return (s_scene.reach[0][REDDO2D_REACH_LEFT] == REDDO2D_FIXED(left)) &&
+           (s_scene.reach[0][REDDO2D_REACH_RIGHT] == REDDO2D_FIXED(right)) &&
+           (s_scene.reach[0][REDDO2D_REACH_UP] == REDDO2D_FIXED(up)) &&
+           (s_scene.reach[0][REDDO2D_REACH_DOWN] == REDDO2D_FIXED(down));
+}
+
+// The tile counts by its side of 16 on each axis, and its cell is 8 by 8. The row 4 is below the view, and the column 4
+// at its right
+static void moves_checked(void)
+{
+    cli_check(shown_of(s_text, CHECK_MOVED("3", "-4", "0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0")) &&
+                  pixel_is(3u, 12u, CHECK_GRAY) && pixel_is(18u, 19u, CHECK_YELLOW) && pixel_is(2u, 12u, CHECK_BLACK) &&
+                  pixel_is(19u, 12u, CHECK_BLACK) && pixel_is(3u, 11u, CHECK_BLACK) && pixel_is(3u, 20u, CHECK_BLACK),
+              "the offset of a tileset moves its tile 3 pixels to the right and 4 pixels up");
+    cli_check(reach_is(0, 11, 12, 0), "a move to the right and up adds to the reach on those two sides");
+    cli_check(shown_of(s_text, CHECK_MOVED("0", "-16", "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0")) &&
+                  pixel_is(0u, 16u, CHECK_GRAY) && pixel_is(0u, 15u, CHECK_BLACK),
+              "a tile that its offset moves up into the view shows");
+    cli_check(shown_of(s_text, CHECK_MOVED("-12", "20", "1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0")) &&
+                  reach_is(12, 0, 0, 20) && pixel_is(20u, 20u, CHECK_GRAY) && pixel_is(31u, 23u, CHECK_YELLOW) &&
+                  pixel_is(3u, 20u, CHECK_YELLOW) && pixel_is(4u, 20u, CHECK_BLACK),
+              "a tile that its offset moves to the left into the view shows");
+    cli_check(viewed_at(0, 20) && pixel_is(20u, 0u, CHECK_GRAY) && pixel_is(20u, 7u, CHECK_GRAY) &&
+                  pixel_is(20u, 8u, CHECK_BLACK),
+              "a tile that its offset moves down into the view shows");
+    cli_check(shown_of(s_text, CHECK_MOVED("32767", "-32768", "1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0")) &&
+                  (s_scene.reach[0][REDDO2D_REACH_RIGHT] == ((embed_i64)32775 * 65536)) &&
+                  (s_scene.reach[0][REDDO2D_REACH_UP] == ((embed_i64)32776 * 65536)),
+              "the reach of the greatest offset passes the range of 16.16 in 32 bits");
+}
+
 // whether an edge of the surface goes from x0, y0 to x1, y1
 static int edge_found(float x0, float y0, float x1, float y1)
 {
@@ -428,6 +490,8 @@ int program_main(int word_count, char **words)
     grids_checked();
     hexagon_turns_checked();
     tints_checked();
+    gaps_checked();
+    moves_checked();
     shadows_checked();
     slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);

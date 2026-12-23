@@ -219,6 +219,16 @@ unsigned int map_image_filled(MapRead *read, unsigned int node, const char *cons
                                     : answer;
 }
 
+unsigned int map_offset_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
+{
+    double offset[2] = {0.0, 0.0};
+    read->node = node;
+    unsigned int answer = map_number(map_word(read->source, node, "x"), &offset[0]);
+    answer = (answer == REDDO2D_READ) ? map_number(map_word(read->source, node, "y"), &offset[1]) : answer;
+    answer = (answer == REDDO2D_READ) ? statement_fixed(offset[0], &tileset->offset_x) : answer;
+    return (answer == REDDO2D_READ) ? statement_fixed(offset[1], &tileset->offset_y) : answer;
+}
+
 unsigned int map_flag_filled(MapRead *read, unsigned int node, unsigned int tile, Reddo2dMapFlag *flag,
                              unsigned int *kept)
 {

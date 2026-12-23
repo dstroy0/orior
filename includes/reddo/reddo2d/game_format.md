@@ -96,7 +96,8 @@ tiles have a width and a height, each from 1 to 4096 pixels. A staggered and a h
 `staggerindex`, and a hexagonal map takes `hexsidelength`.
 
 The data of a layer is CSV, or base64 with no compression, zlib, gzip or zstd. A tileset is in the map, or in a `.tsx`
-or `.tsj` file of its own. A room is the size of its map, at most 32767 pixels across and down.
+or `.tsj` file of its own. The `tileoffset` of a tileset moves each of its tiles in the draw, `x` to the right and `y`
+down. A gid that no tileset takes draws nothing. A room is the size of its map, at most 32767 pixels across and down.
 
 A property of a tile that is a bool and true is a flag of the tile. The flag `solid` makes the tile solid, and a
 solid instance stops at it. The event `tile.<object>.<flag>` runs for an instance over a tile with the flag. The flag

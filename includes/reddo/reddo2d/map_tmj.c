@@ -74,15 +74,17 @@ unsigned int map_tmj_counted(const char *text, const CfgJsonToken *tokens, MapCo
     return REDDO2D_READ;
 }
 
-// The image and the flags of the tileset `node` into `tileset`, its flags at `tileset->flags`. The answer is
-// REDDO2D_READ, or a refusal
+// The image, the offset and the flags of the tileset `node` into `tileset`, its flags at `tileset->flags`. The answer
+// is REDDO2D_READ, or a refusal
 static unsigned int tmj_tileset_read(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset)
 {
     static const char *const names[3] = {"image", "imagewidth", "imageheight"};
     const CfgJsonToken *const tokens = read->source->tokens;
     const unsigned int tiles = tmj_member(read->source, node, "tiles");
     const unsigned int count = tmj_count(read->source->text, tokens, node, "tiles");
+    const unsigned int offset = tmj_member(read->source, node, "tileoffset");
     unsigned int answer = map_image_filled(read, node, names, tileset);
+    answer = ((answer == REDDO2D_READ) && (offset != 0u)) ? map_offset_filled(read, offset, tileset) : answer;
     unsigned int tile = tiles + 1u;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
     {
