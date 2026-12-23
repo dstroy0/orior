@@ -6,7 +6,10 @@
 //
 // The nearest filter takes the texel under the middle. The linear filter blends the four texels about it. A reach past
 // the rectangle repeats the rectangle. The record works in doubles and the draw in floats. No step fuses a multiply and
-// an add
+// an add.
+//
+// The draw goes a row at a time. Along a row, each place in the image only grows or only falls. Thus the pixels inside
+// the reach are one run, and two searches by halves find its ends. Inside the run no pixel tests the reach
 #include "../arith/arith.h"
 #include "compositor_internal.h"
 
@@ -104,6 +107,12 @@ int compositor_sprite(const CompositorSpriteCfg *args)
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
+// the place `place` inside a side of `side` texels that repeats. The divide runs only for a place past the side
+EMBED_INLINE embed_u32 sprite_repeated(embed_u32 place, embed_u32 side)
+{
+    return (place < side) ? place : (place % side);
+}
+
 // The texel at the whole place `across`, `down` of the texels that the sprite covers. A place past them takes the last
 static embed_u32 sprite_at(const CompositorCommand *command, const CompositorImage *image, embed_i32 across,
                            embed_i32 down)
@@ -114,48 +123,195 @@ static embed_u32 sprite_at(const CompositorCommand *command, const CompositorIma
     const embed_i32 x = (across < 0) ? 0 : ((across > last_x) ? last_x : across);
     const embed_i32 y = (down < 0) ? 0 : ((down > last_y) ? last_y : down);
     // neither place is negative, and the rectangle repeats
-    const embed_u32 column = command->source_x + ((embed_u32)x % command->source_width);
-    const embed_u32 row = command->source_y + ((embed_u32)y % command->source_height);
+    const embed_u32 column = command->source_x + sprite_repeated((embed_u32)x, command->source_width);
+    const embed_u32 row = command->source_y + sprite_repeated((embed_u32)y, command->source_height);
     return image->pixels[((embed_u64)row * image->width) + column];
 }
 
-// the channel at `shift` of four texels, by the shares `across` and `down` of 256
-static embed_u32 sprite_mixed(const embed_u32 texel[4], embed_u32 across, embed_u32 down, unsigned int shift)
+// The channels 0 and 16 of `texel` in the two halves of a word of 64 bits. A half has room for a channel times 65536
+EMBED_INLINE embed_u64 sprite_parted(embed_u32 texel)
 {
-    const embed_u32 rest = 256u - across;
-    const embed_u32 above = (((texel[0] >> shift) & 0xffu) * rest) + (((texel[1] >> shift) & 0xffu) * across);
-    const embed_u32 below = (((texel[2] >> shift) & 0xffu) * rest) + (((texel[3] >> shift) & 0xffu) * across);
-    return (((above * (256u - down)) + (below * down) + 32768u) >> 16u) << shift;
+    return (embed_u64)(texel & 0xffu) | ((embed_u64)(texel & 0x00ff0000u) << 16u);
+}
+
+// Four texels mixed by the shares `across` and `down` of 256. Each channel is the sum of the first texel and of three
+// steps from it, rounded to the nearest. A step below 0 borrows from the half over it, and the sum gives it back
+EMBED_INLINE embed_u32 sprite_mixed(const embed_u32 texel[4], embed_u32 across, embed_u32 down)
+{
+    const embed_u64 weight[4] = {0u, across * (256u - down), (256u - across) * down, across * down};
+    const embed_u64 first_low = sprite_parted(texel[0]);
+    const embed_u64 first_high = sprite_parted(texel[0] >> 8u);
+    embed_u64 low = (first_low << 16u) + 0x0000800000008000ULL;
+    embed_u64 high = (first_high << 16u) + 0x0000800000008000ULL;
+    for (unsigned int at = 1u; at < 4u; at += 1u)
+    {
+        low += (sprite_parted(texel[at]) - first_low) * weight[at];
+        high += (sprite_parted(texel[at] >> 8u) - first_high) * weight[at];
+    }
+    low = (low >> 16u) & 0x000000ff000000ffULL;
+    high = (high >> 16u) & 0x000000ff000000ffULL;
+    // each half has one byte, and the word of a color takes the four
+    return (embed_u32)(low | (low >> 16u)) | ((embed_u32)(high | (high >> 16u)) << 8u);
+}
+
+// The place across the texels of the middle of the pixel at `column` of a row. `from`, `way` and `below` are the place,
+// the way across and the way of the row on that axis
+EMBED_INLINE float sprite_along(const CompositorCommand *command, embed_i32 column, float from, float way, float below)
+{
+    const float right = (float)(column - COMPOSITOR_PIXEL(command->x)) + 0.5f;
+    return from + ((way * right) + below);
+}
+
+// The whole texel at or below the place `place`, which is -0.5 or more. The share of the way to the next texel goes
+// into `share`, from 0 to 256
+EMBED_INLINE embed_i32 sprite_below(float place, embed_u32 *share)
+{
+    // the cast cuts toward 0, and thus a place below 0 takes one off. A place of the reach fits an int
+    const embed_i32 cut = (embed_i32)place;
+    const embed_i32 whole = cut - ((place < (float)cut) ? 1 : 0);
+    *share = (embed_u32)((place - (float)whole) * 256.0f);
+    return whole;
+}
+
+// the four texels about the place `across`, `down` inside the reach, blended by their shares
+static embed_u32 sprite_blended(const CompositorCommand *command, const CompositorImage *image, float across,
+                                float down)
+{
+    embed_u32 share_x = 0u;
+    embed_u32 share_y = 0u;
+    const embed_i32 x = sprite_below(across - 0.5f, &share_x);
+    const embed_i32 y = sprite_below(down - 0.5f, &share_y);
+    const embed_u32 texel[4] = {sprite_at(command, image, x, y), sprite_at(command, image, x + 1, y),
+                                sprite_at(command, image, x, y + 1), sprite_at(command, image, x + 1, y + 1)};
+    return sprite_mixed(texel, share_x, share_y);
+}
+
+// A row of a sprite: the command, and the ways of the row across and down the texels
+typedef struct
+{
+    const CompositorCommand *command;
+    float below_x;
+    float below_y;
+} SpriteRow;
+
+// the row `row` of the surface through the inverse of the matrix of `command`
+EMBED_INLINE SpriteRow sprite_row(const CompositorCommand *command, embed_i32 row)
+{
+    const float below = (float)(row - COMPOSITOR_PIXEL(command->y)) + 0.5f;
+    return (SpriteRow){command, command->inverse[1] * below, command->inverse[3] * below};
+}
+
+// 1 where the middle of the pixel at `column` lies inside the reach. A number that is not a number fails each compare
+EMBED_INLINE int sprite_inside(const SpriteRow *line, embed_i32 column, float *across, float *down)
+{
+    const CompositorCommand *const command = line->command;
+    *across = sprite_along(command, column, command->from_x, command->inverse[0], line->below_x);
+    *down = sprite_along(command, column, command->from_y, command->inverse[2], line->below_y);
+    return (*across >= 0.0f) && (*down >= 0.0f) && (*across < command->reach_x) && (*down < command->reach_y);
 }
 
 embed_u32 compositor_sprite_texel(const CompositorCommand *command, const CompositorImage *image, embed_i32 column,
                                   embed_i32 row)
 {
-    const float right = (float)(column - COMPOSITOR_PIXEL(command->x)) + 0.5f;
-    const float below = (float)(row - COMPOSITOR_PIXEL(command->y)) + 0.5f;
-    const float across = command->from_x + ((command->inverse[0] * right) + (command->inverse[1] * below));
-    const float down = command->from_y + ((command->inverse[2] * right) + (command->inverse[3] * below));
-    // a number that is not a number fails each compare, and its pixel stays clear
-    if (!((across >= 0.0f) && (down >= 0.0f) && (across < command->reach_x) && (down < command->reach_y)))
+    const SpriteRow line = sprite_row(command, row);
+    float across = 0.0f;
+    float down = 0.0f;
+    if (!sprite_inside(&line, column, &across, &down))
     {
         return 0u;
     }
-    if (command->count == COMPOSITOR_FILTER_NEAREST)
+    // a place of the reach is not negative, and it fits an int
+    return (command->count == COMPOSITOR_FILTER_NEAREST) ? sprite_at(command, image, (embed_i32)across, (embed_i32)down)
+                                                         : sprite_blended(command, image, across, down);
+}
+
+// The first column from `left` to `past` whose place on one axis is at or past `bound` where the way grows, or below
+// it where the way falls. The places on a row only grow or only fall, and thus a search by halves finds the column
+static embed_i32 sprite_passed(const CompositorCommand *command, embed_i32 left, embed_i32 past, const float line[3],
+                               float bound)
+{
+    while (left < past)
     {
-        // a place of the reach is not negative, and it fits an int
-        return sprite_at(command, image, (embed_i32)across, (embed_i32)down);
+        const embed_i32 middle = left + ((past - left) / 2);
+        const float place = sprite_along(command, middle, line[0], line[1], line[2]);
+        const int passed = (line[1] < 0.0f) ? (place < bound) : (place >= bound);
+        left = passed ? left : (middle + 1);
+        past = passed ? middle : past;
     }
-    const float first_x = arith_floor_f32(across - 0.5f);
-    const float first_y = arith_floor_f32(down - 0.5f);
-    const embed_i32 x = (embed_i32)first_x;
-    const embed_i32 y = (embed_i32)first_y;
-    const embed_u32 texel[4] = {sprite_at(command, image, x, y), sprite_at(command, image, x + 1, y),
-                                sprite_at(command, image, x, y + 1), sprite_at(command, image, x + 1, y + 1)};
-    // a share from 0 to 1 is from 0 to 256
-    const embed_u32 share_x = (embed_u32)(((across - 0.5f) - first_x) * 256.0f);
-    const embed_u32 share_y = (embed_u32)(((down - 0.5f) - first_y) * 256.0f);
-    return sprite_mixed(texel, share_x, share_y, 0u) | sprite_mixed(texel, share_x, share_y, 8u) |
-           sprite_mixed(texel, share_x, share_y, 16u) | sprite_mixed(texel, share_x, share_y, 24u);
+    return left;
+}
+
+// The run from `*left` to before `*past` cut to the columns whose place on one axis lies from 0 to before `reach`. The
+// three numbers of `line` are the place, the way across and the way of the row on that axis
+static void sprite_run_cut(const CompositorCommand *command, const float line[3], float reach, embed_i32 *left,
+                           embed_i32 *past)
+{
+    const int falls = line[1] < 0.0f;
+    const embed_i32 first = sprite_passed(command, *left, *past, line, falls ? reach : 0.0f);
+    *past = sprite_passed(command, first, *past, line, falls ? 0.0f : reach);
+    *left = first;
+}
+
+// The `count` texels of the run at `left` of the row `line` into `texels`, with the nearest filter, where the reach
+// does not pass the rectangle. The places come first, a loop that the compiler puts in lanes
+static void sprite_run_plain(const SpriteRow *line, const CompositorImage *image, embed_i32 left, embed_u32 count,
+                             embed_u32 *texels)
+{
+    const CompositorCommand *const command = line->command;
+    embed_i32 columns[COMPOSITOR_TILE];
+    embed_i32 rows[COMPOSITOR_TILE];
+    for (embed_u32 at = 0u; at < count; at += 1u)
+    {
+        // a place inside the reach is not negative, and it fits an int
+        const embed_i32 column = left + (embed_i32)at;
+        columns[at] = (embed_i32)sprite_along(command, column, command->from_x, command->inverse[0], line->below_x);
+        rows[at] = (embed_i32)sprite_along(command, column, command->from_y, command->inverse[2], line->below_y);
+    }
+    const embed_u32 *const first = &image->pixels[((embed_u64)command->source_y * image->width) + command->source_x];
+    for (embed_u32 at = 0u; at < count; at += 1u)
+    {
+        texels[at] = first[((embed_u64)(embed_u32)rows[at] * image->width) + (embed_u32)columns[at]];
+    }
+}
+
+// `place` kept from 0 to `last`
+EMBED_INLINE embed_u32 sprite_kept(embed_i32 place, embed_i32 last)
+{
+    // the clamp leaves no place below 0
+    return (embed_u32)((place < 0) ? 0 : ((place > last) ? last : place));
+}
+
+// The `count` texels of the run at `left` of the row `line` into `texels`, with the linear filter, where the reach
+// does not pass the rectangle. The places and the shares come first, a loop that the compiler puts in lanes
+static void sprite_run_linear(const SpriteRow *line, const CompositorImage *image, embed_i32 left, embed_u32 count,
+                              embed_u32 *texels)
+{
+    const CompositorCommand *const command = line->command;
+    embed_i32 columns[COMPOSITOR_TILE];
+    embed_i32 rows[COMPOSITOR_TILE];
+    embed_u32 shares_x[COMPOSITOR_TILE];
+    embed_u32 shares_y[COMPOSITOR_TILE];
+    for (embed_u32 at = 0u; at < count; at += 1u)
+    {
+        const embed_i32 column = left + (embed_i32)at;
+        const float across = sprite_along(command, column, command->from_x, command->inverse[0], line->below_x);
+        const float down = sprite_along(command, column, command->from_y, command->inverse[2], line->below_y);
+        columns[at] = sprite_below(across - 0.5f, &shares_x[at]);
+        rows[at] = sprite_below(down - 0.5f, &shares_y[at]);
+    }
+    // a reach is above 0 and the side of its rectangle at most
+    const embed_i32 last_x = (embed_i32)arith_ceil_f32(command->reach_x) - 1;
+    const embed_i32 last_y = (embed_i32)arith_ceil_f32(command->reach_y) - 1;
+    const embed_u32 *const first = &image->pixels[((embed_u64)command->source_y * image->width) + command->source_x];
+    for (embed_u32 at = 0u; at < count; at += 1u)
+    {
+        const embed_u32 *const above = &first[(embed_u64)sprite_kept(rows[at], last_y) * image->width];
+        const embed_u32 *const below = &first[(embed_u64)sprite_kept(rows[at] + 1, last_y) * image->width];
+        const embed_u32 near = sprite_kept(columns[at], last_x);
+        const embed_u32 next = sprite_kept(columns[at] + 1, last_x);
+        const embed_u32 texel[4] = {above[near], above[next], below[near], below[next]};
+        texels[at] = sprite_mixed(texel, shares_x[at], shares_y[at]);
+    }
 }
 
 void compositor_sprite_draw(const CompositorDrawCfg *args)
@@ -167,16 +323,43 @@ void compositor_sprite_draw(const CompositorDrawCfg *args)
         return;
     }
     embed_u32 texels[COMPOSITOR_TILE];
-    // the part lies inside the tile: its row is a tile's at most, and no place here is negative
-    const embed_u32 count = (embed_u32)(args->right - args->left + 1);
+    const int repeats =
+        (command->reach_x > (float)command->source_width) || (command->reach_y > (float)command->source_height);
+    const int nearest = command->count == COMPOSITOR_FILTER_NEAREST;
     for (embed_i32 row = args->top; row <= args->bottom; row += 1)
     {
-        for (embed_u32 at = 0u; at < count; at += 1u)
+        const SpriteRow line = sprite_row(command, row);
+        embed_i32 left = args->left;
+        embed_i32 past = args->right + 1;
+        sprite_run_cut(command, (const float[3]){command->from_x, command->inverse[0], line.below_x}, command->reach_x,
+                       &left, &past);
+        sprite_run_cut(command, (const float[3]){command->from_y, command->inverse[2], line.below_y}, command->reach_y,
+                       &left, &past);
+        if (left >= past)
         {
-            texels[at] = compositor_sprite_texel(command, image, args->left + (embed_i32)at, row);
+            continue;
+        }
+        // the run lies inside the tile: its count is a tile's side at most, and no place here is negative
+        const embed_u32 count = (embed_u32)(past - left);
+        if (!repeats && nearest)
+        {
+            sprite_run_plain(&line, image, left, count, texels);
+        }
+        if (!repeats && !nearest)
+        {
+            sprite_run_linear(&line, image, left, count, texels);
+        }
+        for (embed_u32 at = 0u; repeats && (at < count); at += 1u)
+        {
+            float across = 0.0f;
+            float down = 0.0f;
+            const int inside = sprite_inside(&line, left + (embed_i32)at, &across, &down);
+            texels[at] = !inside   ? 0u
+                         : nearest ? sprite_at(command, image, (embed_i32)across, (embed_i32)down)
+                                   : sprite_blended(command, image, across, down);
         }
         embed_u32 *const target = args->target + ((embed_u64)(embed_u32)(row - args->rect.y) * args->stride) +
-                                  (embed_u32)(args->left - args->rect.x);
+                                  (embed_u32)(left - args->rect.x);
         EMBED_CALL(compositor_blend_row, CompositorBlendCfg, .target = target, .source = texels, .count = count,
                    .light = command->color, .dark = command->dark, .mode = command->mode);
     }

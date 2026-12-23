@@ -6,8 +6,10 @@
 // four texels.
 //
 // The same sprite again marks no tile, and each field that changes marks its tiles. A matrix of no area draws nothing.
-// The lamps read the normal map and the mask of a sprite through its matrix. Its normals turn with it
+// The lamps read the normal map and the mask of a sprite through its matrix. Its normals turn with it. Last, sprites of
+// many matrices draw, and each pixel is the texel that a lamp reads there
 #include "../../../../../includes/compositor/compositor.h"
+#include "../../../../../includes/compositor/compositor_internal.h"
 #include "../cli/cli_check.h"
 
 #define TEST_WIDTH 128u
@@ -296,6 +298,57 @@ static void lamps_checked(void)
               "a style with the red mask reads the mask through the matrix");
 }
 
+// the next number of the sequence of the check, from `least` to `most`
+static double drawn_number(embed_u32 *state, double least, double most)
+{
+    *state = (*state * 1664525u) + 1013904223u;
+    return least + ((most - least) * ((double)(*state >> 8u) / 16777216.0));
+}
+
+// 1 where each pixel of the last compose is the texel of the command `command`, or the ground where the texel is clear
+static int texels_same(const CompositorCommand *command)
+{
+    const CompositorImage *const image = &s_compositor.image[command->image];
+    int same = 1;
+    for (embed_i32 at = 0; at < (embed_i32)(TEST_WIDTH * TEST_HEIGHT); at += 1)
+    {
+        const embed_u32 texel =
+            compositor_sprite_texel(command, image, at % (embed_i32)TEST_WIDTH, at / (embed_i32)TEST_WIDTH);
+        same &= (s_pixels[at] == ((texel == 0u) ? TEST_GROUND : texel));
+    }
+    return same;
+}
+
+// Sprites of the opaque colors through many matrices, with each filter, whole and in parts, and with a reach that
+// repeats
+static void rows_checked(void)
+{
+    embed_u32 state = 7u;
+    embed_u32 marked = 0u;
+    int same = 1;
+    for (embed_u32 at = 0u; at < 600u; at += 1u)
+    {
+        const double most = ((at % 3u) == 0u) ? 1.5 : 30.0;
+        CompositorSpriteCfg sprite = colors_sprite(
+            drawn_number(&state, -40.0, 140.0), drawn_number(&state, -40.0, 100.0), drawn_number(&state, -most, most),
+            drawn_number(&state, -most, most), drawn_number(&state, -most, most), drawn_number(&state, -most, most));
+        // a scale with no turn has a row of the image for each row of the window
+        sprite.matrix[1] = ((at % 5u) == 0u) ? 0.0 : sprite.matrix[1];
+        sprite.matrix[2] = ((at % 5u) == 0u) ? 0.0 : sprite.matrix[2];
+        sprite.filter = at % 2u;
+        sprite.source_x = (at / 2u) % 2u;
+        sprite.width = 1u + ((at / 4u) % 3u);
+        sprite.source_y = (at / 8u) % 2u;
+        sprite.height = 2u - sprite.source_y;
+        sprite.reach_x = ((at % 4u) == 0u) ? drawn_number(&state, 0.1, 40.0) : (double)sprite.width;
+        sprite.reach_y = ((at % 7u) == 0u) ? drawn_number(&state, 0.1, 40.0) : (double)sprite.height;
+        const int recorded = sprite_composed(&sprite, &marked);
+        const CompositorLayer *const layer = &s_compositor.surface[0].layer[COMPOSITOR_CONTENT];
+        same &= recorded && ((layer->shown_count == 0u) || texels_same(&layer->shown[0]));
+    }
+    cli_check(same, "each pixel of a sprite is the texel that a lamp reads there, at each matrix, filter and reach");
+}
+
 // the image `handle` of the check named: `pixels`, `width` by `height`
 static int image_named(embed_u32 handle, const embed_u32 *pixels, embed_u32 width, embed_u32 height)
 {
@@ -320,6 +373,7 @@ int program_main(int word_count, char **words)
     reach_checked();
     changes_checked();
     refusals_checked();
+    rows_checked();
     const CompositorRoomCfg room = {&s_compositor, s_room, sizeof(s_room), 2u, 4u, 4u};
     cli_check(compositor_lamp.roomed(&room), "the compositor takes the room of its lamps");
     lamps_checked();
