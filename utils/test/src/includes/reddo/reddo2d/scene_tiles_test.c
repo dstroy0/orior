@@ -661,6 +661,15 @@ static void materials_checked(void)
         "an unlit tile with the flag shadow stays the renderer of a caster");
 }
 
+// a game with no light after a lit one on the same surface has none of its lamps
+static void unlit_checked(void)
+{
+    cli_check(shown_of(CHECK_LIT("tilemap one ground"), CHECK_MIDDLE) && (s_compositor.surface[0].lamps != 0u) &&
+                  shown_of(CHECK_TILEMAPS("tilemap one ground"), CHECK_MIDDLE) &&
+                  (s_compositor.surface[0].lamps == 0u) && pixel_is(9u, 9u, CHECK_GRAY),
+              "a game with no light draws its own colors after a lit game");
+}
+
 // The tile of 16 by 8 turns across its diagonal in the cell 0, 3, whose box starts at 0, 24. Thus its image is from 16
 // to 32 down, and the view ends at 24
 static void bounds_checked(void)
@@ -781,9 +790,9 @@ int program_main(int word_count, char **words)
     anchors_checked();
     slanted_anchors_checked();
     rates_checked();
-    bounds_checked();
-    // these games have a light, and the surface keeps its lamps for a game with none
     materials_checked();
+    unlit_checked();
+    bounds_checked();
     shadows_checked();
     slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);

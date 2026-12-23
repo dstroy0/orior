@@ -125,9 +125,12 @@ unsigned int map_data_read(MapRead *read, StatementWord data, StatementWord enco
 // write or CSV with a compression
 unsigned int map_data_coded(StatementWord encoding, StatementWord compression, unsigned int *encoding_out,
                             unsigned int *compression_out);
-// The bytes `data` in those codes into the `places` gids at `gids`. A compression takes one cell of the temporary tier
-// from `owner`, and gives it back. The answer is REDDO2D_READ, REDDO2D_NUMBER for data that does not read,
-// REDDO2D_RANGE for another count of tiles, or REDDO2D_NO_CELL
+// Whether `data` has an escape of a JSON text. No byte of CSV or of base64 is a backslash
+int map_escaped(StatementWord data);
+// The bytes `data` in those codes into the `places` gids at `gids`. An escape of JSON reads as its character. A
+// compression and an escape each take one cell of the temporary tier from `owner`, and give it back. The answer is
+// REDDO2D_READ, REDDO2D_NUMBER for data that does not read, REDDO2D_RANGE for another count of tiles, or
+// REDDO2D_NO_CELL
 unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned int compression, embed_u32 *gids,
                            unsigned int places, const CellOwner *owner);
 

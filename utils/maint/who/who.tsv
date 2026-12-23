@@ -4125,3 +4125,9 @@ number	source
 0x101f	utils/test/src/ui/r2d/game_nested_test.c
 0x1020	utils/test/src/ui/r2d/import_spine_test.c
 0x1021	utils/test/src/ui/r2d/import_test.c
+0x1022	includes/reddo/reddo2d/dopesheet_separate.c
+0x1023	includes/reddo/reddo2d/game_tilemap.c
+0x1024	includes/reddo/reddo2d/map_data.c
+0x1025	includes/reddo/reddo2d/map_data.h
+0x1026	utils/test/src/includes/reddo/reddo2d/dopesheet_separate_test.c
+0x1027	utils/test/src/includes/reddo/reddo2d/map_data_test.c

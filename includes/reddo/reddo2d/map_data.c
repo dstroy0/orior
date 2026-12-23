@@ -437,10 +437,14 @@ static unsigned int data_numbers_put(StatementWord word, const char *digits, con
     return REDDO2D_READ;
 }
 
-// the gids of `args` as new CSV onto `line`, a line for each row of the map
-static void data_csv_put(const Reddo2dMapDataCfg *args, unsigned int places, VerbaLinea *line)
+// The gids of `args` as new CSV onto `line`, a line for each row of the map where `rows` is not 0. A JSON text can have
+// no line end in it, and it gets one line
+static void data_csv_put(const Reddo2dMapDataCfg *args, unsigned int places, int rows, VerbaLinea *line)
 {
-    mmgr_line_ch(line, '\n');
+    if (rows)
+    {
+        mmgr_line_ch(line, '\n');
+    }
     for (unsigned int place = 0u; place < places; place += 1u)
     {
         mmgr_line_decimal(line, args->gids[place], 1u);
@@ -448,7 +452,7 @@ static void data_csv_put(const Reddo2dMapDataCfg *args, unsigned int places, Ver
         {
             mmgr_line_ch(line, ',');
         }
-        if (((place + 1u) % args->data->columns) == 0u)
+        if (rows && (((place + 1u) % args->data->columns) == 0u))
         {
             mmgr_line_ch(line, '\n');
         }
@@ -539,9 +543,9 @@ unsigned int reddo2d_map_data_put(const Reddo2dMapDataCfg *args)
     {
         answer = data_elements_put(word, args->gids, places, args->owner, &line);
     }
-    else if (data->lacks != 0u)
+    else if ((data->lacks != 0u) || ((data->encoding == REDDO2D_MAP_CSV) && map_escaped(word)))
     {
-        data_csv_put(args, places, &line);
+        data_csv_put(args, places, data->lacks != 0u, &line);
     }
     else
     {

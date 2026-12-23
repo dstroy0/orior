@@ -320,8 +320,6 @@ static void orientations_checked(void)
               "a map with no orientation is orthogonal, and its tile can be 1 pixel wide and high");
 }
 
-// A layer with a tint in a group with a tint, then a layer with none, in TMX and in TMJ. The tint of the first is
-// 128, 255, 128, 64 times 255, 128, 128, 128, each product over 255
 // whether the map `text` reads with the order `order` of the draw of its tiles
 static int order_reads(const char *text, unsigned int order)
 {
@@ -350,6 +348,8 @@ static void orders_checked(void)
               "a map with no order, or with a word that Tiled does not have, draws to the right and then down");
 }
 
+// A layer with a tint in a group with a tint, then a layer with none, in TMX and in TMJ. The tint of the first is
+// 128, 255, 128, 64 times 255, 128, 128, 128, each product over 255
 static void tints_checked(void)
 {
     static const char *const texts[2] = {

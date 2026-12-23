@@ -540,11 +540,43 @@ unsigned int map_data_coded(StatementWord encoding, StatementWord compression, u
                                       : statement_code(compression, &s_compression_words, compression_out);
 }
 
-unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned int compression, embed_u32 *gids,
-                           unsigned int places, const CellOwner *owner)
+// the bytes `data` with no escape in the codes of map_gids_read, into the `places` gids at `gids`: its answer
+static unsigned int map_plain_read(StatementWord data, unsigned int encoding, unsigned int compression, embed_u32 *gids,
+                                   unsigned int places, const CellOwner *owner)
 {
     return (encoding == REDDO2D_MAP_CSV) ? map_csv_read(data, gids, places)
                                          : map_base64_read(data, compression, gids, places, owner);
+}
+
+int map_escaped(StatementWord data)
+{
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = data.text, .cap = data.length, .byte = '\\') != NULL;
+}
+
+unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned int compression, embed_u32 *gids,
+                           unsigned int places, const CellOwner *owner)
+{
+    if (!map_escaped(data))
+    {
+        return map_plain_read(data, encoding, compression, gids, places, owner);
+    }
+    const size_t room = (size_t)data.length + 1u;
+    char *const cell = g_platform_guard->temporary_buf_alloc(room, owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    const CfgJsonToken token = {.type = CFG_JSON_STRING, .start = 0u, .end = data.length};
+    unsigned int answer = REDDO2D_NUMBER;
+    if (cfg_json_string(data.text, &token, cell, room))
+    {
+        // the text with its escapes read is `data.length` bytes at most
+        const StatementWord plain = {cell,
+                                     (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = cell, .cap = room)};
+        answer = map_plain_read(plain, encoding, compression, gids, places, owner);
+    }
+    g_platform_guard->buf_release(cell, owner);
+    return answer;
 }
 
 unsigned int map_data_read(MapRead *read, StatementWord data, StatementWord encoding, StatementWord compression)

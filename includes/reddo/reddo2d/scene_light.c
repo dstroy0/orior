@@ -1350,15 +1350,17 @@ unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
 {
     const Reddo2dGame *const game = view->world->game;
     *layers_out = 0u;
-    if (game->count.lights == 0u)
+    const int dark = game->count.lights == 0u;
+    // a game with no light has work here only where the draw before it left lamps on the surface
+    if (dark && (view->compositor->surface[view->surface].lamps == 0u))
     {
         return 0u;
     }
     // The first round fills the room that the scene holds. Each round after a growth fills a room at the counts of the
     // round before it. The second holds every lamp and every edge of a caster, and its cuts add parts. The third
     // holds those parts too
-    // an unlit view gathers nothing, and thus each count is 0
-    const int unlit = (view->hidden != NULL) && (view->hidden->unlit != 0u);
+    // an unlit view and a game with no light gather nothing, and thus each count is 0
+    const int unlit = dark || ((view->hidden != NULL) && (view->hidden->unlit != 0u));
     LightGather gather = unlit ? (LightGather){.view = view} : light_gathered(view);
     int fits = unlit || light_fits(view, &gather);
     int grown = fits || light_grown(view, &gather);

@@ -207,6 +207,30 @@ static void base64_checked(void)
               "a put into the base64 of TMJ keeps its quotes");
 }
 
+// A JSON text can have an escape for a slash of base64 and for a line end of CSV. The read of the data and the read of
+// the map take both, and a put writes a text with no escape
+static void escapes_checked(void)
+{
+    static const embed_u32 before[4] = {1u, 1073741823u, 2164260863u, 4u};
+    static const char slashes[] =
+        TMJ_LAYER "\"encoding\": \"base64\", \"data\": \"AQAAAP\\/\\/\\/z\\/\\/\\/\\/+ABAAAAA==\"" TMJ_END;
+    static const char lines[] = TMJ_LAYER "\"encoding\": \"csv\", \"data\": \"1,2,\\n3,4\"" TMJ_END;
+    static const char broken[] = TMJ_LAYER "\"encoding\": \"base64\", \"data\": \"AQAA\\u0021AIA\"" TMJ_END;
+    static Reddo2dMap map;
+    unsigned int line_number = 0u;
+    cli_check(changed(slashes, 0u, before, s_four, 4u), "a base64 text of TMJ with an escape before each slash reads");
+    cli_check((EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = slashes, .length = length_of(slashes), .map = &map,
+                          .owner = g_view_owner, .line_out = &line_number) == REDDO2D_READ) &&
+                  same(map.gids, before, sizeof(before)),
+              "a map with such a text reads");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &map, .owner = g_view_owner);
+    cli_check(changed(lines, 0u, s_four, before, 4u), "a text of CSV of TMJ with an escape for its line end reads");
+    const size_t in_use = mmgr_owner_in_use(g_view_owner);
+    cli_check((found(broken, 0u) == REDDO2D_READ) && (read_back(broken) == REDDO2D_NUMBER) &&
+                  (mmgr_owner_in_use(g_view_owner) == in_use),
+              "an escape that is no digit of base64 is a refusal, with its cells back");
+}
+
 // The gids of a map of 4 by 3 in each compression, as other programs wrote them. A put must give a text that the read
 // of the data and the read of the map both give back
 static void compressions_checked(void)
@@ -427,6 +451,7 @@ int program_main(int word_count, char **words)
     numbers_checked();
     base64_checked();
     compressions_checked();
+    escapes_checked();
     elements_checked();
     empties_checked();
     layers_checked();
