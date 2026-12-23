@@ -488,6 +488,9 @@ int skeletonview_boxes_hit(const SkeletonviewCtx *args);
 void skeletonview_boxes_draw(const SkeletonviewCtx *args);
 // The press of `work` in the viewport: on a bone, or in empty space with the Pose tool (skeletonview_bones.c)
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args);
+// A press of the middle button in the viewport begins a box, also over a bone or an attachment. WORK_PASSED off the
+// viewport (skeletonview_bones.c)
+unsigned int skeletonview_viewport_boxed(const SkeletonviewCtx *args);
 // 1 where a box of the bones follows the pointer of `work` (skeletonview_bones.c)
 int skeletonview_bones_swept(const SkeletonviewCtx *args);
 // The outlines of the frame on show drawn over it, each in the color of its attachment. The vertices of the selected

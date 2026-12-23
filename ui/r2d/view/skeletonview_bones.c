@@ -8,12 +8,12 @@
 // a press that finds no bone. Either selects the vertex and puts the cursor on the statement of its attachment.
 //
 // A press on the image of a region or a mesh then selects it. A drag of the tool begins on it at once, as in Spine.
-// Another press in empty space begins a drag of the tool on the selected attachment.
+// Another press in empty space begins a drag of the tool on the selected attachment or bone. With no selection, or with
+// Ctrl, it begins a box. The middle button always begins one.
 //
 // The press picks the row of the bone in the tree too, and so Add to Skin shows while a skin is active. While the mode
 // of Add to Skin is on, a press on a bone puts it in the active skin alone.
-//
-// With the Pose tool, a press in empty space ends the selection and begins a box, as Spine does. The box follows the
+// With the Pose tool, a press in empty space ends the selection and begins a box, as Spine does. A box follows the
 // pointer, and at the release each bone whose origin lies in it becomes selected. With Ctrl, the box adds to the
 // selection
 #include "skeletonview_internal.h"
@@ -31,6 +31,34 @@ static void bones_row_picked(const R2dSkeletonEditorShown *shown, unsigned int k
         found = ((shown->tree[at].kind == kind) && (shown->tree[at].line == line)) ? at : found;
     }
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = found);
+}
+
+// the line from 1 of the bone whose statement holds the cursor of the text, or 0
+static unsigned long long bones_lit_line(const R2dSkeletonEditorShown *shown)
+{
+    Position cursor = {0ULL, 0ULL};
+    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown->key, .cursor = &cursor);
+    unsigned long long lit = 0ULL;
+    for (unsigned int at = 0u; placed && (at < shown->head->bones); at += 1u)
+    {
+        const unsigned long long line = shown->head->bone_lines[at];
+        lit = (line == (cursor.line + 1ULL)) ? line : lit;
+    }
+    return lit;
+}
+
+unsigned int skeletonview_viewport_boxed(const SkeletonviewCtx *args)
+{
+    if ((args->work->index != R2D_SKELETONVIEW_VIEWPORT) ||
+        EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box))
+    {
+        return WORK_PASSED;
+    }
+    const SkeletonviewPlace place =
+        EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args->work, .laid = args->laid);
+    EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y,
+               .adds = (args->work->mods & MOD_CONTROL) != 0u);
+    return WORK_TAKEN;
 }
 
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
@@ -93,15 +121,21 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
                 EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = image);
                 return WORK_CURSOR;
             }
-            if (!adds)
+            const unsigned long long lit = bones_lit_line(shown);
+            if (!adds && (shown->shape_slot != REDDO2D_NONE))
             {
                 (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
                                  .y = place.y, .grip = place.grip);
             }
-            else if ((shown->shape_slot != REDDO2D_NONE) && (shown->shape_type == REDDO2D_ATTACHMENT_MESH))
+            else if (!adds && (lit != 0ULL))
             {
-                // Ctrl and a drag in empty space select the vertices of the mesh in a box
-                EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = 1);
+                (void)EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = shown->key,
+                                 .line = lit - 1ULL, .x = place.x, .y = place.y, .grip = place.grip);
+            }
+            else
+            {
+                // the box takes the vertices of a selected mesh, and else the bones
+                EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);
             }
             return WORK_TAKEN;
         }

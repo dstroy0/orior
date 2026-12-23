@@ -1427,6 +1427,34 @@ EMBED_TABLE_STORAGE R2dSkeletonBonesNs r2d_skeleton_bones EMBED_UNUSED = {
     .swept = r2d_skeleton_bones_swept,
 };
 
+// the groups of the selection, one for each digit, and the two steps through its history
+#define R2D_SKELETON_SELECT_GROUPS 10u
+#define R2D_SKELETON_SELECT_BACK 10u
+#define R2D_SKELETON_SELECT_FORWARD 11u
+
+// The row of the tree of the group `at` from 0, or of the selection a step back or forward for the two numbers above.
+// The view then selects that row, and `put` gives it its bones and its vertices. REDDO2D_NONE where there is none
+// (skeleton_editor_selects.c). The next two are in that file too
+unsigned int r2d_skeleton_select_found(const R2dSkeletonEditorCfg *args);
+// the selected bones and vertices of the selection that `found` gave last
+void r2d_skeleton_select_put(const R2dSkeletonEditorCfg *args);
+// the selection on now kept as the group `at` from 0
+void r2d_skeleton_select_stored(const R2dSkeletonEditorCfg *args);
+
+// the calls of the history and the groups of the selection
+typedef struct
+{
+    unsigned int (*found)(const R2dSkeletonEditorCfg *args);
+    void (*put)(const R2dSkeletonEditorCfg *args);
+    void (*stored)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonSelectNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonSelectNs, found, put, stored);
+EMBED_TABLE_STORAGE R2dSkeletonSelectNs r2d_skeleton_select EMBED_UNUSED = {
+    .found = r2d_skeleton_select_found,
+    .put = r2d_skeleton_select_put,
+    .stored = r2d_skeleton_select_stored,
+};
+
 // the keys of a path that Closed and Constant Speed of Spine turn
 #define R2D_SKELETON_SHAPE_CLOSED 0u
 #define R2D_SKELETON_SHAPE_CONSTANT 1u

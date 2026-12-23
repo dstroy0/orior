@@ -448,6 +448,11 @@ not show. A word of the two is orange while a drag applies it.
 A region has no shear, and thus a scale of one axis can move the image of a turned region. Compensation does nothing
 for a bone with a scale of 0.
 
+With no selection, a drag in empty space selects each bone whose origin is in the box, and with Ctrl the bones join the
+selection. The middle button draws a box over a selection too. With a bone or an attachment selected, a drag from empty
+space works on it. Page Up and Page Down go back and forward through the last selections. Ctrl and a digit keep the
+selection as a group, and the digit alone selects the group again.
+
 With Rotate, Translate or Scale, a press on the image of a region or a mesh selects it, the one in front first. A drag
 from there works on it at once. A region changes its `x` and `y`, its `rotation`, or its `scaleX` and `scaleY`, and
 goes round its middle. Its number fields stand in the toolbar, with none for Shear. Lines round its image show the

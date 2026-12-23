@@ -567,6 +567,15 @@ static void skeletonview_pointed(const WorkCfg *args)
                .at = inside ? 1u : 0u);
 }
 
+// a press of the middle button in the viewport begins a box, as in Spine, and the view passes it elsewhere
+static unsigned int skeletonview_middle_press(const WorkCfg *args)
+{
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    return EMBED_CALL(skeletonview_viewport_boxed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+}
+
 const WorkTable r2d_skeletonview_table = {
     .name = "skeleton",
     .draw = skeletonview_drawn,
@@ -579,4 +588,5 @@ const WorkTable r2d_skeletonview_table = {
     .released = skeletonview_released,
     .right_press = skeletonview_right_press,
     .pointed = skeletonview_pointed,
+    .middle_press = skeletonview_middle_press,
 };

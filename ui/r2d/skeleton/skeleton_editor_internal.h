@@ -896,7 +896,12 @@ void skeleton_editor_compensate_released(void);
 int skeleton_editor_picks_held(void);
 // 1 where the bone `bone` is in the selection of the bones (skeleton_editor_picks.c)
 int skeleton_editor_bone_picked(unsigned int bone);
-// the box of the bones ended at the release, and the bones whose origin lies in it selected (skeleton_editor_picks.c)
+// a new selection put on the history of the selection (skeleton_editor_selects.c)
+void skeleton_editor_selects_followed(void);
+// the history and the groups of the selection emptied (skeleton_editor_selects.c)
+void skeleton_editor_selects_cleared(void);
+// The box of the bones ended at the release, and the bones whose origin lies in it selected. The cursor of the text
+// goes to the first of them, where it is on none of them (skeleton_editor_picks.c)
 void skeleton_editor_picks_released(void);
 // The statement of a bone at the line `line` of the view `key`, from 0, written with the values of `values` that the
 // bits of `changed` name. The view takes the line as a replace in the step of undo `drag`. 1 where the text changed

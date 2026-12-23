@@ -156,17 +156,30 @@ void work_pointed(const WorkCfg *args)
     }
 }
 
-unsigned int work_right_press(const WorkCfg *args)
+// a press of a button other than the left one, given to the call `press` of the open view. The answer of that call, or
+// WORK_PASSED where it is NULL or the press is on no part of the view
+static unsigned int work_other_press(const WorkCfg *args, unsigned int (*press)(const WorkCfg *args))
 {
-    const WorkTable *const open = args->work->open;
-    if ((open == NULL) || (open->right_press == NULL) || (args->index == WORK_NOTHING) || (args->index == WORK_OUTSIDE))
+    if ((press == NULL) || (args->index == WORK_NOTHING) || (args->index == WORK_OUTSIDE))
     {
         return WORK_PASSED;
     }
     const WorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
-    const unsigned int answer = open->right_press(&positioned);
+    const unsigned int answer = press(&positioned);
     (void)EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = answer);
     return answer;
+}
+
+unsigned int work_right_press(const WorkCfg *args)
+{
+    const WorkTable *const open = args->work->open;
+    return work_other_press(args, (open != NULL) ? open->right_press : NULL);
+}
+
+unsigned int work_middle_press(const WorkCfg *args)
+{
+    const WorkTable *const open = args->work->open;
+    return work_other_press(args, (open != NULL) ? open->middle_press : NULL);
 }
 
 int work_wheel(const WorkCfg *args)

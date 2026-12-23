@@ -96,6 +96,7 @@
 #define R2D_HELD_NONE 0u
 #define R2D_HELD_LEFT 1u
 #define R2D_HELD_RIGHT 2u
+#define R2D_HELD_MIDDLE 3u
 
 // The state of r2d. First the file: the top of the tree, the path from that top, and the whole path. Then the view of
 // the file, its key and its place among the views.

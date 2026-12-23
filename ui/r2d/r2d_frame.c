@@ -181,7 +181,7 @@ static void r2d_clicks_counted(R2d *r2d, const Input *input)
     r2d->clicked_y = input->y;
 }
 
-// A press of the right button, where the view takes it, holds the view until the release of the right button. A press
+// A press of the right or the middle button, where the view takes it, holds the view until the release of it. A press
 // of the left button on the view holds it until the release. Each move while it holds goes to the view
 static void r2d_pressed(R2d *r2d, const Input *input)
 {
@@ -199,6 +199,14 @@ static void r2d_pressed(R2d *r2d, const Input *input)
         r2d->held = (answer != WORK_PASSED) ? R2D_HELD_RIGHT : R2D_HELD_NONE;
         return;
     }
+    if (input->button == BUTTON_MIDDLE)
+    {
+        const unsigned int answer = EMBED_CALL(window_work.middle_press, WorkCfg, .work = &r2d->work,
+                                               .frame = &r2d->frame, .glyphs = &r2d->glyphs, .index = index,
+                                               .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
+        r2d->held = (answer != WORK_PASSED) ? R2D_HELD_MIDDLE : R2D_HELD_NONE;
+        return;
+    }
     if ((input->button != BUTTON_LEFT) || (index == WORK_OUTSIDE))
     {
         return;
@@ -212,7 +220,8 @@ static void r2d_pressed(R2d *r2d, const Input *input)
 // the release of the button that holds the view ends the hold, and the release of another button does nothing
 static void r2d_released(R2d *r2d, const Input *input)
 {
-    const unsigned int held = (input->button == BUTTON_RIGHT) ? R2D_HELD_RIGHT : R2D_HELD_LEFT;
+    const unsigned int other = (input->button == BUTTON_RIGHT) ? R2D_HELD_RIGHT : R2D_HELD_MIDDLE;
+    const unsigned int held = (input->button == BUTTON_LEFT) ? R2D_HELD_LEFT : other;
     if (r2d->held != held)
     {
         return;

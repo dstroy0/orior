@@ -57,6 +57,7 @@ void r2d_skeleton_editor_closed(const R2dSkeletonEditorCfg *args)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = g_skeleton_editor.key, .other = args->key, .cap = NAME_MAX_LEN))
     {
         skeleton_editor_mesh_dropped();
+        skeleton_editor_selects_cleared();
         r2d_skeleton_editor_released(args);
         skeleton_editor_changes_cleared();
         skeleton_editor_preview_closed();
@@ -207,6 +208,7 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
     const int graphed = skeleton_editor_graph_followed();
     const int previewed = skeleton_editor_previewed(args->now_ms);
     const int valued = skeleton_editor_values_followed();
+    skeleton_editor_selects_followed();
     return read | advanced | followed | graphed | tracked | previewed | valued;
 }
 

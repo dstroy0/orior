@@ -3956,6 +3956,7 @@ static void region_checked(Raster *raster, Work *work, const WindowFrame *frame,
     cli_check((arm_pressed(work, frame, glyphs, -6.0f, -6.0f, 0u) == WORK_TAKEN) &&
                   (shown_read().shape_slot == REDDO2D_NONE),
               "a press outside each image selects nothing");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     cli_check((arm_pressed(work, frame, glyphs, 1.5f, 1.5f, 0u) == WORK_CURSOR) && (shown_read().shape_slot == 0u) &&
                   (shown_read().shape_type == REDDO2D_ATTACHMENT_REGION),
               "a press inside the image of a region selects the region");
@@ -4147,6 +4148,68 @@ static void compensate_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg,
                .at = REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
     cli_check(shown_read().compensate == 0u, "a second turn puts Compensation off");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// The selection as Spine makes it. With no selection, a drag in empty space selects the bones in a box, and the middle
+// button does so over a selection too. With a bone as the selection, the drag from empty space moves it. Page Up and
+// Page Down go through the last selections. Ctrl and a digit keep a group, and the digit selects it
+static void selects_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_pair[] = "skeleton pair\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root length 1\n"
+                                 "bone root.hand x 4 y 4 length 1\n";
+    file_written("skel/pair.skeleton", s_pair);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/pair.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/pair.skeleton", s_pair, 1ULL);
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_PARENT);
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)arm_pressed(work, frame, glyphs, -6.0f, -6.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, 6.0f, 6.0f);
+    cli_check(shown_read().bone_boxing, "with no selection, a drag in empty space draws a box");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    cli_check((arm_picks() == 3ULL) && value_is(1u, "0"), "the box selects its bones, and the toolbar shows the first");
+    (void)arm_pressed(work, frame, glyphs, -6.0f, 6.0f, 0u);
+    cli_check((arm_moved(work, frame, glyphs, -5.0f, 6.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 1 x 1 y 0\n"),
+              "a drag from empty space moves the selected bone");
+    arm_undone(work, frame, glyphs, key);
+    const Rect box = arm_box(frame);
+    cli_check(EMBED_CALL(window_work.middle_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                         .index = R2D_SKELETONVIEW_VIEWPORT, .x = arm_pixel(box, 3.0f),
+                         .y = arm_row(box, 3.0f)) == WORK_TAKEN,
+              "the viewport takes the middle button");
+    (void)arm_moved(work, frame, glyphs, 6.0f, 6.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    cli_check((arm_picks() == 2ULL) && value_is(1u, "4"), "the middle button selects in a box over a selection");
+    (void)key_typed(work, frame, glyphs, "Mod+1");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    cli_check(shown_read().values[0] == NULL, "Escape ends the selection");
+    (void)key_typed(work, frame, glyphs, "PageUp");
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    cli_check((arm_picks() == 2ULL) && value_is(1u, "4"), "Page Up selects the last selection again");
+    (void)key_typed(work, frame, glyphs, "PageUp");
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    cli_check((arm_picks() == 3ULL) && value_is(1u, "0"), "Page Up again selects the one before it");
+    (void)key_typed(work, frame, glyphs, "PageDown");
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    cli_check(arm_picks() == 2ULL, "Page Down goes forward");
+    (void)key_typed(work, frame, glyphs, "PageUp");
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "1",
+                     .length = 1ULL);
+    (void)editor_stepped(key, "skel/pair.skeleton");
+    cli_check((arm_picks() == 2ULL) && value_is(1u, "4"), "the digit selects its group again");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -4499,6 +4562,7 @@ int program_main(int word_count, char **words)
     region_checked(&raster, &work, &frame, &glyphs, palette);
     vertices_values_checked(&work, &frame, &glyphs);
     compensate_checked(&work, &frame, &glyphs);
+    selects_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

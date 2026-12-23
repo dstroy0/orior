@@ -5,6 +5,8 @@
 // key and each typed text first. Space and Escape end the selection of a bone, and the Dopesheet then shows each row
 #include "skeletonview_internal.h"
 
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+
 unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
 {
     (void)args;
@@ -46,6 +48,52 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     return WORK_CURSOR;
 }
 
+// The selection `which` selected again, a group from 0 or a step of R2D_SKELETON_SELECT_*. The row of its statement
+// takes the pick, as a press on the row gives it, and then its bones and its vertices
+static unsigned int keys_selected(const WorkCfg *work, unsigned int which)
+{
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
+    const unsigned int row = EMBED_CALL(r2d_skeleton_select.found, R2dSkeletonEditorCfg, .at = which);
+    if (row >= shown.rows)
+    {
+        return WORK_TAKEN;
+    }
+    const unsigned long long line = shown.tree[row].line;
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown.key, .line = line);
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = line);
+    EMBED_CALL(r2d_skeleton_select.put, R2dSkeletonEditorCfg, .key = shown.key);
+    EMBED_CALL(skeletonview_row_revealed, SkeletonviewCtx, .work = work, .key = shown.key, .laid = &laid);
+    return WORK_CURSOR;
+}
+
+// The keys of Spine for the selection: Page Up and Page Down through its history, and Ctrl with a digit for a group.
+// WORK_PASSED for another key
+static unsigned int keys_selection(const WorkCfg *work)
+{
+    static const char *const s_groups[R2D_SKELETON_SELECT_GROUPS] = {"Mod+0", "Mod+1", "Mod+2", "Mod+3", "Mod+4",
+                                                                     "Mod+5", "Mod+6", "Mod+7", "Mod+8", "Mod+9"};
+    if (cellul.eq(&(CatenaFinitaCfg){.src = work->name, .other = "PageUp", .cap = 16ULL}))
+    {
+        return keys_selected(work, R2D_SKELETON_SELECT_BACK);
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = work->name, .other = "PageDown", .cap = 16ULL}))
+    {
+        return keys_selected(work, R2D_SKELETON_SELECT_FORWARD);
+    }
+    for (unsigned int at = 0u; at < R2D_SKELETON_SELECT_GROUPS; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = work->name, .other = s_groups[at], .cap = 16ULL}))
+        {
+            EMBED_CALL(r2d_skeleton_select.stored, R2dSkeletonEditorCfg, .at = at);
+            return WORK_TAKEN;
+        }
+    }
+    return WORK_PASSED;
+}
+
 unsigned int skeletonview_key(const WorkCfg *args)
 {
     const int fielded = EMBED_CALL(r2d_skeleton_field.key, R2dSkeletonEditorCfg, .name = args->name);
@@ -62,6 +110,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     if (resized != WORK_PASSED)
     {
         return resized;
+    }
+    const unsigned int selected = keys_selection(args);
+    if (selected != WORK_PASSED)
+    {
+        return selected;
     }
     const int stepped = EMBED_CALL(r2d_skeleton_value.keyed, R2dSkeletonEditorCfg, .name = args->name);
     if (stepped != 0)
@@ -141,6 +194,12 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
     if (EMBED_CALL(r2d_skeleton_field.typed, R2dSkeletonEditorCfg, .text = args->text, .length = args->length))
     {
         return WORK_TAKEN;
+    }
+    // a digit selects its group
+    if ((args->length == 1ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->text[0]}))
+    {
+        // a digit less the digit 0 is from 0 to 9
+        return keys_selected(args, (unsigned int)(args->text[0] - '0'));
     }
     // The keys of Spine for its tools, in the order of the tools: C Rotate, V Translate, X Scale, Z Shear, then B Pose.
     // The bit 0x20 folds a capital letter to its small letter, and the fold of a byte stays inside a byte

@@ -6,8 +6,8 @@
 // the cursor to another statement ends the selection, and the bone of the cursor alone stays lit.
 //
 // A press on a bone outside the selection makes the bone the whole selection, and a press on a selected bone keeps the
-// selection. Ctrl puts the bone into the selection or out of it. A box of the Pose tool selects each bone whose origin
-// lies in it at the release. With Ctrl, the bones of the box join the selection
+// selection. Ctrl puts the bone into the selection or out of it. A box selects each bone whose origin lies in it at the
+// release. With Ctrl, the bones of the box join the selection
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -127,11 +127,29 @@ void skeleton_editor_picks_released(void)
     const float bottom = arith_max_f32(box[1], box[3]);
     // the bones on show are those of a frame, and a view with no frame shows none
     const unsigned int bones = (editor->frame.width != 0u) ? editor->head.bones : 0u;
+    // the first bone in the box, and whether the cursor is on a selected bone
+    unsigned int first = REDDO2D_NONE;
+    int stays = 0;
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];
         const int inside = skeleton_editor_bone_viewed(at) && (bone->x0 >= left) && (bone->x0 <= right) &&
                            (bone->y0 >= top) && (bone->y0 <= bottom);
         *picks_word(at) |= (unsigned long long)inside << (at % 64u);
+        first = (inside && (first == REDDO2D_NONE)) ? at : first;
+        const int lit = (unsigned long long)editor->head.bone_lines[at] == (editor->pick_cursor + 1ULL);
+        const int picked = ((*picks_word(at) >> (at % 64u)) & 1ULL) != 0ULL;
+        stays = stays || (lit && picked);
     }
+    if ((first == REDDO2D_NONE) || stays)
+    {
+        return;
+    }
+    // the lines of a skeleton count from 1, and the lines of the view from 0
+    const unsigned long long line = (unsigned long long)editor->head.bone_lines[first] - 1ULL;
+    const ViewInput placed = {.type = VIEW_POSITION, .row = line, .column = 0ULL};
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed, .err_msg = &err_msg);
+    editor->pick_cursor = line;
 }
