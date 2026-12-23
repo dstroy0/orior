@@ -6,7 +6,6 @@
 #ifndef REDDO2D_UNITY_INTERNAL_H
 #define REDDO2D_UNITY_INTERNAL_H
 #include "atlas.h"
-#include "reddo2d.h"
 #include "unity_project.h"
 #include "unity_yaml.h"
 
@@ -31,6 +30,7 @@ typedef struct
 //   and `sprites_count` is their count.
 // - Each sprite that stays out goes to `noted` with `context`, its reason, `path`, and the name of its region. `noted`
 //   can be NULL.
+// - A side that repeats as a mirror has no repeat on the page. It goes to `noted` as REDDO2D_UNKNOWN with `path` alone.
 typedef struct
 {
     const UnityYaml *meta;
@@ -51,7 +51,10 @@ typedef struct
 unsigned int unity_texture_counted(const UnityYaml *meta);
 // The page of a texture and the region of each of its sprites put into an atlas. A region has the name
 // `<path from Assets with no ending>`, and a cut has `/<name of the sprite>` after it. A name past its bound keeps its
-// first bytes and the digits of its digest. The answer is REDDO2D_READ, or one of these:
+// first bytes and the digits of its digest.
+//
+// A rect with a part of a pixel is a region of each pixel that it touches. Its pivot keeps its exact place, and the
+// line of each side of its border goes to the nearest pixel. The answer is REDDO2D_READ, or one of these:
 // - REDDO2D_MARKUP for a `.meta` that is not of a texture, or that has no guid.
 // - REDDO2D_RANGE for an image with a side of 0, and for a filter that Unity does not have. It is also for pixels to a
 //   unit of 0 or less, or past a float.
@@ -60,7 +63,7 @@ unsigned int unity_texture_counted(const UnityYaml *meta);
 // A sprite stays out alone for these reasons:
 // - REDDO2D_RANGE for a rect outside its image, for an alignment that Unity does not have, and for a pivot or a border
 //   past 16.16.
-// - REDDO2D_NUMBER for a rect or a border that is not of whole pixels, and REDDO2D_NAME_UNKNOWN for one with no rect.
+// - REDDO2D_NUMBER for a rect or a border with a side that is no number, and REDDO2D_NAME_UNKNOWN for one with no rect.
 // - REDDO2D_TEXT_LONG, REDDO2D_MARKUP and REDDO2D_NOT_TEXT for a name that does not read.
 unsigned int unity_texture_read(const UnityTextureCfg *args);
 // The guid of the secondary texture `name` of the texture whose `.meta` is `meta` into `guid`: 1, or 0 where it has

@@ -96,8 +96,8 @@ typedef struct
     unsigned int has_pivot;
     embed_i32 pivot_x;
     embed_i32 pivot_y;
-    // The pivot in 16.16, whose whole part is `pivot_x` and `pivot_y`. It is 0 where `pivot_x` or `pivot_y` is past the
-    // range of 16.16
+    // The pivot in 16.16. `pivot_x` and `pivot_y` are the whole numbers nearest to it, and a half goes up. It is 0
+    // where `pivot_x` or `pivot_y` is past the range of 16.16
     embed_i32 pivot_fixed[2];
     unsigned int duration;
     unsigned int has_box;

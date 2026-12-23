@@ -100,6 +100,12 @@ unsigned int statement_number(StatementWord word, double *value);
 // The number `number` as 16.16 into `value`. The answer is REDDO2D_READ, or REDDO2D_RANGE for a number past -32768
 // to 32767
 unsigned int statement_fixed(double number, embed_i32 *value);
+// the whole number nearest to the number `fixed` of 16.16. A half goes up
+EMBED_INLINE embed_i32 statement_fixed_whole(embed_i32 fixed)
+{
+    // the sum has 64 bits, and thus it does not wrap. Its whole part fits 32 bits, and the shift goes down
+    return (embed_i32)(((embed_i64)fixed + 32768) >> REDDO2D_FIXED_SHIFT);
+}
 // The word read as a truth, a color of `digits` hex digits, or a code of the table `table`, into `value`. The answer
 // is REDDO2D_READ, REDDO2D_NUMBER for a truth or a color that does not read, or REDDO2D_UNKNOWN for a word of no row
 unsigned int statement_truth(StatementWord word, double *value);

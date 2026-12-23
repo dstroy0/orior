@@ -386,8 +386,7 @@ static unsigned int atlas_pivot_read(const AtlasCtx *read, Reddo2dAtlasRegion *r
         }
         if (statement_fixed(number, &region->pivot_fixed[at]) == REDDO2D_READ)
         {
-            // the shift of a number of 16.16 takes its whole part, down for a number below 0
-            whole[at] = region->pivot_fixed[at] >> REDDO2D_FIXED_SHIFT;
+            whole[at] = statement_fixed_whole(region->pivot_fixed[at]);
             continue;
         }
         if ((arith_abs(number) > ATLAS_PIVOT_MOST) || (arith_whole(number) != number))

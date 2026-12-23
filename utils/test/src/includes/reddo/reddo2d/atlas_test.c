@@ -182,11 +182,11 @@ static void decimal_checked(void)
                   same(atlas.regions[1].name, " blank ") && same(atlas.regions[2].name, "\"quoted\"") &&
                   same(atlas.regions[3].name, "far") && same(fast->name, "run:fast"),
               "a name in quotes keeps each byte between them");
-    cli_check((fast->pivot_x == 3) && (fast->pivot_y == -2) && (fast->pivot_fixed[0] == 229376) &&
+    cli_check((fast->pivot_x == 4) && (fast->pivot_y == -1) && (fast->pivot_fixed[0] == 229376) &&
                   (fast->pivot_fixed[1] == -81920),
-              "a pivot keeps its fraction in 16.16 and its whole part");
+              "a pivot keeps its fraction in 16.16, and its whole number is the nearest one");
     cli_check((atlas.regions[3].pivot_x == 40000) && (atlas.regions[3].pivot_fixed[0] == 0) &&
-                  (atlas.regions[3].pivot_y == 0) && (atlas.regions[3].pivot_fixed[1] == 32768),
+                  (atlas.regions[3].pivot_y == 1) && (atlas.regions[3].pivot_fixed[1] == 32768),
               "a whole pivot past the range of 16.16 keeps its whole part alone");
     PlatformText text;
     platform_text_begun(&text, 1ULL << 20u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);

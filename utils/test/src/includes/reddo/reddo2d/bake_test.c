@@ -52,6 +52,24 @@ static const char s_square[] = "skeleton dot\n"
                                "root.translate(px 4 0)\n"
                                "end\n";
 
+// the still square, whose root is 4.6 pixels from the left of the frame and 8.5 from its top
+static const char s_between[] = "skeleton between\n"
+                                "x -4.6\n"
+                                "y -8.5\n"
+                                "size 16 16\n"
+                                "fps 2\n"
+                                "bone root\n"
+                                "slot root.body attachment square\n"
+                                "skin default\n"
+                                "attachment root.body.square region\n"
+                                "rect -4 -4 8 8 color ff0000ff\n"
+                                "end\n"
+                                "end\n"
+                                "animation still\n"
+                                "time 0\n"
+                                "root.translate(px 0 0)\n"
+                                "end\n";
+
 // The square with two feet, each a point attachment on a bone of its own. The high foot goes back 4 pixels in a second,
 // and the low foot goes forward 6
 static const char s_stepped[] = "skeleton step\n"
@@ -289,6 +307,35 @@ static void square_checked(void)
     s_scale = 0u;
 }
 
+// A root between two pixels keeps its fraction in the pivot, and the atlas of the bake reads back the same
+static void between_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check((read_of(s_between) == REDDO2D_READ) && (baked(0ULL, &refused) == REDDO2D_READ) &&
+                  (s_atlas.regions_count == 1u),
+              "the square between the pixels bakes");
+    const Reddo2dAtlasRegion region = s_regions[0];
+    cli_check((region.pivot_fixed[0] == 301466) && (region.pivot_x == 5) &&
+                  ((region.pivot_fixed[1] % 65536) == 32768) &&
+                  (region.pivot_y == ((region.pivot_fixed[1] + 32768) / 65536)),
+              "a pivot keeps its fraction, and its whole number is the nearest one");
+    PlatformText text;
+    platform_text_begun(&text, 65536u, platform_place_g_view_owner, PLATFORM_TIER_MOVABLE);
+    EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &s_atlas, .text_out = &text);
+    const char *const bytes = platform_text_bytes(&text);
+    unsigned int line = 0u;
+    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    cli_check((bytes != NULL) &&
+                  (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes,
+                              .length = (unsigned int)platform_text_size(&text), .atlas = &s_atlas, .line_out = &line,
+                              .owner = g_view_owner) == REDDO2D_READ) &&
+                  (s_regions[0].pivot_x == region.pivot_x) && (s_regions[0].pivot_y == region.pivot_y) &&
+                  (s_regions[0].pivot_fixed[0] == region.pivot_fixed[0]) &&
+                  (s_regions[0].pivot_fixed[1] == region.pivot_fixed[1]),
+              "the pivot of a bake reads back from its atlas");
+    platform_text_ended(&text);
+}
+
 static void clip_checked(void)
 {
     unsigned int refused = 0u;
@@ -389,6 +436,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     square_checked();
+    between_checked();
     clip_checked();
     stepped_checked();
     held_checked();

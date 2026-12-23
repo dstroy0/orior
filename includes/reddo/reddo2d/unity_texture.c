@@ -34,6 +34,8 @@ static const unsigned int s_filters[TEXTURE_FILTERS][2] = {{REDDO2D_ATLAS_NEARES
 // the value of a setting that takes its default, and the wrap that repeats
 #define TEXTURE_DEFAULT (-1)
 #define TEXTURE_REPEAT 0
+// the two wraps after this one, the clamp, repeat as a mirror
+#define TEXTURE_CLAMP 1
 
 // the pixels to a unit of a texture whose `.meta` has none
 #define TEXTURE_PIXELS 100.0
@@ -91,7 +93,7 @@ static embed_i64 texture_whole(const UnityYaml *meta, unsigned int node, const c
 }
 
 // The four numbers `keys` of the map `node` into `out`. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN where one is
-// not there, or REDDO2D_NUMBER where one is no whole number
+// not there, or REDDO2D_NUMBER where one is no number
 static unsigned int texture_box_read(const UnityYaml *meta, unsigned int node, const char *const *keys, double *out)
 {
     unsigned int answer = REDDO2D_READ;
@@ -99,7 +101,6 @@ static unsigned int texture_box_read(const UnityYaml *meta, unsigned int node, c
     {
         answer = EMBED_CALL(unity_yaml_number, UnityYamlCfg, .yaml_read = meta,
                             .node = texture_member(meta, node, keys[at]), .number_out = &out[at]);
-        answer = ((answer == REDDO2D_READ) && (arith_whole(out[at]) != out[at])) ? REDDO2D_NUMBER : answer;
     }
     return answer;
 }
@@ -231,10 +232,20 @@ static embed_i64 texture_name_found(TextureNames *names, unsigned int name)
     return file_id;
 }
 
-// The pivot of the sprite of the map `node` put into `region`, whose size is there. `key` is the key of the pivot of
+// The rect of a sprite in its region, in pixels from the left and the top of the region. A rect with a part of a pixel
+// is smaller than its region, which covers each pixel that the rect touches
+typedef struct
+{
+    double left;
+    double top;
+    double width;
+    double height;
+} TextureRect;
+
+// The pivot of the sprite of the map `node` with the rect `rect` put into `region`. `key` is the key of the pivot of
 // its own. The answer is REDDO2D_READ, REDDO2D_NUMBER, REDDO2D_NAME_UNKNOWN or REDDO2D_RANGE
 static unsigned int texture_pivot_read(const UnityYaml *meta, unsigned int node, const char *key,
-                                       Reddo2dAtlasRegion *region)
+                                       const TextureRect *rect, Reddo2dAtlasRegion *region)
 {
     static const char *const s_axes[2] = {"x", "y"};
     const embed_i64 alignment = texture_whole(meta, node, "alignment", 0);
@@ -259,22 +270,22 @@ static unsigned int texture_pivot_read(const UnityYaml *meta, unsigned int node,
         }
     }
     // the share of Unity goes up, and the pivot of the atlas goes down
-    if ((statement_fixed(share[0] * (double)region->width, &region->pivot_fixed[0]) != REDDO2D_READ) ||
-        (statement_fixed((1.0 - share[1]) * (double)region->height, &region->pivot_fixed[1]) != REDDO2D_READ))
+    if ((statement_fixed(rect->left + (share[0] * rect->width), &region->pivot_fixed[0]) != REDDO2D_READ) ||
+        (statement_fixed(rect->top + ((1.0 - share[1]) * rect->height), &region->pivot_fixed[1]) != REDDO2D_READ))
     {
         return REDDO2D_RANGE;
     }
     region->has_pivot = 1u;
-    // the shift of a 16.16 number takes its whole part, down for a number below 0
-    region->pivot_x = region->pivot_fixed[0] >> REDDO2D_FIXED_SHIFT;
-    region->pivot_y = region->pivot_fixed[1] >> REDDO2D_FIXED_SHIFT;
+    region->pivot_x = statement_fixed_whole(region->pivot_fixed[0]);
+    region->pivot_y = statement_fixed_whole(region->pivot_fixed[1]);
     return REDDO2D_READ;
 }
 
-// The border of the sprite of the map `node` at its key `key` put into `region` as its split. The answer is
+// The border of the sprite of the map `node` at its key `key` put into `region` as its split. `rect` is the rect of the
+// sprite. The line of each side goes to the nearest pixel of the region, and a side of 0 stays 0. The answer is
 // REDDO2D_READ, REDDO2D_NUMBER or REDDO2D_RANGE
 static unsigned int texture_border_read(const UnityYaml *meta, unsigned int node, const char *key,
-                                        Reddo2dAtlasRegion *region)
+                                        const TextureRect *rect, Reddo2dAtlasRegion *region)
 {
     // `x` is the left side, `z` the right, `w` the top and `y` the bottom, in the order of the split
     static const char *const s_sides[4] = {"x", "z", "w", "y"};
@@ -286,23 +297,26 @@ static unsigned int texture_border_read(const UnityYaml *meta, unsigned int node
     {
         return answer;
     }
+    // the pixels from each side of the region to the same side of the rect
+    const double outside[4] = {rect->left, (double)region->width - rect->left - rect->width, rect->top,
+                               (double)region->height - rect->top - rect->height};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if ((sides[at] < 0.0) || (sides[at] > 32767.0))
+        if ((sides[at] < 0.0) || (sides[at] > 32766.0))
         {
             return REDDO2D_RANGE;
         }
-        // a side is from 0 to 32767
-        region->split[at] = (embed_i32)sides[at];
+        // a side is from 0 to 32767, as the rect is less than a pixel inside its region
+        region->split[at] = (sides[at] > 0.0) ? (embed_i32)arith_floor(sides[at] + outside[at] + 0.5) : 0;
         region->has_split = (region->split[at] != 0) ? 1u : region->has_split;
     }
     return REDDO2D_READ;
 }
 
-// The place of a sprite on the page put into `region`. `rect` is the node of its rect, REDDO2D_NONE for the whole
-// image. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN, REDDO2D_NUMBER, or REDDO2D_RANGE for a rect outside the
-// image
-static unsigned int texture_rect_read(const UnityTextureCfg *args, unsigned int rect, int whole,
+// The place of a sprite on the page put into `region`, and its rect in the region into `inside`. `rect` is the node of
+// its rect, REDDO2D_NONE for the whole image. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN, REDDO2D_NUMBER, or
+// REDDO2D_RANGE for a rect outside the image
+static unsigned int texture_rect_read(const UnityTextureCfg *args, unsigned int rect, int whole, TextureRect *inside,
                                       Reddo2dAtlasRegion *region)
 {
     static const char *const s_sides[4] = {"x", "y", "width", "height"};
@@ -312,16 +326,21 @@ static unsigned int texture_rect_read(const UnityTextureCfg *args, unsigned int 
     {
         return answer;
     }
-    if ((box[0] < 0.0) || (box[1] < 0.0) || (box[2] < 1.0) || (box[3] < 1.0) ||
+    if ((box[0] < 0.0) || (box[1] < 0.0) || !(box[2] > 0.0) || !(box[3] > 0.0) ||
         ((box[0] + box[2]) > (double)args->width) || ((box[1] + box[3]) > (double)args->height))
     {
         return REDDO2D_RANGE;
     }
-    // each side lies inside the image
+    // each side lies inside the image, and the cast of a place takes its whole part
+    const unsigned int above = (unsigned int)arith_ceil(box[1] + box[3]);
     region->x = (unsigned int)box[0];
-    region->width = (unsigned int)box[2];
-    region->height = (unsigned int)box[3];
-    region->y = args->height - (unsigned int)box[1] - region->height;
+    region->width = (unsigned int)arith_ceil(box[0] + box[2]) - region->x;
+    region->height = above - (unsigned int)box[1];
+    region->y = args->height - above;
+    *inside = (TextureRect){.left = box[0] - (double)region->x,
+                            .top = (double)above - (box[1] + box[3]),
+                            .width = box[2],
+                            .height = box[3]};
     region->original_width = region->width;
     region->original_height = region->height;
     return REDDO2D_READ;
@@ -354,8 +373,10 @@ static unsigned int texture_page_put(const UnityTextureCfg *args, unsigned int i
     }
     // an older `.meta` has one wrap for both sides, and the default of a wrap repeats
     const embed_i64 wrap = texture_whole(meta, settings, "wrapMode", TEXTURE_DEFAULT);
-    const int across = texture_whole(meta, settings, "wrapU", wrap) <= TEXTURE_REPEAT;
-    const int down = texture_whole(meta, settings, "wrapV", wrap) <= TEXTURE_REPEAT;
+    const embed_i64 wrap_across = texture_whole(meta, settings, "wrapU", wrap);
+    const embed_i64 wrap_down = texture_whole(meta, settings, "wrapV", wrap);
+    const int across = wrap_across <= TEXTURE_REPEAT;
+    const int down = wrap_down <= TEXTURE_REPEAT;
     Reddo2dAtlasPage *const page = &atlas->pages[atlas->pages_count];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = page, .val = 0, .bytes = sizeof(*page));
     VerbaLinea name = mmgr_line_over(page->name, sizeof(page->name));
@@ -373,6 +394,10 @@ static unsigned int texture_page_put(const UnityTextureCfg *args, unsigned int i
         return REDDO2D_TEXT_LONG;
     }
     atlas->pages_count += 1u;
+    if (((wrap_across > TEXTURE_CLAMP) || (wrap_down > TEXTURE_CLAMP)) && (args->noted != NULL))
+    {
+        args->noted(args->context, REDDO2D_UNKNOWN, args->path, NULL);
+    }
     return REDDO2D_READ;
 }
 
@@ -388,13 +413,16 @@ static unsigned int texture_sprite_put(const UnityTextureCfg *args, unsigned int
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &region, .val = 0, .bytes = sizeof(region));
     region.page = atlas->pages_count - 1u;
     region.index = REDDO2D_ATLAS_NO_INDEX;
+    TextureRect rect = {0};
     unsigned int answer = texture_region_named(region.name, meta, args->path, name, whole);
-    answer =
-        (answer == REDDO2D_READ) ? texture_rect_read(args, texture_member(meta, node, "rect"), whole, &region) : answer;
-    answer =
-        (answer == REDDO2D_READ) ? texture_pivot_read(meta, node, whole ? "spritePivot" : "pivot", &region) : answer;
-    answer =
-        (answer == REDDO2D_READ) ? texture_border_read(meta, node, whole ? "spriteBorder" : "border", &region) : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? texture_rect_read(args, texture_member(meta, node, "rect"), whole, &rect, &region)
+                 : answer;
+    answer = (answer == REDDO2D_READ) ? texture_pivot_read(meta, node, whole ? "spritePivot" : "pivot", &rect, &region)
+                                      : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? texture_border_read(meta, node, whole ? "spriteBorder" : "border", &rect, &region)
+                 : answer;
     if (answer != REDDO2D_READ)
     {
         if (args->noted != NULL)

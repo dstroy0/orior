@@ -14,6 +14,7 @@
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "statement.h"
 #include "verba_scribo/verba_linea.h"
 
 // The cells of the pack. They hold the order of the frames and the room that its sort writes, the skyline of each page,
@@ -154,10 +155,17 @@ static unsigned int pack_page_named(const Bake *bake, unsigned int page, char *n
     return (mmgr_line_finish(&line) > 0u) ? 1u : 0u;
 }
 
-// the whole number `whole` in 16.16, or 0 where it is past the range of 16.16
-static embed_i32 pack_fixed(embed_i32 whole)
+// The place `place` of a pivot into `fixed` in 16.16, 0 where it is past that range. The answer is the whole number
+// nearest to it
+static embed_i32 pack_pivot(float place, embed_i32 *fixed)
 {
-    return ((whole >= -32768) && (whole <= 32767)) ? REDDO2D_FIXED(whole) : 0;
+    if (statement_fixed((double)place, fixed) == REDDO2D_READ)
+    {
+        return statement_fixed_whole(*fixed);
+    }
+    *fixed = 0;
+    // a pivot is inside the range of a frame, far inside an embed_i32
+    return (embed_i32)arith_floor_f32(place + 0.5f);
 }
 
 // The region of the frame `frame` on the atlas: its name is the name of the skeleton, a dot, and the name of its
@@ -186,13 +194,11 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
     region->original_width = bake->width;
     region->original_height = bake->height;
     region->has_pivot = 1u;
-    // a pivot and a box are inside the range of a frame, far inside an embed_i32
-    region->pivot_x = (embed_i32)arith_round_whole_f32(frame->pivot_x);
-    region->pivot_y = (embed_i32)arith_round_whole_f32(frame->pivot_y);
-    region->pivot_fixed[0] = pack_fixed(region->pivot_x);
-    region->pivot_fixed[1] = pack_fixed(region->pivot_y);
+    region->pivot_x = pack_pivot(frame->pivot_x, &region->pivot_fixed[0]);
+    region->pivot_y = pack_pivot(frame->pivot_y, &region->pivot_fixed[1]);
     region->duration = (unsigned int)arith_round_whole_f32((float)(1000.0 / bake->skeleton->fps));
     region->has_box = 1u;
+    // a box is inside the range of a frame, far inside an embed_i32
     const float left = (frame->has_box != 0u) ? arith_floor_f32(frame->box[0]) : 0.0f;
     const float top = (frame->has_box != 0u) ? arith_floor_f32(frame->box[1]) : 0.0f;
     region->box[0] = (embed_i32)left;

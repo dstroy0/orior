@@ -76,7 +76,7 @@ static void noted(void *context, unsigned int reason, const char *path, const ch
     s_noted += 1u;
     s_reason = reason;
     VerbaLinea line = mmgr_line_over(s_name, sizeof(s_name));
-    mmgr_line_put(&line, other);
+    mmgr_line_put(&line, (other != NULL) ? other : "");
     (void)mmgr_line_finish(&line);
 }
 
@@ -257,6 +257,8 @@ static void whole_checked(void)
                   (s_atlas.regions_count == 0u) && (s_atlas.pages[0].filter_min == REDDO2D_ATLAS_NEAREST) &&
                   (s_atlas.pages[0].repeat == REDDO2D_ATLAS_REPEAT_X),
               "a texture that is no sprite has no region");
+    cli_check((s_noted == 1u) && (s_reason == REDDO2D_UNKNOWN) && (s_name[0] == '\0'),
+              "a side that repeats as a mirror goes to the caller with the path of its texture alone");
 }
 
 static void ids_checked(void)
@@ -284,6 +286,30 @@ static void ids_checked(void)
               "the older names have the file ID as their key");
 }
 
+// A rect of 4 by 3.5 pixels at 1.5, 2.25 in an image of 32 by 48. It goes from 1.5 to 5.5 across, and from 42.25 to
+// 45.75 down
+static void parts_checked(void)
+{
+    static const char s_part[] = CHECK_HEAD "  spriteMode: 2\n  spriteSheet:\n    sprites:\n"
+                                            "    - name: a\n      rect: {x: 1.5, y: 2.25, width: 4, height: 3.5}\n"
+                                            "      alignment: 0\n      border: {x: 1, y: 1, z: 0.4, w: 0}\n"
+                                            "    - name: b\n      rect: {x: 0, y: 0, width: 0.5, height: 48}\n"
+                                            "      alignment: 6\n";
+    cli_check((texture_of(s_part, "Assets/hero.png") == REDDO2D_READ) && (s_atlas.regions_count == 2u) &&
+                  (s_noted == 0u) && (s_regions[0].x == 1u) && (s_regions[0].width == 5u) && (s_regions[0].y == 42u) &&
+                  (s_regions[0].height == 4u) && (s_regions[0].original_width == 5u) &&
+                  (s_regions[0].original_height == 4u) && (s_regions[1].x == 0u) && (s_regions[1].width == 1u) &&
+                  (s_regions[1].height == 48u),
+              "a rect with a part of a pixel is a region of each pixel that it touches");
+    cli_check((s_regions[0].pivot_fixed[0] == 163840) && (s_regions[0].pivot_x == 3) &&
+                  (s_regions[0].pivot_fixed[1] == (2 * 65536)) && (s_regions[1].pivot_fixed[0] == 0) &&
+                  (s_regions[1].pivot_y == 48),
+              "the pivot of such a rect keeps its exact place");
+    cli_check((s_regions[0].split[0] == 2) && (s_regions[0].split[1] == 1) && (s_regions[0].split[2] == 0) &&
+                  (s_regions[0].split[3] == 1) && (s_regions[1].has_split == 0u),
+              "each side of its border goes to the nearest pixel, and a side of 0 stays 0");
+}
+
 static void out_checked(void)
 {
     static const char s_two[] = CHECK_HEAD "  spriteMode: 2\n  spriteSheet:\n    sprites:\n"
@@ -302,10 +328,10 @@ static void out_checked(void)
     } s_changes[] = {{"x: 16\n", "x: 17\n", REDDO2D_RANGE},
                      {"x: 16\n", "x: -1\n", REDDO2D_RANGE},
                      {"width: 16", "width: 0", REDDO2D_RANGE},
-                     {"width: 16", "width: 15.5", REDDO2D_NUMBER},
+                     {"width: 16", "width: Infinity", REDDO2D_NUMBER},
                      {"height: 24", "height: 1e9", REDDO2D_RANGE},
                      {"        y: 8\n", "", REDDO2D_NAME_UNKNOWN},
-                     {"y: 2, z", "y: 2.5, z", REDDO2D_NUMBER},
+                     {"y: 2, z", "y: Infinity, z", REDDO2D_NUMBER},
                      {"y: 2, z", "y: -2, z", REDDO2D_RANGE},
                      {"alignment: 9", "alignment: 10", REDDO2D_RANGE},
                      {"x: 0.25", "x: 1e5", REDDO2D_RANGE},
@@ -484,6 +510,7 @@ int program_main(int word_count, char **words)
     cut_checked();
     whole_checked();
     ids_checked();
+    parts_checked();
     out_checked();
     names_checked();
     secondary_checked();
