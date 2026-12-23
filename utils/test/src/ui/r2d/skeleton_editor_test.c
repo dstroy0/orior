@@ -1726,8 +1726,8 @@ static int part_at(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigne
            index;
 }
 
-// The room that can hold the part `index` of the view: the Hierarchy for a part of a row of the tree, the Inspector for
-// a property, or the whole editor
+// The room that can hold the part `index` of the view. The Hierarchy holds the parts of a row of the tree, and the
+// Inspector holds the properties. The whole editor is the room of each other part
 static Rect part_room(const WindowFrame *frame, unsigned int index)
 {
     static const unsigned int firsts[][3] = {
