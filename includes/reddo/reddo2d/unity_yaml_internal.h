@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// unity_yaml_internal.h: the scans that the two sources of the text of Unity share, the read (unity_yaml.c) and the
-// values of the scalars (unity_yaml_scalar.c). Those two sources alone include this
+// unity_yaml_internal.h: the scans that the sources of Unity share. Those are the read of a text (unity_yaml.c), the
+// values of its scalars (unity_yaml_scalar.c) and the read of a texture (unity_texture.c). They alone include this
 #ifndef REDDO2D_UNITY_YAML_INTERNAL_H
 #define REDDO2D_UNITY_YAML_INTERNAL_H
 #include "cellularum_laboro/cellularum_laboro.h"
