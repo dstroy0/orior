@@ -23,8 +23,9 @@ EMBED_INLINE void skeletonview_key_draw(const SkeletonviewCtx *args)
                .rect = (Rect){args->rect.x + inset, args->rect.y + inset, side, side}, .color = colors[args->at & 3u]);
 }
 
-// The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the hover's
-// ground. In animate mode a key button follows each tool, and Auto Key stands on the hover's ground where it is on
+// The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the ground of
+// the selection. In animate mode a key button follows each tool, and Auto Key stands on the ground of the selection
+// where it is on
 EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -76,7 +77,8 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
                .text = r2d_skeletonview_auto, .lit = (unsigned long long)(args->shown->auto_key != 0));
 }
 
-// the mode switch drawn at the top left of the viewport, each word on the surface and the mode on the hover's ground
+// the mode switch drawn at the top left of the viewport, each word on the surface and the mode on the ground of the
+// selection
 EMBED_INLINE void skeletonview_modes_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -185,8 +187,8 @@ EMBED_INLINE void skeletonview_favor_draw(const SkeletonviewCtx *args)
 }
 
 // The field `at` of the bar, R2D_SKELETON_FIELD_*, on the well's ground. It shows its number, or the digits typed while
-// it is open. The digits stand on the hover's ground while they are whole as the selection. A caret follows the digits
-// of the open field
+// it is open. The digits stand on the ground of the selection while they are whole as the selection. A caret follows
+// the digits of the open field
 EMBED_INLINE void skeletonview_field_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -213,8 +215,8 @@ EMBED_INLINE void skeletonview_field_draw(const SkeletonviewCtx *args)
 }
 
 // The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control
-// that plays, and the loop where it is on, stand on the hover's ground. Then come the lock and its words, the frame on
-// show and the name of the active animation. The rows and the keys under them draw in skeletonview_sheet.c
+// that plays, and the loop where it is on, stand on the ground of the selection. Then come the lock and its words, the
+// frame on show and the name of the active animation. The rows and the keys under them draw in skeletonview_sheet.c
 EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;

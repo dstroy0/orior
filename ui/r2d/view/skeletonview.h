@@ -10,21 +10,21 @@
 // text that the read refuses shows its refusal in place of the frame.
 //
 // The main toolbar stands at the foot of the viewport: Rotate, Translate, Scale and Shear, then Local, Parent and
-// World. The tool and the axes that it picks stand on the hover's ground.
+// World. The tool and the axes that it picks stand on the ground of the selection.
 //
 // In animate mode a key button follows each tool, and Auto Key follows the axes. A key button is green where the lit
 // bone has no key of its tool at the frame on show. It shows red where the bone has a key there. It is yellow where
-// the bone has a change of the tool that no key holds. Auto Key stands on the hover's ground where it is on.
+// the bone has a change of the tool that no key holds. Auto Key stands on the ground of the selection where it is on.
 //
 // The tree stands in the Hierarchy, at the left. Each row of it steps in by its depth. A group stands in the
 // second text color. The row whose statement holds the cursor of the text stands on the ground of a current row of the
 // explorer. The wheel scrolls the rows of the tree. The Inspector shows the name of the selected row, then the
 // words of its record.
 //
-// The mode switch, Setup and Animate, stands at the top left of the viewport, and its mode stands on the hover's
-// ground. In animate mode the viewport shows the active animation at the frame on show. The Dopesheet stands in the
+// The mode switch, Setup and Animate, stands at the top left of the viewport, and its mode stands on the ground of the
+// selection. In animate mode the viewport shows the active animation at the frame on show. The Dopesheet stands in the
 // Animation panel, at the foot. It holds the controls of the playback, then the frame on show and the name of the
-// animation. A control that plays, and the loop where it is on, stand on the hover's ground.
+// animation. A control that plays, and the loop where it is on, stand on the ground of the selection.
 //
 // Under the controls, the ruler of the frames stands over the keys, and the names of the rows stand at its left. A
 // line of the signal color marks the frame on show. The selected key stands in the signal color. A mark expands a row
@@ -35,17 +35,18 @@
 // drag of the bone moves it by the tool in the axes, and its statement takes the new values. In animate mode, the drag
 // gives the bone a change that no key holds. A press on a key button keys its tool, and K keys each change.
 //
-// The tabs Dopesheet and Graph stand at the right of the controls, and the tab on show stands on the hover's ground.
-// The Graph shows the curves of the record of the cursor in a plot, with Frame and Auto before its tab. A press on a
-// dot shows or hides its curves. The wheel over the plot zooms it, and a press on its ruler shows its frame. A right
-// drag of the plot pans it, and Alt with a right drag zooms each axis apart. A right press elsewhere opens the menu.
+// The tabs Dopesheet and Graph stand at the right of the controls, and the tab on show stands on the ground of the
+// selection. The Graph shows the curves of the record of the cursor in a plot, with Frame and Auto before its tab. A
+// press on a dot shows or hides its curves. The wheel over the plot zooms it, and a press on its ruler shows its frame.
+// A right drag of the plot pans it, and Alt with a right drag zooms each axis apart. A right press elsewhere opens the
+// menu.
 //
 // A press on a key of the plot selects it, and Ctrl adds it or takes it out. A drag in empty room of the plot draws a
 // box. A drag of the selected keys moves them in time and in value, and Shift frees the time from whole frames. A drag
 // of a handle of a bezier moves the handle.
 //
 // The curve buttons Linear, Stepped and Bezier stand in a strip at the foot of the Graph. A press on one gives each
-// selected key its curve. The curve that each selected key has stands on the hover's ground.
+// selected key its curve. The curve that each selected key has stands on the ground of the selection.
 //
 // The keys that edit a text do nothing over the view, and Escape stays over it. Each other key passes on, and thus
 // undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)

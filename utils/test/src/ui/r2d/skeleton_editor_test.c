@@ -7,8 +7,8 @@
 // After the bake, the setup pose stands in the middle of the viewport at the zoom of 8. The frame draws in its red,
 // and the bone over it in the link color. The bone whose statement holds the cursor draws in the signal color.
 //
-// The main toolbar stands at the foot, with Rotate and Local on the hover's ground. A press on Translate picks it, and
-// a press on World picks the axes and keeps the tool.
+// The main toolbar stands at the foot, with Rotate and Local on the ground of the selection. A press on Translate picks
+// it, and a press on World picks the axes and keeps the tool.
 //
 // The tree stands at the right. It holds the bone, its slot and the attachment of the slot, then the groups. The row
 // whose statement holds the cursor is lit, and a press on a row puts the cursor on its statement.
@@ -221,9 +221,9 @@ static Rect box_placed(const WindowFrame *frame)
 }
 
 // The tree of the square: the bone, its slot one deeper, and the attachment of the slot one deeper again. Then the
-// four groups, with the skin under Skins. The row of the bone stands on the hover's ground while the cursor is on its
-// statement. A press on the row of the slot puts the cursor on its statement, and a press on a group with no records
-// takes nothing
+// four groups, with the skin under Skins. The row of the bone stands on the ground of the selection while the cursor is
+// on its statement. A press on the row of the slot puts the cursor on its statement, and a press on a group with no
+// records takes nothing
 static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
                          const char *key)
 {
@@ -312,7 +312,12 @@ static void toolbar_checked(Raster *raster, Work *work, const WindowFrame *frame
                   (rotate_x < rect.x + rect.width),
               "the first word of the toolbar is Pose, and Rotate follows it");
     drawn(raster, work, frame, glyphs, palette);
-    cli_check(pixel_at(raster, rotate_x, word_y) == palette->hover, "Rotate stands on the hover's ground");
+    cli_check(pixel_at(raster, rotate_x, word_y) == palette->selection, "Rotate stands on the ground of the selection");
+    cli_check((EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = palette->text,
+                          .back = palette->selection, .background_fill = palette->surface) >= 45u) &&
+                  (EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = palette->text,
+                              .back = palette->selection_idle, .background_fill = palette->surface) >= 45u),
+              "the text on both grounds of the selection has a contrast of 4.5 at least");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = R2D_SKELETONVIEW_WORD + 1u);
     R2dSkeletonEditorShown shown;
@@ -361,8 +366,8 @@ static void play_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY);
     const unsigned long long due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = key);
     drawn(raster, work, frame, glyphs, palette);
-    cli_check((shown_read().playing == 1) && (due != 0ULL) && (pixel_at(raster, play_x, play_y) == palette->hover),
-              "Play plays forward, and stands on the hover's ground");
+    cli_check((shown_read().playing == 1) && (due != 0ULL) && (pixel_at(raster, play_x, play_y) == palette->selection),
+              "Play plays forward, and stands on the ground of the selection");
     cli_check(!stepped_at(key, due - 1ULL) && stepped_at(key, due) && (shown_read().at == 1u),
               "the play shows the next frame at the end of the time of the frame");
     cli_check(stepped_at(key, EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = key)) &&
@@ -2090,9 +2095,10 @@ static void names_cut_checked(Raster *raster, Work *work, const WindowFrame *fra
     const int foot = plot.y + plot.height;
     const int x = plot.x - 2;
     drawn(raster, work, frame, glyphs, palette);
-    cli_check((plot.height == wanted) && (pixel_at(raster, x, foot - 1) == palette->hover),
+    cli_check((plot.height == wanted) && (pixel_at(raster, x, foot - 1) == palette->selection_idle),
               "the foot of the names cuts the row of the cursor, and the part that shows is lit");
-    cli_check(pixel_at(raster, x, foot + 2) != palette->hover, "the part of the row past the foot does not show");
+    cli_check(pixel_at(raster, x, foot + 2) != palette->selection_idle,
+              "the part of the row past the foot does not show");
     EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_FOOT, .size = R2D_PANEL_FOOT_HEIGHT);
 }
 
@@ -4838,8 +4844,8 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     drawn(raster, work, frame, glyphs, palette);
     cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = setup_x,
                           .y = setup_y) == R2D_SKELETONVIEW_MODE) &&
-                  (pixel_at(raster, setup_x, setup_y) == palette->hover),
-              "the mode switch stands at the top left of the viewport, with Setup on the hover's ground");
+                  (pixel_at(raster, setup_x, setup_y) == palette->selection),
+              "the mode switch stands at the top left of the viewport, with Setup on the ground of the selection");
     cli_check(pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE + 1u) == (int)WORK_TAKEN, "a press on Animate");
     R2dSkeletonEditorShown shown = shown_read();
     cli_check((shown.mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown.span->frames == 2u) && (shown.at == 0u) &&

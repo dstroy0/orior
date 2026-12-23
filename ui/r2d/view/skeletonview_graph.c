@@ -380,7 +380,8 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
     {
         if ((unsigned long long)shown->graph[at].line == args->lit)
         {
-            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed, .rect = rect, .color = palette->hover);
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed, .rect = rect,
+                       .color = palette->selection_idle);
         }
         EMBED_CALL(graph_name_draw, SkeletonviewCtx, .work = &listed, .shown = shown, .laid = laid, .at = at,
                    .rect = rect);

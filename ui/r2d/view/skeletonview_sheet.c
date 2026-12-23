@@ -434,7 +434,8 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
         const Rect name = {rect.x, rect.y, laid->names.width, rect.height};
         if ((unsigned long long)shown->sheet[at].line == args->lit)
         {
-            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed, .rect = name, .color = palette->hover);
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed, .rect = name,
+                       .color = palette->selection_idle);
         }
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed,
                    .rect = (Rect){laid->keys.x, rect.y + rect.height - 1, laid->keys.width, 1}, .color = palette->line);

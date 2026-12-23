@@ -287,7 +287,8 @@ EMBED_INLINE int skeletonview_placed(const SkeletonviewCtx *args)
 }
 
 // The box of a number `rect` on the well's ground, with the `length` bytes at `text`. A box that is open, for `lit` 1,
-// has a caret after its text. The text of an open box stands on the hover's ground while it is whole as the selection
+// has a caret after its text. The text of an open box stands on the ground of the selection while it is whole as the
+// selection
 EMBED_INLINE void skeletonview_box_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -310,7 +311,7 @@ EMBED_INLINE void skeletonview_box_draw(const SkeletonviewCtx *args)
     if ((args->lit != 0ULL) && args->shown->field_selected && (args->length != 0ULL))
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (Rect){rect.x + pad, rect.y, across, rect.height}, .color = palette->hover);
+                   .rect = (Rect){rect.x + pad, rect.y, across, rect.height}, .color = palette->selection);
     }
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x + pad, .text = args->text,
                .length = args->length, .color = palette->text);
@@ -337,7 +338,8 @@ EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
     return (int)arith_ceil_f32(wide) + (2 * pad);
 }
 
-// a word on the hover's ground where it is `lit`, and in the text color. Else in the second text color on no ground
+// a word on the ground of the selection where it is `lit`, and in the text color. Else in the second text color on no
+// ground
 EMBED_INLINE void skeletonview_word_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -345,15 +347,15 @@ EMBED_INLINE void skeletonview_word_draw(const SkeletonviewCtx *args)
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     if (args->lit != 0ULL)
     {
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->selection);
     }
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = args->rect, .x = args->rect.x + pad,
                .text = args->text, .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text),
                .color = (args->lit != 0ULL) ? palette->text : palette->text_2);
 }
 
-// The icon `text` drawn in the middle of the control `rect`, on the hover's ground where it is `lit`. An empty `rect`
-// draws nothing
+// The icon `text` drawn in the middle of the control `rect`, on the ground of the selection where it is `lit`. An empty
+// `rect` draws nothing
 EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -364,7 +366,7 @@ EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
     }
     if (args->lit != 0ULL)
     {
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->selection);
     }
     // an icon's side is far inside an int and stays positive at any scale
     const unsigned int icon = (unsigned int)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work,
@@ -710,7 +712,7 @@ void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args);
 // text changed, WORK_CURSOR where the box moved, and else WORK_PASSED (skeletonview_sheet.c)
 unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args);
 // The ruler, the names and the keys of the Dopesheet drawn. The rows whose statement holds the line `lit` of the cursor
-// stand on the hover's ground (skeletonview_sheet.c)
+// stand on the ground of the selection (skeletonview_sheet.c)
 void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args);
 // The number of what a press at the place of `work` finds in the Graph, into its `index_out`. 1, or 0 where the place
 // is outside the names, the plot and its ruler (skeletonview_graph.c)
@@ -728,7 +730,7 @@ unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args);
 // plot does not hold (skeletonview_graph.c)
 int skeletonview_graph_dragged(const SkeletonviewCtx *args);
 // The ruler, the names and the plot of the Graph drawn. The rows whose line is the line `lit` of the cursor stand on
-// the hover's ground (skeletonview_graph.c)
+// the ground of the selection (skeletonview_graph.c)
 void skeletonview_graph_draw(const SkeletonviewCtx *args);
 // The key of a curve on show whose square holds the place of `work`, into its `index_out`. Else a handle, and else an
 // edge of the box of the selected keys. 1, or 0 where none does (skeletonview_plot.c)
