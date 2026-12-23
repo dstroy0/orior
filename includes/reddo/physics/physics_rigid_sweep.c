@@ -64,8 +64,8 @@ static embed_i64 sweep_half_width(const PhysicsHull *hull)
     return (least / 2) + hull->radius;
 }
 
-// The box of the piece `piece` of the row `row` over its whole move into the table. The answer is 1, or 0 past the
-// table
+// The box of the piece `piece` of the row `row` over its whole move into the table. The box has half of the margin of a
+// contact round it, and thus a piece with no width has one too. The answer is 1, or 0 past the table
 static unsigned int sweep_box_made(const PhysicsRigid *rigid, unsigned int row, unsigned int piece)
 {
     if (s_ways.count >= PHYSICS_RIGID_PIECES)
@@ -78,11 +78,13 @@ static unsigned int sweep_box_made(const PhysicsRigid *rigid, unsigned int row, 
     EMBED_CALL(physics_hull.boxed, PhysicsHullCfg, .hull = &hull, .box_out = &box);
     const embed_i64 across = rigid_way(rigid->x[row], s_ways.x[row]);
     const embed_i64 down = rigid_way(rigid->y[row], s_ways.y[row]);
-    s_ways.box[s_ways.count] = (PhysicsBox){.left = rigid_edge(s_ways.x[row], box.left + ((across < 0) ? across : 0)),
-                                            .top = rigid_edge(s_ways.y[row], box.top + ((down < 0) ? down : 0)),
-                                            .right = rigid_edge(s_ways.x[row], box.right + ((across > 0) ? across : 0)),
-                                            .bottom = rigid_edge(s_ways.y[row], box.bottom + ((down > 0) ? down : 0)),
-                                            .body = s_ways.count};
+    const embed_i64 margin = PHYSICS_CONTACT_MARGIN / 2;
+    s_ways.box[s_ways.count] =
+        (PhysicsBox){.left = rigid_edge(s_ways.x[row], box.left - margin + ((across < 0) ? across : 0)),
+                     .top = rigid_edge(s_ways.y[row], box.top - margin + ((down < 0) ? down : 0)),
+                     .right = rigid_edge(s_ways.x[row], box.right + margin + ((across > 0) ? across : 0)),
+                     .bottom = rigid_edge(s_ways.y[row], box.bottom + margin + ((down > 0) ? down : 0)),
+                     .body = s_ways.count};
     s_ways.boxed[s_ways.count] = (RigidBoxed){.row = row, .piece = piece};
     s_ways.count += 1u;
     return 1u;

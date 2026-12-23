@@ -183,6 +183,26 @@ static void nearest_checked(void)
     cli_check(near_to(s_rigid.y[0], CHECK_PIXELS(9), CHECK_NEAR), "a thin rod at 45 degrees stops at a thin floor");
 }
 
+static void thin_checked(void)
+{
+    // a rod with no width that falls along itself at 200 pixels a step, and a floor from 100 to 104
+    world_begun(0);
+    const PhysicsHull rod = {.y = {CHECK_PIXELS(-10), CHECK_PIXELS(10)}, .count = 2u};
+    (void)row_made(PHYSICS_RIGID_DYNAMIC, rod, 0u, 0, 0);
+    (void)row_made(PHYSICS_RIGID_STATIC, box_of(-200, 100, 200, 104), 1u, 0, 0);
+    s_rigid.vspeed[0] = CHECK_PIXELS(200);
+    stepped(1u);
+    cli_check(near_to(s_rigid.y[0], CHECK_PIXELS(90), CHECK_NEAR), "a rod with no width stops at a floor");
+    // a rod that lies goes along itself at a wall
+    world_begun(0);
+    const PhysicsHull flat = {.x = {CHECK_PIXELS(-10), CHECK_PIXELS(10)}, .count = 2u};
+    (void)row_made(PHYSICS_RIGID_DYNAMIC, flat, 0u, 0, 0);
+    (void)row_made(PHYSICS_RIGID_STATIC, box_of(100, -200, 104, 200), 1u, 0, 0);
+    s_rigid.hspeed[0] = CHECK_PIXELS(200);
+    stepped(1u);
+    cli_check(near_to(s_rigid.x[0], CHECK_PIXELS(90), CHECK_NEAR), "a flat rod stops at a wall");
+}
+
 static void slides_checked(void)
 {
     // a circle that comes down on a floor at 60 pixels a step across and 120 down
@@ -230,6 +250,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     walls_checked();
     nearest_checked();
+    thin_checked();
     slides_checked();
     return cli_on_check();
 }
