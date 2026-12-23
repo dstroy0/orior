@@ -339,6 +339,8 @@ int program_main(int word_count, char **words)
     cli_check((bytes != 0ULL) && (bytes <= sizeof(s_block)) && (compositor_compositor.bytes(&none) == 0ULL) &&
                   (compositor_compositor.bytes(&uneven) == 0ULL),
               "a block is sized for its limits, and a limit of 0 or a page side not a power of 2 sizes none");
+    // each bit of the block is on, as a block that comes back from the pool can have them
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_block, .val = 0xff, .bytes = sizeof(s_block));
     cli_check(!EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                           .block = s_block, .bytes = bytes - 1ULL) &&
                   EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor,
@@ -353,6 +355,8 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
                               .surface = 1u, .width = 257u, .height = 10u, .clear = TEST_CLEAR),
               "a surface opens over a grid of 64-pixel tiles, and one wider than the limits does not");
+    cli_check(s_compositor.surface[0].dirty[0] == 0xfffULL,
+              "a surface that opens in a block with old bytes has its own twelve tiles dirty, and no tile past them");
     cli_check((composed(0u, s_first) == 12u) && (pixel(s_first, 0u, 0u) == TEST_CLEAR) &&
                   (pixel(s_first, TEST_WIDTH - 1u, TEST_HEIGHT - 1u) == TEST_CLEAR),
               "a surface opened is all dirty: the first compose makes every tile, each in the clear color");

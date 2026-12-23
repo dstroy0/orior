@@ -488,6 +488,8 @@ int compositor_surface_open(const CompositorSurfaceCfg *args)
     compositor_lamp_styles(surface->style, NULL);
     surface->words = ((surface->columns * surface->rows) + 63u) >> 6u;
     const embed_u32 cells = surface->columns * surface->rows;
+    // a block can come with old bytes, and a bit past the grid is a tile outside the raster
+    __builtin_memset(surface->dirty, 0, (embed_u64)surface->words * sizeof(embed_u64));
     for (embed_u32 cell = 0u; cell < cells; cell += 1u)
     {
         EMBED_CALL(compositor_bit_set, CompositorCtx, .bits = surface->dirty, .cell = cell);
