@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_world_test.c: the check of the motion, the sweep and the tiles. The vector motion gives the places of the
 // scalar motion. Friction slows the length of a speed, and stops a slow body. Gravity points where GameMaker points
-// it. The sweep finds the pairs that a test of every pair finds, and a full table gives the count.
+// it. The sweep finds the pairs that a test of every pair finds, and a full table gives the count. The sweep of two
+// lists gives no pair of one list.
 //
 // A box stops at the edge of a wall and of a floor, from each side. A move with no tile on its way goes whole
 #include "../../../../../../includes/platform/platform.h"
@@ -16,6 +17,8 @@
 #define CHECK_TABLES 11u
 #define CHECK_BOXES 200u
 #define CHECK_PAIRS 4096u
+// the boxes of each of the two lists of a crossed sweep
+#define CHECK_LISTED 64u
 #define CHECK_PIXELS(pixels_) ((embed_i32)(pixels_) * PHYSICS_ONE)
 
 // the two worlds of the motion check, each a table for each value
@@ -23,6 +26,8 @@ static embed_i32 s_values[2][CHECK_TABLES][CHECK_BODIES];
 static PhysicsBox s_boxes[CHECK_BOXES];
 static PhysicsBox s_first[CHECK_BOXES];
 static PhysicsBox s_scratch[CHECK_BOXES];
+static PhysicsBox s_fixed[CHECK_LISTED];
+static PhysicsBox s_fixed_first[CHECK_LISTED];
 static PhysicsPair s_pairs[CHECK_PAIRS];
 static embed_u32 s_seed = 12345u;
 
@@ -156,6 +161,86 @@ static void sweep_checked(void)
               "a full table of pairs gives the count of the pairs");
 }
 
+// the box across from `left` to `right` and down from 0 to 10, in whole pixels, of the body `body`
+static PhysicsBox flat_box(embed_i32 left, embed_i32 right, unsigned int body)
+{
+    return (PhysicsBox){
+        .left = CHECK_PIXELS(left), .right = CHECK_PIXELS(right), .bottom = CHECK_PIXELS(10), .body = body};
+}
+
+// `count` boxes of the sequence into `boxes`, at whole pixels, so that many left edges are the same
+static void grid_boxes_made(PhysicsBox *boxes, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const embed_i32 left = number_between(0, 40);
+        const embed_i32 top = number_between(0, 40);
+        boxes[at] = (PhysicsBox){.left = CHECK_PIXELS(left),
+                                 .top = CHECK_PIXELS(top),
+                                 .right = CHECK_PIXELS(left + number_between(0, 12)),
+                                 .bottom = CHECK_PIXELS(top + number_between(0, 12)),
+                                 .body = at};
+    }
+}
+
+static void crossed_checked(void)
+{
+    s_boxes[0] = flat_box(0, 10, 0u);
+    s_boxes[1] = flat_box(20, 30, 1u);
+    s_fixed[0] = flat_box(5, 25, 0u);
+    s_fixed[1] = flat_box(100, 110, 1u);
+    unsigned int found = 0u;
+    unsigned int answer =
+        EMBED_CALL(physics_sweep.crossed, PhysicsCfg, .boxes = s_boxes, .count = 2u, .fixed = s_fixed,
+                   .fixed_count = 2u, .pairs_out = s_pairs, .room = CHECK_PAIRS, .pairs_count_out = &found);
+    cli_check((answer == PHYSICS_SWEPT) && (found == 2u) && (s_pairs[0].one == 0u) && (s_pairs[0].other == 0u) &&
+                  (s_pairs[1].one == 1u) && (s_pairs[1].other == 0u),
+              "two boxes meet the fixed box between them, and `one` is the body of the moving list");
+    answer = EMBED_CALL(physics_sweep.crossed, PhysicsCfg, .boxes = s_boxes, .count = 2u, .fixed = s_fixed,
+                        .fixed_count = 2u, .pairs_out = s_pairs, .room = 1u, .pairs_count_out = &found);
+    cli_check((answer == PHYSICS_FULL) && (found == 2u), "a room of 1 for two lists gives the count of 2");
+    answer = EMBED_CALL(physics_sweep.crossed, PhysicsCfg, .boxes = s_boxes, .count = 2u, .fixed = s_fixed,
+                        .fixed_count = 0u, .pairs_out = s_pairs, .room = CHECK_PAIRS, .pairs_count_out = &found);
+    cli_check((answer == PHYSICS_SWEPT) && (found == 0u), "an empty list has no pair");
+    grid_boxes_made(s_boxes, CHECK_LISTED);
+    grid_boxes_made(s_fixed, CHECK_LISTED);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_first, .src = s_boxes, .bytes = CHECK_LISTED * sizeof(s_boxes[0]));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_fixed_first, .src = s_fixed, .bytes = CHECK_LISTED * sizeof(s_fixed[0]));
+    unsigned int expected = 0u;
+    for (unsigned int at = 0u; at < CHECK_LISTED; at += 1u)
+    {
+        for (unsigned int next = 0u; next < CHECK_LISTED; next += 1u)
+        {
+            expected += boxes_overlap(&s_first[at], &s_fixed_first[next]) ? 1u : 0u;
+        }
+    }
+    EMBED_CALL(physics_sweep.sorted, PhysicsCfg, .boxes = s_boxes, .scratch = s_scratch, .count = CHECK_LISTED);
+    EMBED_CALL(physics_sweep.sorted, PhysicsCfg, .boxes = s_fixed, .scratch = s_scratch, .count = CHECK_LISTED);
+    int in_order = 1;
+    for (unsigned int at = 1u; at < CHECK_LISTED; at += 1u)
+    {
+        in_order =
+            in_order && ((s_boxes[at - 1u].left < s_boxes[at].left) ||
+                         ((s_boxes[at - 1u].left == s_boxes[at].left) && (s_boxes[at - 1u].body < s_boxes[at].body)));
+    }
+    cli_check(in_order, "the sort puts the boxes by their left edges, and equal edges keep their order");
+    answer =
+        EMBED_CALL(physics_sweep.crossed, PhysicsCfg, .boxes = s_boxes, .count = CHECK_LISTED, .fixed = s_fixed,
+                   .fixed_count = CHECK_LISTED, .pairs_out = s_pairs, .room = CHECK_PAIRS, .pairs_count_out = &found);
+    int each_once = 1;
+    for (unsigned int at = 0u; at < found; at += 1u)
+    {
+        each_once = each_once && boxes_overlap(&s_first[s_pairs[at].one], &s_fixed_first[s_pairs[at].other]);
+        for (unsigned int before = 0u; before < at; before += 1u)
+        {
+            each_once =
+                each_once && ((s_pairs[before].one != s_pairs[at].one) || (s_pairs[before].other != s_pairs[at].other));
+        }
+    }
+    cli_check((answer == PHYSICS_SWEPT) && (expected > 0u) && (found == expected) && each_once,
+              "the sweep of two lists of 64 finds each pair of a double loop once");
+}
+
 // a grid of 8 by 8 tiles of 16 pixels: a wall down column 4 above the floor, and a floor along row 7
 static unsigned char s_grid[64];
 static unsigned char s_grid_down[64];
@@ -261,6 +346,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     motion_checked();
     sweep_checked();
+    crossed_checked();
     tiles_checked();
     return cli_on_check();
 }

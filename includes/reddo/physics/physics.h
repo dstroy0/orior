@@ -259,6 +259,13 @@ void physics_motion_pulled(const PhysicsCfg *args);
 // `pairs_count_out`. The answer is PHYSICS_SWEPT, or PHYSICS_FULL where the count passes the room. A full sweep writes
 // the pairs up to the room
 unsigned int physics_sweep_pairs(const PhysicsCfg *args);
+// The pairs of a box of `boxes` with a box of `fixed`, both lists sorted by their left edges, into `pairs_out` as
+// physics_sweep_pairs gives them. `one` of each pair is the body of the box of `boxes`, and `other` that of the box of
+// `fixed`. No pair is of two boxes of one list
+unsigned int physics_sweep_crossed(const PhysicsCfg *args);
+// The `count` boxes at `boxes` in the order of their left edges, with `scratch`, room for `count` boxes. Two boxes with
+// the same left edge keep their order
+void physics_sweep_sorted(const PhysicsCfg *args);
 
 // The impulse of each row of `impulses` on the body of the same row of `bodies`. The speed takes the impulse times the
 // inverse mass. The spin takes the turn of the impulse about the center, rx * jy - ry * jx, times the inverse inertia.
@@ -426,6 +433,8 @@ struct PhysicsCfg
     embed_i32 center_y;
     embed_i32 density;
     embed_i32 *spans_out;
+    const PhysicsBox *fixed;
+    unsigned int fixed_count;
 };
 
 typedef struct
@@ -483,10 +492,14 @@ EMBED_TABLE_STORAGE PhysicsMotionNs physics_motion EMBED_UNUSED = {
 typedef struct
 {
     unsigned int (*pairs)(const PhysicsCfg *args);
+    unsigned int (*crossed)(const PhysicsCfg *args);
+    void (*sorted)(const PhysicsCfg *args);
 } PhysicsSweepNs;
-EMBED_TABLE_LAYOUT(PhysicsSweepNs, pairs);
+EMBED_TABLE_LAYOUT(PhysicsSweepNs, pairs, crossed, sorted);
 EMBED_TABLE_STORAGE PhysicsSweepNs physics_sweep EMBED_UNUSED = {
     .pairs = physics_sweep_pairs,
+    .crossed = physics_sweep_crossed,
+    .sorted = physics_sweep_sorted,
 };
 
 typedef struct
