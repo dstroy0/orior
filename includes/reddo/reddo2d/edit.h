@@ -71,6 +71,11 @@ _Static_assert((REDDO2D_EDIT_VERTICES % 64u) == 0u, "edit.h: the bits of the sel
 #define REDDO2D_DUPLICATE_KEYS 4u
 #define REDDO2D_DUPLICATE_RENAME 8u
 
+// The options of Split of Spine for a bone, a bit for each: Nested and Fibonacci. Then the most bones of a split
+#define REDDO2D_SPLIT_NESTED 1u
+#define REDDO2D_SPLIT_FIBONACCI 2u
+#define REDDO2D_SPLITS 32u
+
 // The options of Compensation of Spine, a bit for each: Images and Bones
 #define REDDO2D_COMPENSATE_IMAGES 1u
 #define REDDO2D_COMPENSATE_BONES 2u
@@ -375,6 +380,20 @@ int reddo2d_edit_bone_slotted(const Reddo2dEditCfg *args);
 // 1, or 0 for a root and for a bone that has this parent. The answer is 0 too where the parent stands under the bone, a
 // chain is too long or `out` is full (edit_bone_parent.c)
 int reddo2d_edit_bone_parented(const Reddo2dEditCfg *args);
+// Split of Spine for the bones of `skeleton_read` whose bits are in `vertex_picks`. Each of them with a length becomes
+// `count` bones along its axis x, and keeps its child bones and its slots. `options` has the bits of REDDO2D_SPLIT_*.
+// `poses` is one pose, which takes the place of each bone with no constraint.
+//
+// The change goes onto `out` as one run of the `length` bytes at `text`. The first line goes into `places_out`, and
+// then the line after the last, 0 for the end of the text. The new line of the bone `bone` goes into `lines_out`. The
+// bits of the same bones in the new table go into `picks_out`, which is 0 before the call.
+//
+// 1, or 0 with no bone to split, a `count` past the bounds, a chain that is too long or a full `out`. A parent whose
+// matrix has no inverse gives 0 too (edit_bone_split.c)
+int reddo2d_edit_bone_split(const Reddo2dEditCfg *args);
+// the most bones that each bone in `vertex_picks` can become with the options `options`. 1 where no name fits, and 0
+// where none of them has a length (edit_bone_split.c)
+unsigned int reddo2d_edit_bone_splits(const Reddo2dEditCfg *args);
 // The drag of the Create tool on the bone `bone` of `poses`, one pose that takes the values. The origin goes to the
 // place `places_read`, and the axis x points at the place `x`, `y`, with the length up to it. The bone has the values
 // `values_read` at the press, and its new values go into `values_out`.
@@ -588,6 +607,8 @@ typedef struct
     int (*made)(const Reddo2dEditCfg *args);
     int (*slotted)(const Reddo2dEditCfg *args);
     int (*parented)(const Reddo2dEditCfg *args);
+    int (*split)(const Reddo2dEditCfg *args);
+    unsigned int (*splits)(const Reddo2dEditCfg *args);
     unsigned int (*drawn)(const Reddo2dEditCfg *args);
     int (*stretched)(const Reddo2dEditCfg *args);
     unsigned int (*followed)(const Reddo2dEditCfg *args);
@@ -597,12 +618,14 @@ typedef struct
     unsigned int (*checks)(const Reddo2dEditCfg *args);
     const char *(*inherited)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, parented, drawn, stretched, followed, axed, written, keyed, checks,
-                   inherited);
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, parented, split, splits, drawn, stretched, followed, axed, written,
+                   keyed, checks, inherited);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .slotted = reddo2d_edit_bone_slotted,
     .parented = reddo2d_edit_bone_parented,
+    .split = reddo2d_edit_bone_split,
+    .splits = reddo2d_edit_bone_splits,
     .drawn = reddo2d_edit_bone_drawn,
     .stretched = reddo2d_edit_bone_stretched,
     .followed = reddo2d_edit_bone_followed,

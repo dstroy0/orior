@@ -96,6 +96,12 @@ static unsigned int keys_selection(const WorkCfg *work)
 
 unsigned int skeletonview_key(const WorkCfg *args)
 {
+    // Enter in the field of Split puts its number and splits at once
+    const unsigned int split = EMBED_CALL(skeletonview_split_key, SkeletonviewCtx, .work = args);
+    if (split != WORK_PASSED)
+    {
+        return split;
+    }
     const int fielded = EMBED_CALL(r2d_skeleton_field.key, R2dSkeletonEditorCfg, .name = args->name);
     if (fielded != 0)
     {

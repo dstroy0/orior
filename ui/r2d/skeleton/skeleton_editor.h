@@ -237,6 +237,20 @@ typedef struct
     unsigned int held;
 } R2dSkeletonBoneShown;
 
+// Split of a bone. First come whether it shows for the selected bones and whether its pane is open. Then come the
+// options that are on, bits of REDDO2D_SPLIT_*, and the number of bones with its text. Last come the share of the
+// number on the slider from 0 to 1, and 1 while a press holds the slider
+typedef struct
+{
+    unsigned int offered;
+    int open;
+    unsigned int options;
+    unsigned int count;
+    const char *text;
+    float share;
+    int held;
+} R2dSkeletonSplitShown;
+
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar:
 // one for Rotate, and two for each of Translate, Scale and Shear. Their count follows. Last come the digits of a field
@@ -252,6 +266,8 @@ typedef struct
 // the field of the digits of a color, and the digits that it takes (skeleton_editor_bone_color.c)
 #define R2D_SKELETON_FIELD_COLOR (R2D_SKELETON_FIELD_LENGTH + 1u)
 #define R2D_SKELETON_COLOR_DIGITS "0123456789abcdefABCDEF"
+// the field of the number of bones of Split (skeleton_editor_bone_split.c)
+#define R2D_SKELETON_FIELD_SPLIT (R2D_SKELETON_FIELD_COLOR + 1u)
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
 
@@ -710,6 +726,7 @@ typedef struct
     // whether Pixels is on
     int pixels;
     R2dSkeletonBoneShown bone;
+    R2dSkeletonSplitShown split;
     // the look of each bone of the text, in its order, and their count
     const R2dSkeletonBoneLook *bone_looks;
     unsigned int bone_look_count;
@@ -1496,6 +1513,38 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneColorNs r2d_skeleton_bone_color EMBED_UNUSED 
     .held = r2d_skeleton_bone_color_held,
     .dragged = r2d_skeleton_bone_color_dragged,
     .made = r2d_skeleton_bone_color_made,
+};
+
+// The pane of Split of Spine opened for the selected bones, or closed (skeleton_editor_bone_split.c). The next calls
+// are in that file too
+void r2d_skeleton_split_opened(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_split_closed(const R2dSkeletonEditorCfg *args);
+// the option `at` of REDDO2D_SPLIT_* turned on or off
+void r2d_skeleton_split_turned(const R2dSkeletonEditorCfg *args);
+// The number of bones at the share `place` of the slider, which the press then holds. The next answers 1 while it does
+void r2d_skeleton_split_slid(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_split_held(const R2dSkeletonEditorCfg *args);
+// The selected bones of the view `key` split as the pane has it, as one step of undo, and the pane closed. They stay
+// the selection. The line of the bone on show from 1, or 0 where the text does not change
+unsigned int r2d_skeleton_split_put(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*opened)(const R2dSkeletonEditorCfg *args);
+    void (*closed)(const R2dSkeletonEditorCfg *args);
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*slid)(const R2dSkeletonEditorCfg *args);
+    int (*held)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*put)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonSplitNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonSplitNs, opened, closed, turned, slid, held, put);
+EMBED_TABLE_STORAGE R2dSkeletonSplitNs r2d_skeleton_split EMBED_UNUSED = {
+    .opened = r2d_skeleton_split_opened,
+    .closed = r2d_skeleton_split_closed,
+    .turned = r2d_skeleton_split_turned,
+    .slid = r2d_skeleton_split_slid,
+    .held = r2d_skeleton_split_held,
+    .put = r2d_skeleton_split_put,
 };
 
 // Pixels of Spine turned on or off. While it is on, a tool puts a region at whole and half pixels alone

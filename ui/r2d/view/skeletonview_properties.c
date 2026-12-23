@@ -21,7 +21,8 @@
 #define PROPERTIES_PATH_WORDS 3u
 #define PROPERTIES_ATTACHMENT_WORDS 2u
 #define PROPERTIES_NEW_WORDS 4u
-// New Bone comes after the new attachments of a bone, and then Set Parent for a bone that is no root
+// New Bone comes after the new attachments of a bone. Then come Set Parent for a bone that is no root, and Split for a
+// bone with a length
 #define PROPERTIES_BONE_WORDS (PROPERTIES_NEW_WORDS + 1u)
 #define PROPERTIES_MESH_TURN 0u
 #define PROPERTIES_MESH_WIREFRAME 1u
@@ -38,13 +39,13 @@ static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROP
     {"Edit Path", "Closed", "Constant Speed", "", "", "", "", ""},
     {"New Skin", "", "", "", "", "", "", ""},
     {"New Skin Placeholder", "New Bounding Box", "New Clipping", "New Path", "New Point", "", "", ""},
-    {"Add to Skin", "New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", ""},
+    {"Add to Skin", "New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "Split"},
     {"Remove", "", "", "", "", "", "", ""},
     {"Duplicate", "", "", "", "", "", "", ""},
     {"Set Parent", "New Skin Placeholder", "Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh"},
     {"Edit Bounding Box", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
     {"Edit Clipping", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
-    {"New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "", ""},
+    {"New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "Split", ""},
     {"Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh", "", ""}};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
@@ -83,6 +84,13 @@ static unsigned int properties_mesh_first(unsigned int set)
 // the word `at` of the set `set` of `shown`. A linked mesh has words of its own in place of those of a mesh
 static const char *properties_word(const R2dSkeletonEditorShown *shown, unsigned int set, unsigned int at)
 {
+    // a root has no Set Parent, and Split takes its place
+    const unsigned int bones = PROPERTIES_BONE_WORDS + ((set == R2D_SKELETON_PROPERTIES_LINK) ? 1u : 0u);
+    const int boned = (set == R2D_SKELETON_PROPERTIES_LINK) || (set == R2D_SKELETON_PROPERTIES_BONE);
+    if (boned && (at >= bones) && (shown->bone_parents == 0u))
+    {
+        return s_property_words[set][at + 1u];
+    }
     const unsigned int first = properties_mesh_first(set);
     const int linked = (properties_meshed(set) != 0u) && (shown->mesh_offered == R2D_SKELETON_MESH_LINKED) &&
                        (at >= first) && ((at - first) < PROPERTIES_LINKED_WORDS);
@@ -106,7 +114,7 @@ static unsigned int properties_count(const R2dSkeletonEditorShown *shown)
     {
         return meshes;
     }
-    const unsigned int bones = PROPERTIES_BONE_WORDS + shown->bone_parents;
+    const unsigned int bones = PROPERTIES_BONE_WORDS + shown->bone_parents + shown->split.offered;
     if ((set == R2D_SKELETON_PROPERTIES_BONE) || ((set == R2D_SKELETON_PROPERTIES_LINK) && news))
     {
         return s_property_counts[set] + bones;
@@ -204,15 +212,14 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
         on[1] = shown->shape_closed;
         on[2] = shown->shape_constant;
     }
-    // Add to Skin and Set Parent are lit while their modes are on
-    if (set == R2D_SKELETON_PROPERTIES_LINK)
+    // Add to Skin and Set Parent are lit while their modes are on, and Split while its pane is open
+    const int linking = set == R2D_SKELETON_PROPERTIES_LINK;
+    if (linking || (set == R2D_SKELETON_PROPERTIES_BONE))
     {
-        on[0] = shown->skin_adding;
-        on[1u + PROPERTIES_BONE_WORDS] = shown->parenting;
-    }
-    if (set == R2D_SKELETON_PROPERTIES_BONE)
-    {
-        on[PROPERTIES_BONE_WORDS] = shown->parenting;
+        const unsigned int bones = PROPERTIES_BONE_WORDS + (linking ? 1u : 0u);
+        on[0] = linking ? (unsigned int)shown->skin_adding : 0u;
+        on[bones] = shown->parenting;
+        on[bones + shown->bone_parents] |= shown->split.open ? 1u : 0u;
     }
     if (properties_polygon(set) != 0u)
     {
@@ -291,6 +298,11 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     if (second || (set == R2D_SKELETON_PROPERTIES_BONE))
     {
         const unsigned int word = index - R2D_SKELETONVIEW_PROPERTIES - (second ? 1u : 0u);
+        if (word >= (PROPERTIES_BONE_WORDS + args->shown->bone_parents))
+        {
+            EMBED_CALL(r2d_skeleton_split.opened, R2dSkeletonEditorCfg, .key = NULL);
+            return WORK_TAKEN;
+        }
         if (word == PROPERTIES_BONE_WORDS)
         {
             EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);

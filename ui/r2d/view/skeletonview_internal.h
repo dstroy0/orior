@@ -147,6 +147,7 @@ typedef struct
     Rect camera[R2D_SKELETONVIEW_CAMERA_PARTS];
     Rect bone_keys[R2D_SKELETONVIEW_BONE_PARTS];
     Rect bone_pane[R2D_SKELETONVIEW_BONE_PANE_PARTS];
+    Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
 } SkeletonviewLaid;
@@ -715,6 +716,14 @@ unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_pane_moved(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_pane_key(const SkeletonviewCtx *args);
 void skeletonview_bone_pane_draw(const SkeletonviewCtx *args);
+// The pane of Split of a bone laid out (skeletonview_split.c). The next five find its part under the pointer, take a
+// press, a move and a key, and draw it. They are in that file too
+void skeletonview_split_laid(const SkeletonviewCtx *args);
+int skeletonview_split_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_split_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_split_moved(const SkeletonviewCtx *args);
+unsigned int skeletonview_split_key(const SkeletonviewCtx *args);
+void skeletonview_split_draw(const SkeletonviewCtx *args);
 // A press on the row of a bone, which begins a drag onto its new parent. Each other press ends that drag. The next two
 // take a move and the release, and answer 1 where the drag has it. Then comes a press in the viewport while Set Parent
 // is on. Last comes the draw of the row of the new parent (skeletonview_parent.c)

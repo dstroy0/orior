@@ -78,6 +78,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_split_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paste_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_options_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -104,10 +105,11 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &read, .shown_out = &shown,
                    .laid_out = &laid);
     }
-    // The panes of the paste, of Duplicate and of the image resize stand over each other part. Then come
+    // The panes of the paste, of Duplicate, of Split and of the image resize stand over each other part. Then come
     // the Preview and the open menu of the filters
     if (EMBED_CALL(skeletonview_paste_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_split_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
@@ -267,6 +269,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (duplicated != WORK_PASSED)
     {
         return duplicated;
+    }
+    const unsigned int split =
+        EMBED_CALL(skeletonview_split_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (split != WORK_PASSED)
+    {
+        return split;
     }
     const unsigned int pasted = EMBED_CALL(skeletonview_paste_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (pasted != WORK_PASSED)
@@ -517,6 +525,11 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     if (colored != WORK_PASSED)
     {
         return colored;
+    }
+    const unsigned int slid = EMBED_CALL(skeletonview_split_moved, SkeletonviewCtx, .work = args, .laid = &laid);
+    if (slid != WORK_PASSED)
+    {
+        return slid;
     }
     const unsigned int valued = EMBED_CALL(skeletonview_values_dragged, SkeletonviewCtx, .work = args);
     if (valued != WORK_PASSED)

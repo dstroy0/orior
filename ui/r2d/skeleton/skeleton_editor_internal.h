@@ -396,6 +396,18 @@ void skeleton_editor_bone_color_shown(R2dSkeletonBoneShown *shown_out);
 const char *skeleton_editor_bone_color_text(void);
 int skeleton_editor_bone_color_typed(const char *text, unsigned long long length);
 void skeleton_editor_bone_color_released(void);
+// The state of Split into `shown_out`, and the text of its number for the field. The next three put typed digits, move
+// the number up or down by one, and end the hold of the slider (skeleton_editor_bone_split.c)
+void skeleton_editor_split_shown(R2dSkeletonSplitShown *shown_out);
+const char *skeleton_editor_split_text(void);
+void skeleton_editor_split_typed(const char *text, unsigned long long length);
+void skeleton_editor_split_stepped(int up);
+void skeleton_editor_split_released(void);
+// the length of the bone `bone` in the text, 0 for a bone past the table (skeleton_editor_bone_keys.c)
+float skeleton_editor_bone_length(unsigned int bone);
+// The bone at the line `line` picked in the tree, with the cursor of the text of the view `key` on its statement. The
+// rows follow the text before the next bake (skeleton_editor_bone_parent.c)
+void skeleton_editor_bone_row_picked(const char *key, unsigned int line);
 // 1 where Name or Select of the bone `bone` is on (skeleton_editor_bone_keys.c)
 int skeleton_editor_bone_named(unsigned int bone);
 int skeleton_editor_bone_selects(unsigned int bone);

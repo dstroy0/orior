@@ -206,6 +206,15 @@
 #define R2D_SKELETONVIEW_BONE_PANE_HUE 2u
 #define R2D_SKELETONVIEW_BONE_PANE_FIELD 3u
 #define R2D_SKELETONVIEW_BONE_PANE_PARTS 24u
+// The pane of Split from R2D_SKELETONVIEW_SPLIT: the ground, the slider and the field of the number, the two options,
+// then OK and Cancel
+#define R2D_SKELETONVIEW_SPLIT 0x1C00000u
+#define R2D_SKELETONVIEW_SPLIT_SLIDER 1u
+#define R2D_SKELETONVIEW_SPLIT_FIELD 2u
+#define R2D_SKELETONVIEW_SPLIT_NESTED 3u
+#define R2D_SKELETONVIEW_SPLIT_FIBONACCI 4u
+#define R2D_SKELETONVIEW_SPLIT_OK 5u
+#define R2D_SKELETONVIEW_SPLIT_PARTS 7u
 // The zoom of the viewport from R2D_SKELETONVIEW_CAMERA: the button of the rulers, the slider, and the ground of their
 // panel
 #define R2D_SKELETONVIEW_CAMERA 0x1900000u

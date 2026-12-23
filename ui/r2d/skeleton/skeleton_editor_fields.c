@@ -42,6 +42,10 @@ static void field_value_opened(unsigned int field)
     {
         text = skeleton_editor_bone_length_text();
     }
+    else if (field == R2D_SKELETON_FIELD_SPLIT)
+    {
+        text = skeleton_editor_split_text();
+    }
     else
     {
         text = skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
@@ -90,7 +94,8 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    const int valued = editor->field >= R2D_SKELETON_FIELD_VALUES;
+    // the number of bones of Split has digits alone, as a frame has
+    const int valued = (editor->field >= R2D_SKELETON_FIELD_VALUES) && (editor->field != R2D_SKELETON_FIELD_SPLIT);
     const int colored = editor->field == R2D_SKELETON_FIELD_COLOR;
     const unsigned int numbers = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
     // a color has six digits
@@ -124,6 +129,11 @@ static int field_put(void)
     if (field == R2D_SKELETON_FIELD_COLOR)
     {
         return skeleton_editor_bone_color_typed(editor->field_text, editor->field_length);
+    }
+    if (field == R2D_SKELETON_FIELD_SPLIT)
+    {
+        skeleton_editor_split_typed(editor->field_text, editor->field_length);
+        return 0;
     }
     if (field == R2D_SKELETON_FIELD_LENGTH)
     {
@@ -166,6 +176,12 @@ static int field_stepped(const char *name)
         {
             const float steps = ((at % 2u) == 0u) ? 1.0f : -1.0f;
             const int fine = at >= 2u;
+            if (field == R2D_SKELETON_FIELD_SPLIT)
+            {
+                skeleton_editor_split_stepped(steps > 0.0f);
+                field_value_opened(field);
+                continue;
+            }
             changed = (field == R2D_SKELETON_FIELD_LENGTH)
                           ? skeleton_editor_bone_length_stepped(fine ? (steps * FIELD_FINE) : steps)
                           : skeleton_editor_value_stepped(field - R2D_SKELETON_FIELD_VALUES, steps, fine);

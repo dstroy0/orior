@@ -735,6 +735,17 @@ that stands before its new parent in the text goes after it. One undo takes all 
 
 New Bone puts a bone at the tip of the bone on show, as Spine does.
 
+Split of Spine makes a number of shorter bones from each selected bone with a length (`edit_bone_split.c`). The bone
+itself is the first of them. It keeps its name, its child bones and its slots, and the last new bone ends at the old
+tip. A new bone takes the next number after the name, and the color and the icon of the bone.
+
+| Option | Effect |
+| --- | --- |
+| Nested | each new bone is a child of the bone before it. With no Nested, each has the parent of the bone. The new bones of a root always nest |
+| Fibonacci | the lengths follow the numbers of Fibonacci, the longest first. With no Fibonacci, they are equal |
+
+One undo takes all of it back.
+
 A press on an attachment picks it. While a skin is active, Set Parent of Spine then stands under the tree, and `P` turns
 it on too (`edit_parent.c`). Set Parent takes the next press in the tree. A press on a skin placeholder moves the
 attachment into the active skin for that placeholder. A press on the attachment under the placeholder does the same, and

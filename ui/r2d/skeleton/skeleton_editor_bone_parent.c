@@ -170,9 +170,7 @@ static void bone_parent_picks_read(const Reddo2dSkeleton *skeleton, void *contex
     }
 }
 
-// The bone at the line `line` picked in the tree, with the cursor of the text on its statement. The rows follow the
-// text before the next bake
-static void bone_parent_row_picked(const char *key, unsigned int line)
+void skeleton_editor_bone_row_picked(const char *key, unsigned int line)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     skeleton_editor_cursor_placed(key, line);
@@ -211,7 +209,7 @@ unsigned int r2d_skeleton_parent_bone_put(const R2dSkeletonEditorCfg *args)
     editor->parenting = 0;
     BoneParentRead picks = {.lead = REDDO2D_NONE};
     bone_parent_text_each(args->key, bone_parent_picks_read, &picks);
-    bone_parent_row_picked(args->key, picks.run.line);
+    skeleton_editor_bone_row_picked(args->key, picks.run.line);
     skeleton_editor_picks_put(picks.picks, picks.run.line);
     return picks.run.line;
 }
@@ -261,7 +259,7 @@ unsigned int r2d_skeleton_parent_grown(const R2dSkeletonEditorCfg *args)
     if (line != 0u)
     {
         EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
-        bone_parent_row_picked(args->key, line);
+        skeleton_editor_bone_row_picked(args->key, line);
     }
     return line;
 }

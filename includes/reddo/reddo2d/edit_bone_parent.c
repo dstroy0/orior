@@ -52,26 +52,24 @@ static int parent_under(const char *name, const char *front, size_t length)
            ((name[length] == '\0') || (name[length] == '.'));
 }
 
-// 1 where no thing that stays has the name `name` or a chain under it. A chain under the new name would go to the bone
-static int parent_name_free(const BoneParentWalk *walk, const char *name)
+int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const char *from, size_t from_length)
 {
-    const Reddo2dSkeleton *const skeleton = walk->args->skeleton_read;
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = REDDO2D_CHAIN_BYTES});
     int vacant = 1;
     for (unsigned int at = 0u; vacant && (at < skeleton->count.bones); at += 1u)
     {
         const char *const own = skeleton->bones[at].name;
-        vacant = parent_under(own, walk->from, walk->from_length) || !parent_under(own, name, length);
+        vacant = parent_under(own, from, from_length) || !parent_under(own, name, length);
     }
     for (unsigned int at = 0u; vacant && (at < skeleton->count.slots); at += 1u)
     {
         const char *const own = skeleton->slots[at].name;
-        vacant = parent_under(own, walk->from, walk->from_length) || !parent_under(own, name, length);
+        vacant = parent_under(own, from, from_length) || !parent_under(own, name, length);
     }
     for (unsigned int at = 0u; vacant && (at < skeleton->count.constraints); at += 1u)
     {
         const char *const own = skeleton->constraints[at].name;
-        vacant = parent_under(own, walk->from, walk->from_length) || !parent_under(own, name, length);
+        vacant = parent_under(own, from, from_length) || !parent_under(own, name, length);
     }
     for (unsigned int at = 0u; vacant && (at < skeleton->count.skins); at += 1u)
     {
@@ -112,7 +110,7 @@ static int parent_named(BoneParentWalk *walk)
             mmgr_line_decimal(&line, number, 1u);
         }
         fits = mmgr_line_ok(&line) != EMBED_FALSE;
-        vacant = fits && parent_name_free(walk, walk->to);
+        vacant = fits && edit_chain_vacant(skeleton, walk->to, walk->from, walk->from_length);
     }
     return vacant && fits;
 }

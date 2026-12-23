@@ -38,6 +38,10 @@ int edit_bone_keyed(const Reddo2dEditCfg *args);
 // the line after the last bone under the bone `parent`, the bone itself among them (edit_bone.c)
 unsigned int edit_bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent);
 
+// the least determinant of a matrix that a division takes
+#define EDIT_SMALL 0.0001f
+// each bone of `pose` in the world from its own values, with no constraint (edit_compensate.c)
+void edit_bones_placed(Reddo2dPose *pose);
 // The values of the bone `bone` of `pose` that give it the same matrix in the world under the bone `parent`, into
 // `values`. The pose takes the place of each bone with no constraint. The answer has the bits of the values that
 // change, 0 where a parent has no inverse (edit_compensate.c)
@@ -58,6 +62,10 @@ int edit_walk_statement(const Reddo2dEditCfg *args, EditWalk *walk, const Reddo2
 
 // The line before which the block of a new skin goes, from 1, and 0 for the end of the text (edit_skin.c)
 unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
+// 1 where no thing of `skeleton` has the name `name` or a chain under it. A chain under a new name goes to the new
+// thing. The things under the chain `from` of `from_length` bytes do not count, and an empty `from` counts each
+// (edit_bone_parent.c)
+int edit_chain_vacant(const Reddo2dSkeleton *skeleton, const char *name, const char *from, size_t from_length);
 // The name `stem` with the first number from `first` that no thing of `skeleton` has, into `name`. The number 1 puts
 // the stem alone. 1, or 0 where the name is too long (edit_skin.c)
 int edit_name_free(const Reddo2dSkeleton *skeleton, const char *stem, unsigned int first, char *name);

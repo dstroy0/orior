@@ -96,6 +96,11 @@ int skeleton_editor_bone_selects(unsigned int bone)
     return (bone >= s_bone_keys_count) || s_bone_keys[bone].selects;
 }
 
+float skeleton_editor_bone_length(unsigned int bone)
+{
+    return (bone < s_bone_keys_count) ? s_bone_keys[bone].length : 0.0f;
+}
+
 int skeleton_editor_bone_rooted(unsigned int bone)
 {
     return (bone >= s_bone_keys_count) || s_bone_keys[bone].rooted;

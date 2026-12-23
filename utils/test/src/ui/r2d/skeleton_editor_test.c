@@ -1717,20 +1717,39 @@ static void sheet_settings_checked(Work *work, const WindowFrame *frame, Glyphs 
               "Rows off hides the names, and the ruler starts at the left edge. Each setting turns back on");
 }
 
-// The first place of the part `index` of the view, in steps of 2 pixels from the top left. 1 where a place holds it
+// 1 where the part `index` of the view is at the place `x`, `y`
+static int part_at(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index, int x, int y)
+{
+    return EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y) ==
+           index;
+}
+
+// The first place of the part `index` of the view, in steps of 2 pixels from the top left. 1 where a place holds it.
+// Steps of 16 pixels find a wide part soon, and the walk goes back from there to its first row and its first column.
+// Then steps of 2 pixels find a small one
 static int part_found(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index, int *x_out, int *y_out)
 {
     const Rect rect = frame->editor;
     int found = 0;
-    for (int y = rect.y; !found && (y < rect.y + rect.height); y += 2)
+    for (int step = 16; !found && (step >= 2); step -= 14)
     {
-        for (int x = rect.x; !found && (x < rect.x + rect.width); x += 2)
+        for (int y = rect.y; !found && (y < rect.y + rect.height); y += step)
         {
-            found = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                               .y = y) == index;
-            *x_out = found ? x : *x_out;
-            *y_out = found ? y : *y_out;
+            for (int x = rect.x; !found && (x < rect.x + rect.width); x += step)
+            {
+                found = part_at(work, frame, glyphs, index, x, y);
+                *x_out = found ? x : *x_out;
+                *y_out = found ? y : *y_out;
+            }
         }
+    }
+    while (found && (*y_out - 2 >= rect.y) && part_at(work, frame, glyphs, index, *x_out, *y_out - 2))
+    {
+        *y_out -= 2;
+    }
+    while (found && (*x_out - 2 >= rect.x) && part_at(work, frame, glyphs, index, *x_out - 2, *y_out))
+    {
+        *x_out -= 2;
     }
     return found;
 }
@@ -5416,7 +5435,8 @@ static void bone_parent_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     int x = 0;
     int y = 0;
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
-    cli_check(part_found(work, frame, glyphs, grows, &x, &y) && !part_found(work, frame, glyphs, parents, &x, &y),
+    cli_check(part_found(work, frame, glyphs, grows, &x, &y) && (shown_read().bone_parents == 0u) &&
+                  !part_found(work, frame, glyphs, parents + 1u, &x, &y),
               "a root has New Bone and no Set Parent");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
     cli_check(part_found(work, frame, glyphs, parents, &x, &y) &&
@@ -5499,6 +5519,96 @@ static void bone_parent_checked(Work *work, const WindowFrame *frame, Glyphs *gl
               "two selected bones go under the new parent, and both stay the selection");
     arm_undone(work, frame, glyphs, key);
     cli_check(view_holds(key, s_joint), "one undo takes both back");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// Split of a bone. Its word shows for a bone with a length, and its pane takes the number and the options. Enter in the
+// field splits the bone with its number, and one undo takes it back
+static void bone_split_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_fork[] = "skeleton fork\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "bone root x -6 y -6 length 4\n"
+                                 "bone root.arm x 2 y 6 length 12\n"
+                                 "bone root.tag x 8 y 8\n";
+    file_written("skel/fork.skeleton", s_fork);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/fork.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/fork.skeleton", s_fork, 1ULL);
+    (void)editor_stepped(key, "skel/fork.skeleton");
+    const unsigned int splits = R2D_SKELETONVIEW_PROPERTIES + 6u;
+    const unsigned int pane = R2D_SKELETONVIEW_SPLIT;
+    int x = 0;
+    int y = 0;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "tag"));
+    cli_check(!part_found(work, frame, glyphs, splits, &x, &y) && (shown_read().split.offered == 0u),
+              "a bone with no length has no Split");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    cli_check((pressed(work, frame, glyphs, splits) == (int)WORK_TAKEN) && shown_read().split.open &&
+                  (shown_read().split.count == 4u) && (shown_read().split.options == 0u) && view_holds(key, s_fork),
+              "Split opens its pane with four bones and no option");
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_NESTED);
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_FIBONACCI);
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_FIELD);
+    (void)field_typed(work, frame, glyphs, "3");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && !shown_read().split.open &&
+                  view_holds(key, "bone root.arm x 2 y 6 length 6\n"
+                                  "bone root.arm.arm2 x 6 length 4\n"
+                                  "bone root.arm.arm2.arm3 x 4 length 2\n"
+                                  "bone root.tag x 8 y 8\n") &&
+                  (arm_picks() == 2ULL),
+              "Enter in the field splits the bone into nested bones by Fibonacci, and the bone stays the selection");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_fork), "one undo takes the split back");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    (void)pressed(work, frame, glyphs, splits);
+    cli_check((shown_read().split.count == 3u) &&
+                  (shown_read().split.options == (REDDO2D_SPLIT_NESTED | REDDO2D_SPLIT_FIBONACCI)),
+              "the number and the options stay for the next split");
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_NESTED);
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_FIBONACCI);
+    // the slider
+    (void)part_found(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_SLIDER, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = pane + R2D_SKELETONVIEW_SPLIT_SLIDER, .x = x, .y = y);
+    (void)moved_to(work, frame, glyphs, x + 2000, y, 0u);
+    cli_check((shown_read().split.count == REDDO2D_SPLITS) && (shown_read().split.share == 1.0f),
+              "a drag of the slider to its end gives the most bones");
+    (void)moved_to(work, frame, glyphs, x - 2000, y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)moved_to(work, frame, glyphs, x + 2000, y, 0u);
+    cli_check((shown_read().split.count == 2u) && !shown_read().split.held,
+              "a drag to its start gives two bones, and the release ends the drag");
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_FIELD);
+    (void)key_typed(work, frame, glyphs, "Up");
+    (void)key_typed(work, frame, glyphs, "Up");
+    cli_check((key_typed(work, frame, glyphs, "Down") == (int)WORK_TAKEN) && (shown_read().split.count == 3u),
+              "the arrow keys in the field step the number");
+    cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && !shown_read().split.open &&
+                  !shown_read().field_open && view_holds(key, s_fork),
+              "Escape closes the pane with no change");
+    (void)pressed(work, frame, glyphs, splits);
+    cli_check((pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_OK) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.arm x 2 y 6 length 4\n"
+                                  "bone root.arm2 x 6 y 6 length 4\n"
+                                  "bone root.arm3 x 10 y 6 length 4\n"
+                                  "bone root.tag x 8 y 8\n"),
+              "OK with no option gives equal bones under the same parent");
+    arm_undone(work, frame, glyphs, key);
+    // a root has no Set Parent, and Split stands in its place
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    (void)pressed(work, frame, glyphs, splits - 1u);
+    cli_check(shown_read().split.open && (shown_read().split.options == REDDO2D_SPLIT_NESTED),
+              "Split of a root has Nested on");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    cli_check(!shown_read().split.open, "another selection closes the pane");
+    (void)pressed(work, frame, glyphs, splits);
+    cli_check((pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_SPLIT_OK + 1u) == (int)WORK_TAKEN) &&
+                  !shown_read().split.open && view_holds(key, s_fork),
+              "Cancel closes the pane with no change");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -5806,6 +5916,7 @@ int program_main(int word_count, char **words)
     camera_checked(&raster, &work, &frame, &glyphs, palette);
     bone_keys_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
+    bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

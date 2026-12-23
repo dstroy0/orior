@@ -35,8 +35,7 @@ static int compensate_whole(const Reddo2dPoseBone *bone)
     return arith_abs_f32((bone->a * bone->d) - (bone->b * bone->c)) > COMPENSATE_SMALL;
 }
 
-// each bone of `pose` in the world from its own values, with no constraint
-static void compensate_placed(Reddo2dPose *pose)
+void edit_bones_placed(Reddo2dPose *pose)
 {
     // a parent stands before its children in the table
     for (unsigned int at = 0u; at < pose->skeleton->count.bones; at += 1u)
@@ -78,7 +77,7 @@ unsigned int edit_bone_carried(Reddo2dPose *pose, unsigned int bone, unsigned in
     const Reddo2dPoseValues local = pose->bones[bone].local;
     const unsigned int own = pose->skeleton->bones[bone].parent;
     *values = local;
-    compensate_placed(pose);
+    edit_bones_placed(pose);
     if ((own == REDDO2D_NONE) || !compensate_whole(&pose->bones[own]) || !compensate_whole(&pose->bones[parent]))
     {
         return 0u;
@@ -93,7 +92,7 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args)
     Reddo2dPose *const to = &args->poses[1];
     const Reddo2dSkeleton *const skeleton = from->skeleton;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dPose));
-    compensate_placed(from);
+    edit_bones_placed(from);
     const int carries = (args->options & REDDO2D_COMPENSATE_BONES) != 0u;
     int acts = 0;
     // a parent stands before its children in the table, and thus each bone finds the new matrix of its parent
