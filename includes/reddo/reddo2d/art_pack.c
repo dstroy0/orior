@@ -357,9 +357,11 @@ unsigned int reddo2d_art_packed(const Reddo2dArtPackCfg *args)
         return REDDO2D_READ;
     }
     ArtPack pack = {.args = args, .side = (args->side == 0u) ? REDDO2D_ART_PACK_SIDE : args->side};
-    // the width widens before the product, and the pool refuses more bytes than it has
-    pack.cells.canvas =
-        g_platform_guard->temporary_buf_alloc((size_t)args->width * args->height * sizeof(Color), args->owner);
+    // The product of two sides fits 64 bits, but its bytes can pass a size. No pool has a cell for such an image
+    const unsigned long long pixels = (unsigned long long)args->width * args->height;
+    pack.cells.canvas = (pixels <= (SIZE_MAX / sizeof(Color)))
+                            ? g_platform_guard->temporary_buf_alloc((size_t)pixels * sizeof(Color), args->owner)
+                            : NULL;
     unsigned int answer = (pack.cells.canvas != NULL) ? art_pack_measured(&pack) : REDDO2D_NO_CELL;
     answer = (answer == REDDO2D_READ) ? art_pack_laid(&pack) : answer;
     if (answer == REDDO2D_READ)

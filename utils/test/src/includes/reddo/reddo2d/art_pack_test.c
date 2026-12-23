@@ -61,6 +61,13 @@ static void full_painted(unsigned int at, Raster *raster)
     }
 }
 
+// an image that stays clear
+static void clear_painted(unsigned int at, Raster *raster)
+{
+    (void)at;
+    (void)raster;
+}
+
 // The image `at` as a box of its own size and color, with the image 7 clear. The boxes repeat after 48 images
 static void boxes_painted(unsigned int at, Raster *raster)
 {
@@ -230,6 +237,10 @@ static void refusals_checked(void)
                   (packed(4u, 4u, 1u, REDDO2D_ART_PACK_SIDE_MOST + 1u, full_painted, 0u, 0u) == REDDO2D_RANGE) &&
                   (packed(REDDO2D_PNG_SIDE + 1u, 1u, 1u, 0u, full_painted, 0u, 0u) == REDDO2D_TOO_LARGE),
               "a side of 0, a side past a skyline and a trim past a PNG are refusals");
+    // the bytes of an image with two sides of 2^31 are 2^64
+    cli_check((packed(0x80000000u, 0x80000000u, 1u, 0u, clear_painted, 1u, 0u) == REDDO2D_NO_CELL) &&
+                  (s_pack.draws == 0u),
+              "an image whose bytes pass 64 bits has no cell, and no draw");
     cli_check((packed(4u, 4u, 0u, 0u, full_painted, 0u, 0u) == REDDO2D_READ) && (s_pack.pages == 0u) &&
                   (s_pack.draws == 0u),
               "no image gives no page");
