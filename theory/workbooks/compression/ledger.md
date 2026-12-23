@@ -5117,3 +5117,36 @@ The coders have no model: Rice, PLIO and H-compress are functions here, and the 
 the sort of the holes and its check as one condition on their order. It also takes the size of each axis above zero.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
+
+## The tiles of a TIFF array in Lean (host)
+
+Pages.lean models the grid of tiff_shard.c: the tiles of an array, and the chunks of each page that a tile holds. It
+holds for any page, any chunk, any tile of whole chunks, and any group of pages. Crc.lean takes the loop over the gaps.
+
+| theorem | says |
+|---|---|
+| tiles_same | the count of tiles that the record takes from the chunks is the count of the grid |
+| chunks_once | the tiles write each chunk of each page, one time |
+| sample_back | a sample of a chunk comes from the place in the tile that holds that sample of the array |
+| tile_covered | the chunks of a tile fill it whole |
+| constant_is | a tile that the record gives one value holds that value at each place |
+| fitted_room | a tile stays within the square of samples that the budget gives |
+| gapped | the CRC over the gaps and the chunks in turn is the CRC of the file |
+
+The C and the model ran over the same small arrays. A control takes the height of the page for the rows of the tile.
+
+| | count |
+|---|---:|
+| arrays | 5,766 |
+| tiles | 30,250 |
+| tiles of one value | 16,623 |
+| chunks | 101,150 |
+| samples | 172,494 |
+| bytes that differ, the C | 0 |
+| bytes that differ, the control | 29,304 |
+
+The run covers the write of a chunk from its tile. It does not cover the read of a tile, whose C has the same sums. The
+model does not cover the coders of the chunks, or the samples past the end of the image. It does not cover the overviews
+that derive from the array. The writer checks the order of its chunks against the holes, and the proof takes that order.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.

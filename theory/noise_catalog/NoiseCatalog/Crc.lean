@@ -14,6 +14,7 @@ file's order. The writer then folds the CRC of each piece into the CRC of the wh
 - `shift_is`: the squares of `zip_crc_shift` give that power for any count of bytes.
 - `combined_is`: `zip_crc32_combined` gives the CRC of two runs of bytes from the CRC of each.
 - `folded`: the same over any count of runs.
+- `gapped`: the same where a gap of the file goes before each run, as in a TIFF file.
 
 The kernel evaluates each sum on the 32 words of one bit, and `basis` takes it to every word.
 -/
@@ -389,6 +390,15 @@ theorem folded (before : List Byte) (runs : List (List Byte)) :
   induction runs generalizing before with
   | nil => simp
   | cons r runs ih => rw [List.foldl_cons, combined_is, ih, List.flatten_cons, List.append_assoc]
+
+/-- The loop of `tiff_shard_ended`: each gap goes on from the CRC before it, and each chunk folds in from a CRC of its
+own. `runs` holds a gap and the chunk after it, in the file's order, and the last gap ends the file. -/
+theorem gapped (before : List Byte) (runs : List (List Byte × List Byte)) (last : List Byte) :
+    crc (runs.foldl (fun c r => combined (crc c r.1) (crc 0#32 r.2) r.2.length) (crc 0#32 before)) last =
+      crc 0#32 (before ++ (runs.flatMap fun r => r.1 ++ r.2) ++ last) := by
+  induction runs generalizing before with
+  | nil => simp [continue_is]
+  | cons r runs ih => rw [List.foldl_cons, continue_is, combined_is, ih, List.flatMap_cons]; simp
 
 /-- The CRC-32 of the nine digits, the check value of the standard. -/
 theorem check_value : crc 0#32 [0x31#8, 0x32#8, 0x33#8, 0x34#8, 0x35#8, 0x36#8, 0x37#8, 0x38#8, 0x39#8] =

@@ -29,3 +29,4 @@ import NoiseCatalog.Bridge
 import NoiseCatalog.Crc
 import NoiseCatalog.Grid
 import NoiseCatalog.Tiles
+import NoiseCatalog.Pages
