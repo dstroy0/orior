@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_internal.h: what the sources of the bake share. That is the measure of a bake, the state of one bake, the region
 // of each attachment, and the record of each frame. Then it is the art of the bake, the draw of one frame, and the
-// pack of the frames. The sources of the bake alone include this (bake.c, bake_art.c, bake_frame.c, bake_pack.c).
+// pack of the frames. The sources of the bake include this (bake.c, bake_art.c, bake_frame.c, bake_pack.c). The pack of
+// the images of an import includes it too, for the box of the covered pixels (art_pack.c).
 //
 // The bake does each piece of work once. The art finds the kind of each region once, and paints each group of the art
 // once. The setup pose comes once, and each frame starts from a copy of it. The layer, the frame and the cover start

@@ -39,8 +39,9 @@ typedef struct
     unsigned int path_bytes;
 } UnityProject;
 
-// A call that hears of each path that the table does not give, with `context`. `reason` is an answer of reddo2d.h, and
-// `other` is NULL but for REDDO2D_TWICE:
+// A call that hears of each thing that an import leaves out, with `context`. `reason` is an answer of reddo2d.h. The
+// read of a texture gives the path of its texture, and the name of a region as `other` (unity_internal.h). The begin of
+// a project gives these, with `other` NULL but for REDDO2D_TWICE:
 // - REDDO2D_NAME_UNKNOWN for the top `path` where no folder is a project.
 // - REDDO2D_TWICE for the asset `other`, which has the guid of the asset `path`. The table keeps `path`.
 // - REDDO2D_MARKUP for a `.meta` with no guid, and REDDO2D_UNREAD for a file or a folder that does not read.
