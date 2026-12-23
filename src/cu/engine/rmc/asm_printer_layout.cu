@@ -57,6 +57,7 @@ int asm_printer_ruleset_build(const Ruleset *rules, const TargetInfo *target, co
     const unsigned int scratch_banks[3] = {REGCLASS_TEMPORARY, REGCLASS_WIDE, REGCLASS_PREDICATE};
     text_rules->scratch.words = ruleset_scratch(rules, scratch_banks);
     text_rules->scratch.count = (text_rules->scratch.words != NULL) ? (4ULL * OPCODE_COUNT) : 0ULL;
+    text_rules->scalars = ruleset_scalars(rules);
     AsmPrinterFlat flat;
     if ((text_rules->scratch.words == NULL) || (asm_printer_flatten(rules, target, header, &flat) == 0))
     {

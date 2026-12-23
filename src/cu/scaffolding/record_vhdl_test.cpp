@@ -110,7 +110,8 @@ struct VhdlProgram
 
 // One schedule of one program as a job: its program, its type, its budget and round where it is a round, and the
 // schedule's report. Also its lines of VHDL and the image's words. `written` is 1 where its folder holds its files.
-// The two statuses are the exit codes of GHDL's run and of the synthesis, -1 where they did not run
+// The two statuses are the exit codes of GHDL's run and of the synthesis, -1 where they did not run. The worker sets
+// `ended` to 1 as the last write of the job, after the milliseconds that the job took
 struct VhdlJob
 {
     unsigned int program;
@@ -123,6 +124,8 @@ struct VhdlJob
     int written;
     long status;
     long synthesis_status;
+    unsigned long long milliseconds;
+    embed_atomic_word ended;
 };
 
 // The programs and the jobs of the run. The calls of this module share them, and the workers read the jobs while the
@@ -666,15 +669,66 @@ static void vhdl_turn_run(void *context)
     const VhdlTurn *const turn = (const VhdlTurn *)context;
     for (unsigned int index = turn->first; index < s_vhdl_table.jobs; index += turn->stride)
     {
+        const unsigned long long began = platform_clock_ns();
         vhdl_job_run(turn->place, index);
+        s_vhdl_table.job[index].milliseconds = (platform_clock_ns() - began) / 1000000ULL;
+        const EmbedAtomicWordStoreCfg ended = {&s_vhdl_table.job[index].ended, 1u};
+        embed_atomic_word_store(&ended);
     }
+}
+
+// the milliseconds between two looks at the jobs that the workers run
+#define VHDL_TEST_LOOK_MILLISECONDS 200ULL
+
+// the line of one ended job: how many ended, its folder's number, its program, its two statuses and its time
+static void vhdl_job_ended(const VhdlPlace *place, unsigned int index, unsigned int ended)
+{
+    const VhdlJob *const job = &s_vhdl_table.job[index];
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "  job ");
+    mmgr_line_decimal(output_line, index, 1u);
+    mmgr_line_put(output_line, " ended, ");
+    mmgr_line_decimal(output_line, ended, 1u);
+    mmgr_line_put(output_line, " of ");
+    mmgr_line_decimal(output_line, s_vhdl_table.jobs, 1u);
+    mmgr_line_put(output_line, ": ");
+    mmgr_line_put(output_line, s_vhdl_table.program[job->program].name);
+    mmgr_line_put(output_line, ", GHDL status ");
+    mmgr_line_decimal_signed(output_line, job->status);
+    if (place->synthesis != 0)
+    {
+        mmgr_line_put(output_line, ", synthesis status ");
+        mmgr_line_decimal_signed(output_line, job->synthesis_status);
+    }
+    mmgr_line_put(output_line, ", ");
+    mmgr_line_decimal(output_line, job->milliseconds / 1000ULL, 1u);
+    mmgr_line_put(output_line, " s\n");
+    platform_line_out_ended();
+}
+
+// The line of each job that ended since the last look, on this thread alone, because the output line has no lock.
+// `told` holds 1 for each job that has its line. The answer is the count of jobs that have one
+static unsigned int vhdl_jobs_told(const VhdlPlace *place, unsigned char *told, unsigned int count)
+{
+    for (unsigned int index = 0u; index < s_vhdl_table.jobs; index += 1u)
+    {
+        const EmbedAtomicWordLoadCfg ended = {&s_vhdl_table.job[index].ended};
+        if ((told[index] == 0u) && (embed_atomic_word_load(&ended) != 0u))
+        {
+            told[index] = 1u;
+            count += 1u;
+            vhdl_job_ended(place, index, count);
+        }
+    }
+    return count;
 }
 
 // the workers of the second stage and their shares. The calls of this module share them
 static PlatformWorker s_vhdl_workers[VHDL_TEST_WORKERS_MAX];
 static VhdlTurn s_vhdl_turns[VHDL_TEST_WORKERS_MAX];
 
-// Every job run, one worker for each processor at max. A share whose worker the system refused runs on this thread
+// Every job run, one worker for each processor at max. A share whose worker the system refused runs on this thread.
+// This thread then writes a line for each job as it ends, until every job has one
 static void vhdl_jobs_run(const VhdlPlace *place)
 {
     const unsigned int processors = platform_processors();
@@ -692,6 +746,13 @@ static void vhdl_jobs_run(const VhdlPlace *place)
         {
             vhdl_turn_run(&s_vhdl_turns[worker]);
         }
+    }
+    unsigned char told[VHDL_TEST_JOBS_MAX] = {0u};
+    unsigned int ended = vhdl_jobs_told(place, told, 0u);
+    while (ended < s_vhdl_table.jobs)
+    {
+        platform_paused(VHDL_TEST_LOOK_MILLISECONDS);
+        ended = vhdl_jobs_told(place, told, ended);
     }
     for (unsigned int worker = 0u; worker < count; worker += 1u)
     {

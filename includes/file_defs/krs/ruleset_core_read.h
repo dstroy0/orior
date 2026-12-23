@@ -38,19 +38,22 @@ CODEGEN_CORE int ruleset_core_entry(RulesetCoreRead *read, RulesetCoreSpan type,
     const unsigned int parameter_count = (head_count == 0u) ? 0u : (head_count - 1u);
     RulesetCoreTemplate form = {0u, 0u, 0u};
     // the head: the name of the ruleset, the toolchain that builds its text, and where its header comes from. Then the
-    // three values that a file can leave out:
+    // four values that a file can leave out:
     //   - shared, 1 where the lane stores the file and its signs in shared memory.
     //   - write_ports, the memory writes that its text can make in one state.
+    //   - scalars, 1 where each register is a variable of its own, which its declare form writes alone.
     //   - part, the part whose .krs and .kdm the read takes after the file.
     if (ruleset_core_is(read, type, "ruleset") || ruleset_core_is(read, type, "toolchain") ||
         ruleset_core_is(read, type, "header") || ruleset_core_is(read, type, "shared") ||
-        ruleset_core_is(read, type, "write_ports") || ruleset_core_is(read, type, "part"))
+        ruleset_core_is(read, type, "write_ports") || ruleset_core_is(read, type, "scalars") ||
+        ruleset_core_is(read, type, "part"))
     {
         RulesetCoreSpan *const value = ruleset_core_is(read, type, "ruleset")       ? &read->name
                                        : ruleset_core_is(read, type, "toolchain")   ? &read->toolchain
                                        : ruleset_core_is(read, type, "header")      ? &read->header
                                        : ruleset_core_is(read, type, "shared")      ? &read->shared
                                        : ruleset_core_is(read, type, "write_ports") ? &read->write_ports
+                                       : ruleset_core_is(read, type, "scalars")     ? &read->scalars
                                                                                     : &read->part;
         if ((has_equals != 0) || (head_count != 1u) || (value->length != 0u))
         {
@@ -291,6 +294,7 @@ CODEGEN_CORE void ruleset_core_read(RulesetCoreRead *read)
     read->header = none;
     read->shared = none;
     read->write_ports = none;
+    read->scalars = none;
     read->part = none;
     read->building = schema->form_count;
     read->building_parameter_count = 0u;

@@ -7,6 +7,10 @@ krs 1
 # word `unsigned(63 downto 0)`. Its predicates are booleans. Its carry is a variable that the chains set and read, as
 # PTX sets and reads its carry flag.
 #
+# The line `scalars 1` makes each register a variable of its own, and its declare form writes that register alone.
+# Its parameter is the number of the register. GHDL makes a copy of a whole array for each write to one element, and
+# synthesis then reads every copy. No register is an array for that reason.
+#
 # Memory is one array of words that the process holds, with the launch arranged in it as the device arranges
 # CycleCompiledLaunch. It has one write site and one read site, so that a part can hold it as a RAM. The bottom of each
 # clock writes only the word that a state names. It then reads the word asked for, and the one after it, into the
@@ -24,16 +28,17 @@ ruleset vhdl
 toolchain ghdl
 header lane_open
 write_ports 1
+scalars 1
 
 # the lane's registers
-bank file = v({n})
-bank sign = g({n})
-bank out = o({n})
-bank atom = a({n})
-bank temporary = t({n})
-bank wide = w({n})
-bank predicate = p({n})
-bank member = member({n})
+bank file = v_{n}
+bank sign = g_{n}
+bank out = o_{n}
+bank atom = a_{n}
+bank temporary = t_{n}
+bank wide = w_{n}
+bank predicate = p_{n}
+bank member = member_{n}
 # a word's value written into a form, a 32-bit literal: VHDL's integer holds only +-(2^31 - 1), and a word is a
 # vector of its own width
 bank immediate = unsigned'(32D"{n}")
@@ -54,22 +59,22 @@ fixed carry = carry
 
 # the program's text around the lane
 form program_note steps _major _minor _compiler_major _compiler_minor _block = -- a record program of {steps} steps, as VHDL-2008\n
-form lane_open = \nlibrary ieee;\nuse ieee.std_logic_1164.all;\nuse ieee.numeric_std.all;\n\npackage cycle_program is\n    subtype cycle_word is unsigned(31 downto 0);\n    subtype cycle_wide is unsigned(63 downto 0);\n    type cycle_memory is array (natural range <>) of cycle_word;\n    type cycle_words is array (natural range <>) of cycle_word;\n    type cycle_wides is array (natural range <>) of cycle_wide;\n    type cycle_predicates is array (natural range <>) of boolean;\n\n    function word_of(value : integer) return cycle_word;\n    function word_of(value : unsigned) return cycle_word;\n    function wide_of(value : integer) return cycle_wide;\n    function wide_of(value : unsigned) return cycle_wide;\n    function signed_of(value : cycle_word) return integer;\n    function word_index(address : cycle_wide) return natural;\nend package cycle_program;\n\npackage body cycle_program is\n\n    function word_of(value : integer) return cycle_word is\n    begin\n        return unsigned(to_signed(value, 32));\n    end function word_of;\n\n    function word_of(value : unsigned) return cycle_word is\n    begin\n        return resize(value, 32);\n    end function word_of;\n\n    function wide_of(value : integer) return cycle_wide is\n    begin\n        return unsigned(to_signed(value, 64));\n    end function wide_of;\n\n    function wide_of(value : unsigned) return cycle_wide is\n    begin\n        return resize(value, 64);\n    end function wide_of;\n\n    function signed_of(value : cycle_word) return integer is\n    begin\n        return to_integer(signed(value));\n    end function signed_of;\n\n    function word_index(address : cycle_wide) return natural is\n    begin\n        return to_integer(address(31 downto 2));\n    end function word_index;\n\nend package body cycle_program;\n\nlibrary ieee;\nuse ieee.std_logic_1164.all;\nuse ieee.numeric_std.all;\nuse work.cycle_program.all;\n\n-- one lane at a time. While idle, a clock with load at 1 writes load_word at load_at, and each clock reads the word at\n-- read_at into read_word; start begins lane lane_given of the launch at launch_given, which holds both until idle is 1\n-- again\nentity cycle_lane_unit is\n    generic (words : positive);\n    port (clock : in std_ulogic;\n          start : in std_ulogic;\n          launch_given : in cycle_wide;\n          lane_given : in cycle_wide;\n          load : in std_ulogic;\n          load_at : in natural range 0 to words - 1;\n          load_word : in cycle_word;\n          read_at : in natural range 0 to words - 1;\n          read_word : out cycle_word;\n          idle : out std_ulogic);\nend entity cycle_lane_unit;\n\narchitecture lane of cycle_lane_unit is\nbegin\n    run : process (clock)\n        variable memory : cycle_memory(0 to words);\n        variable asked : natural range 0 to words - 1;\n        variable low_word, high_word : cycle_word;\n        variable write_at : natural range 0 to words;\n        variable write_word : cycle_word;\n        variable writing : boolean;\n        variable error : integer;\n        variable carry : natural range 0 to 1;\n        variable total : unsigned(32 downto 0);\n        variable product : unsigned(63 downto 0);\n
+form lane_open = \nlibrary ieee;\nuse ieee.std_logic_1164.all;\nuse ieee.numeric_std.all;\n\npackage cycle_program is\n    subtype cycle_word is unsigned(31 downto 0);\n    subtype cycle_wide is unsigned(63 downto 0);\n    type cycle_memory is array (natural range <>) of cycle_word;\n\n    function word_of(value : integer) return cycle_word;\n    function word_of(value : unsigned) return cycle_word;\n    function wide_of(value : integer) return cycle_wide;\n    function wide_of(value : unsigned) return cycle_wide;\n    function signed_of(value : cycle_word) return integer;\n    function word_index(address : cycle_wide) return natural;\nend package cycle_program;\n\npackage body cycle_program is\n\n    function word_of(value : integer) return cycle_word is\n    begin\n        return unsigned(to_signed(value, 32));\n    end function word_of;\n\n    function word_of(value : unsigned) return cycle_word is\n    begin\n        return resize(value, 32);\n    end function word_of;\n\n    function wide_of(value : integer) return cycle_wide is\n    begin\n        return unsigned(to_signed(value, 64));\n    end function wide_of;\n\n    function wide_of(value : unsigned) return cycle_wide is\n    begin\n        return resize(value, 64);\n    end function wide_of;\n\n    function signed_of(value : cycle_word) return integer is\n    begin\n        return to_integer(signed(value));\n    end function signed_of;\n\n    function word_index(address : cycle_wide) return natural is\n    begin\n        return to_integer(address(31 downto 2));\n    end function word_index;\n\nend package body cycle_program;\n\nlibrary ieee;\nuse ieee.std_logic_1164.all;\nuse ieee.numeric_std.all;\nuse work.cycle_program.all;\n\n-- one lane at a time. While idle, a clock with load at 1 writes load_word at load_at, and each clock reads the word at\n-- read_at into read_word; start begins lane lane_given of the launch at launch_given, which holds both until idle is 1\n-- again\nentity cycle_lane_unit is\n    generic (words : positive);\n    port (clock : in std_ulogic;\n          start : in std_ulogic;\n          launch_given : in cycle_wide;\n          lane_given : in cycle_wide;\n          load : in std_ulogic;\n          load_at : in natural range 0 to words - 1;\n          load_word : in cycle_word;\n          read_at : in natural range 0 to words - 1;\n          read_word : out cycle_word;\n          idle : out std_ulogic);\nend entity cycle_lane_unit;\n\narchitecture lane of cycle_lane_unit is\nbegin\n    run : process (clock)\n        variable memory : cycle_memory(0 to words);\n        variable asked : natural range 0 to words - 1;\n        variable low_word, high_word : cycle_word;\n        variable write_at : natural range 0 to words;\n        variable write_word : cycle_word;\n        variable writing : boolean;\n        variable error : integer;\n        variable carry : natural range 0 to 1;\n        variable total : unsigned(32 downto 0);\n        variable product : unsigned(63 downto 0);\n
 form lane_body =     begin\n        if rising_edge(clock) then\n            case state is\n                when 0 =>\n                    write_at := load_at;\n                    write_word := load_word;\n                    writing := load = '1';\n                    read_word <= low_word;\n                    asked := read_at;\n
 form lane_close =                 when others =>\n                    state := 0;\n            end case;\n            if writing then\n                memory(write_at) := write_word;\n                writing := false;\n            end if;\n            low_word := memory(asked);\n            high_word := memory(asked + 1);\n            if state = 0 then\n                idle <= '1';\n            else\n                idle <= '0';\n            end if;\n        end if;\n    end process run;\nend architecture lane;\n
 
 # the lane's declarations
-form declare_predicates count =         variable p : cycle_predicates(0 to {count} - 1);\n
+form declare_predicates number =         variable p_{number} : boolean;\n
 form declare_fixed_predicates =         variable indexed, one, ok : boolean;\n
-form declare_file count =         variable v : cycle_words(0 to {count} - 1);\n
-form declare_signs count =         variable g : cycle_words(0 to {count} - 1);\n
-form declare_out count =         variable o : cycle_words(0 to {count} - 1);\n
-form declare_atoms count =         variable a : cycle_words(0 to {count} - 1);\n
-form declare_temporaries count =         variable t : cycle_words(0 to {count} - 1);\n
-form declare_wides count =         variable w : cycle_wides(0 to {count} - 1);\n
+form declare_file number =         variable v_{number} : cycle_word;\n
+form declare_signs number =         variable g_{number} : cycle_word;\n
+form declare_out number =         variable o_{number} : cycle_word;\n
+form declare_atoms number =         variable a_{number} : cycle_word;\n
+form declare_temporaries number =         variable t_{number} : cycle_word;\n
+form declare_wides number =         variable w_{number} : cycle_wide;\n
 form declare_fixed_words =         variable zero, thread, threads, sign_base : cycle_word;\n
 form declare_fixed_wides =         variable launch, lane_number, record_address, index_address, body_number, bodies, tables : cycle_wide;\n
-form declare_members count =         variable member : cycle_wides(0 to {count} - 1);\n
+form declare_members number =         variable member_{number} : cycle_wide;\n
 
 # the opening and close of the lane. An error sets error to its step (-1 at the open) and ends its state. That state
 # then goes to the dispatch state, and on to the states of that error. The success path and the stores of each error

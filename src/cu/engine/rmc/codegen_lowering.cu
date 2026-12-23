@@ -124,6 +124,8 @@ static void codegen_device_move(DeviceArena *memory, MachineInstr *to, const Mac
 // The forms of the lane, decided on the device in `device_arena`, which the caller frees. They come from the step table
 // at `device_steps`, in device memory, and the rest of the sizes of `layout`. The call does not read the own step table
 // of `layout`. The construct of each form takes its scratch from `scratch`, `scratch_count` words (ruleset_scratch).
+// `scalars` is the ruleset_scalars of the ruleset.
+//
 // The forms are in the order of the text at `*text_items`, `*item_count` of them. Where the caller gives `costs`, the
 // call splits the body into states by it, and tells `report` how, as CodeGenerator::decided splits it.
 //
@@ -139,9 +141,9 @@ static void codegen_device_move(DeviceArena *memory, MachineInstr *to, const Mac
 // forms of the schedule
 int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *layout,
                           const DeviceRecordStep *device_steps, const unsigned int *scratch,
-                          unsigned long long scratch_count, unsigned int places, const ScheduleCosts *costs,
-                          ScheduleReport *report, MachineInstr **text_items, unsigned long long *item_count,
-                          VerbaLinea *error)
+                          unsigned long long scratch_count, unsigned int scalars, unsigned int places,
+                          const ScheduleCosts *costs, ScheduleReport *report, MachineInstr **text_items,
+                          unsigned long long *item_count, VerbaLinea *error)
 {
     DeviceArena &memory = *device_arena;
     const unsigned int steps = layout->steps;
@@ -165,6 +167,7 @@ int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *l
     }
     program.steps = device_steps;
     program.scratch = codegen_device_copy(&memory, scratch, scratch_count);
+    program.scalars = scalars;
     unsigned int *const put_first = codegen_device_take<unsigned int>(&memory, layout->out_limbs);
     unsigned int *const put_last = codegen_device_take<unsigned int>(&memory, layout->out_limbs);
     unsigned int *const atom_reader = codegen_device_take<unsigned int>(&memory, atoms);

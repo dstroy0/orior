@@ -606,14 +606,13 @@ def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, place
                 sys.executable, os.path.join(root, "utils", "test", "harness.py"), *e["harness"]], env
     script = os.path.join(root, *e["script"].split("/"))
     if under_wsl(e):
-        # WSL takes no environment from here: the settings ride on the command line. The script is the copy on the
-        # ext4 volume where WSL has the volume and the tree is this one. Else it is the tree through WSL's 9p mount
+        # WSL takes no environment from here: the settings ride on the command line. Where WSL has the ext4 volume and
+        # the tree is this one, the script is the copy on that volume. The output then goes to the build folder of the
+        # copy. Else both are the tree through WSL's 9p mount, where each small write of a tool crosses to Windows
         on_volume = (root == ROOT) and harness_wsl.mounted()
         where = "%s/%s" % (harness_wsl.TREE, e["script"]) if on_volume else wsl_path(script)
-        sets = " ".join(
-            "%s=%s" % (k, wsl_path(v) if k == "BUILD_OUT" else v)
-            for k, v in sorted(list(e.get("env", {}).items()) + [("BUILD_OUT", out)])
-        )
+        built = "%s/build/harness/%s" % (harness_wsl.TREE, os.path.basename(out)) if on_volume else wsl_path(out)
+        sets = " ".join("%s=%s" % (k, v) for k, v in sorted(list(e.get("env", {}).items()) + [("BUILD_OUT", built)]))
         return ["wsl.exe", "bash", "-lc", " ".join(["%s bash %s" % (sets, where), *place])], env
     cmd = [
         tessera,

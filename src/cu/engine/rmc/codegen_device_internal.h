@@ -242,9 +242,9 @@ int asm_printer_program_placed(const AsmPrinterRuleset *text_rules, EngineRecord
 
 int codegen_device_decide(DeviceArena *device_arena, const EngineRecordLayout *layout,
                           const DeviceRecordStep *device_steps, const unsigned int *scratch,
-                          unsigned long long scratch_count, unsigned int places, const ScheduleCosts *costs,
-                          ScheduleReport *report, MachineInstr **text_items, unsigned long long *item_count,
-                          VerbaLinea *error);
+                          unsigned long long scratch_count, unsigned int scalars, unsigned int places,
+                          const ScheduleCosts *costs, ScheduleReport *report, MachineInstr **text_items,
+                          unsigned long long *item_count, VerbaLinea *error);
 #endif
 
 int layout_device(const LayoutRequest *request, EngineRecordLayout *layout, VerbaLinea *error);

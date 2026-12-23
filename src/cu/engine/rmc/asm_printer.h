@@ -98,6 +98,7 @@ struct AsmPrinterArgument
 //
 // - the assembly printer, and the scratch that the construct of each form takes (ruleset_scratch). That is none,
 //   because the assembly printer gives an error on a ruleset of constructs.
+// - 1 where the lane declares each register alone (ruleset_scalars), else 0
 // - the length of each word
 // - the lanes of each part, and the lengths of its pieces
 // - the parts of each form in its order, from `form_part_first[form]` to `form_part_first[form + 1]` of form_parts
@@ -111,6 +112,7 @@ struct AsmPrinterRuleset
 {
     AsmPrinterProgram program;
     AsmPrinterWords scratch;
+    unsigned int scalars;
     AsmPrinterWords word_lengths;
     AsmPrinterWords part_lanes;
     AsmPrinterWords form_part_first;

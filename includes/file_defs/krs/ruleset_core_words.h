@@ -151,6 +151,7 @@ struct RulesetCoreRead
     RulesetCoreSpan header;
     RulesetCoreSpan shared;
     RulesetCoreSpan write_ports;
+    RulesetCoreSpan scalars;
     RulesetCoreSpan part;
     unsigned int building;
     RulesetCoreSpan *building_parameters;

@@ -5,6 +5,7 @@ head	-	toolchain	toolchain <name>	what turns the text into a program the target 
 head	-	header	header <name>	where the text's opening lines come from
 head	-	shared	shared 1	the lane holds the file and its signs in the thread block's shared memory
 head	-	write_ports	write_ports <count>	the memory writes the text makes in one state, unbounded where not given
+head	-	scalars	scalars 1	each register is a variable of its own, and its declare form writes that one alone
 head	-	part	part <name>	the part whose <name>.krs and <name>.kdm are read after this file
 body	-	bank	bank <name> = <text>	a bank of registers, {n} the register's number in it
 body	-	fixed	fixed <name> = <text>	one register every lane holds throughout

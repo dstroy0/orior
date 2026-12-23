@@ -104,16 +104,17 @@ unsigned long long codegen_device_steps_bytes(const LayoutRequest *request, unsi
                                               unsigned long long lane_bytes);
 
 // The forms of the lane of `layout` as the device decides them, in the order of the text. Each construct takes its
-// scratch from `scratch`, `scratch_count` words (ruleset_scratch). The call reads them back into `items`, the
-// MachineInstr records that the caller began. Where `costs` is NULL, they are the forms that CodeGenerator::decided gives.
+// scratch from `scratch`, `scratch_count` words (ruleset_scratch). `scalars` is the ruleset_scalars of the ruleset.
+// The call reads them back into `items`, the MachineInstr records that the caller began. Where `costs` is NULL, they are the forms that CodeGenerator::decided gives.
 // Else the call splits the lane into states by `costs`, tells `report` how, and gives the forms as the scheduled
 // decided gives them.
 //
 // The return is 1 where the device decided them. It is 0, with the reason on `error`, where a step is one that the lane
 // does not support or a form breaks the lane. It is also 0 where a device call failed or the build has no device
 int codegen_device_instrs(const EngineRecordLayout *layout, const unsigned int *scratch,
-                          unsigned long long scratch_count, unsigned int places, const ScheduleCosts *costs,
-                          ScheduleReport *report, PlatformArray *items, VerbaLinea *error);
+                          unsigned long long scratch_count, unsigned int scalars, unsigned int places,
+                          const ScheduleCosts *costs, ScheduleReport *report, PlatformArray *items,
+                          VerbaLinea *error);
 
 // The most bytes of the pool that codegen_device_instrs holds at once for the lane of `layout`, each cell as
 // platform_cell_bytes counts it. `counts` is the lane_counts of the generator after its decided() gave the same forms,

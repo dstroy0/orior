@@ -24,7 +24,8 @@ static int codegen_device_written(DeviceArena *device_arena, const EngineRecordL
     unsigned long long item_count = 0ULL;
     ScheduleReport report{};
     if (codegen_device_decide(device_arena, layout, device_steps, text_rules->scratch.words, text_rules->scratch.count,
-                              places, costs, &report, &items, &item_count, error_message) == 0)
+                              text_rules->scalars, places, costs, &report, &items, &item_count,
+                              error_message) == 0)
     {
         return 0;
     }
@@ -548,15 +549,16 @@ int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *
 }
 
 int codegen_device_instrs(const EngineRecordLayout *layout, const unsigned int *scratch,
-                          unsigned long long scratch_count, unsigned int places, const ScheduleCosts *costs,
-                          ScheduleReport *report, PlatformArray *items, VerbaLinea *error)
+                          unsigned long long scratch_count, unsigned int scalars, unsigned int places,
+                          const ScheduleCosts *costs, ScheduleReport *report, PlatformArray *items,
+                          VerbaLinea *error)
 {
     DeviceArena memory{};
     memory.ok = 1;
     const DeviceRecordStep *const device_steps = codegen_device_copy(&memory, layout->step_table, layout->steps);
     MachineInstr *decided = NULL;
     unsigned long long item_count = 0ULL;
-    int ok = codegen_device_decide(&memory, layout, device_steps, scratch, scratch_count, places, costs, report,
+    int ok = codegen_device_decide(&memory, layout, device_steps, scratch, scratch_count, scalars, places, costs, report,
                                    &decided, &item_count, error);
     if (ok != 0)
     {
@@ -647,12 +649,14 @@ int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *
 }
 
 int codegen_device_instrs(const EngineRecordLayout *layout, const unsigned int *scratch,
-                          unsigned long long scratch_count, unsigned int places, const ScheduleCosts *costs,
-                          ScheduleReport *report, PlatformArray *items, VerbaLinea *error)
+                          unsigned long long scratch_count, unsigned int scalars, unsigned int places,
+                          const ScheduleCosts *costs, ScheduleReport *report, PlatformArray *items,
+                          VerbaLinea *error)
 {
     (void)layout;
     (void)scratch;
     (void)scratch_count;
+    (void)scalars;
     (void)places;
     (void)costs;
     (void)report;

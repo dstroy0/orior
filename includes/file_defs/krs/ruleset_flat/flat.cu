@@ -494,6 +494,7 @@ static void ruleset_store_pass(RulesetCellPlan *plan, const RulesetCoreRead *rea
     const char *const header = ruleset_flat_text(plan, text, read->header);
     const char *const shared = ruleset_flat_text(plan, text, read->shared);
     const char *const write_ports = ruleset_flat_text(plan, text, read->write_ports);
+    const char *const scalars = ruleset_flat_text(plan, text, read->scalars);
     const char *const part = ruleset_flat_text(plan, text, read->part);
     const char **const building_parameters =
         (const char **)ruleset_cell_place(plan, read->building_parameter_count, sizeof(const char *));
@@ -519,6 +520,7 @@ static void ruleset_store_pass(RulesetCellPlan *plan, const RulesetCoreRead *rea
         rules->header = header;
         rules->shared = shared;
         rules->write_ports = write_ports;
+        rules->scalars = scalars;
         rules->part = part;
         rules->building_parameters = building_parameters;
         rules->building_parameter_count = read->building_parameter_count;
@@ -556,6 +558,11 @@ void ruleset_store(const RulesetCoreRead *read, const char *text, Ruleset *rules
     (void)mmgr_line_finish(&error);
 }
 
+unsigned int ruleset_scalars(const Ruleset *rules)
+{
+    return ((rules->scalars[0] == '1') && (rules->scalars[1] == '\0')) ? 1u : 0u;
+}
+
 void ruleset_released(Ruleset *rules)
 {
     platform_cell_released(rules->cell, platform_place_g_program_owner);
@@ -573,6 +580,7 @@ void ruleset_released(Ruleset *rules)
     rules->header = "";
     rules->shared = "";
     rules->write_ports = "";
+    rules->scalars = "";
     rules->part = "";
     rules->building_parameters = NULL;
     rules->building_parameter_count = 0u;

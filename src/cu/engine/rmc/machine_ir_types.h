@@ -127,6 +127,7 @@ struct MachineOperandRange
 // - four words for each form: the scratch that its construct takes in the temporaries, the 64-bit temporaries and the
 //   predicates. The fourth is 1 where it takes scratch of a bank that the lane gives none of (ruleset_scratch,
 //   ruleset_reader.h)
+// - 1 where the lane declares each register alone (ruleset_scalars), else 0
 struct IrProgram
 {
     const DeviceRecordStep *steps;
@@ -140,6 +141,7 @@ struct IrProgram
     const unsigned int *atom_reader;
     unsigned int atom_first[ENGINE_RECORD_MEMBERS_MAX];
     const unsigned int *scratch;
+    unsigned int scalars;
 };
 
 // a lane that the core now decides:

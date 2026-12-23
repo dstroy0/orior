@@ -20,27 +20,42 @@ CODEGEN_CORE void codegen_note(MachineFunction *function)
     codegen_instr(function, OPCODE_PROGRAM_NOTE, 6u, codegen_number(function->program->step_count), none, none, none);
 }
 
+// The `count` registers of one bank, declared by `form`. The form takes the count and declares them all. Where the
+// language makes each register a variable of its own, the form takes the number of one register and declares that one
+CODEGEN_CORE void codegen_declare_bank(MachineFunction *function, unsigned int form, unsigned int count)
+{
+    if (function->program->scalars == 0u)
+    {
+        codegen_instr1(function, form, codegen_number(count));
+        return;
+    }
+    for (unsigned int number = 0u; number < count; number += 1u)
+    {
+        codegen_instr1(function, form, codegen_number(number));
+    }
+}
+
 // the lane's registers, each bank as many as the lane takes
 CODEGEN_CORE void codegen_declare(MachineFunction *function, unsigned int atoms)
 {
     const IrProgram *const program = function->program;
     if (function->predicates_max != 0u)
     {
-        codegen_instr1(function, OPCODE_DECLARE_PREDICATES, codegen_number(function->predicates_max));
+        codegen_declare_bank(function, OPCODE_DECLARE_PREDICATES, function->predicates_max);
     }
     codegen_instr0(function, OPCODE_DECLARE_FIXED_PREDICATES);
-    codegen_instr1(function, OPCODE_DECLARE_FILE, codegen_number(program->file_limbs));
-    codegen_instr1(function, OPCODE_DECLARE_SIGNS, codegen_number(program->file_limbs));
-    codegen_instr1(function, OPCODE_DECLARE_OUT, codegen_number(program->out_limbs));
+    codegen_declare_bank(function, OPCODE_DECLARE_FILE, program->file_limbs);
+    codegen_declare_bank(function, OPCODE_DECLARE_SIGNS, program->file_limbs);
+    codegen_declare_bank(function, OPCODE_DECLARE_OUT, program->out_limbs);
     if (atoms != 0u)
     {
-        codegen_instr1(function, OPCODE_DECLARE_ATOMS, codegen_number(atoms));
+        codegen_declare_bank(function, OPCODE_DECLARE_ATOMS, atoms);
     }
-    codegen_instr1(function, OPCODE_DECLARE_TEMPORARIES, codegen_number(function->temps_max));
-    codegen_instr1(function, OPCODE_DECLARE_WIDES, codegen_number(function->wides_max));
+    codegen_declare_bank(function, OPCODE_DECLARE_TEMPORARIES, function->temps_max);
+    codegen_declare_bank(function, OPCODE_DECLARE_WIDES, function->wides_max);
     codegen_instr0(function, OPCODE_DECLARE_FIXED_WORDS);
     codegen_instr0(function, OPCODE_DECLARE_FIXED_WIDES);
-    codegen_instr1(function, OPCODE_DECLARE_MEMBERS, codegen_number(ENGINE_RECORD_MEMBERS_MAX));
+    codegen_declare_bank(function, OPCODE_DECLARE_MEMBERS, ENGINE_RECORD_MEMBERS_MAX);
 }
 
 // a 64-bit field of the launch read into `to` from its offset: requested, then taken. A language that clocks the lane

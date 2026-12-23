@@ -9,6 +9,7 @@
 //
 // - the toolchain that builds its text, and where its header comes from
 // - how many memory writes its text can make in one state (write_ports)
+// - whether each register is a variable of its own, which its declare form writes alone (scalars)
 // - whether it uses the file and signs of the lane in the shared memory of the thread block (shared)
 // - the part whose files the program reads after it (part)
 
@@ -63,7 +64,7 @@ struct ScheduleCosts
 //
 // - `head`: the note, the header, the first form of the lane and the declarations.
 // - `body`: the body as it runs, its opening, the steps and its close.
-// - `scheduled`: the body split into states, 0 where the lane is not split.
+// - `scheduled`: the body split into states, 0 where the lane has no states.
 // - `last`: the opening of the body and the end.
 // - `loops`: the loops that the steps write.
 struct CodegenCounts

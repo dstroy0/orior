@@ -101,7 +101,7 @@ int ruleset_same(const Ruleset *left, const Ruleset *right)
     return heads && ruleset_same_text(left->name, right->name) &&
            ruleset_same_text(left->toolchain, right->toolchain) && ruleset_same_text(left->header, right->header) &&
            ruleset_same_text(left->shared, right->shared) && ruleset_same_text(left->write_ports, right->write_ports) &&
-           ruleset_same_text(left->part, right->part) &&
+           ruleset_same_text(left->scalars, right->scalars) && ruleset_same_text(left->part, right->part) &&
            ruleset_same_templates(left->banks, right->banks, schema->bank_count) &&
            ruleset_same_texts(left->fixed, right->fixed, schema->fixed_count) &&
            ruleset_same_templates(left->forms, right->forms, schema->form_count) &&

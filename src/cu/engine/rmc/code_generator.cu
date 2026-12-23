@@ -123,10 +123,12 @@ static unsigned int code_generator_takes(unsigned int bank)
 // 0, which writes each register by its own number. The predicates are a file of their own on every language that has
 // them, and the call does not put them with the rest.
 //
+// With `scalars` 1, each register of a bank has a form of its own, and the last one of the bank gives its count.
+//
 // The return is 0 where the banks run past what the file holds. Then nothing writes the lane, because every register
 // from there on would be one that the language already pinned
-static int code_generator_file(const CodeGenerator *generator, const MachineInstr *items, unsigned long long count,
-                               RegisterFile *file)
+static int code_generator_file(const CodeGenerator *generator, unsigned int scalars, const MachineInstr *items,
+                               unsigned long long count, RegisterFile *file)
 {
     for (unsigned int bank = 0u; bank < REGCLASS_COUNT; bank += 1u)
     {
@@ -151,7 +153,8 @@ static int code_generator_file(const CodeGenerator *generator, const MachineInst
         unsigned int declared = 0u;
         for (unsigned long long item = 0ULL; item < count; item += 1ULL)
         {
-            declared = (items[item].form == declares[which]) ? items[item].arguments[0].number : declared;
+            declared =
+                (items[item].form == declares[which]) ? (items[item].arguments[0].number + scalars) : declared;
         }
         file->at[banks[which]] = at;
         file->takes[banks[which]] = code_generator_takes(banks[which]);
@@ -715,6 +718,7 @@ int CodeGenerator::decide(const EngineRecordLayout *layout, const ScheduleModel 
     program.put_last = decision.put_last;
     program.atom_reader = decision.atom_reader;
     program.scratch = decision.scratch;
+    program.scalars = ruleset_scalars(rules);
     MachineFunction lane{};
     lane.program = &program;
     // the lane's opening takes %t0 and %w0 before any step does
@@ -877,7 +881,7 @@ int CodeGenerator::lane(const EngineRecordLayout *layout, const TargetInfo *targ
     const Ruleset *const rules = ready();
     RegisterFile file;
     int ok = decide(layout, model, report, places, live, &items) &&
-             code_generator_file(this, (const MachineInstr *)items.cell, items.count, &file) &&
+             code_generator_file(this, ruleset_scalars(rules), (const MachineInstr *)items.cell, items.count, &file) &&
              code_generator_claims_written(rules, &file, (const MachineInstr *)items.cell, items.count, &claim_lines);
     int broken = 0;
     for (unsigned long long at = 0ULL; (ok != 0) && (at < items.count); at += 1ULL)

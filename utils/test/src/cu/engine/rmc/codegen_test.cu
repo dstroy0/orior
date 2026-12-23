@@ -273,7 +273,7 @@ static void device_lane_ended(DeviceLane *lane)
 
 // The lane's forms on the device against the host's, as the lane runs and split into states by the test's model. 0
 // where the host decides no lane for it, which the language then does not support
-static int device_forms(DeviceResults *results, const char *lane_name, CodeGenerator *generator,
+static int device_forms(DeviceResults *results, const char *lane_name, CodeGenerator *generator, unsigned int scalars,
                         const EngineRecordLayout *layout, DeviceLane *lane, unsigned int *places)
 {
     const unsigned int scratch_count = 4u * generator->schema()->form_count;
@@ -300,7 +300,7 @@ static int device_forms(DeviceResults *results, const char *lane_name, CodeGener
     ScheduleReport written_report = {0u, 0u, 0u};
     DeviceWhy why;
     device_why_begun(&why);
-    const int decided = codegen_device_instrs(layout, lane->scratch, scratch_count, *places, written_costs,
+    const int decided = codegen_device_instrs(layout, lane->scratch, scratch_count, scalars, *places, written_costs,
                                               &written_report, &lane->device_items, &why.line);
     DeviceWhat what;
     device_what_begun(&what, lane_name);
@@ -318,7 +318,7 @@ static int device_forms(DeviceResults *results, const char *lane_name, CodeGener
     {
         const ScheduleCosts costs = generator->schedule_costs(model);
         device_why_begun(&why);
-        const int scheduled_decided = codegen_device_instrs(layout, lane->scratch, scratch_count, scheduled_places,
+        const int scheduled_decided = codegen_device_instrs(layout, lane->scratch, scratch_count, scalars, scheduled_places,
                                                             &costs, &device_report, &lane->device_items, &why.line);
         device_what_begun(&what, lane_name);
         mmgr_line_put(&what.line, " split into ");
@@ -403,7 +403,8 @@ static void device_language(DeviceResults *results, const char *name, CodeGenera
     device_lane_begun(&lane);
     lane.scratch = ruleset_scratch(rules, scratch_banks);
     unsigned int places = 0u;
-    if ((lane.scratch == NULL) || (device_forms(results, lane_name, generator, layout, &lane, &places) == 0))
+    if ((lane.scratch == NULL) ||
+        (device_forms(results, lane_name, generator, ruleset_scalars(rules), layout, &lane, &places) == 0))
     {
         device_lane_ended(&lane);
         return;

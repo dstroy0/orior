@@ -11,7 +11,7 @@ int asm_printer_ruleset_same(const AsmPrinterRuleset *left, const AsmPrinterRule
 {
     const AsmPrinterProgram &left_program = left->program;
     const AsmPrinterProgram &right_program = right->program;
-    int same = asm_printer_words_same(&left->scratch, &right->scratch) &&
+    int same = asm_printer_words_same(&left->scratch, &right->scratch) && (left->scalars == right->scalars) &&
                asm_printer_words_same(&left->word_lengths, &right->word_lengths) &&
                asm_printer_words_same(&left->part_lanes, &right->part_lanes) &&
                asm_printer_words_same(&left->form_part_first, &right->form_part_first) &&
@@ -119,7 +119,7 @@ unsigned long long asm_printer_ruleset_device_bytes(const Ruleset *rules, const 
     {
         return peak;
     }
-    // the flattened rules, held while the build at the capacity that met it runs
+    // the flattened rules, which stay while the build at the capacity that met it runs
     AsmPrinterCoreBuild build{};
     build.rules = flat.rules;
     asm_printer_capacities(&flat, text_rules->step_capacity, &build);
@@ -168,6 +168,7 @@ int asm_printer_ruleset_device(const Ruleset *rules, const TargetInfo *target, c
         mmgr_line_put(error, "the ruleset was read against another code generator's schema than the lane's");
         return 0;
     }
+    text_rules->scalars = ruleset_scalars(rules);
     const unsigned int scratch_banks[3] = {REGCLASS_TEMPORARY, REGCLASS_WIDE, REGCLASS_PREDICATE};
     if (ruleset_scratch_device(rules, scratch_banks, &text_rules->scratch, error) == 0)
     {

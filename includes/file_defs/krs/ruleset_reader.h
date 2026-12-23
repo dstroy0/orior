@@ -106,7 +106,7 @@ struct RulesetFold
 // A ruleset read from its file against the schema of its code generator:
 //   - the path of the read, and the reason for an error where there was one.
 //   - its own name, the toolchain that builds its text, and where its header comes from.
-//   - the shared, write_ports and part lines that it gives, each empty where it gives none.
+//   - the shared, write_ports, scalars and part lines that it gives, each empty where it gives none.
 //   - the written form of a register of each bank, the written form of each fixed register, and each form, by their
 //     places in the schema.
 //   - which of them the file gave, to find one given twice or left out.
@@ -124,6 +124,7 @@ struct Ruleset
     const char *header;
     const char *shared;
     const char *write_ports;
+    const char *scalars;
     const char *part;
     InstrTemplate *banks;
     const char **fixed;
@@ -144,6 +145,10 @@ struct Ruleset
     // the folds of the .ksc of the ruleset's name beside it, a RulesetFold each, none where there is no such file
     PlatformArray folds;
 };
+
+// 1 where the ruleset gives the line scalars 1, else 0. Each register of a bank is then a variable of its own. The
+// lane writes the declare form of the bank once for each register, and its argument is the number of the register
+unsigned int ruleset_scalars(const Ruleset *rules);
 
 // the cells of `rules` given back, and every list and text of it empty
 void ruleset_released(Ruleset *rules);
