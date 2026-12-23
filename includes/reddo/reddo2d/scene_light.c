@@ -237,11 +237,15 @@ static void light_cookie_put(const LightGather *gather, unsigned int index, embe
 {
     const Reddo2dScene *const scene = gather->view->scene;
     const Reddo2dSceneFrame *const frame = light_frame_put(scene, scene->light_sprite[index], image, lamp);
+    // the sides of the frame in pixels of the window, inside its page at the scale of the window
+    const unsigned int step = scene->image_step[frame->image];
+    const embed_i32 width = (embed_i32)(frame->width * step);
+    const embed_i32 height = (embed_i32)(frame->height * step);
     if (!place->plain)
     {
         const float sized[4] = {place->size[0] * (float)frame->left, place->size[1] * (float)frame->top,
-                                place->size[0] * ((float)frame->left + (float)frame->width),
-                                place->size[1] * ((float)frame->top + (float)frame->height)};
+                                place->size[0] * ((float)frame->left + (float)width),
+                                place->size[1] * ((float)frame->top + (float)height)};
         light_box_turned(lamp, place, sized);
         lamp->facing_x = place->up[0];
         lamp->facing_y = place->up[1];
@@ -257,9 +261,6 @@ static void light_cookie_put(const LightGather *gather, unsigned int index, embe
         box[3] = middle_y + half_high;
         return;
     }
-    // the size of a frame lies inside its page, far inside an embed_i32
-    const embed_i32 width = (embed_i32)frame->width;
-    const embed_i32 height = (embed_i32)frame->height;
     const embed_i32 left = (place->turn[0] < 0.0f) ? -(frame->left + width) : frame->left;
     const embed_i32 top = (place->turn[3] < 0.0f) ? -(frame->top + height) : frame->top;
     lamp->left = place->x + (float)left;

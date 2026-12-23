@@ -571,5 +571,9 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scene->drawn_frames, .src = scene->frames,
                .bytes = (size_t)scene->frames_count * sizeof(Reddo2dSceneFrame));
     scene->drawn_scale = 1u;
+    for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
+    {
+        scene->image_step[image] = 1u;
+    }
     return REDDO2D_READ;
 }

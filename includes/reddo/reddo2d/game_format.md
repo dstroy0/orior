@@ -163,7 +163,7 @@ or an SVG file.
 
 The sprites and the tiles draw at the pixels of the window. The view shows at the largest whole scale that fits the
 window. Each skeleton bakes again at that scale, and each SVG paints at that scale. A PNG takes each pixel as a square
-of that side. The game does this work once at its start, and again where the scale changes.
+of that side. A PNG page with the `Linear` filter keeps its pixels, and the window blends them at that scale. The game does this work once at its start, and again where the scale changes.
 
 The boxes of the sprites
 stay in the pixels of the view. Thus a replay gives the same steps at each size of the window.
@@ -181,6 +181,9 @@ sprite, and white keeps the colors.
 A sprite with a scale or a turn takes its pixels through the `filter` of its page in the `.atlas`. The second word of
 `filter` is the filter that enlarges. `Nearest` gives each pixel one texel, and it is the default. `Linear` blends four
 texels. The first word of a `MipMap` pair counts, as reddo2d has one size of each image.
+
+In a window of a larger scale, each sprite on a `Linear` PNG page blends its texels too. An image that a map also draws
+keeps its squares there.
 
 Each frame of the window draws the instances and the view between their places before the step and after it. Thus the
 motion is smooth at any speed of the monitor. A scale and a turn show as they are after the step.

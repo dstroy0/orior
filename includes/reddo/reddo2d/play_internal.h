@@ -33,9 +33,11 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
 // play_images_drawn. The answer is REDDO2D_READ, or a refusal put into the play (play_image.c)
 unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner);
 // Each image of the scene of `play` that is not the page of a skeleton made at the whole scale `scale` into the drawn
-// images. A PNG at the scale 1 is its read image. A PNG at a larger scale takes each pixel as a square of that side.
-// An SVG paints at the scale. At the scale 1 a page of a skeleton is its read page, too. The answer is REDDO2D_READ,
-// or a refusal put into the play (play_image.c)
+// images. A PNG at the scale 1 is its read image. A PNG at a larger scale takes each pixel as a square of that side. A
+// PNG page with the linear filter keeps its own size at each scale. An SVG paints at the scale. At the scale 1 a page
+// of a skeleton is its read page, too.
+//
+// The answer is REDDO2D_READ, or a refusal put into the play (play_image.c)
 unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const CellOwner *owner);
 // Each sound of the game of `play` read from its WAV file into one cell on the persistent tier, at AUDIO_RATE. The
 // answer is REDDO2D_READ, or a refusal put into the play (play_sound.c)

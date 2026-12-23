@@ -5,7 +5,8 @@
 // The red and the blue lanes go in one word and the green lane in another, each rounded as the compositor rounds.
 //
 // The drawn images are at the scale of the window. An SVG paints once at that scale. A PNG at a larger scale takes
-// each pixel as a square of that side, through the scale of the raster.
+// each pixel as a square of that side, through the scale of the raster. A PNG page with the linear filter keeps its own
+// size, and the draw blends its pixels at the scale of the window.
 //
 // The outline of a sprite caster comes from its page at the scale 1. Thus an SVG page of a sprite caster also paints
 // once at the scale 1, as the play reads its images. At the scale 1 that paint is also the drawn page
@@ -249,6 +250,31 @@ static unsigned int image_enlarged(Reddo2dPlay *play, unsigned int image, unsign
     return REDDO2D_READ;
 }
 
+// Whether the image `image` of `play` draws at its own size at each scale of the window. A PNG page with the linear
+// filter does, with its normal map and its mask. An image that a map also draws does not, as the tiles take squares of
+// the window
+static int image_own_size(const Reddo2dPlay *play, unsigned int image)
+{
+    const Reddo2dScene *const scene = &play->scene;
+    const unsigned int base = image_companion(play, image) ? scene->images[image].part : image;
+    char path[REDDO2D_MAP_PATH_BYTES];
+    int own = (scene->image_filter[base] == COMPOSITOR_FILTER_LINEAR) && !image_baked(play, base) &&
+              (play_beside(path, play->game_path, scene->images[base].path) == REDDO2D_READ) && !image_is_svg(path);
+    for (unsigned int file = 0u; own && (file < play->game.count.maps); file += 1u)
+    {
+        const Reddo2dMap *const map = play->map_list[file];
+        for (unsigned int at = 0u; own && (at < map->tilesets_count); at += 1u)
+        {
+            own = scene->tileset_image[file][at] != base;
+        }
+        for (unsigned int at = 0u; own && (at < map->layers_count); at += 1u)
+        {
+            own = (map->layers[at].kind != REDDO2D_MAP_IMAGE_LAYER) || (scene->layer_image[file][at] != base);
+        }
+    }
+    return own;
+}
+
 // The size of the drawn normal map or mask `image` of `play` against the size of the drawn image that it serves. The
 // answer is REDDO2D_READ for one of the same size or for none, or REDDO2D_RANGE put into the play
 static unsigned int image_companion_sized(Reddo2dPlay *play, unsigned int image)
@@ -267,20 +293,26 @@ static unsigned int image_companion_sized(Reddo2dPlay *play, unsigned int image)
 unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const CellOwner *owner)
 {
     unsigned int answer = REDDO2D_READ;
+    for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
+    {
+        play->scene.image_step[image] = 1u;
+    }
     for (unsigned int image = 0u; (answer == REDDO2D_READ) && (image < play->scene.images_count); image += 1u)
     {
         const int baked = image_baked(play, image);
+        const int own = (scale > 1u) && image_own_size(play, image);
+        play->scene.image_step[image] = own ? scale : 1u;
         const int absent = image_companion(play, image) && (play->images[image].pixels == NULL);
         char path[REDDO2D_MAP_PATH_BYTES];
         answer = baked ? REDDO2D_READ : image_path(play, image, path);
         // an SVG that the read painted at the scale 1 is its own drawn image at that scale
         const int painted = (scale == 1u) && (play->images[image].pixels != NULL);
         const int svg = (answer == REDDO2D_READ) && !baked && !painted && image_is_svg(path);
-        play->drawn[image] = (scale == 1u) ? play->images[image] : (Raster){0};
-        answer = (answer != REDDO2D_READ)             ? answer
-                 : svg                                ? image_svg_painted(play, image, 0, path, scale, owner)
-                 : (baked || absent || (scale == 1u)) ? REDDO2D_READ
-                                                      : image_enlarged(play, image, scale, owner);
+        play->drawn[image] = ((scale == 1u) || own) ? play->images[image] : (Raster){0};
+        answer = (answer != REDDO2D_READ)                    ? answer
+                 : svg                                       ? image_svg_painted(play, image, 0, path, scale, owner)
+                 : (baked || absent || own || (scale == 1u)) ? REDDO2D_READ
+                                                             : image_enlarged(play, image, scale, owner);
     }
     for (unsigned int image = 0u; (answer == REDDO2D_READ) && (image < play->scene.images_count); image += 1u)
     {

@@ -6,8 +6,9 @@
 //
 // Each place of the view goes to the pixels of the window times the drawn scale of the scene. Each frame is a drawn
 // frame at that scale. An instance with a turn, or with a scale other than 1 and -1, draws its frame through its
-// matrix. A sprite of live limbs draws a capsule for each stroke instead, at the joints of its pose (scene_live.c). The
-// texts of the GUI draw over the window apart from the view (scene_gui.c).
+// matrix. So does an instance whose page keeps its own size in a larger window. A sprite of live limbs draws a capsule
+// for each stroke instead, at the joints of its pose (scene_live.c). The texts of the GUI draw over the window apart
+// from the view (scene_gui.c).
 //
 // The lamps of the game come first (scene_light.c). A region on a layer that a lamp lights reads the normal map and
 // the mask of its image, where the play read them
@@ -421,12 +422,13 @@ static void draw_instances(SceneDraw *draw)
         const embed_i32 index = draw_inside(world->image_index[row] >> REDDO2D_FIXED_SHIFT, 0, last);
         const Reddo2dSceneFrame *const frame = &scene->drawn_frames[scene->first[sprite] + (unsigned int)index];
         const embed_u32 light = draw_tinted(world->image_alpha[row], blend);
-        if (!scene_plain(world, row))
+        const unsigned int step = scene->image_step[frame->image];
+        if ((step != 1u) || !scene_plain(world, row))
         {
             float matrix[4];
             scene_matrix(world, row, matrix);
             const DrawPart whole = {
-                frame->left,     frame->top,      1.0,          1.0,          frame->width, frame->height,
+                frame->left,     frame->top,      step,         step,         frame->width, frame->height,
                 frame->source_x, frame->source_y, frame->width, frame->height};
             draw_part(draw, x, y, matrix, frame, &whole, light, role);
             continue;

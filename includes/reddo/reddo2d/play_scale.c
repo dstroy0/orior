@@ -6,7 +6,8 @@
 // A skeleton bakes again at the scale. Its regions come in the order of its regions at the scale 1, as one bake makes
 // both. Each page of the bake takes the handle of the page of that number at the scale 1. A page past those takes a
 // new handle past the images of the scene, with the filter of the first page. The frames of an atlas that the play read
-// are its frames times the scale
+// are its frames times the scale. A frame on a page that keeps its own size keeps its rectangle there, and its left and
+// its top alone take the scale
 #include "memoria_operor/memoria_operor.h"
 #include "play_internal.h"
 
@@ -30,10 +31,12 @@ static void scale_frames_multiplied(Reddo2dPlay *play, unsigned int file, unsign
     for (unsigned int at = 0u; at < play->atlases[file].regions_count; at += 1u)
     {
         Reddo2dSceneFrame *const frame = &play->scene.drawn_frames[first + at];
-        frame->source_x *= scale;
-        frame->source_y *= scale;
-        frame->width *= scale;
-        frame->height *= scale;
+        // the step of an image is 1 or the scale. Thus the divide is exact
+        const unsigned int texels = scale / play->scene.image_step[frame->image];
+        frame->source_x *= texels;
+        frame->source_y *= texels;
+        frame->width *= texels;
+        frame->height *= texels;
         frame->left *= times;
         frame->top *= times;
     }

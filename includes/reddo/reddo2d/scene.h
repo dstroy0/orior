@@ -117,8 +117,13 @@ typedef struct
 // the play gives back at its end.
 //
 // The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
-// the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
-// the order of the draw of the instances, with the room that its sort takes.
+// the images that the compositor holds, at that scale. The make puts the frames there at the scale 1.
+//
+// `image_step` is the side in pixels of the window of the square that one pixel of a drawn image covers. It is 1 where
+// the drawn image is at the scale of the window. A page with the linear filter keeps its own size, and its step is that
+// scale. The left and the top of a drawn frame are in pixels of the window at each step.
+//
+// Then it holds the order of the draw of the instances, with the room that its sort takes.
 //
 // The lamps of the last draw follow, as it gathers them and in their light order, with the keys of their sort. The low
 // word of the key at a place of the light order is the place of its lamp in the gather. `lamp_light` holds the light
@@ -171,6 +176,7 @@ typedef struct
     void *outline_cell;
     Reddo2dSceneFrame drawn_frames[REDDO2D_REGIONS];
     unsigned int drawn_scale;
+    unsigned int image_step[REDDO2D_SCENE_IMAGES];
     embed_u64 order[REDDO2D_INSTANCES];
     embed_u64 order_spare[REDDO2D_INSTANCES];
     CompositorLamp *lamps_gathered;
