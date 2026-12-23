@@ -297,8 +297,12 @@ static void walls_checked(void)
         s_grid[(at * 8u) + 3u] = 1u;
         s_grid_down[24u + at] = 1u;
     }
-    const PhysicsTiles tiles = {
-        .solid = s_grid, .solid_down = s_grid_down, .columns = 8u, .rows = 8u, .size = REDDO2D_FIXED(16)};
+    const PhysicsTiles tiles = {.solid = s_grid,
+                                .solid_down = s_grid_down,
+                                .columns = 8u,
+                                .rows = 8u,
+                                .width = REDDO2D_FIXED(16),
+                                .height = REDDO2D_FIXED(16)};
     cli_check(read_of(s_walls_text, &s_game_walls, s_cell_walls, sizeof(s_cell_walls)) == REDDO2D_READ,
               "the game of the walls reads");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_walls, .game = &s_game_walls,

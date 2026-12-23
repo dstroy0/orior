@@ -149,8 +149,12 @@ static void floor_checked(void)
         s_grid[56u + at] = 1u;
         s_grid_down[(at * 8u) + 7u] = 1u;
     }
-    const PhysicsTiles tiles = {
-        .solid = s_grid, .solid_down = s_grid_down, .columns = 8u, .rows = 8u, .size = CHECK_PIXELS(16)};
+    const PhysicsTiles tiles = {.solid = s_grid,
+                                .solid_down = s_grid_down,
+                                .columns = 8u,
+                                .rows = 8u,
+                                .width = CHECK_PIXELS(16),
+                                .height = CHECK_PIXELS(16)};
     point_put(0u, 40, 100, PHYSICS_NO_PARENT);
     s_ragdoll.y_previous[0] = CHECK_PIXELS(80);
     EMBED_CALL(physics_ragdoll.stepped, PhysicsCfg, .ragdoll = &s_ragdoll, .tiles = &tiles);
@@ -357,8 +361,12 @@ static void lanes_checked(void)
     EMBED_CALL(physics_ragdoll.batched, PhysicsCfg, .ragdoll = &s_ragdoll);
     s_ragdoll.limited = 0x000aa5a0u;
     PhysicsRagdoll scalar = s_ragdoll;
-    const PhysicsTiles tiles = {
-        .solid = s_grid, .solid_down = s_grid_down, .columns = 8u, .rows = 8u, .size = CHECK_PIXELS(16)};
+    const PhysicsTiles tiles = {.solid = s_grid,
+                                .solid_down = s_grid_down,
+                                .columns = 8u,
+                                .rows = 8u,
+                                .width = CHECK_PIXELS(16),
+                                .height = CHECK_PIXELS(16)};
     for (unsigned int step = 0u; step < 60u; step += 1u)
     {
         const embed_i32 stiffness = (step < 30u) ? (PHYSICS_ONE * 9) / 10 : 0;

@@ -123,7 +123,7 @@ typedef struct
 
 // A grid of tiles, `columns` across and `rows` down. `solid` holds a byte for each tile row by row, and `solid_down`
 // holds the same bytes column by column. The reader of the map fills both as it reads each tile. A byte of 0 is open,
-// and any other byte is solid. `size` is the side of a tile in 16.16, above 0.
+// and any other byte is solid. `width` and `height` are the sides of a tile in 16.16, each above 0.
 //
 // The grid starts at the place 0, 0. `edges` is PHYSICS_EDGES_OPEN or PHYSICS_EDGES_CLAMPED, and it gives the tiles
 // of a place outside the grid
@@ -133,7 +133,8 @@ typedef struct
     const unsigned char *solid_down;
     unsigned int columns;
     unsigned int rows;
-    embed_i32 size;
+    embed_i32 width;
+    embed_i32 height;
     unsigned int edges;
 } PhysicsTiles;
 

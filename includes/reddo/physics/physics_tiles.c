@@ -22,6 +22,12 @@ static embed_i64 tiles_index(embed_i64 place, embed_i64 size)
     return (place >= 0) ? (place / size) : -(((-place) + size - 1) / size);
 }
 
+// the side of a tile along an axis: its width where `across` is 1, else its height
+static embed_i64 tiles_side(const PhysicsTiles *tiles, int across)
+{
+    return across ? tiles->width : tiles->height;
+}
+
 // The line `line` inside the lines from 0 to `last`
 static embed_i64 tiles_clamped(embed_i64 line, embed_i64 last)
 {
@@ -57,7 +63,7 @@ static int tiles_line_solid(const PhysicsTiles *tiles, int across, embed_i64 lin
 static embed_i32 tiles_axis(const PhysicsTiles *tiles, int across, const embed_i32 *edges, const embed_i64 *cover,
                             embed_i32 move, unsigned int *hit)
 {
-    const embed_i64 size = tiles->size;
+    const embed_i64 size = tiles_side(tiles, across);
     const embed_i64 lines = across ? (embed_i64)tiles->columns : (embed_i64)tiles->rows;
     // with clamped edges, the line -1 stands for each line before the grid, and the line `lines` for each line after
     // it. Each of those lines has the tiles of the line at its edge. Thus the walk looks at one of them
@@ -121,7 +127,7 @@ static int tiles_lines_solid(const PhysicsTiles *tiles, int across, embed_i64 fi
 static void tiles_ways_out(const PhysicsTiles *tiles, int across, const embed_i32 *edges, const embed_i64 *cover,
                            embed_i64 *ways)
 {
-    const embed_i64 size = tiles->size;
+    const embed_i64 size = tiles_side(tiles, across);
     const embed_i64 lines = across ? (embed_i64)tiles->columns : (embed_i64)tiles->rows;
     ways[0] = TILES_NO_WAY;
     ways[1] = TILES_NO_WAY;
@@ -148,8 +154,8 @@ static void tiles_ways_out(const PhysicsTiles *tiles, int across, const embed_i3
 // in `rows`. The answer is 1 where both rows are inside the grid
 static int tiles_rows_at(const PhysicsTiles *tiles, const embed_i32 *down_edges, embed_i64 move, embed_i64 *rows)
 {
-    rows[0] = tiles_index((embed_i64)down_edges[0] + move, tiles->size);
-    rows[1] = tiles_index((embed_i64)down_edges[1] - 1 + move, tiles->size);
+    rows[0] = tiles_index((embed_i64)down_edges[0] + move, tiles->height);
+    rows[1] = tiles_index((embed_i64)down_edges[1] - 1 + move, tiles->height);
     return (rows[0] >= 0) && (rows[1] < (embed_i64)tiles->rows);
 }
 
@@ -165,8 +171,8 @@ static void tiles_free_at(const PhysicsTiles *tiles, const embed_i32 *across_edg
     {
         return;
     }
-    const embed_i64 columns[2] = {tiles_index(across_edges[0], tiles->size),
-                                  tiles_index((embed_i64)across_edges[1] - 1, tiles->size)};
+    const embed_i64 columns[2] = {tiles_index(across_edges[0], tiles->width),
+                                  tiles_index((embed_i64)across_edges[1] - 1, tiles->width)};
     embed_i64 ways[2];
     tiles_ways_out(tiles, 1, across_edges, rows, ways);
     // the moves across in order: none, left, right
@@ -208,9 +214,10 @@ static void tiles_box_moved(PhysicsBox *box, embed_i64 across, embed_i64 down, e
 // holds the PHYSICS_HIT_* bit of each side that the solid tiles were on, and `went` takes the move
 static unsigned int tiles_freed(const PhysicsTiles *tiles, PhysicsBox *box, embed_i64 *went)
 {
-    const embed_i64 size = tiles->size;
+    const embed_i64 size = tiles->height;
     const embed_i64 rows[2] = {tiles_index(box->top, size), tiles_index((embed_i64)box->bottom - 1, size)};
-    const embed_i64 columns[2] = {tiles_index(box->left, size), tiles_index((embed_i64)box->right - 1, size)};
+    const embed_i64 columns[2] = {tiles_index(box->left, tiles->width),
+                                  tiles_index((embed_i64)box->right - 1, tiles->width)};
     if (!tiles_lines_solid(tiles, 1, columns[0], columns[1], rows, 0))
     {
         return 0u;
@@ -247,12 +254,12 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args)
     embed_i64 went[2] = {0, 0};
     unsigned int hit = tiles_freed(tiles, box, went);
     const embed_i32 across_edges[2] = {box->left, box->right};
-    const embed_i64 rows[2] = {tiles_index(box->top, tiles->size),
-                               tiles_index((embed_i64)box->bottom - 1, tiles->size)};
+    const embed_i64 rows[2] = {tiles_index(box->top, tiles->height),
+                               tiles_index((embed_i64)box->bottom - 1, tiles->height)};
     tiles_box_moved(box, tiles_axis(tiles, 1, across_edges, rows, args->dx, &hit), 0, went);
     const embed_i32 down_edges[2] = {box->top, box->bottom};
-    const embed_i64 columns[2] = {tiles_index(box->left, tiles->size),
-                                  tiles_index((embed_i64)box->right - 1, tiles->size)};
+    const embed_i64 columns[2] = {tiles_index(box->left, tiles->width),
+                                  tiles_index((embed_i64)box->right - 1, tiles->width)};
     tiles_box_moved(box, 0, tiles_axis(tiles, 0, down_edges, columns, args->dy, &hit), went);
     for (unsigned int axis = 0u; (axis < 2u) && (args->went_out != NULL); axis += 1u)
     {

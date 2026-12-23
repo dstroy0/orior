@@ -5,7 +5,8 @@
 // it. The sweep finds the pairs that a test of every pair finds, and a full table gives the count. The sweep of two
 // lists gives no pair of one list.
 //
-// A box stops at the edge of a wall and of a floor, from each side. A move with no tile on its way goes whole
+// A box stops at the edge of a wall and of a floor, from each side. A move with no tile on its way goes whole. The
+// tiles of a grid can be wider than high, and higher than wide
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics.h"
 #include "../../../ui/cli/cli_check.h"
@@ -297,8 +298,12 @@ static void tiles_checked(void)
         s_grid_down[32u + at] = 1u;
         s_grid_down[(at * 8u) + 7u] = 1u;
     }
-    const PhysicsTiles tiles = {
-        .solid = s_grid, .solid_down = s_grid_down, .columns = 8u, .rows = 8u, .size = CHECK_PIXELS(16)};
+    const PhysicsTiles tiles = {.solid = s_grid,
+                                .solid_down = s_grid_down,
+                                .columns = 8u,
+                                .rows = 8u,
+                                .width = CHECK_PIXELS(16),
+                                .height = CHECK_PIXELS(16)};
     PhysicsBox box = box_of(16, 16, 32, 32);
     unsigned int hit =
         EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dx = CHECK_PIXELS(100));
@@ -357,7 +362,8 @@ static void tiles_checked(void)
                                   .solid_down = s_grid_down,
                                   .columns = 8u,
                                   .rows = 8u,
-                                  .size = CHECK_PIXELS(16),
+                                  .width = CHECK_PIXELS(16),
+                                  .height = CHECK_PIXELS(16),
                                   .edges = PHYSICS_EDGES_CLAMPED};
     box = box_of(16, -40, 32, -24);
     hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &clamped, .box = &box, .dx = CHECK_PIXELS(100));
@@ -373,6 +379,40 @@ static void tiles_checked(void)
               "with open edges, a box above the grid passes over a wall");
 }
 
+// The grid of the check with tiles that are not square. The wall is the column 4, and the floor is the row 7
+static void tiles_sides_checked(void)
+{
+    const PhysicsTiles wide = {.solid = s_grid,
+                               .solid_down = s_grid_down,
+                               .columns = 8u,
+                               .rows = 8u,
+                               .width = CHECK_PIXELS(16),
+                               .height = CHECK_PIXELS(8)};
+    PhysicsBox box = box_of(16, 8, 32, 16);
+    unsigned int hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &wide, .box = &box, .dx = CHECK_PIXELS(100),
+                                  .dy = CHECK_PIXELS(200));
+    cli_check((hit == (PHYSICS_HIT_RIGHT | PHYSICS_HIT_BOTTOM)) && (box.right == CHECK_PIXELS(64)) &&
+                  (box.bottom == CHECK_PIXELS(56)),
+              "a box stops at a wall of columns 16 wide and on a floor of rows 8 high");
+    PhysicsTiles tall = wide;
+    tall.width = CHECK_PIXELS(8);
+    tall.height = CHECK_PIXELS(16);
+    box = box_of(8, 16, 16, 32);
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tall, .box = &box, .dx = CHECK_PIXELS(100),
+                     .dy = CHECK_PIXELS(200));
+    cli_check((hit == (PHYSICS_HIT_RIGHT | PHYSICS_HIT_BOTTOM)) && (box.right == CHECK_PIXELS(32)) &&
+                  (box.bottom == CHECK_PIXELS(112)),
+              "a box stops at a wall of columns 8 wide and on a floor of rows 16 high");
+    box = box_of(66, 40, 82, 48);
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &wide, .box = &box);
+    cli_check((hit == PHYSICS_HIT_LEFT) && (box.left == CHECK_PIXELS(80)) && (box.top == CHECK_PIXELS(40)),
+              "a box over a wall of columns 16 wide leaves it by the nearer side");
+    box = box_of(8, 58, 24, 66);
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &wide, .box = &box);
+    cli_check((hit == PHYSICS_HIT_BOTTOM) && (box.bottom == CHECK_PIXELS(56)) && (box.left == CHECK_PIXELS(8)),
+              "a box over a floor of rows 8 high leaves it up");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -382,5 +422,6 @@ int program_main(int word_count, char **words)
     sweep_checked();
     crossed_checked();
     tiles_checked();
+    tiles_sides_checked();
     return cli_on_check();
 }
