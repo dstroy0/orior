@@ -271,7 +271,8 @@ value of its parent, and of the default where it has no parent.
 | `material` | the material of the sprite: `lit` takes the light of the lights, and `unlit` shows its own colors (Lights) | `lit` |
 
 The mask of an instance takes the two scales and then the turn. The box of a collision goes along the axes, and it holds
-each corner of the turned mask. A scale of 0 gives a mask that touches nothing.
+each corner of the turned mask. A scale of 0 gives a mask with no area. It touches no other instance, and it is over no
+tile.
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. Last in each step, after the
 motion, the solid tiles and the ragdolls, two instances whose pushboxes overlap move apart across. Each moves by half

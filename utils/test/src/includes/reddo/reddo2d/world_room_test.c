@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_room_test.c: the check of the rooms of a world. The first map of a game is the first room, with its size and
-// the objects of its object layers. An instance over a tile with a flag runs its tile event. A move to the next room
+// the objects of its object layers. An instance over a tile with a flag runs its tile event, and one with a scale
+// of 0 runs none. A move to the next room
 // ends each instance with no destroy event, and the next room comes with its own objects. A layer moves by its speed
 // in each step, and a new room puts each layer back. Last, the begin refuses a map with an object of no type that
 // the game knows, and a map too large for a room
@@ -97,9 +98,9 @@ static unsigned int map_of(Reddo2dMap *map, const char *text)
     unsigned int line = 0u;
     const unsigned int read = EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = text, .length = length_of(text),
                                          .map = map, .owner = g_view_owner, .line_out = &line);
-    return (read == REDDO2D_READ) ? EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = map,
-                                               .owner = g_view_owner, .line_out = &line)
-                                  : read;
+    return (read == REDDO2D_READ)
+               ? EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = map, .owner = g_view_owner, .line_out = &line)
+               : read;
 }
 
 // the world begun in the maps `first` and `second`, with the line of a refusal into `line`: the answer
@@ -158,6 +159,28 @@ static void rooms_checked(void)
               "a new room puts each layer at its place, and still");
 }
 
+// The hero stands inside the spike with the image scale `xscale` for one step. The answer is its health after the step
+static embed_i32 spiked(embed_i32 xscale)
+{
+    unsigned int line = 0u;
+    if (begun(&s_one, &s_two, &line) != REDDO2D_READ)
+    {
+        return -1;
+    }
+    const unsigned int hero = row_of("hero");
+    s_world.x[hero] = REDDO2D_FIXED(20);
+    s_world.y[hero] = REDDO2D_FIXED(20);
+    s_world.image_xscale[hero] = xscale;
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
+    return s_world.variable[0][hero];
+}
+
+static void flat_checked(void)
+{
+    cli_check((spiked(REDDO2D_FIXED(1)) == REDDO2D_FIXED(2)) && (spiked(0) == REDDO2D_FIXED(3)),
+              "a mask with a scale of 0 touches no tile");
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -189,6 +212,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     rooms_checked();
+    flat_checked();
     refusals_checked();
     return cli_on_check();
 }

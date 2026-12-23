@@ -312,7 +312,7 @@ static embed_i32 step_inside(embed_i32 value, embed_i32 high)
 }
 
 // The bits of the flags of the tiles under the box of each row. Then each row runs its tile rules whose flags are
-// among them. A row with no mask, or a room with no map, touches no tile
+// among them. A row with no mask, a mask of no area, or a room with no map touches no tile
 static void step_tiles(Reddo2dWorld *world, unsigned int count)
 {
     const Reddo2dMap *const map = (world->room != REDDO2D_NONE) ? world->maps[world->room] : NULL;
@@ -331,7 +331,8 @@ static void step_tiles(Reddo2dWorld *world, unsigned int count)
         const embed_i32 right = step_inside((box.right - 1) / size, columns - 1);
         const embed_i32 top = step_inside(box.top / size, rows - 1);
         const embed_i32 bottom = step_inside((box.bottom - 1) / size, rows - 1);
-        const int over = (world->mask[row] != REDDO2D_NONE) && (box.right > 0) && (box.bottom > 0) &&
+        const int area = (box.right > box.left) && (box.bottom > box.top);
+        const int over = (world->mask[row] != REDDO2D_NONE) && area && (box.right > 0) && (box.bottom > 0) &&
                          (box.left < world->room_width) && (box.top < world->room_height);
         embed_u32 touched = 0u;
         for (embed_i32 down = top; over && (down <= bottom); down += 1)
