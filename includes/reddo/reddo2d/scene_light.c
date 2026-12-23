@@ -106,8 +106,8 @@ static embed_u32 light_code(embed_i32 value)
 // the place `place` of the room in 16.16 as a place of the window in pixels, from the place `view` of the view
 static float light_window(const LightGather *gather, embed_i32 place, embed_i32 view)
 {
-    // two places of a room lie inside 32767 pixels, and their difference holds in 16.16
-    return light_float(place - view) * gather->scale;
+    // an edge of a box can lie at the end of 32 bits, and thus the difference takes 64
+    return ((float)((embed_i64)place - (embed_i64)view) / LIGHT_ONE) * gather->scale;
 }
 
 // The place of the row `row` between the steps, in the window of `gather`. The ways of its matrix go times `scale`

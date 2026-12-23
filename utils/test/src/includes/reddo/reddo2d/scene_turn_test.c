@@ -376,6 +376,15 @@ static void caster_checked(void)
     cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CASTER(" image_yscale 0")), s_atlas_text) &&
                   (s_compositor.surface[0].edges == 0u),
               "a caster of an instance with a scale of 0 casts nothing");
+    // The mask goes 36000 pixels to the left of the hero, and its box stops at -32756, 32768 pixels to the left
+    // of it. The view then goes to 20 pixels, past the hero
+    const int whole =
+        shown_of(CHECK_LIT(CHECK_TORCH, " light torch shadow_caster collider_2d image_xscale -12000"), s_atlas_text);
+    s_world.view_x = REDDO2D_FIXED(20);
+    s_world.view_xprevious = REDDO2D_FIXED(20);
+    cli_check(whole && (drawn(REDDO2D_FIXED(1)) == 0u) && edge_is(0u, -32776.0f, 8.0f, -32776.0f, 12.0f) &&
+                  edge_is(2u, 11992.0f, 12.0f, 11992.0f, 8.0f),
+              "a caster keeps the box of its mask where an edge lies at the end of the places");
 }
 
 static void pool_checked(void)
