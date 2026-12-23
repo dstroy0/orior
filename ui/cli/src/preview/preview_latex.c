@@ -3574,6 +3574,13 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_HYPHENATION 90u
 #define T_LISTLEVEL 91u
 #define T_TODAY 92u
+#define T_SWITCH 93u
+
+// The settings that a row of the plugin turns on. They are the box of a caption, the heads of classicthesis, and the
+// script sizes of the math face
+#define LAY_SWITCH_CAPTIONBOX 1
+#define LAY_SWITCH_THESISHEADS 2
+#define LAY_SWITCH_MATHFACESIZES 3
 
 // the most commands and environments that the plugin gives
 #define LAY_COMMANDS 1024u
@@ -4238,9 +4245,10 @@ static void class_read(unsigned int from, unsigned int to, unsigned int name_fro
     s_lay.twoside = sided;
     s_lay.openright = sided;
     s_lay.chapters_numbered = 1;
-    // a book runs heads on its pages, and numbers and lists two levels of its headings. An article numbers and lists
+    // A class of two sides runs heads on its pages. A class of chapters numbers and lists two levels of its headings, and
+    // an article numbers and lists
     // three
-    s_lay.page_style = s_lay.book ? LAY_STYLE_HEADINGS : LAY_STYLE_PLAIN;
+    s_lay.page_style = sided ? LAY_STYLE_HEADINGS : LAY_STYLE_PLAIN;
     s_lay.number_depth = s_lay.book ? 2u : 3u;
     s_lay.toc_depth = s_lay.book ? 2u : 3u;
     int turned = 0;
@@ -10198,52 +10206,16 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         class_read(option[0], option[1], range[0], range[1]);
         return past;
     }
-    case T_PACKAGE: {
-        const unsigned int past = arg_read(option_read(args_at, to, option), to, range);
-        for (unsigned int walk_at = range[0]; walk_at < range[1];)
-        {
-            unsigned int key[2];
-            unsigned int value[2];
-            walk_at = option_next(walk_at, range[1], key, value);
-            if (range_named(key[0], key[1], "geometry"))
-            {
-                geometry_read(option[0], option[1]);
-            }
-            else if (range_named(key[0], key[1], "classicthesis"))
-            {
-                // classicthesis spreads its baselines by a twentieth, as the shipped PDFs measure them
-                s_lay.thesis = 1;
-                stretch_set(1050);
-                // classicthesis loads the caption package and sets each caption small
-                s_lay.caption_package = 1;
-                s_lay.caption[1].font.size = 3u;
-                s_lay.caption[2].font.size = 3u;
-                // classicthesis colors hyperref's links in its own colors, and links a contents entry's page number
-                s_lay.links_colored = 1;
-                s_lay.toc_page_linked = 1;
-                s_lay.link_role = CLI_PREVIEW_ROLE_INK | 0x0080ffu;
-                s_lay.cite_role = CLI_PREVIEW_ROLE_INK | 0x008000u;
-                s_lay.url_role = CLI_PREVIEW_ROLE_INK | 0x990000u;
-                // under a class of KOMA-Script classicthesis sets the plain style's number in the outer foot
-                s_lay.plain_slot = s_lay.koma ? LAY_SLOT_OUTER : s_lay.plain_slot;
-            }
-            else if (range_named(key[0], key[1], "hyperref"))
-            {
-                links_read(option[0], option[1]);
-            }
-            else if (range_named(key[0], key[1], "unicode-math"))
-            {
-                // unicode-math declares the script sizes of the normal size from the math face
-                g_cli_latex.math_face_size = s_sizes[LAY_NORMAL];
-            }
-            else if (range_named(key[0], key[1], "caption"))
-            {
-                s_lay.caption_package = 1;
-                caption_read(option[0], option[1], 1u, 2u);
-            }
-        }
-        return past;
-    }
+    case T_PACKAGE:
+        // the text of each package comes after the command, and reads the options that the command gives it
+        return arg_read(option_read(args_at, to, option), to, range);
+    case T_SWITCH:
+        s_lay.caption_package = (command->value == LAY_SWITCH_CAPTIONBOX) ? 1 : s_lay.caption_package;
+        s_lay.thesis = (command->value == LAY_SWITCH_THESISHEADS) ? 1 : s_lay.thesis;
+        // the script sizes of the normal size come from the math face
+        g_cli_latex.math_face_size =
+            (command->value == LAY_SWITCH_MATHFACESIZES) ? s_sizes[LAY_NORMAL] : g_cli_latex.math_face_size;
+        return after;
     case T_GEOMETRY: {
         const unsigned int past = arg_read(args_at, to, range);
         geometry_read(range[0], range[1]);
@@ -11207,6 +11179,7 @@ static int layout_ordered(LayLaid *laid, unsigned int *order)
 #define V_LENGTH 6u
 #define V_ROWS 7u
 #define V_LIST 8u
+#define V_SWITCH 9u
 
 // the names of the values of each kind, each table in the order of its names for a search by halves
 static const LayNamedValue s_way_names[] = {
@@ -11223,6 +11196,9 @@ static const LayNamedValue s_list_names[] = {{"bibliography", LAY_BIBLIOGRAPHY},
                                              {"description", LAY_DESCRIPTION},
                                              {"enumerate", LAY_ENUMERATE},
                                              {"itemize", LAY_ITEMIZE}};
+static const LayNamedValue s_switch_names[] = {{"captionbox", LAY_SWITCH_CAPTIONBOX},
+                                               {"mathfacesizes", LAY_SWITCH_MATHFACESIZES},
+                                               {"thesisheads", LAY_SWITCH_THESISHEADS}};
 
 // One action of the engine that a row of the plugin names. It holds its name, its handler, and the kinds of the three
 // values that it reads
@@ -11316,6 +11292,7 @@ static const LayAction s_command_actions[] = {
     {"space", T_SPACE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"spread", T_SPREAD, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"suppressfloats", T_SUPPRESSFLOATS, {V_NUMBER, V_NUMBER, V_NUMBER}},
+    {"switch", T_SWITCH, {V_SWITCH, V_NUMBER, V_NUMBER}},
     {"tablerule", T_TABLERULE, {V_LENGTH, V_LENGTH, V_LENGTH}},
     {"textblock", T_TEXTBLOCK, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"theoremstyle", T_THEOREMSTYLE, {V_NUMBER, V_NUMBER, V_NUMBER}},
@@ -11372,7 +11349,7 @@ static int row_value(unsigned int kind, const char *text, unsigned int length)
     }
     static const LayNamedValue *const s_tables[] = {NULL,          s_way_names,     s_family_names,
                                                     s_shape_names, s_penalty_names, s_slot_names,
-                                                    NULL,          s_rows_names,    s_list_names};
+                                                    NULL,          s_rows_names,    s_list_names, s_switch_names};
     static const unsigned int s_counts[] = {0u,
                                             sizeof(s_way_names) / sizeof(s_way_names[0]),
                                             sizeof(s_family_names) / sizeof(s_family_names[0]),
@@ -11381,7 +11358,8 @@ static int row_value(unsigned int kind, const char *text, unsigned int length)
                                             sizeof(s_slot_names) / sizeof(s_slot_names[0]),
                                             0u,
                                             sizeof(s_rows_names) / sizeof(s_rows_names[0]),
-                                            sizeof(s_list_names) / sizeof(s_list_names[0])};
+                                            sizeof(s_list_names) / sizeof(s_list_names[0]),
+                                            sizeof(s_switch_names) / sizeof(s_switch_names[0])};
     const unsigned int found = named_in(s_tables[kind], s_counts[kind], sizeof(LayNamedValue), 0, text, length);
     return (found < s_counts[kind]) ? (int)s_tables[kind][found].value : 0;
 }

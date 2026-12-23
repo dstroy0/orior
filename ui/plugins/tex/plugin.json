@@ -333,8 +333,11 @@
   },
   "typeset": {
     "commands": [
+      ["@captionbox", "switch", "captionbox"],
       ["@listlevel", "listlevel"],
+      ["@mathfacesizes", "switch", "mathfacesizes"],
       ["@textblock", "textblock"],
+      ["@thesisheads", "switch", "thesisheads"],
       ["AA", "char", 197],
       ["Centering", "ragged", "center", "CenteringLeftskip"],
       ["FloatBarrier", "floatbarrier"],
@@ -1139,11 +1142,29 @@
         "\\belowrulesep=.65ex",
         "\\defaultaddspace=.5em"
       ],
+      "caption": [
+        "\\@captionbox",
+        "\\captionsetup{\\@curroptions}"
+      ],
       "classicthesis": [
+        "\\@thesisheads",
+        "\\linespread{1.05}",
+        "\\@captionbox",
+        "\\captionsetup{font=small}",
+        "\\hypersetup{colorlinks=true,linktocpage=true,linkcolor=RoyalBlue,citecolor=webgreen,urlcolor=webbrown}",
+        "\\@ifclassloaded{scrartcl}{\\ofoot[\\pagemark]{}}{}",
+        "\\@ifclassloaded{scrbook}{\\ofoot[\\pagemark]{}}{}",
+        "\\@ifclassloaded{scrreprt}{\\ofoot[\\pagemark]{}}{}",
         "\\fontdimen5\\font=.469em",
         "\\setlength\\titleunit{.469em}",
         "\\RequirePackage{booktabs}",
         "\\fontdimen5\\font=.430em"
+      ],
+      "geometry": [
+        "\\geometry{\\@curroptions}"
+      ],
+      "hyperref": [
+        "\\hypersetup{\\@curroptions}"
       ],
       "longtable": [
         "\\LTleft=\\fill",
@@ -1164,6 +1185,9 @@
         "\\DeclareOption{onehalfspacing}{\\onehalfspacing}",
         "\\DeclareOption{doublespacing}{\\doublespacing}",
         "\\ProcessOptions"
+      ],
+      "unicode-math": [
+        "\\@mathfacesizes"
       ]
     }
   }

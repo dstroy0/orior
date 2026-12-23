@@ -58,6 +58,8 @@ extern void test_small_capitals_take_the_glyphs_that_the_font_has_for_them(void)
 extern void test_maketitle_and_the_abstract_stand_where_the_article_class_puts_them(void);
 extern void test_a_title_with_no_date_takes_the_date_of_the_clock(void);
 extern void test_the_capitals_of_classicthesis_stand_apart_as_xetex_spaces_them(void);
+extern void test_a_package_takes_the_options_that_the_text_passes_to_it_and_then_its_own(void);
+extern void test_classicthesis_sets_its_links_and_under_koma_its_page_number_at_the_outer_edge(void);
 extern void test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph(void);
 extern void test_a_text_sets_its_monospace_in_the_family_that_it_names(void);
 extern void test_a_long_table_keeps_its_head_and_its_first_row_on_one_page(void);
@@ -224,6 +226,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_capitals_of_classicthesis_stand_apart_as_xetex_spaces_them");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_package_takes_the_options_that_the_text_passes_to_it_and_then_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_classicthesis_sets_its_links_and_under_koma_its_page_number_at_the_outer_edge");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_sets_its_monospace_in_the_family_that_it_names");
@@ -289,13 +295,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_maketitle_and_the_abstract_stand_where_the_article_class_puts_them, "test_maketitle_and_the_abstract_stand_where_the_article_class_puts_them", 1652);
   run_test(test_a_title_with_no_date_takes_the_date_of_the_clock, "test_a_title_with_no_date_takes_the_date_of_the_clock", 1678);
   run_test(test_the_capitals_of_classicthesis_stand_apart_as_xetex_spaces_them, "test_the_capitals_of_classicthesis_stand_apart_as_xetex_spaces_them", 1741);
-  run_test(test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph, "test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph", 1749);
-  run_test(test_a_text_sets_its_monospace_in_the_family_that_it_names, "test_a_text_sets_its_monospace_in_the_family_that_it_names", 1773);
-  run_test(test_a_long_table_keeps_its_head_and_its_first_row_on_one_page, "test_a_long_table_keeps_its_head_and_its_first_row_on_one_page", 1804);
-  run_test(test_a_length_keeps_the_decimals_of_its_number, "test_a_length_keeps_the_decimals_of_its_number", 1841);
-  run_test(test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it, "test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it", 1891);
-  run_test(test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it, "test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it", 1928);
-  run_test(test_a_png_sets_as_a_picture_of_its_size_and_its_scale, "test_a_png_sets_as_a_picture_of_its_size_and_its_scale", 1964);
+  run_test(test_a_package_takes_the_options_that_the_text_passes_to_it_and_then_its_own, "test_a_package_takes_the_options_that_the_text_passes_to_it_and_then_its_own", 1749);
+  run_test(test_classicthesis_sets_its_links_and_under_koma_its_page_number_at_the_outer_edge, "test_classicthesis_sets_its_links_and_under_koma_its_page_number_at_the_outer_edge", 1793);
+  run_test(test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph, "test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph", 1802);
+  run_test(test_a_text_sets_its_monospace_in_the_family_that_it_names, "test_a_text_sets_its_monospace_in_the_family_that_it_names", 1826);
+  run_test(test_a_long_table_keeps_its_head_and_its_first_row_on_one_page, "test_a_long_table_keeps_its_head_and_its_first_row_on_one_page", 1857);
+  run_test(test_a_length_keeps_the_decimals_of_its_number, "test_a_length_keeps_the_decimals_of_its_number", 1894);
+  run_test(test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it, "test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it", 1944);
+  run_test(test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it, "test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it", 1981);
+  run_test(test_a_png_sets_as_a_picture_of_its_size_and_its_scale, "test_a_png_sets_as_a_picture_of_its_size_and_its_scale", 2017);
 
   return UNITY_END();
 }

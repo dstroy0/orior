@@ -10,6 +10,9 @@
 // the file declares and takes, in the order of the declarations. A file takes its own options, the options of the
 // class, and the options that `\PassOptionsToPackage` and `\PassOptionsToClass` pass to it.
 //
+// `\@curroptions` in the text of a file writes the options passed to that file, then its own.
+// `\@ifclassloaded` runs its second argument where the text loads the class of its first, else its third.
+//
 // In the first walk the definitions in that code count where it runs. In the second walk the code goes out in the
 // place of the command.
 //
@@ -43,11 +46,14 @@ typedef struct
     unsigned int options[2];
 } ExpandFile;
 
-// The options of one walk. They are the files that it is in, how deep, and the options of the class. Then the option
-// lists passed to files that load later, and their count. Each range is of the text of the walk
+// The options of one walk. They are the files that it is in, how deep, and the options of the class. Then the names of
+// the classes that the text loads, and their count. Then the option lists passed to files that load later, and their
+// count. Each range is of the text of the walk
 static ExpandFile s_files[LATEX_INCLUDE_DEPTH];
 static unsigned int s_file_depth;
 static unsigned int s_class_options[2];
+static unsigned int s_classes[LATEX_INCLUDE_DEPTH][2];
+static unsigned int s_class_count;
 static ExpandFile s_passed[EXPAND_PASSED];
 static unsigned int s_passed_count;
 // whether the sort put the table of macros in order, so that a search goes by halves. Then how many option codes deep
@@ -364,7 +370,14 @@ static unsigned int expand_options_kept(unsigned int name, unsigned int name_end
 {
     if (latex_command_reads(g_cli_latex.text + name, name_end - name) == LATEX_READS_CLASS)
     {
-        (void)expand_delimited(name_end, to, '[', s_class_options);
+        unsigned int class_name[2];
+        (void)expand_delimited(expand_delimited(name_end, to, '[', s_class_options), to, '{', class_name);
+        if (s_class_count < LATEX_INCLUDE_DEPTH)
+        {
+            s_classes[s_class_count][0] = class_name[0];
+            s_classes[s_class_count][1] = class_name[1];
+            s_class_count += 1u;
+        }
         return name_end;
     }
     if (!EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "PassOptionsToPackage") &&
@@ -388,6 +401,15 @@ static unsigned int expand_options_kept(unsigned int name, unsigned int name_end
     return past;
 }
 
+// whether the two ranges `one` and `other` of the text of the walk hold the same bytes
+static int expand_ranges_same(const unsigned int one[2], const unsigned int other[2])
+{
+    const unsigned int length = one[1] - one[0];
+    return ((other[1] - other[0]) == length) && (memor.cmp(&(MemoriaCfg){.src = g_cli_latex.text + one[0],
+                                                                         .other = g_cli_latex.text + other[0],
+                                                                         .bytes = length}) == 0);
+}
+
 // whether the file that the walk is in takes the option named by `length` bytes of `bytes`. It takes its own options,
 // the options passed to it and the options of the class
 static int expand_option_taken(const char *bytes, unsigned int length)
@@ -397,11 +419,7 @@ static int expand_option_taken(const char *bytes, unsigned int length)
                 ((file != NULL) && expand_listed(file->options, bytes, length));
     for (unsigned int at = 0u; !taken && (file != NULL) && (at < s_passed_count); at += 1u)
     {
-        const unsigned int file_length = file->name[1] - file->name[0];
-        taken = ((s_passed[at].name[1] - s_passed[at].name[0]) == file_length) &&
-                (memor.cmp(&(MemoriaCfg){.src = g_cli_latex.text + s_passed[at].name[0],
-                                         .other = g_cli_latex.text + file->name[0],
-                                         .bytes = file_length}) == 0) &&
+        taken = expand_ranges_same(s_passed[at].name, file->name) &&
                 expand_listed(s_passed[at].options, bytes, length);
     }
     return taken;
@@ -688,23 +706,64 @@ static unsigned int expand_arguments(const ExpandCtx *args, ExpandArgs *margs_ou
 
 static void definitions_walked(unsigned int from, unsigned int to);
 
-// The code of the option `option` run. The first walk reads its definitions, and the second writes it out
-static void expand_option_run(const ExpandCtx *args, const ExpandMacro *option)
+// The code from `from` to before `to` run. The first walk reads its definitions, and the second writes it out
+static void expand_code_run(const ExpandCtx *args, unsigned int from, unsigned int to)
 {
     if (args->record)
     {
-        definitions_walked(option->body_from, option->body_to);
+        definitions_walked(from, to);
         return;
     }
     if (args->depth < LATEX_DEPTH)
     {
-        expand_range(&(ExpandCtx){.out = args->out,
-                                  .at = args->at,
-                                  .from = option->body_from,
-                                  .to = option->body_to,
-                                  .outer = NULL,
-                                  .depth = args->depth + 1u});
+        expand_range(&(ExpandCtx){
+            .out = args->out, .at = args->at, .from = from, .to = to, .outer = NULL, .depth = args->depth + 1u});
     }
+}
+
+// The code of the option `option` run
+static void expand_option_run(const ExpandCtx *args, const ExpandMacro *option)
+{
+    expand_code_run(args, option->body_from, option->body_to);
+}
+
+// The options of the file that the walk is in written out, with a comma between two lists. The options passed to the
+// file go first, and its own go last, as the later of two options wins
+static void expand_options_written(const ExpandCtx *args)
+{
+    if (args->record || (s_file_depth == 0u))
+    {
+        return;
+    }
+    const ExpandFile *const file = &s_files[s_file_depth - 1u];
+    for (unsigned int at = 0u; at < s_passed_count; at += 1u)
+    {
+        if (expand_ranges_same(s_passed[at].name, file->name))
+        {
+            expand_code_run(args, s_passed[at].options[0], s_passed[at].options[1]);
+            EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = ",", .length = 1ULL);
+        }
+    }
+    expand_code_run(args, file->options[0], file->options[1]);
+}
+
+// \@ifclassloaded from `name_end`, with the name of a class and two codes. The first code runs where the text loads
+// that class, and the second runs where it does not. The return is the place past them
+static unsigned int expand_ifclassloaded(const ExpandCtx *args, unsigned int name_end)
+{
+    unsigned int class_name[2];
+    unsigned int code[2][2];
+    unsigned int past = expand_delimited(name_end, args->to, '{', class_name);
+    past = expand_delimited(past, args->to, '{', code[0]);
+    past = expand_delimited(past, args->to, '{', code[1]);
+    int loaded = 0;
+    for (unsigned int at = 0u; !loaded && (at < s_class_count); at += 1u)
+    {
+        loaded = expand_ranges_same(s_classes[at], class_name);
+    }
+    const unsigned int *const run = loaded ? code[0] : code[1];
+    expand_code_run(args, run[0], run[1]);
+    return past;
 }
 
 // The code of each option of the list `list` of the file that the walk is in run, in the order of the list. The name
@@ -917,9 +976,10 @@ static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
 }
 
 // The commands of the options read, where the command from `name` to before `name_end` is one. Those are the marks of
-// the join, the commands that pass options or load a class, and \ExecuteOptions and \ProcessOptions. The first walk
-// reads the definitions of each option that runs, and the second writes its code out. The return is the place past
-// the command, LATEX_NONE where it is none of them or where it loads a class
+// the join, and the commands that pass options or load a class. \ExecuteOptions, \ProcessOptions, \@curroptions and
+// \@ifclassloaded are the others. The first walk reads the definitions of each option that runs, and the second writes
+// its code out. The return is the place past the command. It is LATEX_NONE where the command is none of them or where it
+// loads a class
 static unsigned int expand_options_read(const ExpandCtx *args, unsigned int name, unsigned int name_end)
 {
     const unsigned int marked = expand_mark(name, name_end, args->to);
@@ -942,6 +1002,15 @@ static unsigned int expand_options_read(const ExpandCtx *args, unsigned int name
     if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "ProcessOptions"))
     {
         return expand_process(args, name_end);
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@curroptions"))
+    {
+        expand_options_written(args);
+        return name_end;
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@ifclassloaded"))
+    {
+        return expand_ifclassloaded(args, name_end);
     }
     return LATEX_NONE;
 }
@@ -1237,6 +1306,7 @@ static void expand_options_cleared(void)
     s_file_depth = 0u;
     s_class_options[0] = 0u;
     s_class_options[1] = 0u;
+    s_class_count = 0u;
     s_passed_count = 0u;
 }
 

@@ -1746,6 +1746,59 @@ void test_the_capitals_of_classicthesis_stand_apart_as_xetex_spaces_them(void)
     TEST_ASSERT_INT_WITHIN(3, (int)advance + 180, apart);
 }
 
+void test_a_package_takes_the_options_that_the_text_passes_to_it_and_then_its_own(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n"
+               "\\newcommand\\side{2in}\n"
+               "\\PassOptionsToPackage{top=2in,left=3in}{geometry}\n"
+               "\\usepackage[left=\\side,\n"
+               "  right=1in]{geometry}\n"
+               "\\begin{document}\n"
+               "\\noindent One.\n"
+               "\\end{document}\n",
+               &items);
+    CliPreviewItem one = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "One.", &one));
+    // the later of the two left margins wins, and the text passes the top
+    TEST_ASSERT_INT_WITHIN(10, 14454, one.x);
+    TEST_ASSERT_INT_WITHIN(10, 1200 + 14454 + 1000, baseline_of(&one));
+    released(&items);
+}
+
+// The page number of a page of classicthesis under the class `name`, from the left of a text block 300pt wide. `edge` is
+// 0 for the middle of the number and 1 for its right end. The ink of a link on the page goes into `ink_out`
+static int thesis_number_at(const char *name, int edge, unsigned int *ink_out)
+{
+    char whole[512];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass{");
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, "}\n\\usepackage{classicthesis}\n\\areaset{300pt}{500pt}\n\\begin{document}\n"
+                         "\\noindent One. \\href{https://example.org}{Link}\n\\end{document}\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(whole, &items);
+    CliPreviewItem one = {0};
+    CliPreviewItem link = {0};
+    CliPreviewItem number = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "One.", &one));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Link", &link));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "1", &number));
+    *ink_out = link.role;
+    released(&items);
+    return number.x + ((edge != 0) ? number.width : (number.width / 2)) - one.x;
+}
+
+void test_classicthesis_sets_its_links_and_under_koma_its_page_number_at_the_outer_edge(void)
+{
+    unsigned int ink = 0u;
+    TEST_ASSERT_INT_WITHIN(20, 15000, thesis_number_at("article", 0, &ink));
+    TEST_ASSERT_EQUAL_HEX32(CLI_PREVIEW_ROLE_INK | 0x990000u, ink);
+    TEST_ASSERT_INT_WITHIN(20, 30000, thesis_number_at("scrartcl", 1, &ink));
+    TEST_ASSERT_INT_WITHIN(20, 30000, thesis_number_at("scrreprt", 1, &ink));
+}
+
 void test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph(void)
 {
     // each width sets the entry once in the contents and the title once in its heading, and no line parts "(R8)"
