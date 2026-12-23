@@ -42,6 +42,8 @@ typedef struct
     unsigned char *out;
     unsigned long long out_capacity;
     unsigned long long written;
+    // 1 where a run past the room or past the data gives the bytes before that end
+    unsigned int part;
 } InflateStream;
 
 int inflate_take(InflateStream *stream, unsigned int count, unsigned int *value);

@@ -72,6 +72,7 @@ static int art_pack_order(const void *left, const void *right)
     {
         return (one->width > other->width) ? -1 : 1;
     }
+    // the difference of two bytes fits an int
     const int digests =
         (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->digest, .other = other->digest, .bytes = BLAKE3_BYTES);
     if (digests != 0)

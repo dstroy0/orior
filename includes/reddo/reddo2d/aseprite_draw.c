@@ -89,27 +89,54 @@ static int ase_cel_pixels(const AseCel *cel)
     return ((cel->image == ASE_CEL_RAW) || (cel->image == ASE_CEL_ZLIB)) && (cel->width != 0u) && (cel->height != 0u);
 }
 
-// The cel `cel` drawn onto `raster`, with the part of it outside the raster left out. The answer is REDDO2D_READ, or
-// REDDO2D_UNREAD for zlib data that does not read or has another count of bytes
-static unsigned int ase_cel_drawn(const AseDraw *draw, const AseCel *cel, const Raster *raster)
+// the bytes of the pixels of the cel `cel` at its size
+static unsigned long long ase_cel_bytes(const Aseprite *ase, const AseCel *cel)
 {
-    Aseprite *const ase = draw->ase;
+    // the sides of a cel are 65535 at the most, and their product times 4 fits 64 bits
+    return (unsigned long long)cel->width * cel->height * (ase->depth / 8u);
+}
+
+// the bytes that the zlib data of the cel `cel` can give, `bytes` at the most
+static unsigned long long ase_cel_room(const AseCel *cel, unsigned long long bytes)
+{
+    const unsigned long long most = ((unsigned long long)cel->data_size * ASE_INFLATE_MOST) + ASE_INFLATE_FIRST;
+    return (bytes < most) ? bytes : most;
+}
+
+// The bytes of the pixels of the zlib cel `cel` put into the room of the draw: their count. Data with a fault gives
+// the bytes before the fault. `*exact` becomes 1 where the data has no fault and gives `bytes`, else 0
+static unsigned long long ase_cel_inflated(const AseDraw *draw, const AseCel *cel, unsigned long long bytes, int *exact)
+{
+    const EngineBytesRequest request = {.in = draw->ase->bytes + cel->data_at,
+                                        .in_bytes = cel->data_size,
+                                        .out = draw->room,
+                                        .out_capacity = ase_cel_room(cel, bytes)};
+    const long long made = inflate_zlib_decode(&request);
+    // the bytes of a cel are far below the most of 63 bits
+    *exact = made == (long long)bytes;
+    // a count that is not an error is not negative
+    return (unsigned long long)((made != ENGINE_BYTES_ERROR) ? made : inflate_zlib_part(&request));
+}
+
+// The cel `cel` drawn onto `raster`, with the part of it outside the raster left out. A pixel that its data does not
+// give stays clear, and the caller of the import then gets the place of the cel
+static void ase_cel_drawn(const AseDraw *draw, AseCel *cel, const Raster *raster)
+{
+    const Aseprite *const ase = draw->ase;
     const AseLayer *const layer = &ase->layers[cel->layer];
     const unsigned int bytes_each = ase->depth / 8u;
     const unsigned char *pixels = ase->bytes + cel->data_at;
+    const unsigned long long bytes = ase_cel_bytes(ase, cel);
+    unsigned long long given = cel->data_size;
+    int exact = given == bytes;
     if (cel->image == ASE_CEL_ZLIB)
     {
-        // the sides of a cel are 65535 at the most, and their product times 4 fits 64 bits
-        const unsigned long long bytes = (unsigned long long)cel->width * cel->height * bytes_each;
-        const long long made = inflate_zlib_decode(
-            &(EngineBytesRequest){.in = pixels, .in_bytes = cel->data_size, .out = draw->room, .out_capacity = bytes});
-        // a count that is not an error is not negative
-        if ((made == ENGINE_BYTES_ERROR) || ((unsigned long long)made != bytes))
-        {
-            ase->at = cel->at;
-            return REDDO2D_UNREAD;
-        }
+        given = ase_cel_inflated(draw, cel, bytes, &exact);
         pixels = draw->room;
+    }
+    if (!exact)
+    {
+        aseprite_cel_noted(ase, cel, REDDO2D_UNREAD);
     }
     unsigned int mode = REDDO2D_BLEND_NORMAL;
     const float share = ase_layer_share(ase, layer, &mode) * ((float)cel->opacity / 255.0f);
@@ -125,14 +152,20 @@ static unsigned int ase_cel_drawn(const AseDraw *draw, const AseCel *cel, const 
     {
         // a place inside the raster and inside the cel is not negative, and it widens to a size
         Color *const row = raster->pixels + ((size_t)y * raster->width);
-        const unsigned char *const from = pixels + ((size_t)(y - cel->y) * cel->width * bytes_each);
-        for (embed_i32 x = left; x < right; x += 1)
+        const size_t row_at = (size_t)(y - cel->y) * cel->width * bytes_each;
+        const unsigned long long left_bytes = (given > row_at) ? (given - row_at) : 0ULL;
+        // the pixels of the row that the data gives are the width of the cel at the most
+        const embed_i32 there = (left_bytes >= ((unsigned long long)cel->width * bytes_each))
+                                    ? right
+                                    : (cel->x + (embed_i32)(left_bytes / bytes_each));
+        const embed_i32 past = (there < right) ? there : right;
+        const unsigned char *const from = (left_bytes != 0ULL) ? (pixels + row_at) : pixels;
+        for (embed_i32 x = left; x < past; x += 1)
         {
             const Color color = ase_pixel(ase, from + ((size_t)(x - cel->x) * bytes_each), cleared);
             row[x] = ase_over(mode, row[x], color, share);
         }
     }
-    return REDDO2D_READ;
 }
 
 // the raster of the group at the depth `depth` of the stack, 1 for a group at the top
@@ -268,11 +301,7 @@ unsigned int aseprite_frame_drawn(void *context, unsigned int at, Raster *raster
         open->next += 1u;
         if (item->cel != REDDO2D_NONE)
         {
-            const unsigned int answer = ase_cel_drawn(draw, &ase->cels[item->cel], &target);
-            if (answer != REDDO2D_READ)
-            {
-                return answer;
-            }
+            ase_cel_drawn(draw, &ase->cels[item->cel], &target);
             continue;
         }
         const unsigned int first = ase_items_first(draw, count, item->group);
@@ -287,42 +316,24 @@ unsigned int aseprite_frame_drawn(void *context, unsigned int at, Raster *raster
     }
 }
 
-// The most bytes of the pixels of a zlib cel into `room`. The bytes of a raw cel must be those of its size, and no zlib
-// cel can have more than its data gives. The answer is REDDO2D_READ or REDDO2D_UNREAD
-static unsigned int ase_room_counted(Aseprite *ase, unsigned long long *room)
+// The most bytes of the pixels of a zlib cel. No cel takes more than its data can give
+static unsigned long long ase_room_counted(const Aseprite *ase)
 {
-    *room = 0ULL;
+    unsigned long long room = 0ULL;
     for (unsigned int at = 0u; at < ase->count.cels; at += 1u)
     {
         const AseCel *const cel = &ase->cels[at];
-        if ((cel->type == ASE_CEL_LINKED) || !ase_cel_pixels(cel))
-        {
-            continue;
-        }
-        // the sides of a cel are 65535 at the most, and their product times 4 fits 64 bits
-        const unsigned long long bytes = (unsigned long long)cel->width * cel->height * (ase->depth / 8u);
-        const int zlib = cel->type == ASE_CEL_ZLIB;
-        const int right =
-            zlib ? (bytes <= ((cel->data_size * ASE_INFLATE_MOST) + ASE_INFLATE_FIRST)) : (bytes == cel->data_size);
-        if (!right)
-        {
-            ase->at = cel->at;
-            return REDDO2D_UNREAD;
-        }
-        *room = (zlib && (bytes > *room)) ? bytes : *room;
+        const unsigned long long bytes =
+            (cel->type == ASE_CEL_ZLIB) ? ase_cel_room(cel, ase_cel_bytes(ase, cel)) : 0ULL;
+        room = (bytes > room) ? bytes : room;
     }
-    return REDDO2D_READ;
+    return room;
 }
 
 unsigned int aseprite_draw_begun(AseDraw *draw, Aseprite *ase, const CellOwner *owner)
 {
     *draw = (AseDraw){.ase = ase};
-    unsigned long long room = 0ULL;
-    const unsigned int answer = ase_room_counted(ase, &room);
-    if (answer != REDDO2D_READ)
-    {
-        return answer;
-    }
+    const unsigned long long room = ase_room_counted(ase);
     unsigned int items = 0u;
     for (unsigned int at = 0u; at < ase->count.frames; at += 1u)
     {

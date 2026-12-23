@@ -165,10 +165,25 @@ EMBED_INLINE void linked_put(unsigned int layer, unsigned int frame)
     part_ended(start);
 }
 
+// the count of the cels that an import noted, and the last reason and the last place of them
+static unsigned int s_noted;
+static unsigned int s_reason;
+static unsigned int s_noted_at;
+
+static void cel_noted(void *context, unsigned int reason, unsigned int at)
+{
+    (void)context;
+    s_noted += 1u;
+    s_reason = reason;
+    s_noted_at = at;
+}
+
 // the `size` bytes at `bytes` read into s_ase, whose tables stay up to file_ended: the answer
 EMBED_INLINE unsigned int file_read(const unsigned char *bytes, unsigned int size)
 {
-    return aseprite_read(&s_ase, bytes, size, g_view_owner);
+    s_noted = 0u;
+    return aseprite_read(
+        &s_ase, &(Reddo2dAsepriteCfg){.bytes = bytes, .length = size, .owner = g_view_owner, .noted = cel_noted});
 }
 
 EMBED_INLINE void file_ended(void)
@@ -203,8 +218,9 @@ static unsigned int page_kept(void *context, unsigned int page, const Raster *ra
 // the file of the check with the import: the answer, with the place of its byte into `at`
 EMBED_INLINE unsigned int imported(unsigned int size, unsigned int *at)
 {
+    s_noted = 0u;
     return EMBED_CALL(reddo2d_aseprite.imported, Reddo2dAsepriteCfg, .bytes = s_file, .length = size,
-                      .page_put = page_kept, .owner = g_view_owner, .at_out = at);
+                      .page_put = page_kept, .noted = cel_noted, .owner = g_view_owner, .at_out = at);
 }
 
 // the fixture put into the file of the check with the byte `at` set to `value`, and its import

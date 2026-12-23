@@ -26,18 +26,22 @@ static int inflate_stored(InflateStream *stream)
         return 0;
     }
     stream->at += 4ULL;
-    if (((stream->in_bytes - stream->at) < length) || ((stream->out_capacity - stream->written) < length))
+    const unsigned long long left = stream->in_bytes - stream->at;
+    const unsigned long long room = stream->out_capacity - stream->written;
+    const unsigned long long least = (left < room) ? left : room;
+    if ((least < length) && (stream->part == 0u))
     {
         return 0;
     }
-    if (length != 0u)
+    const unsigned long long count = (least < length) ? least : length;
+    if (count != 0ULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->out + stream->written, .src = stream->in + stream->at,
-                   .bytes = (size_t)length);
+                   .bytes = (size_t)count);
     }
-    stream->at += length;
-    stream->written += length;
-    return 1;
+    stream->at += count;
+    stream->written += count;
+    return count == length;
 }
 
 static int inflate_fixed(InflateStream *stream)
@@ -183,7 +187,8 @@ static long long inflate_error(const EngineBytesRequest *request, unsigned long 
 
 long long inflate_raw_decode(const EngineBytesRequest *request)
 {
-    InflateStream stream = {request->in, request->in_bytes, 0ULL, 0ULL, 0u, request->out, request->out_capacity, 0ULL};
+    InflateStream stream = {request->in,  request->in_bytes,     0ULL, 0ULL, 0u,
+                            request->out, request->out_capacity, 0ULL, 0u};
     if (!inflate_blocks(&stream) || (stream.at != stream.in_bytes))
     {
         return inflate_error(request, stream.written);
@@ -191,22 +196,43 @@ long long inflate_raw_decode(const EngineBytesRequest *request)
     return (long long)stream.written;
 }
 
-long long inflate_zlib_decode(const EngineBytesRequest *request)
+// whether the bytes of `request` begin with a zlib header
+static int inflate_zlib_headed(const EngineBytesRequest *request)
 {
     if (request->in_bytes < 2ULL)
     {
-        return ENGINE_BYTES_ERROR;
+        return 0;
     }
     const unsigned int method = request->in[0u];
     const unsigned int flags = request->in[1u];
-    const int header_ok = ((method & 15u) == 8u) && ((method >> 4u) <= 7u) &&
-                          ((((method << 8u) | flags) % 31u) == 0u) && ((flags & 0x20u) == 0u);
-    if (!header_ok)
+    return ((method & 15u) == 8u) && ((method >> 4u) <= 7u) && ((((method << 8u) | flags) % 31u) == 0u) &&
+           ((flags & 0x20u) == 0u);
+}
+
+long long inflate_zlib_part(const EngineBytesRequest *request)
+{
+    if (!inflate_zlib_headed(request))
+    {
+        return 0;
+    }
+    InflateStream stream = {.in = request->in + 2u,
+                            .in_bytes = request->in_bytes - 2ULL,
+                            .out = request->out,
+                            .out_capacity = request->out_capacity,
+                            .part = 1u};
+    (void)inflate_blocks(&stream);
+    // the count is the capacity at the most, which is far below 63 bits
+    return (long long)stream.written;
+}
+
+long long inflate_zlib_decode(const EngineBytesRequest *request)
+{
+    if (!inflate_zlib_headed(request))
     {
         return ENGINE_BYTES_ERROR;
     }
     InflateStream stream = {request->in + 2u, request->in_bytes - 2ULL, 0ULL, 0ULL, 0u,
-                            request->out,     request->out_capacity,    0ULL};
+                            request->out,     request->out_capacity,    0ULL, 0u};
     if (!inflate_blocks(&stream) || ((stream.in_bytes - stream.at) != 4ULL))
     {
         return inflate_error(request, stream.written);

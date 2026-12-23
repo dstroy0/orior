@@ -88,30 +88,67 @@ static unsigned int zlib_put(unsigned int width, unsigned int height, unsigned i
     return cel;
 }
 
+// A cel of 20 by 1 whose zlib data gives 65 pixels of one color, with one run past the end of the cel. The data
+// is one block of the fixed codes, with a match of 257 bytes or more after its first bytes
+static void large_checked(void)
+{
+    static const unsigned char s_run[] = {0x78, 0x01, 0x63, 0x64, 0x62, 0xfe, 0xcf, 0x38,
+                                          0xc2, 0x31, 0x00, 0x6a, 0x42, 0x42, 0x46};
+    file_begun(1u, 20u, 1u, 32u, 1u);
+    const unsigned int frame = frame_begun(2u, 0u);
+    layer_put(1u, ASE_LAYER_IMAGE, 0u, 0u, 255u, "a");
+    const unsigned int cel = cel_begun(0u, 0, 0, 255u, ASE_CEL_ZLIB, 0);
+    put(2u, 20u);
+    put(2u, 1u);
+    for (unsigned int at = 0u; at < sizeof(s_run); at += 1u)
+    {
+        put(1u, s_run[at]);
+    }
+    part_ended(cel);
+    part_ended(frame);
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_noted_at == cel) &&
+                  (s_pixels[0] == 0xff010203u) && (s_pixels[1] == 0xff010203u) && (s_pixels[19] == 0xff010203u),
+              "zlib data with more bytes than its cel fills the cel to its last pixel");
+}
+
 static void damage_checked(void)
 {
     const size_t before = mmgr_owner_in_use(g_view_owner);
     unsigned int at = 0u;
     tiny_put();
     s_file[TINY_LINKED - 17u] ^= 1u;
-    cli_check((drawn(0u, &at) == REDDO2D_UNREAD) && (at == TINY_ZLIB), "zlib data with another sum is a refusal");
-    cli_check((imported(TINY_BYTES, &at) == REDDO2D_UNREAD) && (at == TINY_ZLIB),
-              "an import gives the place of the cel that does not read");
+    static const Color s_whole[4] = {0xffc86432u, 0xff8b5923u, 0xffc86432u, 0xffc86432u};
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_whole, 4u) && (s_noted == 1u) &&
+                  (s_reason == REDDO2D_UNREAD) && (s_noted_at == TINY_ZLIB),
+              "zlib data with another sum keeps its pixels, and the caller gets the place of its cel");
+    cli_check((imported(TINY_BYTES, &at) == REDDO2D_READ) && (at == 0u) && (s_noted == 1u) &&
+                  (s_noted_at == TINY_ZLIB) && (s_page.pixels[5] == 0xff8b5923u),
+              "an import gives the place of such a cel one time");
     tiny_put();
-    s_file[TINY_ZLIB + 22u] = 2u;
-    cli_check((drawn(0u, &at) == REDDO2D_UNREAD) && (at == TINY_ZLIB),
-              "zlib data with fewer bytes than the size of its cel is a refusal");
+    s_file[TINY_ZLIB + 24u] = 2u;
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_whole, 4u) && (s_noted == 1u) &&
+                  (s_noted_at == TINY_ZLIB),
+              "zlib data with fewer bytes than its cel draws the pixels that it has");
+    tiny_put();
     s_file[TINY_ZLIB + 22u] = 0u;
     cli_check(drawn(0u, NULL) == REDDO2D_READ, "a cel with a side of 0 draws nothing");
     tiny_put();
     s_file[TINY_RAW + 22u] = 1u;
-    cli_check((drawn(0u, &at) == REDDO2D_UNREAD) && (at == TINY_RAW),
-              "a raw cel with other bytes than those of its size is a refusal");
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_reason == REDDO2D_UNREAD) &&
+                  (s_noted_at == TINY_RAW) && (s_pixels[0] == 0xffc86432u) && (s_pixels[2] == 0xffc86432u),
+              "a raw cel with more bytes than those of its size draws its size");
+    tiny_put();
+    s_file[TINY_RAW + 22u] = 3u;
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_pixels[0] == 0xffc86432u) &&
+                  (s_pixels[2] == 0xffc86432u) && (s_pixels[3] == 0u),
+              "a raw cel with fewer bytes than those of its size draws the pixels that it has");
     const unsigned int cel = zlib_put(65535u, 65535u, 10u);
-    cli_check((drawn(0u, &at) == REDDO2D_UNREAD) && (at == cel),
-              "a cel larger than its data can give is a refusal before its pixels have a cell");
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_noted_at == cel) && (s_pixels[0] == 0u),
+              "a cel far larger than its data takes no room for the pixels that it lacks");
     (void)zlib_put(1u, 1u, 0u);
-    cli_check(drawn(0u, NULL) == REDDO2D_UNREAD, "a zlib cel with no data is a refusal");
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_noted == 1u) && (s_pixels[0] == 0u),
+              "a zlib cel with no data draws nothing");
+    large_checked();
     file_begun(1u, 0u, 1u, 32u, 1u);
     part_ended(frame_begun(0u, 0u));
     cli_check(imported(s_size, &at) == REDDO2D_RANGE, "a sprite with a side of 0 is a refusal");

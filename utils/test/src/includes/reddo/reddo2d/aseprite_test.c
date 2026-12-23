@@ -65,8 +65,9 @@ static void damage_checked(void)
               "a chunk past the end of its frame is a refusal at its place");
     cli_check((tiny_damaged(TINY_LINK, 9u, &at) == REDDO2D_NAME_UNKNOWN) && (at == TINY_LINKED),
               "a link to a frame that is not there is a refusal");
-    cli_check((tiny_damaged(TINY_LINK, 1u, &at) == REDDO2D_NAME_UNKNOWN) && (at == TINY_LINKED),
-              "a cel that links to itself is a refusal");
+    cli_check((tiny_damaged(TINY_LINK, 1u, &at) == REDDO2D_READ) && (s_noted == 1u) &&
+                  (s_reason == REDDO2D_NAME_UNKNOWN) && (s_noted_at == TINY_LINKED),
+              "a cel that links to itself draws nothing, and the caller gets its place");
     cli_check((tiny_damaged(TINY_LINKED + 6u, 1u, &at) == REDDO2D_READ), "a link goes to the cel of its own layer");
     cli_check((tiny_damaged(TINY_LINKED + 6u, 2u, &at) == REDDO2D_NAME_UNKNOWN) && (at == TINY_LINKED),
               "a cel of a layer that is not there is a refusal");
@@ -165,8 +166,10 @@ static void links_checked(void)
         linked_put(0u, 1u);
         part_ended(frame);
         const unsigned int answer = file_read(s_file, s_size);
-        cli_check(answer == ((ring == 0u) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN),
-                  (ring == 0u) ? "a link to a link reads" : "links in a ring are a refusal");
+        cli_check((answer == REDDO2D_READ) && (s_noted == ((ring == 0u) ? 0u : 4u)),
+                  (ring == 0u) ? "a link to a link reads" : "each link of a ring goes to the caller");
+        cli_check((ring == 0u) || ((s_ase.cels[0].image == ASE_CEL_NONE) && (s_ase.cels[3].image == ASE_CEL_NONE)),
+                  "a link of a ring has no image");
         cli_check((ring != 0u) || ((s_ase.cels[0].image == ASE_CEL_RAW) && (s_ase.cels[0].type == ASE_CEL_LINKED) &&
                                    (s_ase.cels[0].data_at == s_ase.cels[1].data_at) &&
                                    (s_ase.cels[2].data_at == s_ase.cels[1].data_at) &&

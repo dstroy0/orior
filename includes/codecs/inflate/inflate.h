@@ -16,6 +16,11 @@ extern "C"
 
     long long inflate_gzip_decode(const EngineBytesRequest *request);
 
+    // The bytes that damaged zlib data gives, into `out` of `request`. The read goes up to the first fault of the data,
+    // or to the end of the room. The answer is the count of the bytes, 0 for data with no zlib header. The call does
+    // not test the sum of the data
+    long long inflate_zlib_part(const EngineBytesRequest *request);
+
 #ifdef __cplusplus
 }
 #endif

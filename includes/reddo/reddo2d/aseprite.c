@@ -661,39 +661,47 @@ static unsigned int ase_cel_linked(const Aseprite *ase, const AseCel *cel)
     return there ? low : REDDO2D_NONE;
 }
 
+void aseprite_cel_noted(const Aseprite *ase, AseCel *cel, unsigned int reason)
+{
+    if ((cel->noted == 0u) && (ase->noted != NULL))
+    {
+        ase->noted(ase->context, reason, cel->at);
+    }
+    cel->noted = 1u;
+}
+
 // The image of the linked cel `at` taken from the cel at the end of its links. Each linked cel on the way takes the
-// image too, and so one walk over the cels follows each link two times at the most. The answer is REDDO2D_READ, or
-// REDDO2D_NAME_UNKNOWN for a cel that is not there and for links in a ring
-static unsigned int ase_link_followed(Aseprite *ase, unsigned int at)
+// image too, and so one walk over the cels follows each link two times at the most. Where no cel is there, or where
+// the links make a ring, each cel on the way has no image. The caller of the import then gets its place
+static void ase_link_followed(const Aseprite *ase, unsigned int at)
 {
     unsigned int end = at;
-    for (unsigned int step = 0u; ase->cels[end].image == ASE_CEL_LINKED; step += 1u)
+    for (unsigned int step = 0u; (end != REDDO2D_NONE) && (ase->cels[end].image == ASE_CEL_LINKED); step += 1u)
     {
-        const unsigned int next = (step < ase->count.cels) ? ase_cel_linked(ase, &ase->cels[end]) : REDDO2D_NONE;
-        if (next == REDDO2D_NONE)
-        {
-            return ase_refused(ase, ase->cels[end].at, REDDO2D_NAME_UNKNOWN);
-        }
-        end = next;
+        end = (step < ase->count.cels) ? ase_cel_linked(ase, &ase->cels[end]) : REDDO2D_NONE;
     }
-    const AseCel *const source = &ase->cels[end];
+    const AseCel none = {.image = ASE_CEL_NONE};
+    const AseCel source = (end != REDDO2D_NONE) ? ase->cels[end] : none;
     unsigned int way = at;
-    while (ase->cels[way].image == ASE_CEL_LINKED)
+    while ((way != REDDO2D_NONE) && (ase->cels[way].image == ASE_CEL_LINKED))
     {
         AseCel *const cel = &ase->cels[way];
         way = ase_cel_linked(ase, cel);
-        cel->image = source->image;
-        cel->width = source->width;
-        cel->height = source->height;
-        cel->data_at = source->data_at;
-        cel->data_size = source->data_size;
+        cel->image = source.image;
+        cel->width = source.width;
+        cel->height = source.height;
+        cel->data_at = source.data_at;
+        cel->data_size = source.data_size;
+        if (source.image == ASE_CEL_NONE)
+        {
+            aseprite_cel_noted(ase, cel, REDDO2D_NAME_UNKNOWN);
+        }
     }
-    return REDDO2D_READ;
 }
 
 // The image of each linked cel found, and the cels put in the order of the draw. The record of each frame takes the
-// place and the count of its cels. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN for a cel of a group and for a link
-// to no cel, or REDDO2D_NO_CELL
+// place and the count of its cels. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN for a cel of a group, or
+// REDDO2D_NO_CELL
 static unsigned int ase_cels_ordered(Aseprite *ase, const CellOwner *owner)
 {
     const unsigned int count = ase->count.cels;
@@ -707,11 +715,7 @@ static unsigned int ase_cels_ordered(Aseprite *ase, const CellOwner *owner)
         {
             return ase_refused(ase, ase->cels[at].at, REDDO2D_NAME_UNKNOWN);
         }
-        const unsigned int answer = ase_link_followed(ase, at);
-        if (answer != REDDO2D_READ)
-        {
-            return answer;
-        }
+        ase_link_followed(ase, at);
     }
     if (statement_sorted(ase->cels, count, sizeof(AseCel), ase_cel_draw_order, owner) == REDDO2D_NONE)
     {
@@ -735,9 +739,13 @@ void aseprite_ended(Aseprite *ase, const CellOwner *owner)
     }
 }
 
-unsigned int aseprite_read(Aseprite *ase, const unsigned char *bytes, unsigned int length, const CellOwner *owner)
+unsigned int aseprite_read(Aseprite *ase, const Reddo2dAsepriteCfg *args)
 {
-    *ase = (Aseprite){.bytes = bytes, .length = length, .palette_frame = REDDO2D_NONE};
+    *ase = (Aseprite){.bytes = args->bytes,
+                      .length = args->length,
+                      .palette_frame = REDDO2D_NONE,
+                      .noted = args->noted,
+                      .context = args->context};
     unsigned int answer = ase_header_read(ase);
     AseRecords counted = {0};
     answer = (answer == REDDO2D_READ) ? ase_frames_walked(ase, &counted, ase_chunk_counted) : answer;
@@ -750,9 +758,9 @@ unsigned int aseprite_read(Aseprite *ase, const unsigned char *bytes, unsigned i
     counted.count.palettes += filled.palettes_old;
     counted.count.frames = ase->count.frames;
     ase->count = counted.count;
-    answer = ase_tables_laid(ase, owner);
+    answer = ase_tables_laid(ase, args->owner);
     answer = (answer == REDDO2D_READ) ? ase_frames_walked(ase, &filled, ase_chunk_filled) : answer;
-    return (answer == REDDO2D_READ) ? ase_cels_ordered(ase, owner) : answer;
+    return (answer == REDDO2D_READ) ? ase_cels_ordered(ase, args->owner) : answer;
 }
 
 // an import: its call, and the draw of the frames of its file
@@ -780,7 +788,7 @@ unsigned int reddo2d_aseprite_imported(const Reddo2dAsepriteCfg *args)
 {
     Aseprite ase;
     AseImport import = {.args = args};
-    unsigned int answer = aseprite_read(&ase, args->bytes, args->length, args->owner);
+    unsigned int answer = aseprite_read(&ase, args);
     answer = (answer == REDDO2D_READ) ? aseprite_draw_begun(&import.draw, &ase, args->owner) : answer;
     // a table of no image has a byte, and the frames are 65535 at the most
     Reddo2dArtImage *const images = (answer == REDDO2D_READ)

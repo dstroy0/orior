@@ -31,6 +31,9 @@
 #define ASE_CEL_ZLIB 2u
 #define ASE_CEL_TILEMAP 3u
 
+// The type of the image of a linked cel with no cel at the end of its links. A type of a file has 16 bits
+#define ASE_CEL_NONE 0x10000u
+
 // the types of the chunks of a file
 #define ASE_CHUNK_PALETTE_OLD 0x0004u
 #define ASE_CHUNK_PALETTE_64 0x0011u
@@ -92,9 +95,10 @@ typedef struct
 } AseLayer;
 
 // A cel: its frame, its layer, its place, its z-index, its opacity and its type. `link` is the frame of a linked cel.
+//
 // Then come the type, the size and the bytes of its image. A linked cel has those of the cel at the end of its links.
 // The size of a tilemap is in tiles, and its bytes begin at its count of bits for each tile. `at` is the place of the
-// chunk in the file
+// chunk in the file. `noted` is 1 after the caller of the import gets that place
 typedef struct
 {
     unsigned int frame;
@@ -111,6 +115,7 @@ typedef struct
     unsigned int data_at;
     unsigned int data_size;
     unsigned int at;
+    unsigned int noted;
 } AseCel;
 
 // a tag: its first and its last frame, its direction, its count of repeats, and its name
@@ -196,7 +201,8 @@ typedef struct
 } AseCounts;
 
 // A file of Aseprite: its bytes, the fields of its header, and its tables in one cell. `palette` is the palette of the
-// frame `palette_frame`, after the first `palettes_put` chunks of the table. `at` is the byte of the last refusal
+// frame `palette_frame`, after the first `palettes_put` chunks of the table. `at` is the byte of the last refusal.
+// `noted` and `context` are those of the import
 typedef struct
 {
     const unsigned char *bytes;
@@ -222,6 +228,8 @@ typedef struct
     unsigned int palettes_put;
     void *cell;
     unsigned int at;
+    Reddo2dAsepriteNoted noted;
+    void *context;
 } Aseprite;
 
 // A thing that the draw of a frame puts on a raster. It is a cel by its place in the table, or the group `group` where
@@ -257,21 +265,23 @@ typedef struct
     void *cell;
 } AseDraw;
 
-// The `length` bytes at `bytes` read into the tables of `ase`, which the end gives back after any answer. The answer is
-// a refusal of reddo2d_aseprite_imported, with the place of its byte in `at`
-unsigned int aseprite_read(Aseprite *ase, const unsigned char *bytes, unsigned int length, const CellOwner *owner);
+// The bytes of `args` read into the tables of `ase`, which the end gives back after any answer. The answer is a refusal
+// of reddo2d_aseprite_imported, with the place of its byte in `at`
+unsigned int aseprite_read(Aseprite *ase, const Reddo2dAsepriteCfg *args);
+// the place of the cel `cel` given to the caller of the import one time, with the reason `reason`
+void aseprite_cel_noted(const Aseprite *ase, AseCel *cel, unsigned int reason);
 // the cell of the tables given back, where there is one
 void aseprite_ended(Aseprite *ase, const CellOwner *owner);
 // The palette of `ase` set to that of the frame `frame`: opaque black, then each palette chunk up to that frame
 void aseprite_palette_set(Aseprite *ase, unsigned int frame);
 
-// The draw of the frames of `ase` begun: its room taken, and the size of each cel tested against its bytes. The end
-// gives the room back after any answer. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or REDDO2D_UNREAD with the place
-// of the cel in `at` of the file
+// The draw of the frames of `ase` begun with its room taken. The end gives the room back after any answer. The answer
+// is REDDO2D_READ or REDDO2D_NO_CELL
 unsigned int aseprite_draw_begun(AseDraw *draw, Aseprite *ase, const CellOwner *owner);
 // The frame `at` drawn into `raster`, which has the size of the sprite and is clear, as Reddo2dArtDraw gives it
-// (art_pack.h). `context` is the AseDraw. The colors are straight, with no alpha in them. The answer is REDDO2D_READ,
-// or REDDO2D_UNREAD for a cel whose data does not read, with its place in `at` of the file
+// (art_pack.h). `context` is the AseDraw. The colors are straight, with no alpha in them. A cel whose data does not
+// have the bytes of its size draws the pixels that it has. The caller of the import then gets its place. The answer is
+// REDDO2D_READ
 unsigned int aseprite_frame_drawn(void *context, unsigned int at, Raster *raster);
 // the room of the draw given back, where there is some
 void aseprite_draw_ended(AseDraw *draw, const CellOwner *owner);

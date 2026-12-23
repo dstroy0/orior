@@ -202,23 +202,29 @@ int inflate_codes(InflateStream *stream, const InflateHuffman *literals, const I
             return 0;
         }
         const unsigned long long distance = (unsigned long long)inflate_distance_base[distance_code] + distance_extra;
-        if ((distance > stream->written) || (length > (stream->out_capacity - stream->written)))
+        const unsigned long long room = stream->out_capacity - stream->written;
+        if ((distance > stream->written) || ((length > room) && (stream->part == 0u)))
         {
             return 0;
         }
+        const unsigned long long count = (length < room) ? length : room;
         unsigned char *const target = stream->out + stream->written;
         const unsigned char *const source = target - distance;
-        if (distance >= length)
+        if (distance >= count)
         {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (size_t)length);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = (size_t)count);
         }
         else
         {
-            for (unsigned long long copied = 0ULL; copied < length; copied += 1ULL)
+            for (unsigned long long copied = 0ULL; copied < count; copied += 1ULL)
             {
                 target[copied] = source[copied];
             }
         }
-        stream->written += length;
+        stream->written += count;
+        if (count < length)
+        {
+            return 0;
+        }
     }
 }
