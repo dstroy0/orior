@@ -31,8 +31,9 @@
 // of the window, and whether the next view draws the frame. Then it holds the refusal and its bytes.
 //
 // The Hierarchy holds the selection (game_tree.h), and `selected` is the instance of that selection. Then it holds
-// the room of the world whose rows the Hierarchy holds. Last, it holds the kind and the index of the row that the next
-// read of the text selects. The kind is R2D_GAME_EDITOR_NONE for none
+// the room of the world whose rows the Hierarchy holds. Then it holds the kind and the index of the row that the next
+// read of the text selects. The kind is R2D_GAME_EDITOR_NONE for none. After them it holds the scale that
+// the last view asked for, 0 for the largest that fits. Last, it holds the scale that the game refused, 0 for none
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -50,6 +51,8 @@ typedef struct
     unsigned int room;
     unsigned int made_kind;
     unsigned int made_index;
+    unsigned int scale;
+    unsigned int scale_refused;
 } GameEditor;
 
 static GameEditor s_editor = {.made_kind = R2D_GAME_EDITOR_NONE};
@@ -341,13 +344,16 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     return 1;
 }
 
-// The view made again at the largest whole scale that fits the room, where that scale moved. A larger block of the
-// runner needs the place over the last block. Thus the cells of the frame and of the Hierarchy leave that place first.
-// A refusal ends the game and keeps its reason
+// The view made again where its scale moved. The scale is that of the last view, or the largest whole scale that fits
+// the room. A game that refuses the scale of a view begins again at the largest that fits. A larger block of the runner
+// needs the place over the last block. Thus the cells of the frame and of the Hierarchy leave that place first. A
+// refusal ends the game and keeps its reason
 static void editor_rescaled(void)
 {
-    const unsigned int whole = EMBED_CALL(reddo2d_runner.scale, Reddo2dRunnerCfg, .runner_read = &s_editor.runner,
-                                          .width = editor_room(s_editor.width), .height = editor_room(s_editor.height));
+    const unsigned int fit = EMBED_CALL(reddo2d_runner.scale, Reddo2dRunnerCfg, .runner_read = &s_editor.runner,
+                                        .width = editor_room(s_editor.width), .height = editor_room(s_editor.height));
+    const int asked = (s_editor.scale != 0u) && (s_editor.scale != s_editor.scale_refused);
+    const unsigned int whole = asked ? s_editor.scale : fit;
     if (whole == s_editor.runner.scale)
     {
         return;
@@ -366,6 +372,8 @@ static void editor_rescaled(void)
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         game_texts_kept(&(GameTextsCfg){.play_read = &s_editor.runner.play, .path = s_editor.runner.play.game_path});
         editor_refused(s_editor.runner.play.game_path, s_editor.runner.play.line, answer);
+        s_editor.scale_refused = asked ? whole : s_editor.scale_refused;
+        s_editor.read = asked ? 0u : s_editor.read;
     }
 }
 
@@ -388,6 +396,7 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
 {
     s_editor.width = args->width;
     s_editor.height = args->height;
+    s_editor.scale = args->scale;
     if (s_editor.running != 0u)
     {
         editor_rescaled();

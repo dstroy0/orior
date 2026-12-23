@@ -19,12 +19,13 @@
 // the bytes of a time or a count as text: 20 digits at most, the point, two more digits and the 0 at the end
 #define GAME_PROFILE_NUMBER_BYTES 24u
 
-// The profiler. First whether it is open. Then the ring of the frames, the place of the next frame and the count of the
-// frames in the ring. Then the frame that the steps and the draw fill. Last the selected row, R2D_GAME_EDITOR_NONE for
-// none
+// The profiler. First whether it is open, and whether the Stats of the Game are on. Then the ring of the frames, the
+// place of the next frame and the count of the frames in the ring. Then the frame that the steps and the draw fill.
+// Last the selected row, R2D_GAME_EDITOR_NONE for none
 typedef struct
 {
     unsigned int open;
+    unsigned int counting;
     Reddo2dProfile frame[R2D_GAME_EDITOR_SAMPLES];
     unsigned int next;
     unsigned int count;
@@ -62,11 +63,16 @@ void game_profile_cleared(const GameProfileCfg *args)
 
 void game_profile_begun(const GameProfileCfg *args)
 {
-    if (s_profiler.open != 0u)
+    if ((s_profiler.open != 0u) || (s_profiler.counting != 0u))
     {
         s_profiler.filled = (Reddo2dProfile){.ns = {0ULL}, .count = {0u}};
         args->runner->profile = &s_profiler.filled;
     }
+}
+
+void game_profile_counting(const GameProfileCfg *args)
+{
+    s_profiler.counting = args->on ? 1u : 0u;
 }
 
 void game_profile_kept(const GameProfileCfg *args)
@@ -175,6 +181,17 @@ void game_profile_shown(const GameProfileCfg *args)
     shown->editing = R2D_GAME_EDITOR_NONE;
     shown->field_length = 0u;
     shown->field_refusal = NULL;
+}
+
+void r2d_game_editor_counting(const R2dGameEditorCfg *args)
+{
+    game_profile_counting(&(GameProfileCfg){.on = args->on});
+}
+
+int r2d_game_editor_counted(const R2dGameEditorCfg *args)
+{
+    return (s_profiler.counting != 0u) &&
+           game_profile_row(&(GameProfileCfg){.index = args->index, .row_out = args->row_out});
 }
 
 int r2d_game_editor_sample(const R2dGameEditorCfg *args)

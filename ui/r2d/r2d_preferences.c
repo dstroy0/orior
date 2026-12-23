@@ -10,7 +10,9 @@
 //
 // The system moves the focus while it opens or closes a window, and so it can call the main window inside that call.
 // The frame of such a call leaves Preferences alone (preferences_turning)
+#include "game/game_editor.h"
 #include "r2d.h"
+#include "view/gameview_play.h"
 #include "view/viewpanels.h"
 
 // the place of a window whose side is `size`, in the middle of the side `over` that starts at `from`
@@ -93,6 +95,81 @@ void r2d_preferences_panels_saved(void)
     }
 }
 
+// The states of the play in orior's folder: the key of each and its values, in the order of the numbers of the state.
+// Then the number of each that the folder has. The shape copies the sizes of the panels above
+#define R2D_PLAY_MODE 0u
+#define R2D_PLAY_MUTE 1u
+#define R2D_PLAY_SHORTCUTS 2u
+#define R2D_PLAY_STATES 3u
+static const char *const s_play_keys[R2D_PLAY_STATES] = {"r2d.play-mode", "r2d.mute-audio", "r2d.unity-shortcuts"};
+static const char *const s_play_values[R2D_PLAY_STATES][R2D_GAMEVIEW_PLAYS] = {
+    {"focused", "maximized", "unfocused"}, {"false", "true", NULL}, {"false", "true", NULL}};
+static unsigned int s_play_states[R2D_PLAY_STATES];
+
+// the number of the state `at` of the play now
+static unsigned int r2d_play_state(unsigned int at)
+{
+    if (at == R2D_PLAY_MODE)
+    {
+        return EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL);
+    }
+    const int on = (at == R2D_PLAY_MUTE) ? EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL)
+                                         : EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = NULL);
+    return on ? 1u : 0u;
+}
+
+// The state of the play taken from the setting `key`. A value that the state does not have changes nothing. 1 where the
+// key names a state, or 0
+static int r2d_play_applied(const char *key, const char *value)
+{
+    unsigned int at = 0u;
+    while ((at < R2D_PLAY_STATES) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = s_play_keys[at], .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    if (at == R2D_PLAY_STATES)
+    {
+        return 0;
+    }
+    for (unsigned int number = 0u; (number < R2D_GAMEVIEW_PLAYS) && (s_play_values[at][number] != NULL); number += 1u)
+    {
+        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = value, .other = s_play_values[at][number],
+                        .cap = LABEL_MAX_LEN))
+        {
+            continue;
+        }
+        s_play_states[at] = number;
+        if (at == R2D_PLAY_MODE)
+        {
+            EMBED_CALL(gameview_play.moded, GameviewPlayCfg, .at = number);
+        }
+        else if (at == R2D_PLAY_MUTE)
+        {
+            EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = number != 0u);
+        }
+        else
+        {
+            EMBED_CALL(gameview_play.shortcuts, GameviewPlayCfg, .on = number != 0u);
+        }
+    }
+    return 1;
+}
+
+void r2d_preferences_play_saved(void)
+{
+    for (unsigned int at = 0u; at < R2D_PLAY_STATES; at += 1u)
+    {
+        const unsigned int number = r2d_play_state(at);
+        if (number != s_play_states[at])
+        {
+            s_play_states[at] = number;
+            EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = s_play_keys[at],
+                       .value = s_play_values[at][number]);
+        }
+    }
+}
+
 // the r2d of a call of Preferences
 EMBED_INLINE R2d *r2d_of_preferences(const GuiPreferencesViewCfg *args)
 {
@@ -133,7 +210,7 @@ static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
         EMBED_CALL(r2d_preferences_layout, GuiPreferencesViewCfg, .view = args->view, .on = 0);
         return;
     }
-    if (r2d_panel_applied(args->key, args->value))
+    if (r2d_panel_applied(args->key, args->value) || r2d_play_applied(args->key, args->value))
     {
         r2d->owed = 1;
         return;

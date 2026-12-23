@@ -220,6 +220,7 @@ static void r2d_released(R2d *r2d, const Input *input)
     EMBED_CALL(window_work.released, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
                .x = input->x, .y = input->y);
     r2d_preferences_panels_saved();
+    r2d_preferences_play_saved();
     r2d->held = R2D_HELD_NONE;
 }
 

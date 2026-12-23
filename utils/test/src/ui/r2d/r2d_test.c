@@ -25,7 +25,9 @@
 #include "../../../../../ui/gui/src/pages.h"
 #include "../../../../../ui/gui/src/thread.h"
 #include "../../../../../ui/r2d/console.h"
+#include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../cli/cli_check.h"
 #include "../gui/test_clock.h"
 
@@ -749,6 +751,22 @@ static void r2d_preferences_checked(R2d *r2d)
     cli_check((r2d->frame.scale == zoomed) && r2d_row_at(r2d, "spine.sync", "on") &&
                   r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
               "a second read of the folder gives the zoom and Sync back");
+    EMBED_CALL(gameview_play.moded, GameviewPlayCfg, .at = R2D_GAMEVIEW_PLAY_MAXIMIZED);
+    EMBED_CALL(gameview_play.shortcuts, GameviewPlayCfg, .on = 1);
+    EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = 1);
+    r2d_preferences_play_saved();
+    EMBED_CALL(gameview_play.moded, GameviewPlayCfg, .at = R2D_GAMEVIEW_PLAY_FOCUSED);
+    EMBED_CALL(gameview_play.shortcuts, GameviewPlayCfg, .on = 0);
+    EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = 0);
+    EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_MAXIMIZED) &&
+                  EMBED_CALL(gameview_play.shortcut, GameviewPlayCfg, .name = NULL) &&
+                  EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL),
+              "the folder gives the mode of Play, Unity Shortcuts and Mute Audio back");
+    EMBED_CALL(gameview_play.moded, GameviewPlayCfg, .at = R2D_GAMEVIEW_PLAY_FOCUSED);
+    EMBED_CALL(gameview_play.shortcuts, GameviewPlayCfg, .on = 0);
+    EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = 0);
+    r2d_preferences_play_saved();
     r2d->game = 1;
     r2d_preferences_toggled(&(R2dCfg){.r2d = r2d});
     r2d_tools_lit(&(R2dCfg){.r2d = r2d});

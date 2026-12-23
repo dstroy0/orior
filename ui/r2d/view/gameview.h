@@ -41,6 +41,9 @@
 // what a hit answers on the ground of the view while the game has the keys. A press there takes them back
 #define R2D_GAMEVIEW_GROUND 0x7D000100u
 
+// the panels of the view in the rectangle of the work. Play Maximized leaves the middle alone (gameview_play.h)
+R2dViewPanels gameview_panels(const WorkCfg *args);
+
 // the table of the game view
 extern const WorkTable r2d_gameview_table;
 

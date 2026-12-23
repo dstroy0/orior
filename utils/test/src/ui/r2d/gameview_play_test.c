@@ -8,11 +8,16 @@
 // keys back, and the hero stops. The end of the play puts the Scene on show again.
 //
 // The game has one sound of silence. Its device is open through the play alone. A pause stops the sounds, and Mute
-// Audio gives silence through the plays after it too
+// Audio gives silence through the plays after it too.
+//
+// The bar of the Game sets the scale of the frame, and a drag moves a frame larger than its panel. The bar sets the
+// mode of Play. Maximized gives the Game the whole work until a pause. Unfocused leaves the keys with the editor. The
+// check turns Mute Audio, Unity Shortcuts, Stats and Gizmos on and off
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/reddo/audio/audio.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/view/gameview_bar.h"
 #include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -79,6 +84,9 @@ static const char s_skeleton[] = "skeleton dot\n"
                                  "root.translate(px 0 0)\n"
                                  "end\n";
 
+// the red of the square of the hero
+#define CLI_CHECK_HERO 0xffff0000u
+
 // what each part of the check reads: the view with its frame and its raster, and the file of the game
 typedef struct
 {
@@ -103,13 +111,17 @@ static void file_written(const char *relative, const char *text)
               relative);
 }
 
+// the work of the check, in the rectangle of the editor
+static WorkCfg work_made(void)
+{
+    return (WorkCfg){.frame = &s_check.frame, .rect = s_check.frame.editor, .glyphs = &s_check.glyphs};
+}
+
 // the panels of the game view
 static R2dViewPanels panels_laid(void)
 {
-    const WorkCfg work = {.frame = &s_check.frame, .rect = s_check.frame.editor, .glyphs = &s_check.glyphs};
-    R2dViewPanels laid;
-    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid, .shows = R2D_GAMEVIEW_PANELS);
-    return laid;
+    const WorkCfg work = work_made();
+    return gameview_panels(&work);
 }
 
 // the view drawn, with what the editor shows into `shown`
@@ -120,10 +132,15 @@ static void view_drawn(R2dGameEditorShown *shown)
                             .bytes = (unsigned long long)s_check.raster.width * s_check.raster.height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
                .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
-    const Rect scene = panels_laid().body[R2D_PANEL_SCENE];
+    const WorkCfg work = work_made();
+    const R2dViewPanels laid = panels_laid();
+    const Rect body = laid.body[R2D_PANEL_SCENE];
+    const int game = laid.middle_on == R2D_MIDDLE_GAME;
+    const Rect scene = game ? EMBED_CALL(gameview_bar.room, GameviewBarCfg, .work = &work, .panel = body) : body;
     // the room of the check is far wider and taller than the pads
     EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)(scene.width - (2 * R2D_GAMEVIEW_PAD)),
-               .height = (unsigned int)(scene.height - (2 * R2D_GAMEVIEW_PAD)), .shown_out = shown);
+               .height = (unsigned int)(scene.height - (2 * R2D_GAMEVIEW_PAD)),
+               .scale = game ? EMBED_CALL(gameview_bar.scale, GameviewBarCfg, .work = &work) : 0u, .shown_out = shown);
 }
 
 // The left side of the hero in the row of the frame through it, in the pixels of the game. PIXELS for none
@@ -285,6 +302,164 @@ static void sounds_checked(void)
               "Mute Audio off puts the sounds on again, and the end of the play takes them out");
 }
 
+// a press with the modifiers `mods` on the control `at` of the bar. The answer is the number of the hit
+static unsigned int bar_pressed(unsigned int at, unsigned int mods)
+{
+    R2dGameEditorShown shown;
+    view_drawn(&shown);
+    const WorkCfg work = work_made();
+    Rect rects[R2D_GAMEVIEW_BAR_CONTROLS];
+    EMBED_CALL(gameview_bar.laid, GameviewBarCfg, .work = &work, .panel = panels_laid().body[R2D_PANEL_SCENE],
+               .shown = &shown, .rects_out = rects);
+    const int x = rects[at].x + (rects[at].width / 2);
+    const int y = rects[at].y + (rects[at].height / 2);
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
+                                          .glyphs = &s_check.glyphs, .x = x, .y = y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
+                     .glyphs = &s_check.glyphs, .index = index, .x = x, .y = y, .mods = mods, .clicks = 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs,
+               .x = x, .y = y);
+    return index;
+}
+
+// the scale of the frame as the view draws it now
+static unsigned int scale_drawn(void)
+{
+    R2dGameEditorShown shown;
+    view_drawn(&shown);
+    return shown.scale;
+}
+
+// the wheel turned `rows` rows over the middle of the Game, and the scale of the frame after it
+static unsigned int scale_wheeled(int rows)
+{
+    const Rect body = panels_laid().body[R2D_PANEL_SCENE];
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
+                     .glyphs = &s_check.glyphs, .x = body.x + (body.width / 2), .y = body.y + (body.height / 2),
+                     .rows = rows);
+    return scale_drawn();
+}
+
+// the pixel of the last draw at the top left corner inside the room of the Game
+static Color corner_drawn(void)
+{
+    R2dGameEditorShown shown;
+    view_drawn(&shown);
+    const WorkCfg work = work_made();
+    const Rect room =
+        EMBED_CALL(gameview_bar.room, GameviewBarCfg, .work = &work, .panel = panels_laid().body[R2D_PANEL_SCENE]);
+    // the room lies inside the raster, and thus the place is not negative
+    return s_check.raster.pixels[((unsigned int)(room.y + 1) * s_check.raster.width) + (unsigned int)(room.x + 1)];
+}
+
+// The scale of the Game with no play. The largest that fits is the first, the wheel goes past it, and a drag then moves
+// the frame
+static void bar_scale_checked(void)
+{
+    (void)command_run("r2d-game");
+    const unsigned int fit = scale_drawn();
+    cli_check(
+        (fit > 1u) && (bar_pressed(R2D_GAMEVIEW_BAR_SCALE, MOD_SHIFT) == R2D_GAMEVIEW_BARS + R2D_GAMEVIEW_BAR_SCALE) &&
+            (scale_drawn() == fit - 1u) && (bar_pressed(R2D_GAMEVIEW_BAR_SCALE, 0u) != 0u) && (scale_drawn() == fit),
+        "a press with Shift on the scale of the Game takes the one before, and a press takes the next");
+    cli_check((scale_wheeled(1) == fit - 1u) && (scale_wheeled(-1) == fit) && (scale_wheeled(0) == fit),
+              "the wheel down makes the frame smaller, and the wheel up makes it larger");
+    const Color ground = corner_drawn();
+    cli_check((scale_wheeled(-1) == fit + 1u) && (scale_wheeled(-1) == fit + 2u) && (corner_drawn() != ground),
+              "the wheel takes the frame past its panel, and the frame then covers it");
+    const Rect body = panels_laid().body[R2D_PANEL_SCENE];
+    const int x = body.x + (body.width / 2);
+    const int y = body.y + (body.height / 2);
+    const unsigned int before = scene_pixels(CLI_CHECK_HERO);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
+                     .glyphs = &s_check.glyphs, .index = 0u, .x = x, .y = y, .clicks = 1u);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
+                     .glyphs = &s_check.glyphs, .x = x - 9000, .y = y);
+    const Color dragged = corner_drawn();
+    EMBED_CALL(window_work.released, WorkCfg, .work = &s_check.work, .frame = &s_check.frame, .glyphs = &s_check.glyphs,
+               .x = x - 9000, .y = y);
+    cli_check((before > 0u) && (dragged != ground), "a drag past the edge of the frame leaves the panel covered");
+    cli_check((scale_wheeled(1) == fit + 1u) && (scale_wheeled(1) == fit) &&
+                  (EMBED_CALL(gameview_bar.scale, GameviewBarCfg, .work = NULL) == 0u),
+              "the largest scale that fits follows the panel again");
+}
+
+// the three modes of Play, and the keys of each
+static void bar_play_checked(void)
+{
+    (void)command_run("r2d-scene");
+    (void)command_run("r2d-game");
+    const int side = panels_laid().body[R2D_PANEL_HIERARCHY].width;
+    const int across = panels_laid().body[R2D_PANEL_SCENE].width;
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_PLAY, 0u);
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_MAXIMIZED) &&
+                  (side > 0) && (panels_laid().body[R2D_PANEL_HIERARCHY].width == side),
+              "a press on the mode of Play takes Play Maximized, and no panel changes before the play");
+    (void)command_run("r2d-play");
+    const R2dViewPanels whole = panels_laid();
+    cli_check((whole.body[R2D_PANEL_HIERARCHY].width == 0) && (whole.body[R2D_PANEL_INSPECTOR].width == 0) &&
+                  (whole.body[R2D_PANEL_SCENE].width > across) && (whole.foot_on == R2D_FOOTS) && key_sent("Right"),
+              "Play Maximized gives the Game the whole work and the keys");
+    (void)command_run("r2d-pause");
+    const int paused = panels_laid().body[R2D_PANEL_HIERARCHY].width;
+    (void)command_run("r2d-pause");
+    const int resumed = panels_laid().body[R2D_PANEL_HIERARCHY].width;
+    (void)command_run("r2d-play");
+    cli_check((paused == side) && (resumed == 0) && (panels_laid().body[R2D_PANEL_HIERARCHY].width == side),
+              "a pause gives the panels back, and the end of the play does too");
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_PLAY, 0u);
+    (void)command_run("r2d-scene");
+    (void)command_run("r2d-play");
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_UNFOCUSED) &&
+                  (panels_laid().middle_on == R2D_MIDDLE_SCENE) && !key_sent("Right"),
+              "Play Unfocused leaves the Scene on show and the keys with the editor");
+    (void)command_run("r2d-play");
+    (void)command_run("r2d-game");
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_PLAY, 0u);
+    (void)command_run("r2d-play");
+    const int before = key_sent("Right");
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_SHORTCUTS, 0u);
+    cli_check((EMBED_CALL(gameview_play.mode, GameviewPlayCfg, .name = NULL) == R2D_GAMEVIEW_PLAY_FOCUSED) && before &&
+                  !key_sent("Right") && EMBED_CALL(gameview_play.listens, GameviewPlayCfg, .name = NULL),
+              "with Unity Shortcuts on, a key goes to the game and to the editor too");
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_SHORTCUTS, 0u);
+    cli_check(key_sent("Right"), "with Unity Shortcuts off, the key is no key of the editor again");
+    (void)command_run("r2d-play");
+}
+
+// Mute Audio, Stats and Gizmos
+static void bar_states_checked(void)
+{
+    (void)command_run("r2d-game");
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_MUTE, 0u);
+    const int muted = EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL);
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_MUTE, 0u);
+    cli_check(muted && !EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL),
+              "a press on Mute Audio mutes the play, and a second press ends that");
+    R2dGameEditorRow row;
+    const int none = EMBED_CALL(r2d_game_play.counted, R2dGameEditorCfg, .index = 0u, .row_out = &row);
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_STATS, 0u);
+    (void)command_run("r2d-play");
+    (void)world_stepped();
+    (void)scale_drawn();
+    const unsigned int kept =
+        EMBED_CALL(r2d_game_play.counted, R2dGameEditorCfg, .index = 0u, .row_out = &row) ? row.length : 0u;
+    const int profiled = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = NULL);
+    cli_check(!none && (kept > 0u) && (row.value[0] != '0' || row.value[2] != '0' || row.value[3] != '0') && !profiled,
+              "Stats has the times of the frames of the play, and the 2D profiler stays closed");
+    (void)command_run("r2d-play");
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_STATS, 0u);
+    cli_check(!EMBED_CALL(r2d_game_play.counted, R2dGameEditorCfg, .index = 0u, .row_out = &row),
+              "Stats off has no row");
+    (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path);
+    const unsigned int bare = scene_pixels(s_check.palette->link);
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_GIZMOS, 0u);
+    const unsigned int marked = scene_pixels(s_check.palette->link);
+    (void)bar_pressed(R2D_GAMEVIEW_BAR_GIZMOS, 0u);
+    cli_check((bare == 0u) && (marked > 0u) && (scene_pixels(s_check.palette->link) == 0u),
+              "Gizmos puts the handle of the hero over the Game");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -334,6 +509,9 @@ int program_main(int word_count, char **words)
     tabs_checked();
     play_checked();
     sounds_checked();
+    bar_scale_checked();
+    bar_play_checked();
+    bar_states_checked();
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     return cli_on_check();
 }

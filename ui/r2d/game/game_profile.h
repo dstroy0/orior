@@ -16,8 +16,11 @@ void game_profile_turned(const GameProfileCfg *args);
 int game_profile_open(const GameProfileCfg *args);
 // no frame and no selected row. The profiler stays open or closed
 void game_profile_cleared(const GameProfileCfg *args);
-// The profile of the next frame of `runner` begun at 0, before its first step. A closed profiler begins none
+// The profile of the next frame of `runner` begun at 0, before its first step. With the profiler closed and no Stats,
+// none begins
 void game_profile_begun(const GameProfileCfg *args);
+// the frames kept for the Stats of the Game where `on` is 1, with the profiler open or not
+void game_profile_counting(const GameProfileCfg *args);
 // the profile of the frame that `runner` drew kept as the last frame, where a step began one
 void game_profile_kept(const GameProfileCfg *args);
 // The row `index` into `row_out`: a time of the last frame and the greatest of the frames kept, or a count and its
@@ -36,6 +39,7 @@ struct GameProfileCfg
     unsigned int index;
     R2dGameEditorRow *row_out;
     R2dGameEditorShown *shown_out;
+    int on;
 };
 
 #endif

@@ -9,11 +9,14 @@
 #include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
-// whether the game has the keys, and whether the last Play showed the Game in place of the Scene
+// Whether the game has the keys, and whether the last Play showed the Game in place of the Scene. Then the mode of Play
+// and whether Unity Shortcuts is on
 typedef struct
 {
     int focused;
     int turned;
+    unsigned int mode;
+    int shortcuts;
 } GameviewPlay;
 
 static GameviewPlay s_play;
@@ -39,6 +42,11 @@ void gameview_play_turned(const GameviewPlayCfg *args)
     (void)args;
     const unsigned int shown = EMBED_CALL(r2d_view_panels.middle, R2dViewPanelsCfg, .at = 0u);
     const int runs = play_runs();
+    if (runs && (s_play.mode == R2D_GAMEVIEW_PLAY_UNFOCUSED))
+    {
+        s_play.turned = 0;
+        return;
+    }
     if (runs)
     {
         s_play.turned = shown == R2D_MIDDLE_SCENE;
@@ -77,5 +85,35 @@ int gameview_play_keyed(const GameviewPlayCfg *args)
     const int editor =
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = args->name, .cap = LABEL_MAX_LEN, .other = "Mod+") ||
         EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = args->name, .cap = LABEL_MAX_LEN, .other = "Alt+");
-    return !editor && gameview_play_listens(args);
+    return !editor && !s_play.shortcuts && gameview_play_listens(args);
+}
+
+void gameview_play_moded(const GameviewPlayCfg *args)
+{
+    s_play.mode = (args->at < R2D_GAMEVIEW_PLAYS) ? args->at : s_play.mode;
+}
+
+unsigned int gameview_play_mode(const GameviewPlayCfg *args)
+{
+    (void)args;
+    return s_play.mode;
+}
+
+void gameview_play_shortcuts(const GameviewPlayCfg *args)
+{
+    s_play.shortcuts = args->on != 0;
+}
+
+int gameview_play_shortcut(const GameviewPlayCfg *args)
+{
+    (void)args;
+    return s_play.shortcuts;
+}
+
+int gameview_play_maximized(const GameviewPlayCfg *args)
+{
+    (void)args;
+    return (s_play.mode == R2D_GAMEVIEW_PLAY_MAXIMIZED) && play_runs() &&
+           !EMBED_CALL(r2d_game_play.pausing, R2dGameEditorCfg, .key = NULL) &&
+           (EMBED_CALL(r2d_view_panels.middle, R2dViewPanelsCfg, .at = 0u) == R2D_MIDDLE_GAME);
 }

@@ -268,6 +268,12 @@ unsigned int r2d_game_editor_sound(const R2dGameEditorCfg *args);
 // is in nanoseconds. 1, or 0 where the profiler keeps no such frame
 int r2d_game_editor_sample(const R2dGameEditorCfg *args);
 
+// The Stats of the Game on where `on` is 1, or off. While they are on, each frame of the play gives its times and its
+// counts, as for the 2D profiler (game_profile.c)
+void r2d_game_editor_counting(const R2dGameEditorCfg *args);
+// the row `index` of the Stats into `row_out`. 1, or 0 past the rows and while the Stats are off
+int r2d_game_editor_counted(const R2dGameEditorCfg *args);
+
 struct R2dGameEditorCfg
 {
     const char *key;
@@ -289,6 +295,7 @@ struct R2dGameEditorCfg
     unsigned long long *sample_out;
     const Input *input;
     int on;
+    unsigned int scale;
 };
 
 typedef struct
@@ -372,8 +379,11 @@ typedef struct
     void (*muted)(const R2dGameEditorCfg *args);
     int (*muting)(const R2dGameEditorCfg *args);
     unsigned int (*sound)(const R2dGameEditorCfg *args);
+    void (*counting)(const R2dGameEditorCfg *args);
+    int (*counted)(const R2dGameEditorCfg *args);
 } R2dGamePlayNs;
-EMBED_TABLE_LAYOUT(R2dGamePlayNs, played, paused, stepped, playing, pausing, given, muted, muting, sound);
+EMBED_TABLE_LAYOUT(R2dGamePlayNs, played, paused, stepped, playing, pausing, given, muted, muting, sound, counting,
+                   counted);
 EMBED_TABLE_STORAGE R2dGamePlayNs r2d_game_play EMBED_UNUSED = {
     .played = r2d_game_editor_played,
     .paused = r2d_game_editor_paused,
@@ -384,6 +394,8 @@ EMBED_TABLE_STORAGE R2dGamePlayNs r2d_game_play EMBED_UNUSED = {
     .muted = r2d_game_editor_muted,
     .muting = r2d_game_editor_muting,
     .sound = r2d_game_editor_sound,
+    .counting = r2d_game_editor_counting,
+    .counted = r2d_game_editor_counted,
 };
 
 #endif
