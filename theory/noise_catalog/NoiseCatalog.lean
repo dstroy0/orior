@@ -30,3 +30,4 @@ import NoiseCatalog.Crc
 import NoiseCatalog.Grid
 import NoiseCatalog.Tiles
 import NoiseCatalog.Pages
+import NoiseCatalog.Length

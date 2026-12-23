@@ -5150,3 +5150,46 @@ model does not cover the coders of the chunks, or the samples past the end of th
 that derive from the array. The writer checks the order of its chunks against the holes, and the proof takes that order.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
+
+## The length of the code against its model in Lean (host)
+
+Length.lean sets the length of kcr's code against the ideal length of its model. The weight of a list of decisions is the
+product of the chances that the model gave them. The ideal code has the length of the logarithm of that weight. The
+theorems count a code of k bytes as 256^k, and so they stay in whole numbers.
+
+| theorem | says |
+|---|---|
+| weights_whole | the weights of all lists of n decisions sum to 65,536^n |
+| put_length | the bytes of the code take 4 at most over the ideal, and each 0 adds a factor of 257 / 256 at most |
+| encode_length | the same for the stored code, after the coder drops its zero bytes at the end |
+| better_model | a model that gives a list 256^m times the weight lowers the bound by m bytes |
+| lists_short | under any code, fewer than one list in 255 goes in one byte less than its bits |
+
+A formula of the catalog must show what better_model asks: more weight on the data. The limit on random data is
+lists_short, and it holds for any lossless code.
+
+The split of the range takes the floor of range / 65536. I tried the full product in 64 bits in its place. The runs take
+30,000 decisions that each model draws from its own chances. Chance is the chance of a 0, in 1/65536.
+
+| chance | ideal bytes | stored, the C | stored, the full product |
+|---:|---:|---:|---:|
+| 32 | 21 | 21 | 21 |
+| 1,000 | 413 | 413 | 413 |
+| 6,554 | 1,766 | 1,765 | 1,765 |
+| 32,768 | 3,750 | 3,750 | 3,750 |
+| 58,982 | 1,796 | 1,796 | 1,796 |
+| 64,880 | 303 | 303 | 303 |
+| 65,471 | 35 | 35 | 35 |
+| 65,504 | 28 | 28 | 28 |
+| a new one each time | 2,710 | 2,710 | 2,710 |
+
+The full product gains nothing here, and I refute it. A 0 loses to the floor, and a 1 gains it back. Only a better
+model can shorten the code by more than those few bytes.
+
+The check took 297 lists: the nine models above, eleven lengths, and lists of drawn decisions, of 0 alone and of 1 alone.
+The model in Lean gives the length of the C on each of the 270 lists that it ran. The bound holds on all 297. A control
+splits the range by 1/4096, and it breaks the bound on 7.
+
+The bound takes the chances as given. It says nothing of how fast a model learns them.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. I refute the full product.
