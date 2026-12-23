@@ -4,12 +4,14 @@
 
     `harness.py reddo2d check [name...]`  each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named.
     `harness.py reddo2d r2d [name...]`    each *_test.c under utils/test/src/ui/r2d, or those named.
+    `harness.py reddo2d physics [name...]`  each *_test.c under utils/test/src/includes/reddo/physics, or those named.
+
     `harness.py reddo2d demo`             the demo game played from its replay, its digests compared.
     `harness.py reddo2d lights [--at S]`  the lights example played from its replay on the harness's display, and its
                                           window pictured after S seconds to build/harness/lights.png. `--game` plays
                                           another game named lights from the same replay.
-    `harness.py reddo2d full`             the window's checks, the checks of reddo2d, the window, the game compositor
-                                          and the demo, with one summary.
+    `harness.py reddo2d full`             the window's checks, the checks of physics, of reddo2d and of r2d, the
+                                          window, the game compositor and the demo, with one summary.
 
     `harness.py source cross FILE...`     each file compiled for Linux on x86_64 and aarch64 and for macOS on arm64.
     `harness.py source prose`             the comment check of utils/maint/prose, its findings in the changed files.
@@ -35,6 +37,7 @@ ROOT = findroot.root()
 GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
 REDDO2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "reddo2d", "reddo2d_test.sh")
 R2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "r2d", "r2d_test.sh")
+PHYSICS_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "physics", "physics_test.sh")
 GAME_BUILD = os.path.join(ROOT, "includes", "reddo", "reddo2d", "game_compositor", "build.sh")
 DEMO_GAME = os.path.join(ROOT, "examples", "reddo2d", "demo.game")
 DEMO_FOLDER = os.path.join(ROOT, "build", "demo_try")
@@ -99,6 +102,11 @@ def cmd_check(a):
 def cmd_r2d(a):
     """The checks of r2d, each *_test.c under utils/test/src/ui/r2d, or those named"""
     return checks_ran(R2D_CHECKS, a.names, "r2d check")
+
+
+def cmd_physics(a):
+    """The checks of physics, each *_test.c under utils/test/src/includes/reddo/physics, or those named"""
+    return checks_ran(PHYSICS_CHECKS, a.names, "physics check")
 
 
 def game_program(label):
@@ -213,9 +221,10 @@ def cmd_lights(a):
 
 
 def cmd_full(a):
-    """The window's checks, the checks of reddo2d, the window and the game compositor built, and the demo played. Each
-    step runs where the steps before it pass, and one summary follows"""
+    """The checks of the window, of physics, of reddo2d and of r2d. Then the window and the game compositor built, and
+    the demo played. Each step runs where the steps before it pass, and one summary follows"""
     steps = (("window check", lambda: checks_ran(GUI_CHECKS, [], "window check")),
+             ("physics check", lambda: checks_ran(PHYSICS_CHECKS, [], "physics check")),
              ("reddo2d check", lambda: checks_ran(REDDO2D_CHECKS, [], "reddo2d check")),
              ("r2d check", lambda: checks_ran(R2D_CHECKS, [], "r2d check")),
              ("window build", lambda: harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, "window"])),
@@ -329,6 +338,9 @@ def register(sub):
     p = reddo2d.add_parser("r2d", help="each *_test.c under utils/test/src/ui/r2d, or those named")
     p.add_argument("names", nargs="*", help="checks by name")
     p.set_defaults(fn=cmd_r2d)
+    p = reddo2d.add_parser("physics", help="each *_test.c under utils/test/src/includes/reddo/physics, or those named")
+    p.add_argument("names", nargs="*", help="checks by name")
+    p.set_defaults(fn=cmd_physics)
     p = reddo2d.add_parser("demo", help="the demo game played from its replay, each digest compared with the record")
     p.set_defaults(fn=cmd_demo)
     p = reddo2d.add_parser("lights", help="the lights example played from its replay on the harness's display, and "
