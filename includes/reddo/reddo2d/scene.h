@@ -14,7 +14,7 @@
 // of the instances. A map with no object layer has each of its layers under the instances.
 //
 // The lights of a game come to the compositor as lamps at each draw. A shadow caster gives the edges of its shape, and
-// a tile with the flag `shadow` gives the edges of its square (scene.c, scene_draw.c, scene_light.c)
+// a tile with the flag `shadow` gives the edges of its cell (scene.c, scene_draw.c, scene_light.c)
 #ifndef REDDO2D_SCENE_H
 #define REDDO2D_SCENE_H
 #include "../../compositor/compositor.h"
@@ -132,7 +132,7 @@ typedef struct
 //
 // Then it holds the images with the handle of each page, tileset and image layer. It holds the filter of each image for
 // a sprite, a code of COMPOSITOR_FILTER_*. It holds the layer of the compositor for each layer of each map. It holds
-// the tiles past its grid that the largest tile of a map covers.
+// the cells past the grid of each map that its largest tile covers, across and then down.
 //
 // It holds the count of the images of files. The normal map of the image `n` of those is the image `n + bases`, and its
 // mask is the image `n + 2 * bases`. It holds the sprite of each sprite light and the cookie of each light,
@@ -192,7 +192,7 @@ typedef struct
     unsigned int tileset_image[REDDO2D_MAPS][REDDO2D_MAP_TILESETS];
     unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned char layer_place[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
-    unsigned int reach[REDDO2D_MAPS];
+    unsigned int reach[REDDO2D_MAPS][2];
     unsigned int bases;
     unsigned int light_sprite[REDDO2D_LIGHTS];
     unsigned int light_cookie[REDDO2D_LIGHTS];

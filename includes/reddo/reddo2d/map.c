@@ -355,8 +355,8 @@ static unsigned int map_places(Reddo2dMap *map, unsigned int *line_out)
                                 .solid_down = map->solid_down,
                                 .columns = map->width,
                                 .rows = map->height,
-                                .width = REDDO2D_FIXED(map->tile_size),
-                                .height = REDDO2D_FIXED(map->tile_size),
+                                .width = REDDO2D_FIXED(map->tile_width),
+                                .height = REDDO2D_FIXED(map->tile_height),
                                 .edges = PHYSICS_EDGES_CLAMPED};
     return REDDO2D_READ;
 }

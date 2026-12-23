@@ -242,7 +242,7 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
     const embed_u32 flip = (((raw & REDDO2D_MAP_FLIP_ACROSS) != 0u) ? COMPOSITOR_FLIP_ACROSS : 0u) |
                            (((raw & REDDO2D_MAP_FLIP_DOWN) != 0u) ? COMPOSITOR_FLIP_DOWN : 0u);
     // the tiles of a tileset are inside 32767 pixels
-    draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_size) - REDDO2D_FIXED((embed_i32)tileset->tile_height), 0,
+    draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_height) - REDDO2D_FIXED((embed_i32)tileset->tile_height), 0,
                 0, &frame, light, flip, role);
 }
 
@@ -251,18 +251,20 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
 static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, unsigned int at)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
-    const embed_i32 size = REDDO2D_FIXED(map->tile_size);
+    const embed_i32 wide = REDDO2D_FIXED(map->tile_width);
+    const embed_i32 high = REDDO2D_FIXED(map->tile_height);
     // the columns and the rows of a map, and its reach, hold to 65535, which an int holds
     const embed_i32 columns = (embed_i32)map->width;
     const embed_i32 rows = (embed_i32)map->height;
-    const embed_i32 reach = (embed_i32)draw->scene->reach[file];
+    const embed_i32 reach_across = (embed_i32)draw->scene->reach[file][0];
+    const embed_i32 reach_down = (embed_i32)draw->scene->reach[file][1];
     embed_i32 origin_x = 0;
     embed_i32 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
-    const embed_i32 left = draw_inside(draw_floored(-origin_x, size) - reach, 0, columns);
-    const embed_i32 right = draw_inside(draw_floored(draw->width - 1 - origin_x, size) + 1, 0, columns);
-    const embed_i32 top = draw_inside(draw_floored(-origin_y, size), 0, rows);
-    const embed_i32 bottom = draw_inside(draw_floored(draw->height - 1 - origin_y, size) + 1 + reach, 0, rows);
+    const embed_i32 left = draw_inside(draw_floored(-origin_x, wide) - reach_across, 0, columns);
+    const embed_i32 right = draw_inside(draw_floored(draw->width - 1 - origin_x, wide) + 1, 0, columns);
+    const embed_i32 top = draw_inside(draw_floored(-origin_y, high), 0, rows);
+    const embed_i32 bottom = draw_inside(draw_floored(draw->height - 1 - origin_y, high) + 1 + reach_down, 0, rows);
     const embed_u32 place = draw->scene->layer_place[file][at];
     const embed_u32 light = draw_light(layer->opacity);
     for (embed_i32 row = top; row < bottom; row += 1)
@@ -273,7 +275,7 @@ static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file
         {
             if ((gids[column] & REDDO2D_MAP_GID) != 0u)
             {
-                draw_tile(draw, map, file, gids[column], origin_x + (column * size), origin_y + (row * size), place,
+                draw_tile(draw, map, file, gids[column], origin_x + (column * wide), origin_y + (row * high), place,
                           light);
             }
         }

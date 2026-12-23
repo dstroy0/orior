@@ -91,9 +91,9 @@ room the size of its view.
 
 ## Maps
 
-A map is orthogonal and finite, and its tiles are square. Its data is CSV, or base64 with no compression, zlib, gzip
-or zstd. A tileset is in the map, or in a `.tsx` or `.tsj` file of its own. A room is the size of its map, at most
-32767 pixels across and down.
+A map is orthogonal and finite. Its tiles have a width and a height, each from 1 to 4096 pixels. Its data is CSV, or
+base64 with no compression, zlib, gzip or zstd. A tileset is in the map, or in a `.tsx` or `.tsj` file of its own. A
+room is the size of its map, at most 32767 pixels across and down.
 
 A property of a tile that is a bool and true is a flag of the tile. The flag `solid` makes the tile solid, and a
 solid instance stops at it. The event `tile.<object>.<flag>` runs for an instance over a tile with the flag. The flag

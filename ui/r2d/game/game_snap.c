@@ -111,9 +111,9 @@ void game_snap_begun(const GameSnapCfg *args)
     }
     s_snap.begun = 1;
     const Reddo2dPlay *const play = &args->runner->play;
-    const int mapped = (play->game.count.maps != 0u) && (play->maps[0].tile_size != 0u);
-    s_snap.snap.value[R2D_SNAP_GRID_X] = mapped ? (double)play->maps[0].tile_size : R2D_SNAP_GRID;
-    s_snap.snap.value[R2D_SNAP_GRID_Y] = mapped ? (double)play->maps[0].tile_size : R2D_SNAP_GRID;
+    const int mapped = (play->game.count.maps != 0u) && (play->maps[0].tile_width != 0u);
+    s_snap.snap.value[R2D_SNAP_GRID_X] = mapped ? (double)play->maps[0].tile_width : R2D_SNAP_GRID;
+    s_snap.snap.value[R2D_SNAP_GRID_Y] = mapped ? (double)play->maps[0].tile_height : R2D_SNAP_GRID;
     s_snap.snap.value[R2D_SNAP_STEP_X] = s_snap.snap.value[R2D_SNAP_GRID_X] / 2.0;
     s_snap.snap.value[R2D_SNAP_STEP_Y] = s_snap.snap.value[R2D_SNAP_GRID_Y] / 2.0;
 }

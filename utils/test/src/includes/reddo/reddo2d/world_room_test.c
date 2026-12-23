@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_room_test.c: the check of the rooms of a world. The first map of a game is the first room, with its size and
 // the objects of its object layers. An instance over a tile with a flag runs its tile event, and one with a scale
-// of 0 runs none. A move to the next room
-// ends each instance with no destroy event, and the next room comes with its own objects. A layer moves by its speed
-// in each step, and a new room puts each layer back. Last, the begin refuses a map with an object of no type that
-// the game knows, and a map too large for a room
+// of 0 runs none. A tile can be wider than high.
+//
+// A move to the next room ends each instance with no destroy event, and the next room comes with its own objects. A
+// layer moves by its speed in each step, and a new room puts each layer back. Last, the begin refuses a map with an
+// object of no type that the game knows, and a map too large for a room
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
@@ -49,6 +50,16 @@ static const char s_one_text[] =
     " </objectgroup>\n"
     "</map>\n";
 
+// a room of 4 by 3 tiles of 16 by 8 pixels, with a spike at the column 1 of the row 1, and the hero
+static const char s_flat_text[] =
+    "<map orientation=\"orthogonal\" width=\"4\" height=\"3\" tilewidth=\"16\" tileheight=\"8\">\n"
+    " <tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">\n"
+    "  <tile id=\"1\"><properties><property name=\"spike\" type=\"bool\" value=\"true\"/></properties></tile>\n"
+    " </tileset>\n"
+    " <layer name=\"ground\" width=\"4\" height=\"3\"><data encoding=\"csv\">1,1,1,1,1,2,1,1,1,1,1,1</data></layer>\n"
+    " <objectgroup><object type=\"hero\" x=\"16\" y=\"16\"/></objectgroup>\n"
+    "</map>\n";
+
 // a room of 8 by 2 tiles with the hero alone
 static const char s_two_text[] =
     "<map orientation=\"orthogonal\" width=\"8\" height=\"2\" tilewidth=\"16\" tileheight=\"16\">\n"
@@ -81,6 +92,9 @@ static const char s_unknown_text[] = "<map width=\"1\" height=\"1\" tilewidth=\"
 
 // a map of 3000 tiles of 16 pixels across, past 32767 pixels
 static const char s_wide_text[] = "<map width=\"3000\" height=\"1\" tilewidth=\"16\" tileheight=\"16\"/>\n";
+
+// a map of 3000 tiles of 16 pixels down, past 32767 pixels. Its tiles are 8 pixels wide
+static const char s_high_text[] = "<map width=\"1\" height=\"3000\" tilewidth=\"8\" tileheight=\"16\"/>\n";
 
 // the sprites of the game in the order of their names, each 8 pixels across
 static const Reddo2dSprite s_sprites[2] = {
@@ -236,6 +250,38 @@ static void solid_checked(void)
     cli_check(game_of(s_text) == REDDO2D_READ, "the game of the rooms reads again");
 }
 
+// The hero stands at 24, `y` in a room whose tiles are 8 pixels high, for one step. The answer is its health after it
+static embed_i32 flat_spiked(int y)
+{
+    unsigned int line = 0u;
+    if (begun(&s_other, &s_two, &line) != REDDO2D_READ)
+    {
+        return -1;
+    }
+    const unsigned int hero = row_of("hero");
+    s_world.x[hero] = REDDO2D_FIXED(24);
+    s_world.y[hero] = REDDO2D_FIXED(y);
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
+    return s_world.variable[0][hero];
+}
+
+// The spike goes from 16 to 32 across and from 8 to 16 down. The box of the hero goes 4 pixels to each side of its
+// place
+static void sides_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((map_of(&s_other, s_flat_text) == REDDO2D_READ) && (begun(&s_other, &s_two, &line) == REDDO2D_READ) &&
+                  (s_world.room_width == REDDO2D_FIXED(64)) && (s_world.room_height == REDDO2D_FIXED(24)),
+              "a room of 4 by 3 tiles of 16 by 8 pixels is 64 by 24 pixels");
+    cli_check(flat_spiked(12) == REDDO2D_FIXED(2), "an instance over a spike 8 pixels high runs its tile event");
+    cli_check((flat_spiked(20) == REDDO2D_FIXED(3)) && (flat_spiked(4) == REDDO2D_FIXED(3)),
+              "an instance under a spike 8 pixels high, or over it, runs no tile event");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+    cli_check((map_of(&s_other, s_high_text) == REDDO2D_READ) && (begun(&s_one, &s_other, &line) == REDDO2D_RANGE),
+              "a map past 32767 pixels down does not begin");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -269,6 +315,7 @@ int program_main(int word_count, char **words)
     rooms_checked();
     flat_checked();
     solid_checked();
+    sides_checked();
     refusals_checked();
     return cli_on_check();
 }

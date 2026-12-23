@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map.h: the read of a map of Tiled, in TMX through xml.h or in TMJ through cfg_json.h. The words are Tiled's. A map
-// is orthogonal and finite, and its tiles are square. It holds its tilesets, its layers of tiles, of objects and of
-// images, and the objects of its object layers. A group passes its offset, its parallax, its opacity and its
-// visibility to the layers inside it. The map keeps each layer with what it takes.
+// is orthogonal and finite, and its tiles have a width and a height. It holds its tilesets, its layers of tiles, of
+// objects and of images, and the objects of its object layers. A group passes its offset, its parallax, its opacity and
+// its visibility to the layers inside it. The map keeps each layer with what it takes.
 //
 // The data of a layer of tiles is CSV, or base64 with no compression, zlib, gzip, or zstd. Each tile is its gid, with
 // the flips of Tiled in its top four bits. A tileset that a map names by its `source` reads from its own TSX or TSJ
@@ -118,9 +118,9 @@ typedef struct
 // the cells of a map: its tables, its finish, and the flags of each tileset of its own file
 #define REDDO2D_MAP_CELLS (2u + REDDO2D_MAP_TILESETS)
 
-// A map as the read gives it. It holds its size in tiles, and the side of a tile in pixels. Then come its tables,
-// each with its count. They are the layers, the tilesets, the objects, and the gids of its layers of tiles, layer
-// after layer. Last of them are the flags of the tilesets in the map file.
+// A map as the read gives it. It holds its size in tiles, and the width and the height of a tile in pixels, each
+// above 0. Then come its tables, each with its count. They are the layers, the tilesets, the objects, and the gids of
+// its layers of tiles, layer after layer. Last of them are the flags of the tilesets in the map file.
 //
 // The finish gives the names of the flags in order, each a bit, and the bits of each gid. Then it gives the bits of
 // each place, the flips that the gids of its layers hold, and the grid of the solid tiles. Last are the cells of the
@@ -129,7 +129,8 @@ typedef struct
 {
     unsigned int width;
     unsigned int height;
-    unsigned int tile_size;
+    unsigned int tile_width;
+    unsigned int tile_height;
     Reddo2dMapLayer *layers;
     unsigned int layers_count;
     Reddo2dMapTileset *tilesets;
@@ -192,8 +193,8 @@ typedef struct
 // `persistent` is 1, else the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_MARKUP for a file that does not read as XML or JSON, or that has no map.
 // - REDDO2D_UNKNOWN for a map that is not orthogonal, an infinite map, or data in a form that Tiled does not write.
-// - REDDO2D_NUMBER for a number or data that does not read, and REDDO2D_RANGE for a number past its bounds. A map whose
-//   tiles are not square is past its bounds, as are data of another count of tiles than the map.
+// - REDDO2D_NUMBER for a number or data that does not read, and REDDO2D_RANGE for a number past its bounds. A map or a
+//   tile with no width or no height is past its bounds. So are data of another count of tiles than the map.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES or a path past REDDO2D_MAP_PATH_BYTES.
 // - REDDO2D_TOO_LARGE for a table past its bound, and REDDO2D_NO_CELL.
 //

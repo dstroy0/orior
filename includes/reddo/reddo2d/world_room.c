@@ -27,8 +27,8 @@ unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *cons
     for (unsigned int room = 0u; room < game->count.maps; room += 1u)
     {
         const Reddo2dMap *const map = maps[room];
-        if ((((unsigned long long)map->width * map->tile_size) > WORLD_ROOM_PIXELS) ||
-            (((unsigned long long)map->height * map->tile_size) > WORLD_ROOM_PIXELS))
+        if ((((unsigned long long)map->width * map->tile_width) > WORLD_ROOM_PIXELS) ||
+            (((unsigned long long)map->height * map->tile_height) > WORLD_ROOM_PIXELS))
         {
             return REDDO2D_RANGE;
         }
@@ -79,8 +79,8 @@ void world_room_entered(Reddo2dWorld *world, unsigned int room)
     world->room_next = REDDO2D_NONE;
     world->tiles = &map->tiles;
     // a room of 32767 pixels at most, as the begin checks
-    world->room_width = REDDO2D_FIXED(map->width * map->tile_size);
-    world->room_height = REDDO2D_FIXED(map->height * map->tile_size);
+    world->room_width = REDDO2D_FIXED(map->width * map->tile_width);
+    world->room_height = REDDO2D_FIXED(map->height * map->tile_height);
     room_layers_begun(world, map);
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {

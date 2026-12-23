@@ -118,8 +118,9 @@ static void tmx_checked(void)
     unsigned int line = 0u;
     cli_check(read_of(&s_map, s_tmx, &line) == REDDO2D_READ, "a TMX map reads");
     const Reddo2dMap *const map = &s_map;
-    cli_check((map->width == 4u) && (map->height == 3u) && (map->tile_size == 16u) && (map->layers_count == 4u) &&
-                  (map->tilesets_count == 2u) && (map->objects_count == 2u) && (map->gids_count == 24u),
+    cli_check((map->width == 4u) && (map->height == 3u) && (map->tile_width == 16u) && (map->tile_height == 16u) &&
+                  (map->layers_count == 4u) && (map->tilesets_count == 2u) && (map->objects_count == 2u) &&
+                  (map->gids_count == 24u),
               "the map holds its size, its tile, and the counts of its tables");
     cli_check((map->tilesets[0].read == 1u) && (map->tilesets[0].tiles == 4u) &&
                   (map->tilesets[0].image_width == 32u) && (map->tilesets[0].flags_count == 1u) &&
@@ -264,8 +265,10 @@ static void refusals_checked(void)
     cli_check(
         refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\" infinite=\"1\"/>", REDDO2D_UNKNOWN, 1u),
         "an infinite map is refused");
-    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"8\"/>", REDDO2D_RANGE, 1u),
-              "a map whose tiles are not square is refused");
+    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"0\"/>", REDDO2D_RANGE, 1u),
+              "a tile with no height is past its bounds");
+    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"0\" tileheight=\"8\"/>", REDDO2D_RANGE, 1u),
+              "a tile with no width is past its bounds");
     cli_check(refused("<map width=\"2\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<layer>\n"
                       "<data encoding=\"csv\">1</data></layer></map>",
                       REDDO2D_RANGE, 3u),
@@ -290,6 +293,14 @@ static void refusals_checked(void)
                       REDDO2D_RANGE, 2u),
               "a TMJ layer of another count of tiles is refused at its line");
     unsigned int line = 0u;
+    cli_check(
+        (read_of(&s_map, "<map width=\"2\" height=\"3\" tilewidth=\"16\" tileheight=\"8\"/>", &line) == REDDO2D_READ) &&
+            (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner, .line_out = &line) ==
+             REDDO2D_READ) &&
+            (s_map.tile_width == 16u) && (s_map.tile_height == 8u) && (s_map.tiles.width == REDDO2D_FIXED(16)) &&
+            (s_map.tiles.height == REDDO2D_FIXED(8)),
+        "a map with tiles of 16 by 8 reads");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check(
         (read_of(&s_map,
                  "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n"

@@ -427,8 +427,8 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
     return (answer == REDDO2D_READ) ? scene_companions_made(scene, args) : answer;
 }
 
-// The layer of the compositor of each layer of each map of `game`. Then the tiles past the grid that the largest
-// tile of each map covers
+// The layer of the compositor of each layer of each map of `game`. Then the cells past the grid that the largest
+// tile of each map covers, across and down. Each tile counts by its greater side
 static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, const Reddo2dMap *const *maps)
 {
     for (unsigned int file = 0u; file < game->count.maps; file += 1u)
@@ -445,7 +445,7 @@ static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, co
             tiles = tiles || (kind == REDDO2D_MAP_TILE_LAYER);
             objects = objects || (kind == REDDO2D_MAP_OBJECT_LAYER);
         }
-        unsigned int largest = map->tile_size;
+        unsigned int largest = 0u;
         for (unsigned int at = 0u; at < map->tilesets_count; at += 1u)
         {
             const unsigned int side = (map->tilesets[at].tile_width > map->tilesets[at].tile_height)
@@ -453,7 +453,11 @@ static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, co
                                           : map->tilesets[at].tile_height;
             largest = (side > largest) ? side : largest;
         }
-        scene->reach[file] = (map->tile_size != 0u) ? (((largest + map->tile_size) - 1u) / map->tile_size) - 1u : 0u;
+        // the read refuses a tile with no width or no height
+        scene->reach[file][0] =
+            (largest > map->tile_width) ? (((largest + map->tile_width) - 1u) / map->tile_width) - 1u : 0u;
+        scene->reach[file][1] =
+            (largest > map->tile_height) ? (((largest + map->tile_height) - 1u) / map->tile_height) - 1u : 0u;
     }
 }
 

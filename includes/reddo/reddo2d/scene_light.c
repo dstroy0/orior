@@ -14,7 +14,7 @@
 // caster moves its edges in first.
 //
 // The casting option of each caster sets which edges cast and which shadow their own renderer. The casters of one
-// composite group cast the outline of their union. A tile with the flag `shadow` gives each side of its square that no
+// composite group cast the outline of their union. A tile with the flag `shadow` gives each side of its cell that no
 // other such tile covers
 #include "../../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
@@ -1169,13 +1169,14 @@ static void light_tiles(LightGather *gather)
     {
         return;
     }
-    const float side = (float)map->tile_size * gather->scale;
+    const float wide = (float)map->tile_width * gather->scale;
+    const float high = (float)map->tile_height * gather->scale;
     const float origin_x = light_window(gather, 0, view->view_x);
     const float origin_y = light_window(gather, 0, view->view_y);
-    const unsigned int left = light_cell(gather->reach[0] - origin_x, side, map->width);
-    const unsigned int top = light_cell(gather->reach[1] - origin_y, side, map->height);
-    const unsigned int right = light_cell(gather->reach[2] - origin_x, side, map->width);
-    const unsigned int bottom = light_cell(gather->reach[3] - origin_y, side, map->height);
+    const unsigned int left = light_cell(gather->reach[0] - origin_x, wide, map->width);
+    const unsigned int top = light_cell(gather->reach[1] - origin_y, high, map->height);
+    const unsigned int right = light_cell(gather->reach[2] - origin_x, wide, map->width);
+    const unsigned int bottom = light_cell(gather->reach[3] - origin_y, high, map->height);
     for (unsigned int row = top; row <= bottom; row += 1u)
     {
         for (unsigned int column = left; column <= right; column += 1u)
@@ -1187,12 +1188,12 @@ static void light_tiles(LightGather *gather)
             {
                 continue;
             }
-            const float x0 = origin_x + ((float)column * side);
-            const float y0 = origin_y + ((float)row * side);
-            const float sides[4][4] = {{x0, y0, x0, y0 + side},
-                                       {x0, y0 + side, x0 + side, y0 + side},
-                                       {x0 + side, y0 + side, x0 + side, y0},
-                                       {x0 + side, y0, x0, y0}};
+            const float x0 = origin_x + ((float)column * wide);
+            const float y0 = origin_y + ((float)row * high);
+            const float sides[4][4] = {{x0, y0, x0, y0 + high},
+                                       {x0, y0 + high, x0 + wide, y0 + high},
+                                       {x0 + wide, y0 + high, x0 + wide, y0},
+                                       {x0 + wide, y0, x0, y0}};
             const int covered[4] = {
                 light_shadow(map, hidden, across - 1, down, bit), light_shadow(map, hidden, across, down + 1, bit),
                 light_shadow(map, hidden, across + 1, down, bit), light_shadow(map, hidden, across, down - 1, bit)};

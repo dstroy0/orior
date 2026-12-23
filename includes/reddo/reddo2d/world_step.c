@@ -335,17 +335,18 @@ static void step_tiles(Reddo2dWorld *world, unsigned int count)
     {
         return;
     }
-    const embed_i32 size = REDDO2D_FIXED(map->tile_size);
+    const embed_i32 wide = REDDO2D_FIXED(map->tile_width);
+    const embed_i32 high = REDDO2D_FIXED(map->tile_height);
     // the columns and the rows of a map hold to 65535, which an int holds
     const embed_i32 columns = (embed_i32)map->width;
     const embed_i32 rows = (embed_i32)map->height;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         const PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
-        const embed_i32 left = step_inside(box.left / size, columns - 1);
-        const embed_i32 right = step_inside((box.right - 1) / size, columns - 1);
-        const embed_i32 top = step_inside(box.top / size, rows - 1);
-        const embed_i32 bottom = step_inside((box.bottom - 1) / size, rows - 1);
+        const embed_i32 left = step_inside(box.left / wide, columns - 1);
+        const embed_i32 right = step_inside((box.right - 1) / wide, columns - 1);
+        const embed_i32 top = step_inside(box.top / high, rows - 1);
+        const embed_i32 bottom = step_inside((box.bottom - 1) / high, rows - 1);
         const int area = (box.right > box.left) && (box.bottom > box.top);
         const int over = (world->mask[row] != REDDO2D_NONE) && area && (box.right > 0) && (box.bottom > 0) &&
                          (box.left < world->room_width) && (box.top < world->room_height);

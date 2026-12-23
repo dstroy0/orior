@@ -141,11 +141,12 @@ unsigned int map_head_filled(MapRead *read, unsigned int node)
     {
         return REDDO2D_UNKNOWN;
     }
-    if ((map->width == 0u) || (map->height == 0u) || (tile_width == 0u) || (tile_width != tile_height))
+    if ((map->width == 0u) || (map->height == 0u) || (tile_width == 0u) || (tile_height == 0u))
     {
         return REDDO2D_RANGE;
     }
-    map->tile_size = tile_width;
+    map->tile_width = tile_width;
+    map->tile_height = tile_height;
     // a map of 65535 by 65535 tiles at most, whose product fits 64 bits
     return (((unsigned long long)map->width * map->height) > REDDO2D_MAP_PLACES) ? REDDO2D_TOO_LARGE : REDDO2D_READ;
 }
