@@ -129,7 +129,7 @@ static void atlases_checked(void)
     file_made("hero/hero-pma.atlas", s_pma, sizeof(s_pma) - 1u);
     page_made("hero/hero.png", 0xffff0000u);
     page_made("hero/hero-pma.png", 0xff0000ffu);
-    cli_check((imported("hero/hero-ess.json") == 1) && (s_said[0] == '\0'),
+    cli_check((imported("hero/hero-ess.json") == 1) && !text_has(s_said, "note: "),
               "an export with two atlases beside it imports with no note");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero/images/arm.png",
                .joined = path);
@@ -165,10 +165,10 @@ int program_main(int word_count, char **words)
     const R2dConsoleRow *row = NULL;
     cli_check(text_has(s_said, "late.json: note: no atlas is beside the export\n"),
               "an export with no atlas beside it gives a note");
-    cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 4u) &&
+    cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 5u) &&
                   EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
                   (row->type == R2D_CONSOLE_LOG) && text_has(row->text, "late.json:1: note: "),
-              "each note is a log of the Console");
+              "each note is a log of the Console, and so is the name of the skeleton");
     file_made("both.skel", s_head, sizeof(s_head));
     file_made("both.json", s_late, sizeof(s_late) - 1u);
     cli_check(imported("both.skel") == 1,

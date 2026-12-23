@@ -4,8 +4,8 @@
 // Else the folder lists twice, once to count its atlases and once to fill their names into one cell at that count. The
 // names sort once.
 //
-// The images that the skeleton names go into a table at the count of their lines, and sort once. Each find of an image
-// is then a binary search (chain.c). Each cell goes back in the reverse order of its take
+// The images that the skeleton names go into a table at the count of their lines, and sort once (spine_cut_file.c).
+// Each cell goes back in the reverse order of its take
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_cut_internal.h"
@@ -19,10 +19,11 @@ _Static_assert((sizeof(s_atlas_end) - 1u) == SPINE_CUT_ATLAS_END_BYTES,
 // the folder of the art of a skeleton that names none, from the folder of the JSON
 static const char s_images[] = "./images/";
 
-// the name of an atlas of the folder, 0 after its end
+// the name of an atlas of the folder, 0 after its end, and whether the atlas does not read
 typedef struct
 {
     char name[REDDO2D_ART_PATH];
+    unsigned int unread;
 } SpineAtlasName;
 
 // A find of the atlases of a folder. It holds their count and the table of their names with its room. The table is NULL
@@ -38,16 +39,6 @@ typedef struct
 static int spine_atlas_order(const void *left, const void *right)
 {
     const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = REDDO2D_ART_PATH);
-    return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
-}
-
-// the order of two images by the bytes of their names
-static int spine_part_order(const void *left, const void *right)
-{
-    const Reddo2dNameKey *const one = (const Reddo2dNameKey *)left;
-    const Reddo2dNameKey *const other = (const Reddo2dNameKey *)right;
-    const embed_iword order =
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name, .bytes = REDDO2D_CHAIN_BYTES);
     return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
 }
 
@@ -74,8 +65,8 @@ static void spine_atlas_entry(void *context, const char *name, int folder)
     find->count += 1u;
 }
 
-// The folder of the JSON into the cut, and the path of its own atlas into `path_out`. That atlas has the name of the
-// JSON with `.atlas` in place of its end. The answer is REDDO2D_READ, REDDO2D_NONE where that file is not there, or
+// The folder of the JSON into the cut, and the path of its own atlas into `file` of the cut. That atlas has the name of
+// the JSON with `.atlas` in place of its end. The answer is REDDO2D_READ, REDDO2D_NONE where that file is not there, or
 // REDDO2D_TEXT_LONG
 static unsigned int spine_atlas_own(SpineCut *cut)
 {
@@ -98,12 +89,12 @@ static unsigned int spine_atlas_own(SpineCut *cut)
     char name[REDDO2D_ART_PATH];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = args->path + start, .bytes = stem);
     name[stem] = '\0';
-    if (!spine_cut_joined(args->path_out, cut->folder, name, s_atlas_end))
+    if (!spine_cut_joined(cut->file, cut->folder, name, s_atlas_end))
     {
         return REDDO2D_TEXT_LONG;
     }
     unsigned long long size = 0ULL;
-    return platform_file_size(args->path_out, &size) ? REDDO2D_READ : REDDO2D_NONE;
+    return platform_file_size(cut->file, &size) ? REDDO2D_READ : REDDO2D_NONE;
 }
 
 // The lines of the `length` bytes at `text`, each the name of an image. The walk jumps from one line end to the next.
@@ -130,11 +121,22 @@ static unsigned int spine_parts_walked(const char *text, size_t length, Reddo2dN
     return count;
 }
 
+// The atlas `name` of the folder of the JSON cut. The answer is that of spine_cut_atlas, or REDDO2D_TEXT_LONG for a
+// path that does not fit
+static unsigned int spine_atlas_cut(SpineCut *cut, const char *name)
+{
+    if (!spine_cut_joined(cut->file, cut->folder, name, ""))
+    {
+        spine_cut_refused(cut, REDDO2D_TEXT_LONG, name, 0u);
+        return REDDO2D_TEXT_LONG;
+    }
+    return spine_cut_atlas(cut);
+}
+
 // The `count` atlases of `names` cut for the images that the skeleton names. The pages with straight alpha of each
-// atlas go before the pages with `pma`, as a file that is there stays. An atlas that refuses does not stop the next, as
-// it can be the atlas of another skeleton. The answer is REDDO2D_READ, or the first refusal of reddo2d_spine_cut, with
-// its file and its line
-static unsigned int spine_atlases_named_cut(SpineCut *cut, const SpineAtlasName *names, unsigned int count)
+// atlas go before the pages with `pma`, as a cut puts each file once. An atlas that does not read does not stop the
+// next, as it can be the atlas of another skeleton. It gives one refusal. The answer is REDDO2D_READ or REDDO2D_NO_CELL
+static unsigned int spine_atlases_named_cut(SpineCut *cut, SpineAtlasName *names, unsigned int count)
 {
     const Reddo2dSpineCfg *const args = cut->args;
     // each image comes from an attachment of a file below REDDO2D_FILE_BYTES, and so the bytes of them fit a size
@@ -151,57 +153,40 @@ static unsigned int spine_atlases_named_cut(SpineCut *cut, const SpineAtlasName 
     const unsigned int parts =
         platform_text_read(args->parts, 0ULL, text, length) ? spine_parts_walked(text, length, NULL) : 0u;
     // each image is an attachment of the skeleton, and thus the bytes of the names fit a size
-    Reddo2dNameKey *const keys = (parts != 0u) ? (Reddo2dNameKey *)g_platform_guard->temporary_buf_alloc(
-                                                     (size_t)parts * sizeof(Reddo2dNameKey), args->owner)
-                                               : NULL;
-    if (keys == NULL)
+    const size_t keys_bytes = (size_t)parts * sizeof(Reddo2dNameKey);
+    unsigned char *const cell =
+        (parts != 0u) ? (unsigned char *)g_platform_guard->temporary_buf_alloc(keys_bytes + parts, args->owner) : NULL;
+    if (cell == NULL)
     {
         g_platform_guard->buf_release(text, args->owner);
         return REDDO2D_NO_CELL;
     }
+    Reddo2dNameKey *const keys = (Reddo2dNameKey *)(void *)cell;
     (void)spine_parts_walked(text, length, keys);
-    // two attachments can name one image, and a find takes any key of that name
-    unsigned int answer =
-        (statement_sorted(keys, parts, sizeof(Reddo2dNameKey), spine_part_order, args->owner) == REDDO2D_NONE)
-            ? REDDO2D_NO_CELL
-            : REDDO2D_READ;
+    const unsigned int answer = spine_cut_parts_laid(cut, keys, cell + keys_bytes, parts);
     cut->named = 1u;
-    cut->parts = keys;
-    cut->parts_count = parts;
     static const unsigned int s_pages[2] = {SPINE_CUT_PAGES_STRAIGHT, SPINE_CUT_PAGES_PMA};
     // a list with no order has no find, and thus a refusal of the sort cuts no atlas
     const unsigned int turns = (answer == REDDO2D_READ) ? 2u : 0u;
-    char refused[REDDO2D_ART_PATH] = {'\0'};
-    unsigned int refused_line = 0u;
     for (unsigned int turn = 0u; turn < turns; turn += 1u)
     {
         cut->pages = s_pages[turn];
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            const unsigned int each = spine_cut_joined(args->path_out, cut->folder, names[at].name, "")
-                                          ? spine_cut_atlas(cut)
-                                          : REDDO2D_TEXT_LONG;
-            if ((each != REDDO2D_READ) && (answer == REDDO2D_READ))
+            if (names[at].unread == 0u)
             {
-                answer = each;
-                refused_line = *args->line_out;
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = refused, .src = args->path_out, .bytes = REDDO2D_ART_PATH);
+                names[at].unread = (spine_atlas_cut(cut, names[at].name) == REDDO2D_READ) ? 0u : 1u;
             }
         }
     }
-    if ((turns != 0u) && (answer != REDDO2D_READ))
-    {
-        *args->line_out = refused_line;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->path_out, .src = refused, .bytes = REDDO2D_ART_PATH);
-    }
     cut->parts = NULL;
-    g_platform_guard->buf_release(keys, args->owner);
+    g_platform_guard->buf_release(cell, args->owner);
     g_platform_guard->buf_release(text, args->owner);
     return answer;
 }
 
 // The atlases of the folder of the JSON listed, and cut as reddo2d_spine_cut gives it. A folder with none gives the
-// note of it. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+// note of it. The answer is REDDO2D_READ or REDDO2D_NO_CELL. Each refusal of an atlas goes through spine_cut_refused
 static unsigned int spine_atlases_cut(SpineCut *cut)
 {
     const Reddo2dSpineCfg *const args = cut->args;
@@ -232,8 +217,7 @@ static unsigned int spine_atlases_cut(SpineCut *cut)
             : REDDO2D_READ;
     if ((answer == REDDO2D_READ) && (find.count == 1u))
     {
-        answer =
-            spine_cut_joined(args->path_out, cut->folder, names[0].name, "") ? spine_cut_atlas(cut) : REDDO2D_TEXT_LONG;
+        (void)spine_atlas_cut(cut, names[0].name);
     }
     else if ((answer == REDDO2D_READ) && (args->parts != NULL))
     {
@@ -243,8 +227,48 @@ static unsigned int spine_atlases_cut(SpineCut *cut)
     return answer;
 }
 
+// The folder `images` of the art put into the cut as a path from the folder of the JSON, with no `./` before it. The
+// record of the call goes into the cut where that path stays in the folder, and else a note names it. A cut with no
+// record takes none. The answer is REDDO2D_READ or REDDO2D_TEXT_LONG
+static unsigned int spine_images_laid(SpineCut *cut, const char *images)
+{
+    static const char s_slashes[] = "/\\";
+    const char *const start = ((images[0] == '.') && (images[1] == '/')) ? (images + 2u) : images;
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = start, .cap = REDDO2D_ART_PATH);
+    if (length >= REDDO2D_ART_PATH)
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->images, .src = start, .bytes = length + 1u);
+    embed_bool inside = EMBED_TRUE;
+    size_t at = 0u;
+    while (inside && (at < length))
+    {
+        const size_t part =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = start + at, .cap = length - at, .other = s_slashes);
+        inside = (part != 2u) || (start[at] != '.') || (start[at + 1u] != '.');
+        // the part ends at a slash or at the end of the path, and the step goes past the slash
+        at += part + 1u;
+    }
+    const Reddo2dSpineCfg *const args = cut->args;
+    cut->record = inside ? args->record : NULL;
+    if (!inside && (args->record != NULL) && (args->notes_out != NULL))
+    {
+        mmgr_line_put(&args->notes_out->line,
+                      "0: the images are outside the folder of the export, and each file that is there stays: ");
+        mmgr_line_put(&args->notes_out->line, images);
+        mmgr_line_ch(&args->notes_out->line, '\n');
+    }
+    return REDDO2D_READ;
+}
+
 unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args)
 {
+    unsigned int nowhere = 0u;
+    unsigned int *const written_out = (args->written_out != NULL) ? args->written_out : &nowhere;
+    unsigned int *const kept_out = (args->kept_out != NULL) ? args->kept_out : &nowhere;
+    *written_out = 0u;
+    *kept_out = 0u;
     *args->line_out = 0u;
     args->path_out[0u] = '\0';
     const embed_bool unnamed = args->images[0u] == '\0';
@@ -252,7 +276,7 @@ unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args)
     {
         return REDDO2D_READ;
     }
-    // a cut holds four paths of REDDO2D_ART_PATH bytes, and so it goes into a cell in place of the stack
+    // a cut holds paths of REDDO2D_ART_PATH bytes, and so it goes into a cell in place of the stack
     SpineCut *const cut = g_platform_guard->temporary_buf_alloc(sizeof(SpineCut), args->owner);
     if (cut == NULL)
     {
@@ -262,19 +286,32 @@ unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args)
     cut->args = args;
     const unsigned int own = spine_atlas_own(cut);
     unsigned int answer = (own == REDDO2D_NONE) ? REDDO2D_READ : own;
-    answer =
-        ((answer == REDDO2D_READ) && !spine_cut_joined(cut->images, cut->folder, unnamed ? s_images : args->images, ""))
-            ? REDDO2D_TEXT_LONG
-            : answer;
-    if (answer == REDDO2D_READ)
+    answer = (answer == REDDO2D_READ) ? spine_images_laid(cut, unnamed ? s_images : args->images) : answer;
+    if ((answer == REDDO2D_READ) && (own == REDDO2D_READ))
     {
-        answer = (own == REDDO2D_READ) ? spine_cut_atlas(cut) : spine_atlases_cut(cut);
+        (void)spine_cut_atlas(cut);
+    }
+    else if (answer == REDDO2D_READ)
+    {
+        answer = spine_atlases_cut(cut);
     }
     if (unnamed && (cut->filed != 0u))
     {
         mmgr_line_put(&args->text_out->line, "images ");
         mmgr_line_put(&args->text_out->line, s_images);
         mmgr_line_ch(&args->text_out->line, '\n');
+    }
+    if (answer != REDDO2D_READ)
+    {
+        spine_cut_refused(cut, answer, args->path, 0u);
+    }
+    *written_out = cut->written;
+    *kept_out = cut->kept;
+    if (cut->refused != REDDO2D_READ)
+    {
+        answer = cut->refused;
+        *args->line_out = cut->refused_line;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->path_out, .src = cut->refused_path, .bytes = REDDO2D_ART_PATH);
     }
     g_platform_guard->buf_release(cut, args->owner);
     return answer;

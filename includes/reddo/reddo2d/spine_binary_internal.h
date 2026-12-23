@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_binary_internal.h: the read of the binary export of Spine, the file `.skel`. The read writes the JSON that Spine
-// exports for the same skeleton, and the import then reads that JSON (spine.c). Thus one import holds each rule of the
-// format, and the binary has no second one.
+// spine_binary_internal.h: the read of the binary export of Spine, the file `.skel`. The read writes the JSON that
+// Spine exports for the same skeleton, and the import then reads that JSON (spine.c). Thus one import holds each rule
+// of the format, and the binary has no second one.
 //
 // One source holds the reads of the values, the writes of the JSON and the head (spine_binary.c). Another reads the
 // bones, the `slot` records, the constraints and the events (spine_binary_record.c). The skins and the animations have
@@ -35,12 +35,13 @@
 #define SPINE_PLACE_DEFAULT REDDO2D_NONE
 
 // The read of a binary. It holds the bytes of the file with their count, the place of the next byte, and the version of
-// Spine. Then come the line of the JSON, and whether the next member of the JSON is the first of its bracket. `extra` is
-// whether the file holds the data of the editor of Spine.
+// Spine. Then come the line of the JSON, and whether the next member of the JSON is the first of its bracket. `extra`
+// is whether the file holds the data of the editor of Spine.
 //
 // `places` is one cell that holds the lists, each from its place in `starts` with its count in `counts`. An element is
-// the place of a text in the file. `used` is the count of the elements of every list. `answer` is REDDO2D_READ up to the
-// first refusal, and after a refusal each read gives 0
+// the place of a text in the file. `used` is the count of the elements of every list. `images` is the place of the text
+// `images` of the head, 0 where it has none. `answer` is REDDO2D_READ up to the first refusal, and after a refusal each
+// read gives 0. `refused_at` is the place of the next byte at that refusal
 typedef struct
 {
     const unsigned char *bytes;
@@ -54,7 +55,9 @@ typedef struct
     unsigned int starts[SPINE_LISTS];
     unsigned int counts[SPINE_LISTS];
     unsigned int used;
+    unsigned int images;
     unsigned int answer;
+    unsigned int refused_at;
 } SpineBinary;
 
 // The first refusal `answer` of the read kept, where `refused` holds
@@ -77,8 +80,8 @@ unsigned int spine_binary_reference(SpineBinary *binary);
 // Whether the text at `place` is there with a byte at least
 embed_bool spine_binary_held(const SpineBinary *binary, unsigned int place);
 
-// `count` elements put after the last element of the list `list`, each 0. The list begins where it has none. A list takes
-// all its elements before another list takes more
+// `count` elements put after the last element of the list `list`, each 0. The list begins where it has none. A list
+// takes all its elements before another list takes more
 void spine_binary_grown(SpineBinary *binary, unsigned int list, unsigned int count);
 // The element `index` of the list `list` made `place`
 void spine_binary_listed(SpineBinary *binary, unsigned int list, unsigned int index, unsigned int place);

@@ -5,7 +5,9 @@
 // The bytes of a binary tell its version, and no JSON reads as a binary.
 //
 // A member that the import does not know gives one note for each name of a table, with its line. The head of a file
-// before version 3.8 has no place, and the box of the setup pose closes it
+// before version 3.8 has no place, and the box of the setup pose closes it.
+//
+// A file that does not read keeps the folder of the images of its head, and a binary gives the byte of its refusal
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/spine.h"
 #include "../../../../../../includes/reddo/reddo2d/spine_binary_internal.h"
@@ -45,6 +47,23 @@ static unsigned int bytes_imported(const char *file, unsigned int length, const 
     text_kept(&notes, s_notes);
     text_kept(&text, s_text);
     return answer;
+}
+
+// The `length` bytes at `file` imported to a refusal. The answer is the byte of that refusal. The folder of the images
+// of the head goes into `images`, REDDO2D_CHAIN_BYTES bytes
+static unsigned int byte_refused(const void *file, unsigned int length, char *images)
+{
+    PlatformText text;
+    unsigned int line = 0u;
+    unsigned int byte = 1u;
+    platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    // the text of the call holds each byte of the file
+    const unsigned int answer = EMBED_CALL(
+        reddo2d_spine.imported, Reddo2dSpineCfg, .text = (const char *)file, .length = length, .name = "refused",
+        .text_out = &text, .owner = g_view_owner, .line_out = &line, .byte_out = &byte, .images_out = images);
+    cli_check((answer != REDDO2D_READ) && (platform_text_size(&text) == 0ULL), "a damaged file refuses");
+    platform_text_ended(&text);
+    return byte;
 }
 
 // the terminated JSON `json` imported, as above
@@ -284,6 +303,30 @@ static void head_checked(void)
     platform_text_ended(&text);
 }
 
+// The folder of the images and the byte of files that do not read
+static void refusal_checked(void)
+{
+    static const char s_damaged[] = "{\"skeleton\":{\"spine\":\"4.2.11\",\"images\":\"./art/\"},"
+                                    "\"bones\":[{\"name\":\"root\",\"x\":\"wide\"}]}";
+    char images[REDDO2D_CHAIN_BYTES];
+    cli_check((byte_refused(s_damaged, sizeof(s_damaged) - 1u, images) == 0u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = images, .other = "./art/", .cap = sizeof(images)),
+              "a JSON that does not read keeps the folder of its images, and it names no byte");
+    cli_check((byte_refused("{\"skeleton\":", 12u, images) == 0u) && (images[0] == '\0'),
+              "a JSON with no head names no folder of images");
+    // The head of version 4.1: the hash and the version, the place and the size, then the mark of the data of the
+    // editor. Then come the frames of a second, the images and the audio, and then no texts. The name of the one bone
+    // passes the end
+    static const unsigned char s_binary[] = {0, 0, 0,   0,   0,   0,   0,   0,   4, '4', '.', '1', 0,   0,    0,    0,
+                                             0, 0, 0,   0,   0,   0,   0,   0,   0, 0,   0,   0,   1,   0x41, 0xf0, 0,
+                                             0, 7, '.', '/', 'a', 'r', 't', '/', 0, 0,   1,   9,   'r', 'o'};
+    cli_check((byte_refused(s_binary, sizeof(s_binary), images) == 44u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = images, .other = "./art/", .cap = sizeof(images)),
+              "a binary that does not read names its byte, and keeps the folder of its images");
+    cli_check((byte_refused(s_binary, 20u, images) == 20u) && (images[0] == '\0'),
+              "a binary that ends in its head names its end");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -292,5 +335,6 @@ int program_main(int word_count, char **words)
     versions_checked();
     notes_checked();
     head_checked();
+    refusal_checked();
     return cli_on_check();
 }

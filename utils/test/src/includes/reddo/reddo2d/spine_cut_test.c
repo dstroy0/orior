@@ -8,7 +8,10 @@
 //
 // Each frame of an index has a file, and so has the first frame by its name alone. A region that does not cut is a
 // refusal at its line, and the other regions of its atlas cut. A value of an atlas that the import does not know, and a
-// region with no size, each give a note
+// region with no size, each give a note.
+//
+// Each page and each region that does not cut gives one line of the refusals. A cut with a record writes over the
+// images of the last import, and an image that a person changed stays
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/art.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
@@ -19,11 +22,16 @@
 #define CHECK_TEXT 16384u
 static char s_text[CHECK_TEXT];
 static char s_notes[CHECK_TEXT];
+static char s_errors[CHECK_TEXT];
 static unsigned char s_png[CHECK_TEXT];
 static char s_root[PATH_MAX_LEN];
 // the file and the line of the refusal of the last cut
 static char s_refused[REDDO2D_ART_PATH];
 static unsigned int s_line;
+// the record of the cuts, NULL where they take none, and the images that the last cut put and those that stay
+static Reddo2dImportRecord *s_record;
+static unsigned int s_written;
+static unsigned int s_kept;
 
 // the sides of each page of the check
 #define CHECK_PAGE_WIDTH 4u
@@ -117,7 +125,7 @@ static void text_kept(PlatformText *text, char *out)
 }
 
 // The JSON `json`, the file `name` of `folder`, imported and its atlases cut, as r2d does it. The text goes into
-// s_text, and the notes of both calls into s_notes. The answer is that of the cut
+// s_text, the notes of both calls into s_notes, and the refusals into s_errors. The answer is that of the cut
 static unsigned int json_cut(const char *folder, const char *name, const char *json)
 {
     char path[PATH_MAX_LEN];
@@ -126,18 +134,22 @@ static unsigned int json_cut(const char *folder, const char *name, const char *j
     PlatformText text;
     PlatformText notes;
     PlatformText parts;
+    PlatformText errors;
     platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&notes, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&parts, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&errors, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     // a JSON of the check is a few hundred bytes
     const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = CHECK_TEXT);
     const unsigned int imported = EMBED_CALL(
         reddo2d_spine.imported, Reddo2dSpineCfg, .text = json, .length = length, .name = "hero", .text_out = &text,
         .owner = g_view_owner, .line_out = &s_line, .images_out = images, .notes_out = &notes, .parts = &parts);
     cli_check(imported == REDDO2D_READ, "the JSON of the check imports");
-    const unsigned int answer = EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = images,
-                                           .text_out = &text, .notes_out = &notes, .parts = &parts,
-                                           .owner = g_view_owner, .line_out = &s_line, .path_out = s_refused);
+    const unsigned int answer = EMBED_CALL(
+        reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = images, .text_out = &text, .notes_out = &notes,
+        .parts = &parts, .owner = g_view_owner, .line_out = &s_line, .path_out = s_refused, .errors_out = &errors,
+        .record = s_record, .written_out = &s_written, .kept_out = &s_kept);
+    text_kept(&errors, s_errors);
     text_kept(&parts, s_text);
     text_kept(&notes, s_notes);
     text_kept(&text, s_text);
@@ -277,6 +289,141 @@ static void images_checked(void)
               "an atlas with no region names no folder in the text");
 }
 
+// The line of the refusals that begins with the path of the file `name` of `folder`, and then `rest`. The answer is
+// whether that line comes once
+static int refusal_once(const char *folder, const char *name, const char *rest)
+{
+    char line[PATH_MAX_LEN];
+    path_joined(folder, name, line);
+    VerbaLinea more = mmgr_line_over(line, sizeof(line));
+    more.at = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = sizeof(line));
+    mmgr_line_put(&more, rest);
+    const size_t length = mmgr_line_finish(&more);
+    const char *const first = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_errors, .cap = CHECK_TEXT,
+                                         .other = line, .other_len = length);
+    return (first != NULL) && ((first == s_errors) || (first[-1] == '\n')) &&
+           !EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = first + length, .cap = CHECK_TEXT - length, .other = line,
+                       .other_len = length);
+}
+
+// the lines of the refusals
+static unsigned int refusals_counted(void)
+{
+    unsigned int count = 0u;
+    const char *at = s_errors;
+    for (;;)
+    {
+        at = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = CHECK_TEXT, .byte = '\n');
+        if (at == NULL)
+        {
+            return count;
+        }
+        at += 1;
+        count += 1u;
+    }
+}
+
+// An atlas with a page that is not there, and with a frame of an index and a region past their page. Then two atlases,
+// where one does not read
+static void refusals_checked(void)
+{
+    folder_made("refusals");
+    page_made("refusals", "b.png", 0xffff0000u);
+    file_made("refusals", "hero.atlas",
+              "a.png\nsize: 4, 1\nfar\nindex: 0\nbounds: 0, 0, 1, 1\nfarther\nbounds: 1, 0, 1, 1\n\n"
+              "b.png\nsize: 4, 1\nwalk\nindex: 0\nbounds: 9, 0, 1, 1\npast\nbounds: 9, 0, 1, 1\n"
+              "arm\nbounds: 0, 0, 2, 1\n");
+    cli_check((json_cut("refusals", "hero.json", s_json) == REDDO2D_NAME_UNKNOWN) &&
+                  text_ends(s_refused, "refusals/a.png") && (s_line == 0u),
+              "the answer of a cut is its first refusal");
+    cli_check(refusal_once("refusals", "a.png", ": ") && refusal_once("refusals", "hero.atlas", ":11: ") &&
+                  refusal_once("refusals", "hero.atlas", ":14: ") && (refusals_counted() == 3u),
+              "a page that is not there gives one line, and so does each region that does not fit");
+    cli_check((image_color("refusals", "images/arm.png") == 0xffff0000u) && (s_written == 1u) && (s_kept == 0u),
+              "a page that is not there does not stop the next page");
+    folder_made("unread");
+    page_made("unread", "b.png", 0xffff0000u);
+    file_made("unread", "a.atlas", "a.png\nsize: 4\n");
+    file_made("unread", "b.atlas", "b.png\nsize: 4, 1\npma: true\narm\nbounds: 0, 0, 2, 1\n");
+    cli_check((json_cut("unread", "hero.json", s_json) == REDDO2D_WORD_COUNT) &&
+                  refusal_once("unread", "a.atlas", ":2: ") && (refusals_counted() == 1u) && (s_written == 1u),
+              "an atlas that does not read gives one line");
+}
+
+// the record `name` of `folder` begun for the cuts of the check. Its end writes the file of that record
+static void record_begun(const char *folder, const char *name)
+{
+    static Reddo2dImportRecord s_kept_record;
+    char path[PATH_MAX_LEN];
+    path_joined(folder, "", path);
+    s_record = &s_kept_record;
+    cli_check(EMBED_CALL(reddo2d_import_record.begun, Reddo2dImportRecordCfg, .record = s_record, .folder = path,
+                         .name = name, .kind = "spine", .source = "hero.json", .bytes = "", .size = 0ULL,
+                         .owner = g_view_owner, .text_place = platform_place_g_view_owner) == REDDO2D_READ,
+              "a record begins");
+}
+
+static void record_ended(const char *folder, const char *file)
+{
+    char path[PATH_MAX_LEN];
+    path_joined(folder, file, path);
+    cli_check(EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = s_record, .path = path,
+                         .owner = g_view_owner) == REDDO2D_READ,
+              "a record ends");
+    s_record = NULL;
+}
+
+// Three cuts of one atlas with a record, whose page changes before each. A person changes an image before the third
+// one. The atlas gives the file of `run_0` two times, and the region with no index is the first
+static void record_checked(void)
+{
+    folder_made("again");
+    page_made("again", "a.png", 0xffff0000u);
+    page_made("again", "b.png", 0xff00ff00u);
+    file_made("again", "hero.atlas",
+              "a.png\nsize: 4, 1\nrun\nindex: 0\nbounds: 0, 0, 1, 1\n\n"
+              "b.png\nsize: 4, 1\nrun_0\nbounds: 0, 0, 1, 1\narm\nbounds: 0, 0, 1, 1\n");
+    record_begun("again", "hero");
+    cli_check((json_cut("again", "hero.json", s_json) == REDDO2D_READ) && (s_written == 3u) && (s_kept == 0u) &&
+                  (image_color("again", "images/run-0.png") == 0xff00ff00u) &&
+                  (image_color("again", "images/run.png") == 0xffff0000u),
+              "a cut with a record puts each file once");
+    record_ended("again", "hero.import");
+    page_made("again", "b.png", 0xff0000ffu);
+    record_begun("again", "hero");
+    cli_check((json_cut("again", "hero.json", s_json) == REDDO2D_READ) && (s_written == 3u) && (s_kept == 0u) &&
+                  (image_color("again", "images/arm.png") == 0xff0000ffu) &&
+                  (image_color("again", "images/run-0.png") == 0xff0000ffu),
+              "an image that no person changed gets the pixels of the new page");
+    record_ended("again", "hero.import");
+    page_made("again", "images/arm.png", 0xff112233u);
+    page_made("again", "b.png", 0xffffffffu);
+    record_begun("again", "hero");
+    cli_check((json_cut("again", "hero.json", s_json) == REDDO2D_READ) && (s_written == 2u) && (s_kept == 1u) &&
+                  (image_color("again", "images/arm.png") == 0xff112233u) &&
+                  (image_color("again", "images/arm.new.png") == 0xffffffffu),
+              "an image that a person changed stays, and the new one goes beside it");
+    record_ended("again", "hero.import");
+    cli_check((json_cut("again", "hero.json", s_json) == REDDO2D_READ) && (s_written == 0u) && (s_kept == 3u),
+              "with no record, each file that is there stays");
+    folder_made("out");
+    folder_made("out/export");
+    page_made("out/export", "a.png", 0xffff0000u);
+    file_made("out/export", "hero.atlas", "a.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    folder_made("out/images");
+    page_made("out", "images/arm.png", 0xff112233u);
+    record_begun("out/export", "hero");
+    cli_check(
+        (json_cut("out/export", "hero.json",
+                  "{\"skeleton\":{\"spine\":\"4.2.11\",\"images\":\"../images/\"}," CHECK_BODY) == REDDO2D_READ) &&
+            (image_color("out", "images/arm.png") == 0xff112233u) &&
+            (image_color("out", "images/leg.png") == 0xffff0000u) && (s_written == 1u) && (s_kept == 1u) &&
+            same(s_notes, "0: the images are outside the folder of the export, and each file that is there "
+                          "stays: ../images/\n"),
+        "a folder of images outside that of the export cuts with no record, and a note names it");
+    record_ended("out/export", "hero.import");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -289,5 +436,7 @@ int program_main(int word_count, char **words)
     frames_checked();
     values_checked();
     images_checked();
+    refusals_checked();
+    record_checked();
     return cli_on_check();
 }

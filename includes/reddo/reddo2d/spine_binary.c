@@ -25,7 +25,9 @@
 
 void spine_binary_refused(SpineBinary *binary, embed_bool refused, unsigned int answer)
 {
-    binary->answer = (refused && (binary->answer == REDDO2D_READ)) ? answer : binary->answer;
+    const embed_bool first = refused && (binary->answer == REDDO2D_READ);
+    binary->refused_at = first ? binary->at : binary->refused_at;
+    binary->answer = first ? answer : binary->answer;
 }
 
 unsigned int spine_binary_byte(SpineBinary *binary)
@@ -380,14 +382,16 @@ unsigned int spine_binary_version(const unsigned char *bytes, unsigned int lengt
     return binary_version_at(bytes, length, (bytes[0] == 0u) ? 1u : bytes[0], 3u, 3u);
 }
 
-// The next text put as the member `name`, where it has a byte
-static void binary_held_put(SpineBinary *binary, const char *name)
+// The next text put as the member `name`, where it has a byte. The answer is its place, 0 where it has none
+static unsigned int binary_held_put(SpineBinary *binary, const char *name)
 {
     const unsigned int place = spine_binary_text(binary);
-    if (spine_binary_held(binary, place))
+    if (!spine_binary_held(binary, place))
     {
-        spine_binary_text_put(binary, name, place);
+        return 0u;
     }
+    spine_binary_text_put(binary, name, place);
+    return place;
 }
 
 // The head `skeleton` of the JSON, and the table of texts after it
@@ -418,11 +422,11 @@ static void binary_head_put(SpineBinary *binary)
     if (binary->extra)
     {
         spine_binary_float_put(binary, "fps", 30.0);
-        binary_held_put(binary, "images");
+        binary->images = binary_held_put(binary, "images");
     }
     if (binary->extra && (binary->version >= SPINE_VERSION(3u, 7u)))
     {
-        binary_held_put(binary, "audio");
+        (void)binary_held_put(binary, "audio");
     }
     spine_binary_closed(binary, '}');
     const unsigned int count = (binary->version >= SPINE_VERSION(3u, 8u)) ? spine_binary_count(binary) : 0u;
@@ -430,6 +434,29 @@ static void binary_head_put(SpineBinary *binary)
     for (unsigned int at = 0u; (binary->answer == REDDO2D_READ) && (at < count); at += 1u)
     {
         spine_binary_listed(binary, SPINE_LIST_STRINGS, at, spine_binary_text(binary));
+    }
+}
+
+// The text `images` of the head of the refused read `binary` put into `images_out` of the call. It stays empty for a
+// head with none, for a text past its room, and for a text that the import of a JSON refuses
+static void binary_images_kept(const Reddo2dSpineCfg *args, SpineBinary *binary)
+{
+    if (binary->images == 0u)
+    {
+        return;
+    }
+    binary->at = binary->images;
+    binary->answer = REDDO2D_READ;
+    // the text has a byte at least, and its count is one more than its bytes
+    const unsigned int length = spine_binary_count(binary) - 1u;
+    // a char holds each byte of the file, and the read of the text left its end inside the file
+    const char *const text = (const char *)&binary->bytes[binary->at];
+    static const char s_refused[] = "\"\r\n";
+    const size_t read = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = s_refused);
+    if ((read == length) && (length < REDDO2D_CHAIN_BYTES))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->images_out, .src = text, .bytes = length);
+        args->images_out[length] = '\0';
     }
 }
 
@@ -475,6 +502,14 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
         spine_binary_animations_put(&binary);
         spine_binary_closed(&binary, '}');
         answer = binary.answer;
+        if ((answer != REDDO2D_READ) && (args->byte_out != NULL))
+        {
+            *args->byte_out = binary.refused_at;
+        }
+        if ((answer != REDDO2D_READ) && (args->images_out != NULL))
+        {
+            binary_images_kept(args, &binary);
+        }
     }
     g_platform_guard->buf_release(places, args->owner);
     // the line of a text past its bound fills, and its bytes are then not whole

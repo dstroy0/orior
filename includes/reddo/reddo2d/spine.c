@@ -326,6 +326,19 @@ static void spine_cells_ended(SpineCells *cells, const CellOwner *owner)
     }
 }
 
+// The `images` of the head into `images_out`, before any other read. Thus a refusal of a later part keeps them. A text
+// that does not read stays empty here, as the write of the head refuses it at its line
+static void spine_images_read(SpineImport *import, char *images_out)
+{
+    if (spine_text(import, spine_member(import, 0u, "skeleton"), "images", SPINE_TEXT, images_out,
+                   REDDO2D_CHAIN_BYTES) != REDDO2D_READ)
+    {
+        images_out[0] = '\0';
+    }
+    // a refusal of the next part names its own node
+    import->node = 0u;
+}
+
 // The JSON of the call `args` imported, as spine.h gives it. `binary` is whether a binary gave that JSON
 static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool binary)
 {
@@ -360,6 +373,10 @@ static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool 
     import.out = &args->text_out->line;
     import.owner = args->owner;
     unsigned int counts[SPINE_TABLES] = {0u, 0u, 0u};
+    if ((args->images_out != NULL) && (import.tokens[0].type == CFG_JSON_OBJECT))
+    {
+        spine_images_read(&import, args->images_out);
+    }
     unsigned int answer = (import.tokens[0].type == CFG_JSON_OBJECT) ? spine_version_read(&import, 0u) : REDDO2D_MARKUP;
     if (args->late_out != NULL)
     {
@@ -371,11 +388,6 @@ static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool 
     answer = (answer == REDDO2D_READ) ? spine_records_written(&import, args->name) : answer;
     answer = (answer == REDDO2D_READ) ? spine_skins_written(&import) : answer;
     answer = (answer == REDDO2D_READ) ? spine_animations_written(&import) : answer;
-    // the head wrote `images` through a text of this kind and room, and so this read gives REDDO2D_READ too
-    answer = ((answer == REDDO2D_READ) && (args->images_out != NULL))
-                 ? spine_text(&import, spine_member(&import, 0u, "skeleton"), "images", SPINE_TEXT, args->images_out,
-                              REDDO2D_CHAIN_BYTES)
-                 : answer;
     answer = (answer == REDDO2D_READ) ? spine_unknown_noted(&import) : answer;
     if (answer != REDDO2D_READ)
     {
@@ -399,6 +411,14 @@ unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
     if (args->boxed_out != NULL)
     {
         *args->boxed_out = 0u;
+    }
+    if (args->byte_out != NULL)
+    {
+        *args->byte_out = 0u;
+    }
+    if (args->images_out != NULL)
+    {
+        args->images_out[0] = '\0';
     }
     // the bytes of the file read with no sign, which each char of the text holds the same
     const unsigned int version = spine_binary_version((const unsigned char *)(const void *)args->text, args->length);

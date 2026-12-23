@@ -133,26 +133,36 @@ the commands. A press on a row puts it into the chart at the foot of the frame.
 ### Spine import
 
 r2d imports Spine skeleton data from its JSON export (`.json`) or its binary export (`.skel`), versions
-3.5 to 4.3. Run **Assets > Import Spine Skeleton** (Ctrl+Alt+I), or `imp r2d import-spine <json|skel>`
-with r2d open, and the path of the file from the project root. The import:
+3.5 to 4.3. Run **Assets > Import Spine Skeleton** (Ctrl+Alt+I), or `imp r2d import-spine <json|skel>...`
+with r2d open, and the path of each file from the project root. A file that does not import does not
+stop the next one. For each file, the import:
 
 1. Converts the bones, slots, skins, constraints, attachments and animations to a `.skeleton` file
    beside the export, with the same base name.
 2. Unpacks the texture atlas into one PNG per region, in the images folder that the skeleton data
    names. The atlas is the `.atlas` file with the base name of the export, else the one `.atlas` file
    in its folder. Rotated regions turn back, stripped whitespace comes back as transparent pixels,
-   and pages with premultiplied alpha convert to straight alpha. A PNG that is already there stays.
+   and pages with premultiplied alpha convert to straight alpha. A region or a page that does not
+   unpack does not stop the others, and each gives its own error.
 
    With more `.atlas` files, each gives the regions that the skeleton uses. A page with straight
    alpha goes before one with premultiplied alpha. Where the export names no images folder, the PNGs
    go into `images/` beside it, and the skeleton names that folder.
-3. Opens the new skeleton in r2d.
+3. Writes a digest of each file into `<name>.import` beside the export.
+
+Then r2d opens the first new skeleton.
+
+A second import writes over the files of the first one. A file that you changed stays, and so does a
+file that no import wrote. The new file then goes beside it, such as `hero.new.skeleton` or
+`arm.new.png`. An images folder outside the folder of the export has no digests, and each PNG that is
+already there stays.
 
 Spine is y-up, and a positive rotation is counterclockwise. reddo2d is y-down, and a positive
 rotation is clockwise. Thus the import negates each y, each rotation and each shear, and it flips the
 bend direction of each IK constraint. It drops data that only the Spine editor uses, such as the
-edges of a mesh. A value that the skeleton format cannot hold stops the import, with the file and the
-reason, and with the line for a JSON export.
+edges of a mesh. A value that the skeleton format cannot hold stops the import of that skeleton, with
+the file and the reason. The error gives the line of a JSON export, or the byte of a binary export.
+The atlas unpacks all the same.
 
 ```sh
 ui/cli/build.sh library                          # the library that each program links
