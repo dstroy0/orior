@@ -3,12 +3,13 @@
 // spine_value.c: the reads of the values of the JSON of Spine, and the writes of the words of the text. The read of a
 // number takes the bytes of its token, an exponent among them. The write of a number gives a decimal with no exponent,
 // as the read of a skeleton takes it (statement.c)
+#include "../../arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_internal.h"
 
-// the bytes of a number of the JSON at most, with its end
-#define SPINE_NUMBER_BYTES 64u
+// the bytes that a number in quotes can begin with
+static const char s_number_begins[] = "-.0123456789";
 
 // the numbers on one line of a list
 #define SPINE_LINE_NUMBERS 8u
@@ -45,17 +46,20 @@ unsigned int spine_number(SpineImport *import, unsigned int node, const char *na
     }
     import->node = found;
     const CfgJsonToken *const token = &import->tokens[found];
-    const size_t length = token->end - token->start;
-    if ((token->type != CFG_JSON_NUMBER) || (length >= SPINE_NUMBER_BYTES))
+    const char *const first = import->text + token->start;
+    // The read of a double skips a blank and takes a sign of its own, and so the first byte decides. A text with no
+    // byte begins with its last quote
+    const embed_bool begins =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = first, .cap = 1u, .other = s_number_begins) != 0u;
+    if (((token->type != CFG_JSON_NUMBER) && (token->type != CFG_JSON_STRING)) || !begins)
     {
         return REDDO2D_NUMBER;
     }
-    char digits[SPINE_NUMBER_BYTES];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = import->text + token->start, .bytes = length);
-    digits[length] = '\0';
     const char *end = NULL;
-    const double read_value = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
-    if (end != (digits + length))
+    // The node stands inside the object of the file. Thus a quote, a comma, a blank or a bracket comes after it, and
+    // the read of the digits stops there
+    const double read_value = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = first, .end = &end);
+    if ((end != (import->text + token->end)) || !arith_finite(read_value))
     {
         return REDDO2D_NUMBER;
     }
@@ -71,12 +75,14 @@ unsigned int spine_truth(SpineImport *import, unsigned int node, const char *nam
         return REDDO2D_READ;
     }
     import->node = found;
-    const CfgJsonType type = import->tokens[found].type;
-    if ((type != CFG_JSON_TRUE) && (type != CFG_JSON_FALSE))
+    const CfgJsonToken *const token = &import->tokens[found];
+    // cfg_json_names takes a text alone. A word with no quotes has a type of its own
+    const embed_bool truth = (token->type == CFG_JSON_TRUE) || cfg_json_names(import->text, token, "true");
+    if (!truth && (token->type != CFG_JSON_FALSE) && !cfg_json_names(import->text, token, "false"))
     {
         return REDDO2D_NUMBER;
     }
-    *value = type == CFG_JSON_TRUE;
+    *value = truth;
     return REDDO2D_READ;
 }
 

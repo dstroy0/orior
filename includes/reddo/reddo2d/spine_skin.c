@@ -377,3 +377,62 @@ unsigned int spine_skins_written(SpineImport *import)
     }
     return answer;
 }
+
+// the members of an attachment that no row has, for each body, and the members of a skin
+static const char *const s_plain_more[] = {"type", "name", "path", "slot", "sequence", "convex", "inverse"};
+static const char *const s_polygon_more[] = {"type",   "name",    "path",     "slot",       "sequence",
+                                             "convex", "inverse", "vertices", "vertexCount"};
+static const char *const s_mesh_more[] = {"type",    "name", "path",      "slot",  "sequence", "convex",
+                                          "inverse", "uvs",  "triangles", "edges", "vertices"};
+static const char *const s_path_more[] = {"type",   "name",    "path",     "slot",        "sequence",
+                                          "convex", "inverse", "vertices", "vertexCount", "lengths"};
+static const char *const s_skin_more[] = {"name", "bones",   "ik",     "transform",
+                                          "path", "physics", "slider", "attachments"};
+
+// The members of each attachment of the object `attachments` of a skin, by its type. The import wrote each attachment
+// before this walk, and so each type and each entry reads
+static void spine_attachments_members(SpineImport *import, unsigned int attachments)
+{
+    static const SpineMembers s_bodies[SPINE_BODY_PATH + 1u] = {{NULL, 0u, s_plain_more, SPINE_ROWS(s_plain_more)},
+                                                                {NULL, 0u, s_polygon_more, SPINE_ROWS(s_polygon_more)},
+                                                                {NULL, 0u, s_mesh_more, SPINE_ROWS(s_mesh_more)},
+                                                                {NULL, 0u, s_path_more, SPINE_ROWS(s_path_more)}};
+    unsigned int slot_key = attachments + 1u;
+    for (unsigned int at = 0u; at < spine_count(import, attachments); at += 1u)
+    {
+        const unsigned int entries = slot_key + 1u;
+        unsigned int entry = entries + 1u;
+        for (unsigned int entry_at = 0u; entry_at < spine_count(import, entries); entry_at += 1u)
+        {
+            const SpineType *type = NULL;
+            if (spine_type_read(import, entry + 1u, &type) == REDDO2D_READ)
+            {
+                SpineMembers known = s_bodies[type->body];
+                known.rows = type->rows;
+                known.rows_count = type->rows_count;
+                // the type is a row of s_types, and its place there is below SPINE_TYPES
+                spine_members_walked(import, SPINE_MEMBERS_ATTACHMENT + (unsigned int)(type - s_types), entry + 1u,
+                                     &known);
+            }
+            entry = import->tokens[entry + 1u].next;
+        }
+        slot_key = import->tokens[entries].next;
+    }
+}
+
+void spine_skins_members(SpineImport *import)
+{
+    static const SpineMembers s_skin = {NULL, 0u, s_skin_more, SPINE_ROWS(s_skin_more)};
+    const unsigned int skins = spine_member(import, 0u, "skins");
+    const embed_bool listed = import->version >= SPINE_VERSION(3u, 8u);
+    unsigned int element = skins + 1u;
+    for (unsigned int at = 0u; at < spine_count(import, skins); at += 1u)
+    {
+        if (listed)
+        {
+            spine_members_walked(import, SPINE_MEMBERS_SKIN, element, &s_skin);
+        }
+        spine_attachments_members(import, listed ? spine_member(import, element, "attachments") : (element + 1u));
+        element = listed ? import->tokens[element].next : import->tokens[element + 1u].next;
+    }
+}

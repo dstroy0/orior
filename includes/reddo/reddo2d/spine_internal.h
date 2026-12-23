@@ -61,16 +61,46 @@ typedef struct
     unsigned int skin;
 } SpineKey;
 
-// An import. It holds the text of the JSON with its tokens, the line of the text that it writes, and the version of
-// Spine. Then come the tables of the records, each with its count. For each place in the order of the file, the order
-// of a table holds the place of its record. Then come the keys of one animation with their count, and the owner of
-// the cells. Last is the node of the last read, for the line of a refusal
+// A member of the JSON that the import does not know. It holds the bytes of its name in the text with their count, and
+// the place of its table among the tables of the walk. Last is the node of its name
+typedef struct
+{
+    const char *word;
+    unsigned int length;
+    unsigned int table;
+    unsigned int node;
+} SpineUnknown;
+
+// The tables of the walk of the members. They are the file itself, the head, the bones, the `slot` records and the
+// constraints of each kind. Then come the events, the skins, the attachments of each type, the animations and the keys
+// of an event
+#define SPINE_MEMBERS_FILE 0u
+#define SPINE_MEMBERS_HEAD 1u
+#define SPINE_MEMBERS_BONE 2u
+#define SPINE_MEMBERS_SLOT 3u
+#define SPINE_MEMBERS_CONSTRAINT 4u
+#define SPINE_MEMBERS_EVENT 8u
+#define SPINE_MEMBERS_SKIN 9u
+#define SPINE_MEMBERS_ATTACHMENT 10u
+#define SPINE_MEMBERS_ANIMATION 17u
+#define SPINE_MEMBERS_EVENT_KEY 18u
+
+// An import. It holds the text of the JSON with its tokens, and whether a binary gave that text. Then come the line of
+// the text that it writes, the version of the shape that it reads, and the version that the file gives. A version of a
+// form that does not read counts as one after the last. Then come the tables of the records, each with its count. For
+// each place in the order of the file, the order of a table holds the place of its record.
+//
+// Then come the keys of one animation with their count, and the owner of the cells. Then comes the node of the last
+// read, for the line of a refusal. Last are the text of the notes, NULL for none, and the table of the unknown members
+// with their count. The walk of the members counts them where the table is NULL
 typedef struct
 {
     const char *text;
     const CfgJsonToken *tokens;
+    embed_bool binary;
     VerbaLinea *out;
     unsigned int version;
+    unsigned int given;
     SpineRecord *records[SPINE_TABLES];
     unsigned int *orders[SPINE_TABLES];
     unsigned int counts[SPINE_TABLES];
@@ -78,6 +108,9 @@ typedef struct
     unsigned int keys_count;
     const CellOwner *owner;
     unsigned int node;
+    PlatformText *notes;
+    SpineUnknown *unknown;
+    unsigned int unknown_count;
 } SpineImport;
 
 // The kinds of a value of a row. They are a number, a truth, a word, and a text in double quotes where it holds a
@@ -106,6 +139,15 @@ typedef struct
     double fallback;
 } SpineRow;
 
+// The members of a record that the import knows: the members of its rows, and more members that a read of its own takes
+typedef struct
+{
+    const SpineRow *rows;
+    unsigned int rows_count;
+    const char *const *more;
+    unsigned int more_count;
+} SpineMembers;
+
 // The kinds of a text of Spine. A text holds any byte but a double quote, and a name also holds no blank and no
 // bracket. A link of a chain also holds no dot
 #define SPINE_TEXT 0u
@@ -122,9 +164,10 @@ unsigned int spine_member(const SpineImport *import, unsigned int node, const ch
 // The count of the elements of the array or of the members of the object `node`, 0 for another node or the node 0
 unsigned int spine_count(const SpineImport *import, unsigned int node);
 // The member `name` of the object `node` read as a number into `value`, or the node `node` itself where `name` is NULL.
-// The value stays where the node has no such member. The answer is REDDO2D_READ, or REDDO2D_NUMBER
+// A number in quotes reads as the same number. The value stays where the node has no such member. The answer is
+// REDDO2D_READ, or REDDO2D_NUMBER for a value that is no finite number
 unsigned int spine_number(SpineImport *import, unsigned int node, const char *name, double *value);
-// The member `name` read as a truth into `value`, as above
+// The member `name` read as a truth into `value`, in quotes or not, as above
 unsigned int spine_truth(SpineImport *import, unsigned int node, const char *name, embed_bool *value);
 // The member `name` read as a text of the kind `kind` into `out` of `room` bytes, or the node itself where `name` is
 // NULL. A node with no such member gives an empty text. The answer is REDDO2D_READ, REDDO2D_UNKNOWN for a byte that
@@ -151,6 +194,25 @@ void spine_word_put(VerbaLinea *out, const char *word);
 // a refusal of spine_number
 unsigned int spine_list_put(SpineImport *import, const char *word, unsigned int array, unsigned int first,
                             unsigned int count, unsigned int flip);
+
+// The line of the JSON that holds the node `node`, from 1
+unsigned int spine_line(const SpineImport *import, unsigned int node);
+// A note put on the notes as one line: the line of the node `node`, the text `text`, and the bytes of the node `word`
+// in the JSON. The note names no word where `word` is 0 or is no text and no number. The line is 0 for a binary, as a
+// line of its JSON names no line of the file. A call with no notes puts none
+void spine_note_put(const SpineImport *import, unsigned int node, const char *text, unsigned int word);
+// A note for each member that the import does not know, one for each name of a table, at the first record that has it.
+// The notes go out in the order of the file (spine_note.c). The answer is REDDO2D_READ or REDDO2D_NO_CELL
+unsigned int spine_unknown_noted(SpineImport *import);
+// The walk of the members of the object `node`, a record of the table `table`. The call adds one to the count of the
+// unknown members for each member that `known` does not have. It also fills the table of them, where that table is
+// there. The walk of the import runs once to count and once to fill, and so each member fits
+void spine_members_walked(SpineImport *import, unsigned int table, unsigned int node, const SpineMembers *known);
+// The walks of the members of each record. The first takes the head, the bones, the `slot` records, the constraints and
+// the events. The second takes the skins with their attachments, and the third the animations with their event keys
+void spine_records_members(SpineImport *import);
+void spine_skins_members(SpineImport *import);
+void spine_animations_members(SpineImport *import);
 
 // The head, the bones, the `slot` records, the constraints and the events of the import, the skeleton named `name`.
 // The answer is REDDO2D_READ or a refusal of reddo2d_spine_imported

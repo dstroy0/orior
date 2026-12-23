@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spine_binary.c: the reads of the values of the binary of Spine, and the writes of the JSON (spine_binary_internal.h).
-// Each element of a list takes a byte of the file at least. Thus one cell of as many elements as the file has bytes holds
-// every list
+// Each element of a list takes a byte of the file at least. Thus one cell of as many elements as the file has bytes
+// holds every list
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_binary_internal.h"
@@ -183,8 +183,8 @@ static void binary_quoted(SpineBinary *binary, unsigned int place)
         size_t left = (count == 0u) ? 0u : (count - 1u);
         while (left != 0u)
         {
-            const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = left,
-                                          .other = s_escaped);
+            const size_t run =
+                EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = left, .other = s_escaped);
             (void)mmgr_line_put_n(binary->out, text, run);
             if (run < left)
             {
@@ -309,31 +309,75 @@ void spine_binary_mark_put(SpineBinary *binary, const char *name, embed_bool val
     }
 }
 
-// The version in the text at `at`, whose major version is `major`, 0 where no such version is there. A version of Spine
-// is one digit, a dot, one digit and a dot, and then its last part
-static unsigned int binary_version_at(const unsigned char *bytes, unsigned int length, unsigned int at,
-                                      unsigned int major)
+// the digits of a version, and the blanks of a JSON
+static const char s_version_digits[] = "0123456789";
+static const char s_blanks[] = " \t\r\n";
+
+// The number of the one or two digits at the terminated `text`, and their count into `digits`. The answer is
+// SPINE_VERSION_NONE where no digit or more than two are there
+#define SPINE_VERSION_NONE 100u
+static unsigned int binary_digits(const char *text, size_t *digits)
 {
-    if ((length < 6u) || (at > (length - 6u)))
+    // the read of a number skips a blank and takes a sign, and so the span of the digits comes first
+    *digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = 3u, .other = s_version_digits);
+    // two digits are far inside an unsigned int
+    return ((*digits == 1u) || (*digits == 2u)) ? (unsigned int)EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text)
+                                                : SPINE_VERSION_NONE;
+}
+
+// The version of the text whose count is the byte at `at`, 0 where no version from the major version `first` to `last`
+// is there. The count is one more than the bytes, and a version takes 3 bytes at least: a digit, a dot and a digit
+static unsigned int binary_version_at(const unsigned char *bytes, unsigned int length, unsigned int at,
+                                      unsigned int first, unsigned int last)
+{
+    if ((at >= length) || (bytes[at] < 4u) || (bytes[at] >= 0x80u) || ((bytes[at] - 1u) > (length - at - 1u)))
     {
         return 0u;
     }
-    const unsigned char *const text = &bytes[at + 1u];
-    // the count of the text is one more than its bytes, and a version takes 5 bytes at least
-    const embed_bool held = (bytes[at] >= 6u) && (bytes[at] < 0x80u) && ((unsigned int)(text[0] - '0') == major) &&
-                            (text[1] == '.') && (text[2] >= '0') && (text[2] <= '9') && (text[3] == '.');
-    return held ? SPINE_VERSION(major, (unsigned int)(text[2] - '0')) : 0u;
+    // a count below 0x80 is 126 bytes at most
+    char text[128];
+    const unsigned int count = bytes[at] - 1u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = &bytes[at + 1u], .bytes = count);
+    text[count] = '\0';
+    size_t digits = 0u;
+    const unsigned int major = binary_digits(text, &digits);
+    if ((major < first) || (major > last) || (text[digits] != '.'))
+    {
+        return 0u;
+    }
+    const char *const second = &text[digits + 1u];
+    const unsigned int minor = binary_digits(second, &digits);
+    // a version goes on with a dot or with the mark of a beta, or it ends
+    const embed_bool ends = (second[digits] == '.') || (second[digits] == '-') || (second[digits] == '\0');
+    return ((minor < SPINE_VERSION_NONE) && ends) ? SPINE_VERSION(major, minor) : 0u;
+}
+
+// Whether the file begins as a JSON does: a bracket and then a quote, with blanks around the bracket
+static embed_bool binary_is_json(const unsigned char *bytes, unsigned int length)
+{
+    // a char holds each byte of the file
+    const char *const text = (const char *)bytes;
+    const size_t bracket = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = s_blanks);
+    if ((bracket >= length) || (text[bracket] != '{'))
+    {
+        return EMBED_FALSE;
+    }
+    const size_t from = bracket + 1u;
+    const size_t quote =
+        from + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + from, .cap = length - from, .other = s_blanks);
+    return (quote < length) && (text[quote] == '"');
 }
 
 unsigned int spine_binary_version(const unsigned char *bytes, unsigned int length)
 {
-    // From version 4.0 the hash is SPINE_HASH_BYTES bytes. Before it, the hash is a text of fewer than 127 bytes
-    const unsigned int late = binary_version_at(bytes, length, SPINE_HASH_BYTES, 4u);
-    if ((late != 0u) || (length == 0u))
+    // From version 4.0 the hash is SPINE_HASH_BYTES bytes, which can have any value. Thus its version comes before the
+    // test of a JSON. Up to version 3.8 the hash is a text of fewer than 127 bytes, which holds no quote
+    const unsigned int late = binary_version_at(bytes, length, SPINE_HASH_BYTES, 4u, SPINE_VERSION_NONE - 1u);
+    if ((late != 0u) || (length == 0u) || (bytes[0] >= 0x80u) || binary_is_json(bytes, length))
     {
         return late;
     }
-    return binary_version_at(bytes, length, (bytes[0] == 0u) ? 1u : bytes[0], 3u);
+    return binary_version_at(bytes, length, (bytes[0] == 0u) ? 1u : bytes[0], 3u, 3u);
 }
 
 // The next text put as the member `name`, where it has a byte
@@ -393,11 +437,13 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
 {
     // the bytes of the file read with no sign, which each char of the text holds the same
     const unsigned char *const bytes = (const unsigned char *)(const void *)args->text;
-    const unsigned int version = spine_binary_version(bytes, args->length);
-    if ((version < SPINE_VERSION_FIRST) || (version > SPINE_VERSION_LAST))
+    const unsigned int given = spine_binary_version(bytes, args->length);
+    if (given < SPINE_VERSION_FIRST)
     {
         return REDDO2D_UNKNOWN;
     }
+    // a version after the last one takes the shape of the last one, and the read of its JSON puts the note
+    const unsigned int version = (given > SPINE_VERSION_LAST) ? SPINE_VERSION_LAST : given;
     // a file is below REDDO2D_FILE_BYTES, and so the bytes of a list of its length fit a size
     const size_t room = (size_t)args->length * sizeof(unsigned int);
     unsigned int *const places = g_platform_guard->temporary_buf_alloc(room, args->owner);
@@ -407,8 +453,8 @@ unsigned int spine_binary_written(const Reddo2dSpineCfg *args, PlatformText *jso
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = places, .val = 0u, .bytes = room);
     unsigned int answer = REDDO2D_READ;
-    // A linked mesh names its skin by the place of that skin, which can come later in the file. The first pass fills the
-    // lists, and the second pass writes the JSON again with every name
+    // A linked mesh names its skin by the place of that skin, which can come later in the file. The first pass fills
+    // the lists, and the second pass writes the JSON again with every name
     for (unsigned int pass = 0u; (answer == REDDO2D_READ) && (pass < SPINE_PASSES); pass += 1u)
     {
         platform_text_cut(json, 0ULL);

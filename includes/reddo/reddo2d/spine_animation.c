@@ -743,3 +743,30 @@ unsigned int spine_animations_written(SpineImport *import)
     }
     return answer;
 }
+
+// the members of an animation, and the members of a key of an event that no row has
+static const char *const s_animation_more[] = {
+    "bones",  "slots",  "ik",          "transform", "path",      "paths",           "physics",
+    "slider", "deform", "attachments", "drawOrder", "draworder", "drawOrderFolder", "events"};
+static const char *const s_event_more[] = {"time", "name"};
+
+void spine_animations_members(SpineImport *import)
+{
+    static const SpineMembers s_animation = {NULL, 0u, s_animation_more, SPINE_ROWS(s_animation_more)};
+    static const SpineMembers s_event = {s_event_rows, SPINE_ROWS(s_event_rows), s_event_more,
+                                         SPINE_ROWS(s_event_more)};
+    const unsigned int animations = spine_member(import, 0u, "animations");
+    unsigned int key = animations + 1u;
+    for (unsigned int at = 0u; at < spine_count(import, animations); at += 1u)
+    {
+        spine_members_walked(import, SPINE_MEMBERS_ANIMATION, key + 1u, &s_animation);
+        const unsigned int events = spine_member(import, key + 1u, "events");
+        unsigned int element = events + 1u;
+        for (unsigned int event = 0u; event < spine_count(import, events); event += 1u)
+        {
+            spine_members_walked(import, SPINE_MEMBERS_EVENT_KEY, element, &s_event);
+            element = import->tokens[element].next;
+        }
+        key = import->tokens[key + 1u].next;
+    }
+}
