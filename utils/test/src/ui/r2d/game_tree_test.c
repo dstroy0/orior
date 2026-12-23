@@ -5,7 +5,10 @@
 //
 // A press on a row selects it, and the inspector shows its keys. A press on an arrow closes or opens its row. A press
 // on a handle of the frame opens the rows over its own. The selection stays on its statement through an edit of the
-// text. A refusal takes the rows off show, and a close gives their cell back
+// text. A refusal takes the rows off show, and a close gives their cell back.
+//
+// A press on the hand of a row turns it off or on, with each row under it. Alt changes the row alone. The key L does it
+// for the selection. The Scene selects no row whose hand is off
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/pane.h"
@@ -192,8 +195,27 @@ static void arrow_pressed(unsigned int at, unsigned int depth, unsigned int mods
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // a row and a depth of the check are far inside an int
     const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
-    const int x = body.x + GUI_PANE_PAD_LEFT + ((int)depth * GUI_PANE_GUIDE) + 8;
+    const int x = body.x + R2D_GAMEVIEW_TREE_HAND + GUI_PANE_PAD_LEFT + ((int)depth * GUI_PANE_GUIDE) + 8;
     cli_check(pressed(x, y, mods) == R2D_GAMEVIEW_TREE_ARROWS + at, "an arrow takes a press");
+}
+
+// a press on the hand of the row at the place `at`, with the keys `mods` down
+static void hand_pressed(unsigned int at, unsigned int mods)
+{
+    const Rect body = panel_body(R2D_PANEL_HIERARCHY);
+    // a row of the check is far inside an int
+    const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
+    cli_check(pressed(body.x + (R2D_GAMEVIEW_TREE_HAND / 2), y, mods) == R2D_GAMEVIEW_TREE_HANDS + at,
+              "a hand takes a press");
+}
+
+// whether the Scene presses the row at the place `at`: `off` is 1 where it does not, and `mixed` is 1 where a row under
+// it has the other state
+static int hand_is(unsigned int at, unsigned int off, unsigned int mixed)
+{
+    R2dGameTreeRow row;
+    return EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = at, .row_out = &row) && (row.off == off) &&
+           (row.mixed == mixed);
 }
 
 // a press on the handle at `x`, `y` of the room
@@ -350,6 +372,48 @@ static void folds_checked(void)
     cli_check(rows_seen() == TREE_ROWS, "Alt on an arrow opens each row under it too");
 }
 
+// a key pressed over the view
+static int key_pressed(const char *name)
+{
+    return EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
+                      .glyphs = &s_check.glyphs, .name = name);
+}
+
+// The hands: the hero of the row 4 with its light in the row 5, the crate of the row 6 and the hero of the row 7
+static void hands_checked(void)
+{
+    row_pressed(0u);
+    cli_check(hand_is(0u, 0u, 0u) && hand_is(4u, 0u, 0u) && hand_is(6u, 0u, 0u), "the Scene presses each row at first");
+    hand_pressed(6u, 0u);
+    cli_check(hand_is(6u, 1u, 0u) && hand_is(0u, 0u, 1u) && (lit_at() == 0u),
+              "a press on a hand takes its row off the Scene, and selects nothing");
+    handle_pressed(24, 12);
+    cli_check((shown_read().selected == R2D_GAME_EDITOR_NONE) && (lit_at() == 0u),
+              "a press on the handle of that instance selects nothing");
+    row_pressed(6u);
+    cli_check((shown_read().selected == 1u) && (lit_at() == 6u), "a press on its row still selects it");
+    lines_replaced(1ULL, 2ULL, "view 32 24  \n");
+    cli_check(hand_is(6u, 1u, 0u), "the hand stays off after an edit");
+    hand_pressed(4u, 0u);
+    cli_check(hand_is(4u, 1u, 0u) && hand_is(5u, 1u, 0u) && hand_is(7u, 0u, 0u),
+              "the hand of an instance takes its light too, and no other instance of its object");
+    hand_pressed(4u, MOD_ALT);
+    cli_check(hand_is(4u, 0u, 1u) && hand_is(5u, 1u, 0u), "Alt on a hand changes its row alone");
+    hand_pressed(0u, 0u);
+    cli_check(hand_is(0u, 1u, 0u) && hand_is(3u, 1u, 0u) && hand_is(8u, 1u, 0u),
+              "the hand of the room takes each row under it");
+    handle_pressed(8, 12);
+    cli_check(shown_read().selected == R2D_GAME_EDITOR_NONE, "and the Scene then selects nothing");
+    row_pressed(4u);
+    cli_check((key_pressed("L") != 0) && hand_is(4u, 0u, 0u) && hand_is(5u, 0u, 0u) && hand_is(0u, 1u, 1u),
+              "the key L gives the selection and the rows under it back");
+    handle_pressed(8, 12);
+    cli_check((shown_read().selected == 0u) && (lit_at() == 4u), "the Scene selects that instance again");
+    hand_pressed(0u, 0u);
+    cli_check(hand_is(0u, 0u, 0u) && hand_is(6u, 0u, 0u), "the hand of the room gives each row back");
+    undone();
+}
+
 // the selection stays on the crate at the line 10 of the game
 static void edits_checked(void)
 {
@@ -445,6 +509,7 @@ int program_main(int word_count, char **words)
     sections_checked();
     layer_checked();
     folds_checked();
+    hands_checked();
     edits_checked();
     play_checked();
     scroll_checked();

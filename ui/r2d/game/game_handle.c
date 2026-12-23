@@ -5,6 +5,7 @@
 #include "game_handle.h"
 #include "../../../includes/editor/view.h"
 #include "game_shape.h"
+#include "game_tree.h"
 
 // The drag: whether a press holds a handle, and whether the drag wrote its place. Then the place of the press on the
 // frame, and the place of the instance in the room at the press
@@ -66,7 +67,7 @@ unsigned int game_handle_nearest(const GameHandleCfg *args)
         const long long across = (long long)handle.x - args->x;
         const long long down = (long long)handle.y - args->y;
         const long long distance = (across * across) + (down * down);
-        if (distance <= least)
+        if ((distance <= least) && !EMBED_CALL(r2d_game_tree.barred, R2dGameTreeCfg, .index = each.index))
         {
             least = distance;
             nearest = each.index;

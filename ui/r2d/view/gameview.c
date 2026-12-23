@@ -362,6 +362,12 @@ static unsigned int gameview_moved(const WorkCfg *args)
     return (written != 0) ? WORK_EDITED : WORK_TAKEN;
 }
 
+// a move with no press shows the hand of the row of the Hierarchy under the pointer
+static void gameview_pointed(const WorkCfg *args)
+{
+    gameview_tree_pointed(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]);
+}
+
 // the press let go
 static void gameview_released(const WorkCfg *args)
 {
@@ -434,4 +440,5 @@ const WorkTable r2d_gameview_table = {
     .text = gameview_text_typed,
     .moved = gameview_moved,
     .released = gameview_released,
+    .pointed = gameview_pointed,
 };

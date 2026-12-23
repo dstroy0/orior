@@ -68,6 +68,11 @@ static const float s_view_dots[] = {8.0f, 8.0f, 1.9f};
     "M3.4 3h9.2A1.4 1.4 0 0 1 14 4.4v7.2a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 11.6V4.4A1.4 1.4 0 0 1 3.4 3z"
 #define ICONS_LOCK_BODY "M4.6 7.4h6.8a.9.9 0 0 1 .9.9v4.6a.9.9 0 0 1-.9.9H4.6a.9.9 0 0 1-.9-.9V8.3a.9.9 0 0 1 .9-.9z"
 
+#define ICONS_HAND_FINGERS                                                                                             \
+    "M5 9.2V4.3a.95.95 0 0 1 1.9 0V8M6.9 7.6V3a.95.95 0 0 1 1.9 0v4.6M8.8 7.6V3.6a.95.95 0 0 1 1.9 0V8"
+#define ICONS_HAND_PALM                                                                                                \
+    "M10.7 8V5.2a.95.95 0 0 1 1.9 0v4.4a4.4 4.4 0 0 1-4.4 4.4c-1.6 0-2.7-.7-3.5-2L2.6 8.9a.95.95 0 0 1 1.6-1L5 9.2"
+
 const IconShape icons_shapes[] = {
     {"bell", {"M4.2 11.2V7.6a3.8 3.8 0 0 1 7.6 0v3.6l1.2 1.4H3z", "M6.6 13.9a1.5 1.5 0 0 0 2.8 0", NULL}, NULL, 0u, 0},
     {"check",
@@ -107,6 +112,8 @@ const IconShape icons_shapes[] = {
     {"gear", {NULL, "M8 5.9a2.1 2.1 0 1 1 0 4.2a2.1 2.1 0 0 1 0-4.2z", NULL}, NULL, 0u, 1},
     {"git", {"M5 3.6v8.8", "M5 10c0-2.6 6-2.2 6-5", NULL}, s_git_dots, 3u, 0},
     {"hammer", {"M6.4 4.6 9.6 1.4l4.9 4.9-3.2 3.2z", "M8 6.2 2.2 12a1.1 1.1 0 0 0 1.6 1.6L9.6 7.8", NULL}, NULL, 0u, 0},
+    {"hand", {ICONS_HAND_FINGERS, ICONS_HAND_PALM, NULL}, NULL, 0u, 0},
+    {"hand_off", {ICONS_HAND_FINGERS, ICONS_HAND_PALM, "M2 2l12 12"}, NULL, 0u, 0},
     {"heart", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M8 13.5 2.9 8.6a3.4 3.4 0 0 1 5.1-4.2 3.4 3.4 0 0 1 5.1 4.2z"},
     {"ingest",
      {"M8 2.2v7.3M5 6.6l3 3 3-3", "M2.5 10.2v1.9a1.4 1.4 0 0 0 1.4 1.4h8.2a1.4 1.4 0 0 0 1.4-1.4v-1.9", NULL},

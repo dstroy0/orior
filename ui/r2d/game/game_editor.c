@@ -526,7 +526,8 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     shape.x = args->x;
     shape.y = args->y;
     game_handle_released(&(GameHandleCfg){.runner = NULL});
-    if (game_shape_pressed(&shape))
+    // the Scene changes no shape of a row whose hand is off
+    if ((editor_picked().off == 0u) && game_shape_pressed(&shape))
     {
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_rows_again();
@@ -633,6 +634,11 @@ int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
     if ((inspected != R2D_GAME_EDITOR_PASSED) || editor_listed())
     {
         return inspected;
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "L", .cap = 16u))
+    {
+        EMBED_CALL(r2d_game_tree.handed, R2dGameTreeCfg, .at = REDDO2D_NONE, .every = 1);
+        return R2D_GAME_EDITOR_TAKEN;
     }
     GameShapeCfg shape = editor_shape(args->key);
     shape.name = args->name;
