@@ -305,15 +305,22 @@ static const PhysicsRigidKept *rigid_kept_found(const PhysicsRigid *rigid, const
     return NULL;
 }
 
-// The mix of two values of the materials in 16.16. The mode of the greater priority holds. With one priority, the
-// greater code of the two modes does
+// `value` kept at the most of 32 bits
+static embed_i32 rigid_word(embed_i64 value)
+{
+    // the value is 0 or more, and it is kept inside the most of 32 bits with a sign
+    return (embed_i32)((value < PHYSICS_WORD_MOST) ? value : PHYSICS_WORD_MOST);
+}
+
+// The mix of two values of the materials in 16.16, each 0 or more. The mode of the greater priority holds. With one
+// priority, the greater code of the two modes does
 static embed_i32 rigid_mixed(embed_i32 one, embed_i32 other, const unsigned int *modes, const embed_i32 *priorities)
 {
     const unsigned int greater = (modes[0] > modes[1]) ? modes[0] : modes[1];
     const unsigned int first = (priorities[0] > priorities[1]) ? modes[0] : modes[1];
     const embed_i32 least = (one < other) ? one : other;
     const embed_i32 most = (one > other) ? one : other;
-    // each answer lies between two values of 32 bits, or it is a product of a value up to 1 with one of 32 bits
+    // each answer but the product lies between two values of 32 bits
     switch ((priorities[0] == priorities[1]) ? greater : first)
     {
     case PHYSICS_MIX_AVERAGE:
@@ -321,7 +328,7 @@ static embed_i32 rigid_mixed(embed_i32 one, embed_i32 other, const unsigned int 
     case PHYSICS_MIX_MEAN:
         return (embed_i32)arith_root_whole((embed_u64)one * (embed_u64)other);
     case PHYSICS_MIX_MULTIPLY:
-        return (embed_i32)(((embed_i64)one * (embed_i64)other) / PHYSICS_ONE);
+        return rigid_word(((embed_i64)one * (embed_i64)other) / PHYSICS_ONE);
     case PHYSICS_MIX_MINIMUM:
         return least;
     default:
@@ -342,8 +349,8 @@ static void rigid_materials_mixed(PhysicsRigidContact *contact, const PhysicsSur
         (one->rolling_resistance > other->rolling_resistance) ? one->rolling_resistance : other->rolling_resistance;
     contact->friction = rigid_mixed(one->friction, other->friction, friction_modes, friction_priorities);
     contact->bounciness = rigid_mixed(one->bounciness, other->bounciness, bounciness_modes, bounciness_priorities);
-    // a resistance up to 1 leaves the radius inside 32 bits, and a tangent speed is inside 16383 pixels for each step
-    contact->rolling = (embed_i32)((resistance * radius) / PHYSICS_ONE);
+    contact->rolling = rigid_word((resistance * radius) / PHYSICS_ONE);
+    // a tangent speed is inside 16383 pixels for each step, and thus the sum of two fits 32 bits
     contact->tangent_speed = one->tangent_speed + other->tangent_speed;
 }
 

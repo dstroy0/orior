@@ -22,6 +22,8 @@
 // the bodies of the scene that each order of the rows gives the same bytes
 #define CHECK_BODIES 14u
 #define CHECK_LINE 256u
+// the most of a value of 32 bits with a sign
+#define CHECK_WORD_MOST 2147483647
 
 static PhysicsRigid s_rigid;
 static PhysicsPiece s_pieces[CHECK_PIECES];
@@ -431,6 +433,23 @@ static void materials_checked(void)
     cli_check(mixes_to(41943, 29163, 2), "the greatest, and the mix of the greater priority");
 }
 
+static void products_checked(void)
+{
+    // a bounce of 200 on each side has a product of 40000, and a resistance of 100 at a radius of 500 pixels gives
+    // 50000 pixels. Each passes 32 bits in 16.16
+    world_begun(0);
+    s_surfaces[0].bounciness = CHECK_PIXELS(200);
+    s_surfaces[0].bounciness_mix = PHYSICS_MIX_MULTIPLY;
+    s_surfaces[0].rolling_resistance = CHECK_PIXELS(100);
+    (void)row_made(PHYSICS_RIGID_STATIC, circle_of(500), 0u, 0, 0);
+    (void)row_made(PHYSICS_RIGID_DYNAMIC, circle_of(500), 0u, CHECK_PIXELS(1000), 0);
+    stepped(1u);
+    cli_check((s_rigid.contacts == 1u) && (s_rigid.contact[0].bounciness == CHECK_WORD_MOST),
+              "a product of two bounces stays at the most of 32 bits");
+    cli_check((s_rigid.contacts == 1u) && (s_rigid.contact[0].rolling == CHECK_WORD_MOST),
+              "a resistance times a radius stays at the most of 32 bits");
+}
+
 static void surfaces_checked(void)
 {
     // a belt at 2 pixels a step to the right on the upper side
@@ -620,6 +639,7 @@ int program_main(int word_count, char **words)
     filters_checked();
     layers_checked();
     materials_checked();
+    products_checked();
     surfaces_checked();
     seams_checked();
     replays_checked();
