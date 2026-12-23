@@ -229,6 +229,21 @@ static void layers_checked(void)
     static const Color s_cut[4] = {0xffffffffu, 0u, 0u, 0xffff0000u};
     cli_check((drawn(0u, NULL) == REDDO2D_READ) && pixels_are(s_cut, 4u),
               "the part of a cel outside the sprite does not draw");
+    // the alpha 1 times the opacity 100 of 255 is below half a step of a byte
+    file_begun(1u, 2u, 1u, 32u, 1u);
+    frame = frame_begun(3u, 0u);
+    layer_put(1u, ASE_LAYER_IMAGE, 0u, 0u, 255u, "a");
+    pixel_put(0u, 0, 0, 4u, FILE_RED);
+    const unsigned int faint = cel_begun(0u, 1, 0, 100u, ASE_CEL_RAW, 0);
+    put(2u, 1u);
+    put(2u, 1u);
+    put(4u, 0x010000ffu);
+    part_ended(faint);
+    part_ended(frame);
+    unsigned int at = 0u;
+    cli_check((drawn(0u, NULL) == REDDO2D_READ) && (s_pixels[0] == 0xffff0000u) && (s_pixels[1] == 0u) &&
+                  (imported(s_size, &at) == REDDO2D_READ) && (s_page.width == 1u) && (s_page.height == 1u),
+              "a pixel with no alpha after the round is clear, and the trim leaves it out");
 }
 
 // The pixel of a green layer under a group of a red layer and a blue one. The header has the flags `file`, the group

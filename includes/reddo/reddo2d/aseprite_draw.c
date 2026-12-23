@@ -24,7 +24,8 @@
 #define ASE_ROOM_LEAST 8ULL
 
 // The color `over` put on `under` by the mode `mode`, with its alpha times `share`. Both are straight 0xAARRGGBB, and
-// so is the answer. The rule is that of the compositing of the W3C
+// so is the answer. The rule is that of the compositing of the W3C. A pixel whose alpha rounds to 0 is 0 whole, as the
+// trim of an image counts each byte
 static Color ase_over(unsigned int mode, Color under, Color over, float share)
 {
     const float over_alpha = ((float)ALPHA_OF(over) / 255.0f) * share;
@@ -55,7 +56,8 @@ static Color ase_over(unsigned int mode, Color under, Color over, float share)
             (unsigned int)arith_round_whole_f32(arith_min_f32(arith_max_f32(0.0f, whole / alpha), 1.0f) * 255.0f);
     }
     // an alpha is from 0 to 1, and its byte from 0 to 255
-    return RGBA(byte[0], byte[1], byte[2], (unsigned int)arith_round_whole_f32(alpha * 255.0f));
+    const unsigned int covered = (unsigned int)arith_round_whole_f32(alpha * 255.0f);
+    return (covered != 0u) ? RGBA(byte[0], byte[1], byte[2], covered) : 0u;
 }
 
 // The mode and the share of the opacity of the layer `layer`. The background has neither, and the opacity of a layer
