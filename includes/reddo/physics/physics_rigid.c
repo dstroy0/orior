@@ -246,6 +246,7 @@ static void rigid_row_moved(PhysicsRigid *rigid, unsigned int row)
 void physics_rigid_stepped(const PhysicsRigidCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
+    rigid_ways_begun(rigid);
     rigid_forced_woken(rigid);
     rigid_frozen(rigid);
     rigid_contacts_made(rigid);
@@ -275,6 +276,7 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
     }
     rigid_contacts_bounced(rigid);
     rigid_contacts_kept(rigid);
+    rigid_ways_stopped(rigid);
     rigid_islands_rested(rigid);
     const size_t bytes = rigid->count * sizeof(embed_i64);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_x, .val = 0, .bytes = bytes);

@@ -34,25 +34,6 @@ typedef struct
     unsigned int count;
 } RigidPairs;
 
-// the row of a box, and the place of its piece in the pieces of that row
-typedef struct
-{
-    unsigned int row;
-    unsigned int piece;
-} RigidBoxed;
-
-// The boxes of a step. `moving` tells the piece of each box in `boxes` of the bodies. `box` holds the boxes of the
-// static bodies and of the ground, and `fixed` tells their pieces
-typedef struct
-{
-    RigidBoxed moving[PHYSICS_RIGID_PIECES];
-    RigidBoxed fixed[PHYSICS_RIGID_PIECES];
-    PhysicsBox box[PHYSICS_RIGID_PIECES];
-    PhysicsBox spare[PHYSICS_RIGID_PIECES];
-    unsigned int moving_count;
-    unsigned int fixed_count;
-} RigidBoxes;
-
 static RigidPairs s_pairs;
 static RigidBoxes s_boxes;
 
@@ -72,15 +53,6 @@ void rigid_hull_placed(const PhysicsRigid *rigid, unsigned int row, const Physic
     }
     const PhysicsPose pose = {.x = x, .y = y, .sine = rigid->sine[row], .cosine = rigid->cosine[row]};
     EMBED_CALL(physics_hull.placed, PhysicsHullCfg, .hull = &centered, .pose = &pose, .hull_out = hull_out);
-}
-
-// the edge `edge` of a box at the place `at`, kept inside 32 bits
-static embed_i32 rigid_edge(embed_i32 at, embed_i64 edge)
-{
-    const embed_i64 whole = (embed_i64)at + edge;
-    const embed_i64 above = (whole < PHYSICS_WORD_MOST) ? whole : PHYSICS_WORD_MOST;
-    // the edge is kept inside the most of 32 bits either way
-    return (embed_i32)((above > -PHYSICS_WORD_MOST) ? above : -PHYSICS_WORD_MOST);
 }
 
 // The box of the piece `piece` of the row `row` in the room into the place `at` of `boxes` and of `boxed`. The box has
@@ -106,26 +78,45 @@ static unsigned int rigid_box_made(const PhysicsRigid *rigid, unsigned int row, 
     return 1u;
 }
 
+// The boxes of the pieces that take part in the step into `boxes` and `boxed`, with their count into `count_out`. They
+// are those of the static bodies where `still` is 1, else those of the others. The answer is the count of the pieces
+// past the tables
+static unsigned int rigid_rows_boxed(const PhysicsRigid *rigid, int still, PhysicsBox *boxes, RigidBoxed *boxed,
+                                     unsigned int *count_out)
+{
+    const embed_u32 kinds = PHYSICS_RIGID_USED | PHYSICS_RIGID_SIMULATED;
+    unsigned int count = 0u;
+    unsigned int past = 0u;
+    for (unsigned int row = 0u; row < rigid->count; row += 1u)
+    {
+        const int taken =
+            ((rigid->flags[row] & kinds) == kinds) && ((rigid->type[row] == PHYSICS_RIGID_STATIC) == still);
+        const unsigned int pieces = taken ? rigid->piece_count[row] : 0u;
+        for (unsigned int piece = 0u; piece < pieces; piece += 1u)
+        {
+            const unsigned int made = rigid_box_made(rigid, row, piece, boxes, boxed, count);
+            count += made;
+            past += 1u - made;
+        }
+    }
+    *count_out = count;
+    return past;
+}
+
+const RigidBoxes *rigid_boxes_moved(PhysicsRigid *rigid)
+{
+    // the step counted the pieces past the tables with its first boxes
+    (void)rigid_rows_boxed(rigid, 0, rigid->boxes, s_boxes.moving, &s_boxes.moving_count);
+    EMBED_CALL(physics_sweep.sorted, PhysicsCfg, .boxes = rigid->boxes, .scratch = rigid->boxes_spare,
+               .count = s_boxes.moving_count);
+    return &s_boxes;
+}
+
 // the boxes of each piece that takes part in the step, those of the static bodies and of the ground apart
 static void rigid_boxed(PhysicsRigid *rigid)
 {
-    const embed_u32 kinds = PHYSICS_RIGID_USED | PHYSICS_RIGID_SIMULATED;
-    s_boxes.moving_count = 0u;
-    s_boxes.fixed_count = 0u;
-    for (unsigned int row = 0u; row < rigid->count; row += 1u)
-    {
-        const unsigned int pieces = ((rigid->flags[row] & kinds) == kinds) ? rigid->piece_count[row] : 0u;
-        const int still = rigid->type[row] == PHYSICS_RIGID_STATIC;
-        for (unsigned int piece = 0u; piece < pieces; piece += 1u)
-        {
-            const unsigned int made =
-                still ? rigid_box_made(rigid, row, piece, s_boxes.box, s_boxes.fixed, s_boxes.fixed_count)
-                      : rigid_box_made(rigid, row, piece, rigid->boxes, s_boxes.moving, s_boxes.moving_count);
-            s_boxes.fixed_count += still ? made : 0u;
-            s_boxes.moving_count += still ? 0u : made;
-            rigid->refused += 1u - made;
-        }
-    }
+    rigid->refused += rigid_rows_boxed(rigid, 0, rigid->boxes, s_boxes.moving, &s_boxes.moving_count);
+    rigid->refused += rigid_rows_boxed(rigid, 1, s_boxes.box, s_boxes.fixed, &s_boxes.fixed_count);
     for (unsigned int piece = 0u; piece < rigid->fixed_count; piece += 1u)
     {
         const unsigned int made =
@@ -379,11 +370,9 @@ static unsigned int rigid_seam_passed(const PhysicsHull *edge, const PhysicsHull
     return 1u;
 }
 
-// the seams of the piece `piece` of the row `row`, whose hull at its place is `hull`, taken into the unit `normal` from
-// it to `body`. The answer is 0 where the contact belongs to the next segment of its edge
-static unsigned int rigid_piece_seams(const PhysicsRigid *rigid, unsigned int row, const PhysicsPiece *piece,
-                                      const PhysicsHull *hull, const PhysicsHull *body, embed_i32 x, embed_i32 y,
-                                      embed_i64 *normal)
+unsigned int rigid_piece_seams(const PhysicsRigid *rigid, unsigned int row, const PhysicsPiece *piece,
+                               const PhysicsHull *hull, const PhysicsHull *body, embed_i32 x, embed_i32 y,
+                               embed_i64 *normal)
 {
     if ((piece->ghosts == 0u) || (hull->count != 2u))
     {
@@ -427,6 +416,15 @@ static unsigned int rigid_sides_free(const PhysicsSurface *one, const PhysicsSur
     const unsigned int takes = (other->send_layers >> one->layer) & (one->receive_layers >> other->layer) & 1u;
     const unsigned int other_takes = (one->send_layers >> other->layer) & (other->receive_layers >> one->layer) & 1u;
     return ((takes != 0u) ? 0u : PHYSICS_CONTACT_ONE_FREE) | ((other_takes != 0u) ? 0u : PHYSICS_CONTACT_OTHER_FREE);
+}
+
+unsigned int rigid_stops(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
+{
+    const PhysicsSurface *const surface = &rigid->surfaces[rigid_piece(rigid, box.row, box.piece)->surface];
+    const PhysicsSurface *const other = &rigid->surfaces[rigid_piece(rigid, other_box.row, other_box.piece)->surface];
+    const unsigned int free = rigid_sides_free(surface, other) & PHYSICS_CONTACT_ONE_FREE;
+    return (unsigned int)((rigid_filtered(rigid, box.row, other_box.row, surface, other) != 0u) &&
+                          ((surface->trigger | other->trigger) == 0u) && (free == 0u));
 }
 
 // The contact of `pair` into the table of the step, where its hulls are inside the margin. Where no body of the pair is

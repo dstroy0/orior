@@ -3,7 +3,8 @@
 // physics_rigid.h: the bodies of a world, as columns with a row for each instance. A body has pieces, and each piece is
 // a hull with a surface. The step finds the contacts of the pieces. In PHYSICS_SUBSTEPS substeps it adds the forces,
 // solves the contacts, and moves and turns each body. The record belongs to the caller, near 4 MB at its static bounds,
-// and no call takes memory (physics_rigid.c, physics_rigid_pairs.c, physics_rigid_contact.c, physics_rigid_island.c)
+// and no call takes memory (physics_rigid.c, physics_rigid_pairs.c, physics_rigid_contact.c, physics_rigid_sweep.c,
+// physics_rigid_island.c)
 #ifndef PHYSICS_RIGID_H
 #define PHYSICS_RIGID_H
 #include "physics_contact.h"
@@ -26,7 +27,8 @@ typedef struct PhysicsRigidCfg PhysicsRigidCfg;
 #define PHYSICS_RIGID_DYNAMIC 2u
 
 // The bits of a body. A row with no PHYSICS_RIGID_USED is no body. SIMULATED takes part in the step. SLEEPS may sleep,
-// and ASLEEP does. The last three freeze an axis or the turn
+// and ASLEEP does. CONTINUOUS stops a fast dynamic body at the first piece on its way, where a force of that piece
+// could move it. The last three freeze an axis or the turn
 #define PHYSICS_RIGID_USED 1u
 #define PHYSICS_RIGID_SIMULATED 2u
 #define PHYSICS_RIGID_SLEEPS 4u
@@ -102,9 +104,11 @@ typedef struct
 } PhysicsPiece;
 
 // The rules of a world of bodies. The gravity is in 16.16 pixels for each square step. The speeds are in 16.16 pixels
-// for each step. A body rests where no force acts on it and each of its two speeds is at most `sleep_speed`.
-// `sleep_steps` is the count of the steps at rest before a sleep, 0 for no sleep. `matrix` holds, for each layer, a bit
-// for each layer that it hits
+// for each step. `matrix` holds, for each layer, a bit for each layer that it hits. With a `continuous` of 0, no body
+// has continuous collision.
+//
+// A body rests where no force acts on it and each of its two speeds is at most `sleep_speed`. `sleep_steps` is the
+// count of the steps at rest before a sleep, 0 for no sleep
 typedef struct
 {
     embed_i32 gravity_x;

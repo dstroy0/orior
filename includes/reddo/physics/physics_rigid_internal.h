@@ -12,6 +12,25 @@
 // the substeps of a step, with a sign for the math of the speeds
 #define RIGID_SUBSTEPS ((embed_i64)PHYSICS_SUBSTEPS)
 
+// the row of a box, and the place of its piece in the pieces of that row
+typedef struct
+{
+    unsigned int row;
+    unsigned int piece;
+} RigidBoxed;
+
+// The boxes of a step. `moving` tells the piece of each box in `boxes` of the bodies. `box` holds the boxes of the
+// static bodies and of the ground, and `fixed` tells their pieces
+typedef struct
+{
+    RigidBoxed moving[PHYSICS_RIGID_PIECES];
+    RigidBoxed fixed[PHYSICS_RIGID_PIECES];
+    PhysicsBox box[PHYSICS_RIGID_PIECES];
+    PhysicsBox spare[PHYSICS_RIGID_PIECES];
+    unsigned int moving_count;
+    unsigned int fixed_count;
+} RigidBoxes;
+
 // 1 where the row `row` takes part in the step, awake, and is not static
 static inline unsigned int rigid_active(const PhysicsRigid *rigid, unsigned int row)
 {
@@ -63,6 +82,15 @@ static inline embed_i32 rigid_way(embed_i32 at, embed_i32 from)
     return (embed_i32)((embed_u32)at - (embed_u32)from);
 }
 
+// the edge `edge` of a box at the place `at`, kept inside 32 bits
+static inline embed_i32 rigid_edge(embed_i32 at, embed_i64 edge)
+{
+    const embed_i64 whole = (embed_i64)at + edge;
+    const embed_i64 above = (whole < PHYSICS_WORD_MOST) ? whole : PHYSICS_WORD_MOST;
+    // the edge is kept inside the most of 32 bits either way
+    return (embed_i32)((above > -PHYSICS_WORD_MOST) ? above : -PHYSICS_WORD_MOST);
+}
+
 // The way `x`, `y` in 16.16 of a body before its turn, turned with the row `row`, into `turned`
 static inline void rigid_turned(const PhysicsRigid *rigid, unsigned int row, embed_i64 x, embed_i64 y,
                                 embed_i64 *turned)
@@ -92,6 +120,23 @@ unsigned int rigid_filtered(const PhysicsRigid *rigid, unsigned int row, unsigne
                             const PhysicsSurface *one, const PhysicsSurface *other);
 // the contacts of the step, with the impulses that the step before kept (physics_rigid_pairs.c)
 void rigid_contacts_made(PhysicsRigid *rigid);
+// The boxes of the bodies that are not static, at their places now, into `boxes` of `rigid` in the order of their left
+// edges. The answer is the table of the boxes, and those of the static bodies in it are of the start of the step
+const RigidBoxes *rigid_boxes_moved(PhysicsRigid *rigid);
+// 1 where the piece of `other_box` stops the piece of `box` on its way: the filter gives the two a contact with a force
+// on the body of `box`
+unsigned int rigid_stops(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box);
+// The seams of the piece `piece` of the row `row`, whose hull at its place is `hull`, taken into the unit `normal` from
+// it to `body`. `x`, `y` is the center of the row. The answer is 0 where the contact belongs to the next segment of its
+// edge
+unsigned int rigid_piece_seams(const PhysicsRigid *rigid, unsigned int row, const PhysicsPiece *piece,
+                               const PhysicsHull *hull, const PhysicsHull *body, embed_i32 x, embed_i32 y,
+                               embed_i64 *normal);
+
+// The continuous collision of the bodies (physics_rigid_sweep.c). The first call keeps the places before the step. The
+// second one puts each fast body with PHYSICS_RIGID_CONTINUOUS back to the first piece that stops it on its way
+void rigid_ways_begun(const PhysicsRigid *rigid);
+void rigid_ways_stopped(PhysicsRigid *rigid);
 
 // The parts of the solver, in the order of the step (physics_rigid_contact.c). The first gives each point its arms, its
 // masses and its speed. In each substep, the kept impulses go in after the forces. The contacts then solve with the
