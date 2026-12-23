@@ -271,6 +271,7 @@ void game_camera_placed(const GameCameraCfg *args)
     s_camera.x = (long long)arith_clamp(args->place[0], (double)CAMERA_LEAST, (double)CAMERA_MOST);
     s_camera.y = (long long)arith_clamp(args->place[1], (double)CAMERA_LEAST, (double)CAMERA_MOST);
     s_camera.zoom = zoom;
+    s_camera.locked = REDDO2D_NONE;
 }
 
 int game_camera_middle(const GameCameraCfg *args)

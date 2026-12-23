@@ -4157,3 +4157,4 @@ number	source
 0x103f	utils/test/ui/cli/src/preview/test_latex_pictures/test_latex_pictures.c
 0x1040	utils/test/ui/cli/src/preview/test_latex_pictures/unity_runner.c
 0x1041	utils/test/src/ui/r2d/game_rename_test.c
+0x1042	utils/test/src/ui/r2d/game_align_test.c

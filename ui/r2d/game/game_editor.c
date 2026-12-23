@@ -7,6 +7,7 @@
 // The read of the text copies the bake of r2d (ui/r2d/r2d_frame.c): the serial of the text tells a change
 #include "game_editor.h"
 #include "../console.h"
+#include "game_align.h"
 #include "game_batch.h"
 #include "game_body.h"
 #include "game_camera.h"
@@ -886,6 +887,15 @@ static GameCopyCfg editor_copy(const char *name)
                          .index_out = &s_editor.made_index};
 }
 
+// the commands that place the selected instance, for the command `name`
+static GameAlignCfg editor_align(const char *name)
+{
+    return (GameAlignCfg){.runner = (s_editor.running != 0u) ? &s_editor.runner : NULL,
+                          .key = s_editor.key,
+                          .name = name,
+                          .index = s_editor.selected};
+}
+
 int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
 {
     const R2dGameTreeRow row = editor_picked();
@@ -899,6 +909,12 @@ int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
     const GameCopyCfg copy = editor_copy(args->name);
     if (game_nest_adopted(&nest) || game_copy_kept(&copy))
     {
+        return 1;
+    }
+    const GameAlignCfg align = editor_align(args->name);
+    if (game_align_named(&align))
+    {
+        (void)editor_taken(game_align_commanded(&align));
         return 1;
     }
     if (editor_renames(args->name))
@@ -936,6 +952,11 @@ int r2d_game_editor_barred(const R2dGameEditorCfg *args)
     if (game_copy_named(&copy))
     {
         return !game_copy_offered(&copy);
+    }
+    const GameAlignCfg align = editor_align(args->name);
+    if (game_align_named(&align))
+    {
+        return !game_align_offered(&align);
     }
     if (editor_renames(args->name))
     {

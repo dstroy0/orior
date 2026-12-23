@@ -34,7 +34,8 @@ int game_camera_middle(const GameCameraCfg *args);
 // The place of the room at the middle of the Scene into `x_out` and `y_out`, in 16.16, and the zoom into `zoom_out`. 1,
 // or 0 with no place yet
 int game_camera_place(const GameCameraCfg *args);
-// The camera put at the place and the zoom of `place`, in the order of game_camera_place, inside the bounds of a camera
+// The camera put at the place and the zoom of `place`, in the order of game_camera_place, inside the bounds of a
+// camera. It then follows no instance
 void game_camera_placed(const GameCameraCfg *args);
 // 1 where `name` is one of the two commands, else 0
 int game_camera_named(const GameCameraCfg *args);

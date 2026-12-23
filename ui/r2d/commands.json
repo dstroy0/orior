@@ -79,11 +79,18 @@
           ]
         },
         "-",
+        { "label": "menu.gameobject.center-on-children", "command": "center-on-children" },
+        "-",
         { "label": "menu.gameobject.clear-parent", "command": "clear-parent" },
         { "label": "menu.gameobject.default-parent", "command": "set-as-default-parent" },
         { "label": "menu.gameobject.clear-default-parent", "command": "clear-default-parent" },
         { "label": "menu.gameobject.first-sibling", "command": "set-as-first-sibling", "keys": "Ctrl+=" },
-        { "label": "menu.gameobject.last-sibling", "command": "set-as-last-sibling", "keys": "Ctrl+-" }
+        { "label": "menu.gameobject.last-sibling", "command": "set-as-last-sibling", "keys": "Ctrl+-" },
+        "-",
+        { "label": "menu.gameobject.move-to-view", "command": "move-to-view", "keys": "Ctrl+Alt+F" },
+        { "label": "menu.gameobject.align-with-view", "command": "align-with-view", "keys": "Ctrl+Shift+F" },
+        { "label": "menu.gameobject.align-view-to-selected", "command": "align-view-to-selected" },
+        { "label": "menu.gameobject.toggle-active-state", "command": "toggle-active-state", "keys": "Alt+Shift+A" }
       ]
     },
     {

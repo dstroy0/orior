@@ -332,15 +332,15 @@ void game_inspector_cleared(const GameInspectorCfg *args)
     inspector_edit_ended();
 }
 
-// The row of the name of the selected instance, R2D_GAME_EDITOR_NONE for none. The line of the instance has the first
-// rows
-static unsigned int inspector_name_row(void)
+// The row of the key `key` in the line of the selected instance, R2D_GAME_EDITOR_NONE for none. The line of the
+// instance has the first rows
+static unsigned int inspector_own_row(const char *key)
 {
     unsigned int row = 0u;
     while ((s_inspector.instance != REDDO2D_NONE) && (row < s_inspector.count) &&
            (s_inspector.rows[row].line_at == s_inspector.rows[0].line_at))
     {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_inspector.rows[row].shown.key, .other = "name",
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_inspector.rows[row].shown.key, .other = key,
                        .cap = R2D_GAME_EDITOR_VALUE_BYTES))
         {
             return row;
@@ -353,7 +353,7 @@ static unsigned int inspector_name_row(void)
 int game_inspector_renamed(const GameInspectorCfg *args)
 {
     (void)args;
-    const unsigned int row = inspector_name_row();
+    const unsigned int row = inspector_own_row("name");
     return (row != R2D_GAME_EDITOR_NONE) && EMBED_CALL(r2d_game_editor_row_pressed, R2dGameEditorCfg, .index = row);
 }
 
@@ -363,7 +363,7 @@ void game_inspector_shown(const GameInspectorCfg *args)
     shown->rows = inspector_rows();
     shown->editing = s_inspector.editing;
     shown->renaming =
-        ((s_inspector.editing != R2D_GAME_EDITOR_NONE) && (s_inspector.editing == inspector_name_row())) ? 1u : 0u;
+        ((s_inspector.editing != R2D_GAME_EDITOR_NONE) && (s_inspector.editing == inspector_own_row("name"))) ? 1u : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown->field, .src = s_inspector.field,
                .bytes = s_inspector.field_length + 1u);
     shown->field_length = s_inspector.field_length;
@@ -564,7 +564,7 @@ static int inspector_written(const GameInspectorCfg *args)
         return s_inspector.refused == REDDO2D_READ;
     }
     // an instance with no child can lose its name, as it can lose each other key
-    if ((s_inspector.editing == inspector_name_row()) &&
+    if ((s_inspector.editing == inspector_own_row("name")) &&
         ((s_inspector.field_length != 0u) || inspector_parent(args->game)))
     {
         s_inspector.refused = EMBED_CALL(game_rename_written, GameRenameCfg, .game = args->game, .key = args->key,
@@ -605,4 +605,30 @@ int game_inspector_keyed(const GameInspectorCfg *args)
     }
     inspector_edit_ended();
     return written ? R2D_GAME_EDITOR_WRITTEN : R2D_GAME_EDITOR_TAKEN;
+}
+
+int game_inspector_toggled(const GameInspectorCfg *args)
+{
+    const unsigned int at = inspector_own_row("active_self");
+    R2dGameEditorRow row;
+    if ((at == R2D_GAME_EDITOR_NONE) || !inspector_row(at, &row) || (row.refused != 0u))
+    {
+        return 0;
+    }
+    const Reddo2dPlacement *const placement = &args->game->placements[s_inspector.instance];
+    const int lives = game_live_rows_lives(&(GameLiveRowsCfg){.index = s_inspector.instance, .row = at});
+    const int active = lives ? (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row.value, .other = "true",
+                                           .cap = R2D_GAME_EDITOR_VALUE_BYTES) != 0)
+                             : (placement->value[REDDO2D_PLACEMENT_ACTIVE] != 0);
+    const int plain = args->game->objects[placement->object].value[REDDO2D_OBJECT_ACTIVE] != 0;
+    // an instance in the text with the state of its object needs no key
+    VerbaLinea put = mmgr_line_over(s_inspector.field, sizeof(s_inspector.field));
+    mmgr_line_put(&put, (!lives && (plain != active)) ? "" : (active ? "false" : "true"));
+    // the two states are far below the bound of a value
+    s_inspector.field_length = (unsigned int)mmgr_line_finish(&put);
+    s_inspector.editing = at;
+    s_inspector.refused = REDDO2D_READ;
+    const int written = inspector_written(args);
+    inspector_edit_ended();
+    return written;
 }
