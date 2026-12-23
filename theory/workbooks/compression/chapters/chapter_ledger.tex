@@ -7163,3 +7163,47 @@ a mask of the integer & 590 to 600 \\
 Refuted: the element read back, for its time. The mask gives the same integers.
 
 Status: in the reader, with three new rows in the check.
+
+\section{\texorpdfstring{The compressed tiles of FITS in Lean (host)}{The compressed tiles of FITS in Lean (host)}}
+
+Tiles.lean models the path of a compressed FITS tile, from the reader to the bridge. It holds for any count of axes, any tile, and any coder that gives the same bytes for the same integers. A tile may be longer than its axis.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3904\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6096\linewidth-2\tabcolsep\relax}}
+\toprule
+theorem & says \\
+\midrule
+\endhead
+got\_\allowbreak{}put & the bridge reads from an element the integer that the mask of the reader gives \\
+offsets\_\allowbreak{}are & the odometer of the C gives the place of each pixel of a tile in the image \\
+tiles\_\allowbreak{}apart, tiles\_\allowbreak{}cover & each element of the image is one pixel of one tile \\
+image\_\allowbreak{}got, image\_\allowbreak{}raw & the bridge reads from the image what the reader tested, in any order of the tiles \\
+tiled\_\allowbreak{}back & the bridge gives the table and the heap back byte for byte \\
+unmasked\_\allowbreak{}fails & the integer 40,000 in 2 bytes, as the entry before this one found it \\
+\bottomrule
+\end{longtable}
+}
+
+The C and the model ran over small tilings of three axes, and over integers at each width of an element. A control takes the whole tile where the C takes its count in the carry of the odometer.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5793\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4207\linewidth-2\tabcolsep\relax}}
+\toprule
+ & count \\
+\midrule
+\endhead
+tilings & 10,000 \\
+tiles & 44,100 \\
+pixels & 225,000 \\
+integers & 80,000 \\
+bytes that differ, the C & 0 \\
+bytes that differ, the control & 69,810 \\
+\bottomrule
+\end{longtable}
+}
+
+The coders have no model: Rice, PLIO and H-compress are functions here, and the reader tests each tile. The proof takes the sort of the holes and its check as one condition on their order. It also takes the size of each axis above zero.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.

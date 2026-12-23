@@ -5086,3 +5086,34 @@ with H-compress tiles, the middle of the runs in microseconds.
 Refuted: the element read back, for its time. The mask gives the same integers.
 
 Status: in the reader, with three new rows in the check.
+
+## The compressed tiles of FITS in Lean (host)
+
+Tiles.lean models the path of a compressed FITS tile, from the reader to the bridge. It holds for any count of axes, any
+tile, and any coder that gives the same bytes for the same integers. A tile may be longer than its axis.
+
+| theorem | says |
+|---|---|
+| got_put | the bridge reads from an element the integer that the mask of the reader gives |
+| offsets_are | the odometer of the C gives the place of each pixel of a tile in the image |
+| tiles_apart, tiles_cover | each element of the image is one pixel of one tile |
+| image_got, image_raw | the bridge reads from the image what the reader tested, in any order of the tiles |
+| tiled_back | the bridge gives the table and the heap back byte for byte |
+| unmasked_fails | the integer 40,000 in 2 bytes, as the entry before this one found it |
+
+The C and the model ran over small tilings of three axes, and over integers at each width of an element. A control takes
+the whole tile where the C takes its count in the carry of the odometer.
+
+| | count |
+|---|---:|
+| tilings | 10,000 |
+| tiles | 44,100 |
+| pixels | 225,000 |
+| integers | 80,000 |
+| bytes that differ, the C | 0 |
+| bytes that differ, the control | 69,810 |
+
+The coders have no model: Rice, PLIO and H-compress are functions here, and the reader tests each tile. The proof takes
+the sort of the holes and its check as one condition on their order. It also takes the size of each axis above zero.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
