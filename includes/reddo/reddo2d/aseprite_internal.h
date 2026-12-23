@@ -5,7 +5,7 @@
 // their length. The bytes of the file thus last as long as the tables.
 //
 // One cell holds each table at its count, and it goes back at once. The sources of the import and its check alone
-// include this (aseprite.c)
+// include this (aseprite.c, aseprite_draw.c)
 #ifndef REDDO2D_ASEPRITE_INTERNAL_H
 #define REDDO2D_ASEPRITE_INTERNAL_H
 #include "../../raster/raster.h"
@@ -71,7 +71,9 @@ typedef struct
 } AseFrame;
 
 // A layer, in the order of the file. `parent` is the place of its group, REDDO2D_NONE at the top. `shown` is 1 where
-// the layer and each group above it are visible. `tileset` is of a tilemap layer alone
+// the layer and each group above it are visible. `place` is its place among the layers of its group, with the hidden
+// ones counted, and `children` counts the layers of a group. `depth` counts the groups above it. `tileset` is of a
+// tilemap layer alone
 typedef struct
 {
     unsigned int flags;
@@ -82,6 +84,9 @@ typedef struct
     unsigned int tileset;
     unsigned int parent;
     unsigned int shown;
+    unsigned int place;
+    unsigned int children;
+    unsigned int depth;
     unsigned int name_at;
     unsigned int name_length;
 } AseLayer;
@@ -219,6 +224,39 @@ typedef struct
     unsigned int at;
 } Aseprite;
 
+// A thing that the draw of a frame puts on a raster. It is a cel by its place in the table, or the group `group` where
+// `cel` is REDDO2D_NONE. `parent` is the group whose raster takes it, REDDO2D_NONE for the raster of the frame. The
+// items of one raster go from the least `order` up, and of two with one order the lesser `z` goes first
+typedef struct
+{
+    unsigned int parent;
+    embed_i32 order;
+    embed_i32 z;
+    unsigned int cel;
+    unsigned int group;
+} AseItem;
+
+// a group that the draw has open, and the next of its items
+typedef struct
+{
+    unsigned int group;
+    unsigned int next;
+} AseOpenGroup;
+
+// The draw of the frames of a file: the file and the room of the draw, in one cell. The room is the items of a frame,
+// the room of their sort, and the stack of the open groups. Then come a raster for each group of the stack, and the
+// pixels of one zlib cel
+typedef struct
+{
+    Aseprite *ase;
+    AseItem *items;
+    AseItem *scratch;
+    AseOpenGroup *open;
+    Color *groups;
+    unsigned char *room;
+    void *cell;
+} AseDraw;
+
 // The `length` bytes at `bytes` read into the tables of `ase`, which the end gives back after any answer. The answer is
 // a refusal of reddo2d_aseprite_imported, with the place of its byte in `at`
 unsigned int aseprite_read(Aseprite *ase, const unsigned char *bytes, unsigned int length, const CellOwner *owner);
@@ -226,5 +264,16 @@ unsigned int aseprite_read(Aseprite *ase, const unsigned char *bytes, unsigned i
 void aseprite_ended(Aseprite *ase, const CellOwner *owner);
 // The palette of `ase` set to that of the frame `frame`: opaque black, then each palette chunk up to that frame
 void aseprite_palette_set(Aseprite *ase, unsigned int frame);
+
+// The draw of the frames of `ase` begun: its room taken, and the size of each cel tested against its bytes. The end
+// gives the room back after any answer. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or REDDO2D_UNREAD with the place
+// of the cel in `at` of the file
+unsigned int aseprite_draw_begun(AseDraw *draw, Aseprite *ase, const CellOwner *owner);
+// The frame `at` drawn into `raster`, which has the size of the sprite and is clear, as Reddo2dArtDraw gives it
+// (art_pack.h). `context` is the AseDraw. The colors are straight, with no alpha in them. The answer is REDDO2D_READ,
+// or REDDO2D_UNREAD for a cel whose data does not read, with its place in `at` of the file
+unsigned int aseprite_frame_drawn(void *context, unsigned int at, Raster *raster);
+// the room of the draw given back, where there is some
+void aseprite_draw_ended(AseDraw *draw, const CellOwner *owner);
 
 #endif

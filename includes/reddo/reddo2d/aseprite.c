@@ -40,11 +40,13 @@ typedef struct
 } AseChunkRead;
 
 // The records of the tables that a walk has. `palettes_old` counts the old palette chunks, which count in a file with
-// no new one alone. `of` is the chunk that the next user data belongs to, and `cel` is the last cel
+// no new one alone. `tops` counts the layers that are in no group. `of` is the chunk that the next user data belongs
+// to, and `cel` is the last cel
 typedef struct
 {
     AseCounts count;
     unsigned int palettes_old;
+    unsigned int tops;
     unsigned int of;
     unsigned int cel;
 } AseRecords;
@@ -318,8 +320,16 @@ static void ase_layer_filled(Aseprite *ase, AseRecords *records, AseWalk *walk)
         parent = ase->layers[parent].parent;
     }
     layer->parent = parent;
-    const unsigned int above = (parent == REDDO2D_NONE) ? 1u : ase->layers[parent].shown;
+    AseLayer *const group = (parent == REDDO2D_NONE) ? NULL : &ase->layers[parent];
+    const unsigned int above = (group == NULL) ? 1u : group->shown;
     layer->shown = ((layer->flags & ASE_LAYER_VISIBLE) != 0u) ? above : 0u;
+    layer->depth = (group == NULL) ? 0u : (group->depth + 1u);
+    layer->place = (group == NULL) ? records->tops : group->children;
+    records->tops += (group == NULL) ? 1u : 0u;
+    if (group != NULL)
+    {
+        group->children += 1u;
+    }
     records->count.layers += 1u;
 }
 
@@ -745,11 +755,51 @@ unsigned int aseprite_read(Aseprite *ase, const unsigned char *bytes, unsigned i
     return (answer == REDDO2D_READ) ? ase_cels_ordered(ase, owner) : answer;
 }
 
+// an import: its call, and the draw of the frames of its file
+typedef struct
+{
+    const Reddo2dAsepriteCfg *args;
+    AseDraw draw;
+} AseImport;
+
+// the frame `at` of the import drawn into `raster`, for the pack
+static unsigned int ase_import_drawn(void *context, unsigned int at, Raster *raster)
+{
+    AseImport *const import = (AseImport *)context;
+    return aseprite_frame_drawn(&import->draw, at, raster);
+}
+
+// the page `page` of the pack given to the caller of the import
+static unsigned int ase_import_page_put(void *context, unsigned int page, const Raster *raster)
+{
+    const Reddo2dAsepriteCfg *const args = ((const AseImport *)context)->args;
+    return args->page_put(args->context, page, raster);
+}
+
 unsigned int reddo2d_aseprite_imported(const Reddo2dAsepriteCfg *args)
 {
     Aseprite ase;
-    const unsigned int answer = aseprite_read(&ase, args->bytes, args->length, args->owner);
+    AseImport import = {.args = args};
+    unsigned int answer = aseprite_read(&ase, args->bytes, args->length, args->owner);
+    answer = (answer == REDDO2D_READ) ? aseprite_draw_begun(&import.draw, &ase, args->owner) : answer;
+    // a table of no image has a byte, and the frames are 65535 at the most
+    Reddo2dArtImage *const images = (answer == REDDO2D_READ)
+                                        ? (Reddo2dArtImage *)g_platform_guard->temporary_buf_alloc(
+                                              ((size_t)ase.count.frames * sizeof(Reddo2dArtImage)) + 1u, args->owner)
+                                        : NULL;
+    answer = ((answer == REDDO2D_READ) && (images == NULL)) ? REDDO2D_NO_CELL : answer;
+    unsigned int pages = 0u;
+    answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_art_pack.packed, Reddo2dArtPackCfg, .width = ase.width,
+                                                   .height = ase.height, .images = images, .count = ase.count.frames,
+                                                   .draw = ase_import_drawn, .page_put = ase_import_page_put,
+                                                   .context = &import, .pages_out = &pages, .owner = args->owner)
+                                      : answer;
     *args->at_out = (answer == REDDO2D_READ) ? 0u : ase.at;
+    if (images != NULL)
+    {
+        g_platform_guard->buf_release(images, args->owner);
+    }
+    aseprite_draw_ended(&import.draw, args->owner);
     aseprite_ended(&ase, args->owner);
     return answer;
 }
