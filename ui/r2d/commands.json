@@ -135,6 +135,13 @@
       ]
     },
     {
+      "title": "menu.scene",
+      "popup": true,
+      "items": [
+        { "label": "menu.scene.isolate", "command": "isolate", "keys": "Shift+H" }
+      ]
+    },
+    {
       "title": "menu.preferences",
       "popup": true,
       "items": [

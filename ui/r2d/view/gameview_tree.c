@@ -5,13 +5,13 @@
 // host moves the rows, as it moves those of the skeleton view. The columns of the eyes and the hands stand at the left,
 // as in the Unity editor. Its icons copy those of a record of the Dopesheet (skeletonview_sheet.c)
 #include "gameview_tree.h"
-#include "../../../includes/command_line/commands.h"
 #include "../../../includes/window/icons.h"
 #include "../../gui/src/pane.h"
 #include "../game/game_editor.h"
 #include "../game/game_tree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "gameview_inspector.h"
+#include "gameview_menu.h"
 #include "viewpanels.h"
 
 // the width of the box of an arrow, in unscaled pixels
@@ -279,33 +279,8 @@ int gameview_tree_pressed(const WorkCfg *args)
     return 1;
 }
 
-// The rows come from the catalog by their commands, as those of the menu of the editor of tab do
-// (ui/gui/src/window_input.c)
 int gameview_tree_menu(const WorkCfg *args, Rect body)
 {
-    static const char *const s_items[] = {"cut",
-                                          "copy",
-                                          "paste",
-                                          "paste-as-child-world",
-                                          "paste-as-child-local",
-                                          "-",
-                                          "rename",
-                                          "duplicate",
-                                          "delete",
-                                          "-",
-                                          "set-as-first-sibling",
-                                          "set-as-last-sibling",
-                                          "set-as-default-parent",
-                                          "clear-default-parent",
-                                          "-",
-                                          "create-empty",
-                                          "create-empty-child",
-                                          "create-empty-parent",
-                                          "-",
-                                          "freeform-light-2d",
-                                          "sprite-light-2d",
-                                          "spot-light-2d",
-                                          "global-light-2d"};
     if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = body, .x = args->x, .y = args->y))
     {
         return 0;
@@ -314,18 +289,7 @@ int gameview_tree_menu(const WorkCfg *args, Rect body)
     const unsigned int at = tree_first(args, body) + (unsigned int)((args->y - body.y) / tree_row_height(args));
     // the room is the first row of the tree
     (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = (at < tree_count()) ? at : 0u);
-    menus_own_begin();
-    for (unsigned int item = 0u; item < (sizeof(s_items) / sizeof(s_items[0])); item += 1u)
-    {
-        if (s_items[item][0] == '-')
-        {
-            menus_own_line();
-        }
-        else
-        {
-            (void)menus_own_named(&(MenusCfg){.command = s_items[item], .item_args = ""});
-        }
-    }
+    gameview_menu_tree();
     return 1;
 }
 

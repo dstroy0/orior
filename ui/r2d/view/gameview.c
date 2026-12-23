@@ -10,6 +10,7 @@
 #include "gameview_batch.h"
 #include "gameview_camera.h"
 #include "gameview_inspector.h"
+#include "gameview_menu.h"
 #include "gameview_options.h"
 #include "gameview_play.h"
 #include "gameview_profile.h"
@@ -444,9 +445,21 @@ static unsigned int gameview_right_press(const WorkCfg *args)
     return gameview_camera_press(args, BUTTON_RIGHT);
 }
 
-// the menu of a right press that the view passed: that of the Hierarchy
+// The menu of a right press. That of the Hierarchy opens at the press, and that of the Scene opens at the release of a
+// press with no drag
 static int gameview_menu(const WorkCfg *args)
 {
+    const int ended = EMBED_CALL(gameview_camera.ended, GameviewCameraCfg, .work = args);
+    if (ended == GAMEVIEW_CAMERA_STILL)
+    {
+        R2dGameEditorShown shown;
+        (void)gameview_laid(args, &shown);
+        gameview_menu_scene(shown.selected != R2D_GAME_EDITOR_NONE);
+    }
+    if (ended != GAMEVIEW_CAMERA_NONE)
+    {
+        return ended == GAMEVIEW_CAMERA_STILL;
+    }
     return gameview_tree_menu(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]);
 }
 

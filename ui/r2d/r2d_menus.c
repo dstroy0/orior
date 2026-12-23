@@ -52,7 +52,8 @@ int r2d_command_named(const R2dCfg *args)
             return 1;
         }
     }
-    return 0;
+    // a popup menu stands on no title of the bar, and the settings of Preferences are in one
+    return menus_named(&(MenusCfg){.name = args->text, .item = &item}) && (item.setting == 0);
 }
 
 int r2d_item_disabled(const CommandLineItem *item)

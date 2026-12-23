@@ -217,9 +217,10 @@ typedef struct
 // the program (r2d_bake.c)
 int r2d_baked(const R2dWordsCfg *args);
 
-// 1 where a menu of the bar has a row whose command is `text`, and else 0 (r2d_menus.c)
+// 1 where a menu of the bar or a popup menu has a row whose command is `text`, and else 0. A setting of Preferences is
+// no command (r2d_menus.c)
 int r2d_command_named(const R2dCfg *args);
-// 1 where the reader cannot choose `item` in r2d. No menu of the bar has it, or it works on the other kind of file.
+// 1 where the reader cannot choose `item` in r2d. No menu has it, or it works on the other kind of file.
 // Else the selection of the game gives it no use (r2d_menus.c)
 int r2d_item_disabled(const CommandLineItem *item);
 // the count of the titles that the bar shows given to the menus, after the titles took their places (r2d_menus.c)
@@ -370,6 +371,10 @@ int r2d_chrome_pointed(const R2dCfg *args);
 // A press of the right button at the place of `input`: to the view, which can take it and hold it. Where the view
 // passes it, the menu of the view opens there (r2d_frame.c)
 void r2d_right_pressed(const R2dCfg *args);
+// The release of a button at the place of `input`. The release of the button that holds the view ends the hold, and
+// the release of another button does nothing. After a hold of the right button, a menu of the view opens there
+// (r2d_frame.c)
+void r2d_released(const R2dCfg *args);
 // The pointer over the main window, or the one over Preferences while it shows there, sent to the surface. Tab sends
 // its own in the same way (ui/gui/src/thread.c). A new shape or bake sends the picture,
 // and a move sends the place alone. On the window thread alone (r2d_frame.c)

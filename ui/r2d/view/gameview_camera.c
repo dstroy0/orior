@@ -4,6 +4,7 @@
 // one static record, as that of the bar of the Game is (gameview_bar.c). The camera itself is part of the editor
 // (ui/r2d/game/game_camera.c)
 #include "gameview_camera.h"
+#include "gameview_inspector.h"
 
 #include "../../../includes/command_line/commands.h"
 #include "../../../includes/window/input_event.h"
@@ -18,12 +19,16 @@
 // the pixels of a drag that make one step of the zoom
 #define CAMERA_DRAG 32
 
+// the pixels that the pointer goes with the right button before the press is a drag
+#define CAMERA_STILL 4
+
 // the pixels that an arrow key moves the camera, and the times that Shift makes them more
 #define CAMERA_KEY 32
 #define CAMERA_FAST 4
 
 // The hold: what the press does, and the last place of the pointer. Then the place of the press, where the zoom stays,
-// and the pixels of a zoom that made no step yet
+// and the pixels of a zoom that made no step yet. Last whether the press can open the menu, and how the last right
+// press ended
 typedef struct
 {
     int does;
@@ -32,6 +37,8 @@ typedef struct
     int pressed_x;
     int pressed_y;
     int rest;
+    int still;
+    int ended;
 } GameviewCamera;
 
 static GameviewCamera s_camera;
@@ -60,11 +67,14 @@ int gameview_camera_pressed(const GameviewCameraCfg *args)
     const int zooms = (args->button == BUTTON_RIGHT) && alted;
     const int views = EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_VIEW;
     const int pans = (args->button != BUTTON_LEFT) || views || ((work->mods & both) == both);
-    s_camera = (GameviewCamera){.does = zooms ? CAMERA_ZOOMS : (pans ? CAMERA_PANS : CAMERA_FREE),
-                                .from_x = work->x,
-                                .from_y = work->y,
-                                .pressed_x = work->x - args->place.x,
-                                .pressed_y = work->y - args->place.y};
+    s_camera =
+        (GameviewCamera){.does = zooms ? CAMERA_ZOOMS : (pans ? CAMERA_PANS : CAMERA_FREE),
+                         .from_x = work->x,
+                         .from_y = work->y,
+                         .pressed_x = work->x - args->place.x,
+                         .pressed_y = work->y - args->place.y,
+                         .still = (args->button == BUTTON_RIGHT) && !zooms,
+                         .ended = (args->button == BUTTON_RIGHT) ? GAMEVIEW_CAMERA_DRAGGED : GAMEVIEW_CAMERA_NONE};
     return s_camera.does != CAMERA_FREE;
 }
 
@@ -76,6 +86,12 @@ int gameview_camera_moved(const GameviewCameraCfg *args)
     }
     const int across = args->work->x - s_camera.from_x;
     const int down = args->work->y - s_camera.from_y;
+    const int way = gameview_scaled(args->work, CAMERA_STILL);
+    if (s_camera.still && (across <= way) && (across >= -way) && (down <= way) && (down >= -way))
+    {
+        return 1;
+    }
+    s_camera.still = 0;
     s_camera.from_x = args->work->x;
     s_camera.from_y = args->work->y;
     if (s_camera.does == CAMERA_PANS)
@@ -95,6 +111,16 @@ void gameview_camera_released(const GameviewCameraCfg *args)
 {
     (void)args;
     s_camera.does = CAMERA_FREE;
+    s_camera.ended = s_camera.still ? GAMEVIEW_CAMERA_STILL : s_camera.ended;
+}
+
+int gameview_camera_ended(const GameviewCameraCfg *args)
+{
+    (void)args;
+    const int ended = s_camera.ended;
+    s_camera.ended = GAMEVIEW_CAMERA_NONE;
+    s_camera.still = 0;
+    return ended;
 }
 
 void gameview_camera_wheel(const GameviewCameraCfg *args)

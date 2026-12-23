@@ -231,9 +231,10 @@ static void r2d_pressed(R2d *r2d, const Input *input)
     r2d->held = R2D_HELD_LEFT;
 }
 
-// the release of the button that holds the view ends the hold, and the release of another button does nothing
-static void r2d_released(R2d *r2d, const Input *input)
+void r2d_released(const R2dCfg *args)
 {
+    R2d *const r2d = args->r2d;
+    const Input *const input = args->input;
     const unsigned int other = (input->button == BUTTON_RIGHT) ? R2D_HELD_RIGHT : R2D_HELD_MIDDLE;
     const unsigned int held = (input->button == BUTTON_LEFT) ? R2D_HELD_LEFT : other;
     if (r2d->held != held)
@@ -245,6 +246,10 @@ static void r2d_released(R2d *r2d, const Input *input)
     r2d_preferences_panels_saved();
     r2d_preferences_play_saved();
     r2d->held = R2D_HELD_NONE;
+    if (input->button == BUTTON_RIGHT)
+    {
+        r2d_menus_popped(args);
+    }
 }
 
 // A key that the view passes runs the command of its item in the catalog of r2d, as the keys of tab do
@@ -332,7 +337,7 @@ static void r2d_input(const EachInputCfg *args)
     else if (input->type == INPUT_UP)
     {
         EMBED_CALL(r2d_chrome_released, R2dCfg, .r2d = r2d, .input = input);
-        r2d_released(r2d, input);
+        EMBED_CALL(r2d_released, R2dCfg, .r2d = r2d, .input = input);
     }
     else if (input->type == INPUT_MOVED)
     {

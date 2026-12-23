@@ -887,6 +887,16 @@ static GameCopyCfg editor_copy(const char *name)
                          .index_out = &s_editor.made_index};
 }
 
+// the command of an isolation of the selection, or of the end of one
+#define EDITOR_ISOLATE "isolate"
+
+// 1 where `name` is that command
+static int editor_isolates(const char *name)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = EDITOR_ISOLATE, .cap = REDDO2D_CHAIN_BYTES) !=
+           0;
+}
+
 // the commands that place the selected instance, for the command `name`
 static GameAlignCfg editor_align(const char *name)
 {
@@ -915,6 +925,11 @@ int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
     if (game_align_named(&align))
     {
         (void)editor_taken(game_align_commanded(&align));
+        return 1;
+    }
+    if (editor_isolates(args->name))
+    {
+        r2d_game_editor_isolated(args);
         return 1;
     }
     if (editor_renames(args->name))
@@ -957,6 +972,12 @@ int r2d_game_editor_barred(const R2dGameEditorCfg *args)
     if (game_align_named(&align))
     {
         return !game_align_offered(&align);
+    }
+    if (editor_isolates(args->name))
+    {
+        R2dGameTreeEyes eyes = {0};
+        EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
+        return (eyes.isolating == 0u) && (editor_picked().kind == R2D_GAME_TREE_ROOM);
     }
     if (editor_renames(args->name))
     {
