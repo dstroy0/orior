@@ -710,7 +710,11 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     runner->compositor.profile = NULL;
     if (runner->fit.pictured != 0u)
     {
-        *args->made_out = runner_pictured(runner, &zoom, *args->made_out, whole);
+        // The cells of the view can hold a part of the picture alone. No box of the view covers a text past that part,
+        // and thus a changed text makes the whole picture
+        const int cut = (runner->view.width < zoom.across.pixels) || (runner->view.height < zoom.down.pixels);
+        const int written = (texts.width > 0) && (texts.height > 0);
+        *args->made_out = runner_pictured(runner, &zoom, *args->made_out, whole || (cut && written));
     }
     if (profiled)
     {

@@ -758,6 +758,23 @@ static void zoom_most_checked(void)
     size_put(FIT_VIEW_WIDTH, FIT_VIEW_HEIGHT);
     frame_drawn(0u);
     cli_check(frames_apart() == 0u, "the view at its own size has the same pixels again");
+    size_put(REDDO2D_VIEW_MOST, REDDO2D_VIEW_MOST);
+    Reddo2dAction *const bar = bar_action();
+    const embed_i32 box[2] = {bar->box[0], bar->box[2]};
+    bar->box[0] = REDDO2D_FIXED(100);
+    bar->box[2] = REDDO2D_FIXED(220);
+    frame_drawn(1u);
+    frame_kept();
+    bar->box[0] = REDDO2D_FIXED(60);
+    bar->box[2] = REDDO2D_FIXED(180);
+    frame_drawn(0u);
+    const unsigned int moved = frames_apart();
+    frame_kept();
+    frame_drawn(1u);
+    cli_check((moved != 0u) && (frames_apart() == 0u),
+              "a bar that moves where the picture has no pixel of the view leaves none of its last place");
+    bar->box[0] = box[0];
+    bar->box[2] = box[1];
     s_runner.play.game.view_sized = 0u;
 }
 
