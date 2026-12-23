@@ -56,6 +56,7 @@ static unsigned int image_taken(Reddo2dPlay *play, unsigned int image, int read,
     {
         return REDDO2D_RANGE;
     }
+    // The image lasts as long as the play, past this call: the persistent tier
     Color *const cell = (Color *)g_platform_guard->persistent_buf_alloc((size_t)pixels * sizeof(Color), owner);
     if (cell == NULL)
     {

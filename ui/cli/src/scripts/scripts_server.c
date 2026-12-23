@@ -190,6 +190,7 @@ void cli_scripts_server_emit(const EachEventJsonSizeCfg *args)
     {
         return;
     }
+    // The worker gives the message and its JSON back after it reads them, past this call: the persistent tier
     char *const json = g_platform_guard->persistent_buf_alloc(args->size + 1ULL, g_scripts_owner);
     if (json == NULL)
     {

@@ -229,6 +229,7 @@ int kdm_rows_read(const char *kdm, CostRows *rows)
     KdmFile kdm_file = {};
     kdm_read(&kdm_file, kdm);
     const unsigned long long count = kdm_file.lines;
+    // The rows last past this call, until their caller ends them: the persistent tier
     rows->line = (CostLine *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(CostLine),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     rows->row = (CostRow *)platform_cell_cleared((count != 0ULL) ? count : 1ULL, sizeof(CostRow),

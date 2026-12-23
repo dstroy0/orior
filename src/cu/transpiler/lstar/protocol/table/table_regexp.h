@@ -36,8 +36,10 @@ struct TablePattern
 // took
 static RegexpWorkState s_table_work;
 
-// the `source` read into `pattern` with its arrays in a cell of its own: 1, or 0 where it does not read
-static inline int table_pattern_read(TablePattern *pattern, const char *source)
+// The `source` read into `pattern` with its arrays in a cell of its own: 1, or 0 where it does not read. The cell goes
+// on `tier`: PLATFORM_TIER_TEMPORARY for a pattern that ends with its call, and PLATFORM_TIER_PERSISTENT for one that
+// lasts past it
+static inline int table_pattern_read(TablePattern *pattern, const char *source, int tier)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pattern, .bytes = sizeof(*pattern), .val = 0);
     const RegexpWorkStateCfg work = {&pattern->regexp, &s_table_work};
@@ -60,8 +62,7 @@ static inline int table_pattern_read(TablePattern *pattern, const char *source)
     const size_t parts_at = (items_at + items + 15u) & ~(size_t)15u;
     const size_t firsts_at = (parts_at + parts + 15u) & ~(size_t)15u;
     const size_t bytes = firsts_at + firsts + 16u;
-    char *const cell =
-        (char *)platform_cell_cleared(bytes, 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    char *const cell = (char *)platform_cell_cleared(bytes, 1ULL, platform_place_g_program_owner, tier);
     if (cell == NULL)
     {
         return 0;
@@ -80,8 +81,8 @@ static inline int table_pattern_read(TablePattern *pattern, const char *source)
     return 1;
 }
 
-// the `source` read as a whole pattern, `^(?:<source>)$`: 1, or 0 where it does not read
-static inline int table_pattern_whole(TablePattern *pattern, const char *source)
+// the `source` read as a whole pattern, `^(?:<source>)$`, its cell on `tier`: 1, or 0 where it does not read
+static inline int table_pattern_whole(TablePattern *pattern, const char *source, int tier)
 {
     PlatformText whole;
     platform_text_begun(&whole, 1ULL << 20u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -89,7 +90,7 @@ static inline int table_pattern_whole(TablePattern *pattern, const char *source)
     mmgr_line_put(&whole.line, source);
     mmgr_line_put(&whole.line, ")$");
     const char *const bytes = platform_text_bytes(&whole);
-    const int read = (bytes != NULL) && table_pattern_read(pattern, bytes);
+    const int read = (bytes != NULL) && table_pattern_read(pattern, bytes, tier);
     platform_text_ended(&whole);
     return read;
 }
@@ -211,7 +212,9 @@ static inline const TablePattern *table_once(TablePatternOnce *once, const char 
     if (once->tried == 0)
     {
         once->tried = 1;
-        (void)(whole ? table_pattern_whole(&once->pattern, source) : table_pattern_read(&once->pattern, source));
+        // the caller's static keeps the pattern to the end of the run: the persistent tier
+        (void)(whole ? table_pattern_whole(&once->pattern, source, PLATFORM_TIER_PERSISTENT)
+                     : table_pattern_read(&once->pattern, source, PLATFORM_TIER_PERSISTENT));
     }
     return &once->pattern;
 }

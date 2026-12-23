@@ -625,6 +625,7 @@ int questions_read(const char *listing, const char *manifest, Questions *questio
     {
         if (walk == 1u)
         {
+            // The questions last past this call, until their caller ends them: the persistent tier
             questions->question =
                 (Question *)platform_cell_cleared((counts[0] != 0ULL) ? counts[0] : 1ULL, sizeof(Question),
                                                   platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);

@@ -389,6 +389,7 @@ void r2d_game_tree_placed(const R2dGameTreeCfg *args)
     {
         return;
     }
+    // The rows last until the next read of the tree, past this call: the persistent tier
     void *const cell = g_platform_guard->persistent_buf_alloc(tree_bytes(s_tree.room), g_game_editor_owner);
     if (cell == NULL)
     {
@@ -416,6 +417,7 @@ void r2d_game_tree_read(const R2dGameTreeCfg *args)
     s_tree.lights = play->game.count.lights;
     const size_t count =
         1u + (size_t)s_tree.layers + s_tree.lights + ((size_t)play->game.count.placements * GAME_TREE_INSTANCE_ROWS);
+    // The rows last until the next read of the tree, past this call: the persistent tier
     void *const cell = g_platform_guard->persistent_buf_alloc(tree_bytes(count), g_game_editor_owner);
     // a game with no instance and no object still takes one number, as a cell of no byte is no cell
     const size_t numbers =

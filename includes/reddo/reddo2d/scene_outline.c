@@ -252,6 +252,7 @@ unsigned int reddo2d_scene_outlined(const Reddo2dSceneCfg *args)
         return counted;
     }
     const size_t record_bytes = records * sizeof(Reddo2dSceneOutline);
+    // The outlines last as long as the scene, past this call: the persistent tier
     unsigned char *const cell =
         g_platform_guard->persistent_buf_alloc(record_bytes + ((size_t)points * sizeof(embed_i32[2])), args->owner);
     if (cell == NULL)

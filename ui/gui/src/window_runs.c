@@ -1551,6 +1551,7 @@ int window_line_history_set(const GuiWindowCtx *args)
     }
     if (g_window_line_history == NULL)
     {
+        // The cell lasts until the reader turns the history off: the persistent tier
         g_window_line_history = g_platform_guard->persistent_buf_alloc(sizeof(*g_window_line_history), g_view_owner);
         if (g_window_line_history == NULL)
         {

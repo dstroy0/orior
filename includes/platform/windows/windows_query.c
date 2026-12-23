@@ -391,6 +391,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
     mmgr_line_finish(&listing_line);
     unsigned long long listed_size = 0ULL;
     const unsigned char *const list = platform_file_mapped(list_entries, &listed_size);
+    // The words of the caller name the lines of the text until its next build: the persistent tier
     char *const text =
         (list != NULL) ? g_platform_guard->persistent_buf_alloc(listed_size + 1ULL, g_query_owner) : NULL;
     *args->text = text;

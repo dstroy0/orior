@@ -190,14 +190,14 @@ static inline int register_named_after(CarrierPiece after, CarrierPiece written)
     mmgr_line_put(&source.line, "([^0-9]|$)");
     TablePattern pattern;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &pattern, .bytes = sizeof(pattern), .val = 0);
-    const int read = table_pattern_read(&pattern, platform_text_bytes(&source));
-    platform_text_ended(&source);
+    const int read = table_pattern_read(&pattern, platform_text_bytes(&source), PLATFORM_TIER_TEMPORARY);
     TableMatch match;
     const int found = read && table_search(&pattern, after.text, after.length, &match);
     if (read)
     {
         table_pattern_ended(&pattern);
     }
+    platform_text_ended(&source);
     return found;
 }
 

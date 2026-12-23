@@ -52,6 +52,7 @@ int query_writer_latest(const QueryCountNameCtx *args)
     }
     g_platform_guard->buf_release(s_read, g_query_owner);
     // one byte past the blob. Thus an empty blob is a cell too
+    // The caller reads the blob until the next call for a record: the persistent tier
     s_read =
         (latest != NULL) ? g_platform_guard->persistent_buf_alloc(latest->blob_length + 1ULL, g_query_owner) : NULL;
     if (s_read != NULL)
@@ -119,6 +120,7 @@ EMBED_INLINE unsigned long long query_member_name_size(const WriterRecordsCtx *a
     return size;
 }
 
+// the records of the name joined in a cell, which the caller gives back before it returns: the temporary tier
 char *query_writer_read_alloc(const QueryCountNameCtx *args)
 {
     unsigned long long *size = args->size_pointer;
@@ -128,7 +130,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
         {
             const unsigned long long named = EMBED_CALL(query_member_name_size, WriterRecordsCtx, .name = args->name);
             char *const joined =
-                (named > 0ULL) ? g_platform_guard->persistent_buf_alloc(named + 1ULL, g_query_owner) : NULL;
+                (named > 0ULL) ? g_platform_guard->temporary_buf_alloc(named + 1ULL, g_query_owner) : NULL;
             if (joined == NULL)
             {
                 return NULL;
@@ -160,7 +162,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
                      ? record->blob_length
                      : 0ULL;
     }
-    char *const joined = (named > 0ULL) ? g_platform_guard->persistent_buf_alloc(named + 1ULL, g_query_owner) : NULL;
+    char *const joined = (named > 0ULL) ? g_platform_guard->temporary_buf_alloc(named + 1ULL, g_query_owner) : NULL;
     unsigned long long put = 0ULL;
     at = 0ULL;
     while ((joined != NULL) && qry_record_read(mapped, mapped_size, &at, &record))

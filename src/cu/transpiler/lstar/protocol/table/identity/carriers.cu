@@ -13,6 +13,7 @@
 int carriers_read(const char *engine, const HostAnswers *host, Carriers *carriers)
 {
     carriers->count = 0ULL;
+    // The chains last past this call, until their caller ends the carriers: the persistent tier
     carriers->chain =
         (CarrierChain *)platform_cell_cleared((host->count != 0ULL) ? host->count : 1ULL, sizeof(CarrierChain),
                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -236,8 +237,7 @@ void links_of(const Carriers *carriers, unsigned long seed, const char *text, Fo
     }
     TablePattern lines;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &lines, .bytes = sizeof(lines), .val = 0);
-    const int read = table_pattern_read(&lines, platform_text_bytes(&pattern));
-    platform_text_ended(&pattern);
+    const int read = table_pattern_read(&lines, platform_text_bytes(&pattern), PLATFORM_TIER_TEMPORARY);
     const unsigned long long first_found = found_links->count;
     for (unsigned long long chain_at = 0ULL; read && (chain_at < carriers->count); chain_at += 1ULL)
     {
@@ -276,6 +276,7 @@ void links_of(const Carriers *carriers, unsigned long seed, const char *text, Fo
     {
         table_pattern_ended(&lines);
     }
+    platform_text_ended(&pattern);
     // The links in the order of their vectors, the least first. A form the cases reach as the carrier loaded them
     // answers of the form alone. The put tries links of one vector in an order drawn from the seed and the forms
     // `drawn_for` names alone. No other pair, put or settled, moves the order of these

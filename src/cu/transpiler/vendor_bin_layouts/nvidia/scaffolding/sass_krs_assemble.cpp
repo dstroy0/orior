@@ -180,8 +180,8 @@ static int krs_form_read(const char *line, size_t length, KrsForm *form)
     return 1;
 }
 
-// The ruleset's forms read out of its own lines and its part's into a cell of the run, `*count` of them, which the
-// caller gives back. NULL where the ruleset did not read or the pool cannot meet the cell
+// The forms that the ruleset gives, out of its own lines and its part's, `*count` of them. The caller gives the cell
+// back before it returns: the temporary tier. NULL where the ruleset did not read or the pool cannot meet the cell
 static KrsForm *krs_forms(const Ruleset *rules, const char *path, unsigned int *count)
 {
     *count = 0u;
@@ -199,7 +199,7 @@ static KrsForm *krs_forms(const Ruleset *rules, const char *path, unsigned int *
     }
     KrsForm *const forms =
         (bytes != NULL) ? (KrsForm *)platform_cell_cleared(lines, sizeof(KrsForm), platform_place_g_program_owner,
-                                                           PLATFORM_TIER_PERSISTENT)
+                                                           PLATFORM_TIER_TEMPORARY)
                         : NULL;
     for (size_t at = 0u; (forms != NULL) && (at < size);)
     {

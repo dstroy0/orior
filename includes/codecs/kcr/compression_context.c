@@ -1816,6 +1816,7 @@ long compression_context_encode_begun(const CompressionContextEncodeRequest *req
         own->segments[at].capacity = (own->segments[at].lanes * COMPRESSION_CONTEXT_ROOM_BYTES) + 4096ULL;
         state->capacity += own->segments[at].capacity;
     }
+    // The bytes last past this call, until the caller ends the pending stream: the persistent tier
     state->bytes = (unsigned char *)platform_cell_taken((size_t)state->capacity, COMPRESSION_CONTEXT_PLACE,
                                                         PLATFORM_TIER_PERSISTENT);
     CompressionWork work = {0};

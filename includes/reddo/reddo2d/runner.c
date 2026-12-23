@@ -111,6 +111,7 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     if (!kept && (bytes != 0u))
     {
+        // The block lasts as long as the runner, through each step: the persistent tier
         runner->compositor_block = g_platform_guard->persistent_buf_alloc(bytes, runner->owner);
     }
     const int begun = (runner->compositor_block != NULL) &&
@@ -160,6 +161,7 @@ static unsigned int run_view_begun(Reddo2dRunner *runner, const Reddo2dRunnerSee
     const int fits = (width_max >= size.width) && (height_max >= size.height);
     if (fits && (runner->view.pixels == NULL))
     {
+        // The view lasts as long as the runner, through each step: the persistent tier
         runner->view.pixels = (Color *)g_platform_guard->persistent_buf_alloc(
             (unsigned long long)size.width_room * size.height_room * sizeof(Color), runner->owner);
     }

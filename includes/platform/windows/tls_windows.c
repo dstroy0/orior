@@ -187,6 +187,7 @@ EMBED_INLINE int records_reserve(const TlsWindowsCtx *args)
     const unsigned long record =
         args->tls->sizes.cbHeader + args->tls->sizes.cbMaximumMessage + args->tls->sizes.cbTrailer;
     const unsigned long sealed_capacity = (record > args->tls->sealed_size) ? record : args->tls->sealed_size;
+    // The cells last until the session ends, past this call: the persistent tier
     unsigned char *const sealed = g_platform_guard->persistent_buf_alloc(sealed_capacity, g_tls_owner);
     args->tls->plain = g_platform_guard->persistent_buf_alloc(args->tls->sizes.cbMaximumMessage, g_tls_owner);
     args->tls->plain_capacity = (args->tls->plain != NULL) ? args->tls->sizes.cbMaximumMessage : 0ULL;
@@ -229,6 +230,7 @@ Tls *tls_connect(const TlsCfg *args)
         EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = place);
         return NULL;
     }
+    // The cell lasts until the session ends, past this call: the persistent tier
     tls->sealed = g_platform_guard->persistent_buf_alloc(SEALED_BYTES, g_tls_owner);
     if (tls->sealed == NULL)
     {

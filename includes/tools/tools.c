@@ -20,6 +20,7 @@ int query_paths_alloc(const QueryPathsCtx *args)
 {
     g_platform_guard->buf_release(args->paths->path, g_query_owner);
     *args->paths = (QueryPaths){NULL, 0u, 0u};
+    // The process keeps the list until the next read of it: the persistent tier
     args->paths->path =
         g_platform_guard->persistent_buf_alloc((unsigned long long)args->count * QUERY_PATH_MAX_LEN, g_query_owner);
     args->paths->capacity = (args->paths->path != NULL) ? args->count : 0u;

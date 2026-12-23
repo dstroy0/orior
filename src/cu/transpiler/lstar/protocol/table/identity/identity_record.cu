@@ -158,6 +158,7 @@ void stall_fields(const char *ksc, StallFields *fields)
     fields->count = 0ULL;
     KscFile file = {};
     ksc_read(&file, ksc);
+    // The fields last past this call, until their caller ends them: the persistent tier
     fields->field = (file.lines != 0u) ? (StallFieldNamed *)platform_cell_cleared(file.lines, sizeof(StallFieldNamed),
                                                                                   platform_place_g_program_owner,
                                                                                   PLATFORM_TIER_PERSISTENT)

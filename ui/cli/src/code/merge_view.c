@@ -168,6 +168,7 @@ static int merge_lines_read(void)
     s_merge.ended = (s_merge.size != 0ULL) && (s_merge.text[s_merge.size - 1ULL] == '\n');
     // a last line with no end is a line too
     count += s_merge.ended ? 0u : 1u;
+    // The lines last until the view closes, past this call: the persistent tier
     s_merge.line_at = g_platform_guard->persistent_buf_alloc(2ULL * (count + 1ULL) * sizeof(unsigned int), g_git_owner);
     if (s_merge.line_at == NULL)
     {

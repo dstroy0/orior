@@ -169,6 +169,7 @@ static int word_web_forms(const WordWebCfg *args, unsigned int *row_form)
     {
         distinct += ((at == 0u) || (word_web_ref_order(&refs[at - 1u], &refs[at]) != 0)) ? 1u : 0u;
     }
+    // The forms last as long as the web, past this call: the persistent tier
     web->forms =
         ok ? (WordWebForm *)platform_cell_cleared(distinct, sizeof(WordWebForm), args->place, PLATFORM_TIER_PERSISTENT)
            : NULL;
@@ -253,6 +254,7 @@ static int word_web_edges(const WordWebCfg *args, const WordWebMember *members, 
     {
         return 1;
     }
+    // The edges last as long as the web, past this call: the persistent tier
     web->edges =
         (WordWebEdge *)platform_cell_cleared(pairs, sizeof(WordWebEdge), args->place, PLATFORM_TIER_PERSISTENT);
     if (web->edges == NULL)

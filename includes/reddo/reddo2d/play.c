@@ -146,6 +146,7 @@ static unsigned int play_game_read(Reddo2dPlay *play, const char *given, unsigne
     answer = EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length, .counts_out = &counts);
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
+    // The tables last as long as the play, past this call: the persistent tier
     play->game_cell = (answer == REDDO2D_READ) ? g_platform_guard->persistent_buf_alloc(bytes, owner) : NULL;
     answer = ((answer == REDDO2D_READ) && (play->game_cell == NULL)) ? REDDO2D_NO_CELL : answer;
     unsigned int line = 0u;
@@ -272,6 +273,7 @@ static unsigned int play_live_kept(Reddo2dPlay *play, unsigned int file, const C
     }
     const unsigned long long bytes = EMBED_CALL(reddo2d_live.bytes, Reddo2dLiveCfg, .capsules = live->capsules_count,
                                                 .frames = live->frames, .slots = live->slots);
+    // The limbs last as long as the play, past this call: the persistent tier
     play->live_cells[file] = g_platform_guard->persistent_buf_alloc(bytes + 8ULL, owner);
     if (play->live_cells[file] == NULL)
     {

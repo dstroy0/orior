@@ -402,6 +402,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
 
 void *bake_cell_taken(const Reddo2dBakeCfg *args, size_t bytes)
 {
+    // A bake of poses keeps the cell past this call, from pose to pose: the persistent tier
     return (args->pose_bake != NULL) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
                                      : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
 }

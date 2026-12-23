@@ -49,6 +49,7 @@ static int form_links(const char *text, IdentityForm *form)
     {
         line_count += (lines.text[at] == '\n') ? 1ULL : 0ULL;
     }
+    // The links last as long as their form, past this call: the persistent tier
     form->links = (TablePattern *)platform_cell_cleared(line_count, sizeof(TablePattern),
                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     form->link_count = 0u;
@@ -83,7 +84,8 @@ static int form_links(const char *text, IdentityForm *form)
         mmgr_line_ch(&source.line, '^');
         identity_text_put(&source, &pattern);
         mmgr_line_ch(&source.line, '$');
-        (void)table_pattern_whole(&form->links[form->link_count], platform_text_bytes(&source));
+        (void)table_pattern_whole(&form->links[form->link_count], platform_text_bytes(&source),
+                                  PLATFORM_TIER_PERSISTENT);
         platform_text_ended(&source);
         form->link_count += 1u;
     }
@@ -120,6 +122,7 @@ static int pipe_forms_read(CarrierPiece file, IdentityForms *forms)
         {
             return 0;
         }
+        // The link lasts as long as its form, past this call: the persistent tier
         form->links = (TablePattern *)platform_cell_cleared(1ULL, sizeof(TablePattern), platform_place_g_program_owner,
                                                             PLATFORM_TIER_PERSISTENT);
         if (form->links == NULL)
@@ -139,7 +142,7 @@ static int pipe_forms_read(CarrierPiece file, IdentityForms *forms)
         mmgr_line_ch(&name_line, ':');
         (void)mmgr_line_put_n(&name_line, writing.text, writing.length);
         (void)mmgr_line_finish(&name_line);
-        (void)table_pattern_whole(&form->links[0], platform_text_bytes(&source));
+        (void)table_pattern_whole(&form->links[0], platform_text_bytes(&source), PLATFORM_TIER_PERSISTENT);
         form->link_count = 1u;
         platform_text_ended(&source);
     }
@@ -993,6 +996,7 @@ int candidates_read(const char *path, Questions *candidates)
             {
                 break;
             }
+            // The candidates last past this call, until their caller ends them: the persistent tier
             candidates->question = (Question *)platform_cell_cleared(
                 counts[0], sizeof(Question), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             candidates->links = (Link *)platform_cell_cleared((counts[1] != 0ULL) ? counts[1] : 1ULL, sizeof(Link),

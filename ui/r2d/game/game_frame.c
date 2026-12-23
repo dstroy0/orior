@@ -51,6 +51,7 @@ static int frame_sized(GameFrameCell *cell, unsigned int width, unsigned int hei
     if ((unsigned long long)width * height > cell->room)
     {
         frame_released(cell);
+        // The raster lasts from frame to frame, past this call: the persistent tier
         cell->raster.pixels =
             (Color *)g_platform_guard->persistent_buf_alloc(room * sizeof(Color), g_game_editor_owner);
         if (cell->raster.pixels == NULL)

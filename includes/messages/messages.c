@@ -300,6 +300,7 @@ EMBED_INLINE int messages_file_read(const MessagesCtx *args)
 EMBED_INLINE int messages_column_made(const MessagesCtx *args)
 {
     MessagesLocale *const locale = &s_messages.locale[args->at];
+    // The process keeps the column of each locale that it reads: the persistent tier
     const char **const column = g_platform_guard->persistent_buf_alloc(
         ((unsigned long long)s_messages.count + 1ULL) * sizeof(const char *), g_messages_owner);
     if (column == NULL)

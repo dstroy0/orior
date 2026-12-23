@@ -44,6 +44,7 @@ static int commands_read_run(const CommandsCfg *args)
     const unsigned int tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
                                            .text = g_commands_text, .size = g_commands_size) +
                                 1u;
+    // The process reads the list once and keeps its tokens and its strings to the end: the persistent tier
     g_commands_tokens = (g_commands_tokens != NULL)
                             ? g_commands_tokens
                             : g_platform_guard->persistent_buf_alloc(

@@ -1699,6 +1699,7 @@ EMBED_INLINE int calls_held(const ScriptsCallsCtx *args)
     {
         return 0;
     }
+    // The params last until the reader answers, past this call: the persistent tier
     char *const params = g_platform_guard->persistent_buf_alloc(args->size + 1ULL, g_scripts_owner);
     if (params == NULL)
     {
@@ -1743,6 +1744,7 @@ EMBED_INLINE int calls_later(const ScriptsCallsCtx *args)
     VerbaLinea refusal_line = {refusal, sizeof(refusal), 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    // The thread of the call gives the record back at its end, past this call: the persistent tier
     ScriptsLater *const later = (ScriptsLater *)g_platform_guard->persistent_buf_alloc(
         sizeof(ScriptsLater) + args->size + 1ULL, g_scripts_owner);
     if (later == NULL)

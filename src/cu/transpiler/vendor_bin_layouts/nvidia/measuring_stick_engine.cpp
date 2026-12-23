@@ -893,6 +893,7 @@ static int stick_pattern_text_read(const Ruleset *rules)
             raw += stick_length(rules->forms[form].pieces[piece]);
         }
     }
+    // The process reads the text once and keeps it to the end of the run: the persistent tier
     s_pattern_text = (char *)platform_cell_taken(raw + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (s_pattern_text == NULL)
     {
@@ -1171,6 +1172,7 @@ static int stick_patterns_read(const Ruleset *rules, const Ruleset *sass)
         return 0;
     }
     stick_patterns_made(rules, sass, 0, &patterns, &pieces);
+    // The process reads the patterns once and keeps them to the end of the run: the persistent tier
     s_patterns = (StickPattern *)platform_cell_cleared((patterns != 0u) ? patterns : 1u, sizeof(StickPattern),
                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     s_pattern_pieces = (StickPiece *)platform_cell_cleared((pieces != 0u) ? pieces : 1u, sizeof(StickPiece),
@@ -1766,7 +1768,7 @@ static StickLane stick_pipe_lane(const StickLine *lines, unsigned long long coun
 
 // The pattern of `squeezed`, a line of the text of sass.krs written with the stand-ins \x01 to \x09 for its
 // parameters, read into `pattern`. It matches the line written with any operands, with the operand of each parameter
-// a group of its own. 1, or 0 where it does not read
+// a group of its own. The caller ends the pattern before it returns. 1, or 0 where it does not read
 static int stick_line_pattern(const char *squeezed, TablePattern *pattern)
 {
     static char s_source[4u * STICK_EXPR_BYTES];
@@ -1796,7 +1798,7 @@ static int stick_line_pattern(const char *squeezed, TablePattern *pattern)
     }
     const int fits = mmgr_line_ok(&line) != 0;
     (void)mmgr_line_finish(&line);
-    return fits && table_pattern_whole(pattern, s_source);
+    return fits && table_pattern_whole(pattern, s_source, PLATFORM_TIER_TEMPORARY);
 }
 
 // The place of the one && or || that joins two flags outside every parenthesis of `bare`, into `joined`. 1, or 0 where
@@ -4871,6 +4873,7 @@ static int stick_sources_read(const char *path)
     unsigned int statements = 0u;
     size_t bytes = 0u;
     stick_sources_made(0, &sources, &statements, &bytes);
+    // The process reads the stick once and keeps its cells to the end of the run: the persistent tier
     s_sources = (StickSource *)platform_cell_cleared((sources != 0u) ? sources : 1u, sizeof(StickSource),
                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     s_statements = (StickRange *)platform_cell_cleared((statements != 0u) ? statements : 1u, sizeof(StickRange),
@@ -5047,6 +5050,7 @@ static int stick_listing_read(const char *path)
     unsigned int kernels = 0u;
     unsigned int instructions = 0u;
     stick_listing_made(text, size, 0, &kernels, &instructions);
+    // The process reads the listing once and keeps its cells to the end of the run: the persistent tier
     s_listed = (StickListed *)platform_cell_cleared((kernels != 0u) ? kernels : 1u, sizeof(StickListed),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     s_instructions = (StickLine *)platform_cell_cleared((instructions != 0u) ? instructions : 1u, sizeof(StickLine),

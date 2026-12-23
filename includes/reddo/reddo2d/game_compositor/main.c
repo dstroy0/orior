@@ -313,6 +313,7 @@ static int game_played(GameCompositor *game)
     }
     game->frame_pixels = (unsigned long long)game->monitor_width * game->monitor_height;
     game->frame = (Raster){.width = 0u, .height = 0u};
+    // The frame lasts as long as the game, through each step: the persistent tier
     game->frame.pixels =
         (Color *)g_platform_guard->persistent_buf_alloc(game->frame_pixels * sizeof(Color), g_game_owner);
     int exit = 1;

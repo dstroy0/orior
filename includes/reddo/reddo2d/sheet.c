@@ -214,6 +214,7 @@ unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sheet, .val = 0u, .bytes = sizeof(Reddo2dSheet));
     *args->line_out = 0u;
     *args->step_out = REDDO2D_SHEET_SKELETON;
+    // The text lasts as long as the sheet, past this call: the persistent tier
     sheet->text_cell = g_platform_guard->persistent_buf_alloc((size_t)args->length + 1u, args->owner);
     if (sheet->text_cell == NULL)
     {
