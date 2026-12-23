@@ -101,11 +101,15 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
     const Reddo2dPose *const pose = args->pose_read;
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
     Reddo2dEditVertices *const set = args->vertices_out;
-    const unsigned int at = pose->slots[args->slot].attachment;
-    if (at == REDDO2D_NONE)
+    const unsigned int shown = pose->slots[args->slot].attachment;
+    if (shown == REDDO2D_NONE)
     {
         return 0;
     }
+    // a linked mesh gives the vertices of its parent, and an edit of them goes to the parent
+    const unsigned int at = (skeleton->attachments[shown].type == REDDO2D_ATTACHMENT_LINKEDMESH)
+                                ? skeleton->attachments[shown].parent
+                                : shown;
     const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
     const unsigned int type = attachment->type;
     const int vertexed = (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||

@@ -17,7 +17,10 @@
 #include "memoria_operor/memoria_operor.h"
 
 // The drag that a press began: whether one holds, and whether a write of it went to the view. The line of the
-// statement of the attachment from 1 follows, with the place of the press. Then come whether the drag is of a tool on
+// statement of the attachment from 1 follows. Where that is the parent of a selected linked mesh, the line of the
+// linked mesh comes next, else 0. Then comes the place of the press.
+//
+// Then come whether the drag is of a tool on
 // the whole selection, whether it left the press, and the reach of the press. The rotation and the scale of a mesh at
 // the press follow. The drag of the edit and the vertices of a move end the record
 typedef struct
@@ -25,6 +28,7 @@ typedef struct
     int held;
     int written;
     unsigned int line;
+    unsigned long long linked;
     float x;
     float y;
     int tooled;
@@ -51,11 +55,12 @@ typedef struct
 static SkeletonVertexDrag s_vertex_drag;
 static SkeletonVertexWrite s_vertex_write;
 
-// the attachment of a path, a `boundingbox`, a clip or a mesh
+// the attachment of a path, a `boundingbox`, a clip, a mesh or a linked mesh
 static int vertices_typed(unsigned int type)
 {
     return (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
-           (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH);
+           (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH) ||
+           (type == REDDO2D_ATTACHMENT_LINKEDMESH);
 }
 
 void skeleton_editor_shape_cleared(void)
@@ -97,7 +102,9 @@ unsigned int skeleton_editor_vertices_shown(const Reddo2dSkeleton *skeleton, con
 static void vertices_kept(const Reddo2dAttachment *attachment)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    editor->shape_type = attachment->type;
+    // a linked mesh has the vertices of its parent, and the tools take it as a mesh
+    editor->shape_type =
+        (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? REDDO2D_ATTACHMENT_MESH : attachment->type;
     editor->shape_closed = (attachment->value[REDDO2D_ATTACHMENT_CLOSED] != 0.0) ? 1u : 0u;
     editor->shape_constant = (attachment->value[REDDO2D_ATTACHMENT_CONSTANT_SPEED] != 0.0) ? 1u : 0u;
 }
@@ -224,8 +231,18 @@ int skeleton_editor_vertices_replaced(const char *key, unsigned int drag)
     {
         return 0;
     }
+    const int linked = s_vertex_drag.held && (s_vertex_drag.linked != 0ULL);
+    if (linked && (s_vertex_drag.linked > write->first))
+    {
+        // the linked mesh after its parent takes a new line where the block of the parent has a new count of lines
+        unsigned long long ends = 0ULL;
+        unsigned long long units = 0ULL;
+        skeleton_editor_text_end(write->put, write->length, &ends, &units);
+        s_vertex_drag.linked += ends - (write->last - write->first);
+    }
     // the cursor stays on the statement of the attachment, and its row in the tree stays lit
-    const ViewInput placed = {.type = VIEW_POSITION, .row = write->first, .column = 0ULL};
+    const ViewInput placed = {
+        .type = VIEW_POSITION, .row = linked ? (s_vertex_drag.linked - 1ULL) : write->first, .column = 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &placed, .err_msg = &err_msg);
     return 1;
 }
@@ -254,8 +271,11 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
             EMBED_CALL(reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose,
                        .slot = g_skeleton_editor.shape - 1u, .vertex_picks = g_skeleton_editor.vertex_picks,
                        .x = read->x, .y = read->y, .vertex_drag = &s_vertex_drag.drag);
-        s_vertex_drag.line = read->found;
-        const double *const value = skeleton->attachments[at].value;
+        // the vertices of a linked mesh go to its parent
+        const Reddo2dAttachment *const source = &skeleton->attachments[s_vertex_drag.drag.press.attachment];
+        s_vertex_drag.line = source->line;
+        s_vertex_drag.linked = (source->line != read->found) ? read->found : 0u;
+        const double *const value = source->value;
         // the rotation and the scale of a mesh are far inside the range of a float
         s_vertex_drag.transform[0] = (float)value[REDDO2D_ATTACHMENT_ROTATION];
         s_vertex_drag.transform[1] = (float)value[REDDO2D_ATTACHMENT_SCALE_X];

@@ -472,6 +472,11 @@ Ctrl and a press on a vertex put it into the selection or out of it. Ctrl and a 
 in a box. The tools then work on the selected vertices alone, and the rotation and the scale of the mesh stay. Space,
 Escape or a press in empty space deselect the vertices.
 
+New Linked Mesh stands after Reset. The linked mesh goes after the mesh, in the skin of the mesh, and has its image. The
+`slot` then shows the linked mesh. A linked mesh has New Linked Mesh and Inherit timelines, which turns `timelines`. The
+vertices of a mesh with a linked mesh, and those of a linked mesh, have a ring. A change of one vertex changes the parent
+and each linked mesh of it.
+
 Edit Mesh turns the edit mode of Spine on, and Edit Mesh again, Space or Escape turn it off. Modify, Create, Delete, New,
 Reset, Generate and Trace then float at the top of the viewport. The options Triangles, Dim, Isolate and Deformed stand
 under them. The hull is cyan, and the manual edges are orange. With Triangles on, the automatic edges are gray and dashed.
@@ -584,8 +589,11 @@ the attachment that the skin had there goes with its `deform` keys. A region pre
 `y`, `rotation`, `scaleX` and `scaleY`, as in Spine.
 
 The moved attachment takes the name of the placeholder, and an image keeps its own name in `path`. Its `deform` keys, its
-linked meshes and the `attachment` of its `slot` follow it, and one undo takes all of it back. A linked mesh stays in the
-`slot` of its parent, and a mesh with linked meshes does not go for another. Space or Escape ends Set Parent.
+linked meshes and the `attachment` of its `slot` follow it, and one undo takes all of it back. A mesh with linked meshes
+does not go for another. Space or Escape ends Set Parent.
+
+A mesh and its linked meshes share one `slot`, as in Spine. Thus a move of one of them to another `slot` moves each of
+them, with its `deform` keys. The others keep their names and their skins, and each name must be free in the new `slot`.
 
 New Skin Placeholder stands beside Set Parent. It moves the attachment into the active skin for a new placeholder of its
 `slot`, as one step of undo.

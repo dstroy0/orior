@@ -84,6 +84,10 @@ static int boxed(const char *text, unsigned int slot, unsigned int bone, const c
     return found;
 }
 
+// a mesh in the skin red, and its body
+#define CHECK_MESHED "skeleton t\nbone root\nslot root.arm attachment m\nskin default\nend\nskin red\n"
+#define CHECK_BODY "uvs 0 0 1 0 1 1\ntriangles 0 1 2\nvertices 0 0 4 0 4 4\nend\n"
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -132,6 +136,13 @@ int program_main(int word_count, char **words)
         cli_check(boxed("skeleton t\nbone root\n", REDDO2D_NONE, 0u, s_made[at]),
                   "New makes an empty clip, an empty path and a point");
     }
+    s_type = REDDO2D_ATTACHMENT_LINKEDMESH;
+    cli_check(boxed(CHECK_MESHED "attachment root.arm.m mesh path face width 8 height 4\n" CHECK_BODY "end\n", 0u,
+                    REDDO2D_NONE,
+                    "skeleton t\nbone root\nslot root.arm attachment m2\nskin default\nend\nskin red\n"
+                    "attachment root.arm.m mesh path face width 8 height 4\n" CHECK_BODY
+                    "attachment root.arm.m2 linkedmesh parent m skin red path face width 8 height 4\nend\n"),
+              "New Linked Mesh goes after the mesh in its skin, with its image");
     s_type = REDDO2D_ATTACHMENT_MESH;
     cli_check(!boxed(s_text, 0u, REDDO2D_NONE, s_text), "New makes no mesh");
     return cli_on_check();

@@ -204,6 +204,28 @@ static int parented_in(const char *text, size_t length, unsigned int options, un
     return same && (found != REDDO2D_NONE) && (s_skeleton.attachments[found].line == line);
 }
 
+// 1 where Set Parent of `parented_in` refuses
+static int refused_in(const char *text, size_t length, unsigned int owner, const char *from, unsigned int skin,
+                      unsigned int slot, const char *to)
+{
+    static char s_put[CHECK_TEXT];
+    VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
+    unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
+    unsigned int line = 0u;
+    // a text of the check is a few hundred bytes
+    const unsigned int size = (unsigned int)length;
+    return text_read(text, size) &&
+           !EMBED_CALL(reddo2d_edit.attachment_parented, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = text,
+                       .length = size, .attachment = attachment_found(owner, 0u, from), .skin = skin, .slot = slot,
+                       .value_word = to, .out = &out, .places_out = places, .lines_out = &line, .owner = g_view_owner);
+}
+
+// the refusal of `refused_in` in the text of the check
+static int refused(unsigned int owner, const char *from, unsigned int skin, unsigned int slot, const char *to)
+{
+    return refused_in(s_text, sizeof(s_text) - 1u, owner, from, skin, slot, to);
+}
+
 // the move of `parented_in` in the text of the check, with no options
 static int parented(unsigned int owner, const char *from, unsigned int skin, unsigned int slot, const char *to,
                     const char *whole)
@@ -239,6 +261,89 @@ static const char s_own[] = "skeleton t\n"
                             "attachment root.head.hat region x 1 path \"red cap\" rotation 5 width 4 height 4\n"
                             "end\n";
 
+// A mesh and its linked mesh in another skin, each with a deform key. Then comes the text after a move of the mesh to
+// the slot root.b, and after a move of the linked mesh. In the last text, that slot has the name of the linked mesh
+static const char s_family[] = "skeleton t\n"
+                               "bone root\n"
+                               "slot root.a attachment m\n"
+                               "slot root.b\n"
+                               "skin default\n"
+                               "attachment root.a.m mesh path face width 8 height 4\n"
+                               "uvs 0 0 1 0 1 1\n"
+                               "triangles 0 1 2\n"
+                               "vertices 0 0 4 0 4 4\n"
+                               "end\n"
+                               "end\n"
+                               "skin red\n"
+                               "attachment root.a.n linkedmesh parent m timelines false path face width 8 height 4\n"
+                               "end\n"
+                               "animation w\n"
+                               "time 0\n"
+                               "root.a.deform(m skin default)\n"
+                               "vertices 1 2\n"
+                               "root.a.deform(n skin red)\n"
+                               "vertices 3 4\n"
+                               "end\n";
+static const char s_family_moved[] =
+    "skeleton t\n"
+    "bone root\n"
+    "slot root.a attachment m\n"
+    "slot root.b\n"
+    "skin default\n"
+    "attachment root.b.face mesh path face width 8 height 4\n"
+    "uvs 0 0 1 0 1 1\n"
+    "triangles 0 1 2\n"
+    "vertices 0 0 4 0 4 4\n"
+    "end\n"
+    "end\n"
+    "skin red\n"
+    "attachment root.b.n linkedmesh parent face timelines false path face width 8 height 4 skin default\n"
+    "end\n"
+    "animation w\n"
+    "time 0\n"
+    "root.b.deform(face skin default)\n"
+    "vertices 1 2\n"
+    "root.b.deform(n skin red)\n"
+    "vertices 3 4\n"
+    "end\n";
+static const char s_family_linked[] =
+    "skeleton t\n"
+    "bone root\n"
+    "slot root.a attachment m\n"
+    "slot root.b\n"
+    "skin default\n"
+    "attachment root.b.m mesh path face width 8 height 4\n"
+    "uvs 0 0 1 0 1 1\n"
+    "triangles 0 1 2\n"
+    "vertices 0 0 4 0 4 4\n"
+    "end\n"
+    "end\n"
+    "skin red\n"
+    "attachment root.b.n linkedmesh parent m timelines false path face width 8 height 4\n"
+    "end\n"
+    "animation w\n"
+    "time 0\n"
+    "root.b.deform(m skin default)\n"
+    "vertices 1 2\n"
+    "root.b.deform(n skin red)\n"
+    "vertices 3 4\n"
+    "end\n";
+static const char s_full[] = "skeleton t\n"
+                             "bone root\n"
+                             "slot root.a attachment m\n"
+                             "slot root.b\n"
+                             "skin default\n"
+                             "attachment root.a.m mesh path face width 8 height 4\n"
+                             "uvs 0 0 1 0 1 1\n"
+                             "triangles 0 1 2\n"
+                             "vertices 0 0 4 0 4 4\n"
+                             "end\n"
+                             "end\n"
+                             "skin red\n"
+                             "attachment root.a.n linkedmesh parent m path face\n"
+                             "attachment root.b.n point\n"
+                             "end\n";
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -254,10 +359,14 @@ int program_main(int word_count, char **words)
               "a region takes the transform of the region that goes, and keeps its other keys");
     cli_check(parented_in(s_place, sizeof(s_place) - 1u, 0u, 0u, "cap", 1u, 0u, "hat", s_own),
               "with no option a region keeps its own transform");
-    cli_check(!parented(1u, "hair", 1u, 0u, "hair", s_text), "an attachment at its new place is a refusal");
-    cli_check(!parented(0u, "head", 2u, 1u, "glove", s_text),
-              "the parent of a linked mesh does not go to another slot");
-    cli_check(!parented(0u, "plain", 0u, 0u, "head", s_text), "the parent of a linked mesh does not go for another");
-    cli_check(!parented(0u, "none", 1u, 0u, "hair", s_text), "a place past the attachments is a refusal");
+    cli_check(refused(1u, "hair", 1u, 0u, "hair"), "an attachment at its new place is a refusal");
+    cli_check(refused(0u, "plain", 0u, 0u, "head"), "the parent of a linked mesh does not go for another");
+    cli_check(refused(0u, "none", 1u, 0u, "hair"), "a place past the attachments is a refusal");
+    cli_check(refused_in(s_full, sizeof(s_full) - 1u, 0u, "m", 1u, 1u, "face"),
+              "a mesh does not go to a slot that has the name of its linked mesh");
+    cli_check(parented_in(s_family, sizeof(s_family) - 1u, 0u, 0u, "m", 0u, 1u, "face", s_family_moved),
+              "each linked mesh and its deform keys go with the mesh to another slot");
+    cli_check(parented_in(s_family, sizeof(s_family) - 1u, 0u, 1u, "n", 1u, 1u, "n", s_family_linked),
+              "the mesh goes with its linked mesh to another slot");
     return cli_on_check();
 }

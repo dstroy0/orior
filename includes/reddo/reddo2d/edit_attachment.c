@@ -4,6 +4,9 @@
 // attachment in the skin `default` and shows it. A bone takes a new `slot` first, the last in the draw order. The new
 // attachment has no vertices, and thus no body.
 //
+// `New Linked Mesh` gives the `slot` of a mesh a linked mesh of it, in the skin of the mesh and after its block. The
+// linked mesh has the image of the mesh, and it takes the deform keys of the mesh.
+//
 // The change is one run of the text, as that of Duplicate is (edit_duplicate.c). It has two parts: the statement of the
 // `slot`, and the statement of the attachment. A file with no skin `default` takes one before its other skins
 #include "edit_internal.h"
@@ -14,8 +17,8 @@
 // type that New does not make
 static const char *new_stem(unsigned int type)
 {
-    static const char *const s_stems[REDDO2D_ATTACHMENT_PLACEHOLDER] = {
-        NULL, "boundingbox", "point", "clipping", NULL, NULL, "path"};
+    static const char *const s_stems[REDDO2D_ATTACHMENT_PLACEHOLDER] = {NULL, "boundingbox", "point", "clipping",
+                                                                        NULL, NULL,          "path"};
     return (type < REDDO2D_ATTACHMENT_PLACEHOLDER) ? s_stems[type] : NULL;
 }
 
@@ -109,6 +112,63 @@ static int box_slot_put(const Reddo2dEditCfg *args, const BoxPart *part, const c
     return put;
 }
 
+// The mesh that a new linked mesh of `args` takes its vertices from, NULL for another type of attachment. The linked
+// mesh of a linked mesh takes the parent of that one
+static const Reddo2dAttachment *new_source(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->options != REDDO2D_ATTACHMENT_LINKEDMESH) || (args->attachment >= skeleton->count.attachments))
+    {
+        return NULL;
+    }
+    const Reddo2dAttachment *const own = &skeleton->attachments[args->attachment];
+    const Reddo2dAttachment *const source =
+        (own->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? &skeleton->attachments[own->parent] : own;
+    return ((source->type == REDDO2D_ATTACHMENT_MESH) && (source->skin < skeleton->count.skins) &&
+            (source->slot == args->slot))
+               ? source
+               : NULL;
+}
+
+// The keys of a new linked mesh of `source` onto `out`. Those are its parent and the skin of the parent, then the image
+// of the parent with its size
+static void new_link_put(const Reddo2dEditCfg *args, const Reddo2dAttachment *source)
+{
+    VerbaLinea *const out = args->out;
+    const char *const skin = args->skeleton_read->skins[source->skin].name;
+    mmgr_line_put(out, "linkedmesh parent ");
+    statement_name_put(out, source->name);
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skin, .other = "default", .cap = REDDO2D_CHAIN_BYTES) ==
+        EMBED_FALSE)
+    {
+        mmgr_line_put(out, " skin ");
+        statement_name_put(out, skin);
+    }
+    mmgr_line_put(out, " path ");
+    statement_name_put(out, source->path);
+    static const char *const s_sides[2] = {" width", " height"};
+    const double sides[2] = {source->value[REDDO2D_ATTACHMENT_WIDTH], source->value[REDDO2D_ATTACHMENT_HEIGHT]};
+    for (unsigned int side = 0u; side < 2u; side += 1u)
+    {
+        if (sides[side] != 0.0)
+        {
+            mmgr_line_put(out, s_sides[side]);
+            // a side of an image is far inside the range of a float
+            edit_number_put(out, (float)sides[side], EDIT_PLACE);
+        }
+    }
+}
+
+// the line after the block of `source`, where its new linked mesh goes
+static unsigned int new_link_line(const Reddo2dEditCfg *args, const Reddo2dAttachment *source)
+{
+    BoxPart block = {.line = source->line};
+    unsigned int lines = 0u;
+    box_part_found(args, &block, 0);
+    (void)edit_attachment_end(args, block.at, &lines);
+    return source->line + lines;
+}
+
 // The statement of the new attachment `chain` onto `out`, in a new skin `default` where `held` is 0
 static void box_attachment_put(const Reddo2dEditCfg *args, const char *chain, int held)
 {
@@ -117,7 +177,15 @@ static void box_attachment_put(const Reddo2dEditCfg *args, const char *chain, in
     mmgr_line_put(out, "attachment ");
     statement_name_put(out, chain);
     mmgr_line_ch(out, ' ');
-    mmgr_line_put(out, new_stem(args->options));
+    const Reddo2dAttachment *const source = new_source(args);
+    if (source != NULL)
+    {
+        new_link_put(args, source);
+    }
+    else
+    {
+        mmgr_line_put(out, new_stem(args->options));
+    }
     mmgr_line_ch(out, '\n');
     mmgr_line_put(out, held ? "" : "end\n");
 }
@@ -127,7 +195,8 @@ static void box_attachment_put(const Reddo2dEditCfg *args, const char *chain, in
 static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *whole)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const char *const own = new_stem(args->options);
+    const Reddo2dAttachment *const source = new_source(args);
+    const char *const own = (source != NULL) ? source->name : new_stem(args->options);
     const int renewed = args->slot == REDDO2D_NONE;
     if (own == NULL)
     {
@@ -175,7 +244,13 @@ int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args)
     const int renewed = args->slot == REDDO2D_NONE;
     int held = 0;
     BoxPart slot = {.line = renewed ? box_slot_line(skeleton) : skeleton->slots[args->slot].line};
+    const Reddo2dAttachment *const source = new_source(args);
     BoxPart skin = {.line = box_skin_line(skeleton, &held)};
+    if (source != NULL)
+    {
+        held = 1;
+        skin.line = new_link_line(args, source);
+    }
     box_part_found(args, &slot, !renewed);
     box_part_found(args, &skin, 0);
     // two parts at one line put the `slot` first

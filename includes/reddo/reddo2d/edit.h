@@ -248,8 +248,11 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args);
 // the scale of the region that goes, in place of its own.
 //
 // The line of the attachment in the new text goes into `lines_out`. 1, or 0 with nothing to use in `out`. That is for
-// an attachment at its new place, a place past a table, a chain that is too long, or a full `out`. A linked mesh keeps
-// the `slot` of its parent, and a parent of a linked mesh does not go (edit_parent.c)
+// an attachment at its new place, a place past a table, a chain that is too long, or a full `out`. A parent of a linked
+// mesh does not go for another attachment.
+//
+// A mesh and its linked meshes go to a new `slot` together. Each of the others keeps its name and its skin, and a name
+// that the new `slot` has in that skin is a refusal (edit_parent.c)
 int reddo2d_edit_attachment_parented(const Reddo2dEditCfg *args);
 // New Skin Placeholder of Spine for the attachment `attachment` of `skeleton_read`. It moves into the skin `skin` under
 // the name of a new placeholder of its `slot`. The rest is as for attachment_parented (edit_skin.c)
@@ -257,8 +260,12 @@ int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args);
 // `New Bounding Box`, `New Clipping`, `New Path` and `New Point` of Spine for the `slot` `slot` of `skeleton_read`, or
 // for the bone `bone` where `slot` is REDDO2D_NONE. `options` is the type of the attachment, a REDDO2D_ATTACHMENT_*
 // value. The bone takes a new `slot`, the last in the draw order. The `slot` shows the new attachment, which has no
-// vertices, from the skin `default`. The `length` bytes at `text` are the text of the read. The change goes onto `out`
-// as one run of the text, with its lines into `places_out` as skin_duplicated gives them.
+// vertices, from the skin `default`.
+//
+// For `New Linked Mesh` the type is REDDO2D_ATTACHMENT_LINKEDMESH, and `attachment` is the mesh of the `slot`, or a
+// linked mesh of it. The linked mesh then goes after the mesh in its skin. The `length` bytes at `text` are the text of
+// the read. The change goes onto `out` as one run of the text, with its lines into `places_out` as skin_duplicated
+// gives them.
 //
 // The line of the attachment in the new text goes into `lines_out`. 1, or 0 for another type, where `slot` or `bone` is
 // past its table, no name is free, a chain is too long or `out` is full (edit_attachment.c)

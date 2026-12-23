@@ -91,7 +91,9 @@ static void mesh_text_read(const EachTextLengthCfg *args)
 unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    if (skeleton_editor_mesh_offered() == R2D_SKELETON_MESH_NONE)
+    const unsigned int offered = skeleton_editor_mesh_offered();
+    // a linked mesh takes the vertices of its parent, and so it does not become a region
+    if ((offered != R2D_SKELETON_MESH_OFF) && (offered != R2D_SKELETON_MESH_ON))
     {
         return 0u;
     }

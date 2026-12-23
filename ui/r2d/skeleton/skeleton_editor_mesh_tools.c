@@ -500,6 +500,7 @@ void skeleton_editor_mesh_shown(R2dSkeletonMeshShown *shown)
     shown->triangles = edit->drawing ? 0u : edit->mesh.triangles;
     shown->picks = edit->picks;
     shown->border = skeleton_editor_mesh_borders(&shown->borders);
+    shown->shared = skeleton_editor_wire_shared(edit->mesh.set.attachment);
     skeleton_editor_mesh_trace_shown(shown);
     if ((edit->drag == SKELETON_MESH_DRAG_EDGE) && edit->moved)
     {

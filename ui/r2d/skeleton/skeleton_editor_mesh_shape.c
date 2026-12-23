@@ -20,6 +20,7 @@
 // what a press changes in the statement of the mesh
 #define MESH_HEAD_FREEZE 0u
 #define MESH_HEAD_WIREFRAME 1u
+#define MESH_HEAD_INHERITS 2u
 
 static R2dSkeletonWire s_wires[MESH_WIRES];
 static unsigned int s_wire_count;
@@ -39,10 +40,25 @@ static const unsigned int *wire_places_kept(const Reddo2dSkeleton *skeleton, uns
     return kept;
 }
 
-// the edges of the attachment `at` of `skeleton` kept, where it is a mesh and the room holds them
+// 1 where the attachment `at` of `skeleton` is a linked mesh, or has a linked mesh
+static unsigned int wire_shared(const Reddo2dSkeleton *skeleton, unsigned int at)
+{
+    unsigned int shared = (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_LINKEDMESH) ? 1u : 0u;
+    for (unsigned int each = 0u; (shared == 0u) && (each < skeleton->count.attachments); each += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[each];
+        shared = ((one->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (one->parent == at)) ? 1u : 0u;
+    }
+    return shared;
+}
+
+// The edges of the attachment `at` of `skeleton` kept, where it is a mesh and the room holds them. A linked mesh has
+// the edges of its parent
 static void wire_kept(const Reddo2dSkeleton *skeleton, unsigned int at)
 {
-    const Reddo2dAttachment *const mesh = &skeleton->attachments[at];
+    const Reddo2dAttachment *const own = &skeleton->attachments[at];
+    const Reddo2dAttachment *const mesh =
+        (own->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? &skeleton->attachments[own->parent] : own;
     const unsigned int room = MESH_WIRE_PLACES - s_wire_places;
     if ((mesh->type != REDDO2D_ATTACHMENT_MESH) || (s_wire_count == MESH_WIRES) || (mesh->triangles > room) ||
         (mesh->edges > (room - mesh->triangles)))
@@ -54,7 +70,8 @@ static void wire_kept(const Reddo2dSkeleton *skeleton, unsigned int at)
     const unsigned int *const triangle = wire_places_kept(skeleton, mesh->first_triangle, mesh->triangles);
     const unsigned int *const edge = wire_places_kept(skeleton, mesh->first_edge, mesh->edges);
     s_wires[s_wire_count] = (R2dSkeletonWire){.attachment = at,
-                                              .wireframe = (mesh->value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0) ? 1u : 0u,
+                                              .wireframe = (own->value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0) ? 1u : 0u,
+                                              .shared = wire_shared(skeleton, at),
                                               .vertices = mesh->vertices,
                                               .hull = (hull != 0u) ? hull : mesh->vertices,
                                               .edge = edge,
@@ -85,6 +102,16 @@ void skeleton_editor_wires_shown(R2dSkeletonEditorShown *shown)
 {
     shown->wires = s_wires;
     shown->wire_count = s_wire_count;
+}
+
+unsigned int skeleton_editor_wire_shared(unsigned int attachment)
+{
+    unsigned int shared = 0u;
+    for (unsigned int at = 0u; at < s_wire_count; at += 1u)
+    {
+        shared |= (s_wires[at].attachment == attachment) ? s_wires[at].shared : 0u;
+    }
+    return shared;
 }
 
 int skeleton_editor_mesh_shaped(void)
@@ -130,7 +157,8 @@ void skeleton_editor_mesh_shape_put(const SkeletonVertexRead *read, const Reddo2
     g_platform_guard->buf_release(block, g_skeleton_owner);
 }
 
-// The statement of the mesh at the line of the read written again, with no transform or with `wireframe` turned
+// The statement of the mesh at the line of the read written again, with no transform or with `wireframe` turned. That
+// of a linked mesh takes `timelines` turned
 static void mesh_head_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     static const float s_still[3] = {0.0f, 1.0f, 1.0f};
@@ -141,17 +169,20 @@ static void mesh_head_put(const Reddo2dSkeleton *skeleton, void *context)
         at += 1u;
     }
     const char *const from = skeleton_editor_lines_jumped(read, read->text, (unsigned long long)read->line - 1ULL);
-    if ((at == skeleton->count.attachments) || (from == NULL) ||
-        (skeleton->attachments[at].type != REDDO2D_ATTACHMENT_MESH))
+    const int inherits = read->at == MESH_HEAD_INHERITS;
+    const unsigned int type = inherits ? REDDO2D_ATTACHMENT_LINKEDMESH : REDDO2D_ATTACHMENT_MESH;
+    if ((at == skeleton->count.attachments) || (from == NULL) || (skeleton->attachments[at].type != type))
     {
         return;
     }
     const char *const end = read->text + read->length;
     const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(end - from));
-    const int on = skeleton->attachments[at].value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0;
+    const unsigned int turned = inherits ? REDDO2D_ATTACHMENT_TIMELINES : REDDO2D_ATTACHMENT_WIREFRAME;
+    const int on = skeleton->attachments[at].value[turned] != 0.0;
     const int freezes = read->at == MESH_HEAD_FREEZE;
-    const Reddo2dEditCfg head = {
-        .transform_read = s_still, .key_word = "wireframe", .value_word = on ? "false" : "true"};
+    const Reddo2dEditCfg head = {.transform_read = s_still,
+                                 .key_word = inherits ? "timelines" : "wireframe",
+                                 .value_word = on ? "false" : "true"};
     (void)skeleton_editor_block_headed(
         read,
         &(SkeletonBlock){
@@ -163,7 +194,8 @@ static void mesh_head_put(const Reddo2dSkeleton *skeleton, void *context)
 static int mesh_head_changed(const char *key, unsigned int change)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    if (skeleton_editor_mesh_offered() != R2D_SKELETON_MESH_ON)
+    const unsigned int offered = (change == MESH_HEAD_INHERITS) ? R2D_SKELETON_MESH_LINKED : R2D_SKELETON_MESH_ON;
+    if (skeleton_editor_mesh_offered() != offered)
     {
         return 0;
     }
@@ -187,4 +219,9 @@ int r2d_skeleton_mesh_frozen(const R2dSkeletonEditorCfg *args)
 int r2d_skeleton_mesh_wired(const R2dSkeletonEditorCfg *args)
 {
     return mesh_head_changed(args->key, MESH_HEAD_WIREFRAME);
+}
+
+int r2d_skeleton_mesh_inherited(const R2dSkeletonEditorCfg *args)
+{
+    return mesh_head_changed(args->key, MESH_HEAD_INHERITS);
 }

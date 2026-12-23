@@ -111,8 +111,9 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // `setup` is REDDO2D_BAKE_SETUP_ALONE, that frame is the only one
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
 // The outlines of a frame of `skeleton_read`: one for each `slot` with a path, a `boundingbox`, a clip or a mesh, in
-// the order of the `slot` records. The count of the outlines goes into `count_out`. The answer is the room of the
-// vertices of a frame: for each of those `slot` records, the most vertices of its attachments (bake_outline.c)
+// the order of the `slot` records. The outline of a linked mesh is that of a mesh. The count of the outlines goes into
+// `count_out`. The answer is the room of the vertices of a frame: for each of those `slot` records, the most vertices
+// of its attachments (bake_outline.c)
 unsigned int reddo2d_bake_outline_room(const Reddo2dBakeCfg *args);
 // The outlines of the pose `pose_read` of `skeleton_read` into `outlines_out`, in the order and at the count that
 // reddo2d_bake_outline_room gives. Their vertices go into `places_out` as x and y, after one another, at the whole

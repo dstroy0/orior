@@ -139,11 +139,20 @@ static void mesh_lines_draw(const SkeletonviewCtx *args, const R2dSkeletonMeshSh
         mesh_edge_draw(args, mesh->places, vertex, ((vertex + 1u) < mesh->hull) ? (vertex + 1u) : 0u, MESH_HULL_COLOR);
     }
     const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
+    // a ring round each vertex says that its change changes other meshes too, as in Spine
+    const int ring = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 6);
+    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 5);
     for (unsigned int vertex = 0u; vertex < mesh->vertices; vertex += 1u)
     {
         const int lit = (mesh->picks != NULL) && (((mesh->picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL);
         const Color own = (vertex < mesh->hull) ? MESH_HULL_COLOR : MESH_EDGE_COLOR;
-        skeletonview_frame_mark(args, mesh->places, vertex, half, lit ? args->work->palette->signal : own);
+        const Color color = lit ? args->work->palette->signal : own;
+        if (mesh->shared != 0u)
+        {
+            skeletonview_frame_mark(args, mesh->places, vertex, ring, color);
+            skeletonview_frame_mark(args, mesh->places, vertex, gap, args->work->palette->well);
+        }
+        skeletonview_frame_mark(args, mesh->places, vertex, half, color);
     }
 }
 
@@ -188,7 +197,8 @@ void skeletonview_wire_draw(const SkeletonviewCtx *args, unsigned int at)
                                                .edges = own->edges,
                                                .triangle = own->triangle,
                                                .triangles = own->triangles,
-                                               .picks = selected ? shown->vertex_picks : NULL};
+                                               .picks = selected ? shown->vertex_picks : NULL,
+                                               .shared = own->shared};
             mesh_lines_draw(args, &mesh);
         }
     }

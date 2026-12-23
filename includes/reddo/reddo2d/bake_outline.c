@@ -12,7 +12,8 @@
 static int outline_typed(unsigned int type)
 {
     return (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
-           (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH);
+           (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH) ||
+           (type == REDDO2D_ATTACHMENT_LINKEDMESH);
 }
 
 // The most vertices of the outlines of each `slot` of `skeleton` into `most`, 0 for a `slot` with none. A `slot` with
@@ -67,6 +68,8 @@ void reddo2d_bake_outlined(const Reddo2dBakeCfg *args)
         const unsigned int at = pose->slots[slot].attachment;
         const Reddo2dAttachment *const attachment = (at != REDDO2D_NONE) ? &skeleton->attachments[at] : NULL;
         const int shown = (attachment != NULL) && outline_typed(attachment->type);
+        // a linked mesh has the vertices of its parent in the same `slot`, and its outline is that of a mesh
+        const int linked = shown && (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
         float *const places = args->places_out + (2u * first);
         const unsigned int count = shown ? EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = pose,
                                                       .slot = slot, .positions_out = places, .room = 2u * most[slot])
@@ -79,7 +82,7 @@ void reddo2d_bake_outlined(const Reddo2dBakeCfg *args)
         args->outlines_out[outline] =
             (Reddo2dBakeOutline){.slot = slot,
                                  .attachment = shown ? at : REDDO2D_NONE,
-                                 .type = shown ? attachment->type : REDDO2D_NONE,
+                                 .type = linked ? REDDO2D_ATTACHMENT_MESH : (shown ? attachment->type : REDDO2D_NONE),
                                  .closed = (shown && (attachment->value[REDDO2D_ATTACHMENT_CLOSED] != 0.0)) ? 1u : 0u,
                                  .color = shown ? (unsigned int)attachment->value[REDDO2D_ATTACHMENT_COLOR] : 0u,
                                  .first = first,

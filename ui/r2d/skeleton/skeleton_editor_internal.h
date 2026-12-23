@@ -687,6 +687,9 @@ int skeleton_editor_mesh_shaped(void);
 // The edges of the mesh `selected` of `skeleton`, and of each mesh with Wireframe on, kept for the viewport.
 // REDDO2D_NONE selects none (skeleton_editor_mesh_shape.c)
 void skeleton_editor_wires_read(const Reddo2dSkeleton *skeleton, unsigned int selected);
+// 1 where the attachment `attachment` of the last read has the same vertices as another mesh
+// (skeleton_editor_mesh_shape.c)
+unsigned int skeleton_editor_wire_shared(unsigned int attachment);
 // the edges of the last read, into `shown` (skeleton_editor_mesh_shape.c)
 void skeleton_editor_wires_shown(R2dSkeletonEditorShown *shown);
 // The block of the mesh at the line `line` from 1 written with the vertices `made`, and with the rotation, `scaleX` and

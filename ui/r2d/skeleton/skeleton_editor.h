@@ -311,10 +311,11 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_CLIPPING 9u
 #define R2D_SKELETON_PROPERTIES_BONE 10u
 #define R2D_SKELETON_PROPERTIES_MESH 11u
-// Mesh of an attachment: an attachment with no Mesh, a region of an image, and a mesh
+// Mesh of an attachment: an attachment with no Mesh, a region of an image, a mesh, and a linked mesh
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
 #define R2D_SKELETON_MESH_ON 2u
+#define R2D_SKELETON_MESH_LINKED 3u
 // The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset, Generate and
 // Trace follow, and then the options. Each option is a bit in the order of its word
 #define R2D_SKELETON_MESH_MODIFY 0u
@@ -344,6 +345,8 @@ typedef struct
 // of the edge that a drag makes, NULL for none. The sides of the image near a vertex of a drag follow, as the two ends
 // of each, and their count.
 //
+// Then comes 1 for a mesh with a linked mesh, or for a linked mesh. A change of its vertices changes each of them.
+//
 // Last comes Trace: 1 while its settings show, and the setting that a drag holds, from 1, or 0. Then come the settings
 // and the most of each
 typedef struct
@@ -363,19 +366,21 @@ typedef struct
     const float *line;
     const float *border;
     unsigned int borders;
+    unsigned int shared;
     unsigned int tracing;
     unsigned int trace_held;
     unsigned int trace[R2D_SKELETON_TRACE_SETTINGS];
     unsigned int trace_most[R2D_SKELETON_TRACE_SETTINGS];
 } R2dSkeletonMeshShown;
 
-// The edges of a mesh outside of Edit Mesh. First come the place of its attachment, 1 where Wireframe is on, and the
-// counts of its vertices and of the vertices of its hull. Then come its manual edges and its triangles, as the places
-// of their vertices, each with its count
+// The edges of a mesh outside of Edit Mesh. First come the place of its attachment, 1 where Wireframe is on, and 1
+// where another mesh has the same vertices. The counts of its vertices and of the vertices of its hull follow. Then
+// come its manual edges and its triangles, as the places of their vertices, each with its count
 typedef struct
 {
     unsigned int attachment;
     unsigned int wireframe;
+    unsigned int shared;
     unsigned int vertices;
     unsigned int hull;
     const unsigned int *edge;
@@ -398,7 +403,8 @@ typedef struct
 // The count of the bytes at the start of the name that the row leaves out stands before the name. With Hide skin names
 // on, that is the name of the active skin and its slash, and an ellipsis draws there. It is 0 for each other row.
 //
-// The Mesh of an attachment comes after the line, one of R2D_SKELETON_MESH_*, then 1 for a mesh with Wireframe on.
+// The Mesh of an attachment comes after the line, one of R2D_SKELETON_MESH_*, then 1 for a mesh with Wireframe on. Then
+// comes 1 for a linked mesh with Inherit timelines on.
 //
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
 // where its arrow hides them (skeleton_editor_fold.c)
@@ -412,6 +418,7 @@ typedef struct
     unsigned int line;
     unsigned int mesh;
     unsigned int wireframe;
+    unsigned int inherits;
     unsigned int key_state;
     unsigned int dot;
     unsigned int picked;
@@ -582,8 +589,9 @@ typedef struct
     unsigned int new_offered;
     // Mesh of the picked attachment, one of R2D_SKELETON_MESH_*
     unsigned int mesh_offered;
-    // 1 where Wireframe of the picked mesh is on
+    // 1 where Wireframe of the picked mesh is on, and 1 where Inherit timelines of the picked linked mesh is on
     unsigned int mesh_wireframe;
+    unsigned int mesh_inherits;
     R2dSkeletonMeshShown mesh;
     // the edges of the selected mesh and of each mesh with Wireframe on, and their count
     const R2dSkeletonWire *wires;
@@ -1255,6 +1263,12 @@ int r2d_skeleton_mesh_reset(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_mesh_frozen(const R2dSkeletonEditorCfg *args);
 // Wireframe of the picked mesh turned. 1 where the text changed (skeleton_editor_mesh_shape.c)
 int r2d_skeleton_mesh_wired(const R2dSkeletonEditorCfg *args);
+// `New Linked Mesh` of Spine for the picked mesh or linked mesh of the view `key`, as one step of undo. The linked mesh
+// is the selection. The line of its statement from 1, or 0 where the text does not change
+// (skeleton_editor_attachment.c)
+unsigned int r2d_skeleton_mesh_linked(const R2dSkeletonEditorCfg *args);
+// Inherit timelines of the picked linked mesh turned. 1 where the text changed (skeleton_editor_mesh_shape.c)
+int r2d_skeleton_mesh_inherited(const R2dSkeletonEditorCfg *args);
 // A press on the part `at` of the settings of Trace: a setting, or R2D_SKELETON_TRACE_REFRESH. A press on a setting
 // begins its drag at the share `place`, from 0 to 1. 1 where the text changed (skeleton_editor_mesh_trace.c)
 int r2d_skeleton_mesh_traced(const R2dSkeletonEditorCfg *args);
@@ -1275,9 +1289,11 @@ typedef struct
     int (*wired)(const R2dSkeletonEditorCfg *args);
     int (*traced)(const R2dSkeletonEditorCfg *args);
     int (*valued)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*linked)(const R2dSkeletonEditorCfg *args);
+    int (*inherited)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonMeshNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned, edited, picked, switched, pressed, deleted, reset, frozen, wired, traced,
-                   valued);
+                   valued, linked, inherited);
 EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .turned = r2d_skeleton_mesh_turned,
     .edited = r2d_skeleton_mesh_edited,
@@ -1290,6 +1306,8 @@ EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .wired = r2d_skeleton_mesh_wired,
     .traced = r2d_skeleton_mesh_traced,
     .valued = r2d_skeleton_mesh_valued,
+    .linked = r2d_skeleton_mesh_linked,
+    .inherited = r2d_skeleton_mesh_inherited,
 };
 
 // The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as

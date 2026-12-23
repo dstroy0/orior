@@ -307,6 +307,9 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .mesh_wireframe = (skeleton_editor_mesh_offered() != R2D_SKELETON_MESH_NONE)
                               ? editor->tree[editor->attachment_row].wireframe
                               : 0u,
+        .mesh_inherits = (skeleton_editor_mesh_offered() == R2D_SKELETON_MESH_LINKED)
+                             ? editor->tree[editor->attachment_row].inherits
+                             : 0u,
         .picked_row = skeleton_editor_picked_row(),
         .skin_adding = editor->skin_adding ? 1u : 0u,
         .duplicate_open = editor->duplicate_open,
