@@ -14,6 +14,7 @@
 #include "game_frame.h"
 #include "game_handle.h"
 #include "game_inspector.h"
+#include "game_options.h"
 #include "game_play.h"
 #include "game_profile.h"
 #include "game_shape.h"
@@ -501,8 +502,9 @@ static void editor_rescaled(const R2dGameEditorCfg *args)
 static void editor_drawn(void)
 {
     s_editor.owed = 0u;
-    Reddo2dSceneHidden hidden = {.room = s_editor.room};
-    const int hides = EMBED_CALL(r2d_game_tree.hides, R2dGameTreeCfg, .hidden_out = &hidden);
+    const int lit = EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT);
+    Reddo2dSceneHidden hidden = {.room = s_editor.room, .unlit = lit ? 0u : 1u};
+    const int hides = EMBED_CALL(r2d_game_tree.hides, R2dGameTreeCfg, .hidden_out = &hidden) || !lit;
     if (!game_frame_drawn(&(GameFrameCfg){
             .runner = &s_editor.runner, .shrink = editor_lens().shrink, .hidden = hides ? &hidden : NULL}))
     {
@@ -669,8 +671,10 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     shape.x = args->x;
     shape.y = args->y;
     game_tool_released(&(GameToolCfg){.runner = NULL});
-    // the Scene changes no row whose hand is off
-    const int handed = editor_picked().off == 0u;
+    // the Scene changes no row whose hand is off, and a gizmo that does not show takes no press
+    const int handed =
+        (editor_picked().off == 0u) && EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS);
+    const int shaped = handed && EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_SHAPES);
     GameToolCfg tool = editor_tool(s_editor.key, args->size);
     tool.x = args->x;
     tool.y = args->y;
@@ -678,7 +682,7 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
         (s_editor.running != 0u) ? game_handle_nearest(&(GameHandleCfg){
                                        .runner = &s_editor.runner, .lens = editor_lens(), .x = args->x, .y = args->y})
                                  : R2D_GAME_EDITOR_NONE;
-    tool.grip = (handed && !game_shape_near(&shape)) ? game_tool_grip(&tool) : R2D_SCENE_GRIP_NONE;
+    tool.grip = (handed && !(shaped && game_shape_near(&shape))) ? game_tool_grip(&tool) : R2D_SCENE_GRIP_NONE;
     // the handle of another instance comes before the inside of the box of Rect
     const int other = (tool.grip == R2D_SCENE_GRIP_MIDDLE) && (nearest != R2D_GAME_EDITOR_NONE);
     if ((tool.grip != R2D_SCENE_GRIP_NONE) && !(other && (nearest != s_editor.selected)))
@@ -686,7 +690,7 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
         game_tool_taken(&tool);
         return 0;
     }
-    if (handed && game_shape_pressed(&shape))
+    if (shaped && game_shape_pressed(&shape))
     {
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_rows_again();
@@ -915,6 +919,12 @@ void r2d_game_editor_eyes_opened(const R2dGameEditorCfg *args)
 {
     (void)args;
     EMBED_CALL(r2d_game_tree.opened, R2dGameTreeCfg, .at = 0u);
+    s_editor.owed = 1u;
+}
+
+void r2d_scene_options_switched(const R2dSceneOptionsCfg *args)
+{
+    game_options_switched(args);
     s_editor.owed = 1u;
 }
 

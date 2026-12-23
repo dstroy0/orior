@@ -51,13 +51,16 @@ _Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light a
 // What an editor hides in its own view. It has a byte for each layer of the map `room`, 1 for a hidden one. Then it
 // has a byte for each light of the game, 1 for a hidden global light. Last is a byte for each placement of the game,
 // with the bits REDDO2D_HIDES_*. A table that is NULL hides nothing. An instance that the play made has no placement,
-// and it always shows
+// and it always shows.
+//
+// Where `unlit` is 1, no light and no shadow goes on the view, and each thing has its own colors
 typedef struct
 {
     const unsigned char *layers;
     const unsigned char *lights;
     const unsigned char *placements;
     unsigned int room;
+    unsigned int unlit;
 } Reddo2dSceneHidden;
 
 // The view of an editor, its top left and its size in 16.16 of the room. A draw shows it in place of the view of the

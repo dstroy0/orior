@@ -1340,8 +1340,10 @@ unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
     // The first round fills the room that the scene holds. Each round after a growth fills a room at the counts of the
     // round before it. The second holds every lamp and every edge of a caster, and its cuts add parts. The third
     // holds those parts too
-    LightGather gather = light_gathered(view);
-    int fits = light_fits(view, &gather);
+    // an unlit view gathers nothing, and thus each count is 0
+    const int unlit = (view->hidden != NULL) && (view->hidden->unlit != 0u);
+    LightGather gather = unlit ? (LightGather){.view = view} : light_gathered(view);
+    int fits = unlit || light_fits(view, &gather);
     int grown = fits || light_grown(view, &gather);
     for (unsigned int round = 1u; !fits && grown && (round < LIGHT_ROUNDS); round += 1u)
     {

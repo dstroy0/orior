@@ -10,6 +10,7 @@
 #include "gameview_batch.h"
 #include "gameview_camera.h"
 #include "gameview_inspector.h"
+#include "gameview_options.h"
 #include "gameview_play.h"
 #include "gameview_profile.h"
 #include "gameview_snap.h"
@@ -122,6 +123,13 @@ static void gameview_bodies_draw(const WorkCfg *args, Rect place, const R2dGameE
         {
             continue;
         }
+        const unsigned int kind = (body.kind == R2D_GAME_EDITOR_BOX)
+                                      ? R2D_OPTION_COLLIDERS
+                                      : ((body.kind == R2D_GAME_EDITOR_BONE) ? R2D_OPTION_BONES : R2D_OPTION_LIMITS);
+        if (!EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = kind))
+        {
+            continue;
+        }
         const int x0 = place.x + body.x0;
         const int y0 = place.y + body.y0;
         const int x1 = place.x + body.x1;
@@ -152,6 +160,8 @@ static void gameview_bodies_draw(const WorkCfg *args, Rect place, const R2dGameE
 static void gameview_handles_draw(const WorkCfg *args, Rect place, const R2dGameEditorShown *shown)
 {
     const int side = gameview_scaled(args, R2D_GAME_EDITOR_GRIP);
+    const int instances = EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_INSTANCES);
+    const int lights = EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_LIGHTS);
     R2dGameEditorHandle handle;
     for (unsigned int index = 0u;
          EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = index, .handle_out = &handle) != 0; index += 1u)
@@ -161,8 +171,11 @@ static void gameview_handles_draw(const WorkCfg *args, Rect place, const R2dGame
         {
             continue;
         }
-        gameview_square_draw(args, place.x + handle.x, place.y + handle.y, side, color);
-        if (handle.lit != 0u)
+        if (instances)
+        {
+            gameview_square_draw(args, place.x + handle.x, place.y + handle.y, side, color);
+        }
+        if (lights && (handle.lit != 0u))
         {
             gameview_square_draw(args, place.x + handle.light_x, place.y + handle.light_y, side / 2, color);
         }
@@ -201,7 +214,8 @@ static void gameview_points_draw(const WorkCfg *args, Rect place, const R2dGameE
 
 // The frame at `place` over the work `scene`, whose rectangle is the room of the middle. A refusal of the game takes
 // the place of the frame. The Game with no Gizmos shows the frame alone, and the Scene shows the outlines of the
-// camera. The chart of the 2D profiler, or the light batches, take the place of the handles
+// camera. The chart of the 2D profiler, or the light batches, take the place of the handles. `bare` is 1 where the
+// gizmos are off
 static void gameview_middle_draw(const WorkCfg *scene, Rect place, const R2dGameEditorShown *shown, int game, int bare)
 {
     if (shown->refusal_length != 0u)
@@ -218,6 +232,9 @@ static void gameview_middle_draw(const WorkCfg *scene, Rect place, const R2dGame
     if (!game)
     {
         EMBED_CALL(gameview_snap.lines, GameviewSnapCfg, .work = scene, .place = place);
+    }
+    if (!game && !bare && EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_CAMERA))
+    {
         EMBED_CALL(gameview_camera.draw, GameviewCameraCfg, .work = scene, .place = place, .shown = shown);
     }
     if (shown->profiling != 0u)
@@ -225,7 +242,8 @@ static void gameview_middle_draw(const WorkCfg *scene, Rect place, const R2dGame
         gameview_profile_draw(scene, place, shown);
         return;
     }
-    if (bare)
+    // the light batches of the Scene are no gizmo
+    if (bare && (game || (shown->batching == 0u)))
     {
         return;
     }
@@ -241,7 +259,10 @@ static void gameview_middle_draw(const WorkCfg *scene, Rect place, const R2dGame
     }
     gameview_bodies_draw(scene, place, shown);
     gameview_handles_draw(scene, place, shown);
-    gameview_points_draw(scene, place, shown);
+    if (EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_SHAPES))
+    {
+        gameview_points_draw(scene, place, shown);
+    }
     if (!game)
     {
         EMBED_CALL(gameview_tool.gizmo, GameviewToolCfg, .work = scene, .place = place);
@@ -266,7 +287,8 @@ static void gameview_drawn(const WorkCfg *args)
     r2d_consoleview_draw(args, &panels);
     gameview_inspector_draw(args, panels.body[R2D_PANEL_INSPECTOR], &shown);
     gameview_middle_draw(&scene, place, &shown, game,
-                         game && !EMBED_CALL(gameview_bar.gizmos, GameviewBarCfg, .work = args));
+                         game ? !EMBED_CALL(gameview_bar.gizmos, GameviewBarCfg, .work = args)
+                              : !EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS));
     if (game)
     {
         EMBED_CALL(gameview_bar.draw, GameviewBarCfg, .work = args, .panel = panels.body[R2D_PANEL_SCENE],
@@ -275,6 +297,7 @@ static void gameview_drawn(const WorkCfg *args)
     else if ((place.width != 0) && (shown.refusal_length == 0u))
     {
         EMBED_CALL(gameview_tool.draw, GameviewToolCfg, .work = &scene, .panel = scene.rect);
+        EMBED_CALL(gameview_options.draw, GameviewOptionsCfg, .work = &scene, .panel = scene.rect);
         EMBED_CALL(gameview_snap.draw, GameviewSnapCfg, .work = &scene, .panel = scene.rect);
     }
 }
@@ -315,7 +338,8 @@ static int gameview_hit(const WorkCfg *args)
     }
     if ((panels.middle_on != R2D_MIDDLE_GAME) && (place.width != 0) &&
         (EMBED_CALL(gameview_tool.hit, GameviewToolCfg, .work = args, .panel = gameview_room(args, &panels)) ||
-         EMBED_CALL(gameview_snap.hit, GameviewSnapCfg, .work = args, .panel = gameview_room(args, &panels))))
+         EMBED_CALL(gameview_snap.hit, GameviewSnapCfg, .work = args, .panel = gameview_room(args, &panels)) ||
+         EMBED_CALL(gameview_options.hit, GameviewOptionsCfg, .work = args, .panel = gameview_room(args, &panels))))
     {
         return 1;
     }
@@ -342,7 +366,8 @@ static int gameview_hit(const WorkCfg *args)
 static unsigned int gameview_press(const WorkCfg *args)
 {
     // each press ends the open number of Grid and Snap, and a press on a number opens it
-    if (EMBED_CALL(gameview_snap.pressed, GameviewSnapCfg, .work = args))
+    if (EMBED_CALL(gameview_snap.pressed, GameviewSnapCfg, .work = args) ||
+        EMBED_CALL(gameview_options.pressed, GameviewOptionsCfg, .work = args))
     {
         return WORK_TAKEN;
     }
