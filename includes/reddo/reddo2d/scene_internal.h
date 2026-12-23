@@ -135,6 +135,11 @@ SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int 
 // Each capsule of `instance` in the draw order of its pose, given to `put` with `context`. An instance with a `size` of
 // 0 gives none (scene_live.c)
 void scene_live_walked(const SceneView *view, const SceneLive *instance, SceneCapsulePut put, void *context);
+// The part of the line `end` from -`bound` to `bound` on each axis, into `end`. A line has its first end across and
+// down, and then its second end. The part keeps the way of the line, and a line inside stays as it is. The answer is
+// 1, or 0 where no part lies inside, and `end` then stays as it is. A place of `end` stays inside 52 bits
+// (scene_live.c)
+int scene_line_cut(embed_i64 end[4], embed_i64 bound);
 // The place in the view in 16.16 of the point `point` of the rig of `instance`, across then down into `place`. It is
 // the point of its ragdoll where it has one, else the point of its pose (scene_live.c)
 void scene_live_point(const SceneView *view, const SceneLive *instance, unsigned int point, embed_i32 place[2]);

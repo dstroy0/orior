@@ -39,6 +39,43 @@ static void live_turned(const SceneLive *instance, embed_i64 x, embed_i64 y, emb
     turned[1] = ((way[2] * x) + (way[3] * y)) / SCENE_WHOLE;
 }
 
+int scene_line_cut(embed_i64 end[4], embed_i64 bound)
+{
+    // each place has 52 bits at most, and a double holds it whole
+    const double most = (double)bound;
+    const double from[2] = {(double)end[0], (double)end[1]};
+    const double way[2] = {(double)end[2] - from[0], (double)end[3] - from[1]};
+    // the shares of the way where the line comes inside and where it goes out
+    double enters = 0.0;
+    double leaves = 1.0;
+    int meets = 1;
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        if (way[axis] == 0.0)
+        {
+            meets = meets && (arith_abs(from[axis]) <= most);
+            continue;
+        }
+        const double low = (-most - from[axis]) / way[axis];
+        const double high = (most - from[axis]) / way[axis];
+        enters = arith_max(enters, arith_min(low, high));
+        leaves = arith_min(leaves, arith_max(low, high));
+    }
+    if (!meets || (enters > leaves))
+    {
+        return 0;
+    }
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        // a place inside the bound holds in the 64 bits of its end
+        const double first = arith_clamp(from[axis] + (enters * way[axis]), -most, most);
+        const double last = arith_clamp(from[axis] + (leaves * way[axis]), -most, most);
+        end[axis] = (enters > 0.0) ? (embed_i64)first : end[axis];
+        end[axis + 2u] = (leaves < 1.0) ? (embed_i64)last : end[axis + 2u];
+    }
+    return 1;
+}
+
 // The pose of the sprite `sprite` at the image index `index` in 16.16. The frame after the last frame is the first
 static ScenePose live_pose(const Reddo2dScene *scene, unsigned int sprite, embed_i32 index)
 {
@@ -148,7 +185,8 @@ static LiveBody live_body(const SceneView *view, const SceneLive *instance, unsi
 
 // The capsules of the joint `slot` of a live instance, each to `put`. Its matrix is the share of the way between the
 // two steps, and then the share of the blend from the start of the blend. A joint with no body goes through the matrix
-// of the instance. A joint with a body takes the mirror, and then the turn of its body
+// of the instance. A scale can take an end of it past 32 bits. Then the capsule keeps the part of its line inside them,
+// and a line with no such part gives none. A joint with a body takes the mirror, and then the turn of its body
 static void live_joint(const SceneView *view, const SceneLive *instance, unsigned int slot,
                        const Reddo2dLiveJoint *joint, SceneCapsulePut put, void *context)
 {
@@ -165,7 +203,7 @@ static void live_joint(const SceneView *view, const SceneLive *instance, unsigne
     for (unsigned int at = joint->first; at < (joint->first + joint->count); at += 1u)
     {
         const Reddo2dLiveCapsule *const capsule = &instance->live->capsules[at];
-        embed_i32 end[4];
+        embed_i64 end[4];
         for (unsigned int point = 0u; point < 2u; point += 1u)
         {
             const embed_i64 x = (point == 0u) ? capsule->x0 : capsule->x1;
@@ -177,8 +215,8 @@ static void live_joint(const SceneView *view, const SceneLive *instance, unsigne
             {
                 embed_i64 turned[2];
                 live_turned(instance, (embed_i64)pose_x + value[4], (embed_i64)pose_y + value[5], turned);
-                end[2u * point] = live_kept(instance->x + turned[0]);
-                end[(2u * point) + 1u] = live_kept(instance->y + turned[1]);
+                end[2u * point] = instance->x + turned[0];
+                end[(2u * point) + 1u] = instance->y + turned[1];
                 continue;
             }
             const embed_i32 bone_x = instance->across * pose_x;
@@ -187,12 +225,17 @@ static void live_joint(const SceneView *view, const SceneLive *instance, unsigne
             end[2u * point] = body.x + (embed_i32)((body.cosine * (float)bone_x) - (body.sine * (float)bone_y));
             end[(2u * point) + 1u] = body.y + (embed_i32)((body.sine * (float)bone_x) + (body.cosine * (float)bone_y));
         }
+        if (!body.held && !scene_line_cut(end, LIVE_MOST))
+        {
+            continue;
+        }
         // A radius of a limb times its pen stays inside 32767 pixels. A size has 32 bits, and the product fits 64 bits
         const embed_i64 radius = ((embed_i64)capsule->radius * value[6]) / SCENE_WHOLE;
-        const SceneCapsule placed = {end[0],
-                                     end[1],
-                                     end[2],
-                                     end[3],
+        // each end lies inside 32 bits, after the cut or on a bone of a ragdoll
+        const SceneCapsule placed = {(embed_i32)end[0],
+                                     (embed_i32)end[1],
+                                     (embed_i32)end[2],
+                                     (embed_i32)end[3],
                                      live_kept((radius * instance->size) / SCENE_WHOLE),
                                      capsule->color,
                                      joint->light,

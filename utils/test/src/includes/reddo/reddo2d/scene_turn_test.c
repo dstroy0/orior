@@ -502,6 +502,30 @@ static void limbs_checked(void)
         "a sprite skin with a scale of 0 casts nothing");
 }
 
+// Limbs at scales that take an end far past the window, under a light that keeps each color. The first limb goes from
+// the root to 8, 2, and it is thin. The second goes from the root to 4, 2, and it covers the window. The third has no
+// part near the window
+static void far_limbs_checked(void)
+{
+    const Reddo2dLiveCapsule limb = s_limb;
+    s_limb =
+        (Reddo2dLiveCapsule){REDDO2D_FIXED(-1), REDDO2D_FIXED(3), REDDO2D_FIXED(7), REDDO2D_FIXED(5), 7, CHECK_RED};
+    cli_check(limbs_shown(CHECK_LIT("light sun global\n", " image_xscale 10000 image_yscale 10000")) &&
+                  red_at(20u, 14u) && red_at(28u, 16u) && !red_at(20u, 17u),
+              "a limb keeps its way where its end goes far past the window");
+    s_limb.x1 = REDDO2D_FIXED(3);
+    s_limb.radius = REDDO2D_FIXED(1);
+    cli_check(limbs_shown(CHECK_LIT("light sun global\n", " image_xscale 8000 image_yscale 8000")) && red_at(0u, 0u) &&
+                  red_at(31u, 23u),
+              "a wide limb draws where its end goes far past the window");
+    s_limb = limb;
+    s_limb.x0 = REDDO2D_FIXED(3);
+    cli_check(limbs_shown(CHECK_LIT("light sun global\n", " image_xscale 10000")) &&
+                  (instances_shown()->shown_count == 1u),
+              "a limb with no part near the window records nothing");
+    s_limb = limb;
+}
+
 // The hero takes a ragdoll whose bone goes down from 10, 10 to 10, 14, and then a turn and a scale
 static void ragdoll_checked(void)
 {
@@ -559,6 +583,7 @@ int program_main(int word_count, char **words)
     pool_checked();
     halo_checked();
     limbs_checked();
+    far_limbs_checked();
     ragdoll_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return cli_on_check();

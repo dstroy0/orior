@@ -17,6 +17,13 @@
 // the reach of a place of the window in pixels, past which a command draws nothing that a window shows
 #define DRAW_REACH 30000
 
+// The compositor takes a capsule whose box has sides of 32767 pixels at most. This reach in 16.16 is half of such a
+// side, without the half pixel at the edge. The bound of the line of a capsule is this reach less its radius
+#define DRAW_CAPSULE_REACH ((16383LL * SCENE_WHOLE) - (SCENE_WHOLE / 2))
+
+// the most of a place of a capsule in 16.16, past which the compositor refuses it
+#define DRAW_CAPSULE_MOST (32767LL * SCENE_WHOLE)
+
 // A draw. It holds the scene, the world, the surface of the compositor and the view in 16.16. Then it holds the
 // share of the way between the two steps and the scale of the drawn frames. Then it holds the count of the commands
 // that the compositor refused. Last are the bits of the layers that a lamp lights
@@ -322,7 +329,7 @@ static embed_u32 draw_product(embed_u32 one, embed_u32 other)
            draw_channel(one, other, 24u);
 }
 
-/// The draw of the capsules of a live instance. It holds the draw, the light of the tint of the instance, and its role
+// The draw of the capsules of a live instance. It holds the draw, the light of the tint of the instance, and its role
 // in the shadows
 typedef struct
 {
@@ -331,20 +338,43 @@ typedef struct
     DrawRole role;
 } DrawLive;
 
+// `value` kept inside DRAW_CAPSULE_MOST
+static embed_i32 draw_capsule_kept(embed_i64 value)
+{
+    const embed_i64 raised = (value < -DRAW_CAPSULE_MOST) ? -DRAW_CAPSULE_MOST : value;
+    // a value inside 32767 pixels holds in 16.16
+    return (embed_i32)((raised > DRAW_CAPSULE_MOST) ? DRAW_CAPSULE_MOST : raised);
+}
+
 // The capsule `capsule` of a live instance recorded, in the color of the capsule times the light of its joint and of
-// the instance. The radius takes the scale of the window
+// the instance. The radius takes the scale of the window. A line that goes far past the window gives its part near the
+// window, and a line with no such part gives nothing
 static void draw_capsule(void *context, const SceneCapsule *capsule)
 {
     const DrawLive *const live = context;
     SceneDraw *const draw = live->draw;
+    const CompositorSurface *const surface = &draw->compositor->surface[draw->surface];
+    const embed_i64 side = (surface->width > surface->height) ? surface->width : surface->height;
+    // a place has 32 bits and a scale is a small count. Thus each product fits 64 bits
+    const embed_i64 radius = (embed_i64)capsule->radius * draw->scale;
+    const embed_i64 bound = DRAW_CAPSULE_REACH - radius;
+    embed_i64 end[4] = {(embed_i64)capsule->x0 * draw->scale, (embed_i64)capsule->y0 * draw->scale,
+                        (embed_i64)capsule->x1 * draw->scale, (embed_i64)capsule->y1 * draw->scale};
+    // A part of the line past the radius and a pixel from the window shows nothing. Where the bound is nearer than
+    // that, the line goes whole to the compositor, which refuses one too long
+    const int cuts = bound >= (((side + 1) * SCENE_WHOLE) + radius);
+    if (cuts && !scene_line_cut(end, bound))
+    {
+        return;
+    }
     const embed_u32 light = draw_product(capsule->light, live->light);
-    const int recorded = EMBED_CALL(
-        compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
-        .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, capsule->x0, 0),
-        .y0 = draw_scaled(draw, capsule->y0, 0), .x1 = draw_scaled(draw, capsule->x1, 0),
-        .y1 = draw_scaled(draw, capsule->y1, 0), .radius = draw_scaled(draw, capsule->radius, 0),
-        .color = draw_product(capsule->color, light), .shadow = live->role.shadow, .cutoff = live->role.cutoff,
-        .caster_layers = live->role.caster_layers, .rendering = live->role.rendering, .unlit = live->role.unlit);
+    const int recorded =
+        EMBED_CALL(compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
+                   .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_capsule_kept(end[0]),
+                   .y0 = draw_capsule_kept(end[1]), .x1 = draw_capsule_kept(end[2]), .y1 = draw_capsule_kept(end[3]),
+                   .radius = draw_capsule_kept(radius), .color = draw_product(capsule->color, light),
+                   .shadow = live->role.shadow, .cutoff = live->role.cutoff, .caster_layers = live->role.caster_layers,
+                   .rendering = live->role.rendering, .unlit = live->role.unlit);
     draw->refused += recorded ? 0u : 1u;
 }
 
