@@ -549,9 +549,13 @@ typedef struct
 // Then comes `light_tiles`, the light tiles that keep the light of the lamps from one compose to the next, about 51 KB
 // each. It is 0 for a compositor that keeps no light. Fewer light tiles than the lamps need give the same pixels.
 //
-// Last comes `workers`, the threads that make the tiles of a lit surface at once, the caller among them. It is
+// Then comes `workers`, the threads that make the tiles of a lit surface at once, the caller among them. It is
 // COMPOSITOR_LANES at most, and 0 is the same as 1. Each worker takes work of its own, about 1.6 MB. Any count gives
-// the same pixels
+// the same pixels.
+//
+// Last comes `surfaces`, the surfaces that the compositor has room for, from the first one. 0 is COMPOSITOR_SURFACES of
+// them. The commands take most of a block, and each surface has room for its own. A surface past the count does not
+// open
 struct CompositorLimitsCfg
 {
     embed_u32 width_max;
@@ -566,6 +570,7 @@ struct CompositorLimitsCfg
     embed_u32 lit;
     embed_u32 light_tiles;
     embed_u32 workers;
+    embed_u32 surfaces;
 };
 
 // A layer of a surface. It holds the commands that it recorded last and the commands that it records now, with how many

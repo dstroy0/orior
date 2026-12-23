@@ -325,11 +325,36 @@ static void evictions_checked(void)
         "a glyph too large for the room left lets the other page go, its glyphs with it, and the range's page stays");
 }
 
+// A compositor of one surface has a block with room for that surface alone. Its first surface opens, and no other does
+static void single_checked(void)
+{
+    static Compositor single;
+    const CompositorLimitsCfg all = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u};
+    CompositorLimitsCfg one = all;
+    one.surfaces = 1u;
+    CompositorLimitsCfg past = all;
+    past.surfaces = COMPOSITOR_SURFACES + 1u;
+    const embed_u64 bytes = compositor_compositor.bytes(&one);
+    const embed_u64 commands = 64ULL * COMPOSITOR_LAYERS * 2ULL * sizeof(CompositorCommand);
+    cli_check((bytes != 0ULL) &&
+                  ((bytes + ((COMPOSITOR_SURFACES - 1ULL) * commands)) <= compositor_compositor.bytes(&all)) &&
+                  (compositor_compositor.bytes(&past) == compositor_compositor.bytes(&all)),
+              "a compositor of one surface has no room for the commands of the others");
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &single, .limits = one,
+                         .block = s_block, .bytes = bytes) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &single, .surface = 0u,
+                             .width = 64u, .height = 64u, .clear = TEST_CLEAR) &&
+                  !EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &single, .surface = 1u,
+                              .width = 64u, .height = 64u, .clear = TEST_CLEAR),
+              "a surface past the count does not open");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
+    single_checked();
     const CompositorLimitsCfg limits = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u};
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     CompositorLimitsCfg none = limits;

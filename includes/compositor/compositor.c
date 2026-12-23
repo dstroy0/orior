@@ -56,6 +56,13 @@ EMBED_INLINE embed_u32 compositor_lanes(const CompositorLimitsCfg *limits)
     return (most == 0u) ? 1u : most;
 }
 
+// the surfaces that a compositor of `limits` has room for
+EMBED_INLINE embed_u32 compositor_surfaces(const CompositorLimitsCfg *limits)
+{
+    return ((limits->surfaces == 0u) || (limits->surfaces > COMPOSITOR_SURFACES)) ? COMPOSITOR_SURFACES
+                                                                                  : limits->surfaces;
+}
+
 // the bytes of one surface's part of the block: its bits, its ring, its pool indices, its commands and its runs'
 // glyphs, each part aligned
 EMBED_INLINE embed_u64 compositor_surface_bytes(const CompositorCtx *args)
@@ -98,7 +105,7 @@ EMBED_INLINE embed_u64 compositor_lamp_work_bytes(const CompositorCtx *args)
     const embed_u64 places = (args->limits->light_tiles == 0u)
                                  ? 0ULL
                                  : ((embed_u64)EMBED_CALL(compositor_cells_max, CompositorCtx, .limits = args->limits) *
-                                    COMPOSITOR_SURFACES * COMPOSITOR_LAYERS * COMPOSITOR_KEPT_LAMPS);
+                                    compositor_surfaces(args->limits) * COMPOSITOR_LAYERS * COMPOSITOR_KEPT_LAMPS);
     return (compositor_lanes(args->limits) * compositor_lane_bytes(args->limits)) +
            COMPOSITOR_ALIGNED(places * sizeof(CompositorLightPlace)) +
            COMPOSITOR_ALIGNED((embed_u64)args->limits->light_tiles * sizeof(CompositorLightTile)) +
@@ -124,7 +131,7 @@ embed_u64 compositor_bytes(const CompositorLimitsCfg *args)
     return COMPOSITOR_ALIGN +
            COMPOSITOR_ALIGNED((embed_u64)args->tiles_max * COMPOSITOR_TILE_PIXELS * sizeof(embed_u32)) +
            COMPOSITOR_ALIGNED((embed_u64)args->tiles_max * sizeof(embed_u16)) + atlas +
-           (COMPOSITOR_SURFACES * EMBED_CALL(compositor_surface_bytes, CompositorCtx, .limits = args)) +
+           (compositor_surfaces(args) * EMBED_CALL(compositor_surface_bytes, CompositorCtx, .limits = args)) +
            compositor_made_bytes(args) + EMBED_CALL(compositor_lamp_work_bytes, CompositorCtx, .limits = args);
 }
 
@@ -179,7 +186,8 @@ int compositor_init(const CompositorInitCfg *args)
     place = compositor_atlas_place(compositor, place);
     const embed_u32 cells = EMBED_CALL(compositor_cells_max, CompositorCtx, .limits = limits);
     const embed_u32 words = (cells + 63u) >> 6u;
-    for (embed_u32 at = 0u; at < COMPOSITOR_SURFACES; at += 1u)
+    const embed_u32 surfaces = compositor_surfaces(limits);
+    for (embed_u32 at = 0u; at < surfaces; at += 1u)
     {
         CompositorSurface *const surface = &compositor->surface[at];
         embed_u64 *const bits = (embed_u64 *)(void *)place;
@@ -213,7 +221,7 @@ int compositor_init(const CompositorInitCfg *args)
     }
     if ((limits->lit != 0u) && (limits->light_tiles != 0u))
     {
-        const embed_u64 places = (embed_u64)cells * COMPOSITOR_SURFACES * COMPOSITOR_LAYERS * COMPOSITOR_KEPT_LAMPS;
+        const embed_u64 places = (embed_u64)cells * surfaces * COMPOSITOR_LAYERS * COMPOSITOR_KEPT_LAMPS;
         compositor->light_cells = cells;
         compositor->light_place = (CompositorLightPlace *)(void *)place;
         __builtin_memset(compositor->light_place, 0, places * sizeof(CompositorLightPlace));
@@ -245,17 +253,18 @@ EMBED_INLINE embed_u64 compositor_room_lane_bytes(const CompositorRoomCfg *args)
 
 embed_u64 compositor_lamp_room_bytes(const CompositorRoomCfg *args)
 {
-    return COMPOSITOR_ALIGN + (COMPOSITOR_SURFACES * compositor_room_surface_bytes(args)) +
+    return COMPOSITOR_ALIGN + (compositor_surfaces(&args->compositor->limits) * compositor_room_surface_bytes(args)) +
            (args->compositor->lanes * compositor_room_lane_bytes(args));
 }
 
 int compositor_lamp_roomed(const CompositorRoomCfg *args)
 {
     Compositor *const compositor = args->compositor;
+    const embed_u32 surfaces = compositor_surfaces(&compositor->limits);
     const int empty = (args->block == NULL) && (args->lamps == 0u) && (args->points == 0u) && (args->edges == 0u);
     int fits = empty || ((compositor->limits.lit != 0u) && (args->block != NULL) &&
                          (args->bytes >= compositor_lamp_room_bytes(args)));
-    for (embed_u32 at = 0u; at < COMPOSITOR_SURFACES; at += 1u)
+    for (embed_u32 at = 0u; at < surfaces; at += 1u)
     {
         const CompositorSurface *const surface = &compositor->surface[at];
         fits = fits && (surface->lamps <= args->lamps) && (surface->points <= args->points) &&
@@ -269,7 +278,7 @@ int compositor_lamp_roomed(const CompositorRoomCfg *args)
     unsigned char *place = empty ? NULL
                                  : (unsigned char *)(void *)(((embed_word)args->block + COMPOSITOR_ALIGN - 1ULL) &
                                                              ~(embed_word)(COMPOSITOR_ALIGN - 1ULL));
-    for (embed_u32 at = 0u; (at < COMPOSITOR_SURFACES) && !empty; at += 1u)
+    for (embed_u32 at = 0u; (at < surfaces) && !empty; at += 1u)
     {
         CompositorSurface *const surface = &compositor->surface[at];
         CompositorLamp *const lamp = (CompositorLamp *)(void *)place;
@@ -299,7 +308,7 @@ int compositor_lamp_roomed(const CompositorRoomCfg *args)
         surface->point = point;
         surface->edge = edge;
     }
-    for (embed_u32 at = 0u; (at < COMPOSITOR_SURFACES) && empty; at += 1u)
+    for (embed_u32 at = 0u; (at < surfaces) && empty; at += 1u)
     {
         compositor->surface[at].lamp = NULL;
         compositor->surface[at].lamp_box = NULL;
@@ -457,7 +466,7 @@ EMBED_INLINE void compositor_slot_free(const CompositorCtx *args)
 int compositor_surface_open(const CompositorSurfaceCfg *args)
 {
     Compositor *const compositor = args->compositor;
-    if ((args->surface >= COMPOSITOR_SURFACES) || (args->width == 0u) || (args->height == 0u) ||
+    if ((args->surface >= compositor_surfaces(&compositor->limits)) || (args->width == 0u) || (args->height == 0u) ||
         (args->width > compositor->limits.width_max) || (args->height > compositor->limits.height_max))
     {
         return 0;
