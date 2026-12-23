@@ -1737,7 +1737,8 @@ static Rect part_room(const WindowFrame *frame, unsigned int index)
         {R2D_SKELETONVIEW_ROW_CLIPS, R2D_SKELETON_EDITOR_TREE_ROWS, R2D_PANEL_HIERARCHY},
         {R2D_SKELETONVIEW_PROPERTIES, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_BONE_KEYS, R2D_SKELETONVIEW_BONE_PARTS, R2D_PANEL_INSPECTOR},
-        {R2D_SKELETONVIEW_SLOT_KEYS, R2D_SKELETONVIEW_SLOT_PARTS, R2D_PANEL_INSPECTOR}};
+        {R2D_SKELETONVIEW_SLOT_KEYS, R2D_SKELETONVIEW_SLOT_PARTS, R2D_PANEL_INSPECTOR},
+        {R2D_SKELETONVIEW_EVENT, R2D_SKELETON_EVENT_FIELDS, R2D_PANEL_INSPECTOR}};
     for (unsigned long long at = 0ULL; at < (sizeof(firsts) / sizeof(firsts[0])); at += 1ULL)
     {
         if ((index >= firsts[at][0]) && (index < (firsts[at][0] + firsts[at][1])))
@@ -6265,6 +6266,161 @@ static void draw_order_checked(Raster *raster, Work *work, const WindowFrame *fr
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the text `text` typed into the field `field` of the event on show in place of its text, and put with Enter. The
+// answer is that of Enter
+static int event_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int field, const char *text)
+{
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_EVENT + field);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)field_typed(work, frame, glyphs, text);
+    return key_typed(work, frame, glyphs, "Enter");
+}
+
+// 1 where the field `field` of the event on show has the text `text`
+static int event_shows(unsigned int field, const char *text)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    return shown.event.offered &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.event.texts[field], .other = text, .cap = CHECK_COPY);
+}
+
+// The events of the tree. New Event puts a statement and picks it. Setup mode writes each field into the statement, and
+// a default has no key there. Animate mode keys the values with the button of the event, K or Auto Key. A playback
+// shows the name of the event for a moment, and its dot hides it
+static void events_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    static const char s_bell[] = "skeleton bell\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root\n"
+                                 "event ring int 4\n"
+                                 "animation toll\n"
+                                 "time 0\n"
+                                 "root.rotate(deg 0)\n"
+                                 "time 1\n"
+                                 "root.rotate(deg 90)\n"
+                                 "end\n";
+    file_written("skel/bell.skeleton", s_bell);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/bell.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/bell.skeleton", s_bell, 1ULL);
+    (void)editor_stepped(key, "skel/bell.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "toll"));
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Events"));
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_EVENTS) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "event ring int 4\nevent event\nanimation toll\n") &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_EVENT, "event")) &&
+                  event_shows(R2D_SKELETON_EVENT_INTEGER, "0") && !shown_read().event.audible,
+              "New Event puts an event after the last one, and its properties show");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, "event event\n"), "one undo takes the event back");
+
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_EVENT, "ring"));
+    cli_check(event_shows(R2D_SKELETON_EVENT_INTEGER, "4") && event_shows(R2D_SKELETON_EVENT_FLOAT, "0") &&
+                  event_shows(R2D_SKELETON_EVENT_STRING, ""),
+              "a press on an event shows its integer, its float and its string");
+    cli_check((event_typed(work, frame, glyphs, R2D_SKELETON_EVENT_STRING, "big bell") == (int)WORK_EDITED) &&
+                  view_holds(key, "event ring int 4 string \"big bell\"\n") &&
+                  event_shows(R2D_SKELETON_EVENT_STRING, "big bell"),
+              "a string goes into the statement in quotes");
+    cli_check((event_typed(work, frame, glyphs, R2D_SKELETON_EVENT_INTEGER, "0") == (int)WORK_EDITED) &&
+                  view_holds(key, "event ring string \"big bell\"\n"),
+              "an integer at its default has no key");
+    cli_check((event_typed(work, frame, glyphs, R2D_SKELETON_EVENT_INTEGER, "16777217") == (int)WORK_EDITED) &&
+                  view_holds(key, "event ring string \"big bell\" int 16777217\n"),
+              "an integer past the whole numbers of a float keeps each digit");
+    cli_check((event_typed(work, frame, glyphs, R2D_SKELETON_EVENT_AUDIO, "bells/low") == (int)WORK_EDITED) &&
+                  view_holds(key, "audio \"bells/low\"\n") && shown_read().event.audible &&
+                  event_shows(R2D_SKELETON_EVENT_VOLUME, "1") && event_shows(R2D_SKELETON_EVENT_BALANCE, "0"),
+              "an audio path gives the event a volume and a balance");
+    cli_check((event_typed(work, frame, glyphs, R2D_SKELETON_EVENT_VOLUME, "7") != (int)WORK_EDITED) &&
+                  event_shows(R2D_SKELETON_EVENT_VOLUME, "1"),
+              "a volume is 1 at most");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_EVENT + R2D_SKELETON_EVENT_STRING);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)field_typed(work, frame, glyphs, "a\xc3\xa9");
+    (void)key_typed(work, frame, glyphs, "Backspace");
+    cli_check(shown_read().field_length == 1u, "Backspace erases a whole character");
+    (void)field_typed(work, frame, glyphs, "\"");
+    cli_check(shown_read().field_length == 1u, "a string takes no quote");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    drawn(raster, work, frame, glyphs, palette);
+
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/bell.skeleton");
+    const unsigned int row = tree_row_found(REDDO2D_TREE_EVENT, "ring");
+    cli_check((shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_NONE) &&
+                  (shown_read().tree[row].viewport == R2D_SKELETON_TREE_DOT_ON),
+              "animate mode shows a key button and a visibility dot next to the event");
+    cli_check((event_typed(work, frame, glyphs, R2D_SKELETON_EVENT_FLOAT, "2.5") != (int)WORK_EDITED) &&
+                  event_shows(R2D_SKELETON_EVENT_FLOAT, "2.5") &&
+                  (shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED),
+              "a float in animate mode is a change that no key holds");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + row) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\nevent ring int 16777217 float 2.5 string \"big bell\" volume 1 "
+                                  "balance 0\ntime 1\n") &&
+                  (shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_KEYED),
+              "the key button keys each value of the event");
+    cli_check((shown_read().sheet_rows == 2u) && (shown_read().sheet[1].expands == 0u) &&
+                  (shown_read().sheet[1].keys == 1u),
+              "the Dopesheet has one row for the event, with no arrow");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(event_shows(R2D_SKELETON_EVENT_FLOAT, "0"), "setup mode shows the defaults");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    cli_check(event_shows(R2D_SKELETON_EVENT_FLOAT, "2.5"), "animate mode shows the values of the key");
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
+    cli_check(event_shows(R2D_SKELETON_EVENT_FLOAT, "0"), "a frame with no key shows the defaults");
+    (void)event_typed(work, frame, glyphs, R2D_SKELETON_EVENT_INTEGER, "3");
+    cli_check((k_typed(work, frame, glyphs) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nevent ring int 3 float 0 string \"big bell\" volume 1 balance 0\n"),
+              "K keys the change of an event");
+    arm_undone(work, frame, glyphs, key);
+
+    // a playback from the first frame meets the key there
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST,
+                     .now_ms = 1000ULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
+                     .now_ms = 1000ULL);
+    unsigned int named = 0u;
+    for (unsigned int at = 0u; at < R2D_SKELETON_EVENT_NAMES; at += 1u)
+    {
+        named += (unsigned int)EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().event.names[at],
+                                          .other = "ring", .cap = REDDO2D_CHAIN_BYTES);
+    }
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(named == 1u, "a playback shows the name of the event that it meets");
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST,
+                     .now_ms = 1100ULL);
+    cli_check(EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = key) == 1600ULL,
+              "the editor steps again as the name ends");
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key, .now_ms = 1600ULL);
+    unsigned int left = 0u;
+    for (unsigned int at = 0u; at < R2D_SKELETON_EVENT_NAMES; at += 1u)
+    {
+        left += (unsigned int)(shown_read().event.names[at][0] != '\0');
+    }
+    cli_check(left == 0u, "the name goes after a moment");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_CLIPS + tree_row_found(REDDO2D_TREE_EVENT, "ring"));
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
+                     .now_ms = 2000ULL);
+    for (unsigned int at = 0u; at < R2D_SKELETON_EVENT_NAMES; at += 1u)
+    {
+        left += (unsigned int)(shown_read().event.names[at][0] != '\0');
+    }
+    cli_check((left == 0u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_EVENT, "ring")].viewport == R2D_SKELETON_TREE_DOT_OFF),
+              "an event with its dot off shows no name");
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST,
+                     .now_ms = 2000ULL);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -6382,6 +6538,7 @@ int program_main(int word_count, char **words)
     bone_keys_checked(&raster, &work, &frame, &glyphs, palette);
     slot_keys_checked(&raster, &work, &frame, &glyphs, palette);
     draw_order_checked(&raster, &work, &frame, &glyphs, palette);
+    events_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

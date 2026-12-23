@@ -295,6 +295,32 @@ typedef struct
     int held;
 } R2dSkeletonSplitShown;
 
+// The fields of the properties of an event, as Spine orders them, and their count. Then come the names of events that a
+// playback shows at one time at most
+#define R2D_SKELETON_EVENT_INTEGER 0u
+#define R2D_SKELETON_EVENT_FLOAT 1u
+#define R2D_SKELETON_EVENT_STRING 2u
+#define R2D_SKELETON_EVENT_AUDIO 3u
+#define R2D_SKELETON_EVENT_VOLUME 4u
+#define R2D_SKELETON_EVENT_BALANCE 5u
+#define R2D_SKELETON_EVENT_FIELDS 6u
+#define R2D_SKELETON_EVENT_NAMES 4u
+
+// The properties of the picked event. `offered` is 0 where the selection is no event. `audible` is 1 for an event with
+// an audio path, which has a volume and a balance. `locked` is 1 where no field takes a change, and `audio_locked`
+// where the audio path takes none.
+//
+// Then come the text of each field, and the names that a playback shows, each empty for none
+typedef struct
+{
+    int offered;
+    int audible;
+    int locked;
+    int audio_locked;
+    const char *texts[R2D_SKELETON_EVENT_FIELDS];
+    const char *names[R2D_SKELETON_EVENT_NAMES];
+} R2dSkeletonEventShown;
+
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar:
 // one for Rotate, and two for each of Translate, Scale and Shear. Their count follows. Last come the digits of a field
@@ -312,8 +338,12 @@ typedef struct
 #define R2D_SKELETON_COLOR_DIGITS "0123456789abcdefABCDEF"
 // the field of the number of bones of Split (skeleton_editor_bone_split.c)
 #define R2D_SKELETON_FIELD_SPLIT (R2D_SKELETON_FIELD_COLOR + 1u)
+// the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor_event.c)
+#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_SPLIT + 1u)
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
+// the bytes of the string and of the audio path of an event, with the end
+#define R2D_SKELETON_FIELD_LONG 256u
 
 // The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
 // records whose dots each set where the Graph shows each bone
@@ -450,6 +480,7 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_CLIPPING 9u
 #define R2D_SKELETON_PROPERTIES_BONE 10u
 #define R2D_SKELETON_PROPERTIES_MESH 11u
+#define R2D_SKELETON_PROPERTIES_EVENTS 12u
 // Mesh of an attachment: an attachment with no Mesh, a region of an image, a mesh, and a linked mesh
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
@@ -771,6 +802,7 @@ typedef struct
     int pixels;
     R2dSkeletonBoneShown bone;
     R2dSkeletonSlotShown slot;
+    R2dSkeletonEventShown event;
     R2dSkeletonPickerShown picker;
     R2dSkeletonSplitShown split;
     // the look of each bone of the text, in its order, and their count
@@ -1573,6 +1605,24 @@ EMBED_TABLE_STORAGE R2dSkeletonSlotNs r2d_skeleton_slot EMBED_UNUSED = {
     .tinted = r2d_skeleton_slot_tinted,
     .blended = r2d_skeleton_slot_blended,
     .separated = r2d_skeleton_slot_separated,
+};
+
+// New Event of Spine in the text of the view `key`, as one step of undo. The new event becomes the pick. The answer is
+// the line of its statement from 1, or 0 where the text does not change (skeleton_editor_event.c)
+unsigned int r2d_skeleton_event_made(const R2dSkeletonEditorCfg *args);
+// The event of the row `at` of the tree keyed at the frame on show with its values on show. 1 where the text changed
+// (skeleton_editor_event.c)
+int r2d_skeleton_event_keyed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
+    int (*keyed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonEventNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonEventNs, made, keyed);
+EMBED_TABLE_STORAGE R2dSkeletonEventNs r2d_skeleton_event EMBED_UNUSED = {
+    .made = r2d_skeleton_event_made,
+    .keyed = r2d_skeleton_event_keyed,
 };
 
 // The `slot` of the row `at` under Draw Order put into the gap `to` of the list, 0 over its first row. Setup mode

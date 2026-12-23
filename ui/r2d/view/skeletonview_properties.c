@@ -9,13 +9,13 @@
 #include "skeletonview_internal.h"
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
-// A path has Edit Path, then the keys of R2D_SKELETON_SHAPE_*. The group Skins has New Skin, and a `slot` has New Skin
-// Placeholder. A skin has Duplicate.
+// A path has Edit Path, then the keys of R2D_SKELETON_SHAPE_*. The group Skins has New Skin, the group Events New
+// Event, and a `slot` has New Skin Placeholder. A skin has Duplicate.
 //
 // A `boundingbox` and a clip have their own edit, then the words of an attachment while Set Parent can take them. A
 // bone and a `slot` have the new attachments of PROPERTIES_NEW_WORDS in setup mode. Mesh stands alone, or after
 // the words of an attachment
-#define PROPERTIES_SETS 12u
+#define PROPERTIES_SETS 13u
 // The words of a path, and the most words of a polygon. Then come the words of an attachment before those of a mesh,
 // and the words of a mesh, in the order of PROPERTIES_MESH_*
 #define PROPERTIES_PATH_WORDS 3u
@@ -46,15 +46,16 @@ static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROP
     {"Edit Bounding Box", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
     {"Edit Clipping", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
     {"New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "Split", ""},
-    {"Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh", "", ""}};
+    {"Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh", "", ""},
+    {"New Event", "", "", "", "", "", "", ""}};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
-    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u, 1u, 0u, 1u};
+    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u, 1u, 0u, 1u, 1u};
 // the types of the new attachments, in the order of their words
 static const unsigned int s_new_types[PROPERTIES_NEW_WORDS] = {
     REDDO2D_ATTACHMENT_BOUNDINGBOX, REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH, REDDO2D_ATTACHMENT_POINT};
 _Static_assert(
-    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_MESH < PROPERTIES_SETS),
+    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_EVENTS < PROPERTIES_SETS),
     "skeletonview_properties.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -153,7 +154,8 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
     const int high = (row + 1) * bar;
     // the name of the selected row and the properties of a bone or of a `slot` stand over the words
     const SkeletonviewCtx keys = {.work = work, .shown = args->shown, .laid = laid};
-    const int over = bar + skeletonview_bone_keys_height(&keys) + skeletonview_slot_keys_height(&keys);
+    const int over = bar + skeletonview_bone_keys_height(&keys) + skeletonview_slot_keys_height(&keys) +
+                     skeletonview_event_height(&keys);
     const int room = ((count != 0u) && (laid->inspector.height >= (high + over))) ? high : 0;
     laid->properties_bar = (Rect){laid->inspector.x, laid->inspector.y + over, laid->inspector.width, room};
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
@@ -354,11 +356,14 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
         (void)EMBED_CALL(r2d_skeleton_duplicate.opened, R2dSkeletonEditorCfg, .key = args->shown->key);
         return WORK_TAKEN;
     }
-    // New Skin and New Skin Placeholder put the cursor on the new statement
-    if ((set == R2D_SKELETON_PROPERTIES_SKINS) || (set == R2D_SKELETON_PROPERTIES_SLOT))
+    // New Skin, New Event and New Skin Placeholder put the cursor on the new statement
+    if ((set == R2D_SKELETON_PROPERTIES_SKINS) || (set == R2D_SKELETON_PROPERTIES_SLOT) ||
+        (set == R2D_SKELETON_PROPERTIES_EVENTS))
     {
         const unsigned int line =
-            (set == R2D_SKELETON_PROPERTIES_SKINS)
+            (set == R2D_SKELETON_PROPERTIES_EVENTS)
+                ? EMBED_CALL(r2d_skeleton_event.made, R2dSkeletonEditorCfg, .key = args->shown->key)
+            : (set == R2D_SKELETON_PROPERTIES_SKINS)
                 ? EMBED_CALL(r2d_skeleton_editor.skin_made, R2dSkeletonEditorCfg, .key = args->shown->key)
                 : EMBED_CALL(r2d_skeleton_editor.placeholder_made, R2dSkeletonEditorCfg, .key = args->shown->key);
         if (line != 0u)

@@ -121,6 +121,9 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->plot[2] = 0.0f;
     editor->skin = REDDO2D_NONE;
     editor->group_picked = REDDO2D_NONE;
+    editor->event_picked = REDDO2D_NONE;
+    editor->event_row = REDDO2D_NONE;
+    editor->event_name[0] = '\0';
     editor->slot_picked = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->slot_drawn = 0;
@@ -206,7 +209,8 @@ static int skeleton_sheet_read(void)
 int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 {
     const int read = skeleton_sheet_read() | skeleton_editor_tree_followed() | skeleton_editor_mesh_left();
-    const int advanced = skeleton_editor_advanced(args->now_ms);
+    const int faded = skeleton_editor_event_faded(args->now_ms);
+    const int advanced = skeleton_editor_advanced(args->now_ms) | faded;
     const int followed = skeleton_editor_sheet_followed();
     // the Dopesheet follows the cursor first, and while Sync is on, its read makes the Graph too
     const int tracked = skeleton_editor_sheet_tracked();
@@ -226,6 +230,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     // the rows of the draw order go to their places before the slots get their states
     skeleton_editor_drawn_states();
     skeleton_editor_visible_states();
+    skeleton_editor_event_states();
     skeleton_editor_skin_states();
     skeleton_editor_picks_states();
     const SkeletonEditor *const editor = &g_skeleton_editor;
@@ -358,6 +363,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
     skeleton_editor_bone_keys_shown(&args->shown_out->bone);
     skeleton_editor_slot_shown(&args->shown_out->slot);
+    skeleton_editor_event_shown(&args->shown_out->event);
     skeleton_editor_picker_shown(&args->shown_out->bone, &args->shown_out->slot, &args->shown_out->picker);
     skeleton_editor_split_shown(&args->shown_out->split);
     args->shown_out->bone_look_count = skeleton_editor_bone_looks(&args->shown_out->bone_looks);

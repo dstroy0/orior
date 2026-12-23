@@ -37,6 +37,12 @@ unsigned int skeleton_editor_statement_found(const Reddo2dSkeleton *skeleton, un
                     ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at)
                     : found;
     }
+    for (unsigned int at = 0u; at < skeleton->count.events; at += 1u)
+    {
+        found = ((unsigned long long)skeleton->events[at].line == line)
+                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, at)
+                    : found;
+    }
     return found;
 }
 

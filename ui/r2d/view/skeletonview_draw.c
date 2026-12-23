@@ -530,6 +530,7 @@ void skeletonview_drawn(const WorkCfg *args)
         EMBED_CALL(skeletonview_handles_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     }
     EMBED_CALL(skeletonview_bones_box_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_event_names_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_options_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_camera_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_rulers_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
@@ -577,6 +578,7 @@ void skeletonview_drawn(const WorkCfg *args)
     EMBED_CALL(skeletonview_properties_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_bone_keys_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_slot_keys_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_event_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.sheet))
     {
         EMBED_CALL(skeletonview_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

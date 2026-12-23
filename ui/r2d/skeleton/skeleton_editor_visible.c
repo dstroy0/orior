@@ -275,7 +275,8 @@ void skeleton_editor_visible_keyed(int written)
 
 // A change of the statement of a `slot` in setup mode: the run of the text that it changes, and the `slot`. Then comes
 // the attachment to show, REDDO2D_NONE for none. Where `key_word` is not NULL, that key takes the value `word` in place
-// of the attachment, and NULL takes the key out
+// of the attachment, and NULL takes the key out. `line` is the line of another statement that takes the key, 0 for that
+// of the `slot`
 typedef struct
 {
     SkeletonEditorRun run;
@@ -283,18 +284,19 @@ typedef struct
     unsigned int attachment;
     const char *key_word;
     const char *word;
+    unsigned int line;
 } VisibleRead;
 
 // the statement of the `slot` of the read with its new value, or without the key where the value is none
 static void visible_slot_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     VisibleRead *const read = (VisibleRead *)context;
-    if ((read->slot >= skeleton->count.slots) ||
+    if (((read->line == 0u) && (read->slot >= skeleton->count.slots)) ||
         ((read->attachment != REDDO2D_NONE) && (read->attachment >= skeleton->count.attachments)))
     {
         return;
     }
-    const unsigned int line = skeleton->slots[read->slot].line;
+    const unsigned int line = (read->line != 0u) ? read->line : skeleton->slots[read->slot].line;
     const char *const end = read->run.text + read->run.length;
     const char *from = read->run.text;
     for (unsigned int passed = 1u; (from != NULL) && (passed < line); passed += 1u)
@@ -379,6 +381,18 @@ int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char
     VisibleRead read = {
         .run = {.drag = drag}, .slot = slot, .attachment = REDDO2D_NONE, .key_word = key_word, .word = word};
     return visible_written(key, &read);
+}
+
+int skeleton_editor_line_word_put(const char *key, unsigned int line, const char *key_word, const char *word,
+                                  unsigned int drag)
+{
+    VisibleRead read = {.run = {.drag = drag},
+                        .slot = REDDO2D_NONE,
+                        .attachment = REDDO2D_NONE,
+                        .key_word = key_word,
+                        .word = word,
+                        .line = line};
+    return (line != 0u) && visible_written(key, &read);
 }
 
 int r2d_skeleton_visible_turned(const R2dSkeletonEditorCfg *args)

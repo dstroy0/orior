@@ -219,6 +219,8 @@
 #define R2D_SKELETONVIEW_SPLIT_FIBONACCI 4u
 #define R2D_SKELETONVIEW_SPLIT_OK 5u
 #define R2D_SKELETONVIEW_SPLIT_PARTS 7u
+// the fields of an event in the Inspector from R2D_SKELETONVIEW_EVENT, in the order of R2D_SKELETON_EVENT_*
+#define R2D_SKELETONVIEW_EVENT 0x1E00000u
 // The properties of a `slot` in the Inspector from R2D_SKELETONVIEW_SLOT_KEYS. First come the check Alpha of Separate,
 // the button of the color with its alpha, and the key button beside it. With Separate on, the button of the color with
 // no alpha follows. Then come the button of the dark color, the key button of the color, Tint Black, and Blending
@@ -269,10 +271,12 @@
 #define R2D_SKELETONVIEW_LOOP_WORDS 2u
 #define R2D_SKELETONVIEW_FIELDS 3u
 // From R2D_SKELETONVIEW_PROPERTIES on, the properties under the tree. A selected path has Edit Path, Closed and
-// Constant Speed. The group Skins has New Skin, a `slot` has New Skin Placeholder, and a skin has Duplicate. From
-// R2D_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New, Create and Delete. From R2D_SKELETONVIEW_MESH_TOOLS on,
-// the words of Edit Mesh in the order of R2D_SKELETON_MESH_MODIFY. From R2D_SKELETONVIEW_MESH_TRACES on, the settings
-// of Trace, and then Refresh
+// Constant Speed. The group Skins has New Skin, and the group Events New Event. A `slot` has New Skin Placeholder, and
+// a skin has Duplicate.
+//
+// From R2D_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New, Create and Delete. From R2D_SKELETONVIEW_MESH_TOOLS
+// on, the words of Edit Mesh in the order of R2D_SKELETON_MESH_MODIFY. From R2D_SKELETONVIEW_MESH_TRACES on, the
+// settings of Trace, and then Refresh
 #define R2D_SKELETONVIEW_PROPERTIES 76u
 #define R2D_SKELETONVIEW_PROPERTY_WORDS 8u
 #define R2D_SKELETONVIEW_PATH_TOOLS 84u

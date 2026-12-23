@@ -255,6 +255,7 @@ frame to the next, and it comes to rest at the start of each play.
 ## Events
 
 `event <name>` at the top, and the keys `int`, `float`, `string`, `audio`, `volume` and `balance`, declares an event.
+The `volume` is 1 where it is absent, each other number 0, and each text empty.
 
 ## Animations
 
@@ -700,6 +701,19 @@ In animate mode a move is a change that no key holds. The key button of Draw Ord
 and Auto Key. The key has a `draworder` statement for each `slot` that moves, and one with 0 for the order of the setup
 pose. The list shows the order at the frame on show, and the Dopesheet has one row for it.
 
+New Event in the Inspector puts an event after the last one while Events is the selection, and the new event becomes the
+selection. An event shows Integer, Float, String and Audio Path in the Inspector. An event with an audio path shows
+Volume and Balance too. In setup mode a field writes the statement of the event, and a value at its default has no key
+there (`skeleton_editor_event.c`).
+
+In animate mode the fields show the values of the key at the frame on show, or else those of the statement. A new value
+is a change that no key holds, and Audio Path takes none. The key button of the event, `K` and Auto Key key each value of
+the event.
+
+A playback shows the name of each event that it meets for 0.6 seconds, at the top of the viewport. The visibility dot
+of the event hides the name. The name hides too where the filters of the Dopesheet and of the Graph both leave out the
+events.
+
 Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. The
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
 attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder. A
@@ -864,6 +878,7 @@ the copies move. A double press on a key deletes it, and Delete deletes the sele
 
 The draw order has one row, Draw Order, after the records. It shows with no selection, with a `slot` as the selection
 or with Draw Order as the selection. A key of it moves, copies and leaves as one, with each of its statements.
+Each event with a key has one row there too. It shows with no selection, or with that event as the selection.
 
 Each edit of the keys writes the body of the animation again (`dopesheet.h`). The keys go in the order of their times,
 and a `time` leads each time with keys. Two keys at the same time share one `time`, with the curve of the first of

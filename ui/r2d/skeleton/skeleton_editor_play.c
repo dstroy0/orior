@@ -88,6 +88,7 @@ int skeleton_editor_advanced(unsigned long long now_ms)
         return 0;
     }
     play_stepped(editor->playing, 1);
+    skeleton_editor_event_passed(now_ms);
     // a play that falls behind by more than a frame starts its count again from now
     const unsigned long long next = editor->due_ms + play_duration();
     editor->due_ms = (next > now_ms) ? next : (now_ms + play_duration());
@@ -102,9 +103,15 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
         (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->playing != 0) && (editor->span.frames != 0u);
     const unsigned long long played = plays ? editor->due_ms : 0ULL;
     const unsigned long long previewed = skeleton_editor_preview_deadline();
-    // the sooner of the two times, where each is not 0
-    const int sooner = (previewed != 0ULL) && ((played == 0ULL) || (previewed < played));
-    return sooner ? previewed : played;
+    // the soonest of the times, where each is not 0
+    const unsigned long long times[2] = {previewed, skeleton_editor_event_deadline()};
+    unsigned long long soonest = played;
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        const int sooner = (times[at] != 0ULL) && ((soonest == 0ULL) || (times[at] < soonest));
+        soonest = sooner ? times[at] : soonest;
+    }
+    return soonest;
 }
 
 void r2d_skeleton_editor_moded(const R2dSkeletonEditorCfg *args)
@@ -165,6 +172,7 @@ static void play_started(int way, unsigned long long now_ms)
     editor->at = ((editor->at == end) && !editor->loop) ? start : editor->at;
     editor->playing = way;
     skeleton_editor_frame_read();
+    skeleton_editor_event_passed(now_ms);
     editor->due_ms = now_ms + play_duration();
 }
 

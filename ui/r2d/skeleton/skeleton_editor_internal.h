@@ -119,6 +119,10 @@ typedef struct
     unsigned int slot_picked;
     unsigned int slot_row;
     int slot_drawn;
+    // the event that the last press picked with its name and its row, REDDO2D_NONE for none
+    unsigned int event_picked;
+    char event_name[REDDO2D_CHAIN_BYTES];
+    unsigned int event_row;
     // The name of the skin that the last press in the tree picked, empty for none, and its row. Then come whether the
     // pane of Duplicate is open, the options that the skin has a use for, and the options that are on
     char skin_picked[REDDO2D_CHAIN_BYTES];
@@ -224,7 +228,7 @@ typedef struct
     float synced_plot[2];
     int field_open;
     unsigned int field;
-    char field_text[R2D_SKELETON_FIELD_BYTES];
+    char field_text[R2D_SKELETON_FIELD_LONG];
     unsigned int field_length;
     int field_selected;
     unsigned int loop_ends[2];
@@ -612,8 +616,8 @@ int skeleton_editor_sheet_followed(void);
 int skeleton_editor_line_named(unsigned int line);
 // the line of the cursor of the view on show, from 1, and 0 where it has none (skeleton_editor_graph.c)
 unsigned long long skeleton_editor_cursor_line(void);
-// The call with `held` 1 reads that line once, and each caller takes it until the call with `held` 0. Each other read of
-// the line waits for the ring of the texts (skeleton_editor_graph.c)
+// The call with `held` 1 reads that line once, and each caller takes it until the call with `held` 0. Each other read
+// of the line waits for the ring of the texts (skeleton_editor_graph.c)
 void skeleton_editor_cursor_hold(int held);
 // The place of the bone, `slot` or constraint of `skeleton` whose statement is at `line`. REDDO2D_NONE where no
 // record has its statement there (skeleton_editor_sheet_rows.c)
@@ -845,6 +849,38 @@ void skeleton_editor_visible_keyed(int written);
 // take the key out. `drag` is the step of undo. 1 where the text changed (skeleton_editor_visible.c)
 int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char *key_word, const char *word,
                                   unsigned int drag);
+// The same for the statement at the line `line` from 1 of that text (skeleton_editor_visible.c)
+int skeleton_editor_line_word_put(const char *key, unsigned int line, const char *key_word, const char *word,
+                                  unsigned int drag);
+// The statement of a new event put into the text of the view `key`. The answer is its line, 0 for none
+// (skeleton_editor_skin.c)
+unsigned int skeleton_editor_event_written(const char *key);
+// The properties of the picked event into `shown_out` (skeleton_editor_event.c). The next calls are in that file too
+void skeleton_editor_event_shown(R2dSkeletonEventShown *shown_out);
+// The text of the field `field` of the picked event, NULL where it takes no change. The two calls after it put the text
+// of the open field, and step its number. Each gives 1 where the text of the view changed
+const char *skeleton_editor_event_text(unsigned int field);
+int skeleton_editor_event_typed(unsigned int field, const char *text, unsigned long long length);
+int skeleton_editor_event_stepped(unsigned int field, float steps);
+// The keys of the events of the animation `animation` of `skeleton` read
+void skeleton_editor_event_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);
+// the state of the key button of each event in the tree
+void skeleton_editor_event_states(void);
+// 1 where an event has a change that no key holds, and those changes lost
+int skeleton_editor_event_held(void);
+void skeleton_editor_event_cleared(void);
+// Each change then takes a key at the next put of keys. The next two put those keys and end the put, as the calls for
+// the attachments do
+void skeleton_editor_event_keying(void);
+int skeleton_editor_event_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
+                              unsigned int *any);
+void skeleton_editor_event_keyed(int written);
+// The name of each event with a key at the frame on show put on show, as a playback meets it at the time `now_ms`. The
+// next one takes each name whose time ends, and gives 1 where one went. The last one gives the time that the first name
+// ends, 0 for no name
+void skeleton_editor_event_passed(unsigned long long now_ms);
+int skeleton_editor_event_faded(unsigned long long now_ms);
+unsigned long long skeleton_editor_event_deadline(void);
 // The properties of the picked `slot` into `shown_out` (skeleton_editor_slot.c). The next calls are in that file too
 void skeleton_editor_slot_shown(R2dSkeletonSlotShown *shown_out);
 // The color 0xRRGGBBAA of the picked `slot`, or its dark color 0xRRGGBB where `dark` is 1. Setup mode writes it, and

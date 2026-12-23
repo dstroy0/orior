@@ -197,6 +197,8 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
     Reddo2dEvent *const event = &skeleton->events[skeleton->count.events];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = event, .val = 0, .bytes = sizeof(*event));
     answer = statement_named(words, count, event->name);
+    // an event that gives no volume plays its audio at the whole volume, as in Spine
+    event->value[REDDO2D_EVENT_VOLUME] = 1.0;
     unsigned int given = 0u;
     StatementRecord record = statement_record(STATEMENT_KEYS(s_event_keys), event->value, &given);
     record.text = event->text;

@@ -243,6 +243,14 @@ int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args);
 // order. The changed lines go onto `out` as one run, and `lines_out` takes its lines, as `tinted` gives them. The
 // answer is 1, or 0 where the order is not new, does not hold each `slot` once, or has no room (dopesheet_order.c)
 int reddo2d_dopesheet_reordered(const Reddo2dDopesheetCfg *args);
+// A key of the event `event` of `skeleton_read`, at the frame `frame` of the animation `animation`. `amounts_read` has
+// the values of the key at the places REDDO2D_EVENT_INT to REDDO2D_EVENT_BALANCE, and `string_read` its string,
+// `string_length` bytes. The key holds each of them, the volume and the balance only for an event with an audio path.
+// It goes among the keys of a take as an attachment key goes.
+//
+// The answer is 1. It is 0 where there is no such event, the string has a quote or a line break, or a room is full
+// (dopesheet_event.c)
+int reddo2d_dopesheet_evented(const Reddo2dDopesheetCfg *args);
 // The curve `value` of the key `entry` of the `entries_count` keys at `entries` of a take set to `number`, in the unit
 // of the curve. The `length` bytes at `text_out` are the bytes of the take. The lines of the key go after them, with
 // the new value in its statement, inside `text_room` bytes. The new length goes into `length_out`.
@@ -379,6 +387,10 @@ struct Reddo2dDopesheetCfg
     unsigned int inherit;
     const float *numbers_read;
     const unsigned int *order_read;
+    unsigned int event;
+    const double *amounts_read;
+    const char *string_read;
+    unsigned int string_length;
 };
 
 typedef struct
@@ -406,10 +418,11 @@ typedef struct
     int (*tinted)(const Reddo2dDopesheetCfg *args);
     int (*ordered)(const Reddo2dDopesheetCfg *args);
     int (*reordered)(const Reddo2dDopesheetCfg *args);
+    int (*evented)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
                    pasted, offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
-                   reordered);
+                   reordered, evented);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -434,6 +447,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .tinted = reddo2d_dopesheet_tinted,
     .ordered = reddo2d_dopesheet_ordered,
     .reordered = reddo2d_dopesheet_reordered,
+    .evented = reddo2d_dopesheet_evented,
 };
 
 #endif

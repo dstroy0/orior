@@ -295,6 +295,7 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
     int (*const keyed)(const R2dSkeletonEditorCfg *) = ((kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN))
                                                            ? r2d_skeleton_visible.keyed
                                                        : (kind == REDDO2D_TREE_GROUP) ? r2d_skeleton_draw_order.keyed
+                                                       : (kind == REDDO2D_TREE_EVENT) ? r2d_skeleton_event.keyed
                                                        : (kind == REDDO2D_TREE_BONE)  ? r2d_skeleton_key.boned
                                                                                       : r2d_skeleton_key.deformed;
     return EMBED_CALL(keyed, R2dSkeletonEditorCfg, .key = shown->key, .at = row) ? WORK_EDITED : WORK_TAKEN;

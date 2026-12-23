@@ -175,6 +175,9 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                               .every_skin = (unsigned int)(every_skin != 0));
     skeleton_editor_drawn_followed(skeleton);
     editor->group_row = REDDO2D_NONE;
+    // the picked event keeps its pick by its name, and an edit of the text can move its place
+    editor->event_picked = REDDO2D_NONE;
+    editor->event_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->skin_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
@@ -205,6 +208,11 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                             (rows[at].place == editor->slot_picked))
                                ? at
                                : editor->slot_row;
+        const int evented = (rows[at].kind == REDDO2D_TREE_EVENT) && (rows[at].place < skeleton->count.events) &&
+                            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->events[rows[at].place].name,
+                                       .other = editor->event_name, .cap = REDDO2D_CHAIN_BYTES);
+        editor->event_picked = evented ? rows[at].place : editor->event_picked;
+        editor->event_row = evented ? at : editor->event_row;
         // the picked skin keeps its pick by its name, and an edit of the text can move its place
         const int skinned = (rows[at].kind == REDDO2D_TREE_SKIN) && (rows[at].place < skeleton->count.skins) &&
                             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[rows[at].place].name,

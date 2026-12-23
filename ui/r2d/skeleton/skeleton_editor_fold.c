@@ -111,7 +111,8 @@ void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *
     // the identity of the last row at each depth
     unsigned long long above[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0ULL};
     // The bones and the slots of the hierarchy come before the first group, and a bone under a skin has no dot. A
-    // `slot` under Draw Order has the dot of its row in the hierarchy (skeleton_editor_hide.c)
+    // `slot` under Draw Order has the dot of its row in the hierarchy (skeleton_editor_hide.c). The dot of an event
+    // hides its name in a playback (skeleton_editor_event.c)
     unsigned int grouped = 0u;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
@@ -125,7 +126,7 @@ void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *
         row->parent = (unsigned int)(((at + 1u) < editor->rows) && (editor->tree[at + 1u].depth > row->depth));
         row->closed = row->parent & fold_held(folds, row->id);
         grouped |= (unsigned int)(row->kind == REDDO2D_TREE_GROUP);
-        const int dotted = (row->kind == REDDO2D_TREE_DRAWN) ||
+        const int dotted = (row->kind == REDDO2D_TREE_DRAWN) || (row->kind == REDDO2D_TREE_EVENT) ||
                            ((grouped == 0u) && ((row->kind == REDDO2D_TREE_BONE) || (row->kind == REDDO2D_TREE_SLOT)));
         const unsigned int dot =
             (fold_held(hidden, row->id) != 0u) ? R2D_SKELETON_TREE_DOT_OFF : R2D_SKELETON_TREE_DOT_ON;

@@ -590,6 +590,20 @@ EMBED_TABLE_STORAGE Reddo2dEditCompensationNs reddo2d_edit_compensation EMBED_UN
     .written = reddo2d_edit_compensation_written,
 };
 
+// The statement of a new event onto `out`, as New Event of Spine. Its name is `event`, or `event` and the first number
+// from 2 that no other thing has. The line that it goes before goes into `lines_out`, from 1, and 0 for the end of the
+// text. The answer is 1, or 0 where `out` is full (edit_event.c)
+int reddo2d_edit_event_made(const Reddo2dEditCfg *args);
+// New Event of Spine
+typedef struct
+{
+    int (*made)(const Reddo2dEditCfg *args);
+} Reddo2dEditEventNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditEventNs, made);
+EMBED_TABLE_STORAGE Reddo2dEditEventNs reddo2d_edit_event EMBED_UNUSED = {
+    .made = reddo2d_edit_event_made,
+};
+
 // the paste of a transform and of vertices
 typedef struct
 {

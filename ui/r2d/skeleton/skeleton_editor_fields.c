@@ -18,6 +18,8 @@
 // the bytes that a field of the bar takes, and those that a field of a transform tool takes
 #define FIELD_DIGITS "0123456789"
 #define FIELD_NUMBERS "0123456789+-*/."
+// the bytes that no text of an event takes, as a quoted word of the grammar has no escape
+#define FIELD_UNWORDED "\"\r\n\t"
 // the share of a step of Length while Shift is down
 #define FIELD_FINE 0.1f
 
@@ -27,6 +29,19 @@ static unsigned int field_number(unsigned int field)
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int ends[R2D_SKELETON_FIELDS] = {editor->at, editor->loop_ends[0], editor->loop_ends[1]};
     return ends[(field < R2D_SKELETON_FIELDS) ? field : 0u];
+}
+
+// 1 where the field `field` is one of an event
+static int field_evented(unsigned int field)
+{
+    return field >= R2D_SKELETON_FIELD_EVENT;
+}
+
+// 1 where the field `field` has a text of an event, which takes each byte but a quote and a control byte
+static int field_worded(unsigned int field)
+{
+    return (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
+           (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO));
 }
 
 // the field `field` of a transform tool opened with its number selected, where the toolbar shows it
@@ -46,6 +61,10 @@ static void field_value_opened(unsigned int field)
     {
         text = skeleton_editor_split_text();
     }
+    else if (field_evented(field))
+    {
+        text = skeleton_editor_event_text(field - R2D_SKELETON_FIELD_EVENT);
+    }
     else
     {
         text = skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
@@ -53,11 +72,12 @@ static void field_value_opened(unsigned int field)
     editor->field_open = text != NULL;
     if (text != NULL)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->field_text, .src = text, .bytes = R2D_SKELETON_FIELD_BYTES);
         editor->field = field;
-        // the text is shorter than R2D_SKELETON_FIELD_BYTES, far inside an unsigned int
+        // the text is shorter than R2D_SKELETON_FIELD_LONG, far inside an unsigned int
         editor->field_length =
-            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_BYTES);
+            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_LONG);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->field_text, .src = text,
+                   .cap = R2D_SKELETON_FIELD_LONG);
         editor->field_selected = 1;
     }
 }
@@ -99,11 +119,13 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     const int colored = editor->field == R2D_SKELETON_FIELD_COLOR;
     const unsigned int numbers = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
     // a color has its own count of digits
-    const unsigned int room = colored ? skeleton_editor_bone_color_digits() : numbers;
-    const unsigned long long digits = cellul.span(
-        &(CatenaFinitaCfg){.src = args->text,
-                           .cap = args->length,
-                           .other = colored ? R2D_SKELETON_COLOR_DIGITS : (valued ? FIELD_NUMBERS : FIELD_DIGITS)});
+    const int worded = field_worded(editor->field);
+    const unsigned int kinds = colored ? skeleton_editor_bone_color_digits() : numbers;
+    const unsigned int room = worded ? (R2D_SKELETON_FIELD_LONG - 1u) : kinds;
+    const char *const taken = colored ? R2D_SKELETON_COLOR_DIGITS : (valued ? FIELD_NUMBERS : FIELD_DIGITS);
+    const unsigned long long digits =
+        worded ? cellul.span_not(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = FIELD_UNWORDED})
+               : cellul.span(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = taken});
     const unsigned int kept = editor->field_selected ? 0u : editor->field_length;
     // a typed text of digits that has no room or holds another byte changes nothing
     if ((digits != args->length) || (args->length > (unsigned long long)(room - kept)))
@@ -139,6 +161,10 @@ static int field_put(void)
     {
         return skeleton_editor_bone_length_typed(editor->field_text, editor->field_length);
     }
+    if (field_evented(field))
+    {
+        return skeleton_editor_event_typed(field - R2D_SKELETON_FIELD_EVENT, editor->field_text, editor->field_length);
+    }
     if (field >= R2D_SKELETON_FIELD_VALUES)
     {
         return skeleton_editor_value_typed(field - R2D_SKELETON_FIELD_VALUES, editor->field_text, editor->field_length);
@@ -168,8 +194,9 @@ static int field_stepped(const char *name)
     static const char *const s_steps[4] = {"Up", "Down", "Shift+Up", "Shift+Down"};
     const unsigned int field = g_skeleton_editor.field;
     int changed = 0;
-    // the digits of a color have no step
-    const int steps_on = (field >= R2D_SKELETON_FIELD_VALUES) && (field != R2D_SKELETON_FIELD_COLOR);
+    // the digits of a color and a text have no step
+    const int steps_on =
+        (field >= R2D_SKELETON_FIELD_VALUES) && (field != R2D_SKELETON_FIELD_COLOR) && !field_worded(field);
     for (unsigned int at = 0u; steps_on && (at < 4u); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at], .cap = 16ULL}))
@@ -182,9 +209,17 @@ static int field_stepped(const char *name)
                 field_value_opened(field);
                 continue;
             }
-            changed = (field == R2D_SKELETON_FIELD_LENGTH)
-                          ? skeleton_editor_bone_length_stepped(fine ? (steps * FIELD_FINE) : steps)
-                          : skeleton_editor_value_stepped(field - R2D_SKELETON_FIELD_VALUES, steps, fine);
+            const float share = fine ? (steps * FIELD_FINE) : steps;
+            if (field_evented(field))
+            {
+                changed = skeleton_editor_event_stepped(field - R2D_SKELETON_FIELD_EVENT, share);
+            }
+            else
+            {
+                changed = (field == R2D_SKELETON_FIELD_LENGTH)
+                              ? skeleton_editor_bone_length_stepped(share)
+                              : skeleton_editor_value_stepped(field - R2D_SKELETON_FIELD_VALUES, steps, fine);
+            }
             field_value_opened(field);
         }
     }
@@ -207,7 +242,15 @@ int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
     }
     if (erases)
     {
-        editor->field_length = editor->field_selected ? 0u : (editor->field_length - (editor->field_length != 0u));
+        const unsigned int held = editor->field_selected ? 0u : editor->field_length;
+        unsigned int left = held - (held != 0u);
+        // a character of a text has 4 bytes at most, and each byte after its first begins with the bits 10
+        for (unsigned int at = 0u; (at < 3u) && (left != 0u); at += 1u)
+        {
+            // a byte read with no sign
+            left -= (unsigned int)(((unsigned char)editor->field_text[left] & 0xC0u) == 0x80u);
+        }
+        editor->field_length = left;
         editor->field_selected = 0;
     }
     const int changed = puts ? field_put() : field_stepped(args->name);

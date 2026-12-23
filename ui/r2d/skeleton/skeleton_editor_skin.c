@@ -29,6 +29,8 @@
 typedef struct
 {
     unsigned int slot;
+    // 1 for the statement of a new event
+    int event;
     const char *text;
     unsigned long long length;
     char block[SKIN_BLOCK_BYTES];
@@ -70,6 +72,14 @@ unsigned int skeleton_editor_properties(void)
     {
         return R2D_SKELETON_PROPERTIES_SKINS;
     }
+    if (editor->group_picked == REDDO2D_TREE_EVENTS)
+    {
+        return R2D_SKELETON_PROPERTIES_EVENTS;
+    }
+    if (editor->event_picked != REDDO2D_NONE)
+    {
+        return R2D_SKELETON_PROPERTIES_NONE;
+    }
     if (editor->slot_picked != REDDO2D_NONE)
     {
         return R2D_SKELETON_PROPERTIES_SLOT;
@@ -104,6 +114,10 @@ unsigned int skeleton_editor_picked_row(void)
     if (editor->group_picked != REDDO2D_NONE)
     {
         return editor->group_row;
+    }
+    if (editor->event_picked != REDDO2D_NONE)
+    {
+        return editor->event_row;
     }
     if (editor->slot_picked != REDDO2D_NONE)
     {
@@ -168,6 +182,11 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     const int group = inside && (editor->tree[args->at].kind == REDDO2D_TREE_GROUP);
     editor->group_picked = group ? editor->tree_places[args->at] : REDDO2D_NONE;
     editor->group_row = group ? args->at : REDDO2D_NONE;
+    const int event = inside && (editor->tree[args->at].kind == REDDO2D_TREE_EVENT);
+    editor->event_picked = event ? editor->tree_places[args->at] : REDDO2D_NONE;
+    editor->event_row = event ? args->at : REDDO2D_NONE;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->event_name, .src = event ? editor->tree[args->at].name : "",
+               .cap = REDDO2D_CHAIN_BYTES);
     editor->slot_drawn = inside && (editor->tree[args->at].kind == REDDO2D_TREE_DRAWN);
     const int slot = editor->slot_drawn || (inside && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT));
     editor->slot_picked = slot ? editor->tree_places[args->at] : REDDO2D_NONE;
@@ -230,11 +249,11 @@ static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
     (void)mmgr_line_put_n(&out, "\n", open ? 1u : 0u);
     const size_t opened = out.at;
     unsigned int before = 0u;
-    const int written = (made->slot != REDDO2D_NONE)
-                            ? EMBED_CALL(reddo2d_edit.placeholder_made, Reddo2dEditCfg, .skeleton_read = skeleton,
-                                         .slot = made->slot, .out = &out, .lines_out = &before)
-                            : EMBED_CALL(reddo2d_edit.skin_made, Reddo2dEditCfg, .skeleton_read = skeleton, .out = &out,
-                                         .lines_out = &before);
+    int (*const block)(const Reddo2dEditCfg *) =
+        made->event ? reddo2d_edit_event.made
+                    : ((made->slot != REDDO2D_NONE) ? reddo2d_edit.placeholder_made : reddo2d_edit.skin_made);
+    const int written = EMBED_CALL(block, Reddo2dEditCfg, .skeleton_read = skeleton, .slot = made->slot, .out = &out,
+                                   .lines_out = &before);
     if (!written)
     {
         return;
@@ -296,6 +315,12 @@ unsigned int r2d_skeleton_editor_placeholder_made(const R2dSkeletonEditorCfg *ar
     }
     SkinNew made = {.slot = slot, .line = 0u};
     return skin_new_written(args->key, &made);
+}
+
+unsigned int skeleton_editor_event_written(const char *key)
+{
+    SkinNew made = {.slot = REDDO2D_NONE, .event = 1, .line = 0u};
+    return skin_new_written(key, &made);
 }
 
 unsigned int r2d_skeleton_editor_skin_made(const R2dSkeletonEditorCfg *args)

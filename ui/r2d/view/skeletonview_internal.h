@@ -148,6 +148,7 @@ typedef struct
     Rect bone_keys[R2D_SKELETONVIEW_BONE_PARTS];
     Rect bone_pane[R2D_SKELETONVIEW_BONE_PANE_PARTS];
     Rect slot_keys[R2D_SKELETONVIEW_SLOT_PARTS];
+    Rect event[R2D_SKELETON_EVENT_FIELDS];
     Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -732,6 +733,15 @@ int skeletonview_slot_keys_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_slot_keys_press(const SkeletonviewCtx *args);
 void skeletonview_slot_keys_draw(const SkeletonviewCtx *args);
 const char *skeletonview_slot_blend(const SkeletonviewCtx *args);
+// The height of the rows of the properties of an event in the Inspector, 0 where none shows (skeletonview_event.c).
+// The next four lay them out, find the field under the pointer, take a press, and draw them. The last one draws the
+// names of the events that a playback meets
+int skeletonview_event_height(const SkeletonviewCtx *args);
+void skeletonview_event_laid(const SkeletonviewCtx *args);
+int skeletonview_event_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_event_press(const SkeletonviewCtx *args);
+void skeletonview_event_draw(const SkeletonviewCtx *args);
+void skeletonview_event_names_draw(const SkeletonviewCtx *args);
 void skeletonview_clear_draw(const SkeletonviewCtx *args);
 // The open pane of the Inspector laid out (skeletonview_bone_pane.c). The next five find its part under the pointer,
 // take a press, a move and a key, and draw it. They are in that file too
