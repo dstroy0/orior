@@ -172,6 +172,8 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     const R2dSkeletonEditorShown *const shown = args->shown;
     // the places that the editor holds take the place of the outline of the selection
     const int renewed = shown->shape_places != NULL;
+    const unsigned int option = (R2D_SKELETON_OPTION_OTHERS * R2D_SKELETON_OPTION_COLUMNS) + R2D_SKELETON_OPTION_SHOW;
+    const int hidden = ((shown->options >> option) & 1u) == 0u;
     for (unsigned int at = 0u; at < shown->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
@@ -180,8 +182,8 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
             skeletonview_wire_draw(args, at);
             continue;
         }
-        // a region draws its lines only as the selection
-        if ((outline->type == REDDO2D_ATTACHMENT_REGION) && (outline->slot != shown->shape_slot) &&
+        // a region draws its lines only as the selection, and so does each hidden outline
+        if ((hidden || (outline->type == REDDO2D_ATTACHMENT_REGION)) && (outline->slot != shown->shape_slot) &&
             !EMBED_CALL(skeletonview_slot_picked, SkeletonviewCtx, .shown = shown, .at = outline->slot))
         {
             continue;

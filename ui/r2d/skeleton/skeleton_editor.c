@@ -153,8 +153,9 @@ void skeleton_editor_frame_read(void)
     const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
     const unsigned int at = animated ? (editor->span.first + editor->at) : editor->head.setup;
     const int framed = (editor->head.refusal_length == 0u) && (editor->head.frames != 0u) && (at != REDDO2D_NONE);
-    if (!framed || !EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
-                               .at = at, .frame_out = &editor->frame))
+    editor->framed = framed && EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path,
+                                          .puts = editor->head.puts, .at = at, .frame_out = &editor->frame);
+    if (!editor->framed)
     {
         editor->frame = (R2dSheetFrame){0};
     }
@@ -335,10 +336,14 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .duplicate_options = editor->duplicate_options,
         .duplicate_skin = editor->skin_picked,
         .resize_name = skeleton_editor_resize_shown(),
+        .framed = editor->framed,
         .pixels = editor->pixels,
+        .options = skeleton_editor_options(),
+        .bone_hovered = skeleton_editor_bone_hovered(),
         .pasting = skeleton_editor_transforms_asking(),
         .pointed = skeleton_editor_bone_pointing(),
         .parenting = skeleton_editor_parenting() ? 1u : 0u};
+    args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_deform_shown(args->shown_out);
     skeleton_editor_paths_new_shown(args->shown_out);
@@ -364,7 +369,10 @@ unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)
     const SkeletonEditor *const editor = &g_skeleton_editor;
     float nearest = args->grip * args->grip;
     unsigned long long line = 0ULL;
-    const unsigned int bones = (editor->frame.width != 0u) ? editor->head.bones : 0u;
+    // with the selection of bones off, a press finds none
+    const int takes =
+        editor->framed && skeleton_editor_option_on(R2D_SKELETON_OPTION_BONES, R2D_SKELETON_OPTION_SELECT);
+    const unsigned int bones = takes ? editor->head.bones : 0u;
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];

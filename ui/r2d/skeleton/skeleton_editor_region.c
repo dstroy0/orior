@@ -124,7 +124,10 @@ unsigned int skeleton_editor_image_found(const Reddo2dSkeleton *skeleton, const 
         place_of[pose->order[at]] = at;
     }
     unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
+    // with the selection of images off, a press finds none
+    const unsigned int outlines =
+        skeleton_editor_option_on(R2D_SKELETON_OPTION_IMAGES, R2D_SKELETON_OPTION_SELECT) ? editor->outline_count : 0u;
+    for (unsigned int at = 0u; at < outlines; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &editor->outlines[at];
         const int region = outline->type == REDDO2D_ATTACHMENT_REGION;

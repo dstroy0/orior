@@ -40,8 +40,8 @@ EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
     const R2dSheetHead *const head = args->shown->head;
     laid->box = (Rect){0, 0, 0, 0};
     laid->units = 1.0f;
-    if ((head->puts == 0ULL) || (head->refusal_length != 0u) || (args->shown->frame->width == 0u) ||
-        (head->width == 0u) || (head->height == 0u))
+    if ((head->puts == 0ULL) || (head->refusal_length != 0u) || !args->shown->framed || (head->width == 0u) ||
+        (head->height == 0u))
     {
         return;
     }
@@ -104,6 +104,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paste_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_options_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
 void skeletonview_read(const SkeletonviewCtx *args)
@@ -237,6 +238,10 @@ static int skeletonview_hit(const WorkCfg *args)
     {
         return 1;
     }
+    if (EMBED_CALL(skeletonview_options_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
+    {
+        return 1;
+    }
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.viewport, .x = args->x, .y = args->y))
     {
         *args->index_out = R2D_SKELETONVIEW_VIEWPORT;
@@ -280,6 +285,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (pasted != WORK_PASSED)
     {
         return pasted;
+    }
+    const unsigned int optioned =
+        EMBED_CALL(skeletonview_options_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (optioned != WORK_PASSED)
+    {
+        return optioned;
     }
     const unsigned int resized = EMBED_CALL(skeletonview_resize_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (resized != WORK_PASSED)

@@ -63,6 +63,7 @@ static const float s_problems_dots[] = {8.0f, 11.1f, 0.9f};
 static const float s_git_dots[] = {5.0f, 3.0f, 1.5f, 5.0f, 13.0f, 1.5f, 11.0f, 4.6f, 1.5f};
 static const float s_render_dots[] = {10.6f, 6.1f, 1.1f};
 static const float s_view_dots[] = {8.0f, 8.0f, 1.9f};
+static const float s_tag_dots[] = {5.4f, 5.4f, 1.0f};
 
 #define ICONS_BOX                                                                                                      \
     "M3.4 3h9.2A1.4 1.4 0 0 1 14 4.4v7.2a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 11.6V4.4A1.4 1.4 0 0 1 3.4 3z"
@@ -142,6 +143,7 @@ const IconShape icons_shapes[] = {
      NULL,
      0u,
      0},
+    {"pointer", {"M4 2.2v10.4l2.7-2.5 1.7 3.7 1.8-.8-1.7-3.6h3.7z", NULL, NULL}, NULL, 0u, 0},
     {"previous", {"M10 3.5 5.5 8l4.5 4.5", NULL, NULL}, NULL, 0u, 0},
     {"problems", {"M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2z", "M8 4.9v3.8", NULL}, s_problems_dots, 1u, 0},
     {"profile", {"M2 13.5h12M3 10.5h8.5M4 7.5h5M5 4.5h2", NULL, NULL}, NULL, 0u, 0},
@@ -175,6 +177,7 @@ const IconShape icons_shapes[] = {
      0},
     {"stage", {"M8 2.3 14 5.3 8 8.3 2 5.3z", "M2 8.1l6 3 6-3", "M2 10.9l6 3 6-3"}, NULL, 0u, 0},
     {"structure", {"M2.5 2.5h4v3h-4zM9.5 6.5h4v3h-4zM9.5 11h4v3h-4z", "M4.5 5.5v7h5M4.5 8h5", NULL}, NULL, 0u, 0},
+    {"tag", {"M2.5 2.5h5l6 6-5 5-6-6z", NULL, NULL}, s_tag_dots, 1u, 0},
     {"terminal", {ICONS_BOX, "M5 6.4 7 8l-2 1.6M8.6 10h2.6", NULL}, NULL, 0u, 0},
     {"tests",
      {"M6.2 2h3.6", "M6.8 2v4.3L3.1 12.5A1 1 0 0 0 4 14h8a1 1 0 0 0 .9-1.5L9.2 6.3V2", "M4.7 10.4h6.6"},

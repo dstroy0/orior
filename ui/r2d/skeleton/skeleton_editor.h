@@ -173,6 +173,25 @@ typedef struct
     float size[2];
 } R2dSkeletonPreviewShown;
 
+// The kinds of the viewport options: bones, images, and the other attachments. Then the columns of each kind:
+// selection, visibility and name tags. An option is a kind times the count of the columns, and then its column
+#define R2D_SKELETON_OPTION_BONES 0u
+#define R2D_SKELETON_OPTION_IMAGES 1u
+#define R2D_SKELETON_OPTION_OTHERS 2u
+#define R2D_SKELETON_OPTION_KINDS 3u
+#define R2D_SKELETON_OPTION_SELECT 0u
+#define R2D_SKELETON_OPTION_SHOW 1u
+#define R2D_SKELETON_OPTION_NAME 2u
+#define R2D_SKELETON_OPTION_COLUMNS 3u
+
+// a name tag in the viewport: the row of the tree with its name, and the place of its middle in the frame
+typedef struct
+{
+    unsigned int row;
+    float x;
+    float y;
+} R2dSkeletonTag;
+
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar:
 // one for Rotate, and two for each of Translate, Scale and Shear. Their count follows. Last come the digits of a field
@@ -618,8 +637,16 @@ typedef struct
     const char *duplicate_skin;
     // the name of the mesh that the pane of the image resize asks for, NULL while the pane does not show
     const char *resize_name;
+    // whether a frame is on show, also one with no image
+    int framed;
     // whether Pixels is on
     int pixels;
+    // the bit `at` of each viewport option that is on, and the name tags on show
+    unsigned int options;
+    const R2dSkeletonTag *tags;
+    unsigned int tag_count;
+    // the line from 1 of the hidden bone under the pointer, or 0
+    unsigned long long bone_hovered;
     // whether the pane of the paste asks for World or Local, and whether the pointer is on the viewport
     int pasting;
     int pointed;
@@ -1318,6 +1345,19 @@ typedef struct
 EMBED_TABLE_LAYOUT(R2dSkeletonResizeNs, answered);
 EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
     .answered = r2d_skeleton_resize_answered,
+};
+
+// The viewport option `at` turned on or off: a kind times R2D_SKELETON_OPTION_COLUMNS, and then the column
+// (skeleton_editor_options.c)
+void r2d_skeleton_options_turned(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonOptionsNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonOptionsNs, turned);
+EMBED_TABLE_STORAGE R2dSkeletonOptionsNs r2d_skeleton_options EMBED_UNUSED = {
+    .turned = r2d_skeleton_options_turned,
 };
 
 // Pixels of Spine turned on or off. While it is on, a tool puts a region at whole and half pixels alone

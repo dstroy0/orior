@@ -299,14 +299,16 @@ void skeleton_editor_picks_released(void)
     const float top = arith_min_f32(box[1], box[3]);
     const float bottom = arith_max_f32(box[1], box[3]);
     // the bones on show are those of a frame, and a view with no frame shows none
-    const unsigned int bones = (editor->frame.width != 0u) ? editor->head.bones : 0u;
+    const unsigned int bones = editor->framed ? editor->head.bones : 0u;
+    // with the selection of bones off, a box takes none
+    const int takes = skeleton_editor_option_on(R2D_SKELETON_OPTION_BONES, R2D_SKELETON_OPTION_SELECT);
     // the first bone in the box, and whether the cursor is on a selected bone
     unsigned int first = REDDO2D_NONE;
     int stays = 0;
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];
-        const int inside = skeleton_editor_bone_viewed(at) && (bone->x0 >= left) && (bone->x0 <= right) &&
+        const int inside = takes && skeleton_editor_bone_viewed(at) && (bone->x0 >= left) && (bone->x0 <= right) &&
                            (bone->y0 >= top) && (bone->y0 <= bottom);
         *picks_word(at) |= (unsigned long long)inside << (at % 64u);
         first = (inside && (first == REDDO2D_NONE)) ? at : first;

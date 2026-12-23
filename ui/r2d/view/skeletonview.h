@@ -187,6 +187,12 @@
 #define R2D_SKELETONVIEW_CREATING 0x1400000u
 // the word Pixels after the words of Compensation, in setup mode alone
 #define R2D_SKELETONVIEW_PIXELS 0x1600000u
+// The viewport options from R2D_SKELETONVIEW_OPTIONS: three buttons for each kind, and then the ground of their panel
+#define R2D_SKELETONVIEW_OPTIONS 0x1700000u
+#define R2D_SKELETONVIEW_OPTION_GROUND 9u
+#define R2D_SKELETONVIEW_OPTION_PARTS 10u
+// from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
+#define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local
 #define R2D_SKELETONVIEW_PASTE 0x1500000u
 #define R2D_SKELETONVIEW_PASTE_WORLD 1u

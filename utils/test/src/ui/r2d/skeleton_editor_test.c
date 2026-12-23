@@ -4512,6 +4512,149 @@ static void pixels_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the pointer moved to the place x, y of the pose with no press
+static void arm_pointed(Work *work, const WindowFrame *frame, Glyphs *glyphs, float x, float y)
+{
+    const Rect box = arm_box(frame);
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = arm_pixel(box, x),
+               .y = arm_row(box, y));
+}
+
+// The viewport options of Spine. With selection off, a press passes over a bone, an image or a `boundingbox`, and the
+// tree still selects it. With visibility off, the frame has no image, and a hidden bone shows under the pointer. A
+// name tag has the number of its row, and a press on it selects the item
+static void options_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_stand[] = "skeleton stand\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root x -6 y -6 length 4\n"
+                                  "slot root.top attachment top\n"
+                                  "slot root.area attachment area\n"
+                                  "skin default\n"
+                                  "attachment root.top.top region x 8 y 8 width 4 height 4\n"
+                                  "rect -2 -2 4 4 color ff0000ff\n"
+                                  "end\n"
+                                  "attachment root.area.area boundingbox\n"
+                                  "vertices 0 9 3 9 3 12 0 12\n"
+                                  "end\n"
+                                  "end\n";
+    file_written("skel/stand.skeleton", s_stand);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/stand.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/stand.skeleton", s_stand, 1ULL);
+    (void)editor_stepped(key, "skel/stand.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    const unsigned int bones = R2D_SKELETONVIEW_OPTIONS;
+    const unsigned int images = bones + R2D_SKELETON_OPTION_COLUMNS;
+    const unsigned int others = images + R2D_SKELETON_OPTION_COLUMNS;
+    int x = 0;
+    int y = 0;
+    cli_check(part_found(work, frame, glyphs, bones, &x, &y) &&
+                  part_found(work, frame, glyphs, others + R2D_SKELETON_OPTION_NAME, &x, &y),
+              "the viewport shows the buttons of its options");
+    // the selection of each kind
+    (void)pressed(work, frame, glyphs, bones + R2D_SKELETON_OPTION_SELECT);
+    (void)arm_pressed(work, frame, glyphs, -4.0f, -6.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(arm_picks() == 0ULL, "with the selection of bones off, a press passes over a bone");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    cli_check(arm_picks() == 1ULL, "with the selection of bones off, the tree still selects a bone");
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, bones + R2D_SKELETON_OPTION_SELECT);
+    (void)arm_pressed(work, frame, glyphs, -4.0f, -6.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(arm_picks() == 1ULL, "with the selection of bones on, a press selects a bone");
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, images + R2D_SKELETON_OPTION_SELECT);
+    (void)arm_pressed(work, frame, glyphs, 2.0f, 2.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().shape_slot == REDDO2D_NONE,
+              "with the selection of images off, a press passes over a region");
+    (void)pressed(work, frame, glyphs, images + R2D_SKELETON_OPTION_SELECT);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, others + R2D_SKELETON_OPTION_SELECT);
+    (void)arm_pressed(work, frame, glyphs, -3.0f, 6.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().shape_slot == REDDO2D_NONE,
+              "with the selection of the others off, a press passes over a bounding box");
+    (void)pressed(work, frame, glyphs, others + R2D_SKELETON_OPTION_SELECT);
+    // the visibility of images and bones
+    (void)pressed(work, frame, glyphs, images + R2D_SKELETON_OPTION_SHOW);
+    (void)editor_stepped(key, "skel/stand.skeleton");
+    unsigned int regions = 0u;
+    const R2dSkeletonEditorShown bare = shown_read();
+    for (unsigned int at = 0u; at < bare.outline_count; at += 1u)
+    {
+        const Reddo2dBakeOutline *const outline = &bare.outlines[at];
+        regions += ((outline->attachment != REDDO2D_NONE) && (outline->type == REDDO2D_ATTACHMENT_REGION)) ? 1u : 0u;
+    }
+    cli_check(regions == 0u, "with the visibility of images off, the viewport shows no region");
+    // the frame has no image now, and the viewport still shows the bone and the outline
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check(bare.framed && (bare.frame->width == 0u) && (bare.outline_count != 0u),
+              "a frame with no image is on show with its outlines");
+    (void)arm_pressed(work, frame, glyphs, -4.0f, -6.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(arm_picks() == 1ULL, "a press selects a bone in a frame with no image");
+    cli_check(part_found(work, frame, glyphs, R2D_SKELETONVIEW_VIEWPORT, &x, &y),
+              "the pointer finds the viewport of a frame with no image");
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, images + R2D_SKELETON_OPTION_SHOW);
+    (void)editor_stepped(key, "skel/stand.skeleton");
+    (void)pressed(work, frame, glyphs, bones + R2D_SKELETON_OPTION_SHOW);
+    arm_pointed(work, frame, glyphs, 6.0f, -6.0f);
+    cli_check(shown_read().bone_hovered == 0ULL, "a hidden bone stays hidden with the pointer off it");
+    arm_pointed(work, frame, glyphs, -4.0f, -6.0f);
+    cli_check(shown_read().bone_hovered == 6ULL, "a hidden bone shows while the pointer is on it");
+    (void)pressed(work, frame, glyphs, bones + R2D_SKELETON_OPTION_SHOW);
+    cli_check(shown_read().bone_hovered == 0ULL, "with the bones on show, no bone counts as hidden");
+    // the name tags of each kind
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check(shown_read().tag_count == 0u, "the viewport shows no name tag at the start");
+    (void)pressed(work, frame, glyphs, bones + R2D_SKELETON_OPTION_NAME);
+    cli_check(shown_read().tag_count == 1u, "the name tag of the bone shows");
+    (void)pressed(work, frame, glyphs, images + R2D_SKELETON_OPTION_NAME);
+    (void)pressed(work, frame, glyphs, others + R2D_SKELETON_OPTION_NAME);
+    cli_check(shown_read().tag_count == 3u, "each kind shows its name tags");
+    const unsigned int tag = R2D_SKELETONVIEW_TAGS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "top");
+    cli_check(part_found(work, frame, glyphs, tag, &x, &y), "the pointer finds the name tag of a region");
+    (void)pressed(work, frame, glyphs, tag);
+    cli_check(shown_read().shape_slot == 0u, "a press on a name tag selects its item");
+    (void)pressed(work, frame, glyphs, bones + R2D_SKELETON_OPTION_NAME);
+    (void)pressed(work, frame, glyphs, images + R2D_SKELETON_OPTION_NAME);
+    (void)pressed(work, frame, glyphs, others + R2D_SKELETON_OPTION_NAME);
+    cli_check(view_holds(key, s_stand), "the options leave the text as it is");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// A skeleton with bones and no image. The viewport shows its bones, and a press selects one
+static void unimaged_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_frail[] = "skeleton frail\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root length 4\n";
+    file_written("skel/frail.skeleton", s_frail);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/frail.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/frail.skeleton", s_frail, 1ULL);
+    (void)editor_stepped(key, "skel/frail.skeleton");
+    cli_check(shown_read().framed, "a skeleton with no image has a frame on show");
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)arm_pressed(work, frame, glyphs, 2.0f, 0.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(arm_picks() == 1ULL, "a press selects a bone of a skeleton with no image");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // the thing of the row `name` of the kind `kind` alone in the selection, and then the row `other` with it where it is
 // not NULL
 static void rows_picked(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind, const char *name,
@@ -5165,6 +5308,8 @@ int program_main(int word_count, char **words)
     slotted_checked(&work, &frame, &glyphs);
     paste_checked(&work, &frame, &glyphs);
     pixels_checked(&work, &frame, &glyphs);
+    options_checked(&work, &frame, &glyphs);
+    unimaged_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

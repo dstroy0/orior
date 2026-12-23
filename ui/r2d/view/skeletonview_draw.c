@@ -129,10 +129,15 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = top, .start = laid->box.y),
         EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->width, .start = 0),
         EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->height, .start = 0)};
-    EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place, .clip = laid->viewport,
-               .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
-               .row = r2d_skeleton_editor_row);
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
+    {
+        EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place, .clip = laid->viewport,
+                   .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
+                   .row = r2d_skeleton_editor_row);
+    }
     EMBED_CALL(skeletonview_outlines_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
+    const unsigned int option = (R2D_SKELETON_OPTION_BONES * R2D_SKELETON_OPTION_COLUMNS) + R2D_SKELETON_OPTION_SHOW;
+    const int hidden = ((shown->options >> option) & 1u) == 0u;
     for (unsigned int at = 0u; at < head->bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &shown->bones[at];
@@ -144,6 +149,11 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
         const int picked =
             (shown->bone_picks != NULL) && (((shown->bone_picks[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
         const int lit = ((unsigned long long)head->bone_lines[at] == args->lit) || picked;
+        // a hidden bone shows as the selection, and while the pointer is on it
+        if (hidden && !lit && ((unsigned long long)head->bone_lines[at] != shown->bone_hovered))
+        {
+            continue;
+        }
         EMBED_CALL(
             raster_color_x_0.line, RasterColorX0Cfg, .raster = work->raster,
             .x0 =
@@ -472,6 +482,7 @@ void skeletonview_drawn(const WorkCfg *args)
     r2d_consoleview_draw(args, &laid.panels);
     EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_bones_box_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_options_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_paths_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

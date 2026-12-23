@@ -309,7 +309,7 @@ static unsigned int bone_tipped(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int tooled = (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (editor->tool <= REDDO2D_TOOL_SCALE);
-    const unsigned int bones = (tooled && (editor->frame.width != 0u)) ? editor->head.bones : 0u;
+    const unsigned int bones = (tooled && editor->framed) ? editor->head.bones : 0u;
     const unsigned long long line = skeleton_editor_cursor_line();
     const float reach = args->grip * args->grip;
     float nearest = reach;
@@ -368,6 +368,11 @@ const float *skeleton_editor_bone_tip(void)
     s_bone.tip[0] = g_skeleton_editor.bones[bone].x1;
     s_bone.tip[1] = g_skeleton_editor.bones[bone].y1;
     return s_bone.tip;
+}
+
+const R2dSkeletonEditorCfg *skeleton_editor_bone_pointer(void)
+{
+    return (s_bone.pointer.at != 0u) ? &s_bone.pointer : NULL;
 }
 
 int skeleton_editor_bone_pointing(void)

@@ -60,14 +60,21 @@ int skeleton_editor_slots_hidden(void)
     {
         any |= s_hidden.slots[word];
     }
-    return any != 0ULL;
+    return (any != 0ULL) || !skeleton_editor_option_on(R2D_SKELETON_OPTION_IMAGES, R2D_SKELETON_OPTION_SHOW);
 }
 
 void skeleton_editor_hidden_posed(Reddo2dPose *pose)
 {
-    for (unsigned int slot = 0u; slot < pose->skeleton->count.slots; slot += 1u)
+    const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    const int imaged = skeleton_editor_option_on(R2D_SKELETON_OPTION_IMAGES, R2D_SKELETON_OPTION_SHOW);
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
     {
-        const int off = ((s_hidden.slots[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL;
+        const unsigned int shown = pose->slots[slot].attachment;
+        // the visibility of images takes each region and each mesh out
+        const int image =
+            !imaged && (shown < skeleton->count.attachments) &&
+            (skeleton_editor_option_kind(skeleton->attachments[shown].type) == R2D_SKELETON_OPTION_IMAGES);
+        const int off = image || (((s_hidden.slots[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL);
         pose->slots[slot].attachment = off ? REDDO2D_NONE : pose->slots[slot].attachment;
     }
 }

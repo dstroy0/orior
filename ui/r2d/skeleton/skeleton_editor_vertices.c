@@ -309,12 +309,15 @@ static void vertices_nearest(const R2dSkeletonEditorCfg *args, int own, unsigned
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     float nearest = args->grip * args->grip;
+    // hidden outlines, and outlines with their selection off, take a press only as the selection
+    const int passed = !skeleton_editor_option_on(R2D_SKELETON_OPTION_OTHERS, R2D_SKELETON_OPTION_SELECT) ||
+                       !skeleton_editor_option_on(R2D_SKELETON_OPTION_OTHERS, R2D_SKELETON_OPTION_SHOW);
     for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &editor->outlines[at];
         const int selected = editor->shape == (outline->slot + 1u);
         if ((outline->attachment == REDDO2D_NONE) || (outline->type == REDDO2D_ATTACHMENT_REGION) ||
-            (!selected && (own || (outline->type == REDDO2D_ATTACHMENT_MESH))))
+            (!selected && (own || passed || (outline->type == REDDO2D_ATTACHMENT_MESH))))
         {
             continue;
         }

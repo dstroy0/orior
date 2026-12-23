@@ -187,6 +187,8 @@ typedef struct
     unsigned int name_count;
     Reddo2dSheet pose_sheet;
     R2dSheetFrame posed_frame;
+    // whether a frame is on show. A frame with no image has no width, and its bones and its outlines still show
+    int framed;
     int posed;
     unsigned int tab;
     R2dSkeletonGraphRow graph[R2D_SKELETON_GRAPH_ROWS];
@@ -381,7 +383,7 @@ void skeleton_editor_folds_ended(const SkeletonFolds *folds);
 void skeleton_editor_hidden_read(void);
 // 1 where the viewport shows the bone `bone`: the tree shows it, and its visibility dot is on (skeleton_editor_hide.c)
 int skeleton_editor_bone_viewed(unsigned int bone);
-// 1 where the visibility dot of a `slot` is off (skeleton_editor_hide.c)
+// 1 where the visibility dot of a `slot` is off, or the viewport option hides the images (skeleton_editor_hide.c)
 int skeleton_editor_slots_hidden(void);
 // The attachments of the hidden slots taken out of `pose`, a pose for the viewport alone. It goes after the world, as a
 // hidden path still moves its bones (skeleton_editor_hide.c)
@@ -1002,6 +1004,17 @@ void skeleton_editor_transforms_dropped(void);
 int skeleton_editor_transforms_asking(void);
 // 1 while the pointer is on the viewport (skeleton_editor_bone.c)
 int skeleton_editor_bone_pointing(void);
+// the place and the grip of the pointer on the viewport, or NULL while it is off (skeleton_editor_bone.c)
+const R2dSkeletonEditorCfg *skeleton_editor_bone_pointer(void);
+// The viewport options that are on, each at its bit. Then whether the option `column` of the kind `kind` is on, and
+// the kind of the attachment type `type` (skeleton_editor_options.c)
+unsigned int skeleton_editor_options(void);
+int skeleton_editor_option_on(unsigned int kind, unsigned int column);
+unsigned int skeleton_editor_option_kind(unsigned int type);
+// The line from 1 of the bone under the pointer while the option hides the bones, or 0. Then the name tags on show,
+// with their count (skeleton_editor_options.c)
+unsigned long long skeleton_editor_bone_hovered(void);
+unsigned int skeleton_editor_tags_read(const R2dSkeletonTag **tags_out);
 // The place of a region in `values` rounded to a whole or a half pixel. It acts while Pixels is on and `changed` has a
 // bit of the place (skeleton_editor_region.c)
 void skeleton_editor_region_snapped(Reddo2dPoseValues *values, unsigned int changed);

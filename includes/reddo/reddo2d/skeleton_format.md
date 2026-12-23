@@ -456,6 +456,14 @@ of the right button in the viewport picks the tool before.
 Pixels after Images and Bones is Pixels of Spine, for pixel art. While it is on, each tool, number field and paste puts
 a region at whole and half pixels alone. The bones and the other attachments keep each place.
 
+The panel at the foot of the viewport has the viewport options of Spine. Its rows are Bones, Images and Others, and its
+buttons are selection, visibility and name tags. With selection off, a press or a box in the viewport passes over the
+kind, and the tree still selects it.
+
+With visibility off, the viewport shows none of the kind. A hidden bone still
+takes a press, and it shows while the pointer is on it. A press on a name tag selects its item. The text keeps no
+trace of the options.
+
 Ctrl+C copies the transforms of the selected bones and attachments, or the places of the selected vertices. The copy has
 the values of each one and its place in the world. Ctrl+V asks for World or Local, and Escape closes the question. Local
 gives the values, and World puts each one at its copied place in the world.
