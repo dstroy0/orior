@@ -140,6 +140,47 @@ static void hulls_checked(void)
               "a circle from inside a box hits at 0 with no unit");
 }
 
+// the gap of `cast` to `hull` at the part `fraction` of the move `across`, `down`
+static embed_i32 gap_at(const PhysicsHull *cast, const PhysicsHull *hull, embed_i32 across, embed_i32 down,
+                        embed_i64 fraction)
+{
+    // a part of 1 at most keeps the move inside 32 bits
+    const PhysicsPose pose = {.x = (embed_i32)physics_scaled(across, fraction, PHYSICS_FINE_SHIFT),
+                              .y = (embed_i32)physics_scaled(down, fraction, PHYSICS_FINE_SHIFT),
+                              .cosine = CHECK_FINE};
+    PhysicsHull moved;
+    embed_i64 unit[2];
+    EMBED_CALL(physics_hull.placed, PhysicsHullCfg, .hull = cast, .pose = &pose, .hull_out = &moved);
+    return EMBED_CALL(physics_contact.apart, PhysicsContactCfg, .one = &moved, .other = hull, .unit_out = unit);
+}
+
+// 1 where the place of `hit` lies on the hull `hull` and on `cast` at the end of the cast, within 1/32 of a pixel
+static int place_right(const PhysicsHull *cast, const PhysicsHull *hull, embed_i32 across, embed_i32 down,
+                       const PhysicsHit *hit)
+{
+    const PhysicsHull place = {.x = {hit->x}, .y = {hit->y}, .count = 1u};
+    return (gap_at(cast, &place, across, down, hit->fraction) <= (2 * CHECK_REACHED)) &&
+           (gap_at(&place, hull, 0, 0, 0) <= (2 * CHECK_REACHED));
+}
+
+static void places_checked(void)
+{
+    // The corner of the moved hull hits the side of the other one near an end of that side. The two gaps of the
+    // edges are then nearly the same, and the edge that a contact takes leaves the corner out
+    const PhysicsHull cast = {.x = {-983040, -1048576, -1638400, -2162688, -2162688},
+                              .y = {-1114112, -1048576, -851968, -1376256, -1507328},
+                              .count = 5u};
+    const PhysicsHull hull = {.x = {0, -131072, 0, 65536, 262144, 262144},
+                              .y = {327680, -262144, -327680, -327680, -196608, -131072},
+                              .count = 6u,
+                              .radius = CHECK_PIXELS(2)};
+    PhysicsHit hit = {0};
+    cli_check((EMBED_CALL(physics_cast.hull, PhysicsCastCfg, .cast = &cast, .hull = &hull, .delta_x = 1703936,
+                          .delta_y = 1048576, .hit_out = &hit) == 1u) &&
+                  place_right(&cast, &hull, 1703936, 1048576, &hit),
+              "a corner that hits near the end of a side gives its place there");
+}
+
 static void overlaps_checked(void)
 {
     const PhysicsHull circle = circle_at(0, 0, 10);
@@ -183,20 +224,6 @@ static PhysicsHull turned_at(unsigned int kind, embed_i32 x, embed_i32 y)
     return placed;
 }
 
-// the gap of `cast` to `hull` at the part `fraction` of the move `across`, `down`
-static embed_i32 gap_at(const PhysicsHull *cast, const PhysicsHull *hull, embed_i32 across, embed_i32 down,
-                        embed_i64 fraction)
-{
-    // a part of 1 at most keeps the move inside 32 bits
-    const PhysicsPose pose = {.x = (embed_i32)physics_scaled(across, fraction, PHYSICS_FINE_SHIFT),
-                              .y = (embed_i32)physics_scaled(down, fraction, PHYSICS_FINE_SHIFT),
-                              .cosine = CHECK_FINE};
-    PhysicsHull moved;
-    embed_i64 unit[2];
-    EMBED_CALL(physics_hull.placed, PhysicsHullCfg, .hull = cast, .pose = &pose, .hull_out = &moved);
-    return EMBED_CALL(physics_contact.apart, PhysicsContactCfg, .one = &moved, .other = hull, .unit_out = unit);
-}
-
 // Casts of turned shapes by moves of the sequence. No place before a hit has a gap of 0, and the hit has a gap of 1/64
 // of a pixel at most. Where a cast hits none, no place of its whole way has a gap of 0
 static void sweep_checked(void)
@@ -204,6 +231,7 @@ static void sweep_checked(void)
     unsigned int hits = 0u;
     unsigned int passed = 0u;
     unsigned int short_of = 0u;
+    unsigned int misplaced = 0u;
     for (unsigned int turn = 0u; turn < CHECK_TURNS; turn += 1u)
     {
         const PhysicsHull hull = turned_at(turn % CHECK_SHAPES, 0, 0);
@@ -219,6 +247,7 @@ static void sweep_checked(void)
         const embed_i64 last = (found != 0u) ? hit.fraction : CHECK_FINE;
         hits += found;
         short_of += ((found != 0u) && (gap_at(&cast, &hull, across, down, hit.fraction) > CHECK_REACHED)) ? 1u : 0u;
+        misplaced += ((found != 0u) && !place_right(&cast, &hull, across, down, &hit)) ? 1u : 0u;
         for (unsigned int part = 0u; part <= CHECK_PARTS; part += 1u)
         {
             passed += (gap_at(&cast, &hull, across, down, (last * part) / CHECK_PARTS) == 0) ? 1u : 0u;
@@ -227,6 +256,7 @@ static void sweep_checked(void)
     cli_check((hits > (CHECK_TURNS / 4u)) && (hits < CHECK_TURNS), "the casts of the sweep hit and miss");
     cli_check(passed == 0u, "no cast passes a surface on its way");
     cli_check(short_of == 0u, "each hit is at the surface");
+    cli_check(misplaced == 0u, "the place of each hit is on both surfaces");
 }
 
 int program_main(int word_count, char **words)
@@ -237,6 +267,7 @@ int program_main(int word_count, char **words)
     lines_checked();
     rays_checked();
     hulls_checked();
+    places_checked();
     overlaps_checked();
     sweep_checked();
     return cli_on_check();

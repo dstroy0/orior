@@ -26,6 +26,15 @@ typedef struct
     embed_i64 unit[2];
 } CastReach;
 
+// The side of a hull that faces a unit: how far it goes along the unit, and its two ends along the tangent, in 16.16.
+// The tangent is the unit a quarter turn on. A corner is a side with its two ends at one place
+typedef struct
+{
+    embed_i64 most;
+    embed_i64 low;
+    embed_i64 high;
+} CastSide;
+
 // `cast` moved by the part `fraction` in 2.30 of the move of `args` into `moved`
 static void cast_moved(const PhysicsHull *cast, const PhysicsCastCfg *args, embed_i64 fraction, PhysicsHull *moved)
 {
@@ -80,6 +89,45 @@ static unsigned int cast_reached(const PhysicsHull *cast, const PhysicsCastCfg *
     return 1u;
 }
 
+// The side of `hull` that faces the unit `unit` where `sign` is 1, and its minus where `sign` is -1. A point inside
+// CAST_REACHED of the farthest one is on the side
+static CastSide cast_side(const PhysicsHull *hull, const embed_i64 *unit, embed_i64 sign)
+{
+    embed_i64 out[PHYSICS_HULL_POINTS];
+    CastSide side = {.most = -2 * PHYSICS_WORD_MOST, .low = 2 * PHYSICS_WORD_MOST, .high = -2 * PHYSICS_WORD_MOST};
+    for (unsigned int at = 0u; at < hull->count; at += 1u)
+    {
+        // a place of 32 bits times a unit of 2^30 fits 61 bits, and the two sum below 2^62
+        out[at] = sign * (((hull->x[at] * unit[0]) + (hull->y[at] * unit[1])) / CAST_FINE);
+        side.most = (out[at] > side.most) ? out[at] : side.most;
+    }
+    for (unsigned int at = 0u; at < hull->count; at += 1u)
+    {
+        const embed_i64 along = ((hull->y[at] * unit[0]) - (hull->x[at] * unit[1])) / CAST_FINE;
+        const int faces = out[at] >= (side.most - CAST_REACHED);
+        side.low = (faces && (along < side.low)) ? along : side.low;
+        side.high = (faces && (along > side.high)) ? along : side.high;
+    }
+    return side;
+}
+
+// The place where the moved hull of `reach` meets the surface of `hull`, into `hit`. It is the middle of what the two
+// sides that face each other share
+static void cast_placed(const CastReach *reach, const PhysicsHull *hull, PhysicsHit *hit)
+{
+    const CastSide side = cast_side(&reach->hull, reach->unit, 1);
+    const CastSide other = cast_side(hull, reach->unit, -1);
+    const embed_i64 low = (side.low > other.low) ? side.low : other.low;
+    const embed_i64 high = (side.high < other.high) ? side.high : other.high;
+    const embed_i64 along = (low + high) / 2;
+    const embed_i64 out = -other.most - hull->radius;
+    // a way of 33 bits times a unit of 2^30 fits 63 bits, and the place lies on the hull inside 32 bits
+    hit->x = (embed_i32)(physics_scaled(out, reach->unit[0], PHYSICS_FINE_SHIFT) -
+                         physics_scaled(along, reach->unit[1], PHYSICS_FINE_SHIFT));
+    hit->y = (embed_i32)(physics_scaled(out, reach->unit[1], PHYSICS_FINE_SHIFT) +
+                         physics_scaled(along, reach->unit[0], PHYSICS_FINE_SHIFT));
+}
+
 unsigned int physics_cast_ray(const PhysicsCastCfg *args)
 {
     const PhysicsHull point = {.x = {args->from_x}, .y = {args->from_y}, .count = 1u};
@@ -104,12 +152,16 @@ unsigned int physics_cast_hull(const PhysicsCastCfg *args)
     {
         return 0u;
     }
-    // the contact at the end of the cast has the place. Its margin takes the rest of the gap and the round of the
-    // edges
+    if ((hit->normal_x != 0) || (hit->normal_y != 0))
+    {
+        cast_placed(&reach, args->hull, hit);
+        return 1u;
+    }
+    // two hulls that overlap at the start have the place of their contact. Its margin takes the round of the edges
     PhysicsManifold manifold;
     const unsigned int points =
         EMBED_CALL(physics_contact.touched, PhysicsContactCfg, .one = &reach.hull, .other = args->hull,
-                   .margin = reach.gap + CAST_REACHED, .manifold_out = &manifold);
+                   .margin = PHYSICS_CONTACT_MARGIN, .manifold_out = &manifold);
     const unsigned int last = (points > 1u) ? 1u : 0u;
     // the middle of two places of 32 bits fits 32 bits
     hit->x = (embed_i32)(((embed_i64)manifold.point[0].x + (embed_i64)manifold.point[last].x) / 2);
