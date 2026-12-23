@@ -76,6 +76,11 @@ unsigned int skeleton_editor_properties(void)
     {
         return R2D_SKELETON_PROPERTIES_EVENTS;
     }
+    if (editor->group_picked == REDDO2D_TREE_CONSTRAINTS)
+    {
+        const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
+        return setup ? R2D_SKELETON_PROPERTIES_CONSTRAINTS : R2D_SKELETON_PROPERTIES_NONE;
+    }
     if (editor->event_picked != REDDO2D_NONE)
     {
         return R2D_SKELETON_PROPERTIES_NONE;

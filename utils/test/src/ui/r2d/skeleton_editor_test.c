@@ -6744,6 +6744,30 @@ static void choose_checked(Raster *raster, Work *work, const WindowFrame *frame,
     cli_check((row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand") == (int)WORK_TAKEN) &&
                   !view_holds(key, "transform transform"),
               "a target is not under a constrained bone");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    bones_selected(work, frame, glyphs, "goal", "");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_TRANSFORM);
+    cli_check(
+        (row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand") == (int)WORK_EDITED) &&
+            (tree_row_found(REDDO2D_TREE_CONSTRAINT, "path") < tree_row_found(REDDO2D_TREE_CONSTRAINT, "physics")) &&
+            (tree_row_found(REDDO2D_TREE_CONSTRAINT, "physics") < tree_row_found(REDDO2D_TREE_CONSTRAINT, "transform")),
+        "the tree has the constraints in the order in which they apply");
+    const unsigned int last = tree_row_found(REDDO2D_TREE_CONSTRAINT, "transform");
+    cli_check(EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key, .at = last, .to = 0u) &&
+                  view_holds(key, "target root.line order 1\nphysics physics bone root.arm order 2\n") &&
+                  (tree_row_found(REDDO2D_TREE_CONSTRAINT, "transform") == (last - 2u)),
+              "a constraint put into the first gap applies first");
+    cli_check(!EMBED_CALL(r2d_skeleton_constraint.ordered, R2dSkeletonEditorCfg, .key = key, .at = last - 2u, .to = 1u),
+              "a constraint put into the gap after its own row stays, and the text does not change");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Constraints"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().properties == R2D_SKELETON_PROPERTIES_CONSTRAINTS, "the row Constraints has Reset");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  (tree_row_found(REDDO2D_TREE_CONSTRAINT, "path") == (last - 2u)) &&
+                  (tree_row_found(REDDO2D_TREE_CONSTRAINT, "physics") == (last - 1u)) &&
+                  (tree_row_found(REDDO2D_TREE_CONSTRAINT, "transform") == last),
+              "Reset puts each constraint after those that move its target or a bone over its bones");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
     cli_check((shown_read().constraint_kinds == 0u) && (shown_read().choosing == R2D_SKELETON_CHOOSE_NONE),
               "animate mode makes no constraint");

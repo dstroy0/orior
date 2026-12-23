@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_draw_order.c: the moves of a `slot` in Draw Order of the tree, as Spine takes them. A drag of a `slot`
-// there puts it between two others at the release, and a line shows the place until then. The keys + and - move the
+// there puts it between two others at the release, and a line shows the place until then. A drag of a constraint under
+// Constraints does the same. The keys + and - move the
 // `slot` of the selection by one place toward the front or the back, and with Shift by 5
 #include "skeletonview_internal.h"
 
@@ -11,12 +12,13 @@
 // the places that a key moves with Shift
 #define DRAWN_JUMP 5
 
-// The drag. It holds whether a press on a `slot` is down, the row of the `slot`, the height of the press, and whether
+// The drag. It holds whether a press on a row is down, the row with its kind, the height of the press, and whether
 // the drag began. Last is the gap of the list under the pointer, 0 over the first `slot`, or REDDO2D_NONE
 typedef struct
 {
     int held;
     unsigned int row;
+    unsigned int kind;
     int y;
     int moved;
     unsigned int gap;
@@ -26,7 +28,8 @@ static SkeletonviewDrawn s_drawn = {.gap = REDDO2D_NONE};
 
 void skeletonview_drawn_pressed(const SkeletonviewCtx *args)
 {
-    s_drawn = (SkeletonviewDrawn){.held = 1, .row = args->at, .y = args->work->y, .gap = REDDO2D_NONE};
+    s_drawn = (SkeletonviewDrawn){
+        .held = 1, .row = args->at, .kind = args->shown->tree[args->at].kind, .y = args->work->y, .gap = REDDO2D_NONE};
 }
 
 void skeletonview_drawn_dropped(void)
@@ -34,21 +37,21 @@ void skeletonview_drawn_dropped(void)
     s_drawn = (SkeletonviewDrawn){.gap = REDDO2D_NONE};
 }
 
-// The first row of Draw Order into `first_out`, and the count of its rows. 0 where the row of the press is not one of
-// them any more
+// The first row of the list of the press into `first_out`, and the count of its rows. 0 where the row of the press is
+// not one of them any more
 static unsigned int drawn_rows_found(const R2dSkeletonEditorShown *shown, unsigned int *first_out)
 {
     unsigned int first = s_drawn.row;
-    if ((first >= shown->rows) || (shown->tree[first].kind != REDDO2D_TREE_DRAWN))
+    if ((first >= shown->rows) || (shown->tree[first].kind != s_drawn.kind))
     {
         return 0u;
     }
-    while ((first > 0u) && (shown->tree[first - 1u].kind == REDDO2D_TREE_DRAWN))
+    while ((first > 0u) && (shown->tree[first - 1u].kind == s_drawn.kind))
     {
         first -= 1u;
     }
     unsigned int end = s_drawn.row;
-    while ((end < shown->rows) && (shown->tree[end].kind == REDDO2D_TREE_DRAWN))
+    while ((end < shown->rows) && (shown->tree[end].kind == s_drawn.kind))
     {
         end += 1u;
     }
@@ -104,7 +107,11 @@ int skeletonview_drawn_released(void)
     skeletonview_drawn_dropped();
     if (drag.gap != REDDO2D_NONE)
     {
-        (void)EMBED_CALL(r2d_skeleton_draw_order.placed, R2dSkeletonEditorCfg, .at = drag.row, .to = drag.gap);
+        int (*const placed)(const R2dSkeletonEditorCfg *) =
+            (drag.kind == REDDO2D_TREE_CONSTRAINT) ? r2d_skeleton_constraint.ordered : r2d_skeleton_draw_order.placed;
+        R2dSkeletonEditorShown shown;
+        EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
+        (void)EMBED_CALL(placed, R2dSkeletonEditorCfg, .key = shown.key, .at = drag.row, .to = drag.gap);
     }
     return drag.held;
 }

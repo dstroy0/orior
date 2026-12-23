@@ -524,6 +524,7 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_BONE 10u
 #define R2D_SKELETON_PROPERTIES_MESH 11u
 #define R2D_SKELETON_PROPERTIES_EVENTS 12u
+#define R2D_SKELETON_PROPERTIES_CONSTRAINTS 13u
 // Mesh of an attachment: an attachment with no Mesh, a region of an image, a mesh, and a linked mesh
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
@@ -1685,6 +1686,10 @@ unsigned long long r2d_skeleton_constraint_named(const R2dSkeletonEditorCfg *arg
 int r2d_skeleton_constraint_keyed(const R2dSkeletonEditorCfg *args);
 // Global of the row `at` turned in the statement. 1 where the text changed
 int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
+// The constraint of the row `at` under Constraints put into the gap `to` of the list, 0 over its first row, in setup
+// mode. 1 where the text changed (skeleton_editor_constraint_order.c). The next one is Reset, in that file too
+int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1692,13 +1697,17 @@ typedef struct
     unsigned long long (*named)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
     int (*globaled)(const R2dSkeletonEditorCfg *args);
+    int (*ordered)(const R2dSkeletonEditorCfg *args);
+    int (*settled)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonConstraintNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled);
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED = {
     .pressed = r2d_skeleton_constraint_pressed,
     .named = r2d_skeleton_constraint_named,
     .keyed = r2d_skeleton_constraint_keyed,
     .globaled = r2d_skeleton_constraint_globaled,
+    .ordered = r2d_skeleton_constraint_ordered,
+    .settled = r2d_skeleton_constraint_settled,
 };
 
 // What the next press on a bone or on a `slot` gives a constraint. It is the target of a new one, a target, its bones,

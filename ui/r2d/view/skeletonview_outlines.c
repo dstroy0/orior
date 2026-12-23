@@ -331,9 +331,17 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     {
         return WORK_TAKEN;
     }
-    if (shown->tree[row].kind == REDDO2D_TREE_DRAWN)
+    // a constraint right under its group moves in setup mode, and one under a skin does not
+    unsigned int over = row;
+    while ((over > 0u) && (shown->tree[over].kind == REDDO2D_TREE_CONSTRAINT))
     {
-        EMBED_CALL(skeletonview_drawn_pressed, SkeletonviewCtx, .work = args->work, .at = row);
+        over -= 1u;
+    }
+    const int ordered =
+        (over != row) && (shown->tree[over].kind == REDDO2D_TREE_GROUP) && (shown->mode == R2D_SKELETON_EDITOR_SETUP);
+    if ((shown->tree[row].kind == REDDO2D_TREE_DRAWN) || ordered)
+    {
+        EMBED_CALL(skeletonview_drawn_pressed, SkeletonviewCtx, .work = args->work, .shown = shown, .at = row);
     }
     if ((shown->tree[row].kind == REDDO2D_TREE_BONE) ||
         ((shown->tree[row].kind == REDDO2D_TREE_ATTACHMENT) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON)))

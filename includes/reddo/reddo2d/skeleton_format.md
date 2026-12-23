@@ -733,9 +733,12 @@ is the target. A path constraint takes a `slot` or a path, and a physics constra
 or a bone and its child.
 
 A press in empty space makes a new bone there as the target. For an ik, a press on a constrained bone makes the target
-at the tip of that bone. The new bone and the constraint undo as one step. A new constraint applies after each of the others, and the tree shows
-the constraints in the order in which they apply. A target is not under a constrained bone of
-an ik or of a transform constraint.
+at the tip of that bone. The new bone and the constraint undo as one step. A target is not
+under a constrained bone of an ik or of a transform constraint.
+
+The tree shows the constraints in the order in which they apply, and a new one applies last. In setup mode a drag moves
+a constraint up or down in the list, and the row Constraints has Reset. Reset puts a constraint after those that move
+its target or a bone over its bones. Both write the keys `order`.
 
 The pencil next to a name chooses another bone or target with the next press. The pencil of the bones of a transform or of
 a path constraint takes each press. The order of the presses is the order along the path. A second press on a
