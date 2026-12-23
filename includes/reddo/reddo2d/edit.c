@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit.c: the transform tools of the setup mode of Spine on one bone. Rotate and Shear add the turn of the pointer to
 // the value of the statement. Translate moves the origin in the world, and the parent gives the place back. Scale
-// stretches the matrix of the bone along its axes. The values come back from that matrix through the parent, as the
-// pose gives them (pose_internal.h). The statement takes the new values through its words (statement.h).
+// stretches the bone along its own axes. The statement takes the new values through its words (statement.h).
 //
 // The number fields of the toolbar read and set the values of a tool in its axes, from the same record of a drag
 #include "edit_internal.h"
@@ -101,44 +100,15 @@ void edit_values_carried(const Reddo2dPoseValues *before, const Reddo2dPoseValue
     values->shear_y += pose_wrapped(after->shear_y - before->shear_y);
 }
 
-// The scale of `drag` to the place `x`, `y` into `values`. In the axes Local, each share multiplies the scale of its
-// axis. In the axes Parent or World, the stretch acts on the matrix of the bone, and the values come back from it
+// The scale of `drag` to the place `x`, `y` into `values`. Each share multiplies the scale of its axis. Scale goes
+// along the axes of the bone in each of the axes, as in Spine
 static unsigned int edit_scaled(const Reddo2dEditDrag *drag, float x, float y, float grip, Reddo2dPoseValues *values)
 {
-    const int local = drag->axes == REDDO2D_AXES_LOCAL;
-    const PoseMatrix world = edit_matrix(drag->world);
-    const PoseMatrix identity = {.a = 1.0f, .d = 1.0f};
-    const PoseMatrix basis =
-        local ? world : ((drag->axes == REDDO2D_AXES_PARENT) ? edit_matrix(drag->parent) : identity);
     float share[2];
-    edit_shares(drag, basis, x, y, grip, share);
-    if (local)
-    {
-        values->scale_x = drag->local.scale_x * share[0];
-        values->scale_y = drag->local.scale_y * share[1];
-        return REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y);
-    }
-    // the stretch is the basis, then the shares, then the inverse of the basis
-    const float whole = (basis.a * basis.d) - (basis.b * basis.c);
-    const float inverse = (arith_abs_f32(whole) > EDIT_SMALL) ? (1.0f / whole) : 0.0f;
-    const float sa = ((basis.a * share[0] * basis.d) - (basis.b * share[1] * basis.c)) * inverse;
-    const float sb = ((basis.b * share[1] * basis.a) - (basis.a * share[0] * basis.b)) * inverse;
-    const float sc = ((basis.c * share[0] * basis.d) - (basis.d * share[1] * basis.c)) * inverse;
-    const float sd = ((basis.d * share[1] * basis.a) - (basis.c * share[0] * basis.b)) * inverse;
-    const PoseMatrix stretched = {.a = (sa * world.a) + (sb * world.c),
-                                  .b = (sa * world.b) + (sb * world.d),
-                                  .c = (sc * world.a) + (sd * world.c),
-                                  .d = (sc * world.b) + (sd * world.d),
-                                  .x = world.x,
-                                  .y = world.y};
-    const PoseMatrix parent = edit_matrix(drag->parent);
-    Reddo2dPoseValues before = drag->local;
-    Reddo2dPoseValues after = drag->local;
-    pose_values_found(parent, world, (int)drag->root, &before);
-    pose_values_found(parent, stretched, (int)drag->root, &after);
-    edit_values_carried(&before, &after, values);
-    return REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) |
-           REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SHEAR_Y);
+    edit_shares(drag, edit_matrix(drag->world), x, y, grip, share);
+    values->scale_x = drag->local.scale_x * share[0];
+    values->scale_y = drag->local.scale_y * share[1];
+    return REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y);
 }
 
 // The move of the origin of `drag` by the move of the pointer, with the place given back through the parent

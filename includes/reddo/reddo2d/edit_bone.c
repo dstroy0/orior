@@ -133,12 +133,14 @@ unsigned int reddo2d_edit_bone_drawn(const Reddo2dEditCfg *args)
     return place | REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_LENGTH);
 }
 
-// the axes that the tool of `drag` counts a way along: those of the bone, of its parent, or of the world. Translate
-// counts along the turn of the bone in the units of its parent. Axes with no inverse give way to those of the world
+// The axes that the tool of `drag` counts a way along: those of the bone, of its parent, or of the world. Translate
+// counts along the turn of the bone in the units of its parent, and Scale always along the axes of the bone. Axes
+// with no inverse give way to those of the world
 static PoseMatrix bone_axes(const Reddo2dEditDrag *drag)
 {
     const PoseMatrix plain = {.a = 1.0f, .d = 1.0f};
-    const int local = drag->axes == REDDO2D_AXES_LOCAL;
+    const int scales = drag->tool == REDDO2D_TOOL_SCALE;
+    const int local = scales || (drag->axes == REDDO2D_AXES_LOCAL);
     const int translates = drag->tool == REDDO2D_TOOL_TRANSLATE;
     const Reddo2dEditMatrix *const from = (local && !translates) ? &drag->world : &drag->parent;
     const float cosine = (local && translates) ? pose_cos(drag->local.rotation) : 1.0f;
@@ -148,7 +150,7 @@ static PoseMatrix bone_axes(const Reddo2dEditDrag *drag)
                              .c = (from->c * cosine) + (from->d * sine),
                              .d = (from->d * cosine) - (from->c * sine)};
     const int whole = arith_abs_f32((axes.a * axes.d) - (axes.b * axes.c)) > BONE_SMALL;
-    return (whole && (drag->axes != REDDO2D_AXES_WORLD)) ? axes : plain;
+    return (whole && (scales || (drag->axes != REDDO2D_AXES_WORLD))) ? axes : plain;
 }
 
 // the way `across`, `down` in the world as two numbers along `axes`, into `way`

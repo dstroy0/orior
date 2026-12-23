@@ -26,13 +26,14 @@ static Reddo2dSkeleton s_skeleton;
 static Reddo2dPose s_pose;
 
 // The bones of the check. The arm turns down from the root, and the hand lies along it. The flip reflects across, and
-// its finger lies along it
+// its finger lies along it. The slant turns by 30 degrees
 static const char s_arm[] = "skeleton arm\n"
                             "bone root x 10 y 20\n"
                             "bone root.arm x 5 rotation 90 length 10\n"
                             "bone root.arm.hand x 10 length 2\n"
                             "bone root.flip scaleX -1\n"
                             "bone root.flip.finger x 4 length 2\n"
+                            "bone root.slant x 4 rotation 30 length 4\n"
                             "slot root.arm.sleeve attachment cuff\n"
                             "skin default\n"
                             "attachment root.arm.sleeve.cuff region x 2 rotation 90 scaleX 2 width 4 height 4\n"
@@ -140,10 +141,22 @@ static void scale_checked(void)
                   near(values.scale_x, 1.5f) && near(values.scale_y, 1.0f),
               "Scale in the axes Local stretches the axis of the bone along the pointer");
     drag = begun("root.arm", REDDO2D_TOOL_SCALE, REDDO2D_AXES_WORLD, 11.0f, 24.0f);
-    (void)moved(&drag, 7.0f, 24.0f, &values);
-    cli_check(near(values.scale_x, 1.0f) && near(values.scale_y, 2.0f) && near(values.rotation, 90.0f) &&
-                  near(values.shear_y, 0.0f),
-              "Scale in the axes World stretches the axis of the world");
+    const unsigned int scales = REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y);
+    cli_check((moved(&drag, 7.0f, 24.0f, &values) == scales) && near(values.scale_x, 1.0f) &&
+                  near(values.scale_y, 2.0f),
+              "Scale in the axes World changes the scale of the bone alone");
+    // the slant turns by 30 degrees, and thus its axes are not those of the world
+    float number[3][2];
+    for (unsigned int axes = 0u; axes < 3u; axes += 1u)
+    {
+        drag = begun("root.slant", REDDO2D_TOOL_SCALE, axes, 16.0f, 27.0f);
+        (void)moved(&drag, 19.0f, 33.0f, &values);
+        number[axes][0] = values.scale_x;
+        number[axes][1] = values.scale_y;
+    }
+    cli_check(!near(number[0][0], 1.0f) && near(number[1][0], number[0][0]) && near(number[1][1], number[0][1]) &&
+                  near(number[2][0], number[0][0]) && near(number[2][1], number[0][1]),
+              "Scale goes along the axes of the bone in Local, Parent and World");
 }
 
 static void shear_checked(void)

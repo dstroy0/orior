@@ -999,7 +999,7 @@ curve to the new key. Else the new key joins the keys of its time, or comes unde
 
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer
 round the origin of the bone. Translate follows the move of the pointer, and Scale follows the stretch of the pointer
-along the axes. The statement of the bone takes the new values. A key that it gives keeps its place, and a key that it
+along the axes of the bone. The statement of the bone takes the new values. A key that it gives keeps its place, and a key that it
 leaves out goes at its end. The writes of one drag undo as one step.
 
 View, Float with the word `work` moves the skeleton editor into a window of its own, and the main window shows the text.

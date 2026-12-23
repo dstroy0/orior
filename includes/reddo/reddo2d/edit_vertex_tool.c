@@ -119,18 +119,17 @@ static void tool_turned(EditToolChange *change, const Reddo2dEditCfg *args)
     change->d = cosine;
 }
 
-// The stretch of the pointer from the press to `x`, `y` along the axes of the bone of the `slot`, or along the axes of
-// the world. An axis along which the press is within `grip` of the origin does not stretch
+// The stretch of the pointer from the press to `x`, `y` along the axes of the bone of the `slot`. An axis along which
+// the press is within `grip` of the origin does not stretch
 static void tool_stretched(EditToolChange *change, const Reddo2dEditCfg *args)
 {
     const Reddo2dEditVertexDrag *const drag = args->vertex_drag_read;
     const Reddo2dPose *const pose = args->pose_read;
     const Reddo2dPoseBone *const bone = &pose->bones[pose->skeleton->slots[drag->press.slot].bone];
-    const int world = args->axes == REDDO2D_AXES_WORLD;
-    const float a = world ? 1.0f : bone->a;
-    const float b = world ? 0.0f : bone->b;
-    const float c = world ? 0.0f : bone->c;
-    const float d = world ? 1.0f : bone->d;
+    const float a = bone->a;
+    const float b = bone->b;
+    const float c = bone->c;
+    const float d = bone->d;
     const float whole = (a * d) - (b * c);
     if (arith_abs_f32(whole) < EDIT_TOOL_SMALL)
     {

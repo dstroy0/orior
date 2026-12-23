@@ -13,7 +13,7 @@
 //
 // The tools are Rotate, Translate, Scale and Shear of Spine. Rotate and Shear follow the turn of the pointer round the
 // origin of the bone. Translate follows the move of the pointer. Scale follows the stretch of the pointer from the
-// origin, along the axes Local, Parent or World. A place is in the units of the pose, as its world gives them.
+// origin, along the axes of the bone. A place is in the units of the pose, as its world gives them.
 //
 // The statement of the bone then takes the new values in place. Each key that the statement gives keeps its place, and
 // a key that it leaves out goes at its end (edit.c)
@@ -227,9 +227,9 @@ void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args);
 // into `vertices_out`. It takes the selected vertices, or each vertex where the drag selects none. Rotate and Scale go
 // round the origin of the drag, or round the centroid of them where the drag has none.
 //
-// Scale stretches along the axes of the bone of the `slot`, and with REDDO2D_AXES_WORLD in `axes` along those of the
-// world. An axis along which the press is within `grip` of the origin keeps its scale. With REDDO2D_EDIT_ANGLE in
-// `keep`, Rotate turns by steps of 15 degrees. Shear changes nothing (edit_vertex_tool.c)
+// Scale stretches along the axes of the bone of the `slot`. An axis along which the press is within `grip` of the
+// origin keeps its scale. With REDDO2D_EDIT_ANGLE in `keep`, Rotate turns by steps of 15 degrees. Shear changes
+// nothing (edit_vertex_tool.c)
 void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args);
 // The centroid of the vertices that a tool takes, two numbers into `transform_out`. `places_read` has the places of the
 // `count` vertices of an attachment of the type `options`, and the bits of `vertex_picks` name the selected ones. The
