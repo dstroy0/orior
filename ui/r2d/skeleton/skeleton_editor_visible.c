@@ -177,6 +177,12 @@ static unsigned int visible_shown(unsigned int slot)
     return visible_bit(s_visible.changed, slot) ? s_visible.change[slot] : held;
 }
 
+unsigned int skeleton_editor_attachment_slot(unsigned int attachment)
+{
+    const unsigned int slot = (attachment < REDDO2D_ATTACHMENTS) ? s_visible.slot_of[attachment] : REDDO2D_NONE;
+    return ((slot < s_visible.slots) && (visible_shown(slot) == attachment)) ? slot : REDDO2D_NONE;
+}
+
 void skeleton_editor_visible_states(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;

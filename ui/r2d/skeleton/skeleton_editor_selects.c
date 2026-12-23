@@ -6,7 +6,8 @@
 // the selection as a group, and the digit alone selects the group again.
 //
 // A selection names the row of the tree that the cursor of the text is on, by its identity. Thus it holds while an edit
-// moves the statements. The bits of the selected bones and of the selected vertices go with it. A step goes past a
+// moves the statements. The bits of the selected bones, of the
+// selected attachments and of the selected vertices go with it. A step goes past a
 // selection whose row is not in the tree any more
 #include "skeleton_editor_internal.h"
 
@@ -22,6 +23,7 @@ typedef struct
     unsigned long long id;
     unsigned long long bones;
     unsigned long long bone_picks[R2D_SKELETON_PICK_WORDS];
+    unsigned long long slot_picks[R2D_SKELETON_SLOT_WORDS];
     unsigned long long vertex_picks[REDDO2D_EDIT_VERTEX_WORDS];
 } SkeletonSelect;
 
@@ -67,6 +69,8 @@ static void selects_read(SkeletonSelect *select)
         select->bones = editor->pick_bones;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = select->bone_picks, .src = editor->bone_picks,
                    .bytes = sizeof(select->bone_picks));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = select->slot_picks, .src = editor->slot_picks,
+                   .bytes = sizeof(select->slot_picks));
     }
     if (editor->shape != 0u)
     {
@@ -82,7 +86,8 @@ static int selects_same(const SkeletonSelect *left, const SkeletonSelect *right)
 }
 
 _Static_assert(sizeof(SkeletonSelect) ==
-                   ((2u + R2D_SKELETON_PICK_WORDS + REDDO2D_EDIT_VERTEX_WORDS) * sizeof(unsigned long long)),
+                   ((2u + R2D_SKELETON_PICK_WORDS + R2D_SKELETON_SLOT_WORDS + REDDO2D_EDIT_VERTEX_WORDS) *
+                    sizeof(unsigned long long)),
                "skeleton_editor_selects.c: a selection has no padding, and a compare of its bytes is whole");
 
 void skeleton_editor_selects_followed(void)
@@ -165,6 +170,8 @@ void r2d_skeleton_select_put(const R2dSkeletonEditorCfg *args)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->bone_picks, .src = again->bone_picks,
                    .bytes = sizeof(editor->bone_picks));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->slot_picks, .src = again->slot_picks,
+                   .bytes = sizeof(editor->slot_picks));
         editor->pick_bones = editor->head.bones;
         // the cursor is on the row that the view selected, and its line counts from 1
         editor->pick_cursor = skeleton_editor_cursor_line() - 1ULL;

@@ -297,6 +297,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .sheet_boxes = &g_skeleton_editor.sheet_boxes[0][0],
         .sheet_box_count = g_skeleton_editor.sheet_box_count,
         .bone_picks = skeleton_editor_picks_held() ? editor->bone_picks : NULL,
+        .slot_picks = skeleton_editor_picks_held() ? editor->slot_picks : NULL,
         .bone_boxing = editor->bone_boxing,
         .bone_box = {editor->bone_box[0], editor->bone_box[1], editor->bone_box[2], editor->bone_box[3]},
         .outlines = editor->outlines,

@@ -351,7 +351,11 @@ int skeleton_editor_bone_dragged(const R2dSkeletonEditorCfg *args)
         if (again)
         {
             skeleton_editor_compensate_forced();
-            skeleton_editor_bones_one(&s_bone_set, read.bone, &s_bone.local[read.bone], &read.values, read.changed);
+            s_bone_set.count = 0u;
+            s_bone_set.items = 0u;
+            // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
+            s_bone_set.line = (unsigned int)s_bone.line;
+            skeleton_editor_bones_put(&s_bone_set, read.bone, &s_bone.local[read.bone], &read.values, read.changed);
         }
         if (!again || !skeleton_editor_compensate_moved(args->key, &s_bone_set, drag, &taken))
         {

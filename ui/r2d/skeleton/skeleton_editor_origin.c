@@ -59,7 +59,9 @@ const float *skeleton_editor_origin(void)
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
     const int tooled = (editor->tool == REDDO2D_TOOL_ROTATE) || (editor->tool == REDDO2D_TOOL_SCALE);
-    const int edits = (editor->path_editing && setup) || (skeleton_editor_mesh_editing() != 0u);
+    // each of several selected things goes round its own origin, and no crosshair shows
+    const int edits =
+        (editor->path_editing && setup) || (skeleton_editor_mesh_editing() != 0u) || skeleton_editor_picks_several();
     // animate mode deforms a path alone
     // a region goes round its middle, and shows no crosshair
     const int takes = (editor->shape != 0u) && (editor->shape_type != REDDO2D_ATTACHMENT_REGION) &&

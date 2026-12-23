@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_bones.c: the press in the viewport of the skeleton view, and the box of the bones. A press on a bone
 // selects it, puts the cursor of the text on its statement, and begins a drag of it. With Ctrl, the press puts the
-// bone into the selection or out of it, and begins no drag.
+// bone into the selection or out of it, and begins no drag. A press with Ctrl on an image or on a vertex of an outline
+// does the same with its attachment.
 //
 // A vertex of the selected path, `boundingbox` or clip takes a press before a bone. A vertex of another outline takes
 // a press that finds no bone. Either selects the vertex and puts the cursor on the statement of its attachment.
@@ -23,31 +24,55 @@
 
 #include "../../../includes/window/input_event.h"
 
-// The record of the kind `kind` of REDDO2D_TREE_* whose statement is at the line `line` picked in the tree of `shown`.
+// the record of a bone or an attachment whose statement is at the line `line` picked in the tree of `shown`.
 // The bones stand before the skins, and so the first row of that line is the record itself. A record with no row ends
 // the pick
-static void bones_row_picked(const R2dSkeletonEditorShown *shown, unsigned int kind, unsigned long long line)
+static void bones_row_picked(const R2dSkeletonEditorShown *shown, unsigned long long line)
 {
     unsigned int found = shown->rows;
     for (unsigned int at = 0u; (found == shown->rows) && (at < shown->rows); at += 1u)
     {
-        found = ((shown->tree[at].kind == kind) && (shown->tree[at].line == line)) ? at : found;
+        const unsigned int kind = shown->tree[at].kind;
+        const int own = (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_ATTACHMENT);
+        found = (own && (shown->tree[at].line == line)) ? at : found;
     }
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = found);
+}
+
+// the line from 1 that holds the cursor of the text, or 0
+static unsigned long long bones_cursor_line(const R2dSkeletonEditorShown *shown)
+{
+    Position cursor = {0ULL, 0ULL};
+    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown->key, .cursor = &cursor);
+    return placed ? (cursor.line + 1ULL) : 0ULL;
 }
 
 // the line from 1 of the bone whose statement holds the cursor of the text, or 0
 static unsigned long long bones_lit_line(const R2dSkeletonEditorShown *shown)
 {
-    Position cursor = {0ULL, 0ULL};
-    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown->key, .cursor = &cursor);
+    const unsigned long long cursor = bones_cursor_line(shown);
     unsigned long long lit = 0ULL;
-    for (unsigned int at = 0u; placed && (at < shown->head->bones); at += 1u)
+    for (unsigned int at = 0u; at < shown->head->bones; at += 1u)
     {
         const unsigned long long line = shown->head->bone_lines[at];
-        lit = (line == (cursor.line + 1ULL)) ? line : lit;
+        lit = (line == cursor) ? line : lit;
     }
     return lit;
+}
+
+// The line `line` of a bone or an attachment put into the selection or out of it with `adds` at 1, or selected. The
+// cursor of the text then goes to a statement of the selection. The answer is its line, 0 for an empty selection
+static unsigned long long bones_line_picked(const R2dSkeletonEditorShown *shown, unsigned long long line, int adds)
+{
+    const unsigned long long kept =
+        EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line, .adds = adds);
+    if (kept != 0ULL)
+    {
+        bones_row_picked(shown, kept);
+        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
+        EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = kept);
+    }
+    return kept;
 }
 
 unsigned int skeletonview_viewport_boxed(const SkeletonviewCtx *args)
@@ -62,6 +87,23 @@ unsigned int skeletonview_viewport_boxed(const SkeletonviewCtx *args)
     EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y,
                .adds = (args->work->mods & MOD_CONTROL) != 0u);
     return WORK_TAKEN;
+}
+
+// The press on the attachment whose statement is at the line `line`. With several things selected, a drag of the whole
+// selection begins
+static unsigned int bones_item_pressed(const SkeletonviewCtx *args, SkeletonviewPlace place, unsigned long long line,
+                                       int adds)
+{
+    if (bones_line_picked(args->shown, line, adds) == 0ULL)
+    {
+        return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);
+    }
+    if (!adds)
+    {
+        (void)EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = args->shown->key,
+                         .line = line - 1ULL, .x = place.x, .y = place.y, .grip = place.grip);
+    }
+    return WORK_CURSOR;
 }
 
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
@@ -82,7 +124,7 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         {
             return WORK_TAKEN;
         }
-        bones_row_picked(shown, REDDO2D_TREE_BONE, added);
+        bones_row_picked(shown, added);
         return EMBED_CALL(r2d_skeleton_editor.skin_linked, R2dSkeletonEditorCfg, .key = shown->key) ? WORK_EDITED
                                                                                                     : WORK_TAKEN;
     }
@@ -126,26 +168,29 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
                        .y = place.y, .grip = place.grip, .adds = adds, .at = 1u);
         if (shape != 0ULL)
         {
-            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shape);
-            return WORK_CURSOR;
+            return bones_item_pressed(args, place, shape, adds);
         }
         if (shown->tool < R2D_SKELETON_TOOL_POSE)
         {
             const unsigned long long image =
-                adds ? 0ULL
-                     : EMBED_CALL(r2d_skeleton_vertices.imaged, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
-                                  .y = place.y, .grip = place.grip);
+                EMBED_CALL(r2d_skeleton_vertices.imaged, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
+                           .y = place.y, .grip = place.grip, .adds = adds);
             if (image != 0ULL)
             {
-                bones_row_picked(shown, REDDO2D_TREE_ATTACHMENT, image);
-                EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = image);
-                return WORK_CURSOR;
+                return bones_item_pressed(args, place, image, adds);
             }
             const unsigned long long lit = bones_lit_line(shown);
+            const unsigned long long cursor = bones_cursor_line(shown);
             if (!adds && (shown->shape_slot != REDDO2D_NONE))
             {
-                (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
-                                 .y = place.y, .grip = place.grip);
+                // the whole selection takes the drag, or else the one attachment
+                if ((cursor == 0ULL) ||
+                    !EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = shown->key,
+                                .line = cursor - 1ULL, .x = place.x, .y = place.y, .grip = place.grip))
+                {
+                    (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = shown->key,
+                                     .x = place.x, .y = place.y, .grip = place.grip);
+                }
             }
             else if (!adds && (lit != 0ULL))
             {
@@ -162,18 +207,10 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);
         return adds ? WORK_TAKEN : EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
     }
-    const unsigned long long kept =
-        EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line, .adds = adds);
-    if (kept == 0ULL)
+    if (bones_line_picked(shown, line, adds) == 0ULL)
     {
         return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
     }
-    bones_row_picked(shown, REDDO2D_TREE_BONE, kept);
-    if (!adds)
-    {
-        EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
-    }
-    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
     // Create moves no bone
     if (!adds && (shown->tool != R2D_SKELETON_TOOL_CREATE))
     {

@@ -106,5 +106,7 @@ void edit_vertex_shifted(Reddo2dEditVertices *set, const Reddo2dPose *pose, unsi
                          unsigned int weight, float x, float y);
 // The vertices at the press of `vertex_drag_read` into `vertices_out`, each at its world place in `places`, x and y
 void edit_vertices_placed(const Reddo2dEditCfg *args, const float *places);
+// each vertex of `set` moved to its place in `places`, through the bones of `pose` (edit_vertex.c)
+void edit_vertices_put_at(Reddo2dEditVertices *set, const Reddo2dPose *pose, const float *places);
 
 #endif

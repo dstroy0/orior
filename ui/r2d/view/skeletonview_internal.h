@@ -498,6 +498,8 @@ int skeletonview_bones_swept(const SkeletonviewCtx *args);
 // The outlines of the frame on show drawn over it, each in the color of its attachment. The vertices of the selected
 // outline draw over it (skeletonview_outlines.c)
 void skeletonview_outlines_draw(const SkeletonviewCtx *args);
+// 1 where the selection of `shown` has the attachment of the `slot` `at` (skeletonview_outlines.c)
+int skeletonview_slot_picked(const SkeletonviewCtx *args);
 // The line from the place `x0`, `y0` to the place `x1`, `y1` of the frame, in the color `color`
 // (skeletonview_outlines.c)
 void skeletonview_frame_line(const SkeletonviewCtx *args, float x0, float y0, float x1, float y1, Color color);

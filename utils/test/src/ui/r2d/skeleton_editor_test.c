@@ -125,11 +125,14 @@ static void view_input(const char *key, const ViewInput *input)
               "the view takes the input");
 }
 
+// the bytes of a copy of the text of a view
+#define CHECK_COPY 2048u
+
 // the text of a view copied into the text of the context, cut at its room
 static void text_copied(const EachTextLengthCfg *args)
 {
     char *const out = (char *)args->context;
-    const size_t bytes = (args->length < 1023ULL) ? (size_t)args->length : 1023u;
+    const size_t bytes = (args->length < (CHECK_COPY - 1u)) ? (size_t)args->length : (CHECK_COPY - 1u);
     memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
     out[bytes] = '\0';
 }
@@ -138,7 +141,7 @@ static void text_copied(const EachTextLengthCfg *args)
 // the end of this one
 static int view_holds(const char *key, const char *line)
 {
-    char text[1024];
+    char text[CHECK_COPY];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
@@ -1979,7 +1982,7 @@ static void sheet_fields_checked(Work *work, const WindowFrame *frame, Glyphs *g
                              .from = {17ULL, 0ULL},
                              .to = {17ULL, 0ULL}};
     view_input(key, &later);
-    char text[1024];
+    char text[CHECK_COPY];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
     baked("skel/dot.skeleton", text, 2ULL);
@@ -4366,6 +4369,144 @@ static void bones_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the row `row` pressed with Ctrl
+static void row_added(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row)
+{
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + row, .mods = MOD_CONTROL);
+}
+
+// the bits of the slots with a selected attachment
+static unsigned long long slot_picks(void)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    return (shown.slot_picks != NULL) ? shown.slot_picks[0] : 0ULL;
+}
+
+// The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
+// and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
+// its image with it, and the image takes no change of its own
+static void items_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_net[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\">"
+                                "<g id=\"net\"><rect x=\"10\" y=\"12\" width=\"3\" height=\"3\" fill=\"#00ff00\"/>"
+                                "</g></svg>";
+    static const char s_shelf[] = "skeleton shelf\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "images shelf.svg\n"
+                                  "bone root\n"
+                                  "bone root.left x -4\n"
+                                  "bone root.right x 4 rotation 180\n"
+                                  "slot root.left.body attachment body\n"
+                                  "slot root.right.plate attachment plate\n"
+                                  "slot root.left.net attachment net\n"
+                                  "slot root.right.zone attachment zone\n"
+                                  "skin default\n"
+                                  "attachment root.left.body.body region x 0 y 0 width 6 height 6\n"
+                                  "rect -3 -3 6 6 color ff0000ff\n"
+                                  "end\n"
+                                  "attachment root.right.plate.plate region x 0 y 0 width 6 height 6\n"
+                                  "rect -3 -3 6 6 color 00ff00ff\n"
+                                  "end\n"
+                                  "attachment root.left.net.net mesh path net hull 3\n"
+                                  "uvs 0 0 1 0 0 1\n"
+                                  "triangles 0 1 2\n"
+                                  "vertices 0 4 3 4 0 7\n"
+                                  "end\n"
+                                  "attachment root.right.zone.zone boundingbox\n"
+                                  "vertices 0 3 3 3 0 6\n"
+                                  "end\n"
+                                  "end\n";
+    file_written("skel/shelf.svg", s_net);
+    file_written("skel/shelf.skeleton", s_shelf);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/shelf.skeleton", key_text);
+    // the bake reads the art beside the file, and so the store has the file by its whole path
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/shelf.skeleton", .joined = path);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_shelf, 1ULL);
+    (void)editor_stepped(key, path);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    const unsigned int body = tree_row_found(REDDO2D_TREE_ATTACHMENT, "body");
+    const unsigned int plate = tree_row_found(REDDO2D_TREE_ATTACHMENT, "plate");
+    const unsigned int net = tree_row_found(REDDO2D_TREE_ATTACHMENT, "net");
+    const unsigned int zone = tree_row_found(REDDO2D_TREE_ATTACHMENT, "zone");
+    (void)arm_pressed(work, frame, glyphs, -6.6f, -2.6f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)arm_pressed(work, frame, glyphs, 6.6f, 2.6f, MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, path);
+    cli_check((slot_picks() == 3ULL) && (shown_read().tree[body].selected != 0u) &&
+                  (shown_read().tree[plate].selected != 0u),
+              "a Ctrl press on an image adds its attachment to the selection");
+    (void)arm_pressed(work, frame, glyphs, -6.6f, -2.6f, 0u);
+    cli_check((arm_moved(work, frame, glyphs, -5.6f, -2.6f) == WORK_EDITED) &&
+                  view_holds(key, "body.body region x 1 y 0 width 6 height 6\n") &&
+                  view_holds(key, "plate.plate region x 1 y 0 width 6 height 6\n"),
+              "a drag of one image moves each selected attachment along its own axes");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_shelf) && (slot_picks() == 3ULL),
+              "one undo takes back the drag of both, and the selection stays");
+    row_added(work, frame, glyphs, net);
+    row_added(work, frame, glyphs, zone);
+    (void)editor_stepped(key, path);
+    cli_check(slot_picks() == 15ULL, "a Ctrl press on a row adds a mesh and a `boundingbox`");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_WORLD);
+    (void)arm_pressed(work, frame, glyphs, -7.5f, -7.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -6.5f, -7.0f);
+    cli_check(view_holds(key, "body.body region x 1 y 0 ") && view_holds(key, "plate.plate region x -1 y 0 ") &&
+                  view_holds(key, "vertices 1 4 4 4 1 7\n") && view_holds(key, "vertices -1 3 2 3 -1 6\n"),
+              "in the axes World a drag from empty space moves regions, a mesh and a `boundingbox` the same way");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_shelf), "one undo takes back all of them");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES + 3u);
+    (void)field_typed(work, frame, glyphs, "2");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "body.body region x 0 y 0 width 6 height 6 scaleX 2\n") &&
+                  view_holds(key, "plate.plate region x 0 y 0 width 6 height 6 scaleX 2\n") &&
+                  view_holds(key, "net.net mesh path net hull 3 scaleX 2\n") &&
+                  view_holds(key, "vertices -1 4 5 4 -1 7\n") && view_holds(key, "vertices -1 3 5 3 -1 6\n"),
+              "a plain number goes onto each, and a mesh takes the scale in its statement and its vertices");
+    (void)editor_stepped(key, path);
+    cli_check(slot_picks() == 15ULL, "the selection stays after the write");
+    arm_undone(work, frame, glyphs, key);
+    row_added(work, frame, glyphs, zone);
+    row_added(work, frame, glyphs, net);
+    (void)editor_stepped(key, path);
+    cli_check(slot_picks() == 3ULL, "a Ctrl press on a selected row takes the attachment out");
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_BONE, "left"));
+    (void)editor_stepped(key, path);
+    cli_check((slot_picks() == 3ULL) && (arm_picks() == 2ULL), "a bone joins the attachments in the selection");
+    (void)arm_pressed(work, frame, glyphs, -7.5f, -7.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -6.5f, -7.0f);
+    cli_check(view_holds(key, "bone root.left x -3 y 0\n") && view_holds(key, "body.body region x 0 y 0 ") &&
+                  view_holds(key, "plate.plate region x -1 y 0 "),
+              "in the axes World a selected bone carries its selected image");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg, .at = REDDO2D_COMPENSATE_IMAGES);
+    (void)arm_pressed(work, frame, glyphs, -7.5f, -7.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -6.5f, -7.0f);
+    cli_check(view_holds(key, "bone root.left x -3 y 0\n") && view_holds(key, "body.body region x 0 y 0 ") &&
+                  view_holds(key, "plate.plate region x -1 y 0 ") && view_holds(key, "vertices -1 4 2 4 -1 7\n"),
+              "with Images on, a selected image goes as far as its bone, and the other images of the bone stay");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg, .at = REDDO2D_COMPENSATE_IMAGES);
+    cli_check(view_holds(key, s_shelf), "one undo takes back the bone with the attachments");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + plate);
+    (void)editor_stepped(key, path);
+    cli_check((slot_picks() == 2ULL) && (arm_picks() == 0ULL), "a press on a row alone selects its attachment alone");
+    (void)key_typed(work, frame, glyphs, "PageUp");
+    (void)editor_stepped(key, path);
+    cli_check((slot_picks() == 3ULL) && (arm_picks() == 2ULL), "Page Up selects the bone and the attachments again");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The selection as Spine makes it. With no selection, a drag in empty space selects the bones in a box, and the middle
 // button does so over a selection too. With a bone as the selection, the drag from empty space moves it. Page Up and
 // Page Down go through the last selections. Ctrl and a digit keep a group, and the digit selects it
@@ -4570,7 +4711,7 @@ static void duplicate_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
               "OK puts the skin red2 with a linked mesh, and a copy of the key that names red2");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     // the tree reads the text again at the bake of the new text
-    char made[1024];
+    char made[CHECK_COPY];
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = made);
     baked("skel/twin.skeleton", made, 2ULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
@@ -4779,6 +4920,7 @@ int program_main(int word_count, char **words)
     compensate_checked(&work, &frame, &glyphs);
     selects_checked(&work, &frame, &glyphs);
     bones_checked(&work, &frame, &glyphs);
+    items_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

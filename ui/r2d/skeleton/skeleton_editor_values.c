@@ -11,8 +11,8 @@
 //
 // Scale in the axes World shows the scale of the bone with that of its parents. While a field of Scale is open, both
 // show the scale of the bone alone, and a change works on that.
-// A change works on each selected bone, with the number of each. In the axes World, a bone under another selected bone
-// moves with it where the change adds to a place.
+// A change works on each selected bone and attachment, with the number of each. In the axes World, a bone under another
+// selected bone moves with it where the change adds to a place.
 //
 // In setup mode the statement of the bone takes the value, and Rotate shows 0 to 360. In animate mode the value is a
 // change of the bone, which Auto Key or K keys, as a drag in the viewport is (skeleton_editor_drag.c)
@@ -44,7 +44,7 @@ _Static_assert((REDDO2D_TOOL_ROTATE == 0u) && ((2u * REDDO2D_TOOLS) - 1u == R2D_
 // First come the marks of the last read, whether the selection has numbers, and its kind of VALUES_*. The line of its
 // statement from 0 and the selected vertices follow, then its numbers in each of the axes, with their texts. Then comes
 // the drag of a field: the field from 1, 0 for none, and the place of the press in pixels. Then come the value at the
-// press, the steps that the drag made, whether it moved, and whether it wrote. Last comes the bone at the first move
+// press, the steps that the drag made, whether it moved, and whether it wrote
 typedef struct
 {
     unsigned long long marks[VALUES_MARKS];
@@ -60,7 +60,6 @@ typedef struct
     float steps;
     int moved;
     int written;
-    Reddo2dEditDrag press;
 } SkeletonValues;
 
 static SkeletonValues s_values;
@@ -82,8 +81,8 @@ typedef struct
     int continues;
     int found;
     unsigned int kind;
+    int together;
     Reddo2dEditDrag drag;
-    unsigned int bone;
     Reddo2dPoseValues values;
     unsigned int changed;
 } ValuesRead;
@@ -164,66 +163,85 @@ static void values_kept(const Reddo2dPose *pose, Reddo2dEditDrag *drag)
     }
 }
 
-// The bone `bone`, as `drag` keeps it, put into the set of the put after the act of `read` on its own number
-static void values_bone_put(const Reddo2dPose *pose, const ValuesRead *read, unsigned int bone, Reddo2dEditDrag *drag)
+// The new values of the bone or the attachment that `drag` keeps, after the act of `read` on its own number, into
+// `values`. The answer has the bits of those that change
+static unsigned int values_one_put(const Reddo2dPose *pose, const ValuesRead *read, Reddo2dEditDrag *drag,
+                                   Reddo2dPoseValues *values)
 {
-    SkeletonEditorBones *const set = &s_values_set;
     const unsigned int tool = values_tool(read->at);
     const unsigned int second = values_second(read->at);
     float value[2];
     (void)EMBED_CALL(reddo2d_edit_values.read, Reddo2dEditCfg, .pose_read = pose, .drag = drag, .tool = tool,
                      .axes = values_axes(read->at), .transform_out = value);
     const float number = values_acted(read->act, values_shown(read->at, value[second]), read->operand);
-    set->bones[set->count] = bone;
-    set->from[set->count] = drag->local;
-    set->changed[set->count] = EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = pose, .drag = drag,
-                                          .tool = tool, .axes = g_skeleton_editor.axes, .options = second,
-                                          .x = values_shown(read->at, number), .values_out = &set->values[set->count]);
-    set->count += 1u;
+    return EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = pose, .drag = drag, .tool = tool,
+                      .axes = g_skeleton_editor.axes, .options = second, .x = values_shown(read->at, number),
+                      .values_out = values);
 }
 
-// The set of a put of `read` on the bone `bone` and on each other selected bone. An act that adds works from the bones
-// as they were at the first move. Else each bone takes its number under its parent after the change of that parent
+// each kept attachment of the selection put into the set of the put `read`
+static void values_items_put(const Reddo2dPose *pose, const ValuesRead *read)
+{
+    unsigned int own = REDDO2D_NONE;
+    Reddo2dEditDrag *kept = skeleton_editor_items_kept(0u, &own);
+    for (unsigned int at = 1u; kept != NULL; at += 1u)
+    {
+        Reddo2dPoseValues values;
+        const unsigned int changed = values_one_put(pose, read, kept, &values);
+        skeleton_editor_items_put(&s_values_set, own, &kept->local, &values, changed);
+        kept = skeleton_editor_items_kept(at, &own);
+    }
+}
+
+// The set of a put of `read` on the bone `bone`, or REDDO2D_NONE for an attachment, and on the rest of the selection.
+// An act that adds works from the selection as it was at the first move. Else each one takes its number under its
+// parent after the change of that parent
 static void values_set_made(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, const ValuesRead *read,
                             unsigned int bone)
 {
+    const int adds = read->act == '+';
+    const SkeletonEditorPress press = {.skeleton = skeleton,
+                                       .pose = pose,
+                                       .bone = bone,
+                                       .attachment = REDDO2D_NONE,
+                                       // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
+                                       .line = (unsigned int)read->line + 1u,
+                                       .tool = values_tool(read->at),
+                                       .axes = g_skeleton_editor.axes,
+                                       .every = !adds};
+    if (!read->continues)
+    {
+        skeleton_editor_bones_begun(&press);
+    }
     s_values_set.count = 0u;
-    s_values_set.lit = bone;
-    if (read->act == '+')
+    s_values_set.items = 0u;
+    s_values_set.line = skeleton_editor_bones_line();
+    unsigned int own = REDDO2D_NONE;
+    Reddo2dEditDrag *kept = skeleton_editor_bones_kept(0u, &own);
+    // the kept bones have the order of the table, and there a parent stands before its children
+    for (unsigned int at = 1u; kept != NULL; at += 1u)
     {
-        if (!read->continues)
+        if (!adds)
         {
-            s_values.press = read->drag;
-            skeleton_editor_bones_begun(skeleton, pose, bone, &s_values.press);
+            EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = own, .tool = press.tool,
+                       .axes = press.axes, .drag = kept);
         }
-        if (!skeleton_editor_bones_carried())
+        Reddo2dPoseValues values;
+        const unsigned int changed = values_one_put(pose, read, kept, &values);
+        skeleton_editor_bones_put(&s_values_set, own, &kept->local, &values, changed);
+        if (!adds)
         {
-            values_bone_put(pose, read, bone, &s_values.press);
+            pose->bones[own].local = values;
+            EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
         }
-        unsigned int other = REDDO2D_NONE;
-        Reddo2dEditDrag *kept = skeleton_editor_bones_kept(0u, &other);
-        for (unsigned int at = 1u; kept != NULL; at += 1u)
-        {
-            values_bone_put(pose, read, other, kept);
-            kept = skeleton_editor_bones_kept(at, &other);
-        }
-        return;
+        kept = skeleton_editor_bones_kept(at, &own);
     }
-    const int several = skeleton_editor_bone_picked(bone);
-    // a parent stands before its children in the table
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    if (!adds)
     {
-        if ((at != bone) && !(several && skeleton_editor_bone_picked(at)))
-        {
-            continue;
-        }
-        Reddo2dEditDrag drag;
-        EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = at, .tool = values_tool(read->at),
-                   .axes = g_skeleton_editor.axes, .drag = &drag);
-        values_bone_put(pose, read, at, &drag);
-        pose->bones[at].local = s_values_set.values[s_values_set.count - 1u];
-        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
+        // the attachments take their numbers on the changed bones
+        skeleton_editor_bones_begun(&press);
     }
+    values_items_put(pose, read);
 }
 
 // The bone whose statement is at the line of the read, posed as the editor shows it. Else it is the region there in
@@ -269,9 +287,11 @@ static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
     }
     else
     {
-        found = skeleton_editor_vertices_numbered(skeleton, pose, drag);
+        found = skeleton_editor_vertices_numbered(skeleton, pose, g_skeleton_editor.shape - 1u,
+                                                  g_skeleton_editor.vertex_picks, drag);
     }
-    if (read->puts && (bone != REDDO2D_NONE))
+    read->together = (bone != REDDO2D_NONE) || skeleton_editor_picks_several();
+    if (found && read->puts && read->together)
     {
         values_set_made(skeleton, pose, read, bone);
     }
@@ -285,7 +305,7 @@ static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
     {
         values_kept(pose, drag);
     }
-    read->bone = bone;
+
     const unsigned int attached = (region != REDDO2D_NONE) ? VALUES_REGION : VALUES_VERTICES;
     read->kind = (bone != REDDO2D_NONE) ? VALUES_BONE : attached;
     read->found = found;
@@ -382,17 +402,7 @@ static int values_put(unsigned int at, char act, float operand, float base, unsi
         return 0;
     }
     int changed = 1;
-    if (read.kind == VALUES_VERTICES)
-    {
-        changed =
-            skeleton_editor_vertices_number_put(editor->key, values_tool(at), &read.drag, &read.values, continues);
-        // the drag of a field keeps its press until the release
-        if (s_values.held == 0u)
-        {
-            skeleton_editor_vertices_released();
-        }
-    }
-    else if (read.kind == VALUES_BONE)
+    if (read.together)
     {
         // the bones on show follow the change of animate mode, also where no key takes it
         changed = skeleton_editor_bones_changed(editor->key, &s_values_set, drag) || !setup;
@@ -400,6 +410,16 @@ static int values_put(unsigned int at, char act, float operand, float base, unsi
         if (s_values.held == 0u)
         {
             skeleton_editor_compensate_released();
+        }
+    }
+    else if (read.kind == VALUES_VERTICES)
+    {
+        changed =
+            skeleton_editor_vertices_number_put(editor->key, values_tool(at), &read.drag, &read.values, continues);
+        // the drag of a field keeps its press until the release
+        if (s_values.held == 0u)
+        {
+            skeleton_editor_vertices_released();
         }
     }
     else

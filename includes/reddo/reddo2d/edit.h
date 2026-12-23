@@ -136,6 +136,16 @@ typedef struct
     Reddo2dEditVertices press;
 } Reddo2dEditVertexDrag;
 
+// The change of an attachment in a run of changes. First comes its place in the table. Then come its transform on the
+// bone of its `slot` at the press, and its new transform. Last come the bits of the values that change
+typedef struct
+{
+    unsigned int attachment;
+    Reddo2dPoseValues from;
+    Reddo2dPoseValues to;
+    unsigned int changed;
+} Reddo2dEditItem;
+
 // A drag of the Pose tool of Spine on a chain of bones, each an ancestor of the next. It holds the count of the bones
 // and their places in the table of the skeleton, the first bone first. Then, for each bone, come the matrix of its
 // parent, its own matrix, the values of its statement, and whether it is a root. Last comes the tip of the last bone
@@ -313,8 +323,12 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
 // and `changed_read` are those of the call before, and `options` has the bits of the user. `vertices_out` is room for
 // the vertices of an attachment.
 //
+// The `count` attachments of `items_read` take their own change first, in the order of the table. An attachment with
+// vertices moves them, and a mesh takes the rotation and the scale in its statement too.
+//
 // The first line goes into `places_out`, and then the line after the last, 0 for the end of the text. They stay the
-// same for each value of the bones. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
+// same for each value of the bones. Where `lines_out` is not NULL, it takes the line that the statement at `line` has
+// after the write. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args);
 
 // The statement of a new bone of the Create tool onto `out`, with its origin at the place `x`, `y` in `pose_read`. Its
@@ -372,6 +386,7 @@ struct Reddo2dEditCfg
     unsigned int changed;
     unsigned int *changed_out;
     const unsigned int *changed_read;
+    const Reddo2dEditItem *items_read;
     Reddo2dPose *poses;
     const char *text;
     unsigned int length;

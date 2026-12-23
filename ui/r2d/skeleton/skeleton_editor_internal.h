@@ -239,6 +239,7 @@ typedef struct
     float plot_snap;
     unsigned int graph_shape;
     unsigned long long bone_picks[R2D_SKELETON_PICK_WORDS];
+    unsigned long long slot_picks[R2D_SKELETON_SLOT_WORDS];
     unsigned int pick_bones;
     unsigned long long pick_cursor;
     int bone_boxing;
@@ -308,16 +309,49 @@ typedef struct
     unsigned int drag;
 } SkeletonEditorRun;
 
-// A change of some bones: their count, and the bone whose statement keeps the cursor. Then come the place of each
-// bone in the table, its values at the press and its new values. Last come the bits of the values that change
+// A press on the selection for a change of it. First come the skeleton and its pose. Then comes the bone or the
+// attachment under the pointer, the other REDDO2D_NONE. Then come the line of its statement from 1, the tool, the axes,
+// and the place of the press. With `alone` at 1, the bone takes the change alone. With `every` at 1, no selected bone
+// carries another
 typedef struct
 {
+    const Reddo2dSkeleton *skeleton;
+    const Reddo2dPose *pose;
+    unsigned int bone;
+    unsigned int attachment;
+    unsigned int line;
+    unsigned int tool;
+    unsigned int axes;
+    float x;
+    float y;
+    int alone;
+    int every;
+} SkeletonEditorPress;
+
+// The move of a drag of the one under the pointer: its drag, and its new values with the bits of those that change.
+// Then come the reach and the keys of the move
+typedef struct
+{
+    Reddo2dEditDrag *drag;
+    const Reddo2dPoseValues *values;
+    unsigned int changed;
+    float grip;
+    unsigned int keep;
+} SkeletonEditorMove;
+
+// A change of some bones: the line from 1 of the statement that keeps the cursor, and the count of the bones. Then come
+// the place of each bone in the table, its values at the press and its new values. The bits of the values that change
+// follow. Last come the changes of attachments with their count
+typedef struct
+{
+    unsigned int line;
     unsigned int count;
-    unsigned int lit;
     unsigned int bones[REDDO2D_BONES];
     Reddo2dPoseValues from[REDDO2D_BONES];
     Reddo2dPoseValues values[REDDO2D_BONES];
     unsigned int changed[REDDO2D_BONES];
+    unsigned int items;
+    Reddo2dEditItem item[REDDO2D_SLOTS];
 } SkeletonEditorBones;
 
 // The skeleton of the text read into tables of a temporary cell, given to the use, and given back. 1 where the text
@@ -350,7 +384,7 @@ void skeleton_editor_hidden_posed(Reddo2dPose *pose);
 // A read of the text of the view: the text, the use of its skeleton, and the place of a press or a move. The keys and
 // the grip of the press follow. The line of a row of the tree from 1 follows, then a key or a count of presses, and
 // whether a drag begins. The line from 1 of the statement of the selected attachment that the read finds comes next. A
-// vertex and an answer of the use end the record
+// vertex and an answer of the use come after it. With `finds` at 1, the read finds an image and selects nothing
 typedef struct
 {
     const char *text;
@@ -366,6 +400,7 @@ typedef struct
     unsigned int found;
     unsigned int vertex;
     unsigned int answer;
+    int finds;
 } SkeletonVertexRead;
 
 // The text of the view `key` read once for `read`, and its skeleton given to the use of the read
@@ -461,10 +496,11 @@ int skeleton_editor_vertices_tool_moved(const char *key, unsigned int tool, cons
                                         int continues);
 // the drag of vertices ended
 void skeleton_editor_vertices_released(void);
-// The numbers of the selected attachment with vertices into `drag`, as those of a bone on the bone of its `slot`. 1, or
-// 0 where no such attachment is the selection, or where the mode moves none
-// (skeleton_editor_vertices_values.c)
-int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, Reddo2dEditDrag *drag);
+// The numbers of the attachment with vertices of the `slot` `slot` into `drag`, as those of a bone on the bone of the
+// `slot`. The bits of `picks` name the selected vertices, and NULL stands for none. 1, or 0 where the `slot` shows no
+// such attachment, or where the mode moves none (skeleton_editor_vertices_values.c)
+int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int slot,
+                                      const unsigned long long *picks, Reddo2dEditDrag *drag);
 // The new numbers `to` of `tool` put on that attachment, whose numbers are in `from`. With `continues` at 1, the change
 // is from the numbers of the first call of a drag. 1 where the attachment changed (skeleton_editor_vertices_values.c)
 int skeleton_editor_vertices_number_put(const char *key, unsigned int tool, const Reddo2dEditDrag *from,
@@ -886,15 +922,19 @@ void skeleton_editor_key_states(unsigned int *states);
 // of undo `drag`. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, const Reddo2dPoseValues *values,
                                 const unsigned int *changed, unsigned int drag);
-// The selected bones beside the bone `bone` kept as they are in `pose`, for the drag `drag` of that bone. A `drag` of
-// NULL keeps none (skeleton_editor_bones.c). The next six are in that file too
-void skeleton_editor_bones_begun(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int bone,
-                                 const Reddo2dEditDrag *drag);
-// `set` with the bone `bone` alone, from the values `from` to `values`, with the bits `changed`
-void skeleton_editor_bones_one(SkeletonEditorBones *set, unsigned int bone, const Reddo2dPoseValues *from,
+// The selection kept as it is in the pose of `press` (skeleton_editor_bones.c). The next nine are in that file too
+void skeleton_editor_bones_begun(const SkeletonEditorPress *press);
+// The drag of the attachment that the `slot` `slot` shows, begun at the place of `press` into `drag`. The answer is the
+// attachment that takes the change, or REDDO2D_NONE where the tools take none
+unsigned int skeleton_editor_item_begun(const SkeletonEditorPress *press, unsigned int slot, Reddo2dEditDrag *drag);
+// the bone `bone` put into `set`, from the values `from` to `values`, with the bits `changed`
+void skeleton_editor_bones_put(SkeletonEditorBones *set, unsigned int bone, const Reddo2dPoseValues *from,
                                const Reddo2dPoseValues *values, unsigned int changed);
-// the kept bones put into `set` after the bone of `drag`, each with the change of the last move of `drag`
-void skeleton_editor_bones_moved(SkeletonEditorBones *set, Reddo2dEditDrag *drag, float grip, unsigned int keep);
+// the attachment `attachment` put into `set` in the same way
+void skeleton_editor_items_put(SkeletonEditorBones *set, unsigned int attachment, const Reddo2dPoseValues *from,
+                               const Reddo2dPoseValues *values, unsigned int changed);
+// the kept selection put into `set`, each with the change of the move `move`
+void skeleton_editor_bones_moved(SkeletonEditorBones *set, const SkeletonEditorMove *move);
 // The change `set` given to the bones in the view `key` as the step of undo `drag`, with Compensation where it is on. 1
 // where the text changed
 int skeleton_editor_bones_changed(const char *key, const SkeletonEditorBones *set, unsigned int drag);
@@ -902,8 +942,10 @@ int skeleton_editor_bones_changed(const char *key, const SkeletonEditorBones *se
 int skeleton_editor_bones_written(const char *key, const SkeletonEditorBones *set, unsigned int drag);
 // The drag at the press of the kept bone `at`, with its place in the table into `bone`. NULL after the last
 Reddo2dEditDrag *skeleton_editor_bones_kept(unsigned int at, unsigned int *bone);
-// 1 where another selected bone carries the bone of the press
-int skeleton_editor_bones_carried(void);
+// the same for the kept attachment `at`
+Reddo2dEditDrag *skeleton_editor_items_kept(unsigned int at, unsigned int *attachment);
+// the line from 1 of the statement of the press
+unsigned int skeleton_editor_bones_line(void);
 // The options of Compensation that act in the mode, bits of REDDO2D_COMPENSATE_* (skeleton_editor_compensate.c). The
 // next three are in that file too
 unsigned int skeleton_editor_compensating(void);
@@ -937,7 +979,15 @@ const float *skeleton_editor_bone_tip(void);
 void skeleton_editor_selects_followed(void);
 // the history and the groups of the selection emptied (skeleton_editor_selects.c)
 void skeleton_editor_selects_cleared(void);
-// the rows of the selected bones marked in the tree (skeleton_editor_picks.c)
+// 1 where the selection has the attachment of the `slot` `slot`, else 0 (skeleton_editor_picks.c)
+int skeleton_editor_slot_picked(unsigned int slot);
+// the line from 1 of the row of the attachment that the `slot` `slot` shows, or 0 (skeleton_editor_picks.c)
+unsigned long long skeleton_editor_slot_line(unsigned int slot);
+// 1 where the selection has more than one thing, and an attachment is among them (skeleton_editor_picks.c)
+int skeleton_editor_picks_several(void);
+// the `slot` that shows the attachment `attachment`, or REDDO2D_NONE (skeleton_editor_visible.c)
+unsigned int skeleton_editor_attachment_slot(unsigned int attachment);
+// the rows of the selected bones and attachments marked in the tree (skeleton_editor_picks.c)
 void skeleton_editor_picks_states(void);
 // The box of the bones ended at the release, and the bones whose origin lies in it selected. The cursor of the text
 // goes to the first of them, where it is on none of them (skeleton_editor_picks.c)

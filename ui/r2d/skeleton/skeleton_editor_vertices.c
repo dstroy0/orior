@@ -357,7 +357,18 @@ static void vertices_imaged(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int slot = skeleton_editor_image_found(skeleton, pose, read->x, read->y);
     const unsigned int at = (slot != REDDO2D_NONE) ? pose->slots[slot].attachment : REDDO2D_NONE;
     g_platform_guard->buf_release(pose, g_skeleton_owner);
-    if ((at != REDDO2D_NONE) && ((slot + 1u) != g_skeleton_editor.shape))
+    if ((at != REDDO2D_NONE) && read->finds)
+    {
+        read->found = skeleton->attachments[at].line;
+    }
+    else if ((at != REDDO2D_NONE) && skeleton_editor_picks_several() && skeleton_editor_slot_picked(slot))
+    {
+        // the drag of the whole selection begins with this attachment
+        vertices_shaped(slot);
+        vertices_kept(&skeleton->attachments[at]);
+        read->found = skeleton->attachments[at].line;
+    }
+    else if ((at != REDDO2D_NONE) && ((slot + 1u) != g_skeleton_editor.shape))
     {
         vertices_shaped(slot);
         vertices_kept(&skeleton->attachments[at]);
@@ -375,7 +386,7 @@ unsigned long long r2d_skeleton_vertices_imaged(const R2dSkeletonEditorCfg *args
         return 0ULL;
     }
     vertices_drag_put(args->x, args->y, 0);
-    SkeletonVertexRead read = {.use = vertices_imaged, .x = args->x, .y = args->y, .begins = 1};
+    SkeletonVertexRead read = {.use = vertices_imaged, .x = args->x, .y = args->y, .begins = 1, .finds = args->adds};
     skeleton_editor_vertices_each(args->key, &read);
     s_vertex_drag.tooled = s_vertex_drag.held;
     s_vertex_drag.grip = args->grip;
@@ -397,10 +408,21 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
     SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int slot = REDDO2D_NONE;
     unsigned int vertex = REDDO2D_NONE;
+    const int several = skeleton_editor_picks_several();
+    // the vertices of one attachment alone take a press first
+    if (several && (args->at == 0u))
+    {
+        return 0ULL;
+    }
     vertices_nearest(args, args->at == 0u, &slot, &vertex);
     if ((vertex == REDDO2D_NONE) || (vertex >= REDDO2D_EDIT_VERTICES))
     {
         return 0ULL;
+    }
+    if ((args->at != 0u) && (args->adds || (several && skeleton_editor_slot_picked(slot))))
+    {
+        // the view puts the attachment into the selection, or drags the whole selection
+        return skeleton_editor_slot_line(slot);
     }
     vertices_shaped(slot);
     unsigned long long *const word = &editor->vertex_picks[vertex / 64u];

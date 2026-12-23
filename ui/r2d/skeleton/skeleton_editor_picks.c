@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_picks.c: the selection of the bones in the viewport, as Spine selects more than one bone. The
-// selection holds one bit for each bone, in the order of the skeleton. It holds while the bones of the text keep their
-// count. It holds while the cursor of the text stays at the line of the last change of the selection too. A move of
-// the cursor to another statement ends the selection, and the bone of the cursor alone stays lit.
+// skeleton_editor_picks.c: the selection of the bones and the attachments, as Spine selects more than one thing. The
+// selection holds one bit for each bone, in the order of the skeleton, and one for each `slot` whose attachment is in
+// it. It holds while the bones of the text keep their count. It holds while the cursor of the text stays at the line of
+// the last change of the selection too. A move of the cursor to another statement ends the selection, and the bone of
+// the cursor alone stays lit.
 //
 // A press on a bone outside the selection makes the bone the whole selection, and a press on a selected bone keeps the
 // selection. Ctrl puts the bone into the selection or out of it. A box selects each bone whose origin lies in it at the
@@ -40,6 +41,7 @@ static void picks_emptied(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bone_picks, .val = 0u, .bytes = sizeof(editor->bone_picks));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->slot_picks, .val = 0u, .bytes = sizeof(editor->slot_picks));
     editor->pick_bones = editor->head.bones;
 }
 
@@ -49,60 +51,137 @@ int skeleton_editor_bone_picked(unsigned int bone)
            (((*picks_word(bone) >> (bone % 64u)) & 1ULL) != 0ULL);
 }
 
+unsigned long long skeleton_editor_slot_line(unsigned int slot)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned long long line = 0ULL;
+    for (unsigned int row = 0u; (line == 0ULL) && (row < editor->rows); row += 1u)
+    {
+        const int own = (editor->tree[row].kind == REDDO2D_TREE_ATTACHMENT) &&
+                        (skeleton_editor_attachment_slot(editor->tree_places[row]) == slot);
+        line = own ? editor->tree[row].line : 0ULL;
+    }
+    return line;
+}
+
+int skeleton_editor_slot_picked(unsigned int slot)
+{
+    return skeleton_editor_picks_held() && (slot < REDDO2D_SLOTS) &&
+           (((g_skeleton_editor.slot_picks[slot / 64u] >> (slot % 64u)) & 1ULL) != 0ULL);
+}
+
+int skeleton_editor_picks_several(void)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned long long slots = 0ULL;
+    unsigned int filled = 0u;
+    int pairs = 0;
+    for (unsigned int word = 0u; word < R2D_SKELETON_PICK_WORDS; word += 1u)
+    {
+        const unsigned long long own = editor->bone_picks[word];
+        filled += (own != 0ULL) ? 1u : 0u;
+    }
+    for (unsigned int word = 0u; word < R2D_SKELETON_SLOT_WORDS; word += 1u)
+    {
+        const unsigned long long own = editor->slot_picks[word];
+        slots |= own;
+        filled += (own != 0ULL) ? 1u : 0u;
+        // a word with its lowest bit gone has a bit left where it had two
+        pairs = pairs || ((own & (own - 1ULL)) != 0ULL);
+    }
+    return (slots != 0ULL) && (pairs || (filled > 1u)) && skeleton_editor_picks_held();
+}
+
+// The word of the selection for the row `row` of the tree, with its bit into `bit`. A row of a bone has one, and so has
+// a row of an attachment that its `slot` shows. NULL for each other row
+static unsigned long long *picks_row(unsigned int row, unsigned long long *bit)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned int kind = editor->tree[row].kind;
+    const unsigned int place = editor->tree_places[row];
+    if ((kind == REDDO2D_TREE_BONE) && (place < REDDO2D_BONES))
+    {
+        *bit = 1ULL << (place % 64u);
+        return picks_word(place);
+    }
+    const unsigned int slot = (kind == REDDO2D_TREE_ATTACHMENT) ? skeleton_editor_attachment_slot(place) : REDDO2D_NONE;
+    if (slot >= REDDO2D_SLOTS)
+    {
+        return NULL;
+    }
+    *bit = 1ULL << (slot % 64u);
+    return &editor->slot_picks[slot / 64u];
+}
+
 void skeleton_editor_picks_states(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const int held = skeleton_editor_picks_held();
     for (unsigned int row = 0u; row < editor->rows; row += 1u)
     {
-        const unsigned int bone = editor->tree_places[row];
-        const int own = held && (editor->tree[row].kind == REDDO2D_TREE_BONE) && (bone < REDDO2D_BONES);
-        editor->tree[row].selected = (own && (((*picks_word(bone) >> (bone % 64u)) & 1ULL) != 0ULL)) ? 1u : 0u;
+        unsigned long long bit = 0ULL;
+        const unsigned long long *const word = held ? picks_row(row, &bit) : NULL;
+        editor->tree[row].selected = ((word != NULL) && ((*word & bit) != 0ULL)) ? 1u : 0u;
     }
 }
 
-// the bone whose statement is at the line `line` from 1, or REDDO2D_NONE
-static unsigned int picks_bone(unsigned long long line)
+// The word of the selection for the bone or the attachment whose statement is at the line `line` from 1, with its bit
+// into `bit`. NULL where the line has neither
+static unsigned long long *picks_line(unsigned long long line, unsigned long long *bit)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    unsigned int bone = REDDO2D_NONE;
     for (unsigned int at = 0u; at < editor->head.bones; at += 1u)
     {
-        bone = ((unsigned long long)editor->head.bone_lines[at] == line) ? at : bone;
+        if ((unsigned long long)editor->head.bone_lines[at] == line)
+        {
+            *bit = 1ULL << (at % 64u);
+            return picks_word(at);
+        }
     }
-    return bone;
+    unsigned long long *word = NULL;
+    for (unsigned int row = 0u; (word == NULL) && (row < editor->rows); row += 1u)
+    {
+        word = ((unsigned long long)editor->tree[row].line == line) ? picks_row(row, bit) : NULL;
+    }
+    return word;
 }
 
 unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    const unsigned int bone = picks_bone(args->line);
-    if (bone == REDDO2D_NONE)
+    unsigned long long bit = 0ULL;
+    unsigned long long *const word = picks_line(args->line, &bit);
+    if (word == NULL)
     {
         return 0ULL;
     }
     if (!skeleton_editor_picks_held())
     {
-        // the bone of the cursor is a selection too, and Ctrl adds to it
-        const unsigned int lit = args->adds ? picks_bone(picks_cursor() + 1ULL) : REDDO2D_NONE;
+        // the bone or the attachment of the cursor is a selection too, and Ctrl adds to it
+        unsigned long long lit = 0ULL;
+        unsigned long long *const cursor = args->adds ? picks_line(picks_cursor() + 1ULL, &lit) : NULL;
         picks_emptied();
-        if (lit != REDDO2D_NONE)
+        if (cursor != NULL)
         {
-            *picks_word(lit) |= 1ULL << (lit % 64u);
+            *cursor |= lit;
         }
     }
-    else if (!args->adds && !skeleton_editor_bone_picked(bone))
+    else if (!args->adds && ((*word & bit) == 0ULL))
     {
         picks_emptied();
     }
-    const unsigned long long bit = 1ULL << (bone % 64u);
-    unsigned long long *const word = picks_word(bone);
     *word = args->adds ? (*word ^ bit) : (*word | bit);
     unsigned long long line = ((*word & bit) != 0ULL) ? args->line : 0ULL;
     for (unsigned int at = 0u; (line == 0ULL) && (at < editor->head.bones); at += 1u)
     {
         const int picked = ((*picks_word(at) >> (at % 64u)) & 1ULL) != 0ULL;
         line = picked ? editor->head.bone_lines[at] : line;
+    }
+    for (unsigned int row = 0u; (line == 0ULL) && (row < editor->rows); row += 1u)
+    {
+        unsigned long long own = 0ULL;
+        const unsigned long long *const held = picks_row(row, &own);
+        line = ((held != NULL) && ((*held & own) != 0ULL)) ? editor->tree[row].line : line;
     }
     // the view puts the cursor on the statement of the bone, at its line from 0
     g_skeleton_editor.pick_cursor = (line != 0ULL) ? (line - 1ULL) : (unsigned long long)REDDO2D_NONE;

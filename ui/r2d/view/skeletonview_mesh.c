@@ -180,6 +180,7 @@ void skeletonview_wire_draw(const SkeletonviewCtx *args, unsigned int at)
     const R2dSkeletonEditorShown *const shown = args->shown;
     const Reddo2dBakeOutline *const outline = &shown->outlines[at];
     const int selected = outline->slot == shown->shape_slot;
+    const int picked = EMBED_CALL(skeletonview_slot_picked, SkeletonviewCtx, .shown = shown, .at = outline->slot);
     // Edit Mesh draws its own mesh
     const int edited = selected && (shown->mesh.editing != 0u);
     for (unsigned int wire = 0u; !edited && (wire < shown->wire_count); wire += 1u)
@@ -187,7 +188,7 @@ void skeletonview_wire_draw(const SkeletonviewCtx *args, unsigned int at)
         const R2dSkeletonWire *const own = &shown->wires[wire];
         // a bake of an older text can have another count of vertices, and the next bake draws the mesh again
         if ((own->attachment == outline->attachment) && (own->vertices == outline->count) &&
-            (own->vertices <= REDDO2D_EDIT_VERTICES) && (selected || (own->wireframe != 0u)))
+            (own->vertices <= REDDO2D_EDIT_VERTICES) && (selected || picked || (own->wireframe != 0u)))
         {
             const R2dSkeletonMeshShown mesh = {.options = R2D_SKELETON_MESH_TRIANGLES,
                                                .places = shown->outline_places + (2u * outline->first),

@@ -241,18 +241,23 @@ static void edit_vertex_path_moved(const Reddo2dEditVertexDrag *drag, float move
 
 void edit_vertices_placed(const Reddo2dEditCfg *args, const float *places)
 {
-    const Reddo2dEditVertices *const press = &args->vertex_drag_read->press;
     Reddo2dEditVertices *const set = args->vertices_out;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set, .src = press, .bytes = sizeof(Reddo2dEditVertices));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set, .src = &args->vertex_drag_read->press,
+               .bytes = sizeof(Reddo2dEditVertices));
+    edit_vertices_put_at(set, args->pose_read, places);
+}
+
+void edit_vertices_put_at(Reddo2dEditVertices *set, const Reddo2dPose *pose, const float *places)
+{
     unsigned int number = 0u;
     unsigned int weight = 0u;
-    for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
+    for (unsigned int vertex = 0u; vertex < set->vertices; vertex += 1u)
     {
-        const unsigned int size = edit_vertex_size(press, number);
-        edit_vertex_shifted(set, args->pose_read, vertex, number, weight, places[2u * vertex],
-                            places[(2u * vertex) + 1u]);
+        // a move of a vertex keeps the count of its bones
+        const unsigned int size = edit_vertex_size(set, number);
+        edit_vertex_shifted(set, pose, vertex, number, weight, places[2u * vertex], places[(2u * vertex) + 1u]);
         number += size;
-        weight += (press->weighted != 0u) ? ((size - 1u) / 3u) : 0u;
+        weight += (set->weighted != 0u) ? ((size - 1u) / 3u) : 0u;
     }
 }
 

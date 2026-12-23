@@ -423,6 +423,7 @@ typedef struct
 // R2D_SKELETON_TREE_DOT_OFF. It is R2D_SKELETON_TREE_DOT_NONE for each other row.
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
 // where its arrow hides them (skeleton_editor_fold.c). `selected` is 1 for the row of a selected bone
+// or attachment
 typedef struct
 {
     unsigned long long id;
@@ -579,7 +580,9 @@ typedef struct
     const float *sheet_boxes;
     unsigned int sheet_box_count;
     R2dSkeletonPreviewShown preview;
+    // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none
     const unsigned long long *bone_picks;
+    const unsigned long long *slot_picks;
     int bone_boxing;
     float bone_box[4];
     const Reddo2dBakeOutline *outlines;
@@ -762,6 +765,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args);
 #define R2D_SKELETON_OUTLINE_VERTICES 16384u
 // the words of the bits of the selected bones, one bit for each bone in the order of the skeleton
 #define R2D_SKELETON_PICK_WORDS (REDDO2D_BONES / 64u)
+// the words with a bit for each `slot`
+#define R2D_SKELETON_SLOT_WORDS (REDDO2D_SLOTS / 64u)
 _Static_assert((REDDO2D_BONES % 64u) == 0u, "skeleton_editor.h: the bits of the selected bones fill whole words");
 
 // the tool `tool` and the axes `axes` picked
@@ -769,9 +774,10 @@ void r2d_skeleton_editor_picked(const R2dSkeletonEditorCfg *args);
 // The line of the statement of the bone nearest the place `x`, `y`, from 1. 0 where no bone is inside `grip` units of
 // the place
 unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args);
-// The drag of the bone whose statement is at `line`, from 0, begun at the place `x`, `y`. The drag reads the text of
-// the view, and poses its setup as the bake does. In animate mode it poses the active animation at the frame on show,
-// with the changes that no key holds. 1, or 0 where the text does not read, or where no bone has its statement at
+// The drag of the bone whose statement is at `line`, from 0, begun at the place `x`, `y`. Where the selection has more
+// than one thing, `line` can be that of an attachment, and the whole selection takes the drag. The drag reads the text
+// of the view, and poses its setup as the bake does. In animate mode it poses the active animation at the frame on
+// show, with the changes that no key holds. 1, or 0 where the text does not read, or where no bone has its statement at
 // `line`
 int r2d_skeleton_editor_grabbed(const R2dSkeletonEditorCfg *args);
 // The bone of the drag moved to the place `x`, `y`, with `grip` units the reach of a press. In setup mode its
@@ -1406,11 +1412,12 @@ EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .inherited = r2d_skeleton_mesh_inherited,
 };
 
-// The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as
-// Ctrl gives, the bone goes into the selection or out of it. Else a bone outside the selection becomes the whole
-// selection, and a selected bone keeps the selection.
-// The answer is the line from 1 that the cursor of the text takes, and that is the line of the bone. Where the bone
-// went out, it is the line of the first bone in the selection, or 0 where the selection is empty
+// The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). An attachment that its
+// `slot` shows goes the same way. Where `adds` is 1, as Ctrl gives, it goes into the selection or out of it.
+// Else one outside the selection becomes the whole selection, and a selected one keeps the selection.
+//
+// The answer is the line from 1 that the cursor of the text takes, and that is the line of the statement. Where the
+// thing went out, it is the line of the first one in the selection, or 0 where the selection is empty
 unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args);
 // the selection of the bones ended
 void r2d_skeleton_bones_cleared(const R2dSkeletonEditorCfg *args);
@@ -1481,7 +1488,8 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
 int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args);
 // A press at `x`, `y` inside the image of a region or of a mesh that is not the selection. The one in front becomes the
 // selection, and a drag of the tool of the toolbar begins on it. The answer is the line of its statement from 1. It is
-// 0 for no such image, in the edit of a path or a mesh, or with Shear or the Pose tool (skeleton_editor_vertices.c)
+// 0 for no such image, in the edit of a path or a mesh, or with Shear or the Pose tool. With `adds` at 1, or for an
+// image among several selected things, the answer is the line alone (skeleton_editor_vertices.c)
 unsigned long long r2d_skeleton_vertices_imaged(const R2dSkeletonEditorCfg *args);
 // The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox`, a clip, a mesh or a region that its
 // `slot` shows becomes the selection, and a row of another kind ends the selection

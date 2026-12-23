@@ -26,12 +26,15 @@ static Reddo2dEditVertices s_vertices_taken;
 // the numbers of the attachment at the press of a drag of a field
 static Reddo2dPoseValues s_vertices_pressed;
 
-int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, Reddo2dEditDrag *drag)
+int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int slot,
+                                      const unsigned long long *picks, Reddo2dEditDrag *drag)
 {
+    static const unsigned long long s_none[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    const unsigned int at = skeleton_editor_vertices_shown(skeleton, pose);
+    const unsigned long long *const held = (picks != NULL) ? picks : s_none;
+    const unsigned int at = (slot < skeleton->count.slots) ? pose->slots[slot].attachment : REDDO2D_NONE;
     if ((at == REDDO2D_NONE) || (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_REGION) ||
-        !EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose, .slot = editor->shape - 1u,
+        !EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose, .slot = slot,
                     .vertices_out = &s_vertices_taken) ||
         (s_vertices_taken.vertices == 0u))
     {
@@ -46,7 +49,7 @@ int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Red
     unsigned long long picked = 0ULL;
     for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
     {
-        picked |= editor->vertex_picks[word];
+        picked |= held[word];
     }
     // a linked mesh has the vertices and the transform of its parent
     const double *const value = skeleton->attachments[s_vertices_taken.attachment].value;
@@ -58,7 +61,7 @@ int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Red
     float center[2] = {0.0f, 0.0f};
     (void)EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg,
                      .places_read = (deformed != NULL) ? deformed : s_vertices_taken.world, .count = count,
-                     .options = s_vertices_taken.type, .vertex_picks = editor->vertex_picks, .transform_out = center);
+                     .options = s_vertices_taken.type, .vertex_picks = held, .transform_out = center);
     const Reddo2dPoseBone *const bone = &pose->bones[skeleton->slots[s_vertices_taken.slot].bone];
     const float size = (bone->a * bone->d) - (bone->b * bone->c);
     if (arith_abs_f32(size) < VERTICES_SMALL)

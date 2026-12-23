@@ -160,6 +160,13 @@ static void outlines_origin(const SkeletonviewCtx *args)
     }
 }
 
+int skeletonview_slot_picked(const SkeletonviewCtx *args)
+{
+    const unsigned long long *const picks = args->shown->slot_picks;
+    return (picks != NULL) && (args->at < REDDO2D_SLOTS) &&
+           (((picks[args->at / 64u] >> (args->at % 64u)) & 1ULL) != 0ULL);
+}
+
 void skeletonview_outlines_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
@@ -174,7 +181,8 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
             continue;
         }
         // a region draws its lines only as the selection
-        if ((outline->type == REDDO2D_ATTACHMENT_REGION) && (outline->slot != shown->shape_slot))
+        if ((outline->type == REDDO2D_ATTACHMENT_REGION) && (outline->slot != shown->shape_slot) &&
+            !EMBED_CALL(skeletonview_slot_picked, SkeletonviewCtx, .shown = shown, .at = outline->slot))
         {
             continue;
         }
@@ -312,9 +320,10 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     {
         return WORK_TAKEN;
     }
-    if (shown->tree[row].kind == REDDO2D_TREE_BONE)
+    if ((shown->tree[row].kind == REDDO2D_TREE_BONE) ||
+        ((shown->tree[row].kind == REDDO2D_TREE_ATTACHMENT) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON)))
     {
-        // Ctrl puts the bone into the selection or out of it, and a press alone selects the bone alone
+        // Ctrl puts the bone or the attachment into the selection or out of it, and a press alone selects it alone
         const int adds = (args->work->mods & MOD_CONTROL) != 0u;
         if (!adds)
         {
@@ -324,19 +333,20 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
             EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line, .adds = adds);
         if (adds && (kept != shown->tree[row].line))
         {
-            // the bone went out, and the cursor goes to a bone in the selection
+            // the row went out, and the cursor goes to another one of the selection
             EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = shown->rows);
             if (kept == 0ULL)
             {
                 return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);
             }
             EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
+            EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = kept);
             return WORK_CURSOR;
         }
     }
     (void)EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);
-    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = shown->tree[row].line);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[row].line);
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = shown->tree[row].line);
     return WORK_CURSOR;
 }
 

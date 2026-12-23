@@ -44,8 +44,8 @@ void skeleton_editor_chain_dragged(float x, float y, SkeletonEditorBones *set)
     const unsigned int changed = EMBED_CALL(reddo2d_edit.chain_moved, Reddo2dEditCfg, .chain_read = chain, .x = x,
                                             .y = y, .values_out = set->values);
     set->count = chain->count;
-    // the last bone of the chain is the bone of the press
-    set->lit = chain->bones[chain->count - 1u];
+    set->items = 0u;
+    set->line = skeleton_editor_bones_line();
     for (unsigned int at = 0u; at < chain->count; at += 1u)
     {
         set->bones[at] = chain->bones[at];

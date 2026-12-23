@@ -161,7 +161,10 @@ static void compensate_run_made(CompensateRead *read, const Reddo2dSkeleton *ske
 {
     const size_t statements = (size_t)skeleton->count.bones + skeleton->count.attachments;
     const size_t numbers = (size_t)skeleton->count.numbers + skeleton->count.links;
-    const size_t room = (size_t)read->run.length + (statements * COMPENSATE_ADDS) + (numbers * COMPENSATE_NUMBER);
+    // a changed mesh has its statement twice until the write takes the old one out
+    const size_t heads = (read->set->items != 0u) ? (size_t)read->run.length : 0u;
+    const size_t room =
+        (size_t)read->run.length + heads + (statements * COMPENSATE_ADDS) + (numbers * COMPENSATE_NUMBER);
     read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
     if (read->run.cell == NULL)
     {
@@ -169,12 +172,14 @@ static void compensate_run_made(CompensateRead *read, const Reddo2dSkeleton *ske
     }
     VerbaLinea out = mmgr_line_over(read->run.cell, room);
     unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
     const int made = EMBED_CALL(reddo2d_edit_compensation.written, Reddo2dEditCfg, .text = read->run.text,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .length = (unsigned int)read->run.length, .poses = poses, .vertex_picks = picks,
-                                .changed_read = changed, .options = compensate_options(),
+                                .changed_read = changed, .items_read = read->set->item, .count = read->set->items,
+                                .line = read->set->line, .lines_out = &line, .options = compensate_options(),
                                 .vertices_out = &s_compensate_made, .out = &out, .places_out = places);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? skeleton->bones[read->set->lit].line : 0u);
+    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
 }
 
 // the move of the read worked out from the press, in the skeleton of the text of the press
@@ -245,10 +250,11 @@ static int compensate_run_put(const char *key, CompensateRead *read)
 
 int skeleton_editor_compensate_moved(const char *key, const SkeletonEditorBones *set, unsigned int drag, int *changes)
 {
-    if ((compensate_options() == 0u) || (set->lit >= REDDO2D_BONES))
+    if ((compensate_options() == 0u) && (set->items == 0u))
     {
         return 0;
     }
+    const int selected = skeleton_editor_picks_held();
     if (!s_compensate.held)
     {
         compensate_dropped();
@@ -278,6 +284,11 @@ int skeleton_editor_compensate_moved(const char *key, const SkeletonEditorBones 
     {
         const int animate = g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE;
         *changes = animate ? read.keyed : compensate_run_put(key, &read);
+        if (selected && !animate && *changes)
+        {
+            // the statement can have a new line, and the selection stays with it
+            g_skeleton_editor.pick_cursor = skeleton_editor_cursor_line() - 1ULL;
+        }
     }
     g_platform_guard->buf_release(text, g_skeleton_owner);
     return read.made;

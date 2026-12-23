@@ -20,14 +20,13 @@
 // the bytes of a statement of a bone that a drag writes at most
 #define SKELETON_DRAG_LINE_BYTES 1024u
 
-// The drag that a press began: whether one holds, and whether it is a drag of the Pose tool on a chain. Then comes the
-// place of its bone. Then come whether a write of it went to the
+// The drag that a press began: whether one holds, and whether it is a drag of the Pose tool on a chain. Then come
+// whether a write of it went to the
 // view, and the place of the press in the units of the pose. Last comes the drag of the edit
 typedef struct
 {
     int held;
     int chained;
-    unsigned int bone;
     int written;
     float x;
     float y;
@@ -39,7 +38,7 @@ static SkeletonDrag s_skeleton_drag;
 static SkeletonEditorBones s_skeleton_drag_set;
 
 // The read of a press: the place of the press in the units of the pose, and the reach of a press. Then the line of the
-// statement of the bone, from 0, the place of the bone, and whether the drag began. Last comes whether it is a drag of
+// statement of the bone, from 0, and whether the drag began. Last comes whether it is a drag of
 // the Pose tool on a chain
 typedef struct
 {
@@ -47,7 +46,6 @@ typedef struct
     float y;
     float grip;
     unsigned long long line;
-    unsigned int bone;
     int begun;
     int chained;
 } SkeletonDragRead;
@@ -77,13 +75,35 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
     {
         bone = ((unsigned long long)skeleton->bones[at].line == read->line + 1ULL) ? at : bone;
     }
-    Reddo2dPose *const pose =
-        (bone != REDDO2D_NONE) ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner) : NULL;
+    // an attachment takes the drag here only with others of the selection
+    const int shaped = (bone == REDDO2D_NONE) && (editor->shape != 0u) && skeleton_editor_picks_several() &&
+                       (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (editor->tool < REDDO2D_TOOL_SHEAR);
+    Reddo2dPose *const pose = ((bone != REDDO2D_NONE) || shaped)
+                                  ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner)
+                                  : NULL;
     if (pose == NULL)
     {
         return;
     }
     skeleton_editor_posed(skeleton, pose);
+    SkeletonEditorPress press = {.skeleton = skeleton,
+                                 .pose = pose,
+                                 .bone = bone,
+                                 .attachment = REDDO2D_NONE,
+                                 // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
+                                 .line = (unsigned int)read->line + 1u,
+                                 .tool = editor->tool,
+                                 .axes = editor->axes,
+                                 .x = read->x,
+                                 .y = read->y};
+    if (shaped)
+    {
+        press.attachment = skeleton_editor_item_begun(&press, editor->shape - 1u, &s_skeleton_drag.drag);
+        read->begun = press.attachment != REDDO2D_NONE;
+        skeleton_editor_bones_begun(&press);
+        g_platform_guard->buf_release(pose, g_skeleton_owner);
+        return;
+    }
     // the Pose tool translates the bone from a press at its origin, and else turns its chain
     const Reddo2dPoseBone *const posed = &pose->bones[bone];
     const float across = read->x - posed->world_x;
@@ -95,12 +115,12 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
     {
         skeleton_editor_chain_begun(skeleton, pose, bone);
     }
-    const unsigned int tool = posing ? REDDO2D_TOOL_TRANSLATE : editor->tool;
-    EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = tool, .axes = editor->axes,
-               .x = read->x, .y = read->y, .drag = &s_skeleton_drag.drag);
     // the Pose tool translates the dragged bone alone
-    skeleton_editor_bones_begun(skeleton, pose, bone, posing ? NULL : &s_skeleton_drag.drag);
-    read->bone = bone;
+    press.alone = posing;
+    press.tool = posing ? REDDO2D_TOOL_TRANSLATE : editor->tool;
+    EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = press.tool,
+               .axes = editor->axes, .x = read->x, .y = read->y, .drag = &s_skeleton_drag.drag);
+    skeleton_editor_bones_begun(&press);
     read->begun = 1;
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -114,14 +134,12 @@ static void drag_text_read(const EachTextLengthCfg *args)
 
 int r2d_skeleton_editor_grabbed(const R2dSkeletonEditorCfg *args)
 {
-    SkeletonDragRead read = {args->x, args->y, args->grip, args->line, REDDO2D_NONE, 0, 0};
+    SkeletonDragRead read = {args->x, args->y, args->grip, args->line, 0, 0};
     s_skeleton_drag.held = 0;
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = drag_text_read,
                      .context = &read);
     s_skeleton_drag.held = read.begun;
     s_skeleton_drag.chained = read.chained;
-
-    s_skeleton_drag.bone = read.bone;
     s_skeleton_drag.written = 0;
     s_skeleton_drag.x = args->x;
     s_skeleton_drag.y = args->y;
@@ -207,8 +225,11 @@ int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
     }
     else
     {
-        skeleton_editor_bones_one(set, s_skeleton_drag.bone, &s_skeleton_drag.drag.local, &values, changed);
-        skeleton_editor_bones_moved(set, &s_skeleton_drag.drag, args->grip, args->keep);
+        skeleton_editor_bones_moved(set, &(SkeletonEditorMove){.drag = &s_skeleton_drag.drag,
+                                                               .values = &values,
+                                                               .changed = changed,
+                                                               .grip = args->grip,
+                                                               .keep = args->keep});
     }
     const int animate = g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE;
     const int adjusted = animate && !chained && skeleton_editor_adjusted(set, drag);

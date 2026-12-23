@@ -91,7 +91,8 @@ void skeleton_editor_wires_read(const Reddo2dSkeleton *skeleton, unsigned int se
     }
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
-        if ((at != selected) && (skeleton->attachments[at].value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0))
+        const int picked = skeleton_editor_slot_picked(skeleton_editor_attachment_slot(at));
+        if ((at != selected) && (picked || (skeleton->attachments[at].value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0)))
         {
             wire_kept(skeleton, at);
         }
