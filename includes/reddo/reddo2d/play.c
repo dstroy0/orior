@@ -219,21 +219,45 @@ static void play_page_put(void *context, unsigned int page, const Raster *raster
     bake->pages[page] = (Raster){.width = raster->width, .height = raster->height, .pixels = pixels};
 }
 
-// The regions of `atlas` copied into a cell of the play, which the atlas then holds. The answer is REDDO2D_READ or
-// REDDO2D_NO_CELL
-static unsigned int play_regions_kept(Reddo2dPlay *play, unsigned int file, const CellOwner *owner)
+// One cell of the play for the tables of the atlas `file`, `regions` regions and then `pages` pages. The cell lasts
+// while the play does. The answer is REDDO2D_READ or REDDO2D_NO_CELL
+static unsigned int play_atlas_laid(Reddo2dPlay *play, unsigned int file, unsigned int regions, unsigned int pages,
+                                    const CellOwner *owner)
 {
-    Reddo2dAtlas *const atlas = &play->atlases[file];
-    const size_t bytes = ((size_t)atlas->regions_count + 1u) * sizeof(Reddo2dAtlasRegion);
-    play->regions_cells[file] = g_platform_guard->persistent_buf_alloc(bytes, owner);
-    if (play->regions_cells[file] == NULL)
+    // each region and each page is a line of a text of PLAY_FILE_BYTES at most, or of a bake inside its bounds. Thus
+    // the bytes of both fit a size
+    const size_t regions_bytes = (size_t)regions * sizeof(Reddo2dAtlasRegion);
+    unsigned char *const cell = (unsigned char *)g_platform_guard->persistent_buf_alloc(
+        regions_bytes + ((size_t)pages * sizeof(Reddo2dAtlasPage)) + 8u, owner);
+    play->atlas_cells[file] = cell;
+    if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = play->regions_cells[file], .src = atlas->regions,
-               .bytes = (size_t)atlas->regions_count * sizeof(Reddo2dAtlasRegion));
-    atlas->regions = (Reddo2dAtlasRegion *)play->regions_cells[file];
-    atlas->regions_room = atlas->regions_count;
+    // a page and a region hold numbers of 32 bits at most, and so the pages follow the regions in line
+    play->atlases[file] = (Reddo2dAtlas){.pages = (Reddo2dAtlasPage *)(void *)(cell + regions_bytes),
+                                         .pages_room = pages,
+                                         .regions = (Reddo2dAtlasRegion *)(void *)cell,
+                                         .regions_room = regions};
+    return REDDO2D_READ;
+}
+
+// The atlas of the sheet of `play` copied into the atlas `file` with its regions and its pages, as the sheet gives its
+// own back. The answer is REDDO2D_READ or REDDO2D_NO_CELL
+static unsigned int play_atlas_kept(Reddo2dPlay *play, unsigned int file, const CellOwner *owner)
+{
+    const Reddo2dAtlas *const baked = &play->sheet.atlas;
+    Reddo2dAtlas *const atlas = &play->atlases[file];
+    if (play_atlas_laid(play, file, baked->regions_count, baked->pages_count, owner) != REDDO2D_READ)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = atlas->regions, .src = baked->regions,
+               .bytes = (size_t)baked->regions_count * sizeof(Reddo2dAtlasRegion));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = atlas->pages, .src = baked->pages,
+               .bytes = (size_t)baked->pages_count * sizeof(Reddo2dAtlasPage));
+    atlas->regions_count = baked->regions_count;
+    atlas->pages_count = baked->pages_count;
     return REDDO2D_READ;
 }
 
@@ -275,10 +299,10 @@ static embed_bool play_of_spine(const char *path)
            play_ends(path, s_spine_binary_end, sizeof(s_spine_binary_end));
 }
 
-// The JSON or the binary of Spine at `path`, `length` bytes at `text`, written onto `skeleton_out` as the text of a skeleton. The
-// skeleton takes the name of the file without its end. Then the atlas beside the JSON cuts into the folder of the art,
-// before the bake reads that art. The answer is REDDO2D_READ, or a refusal put into the play. A refusal of the import
-// names its line in the JSON. A refusal of the cut names its file and its line in the atlas
+// The JSON or the binary of Spine at `path`, `length` bytes at `text`, written onto `skeleton_out` as the text of a
+// skeleton. The skeleton takes the name of the file without its end. Then the atlas beside the JSON cuts into the
+// folder of the art, before the bake reads that art. The answer is REDDO2D_READ, or a refusal put into the play. A
+// refusal of the import names its line in the JSON. A refusal of the cut names its file and its line in the atlas
 static unsigned int play_spine_imported(Reddo2dPlay *play, const char *path, const char *text, unsigned int length,
                                         PlatformText *skeleton_out, const CellOwner *owner)
 {
@@ -375,8 +399,7 @@ static unsigned int play_skeleton_baked(Reddo2dPlay *play, unsigned int file, co
     {
         return answer;
     }
-    play->atlases[file] = play->sheet.atlas;
-    answer = play_regions_kept(play, file, owner);
+    answer = play_atlas_kept(play, file, owner);
     answer = (answer == REDDO2D_READ) ? play_live_kept(play, file, owner) : answer;
     EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &play->sheet, .owner = owner);
     return (answer == REDDO2D_READ) ? answer : play_refused(play, path, 0u, answer);
@@ -403,22 +426,15 @@ static unsigned int play_atlas_read(Reddo2dPlay *play, unsigned int file, const 
     {
         return play_refused(play, path, 0u, answer);
     }
-    Reddo2dAtlas *const atlas = &play->atlases[file];
-    unsigned int count = 0u;
+    unsigned int pages = 0u;
+    unsigned int regions = 0u;
     unsigned int line = 0u;
-    answer = EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length, .regions_out = &count);
-    play->regions_cells[file] =
-        (answer == REDDO2D_READ)
-            ? g_platform_guard->persistent_buf_alloc(((size_t)count + 1u) * sizeof(Reddo2dAtlasRegion), owner)
-            : NULL;
-    answer = ((answer == REDDO2D_READ) && (play->regions_cells[file] == NULL)) ? REDDO2D_NO_CELL : answer;
-    if (answer == REDDO2D_READ)
-    {
-        atlas->regions = (Reddo2dAtlasRegion *)play->regions_cells[file];
-        atlas->regions_room = count;
-        answer = EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length, .atlas = atlas,
-                            .owner = owner, .line_out = &line);
-    }
+    answer = EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length, .pages_out = &pages,
+                        .regions_out = &regions);
+    answer = (answer == REDDO2D_READ) ? play_atlas_laid(play, file, regions, pages, owner) : answer;
+    answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length,
+                                                   .atlas = &play->atlases[file], .owner = owner, .line_out = &line)
+                                      : answer;
     g_platform_guard->buf_release(text, owner);
     return (answer == REDDO2D_READ) ? answer : play_refused(play, path, line, answer);
 }
@@ -550,8 +566,8 @@ void reddo2d_play_ended(const Reddo2dPlayCfg *args)
             g_platform_guard->buf_release(play->pages[file][page].pixels, args->owner);
             play->pages[file][page].pixels = NULL;
         }
-        g_platform_guard->buf_release(play->regions_cells[file], args->owner);
-        play->regions_cells[file] = NULL;
+        g_platform_guard->buf_release(play->atlas_cells[file], args->owner);
+        play->atlas_cells[file] = NULL;
         g_platform_guard->buf_release(play->live_cells[file], args->owner);
         play->live_cells[file] = NULL;
         play->lives[file] = (Reddo2dLive){0};

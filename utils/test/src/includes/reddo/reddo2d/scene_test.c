@@ -18,6 +18,8 @@
 #define CHECK_WIDTH 32u
 #define CHECK_HEIGHT 24u
 #define CHECK_REGIONS 16u
+// the pages of the atlas of the check at most, one past the pages that a scene takes
+#define CHECK_ATLAS_PAGES (REDDO2D_PAGES + 1u)
 
 // the colors of the check, each with its alpha whole
 #define CHECK_RED 0xffff0000u
@@ -36,6 +38,7 @@ static Reddo2dGame s_game;
 static Reddo2dWorld s_world;
 static Reddo2dScene s_scene;
 static Reddo2dAtlas s_atlas;
+static Reddo2dAtlasPage s_atlas_pages[CHECK_ATLAS_PAGES];
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
 static Reddo2dMap s_map;
 static const Reddo2dAtlas *s_atlases[1];
@@ -108,6 +111,8 @@ static unsigned int game_of(const char *text)
 static unsigned int atlas_of(const char *text)
 {
     unsigned int line = 0u;
+    s_atlas.pages = s_atlas_pages;
+    s_atlas.pages_room = CHECK_ATLAS_PAGES;
     s_atlas.regions = s_regions;
     s_atlas.regions_room = CHECK_REGIONS;
     return EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length_of(text), .atlas = &s_atlas,
@@ -997,6 +1002,26 @@ static void refusals_checked(void)
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
 }
 
+// An atlas with one page more than a scene takes, each of the same file. A scene that took it would write the image of
+// the last page past the table of its atlas
+static void pages_checked(void)
+{
+    static char s_many[CHECK_ATLAS_PAGES * 8u];
+    VerbaLinea many = mmgr_line_over(s_many, sizeof(s_many));
+    for (unsigned int page = 0u; page < CHECK_ATLAS_PAGES; page += 1u)
+    {
+        mmgr_line_put(&many, "a.png\n\n");
+    }
+    unsigned int line = 0u;
+    cli_check((mmgr_line_finish(&many) != 0u) && (game_of(s_text) == REDDO2D_READ) &&
+                  (atlas_of(s_many) == REDDO2D_READ) && (s_atlas.pages_count == CHECK_ATLAS_PAGES) &&
+                  (map_of(s_map_text) == REDDO2D_READ),
+              "an atlas with more pages than a scene takes reads");
+    cli_check((scene_of(&line) == REDDO2D_TABLE_FULL) && (line == 3u),
+              "a scene refuses an atlas with more pages than it takes, at the line of the atlas");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -1010,5 +1035,6 @@ int program_main(int word_count, char **words)
     bounds_checked();
     frames_checked();
     refusals_checked();
+    pages_checked();
     return cli_on_check();
 }

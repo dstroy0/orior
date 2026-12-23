@@ -88,7 +88,8 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // - REDDO2D_RANGE for a skeleton with no size or no fps, or a size past a page.
 // - REDDO2D_BUDGET where the bytes of the bake pass `budget`.
 // - REDDO2D_NAME_UNKNOWN for a region whose image no group and no part has, at the line in `refused_out`.
-// - REDDO2D_TABLE_FULL for frames past the room of the regions of the atlas, or pages past REDDO2D_PAGES.
+// - REDDO2D_TABLE_FULL for frames past the room of the regions of the atlas. It is also for pages past the room of the
+//   pages of the atlas, or past REDDO2D_PAGES.
 // - REDDO2D_TEXT_LONG for the name of a region or of a page past REDDO2D_CHAIN_BYTES.
 // - REDDO2D_NO_CELL where the pool has no cell, and the refusal of a paint at the line in `refused_out`.
 // - REDDO2D_STOPPED where `stopped` is not NULL and answered 1 with `context`. The bake then draws no more frames.

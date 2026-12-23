@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spine_cut.c: the names of the images of an import of Spine, and the cut of one atlas into the PNG files of the art.
-// The cut reads the atlas into one cell at its size, and its regions and pairs into one cell at their counts (atlas.h).
+// The cut reads the atlas into one cell at its size. Its regions, pages and pairs go into one cell at their counts
+// (atlas.h).
 //
 // The regions with no index go first, then the first frame of each name, then each frame. A file that is there stays.
 // Thus a region with no index goes before a frame of the same file.
@@ -390,31 +391,35 @@ static unsigned int spine_cut_page(SpineCut *cut, unsigned int page)
     return answer;
 }
 
-// The `length` bytes at `text`, the atlas, read into the cut at the counts of its names and of its pairs. Its notes go
-// once, as the cut of the pages with `pma` follows that of the others. Each stage then cuts the pages
-// that the cut takes. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+// The `length` bytes at `text`, the atlas, read into the cut at the counts of its records. Its notes go once, as the
+// cut of the pages with `pma` follows that of the others. Each stage then cuts the pages that the cut takes. The answer
+// is REDDO2D_READ, or a refusal of reddo2d_spine_cut
 static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned int length)
 {
     const Reddo2dSpineCfg *const args = cut->args;
-    unsigned int names = 0u;
+    unsigned int pages = 0u;
+    unsigned int regions = 0u;
     unsigned int pairs = 0u;
     unsigned int answer = EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length,
-                                     .regions_out = &names, .pairs_out = &pairs);
-    // The names are below REDDO2D_REGIONS and REDDO2D_PAGES together, as the count checks. Each pair is a line of a
-    // text below REDDO2D_FILE_BYTES. Thus the bytes of both fit a size
-    const size_t regions_bytes = (size_t)names * sizeof(Reddo2dAtlasRegion);
-    void *const cell = (answer == REDDO2D_READ)
-                           ? g_platform_guard->temporary_buf_alloc(
-                                 regions_bytes + ((size_t)pairs * sizeof(Reddo2dAtlasPair)) + 8u, args->owner)
-                           : NULL;
+                                     .pages_out = &pages, .regions_out = &regions, .pairs_out = &pairs);
+    // each region, page and pair is a line of a text below REDDO2D_FILE_BYTES. Thus the bytes of all of them fit a size
+    const size_t regions_bytes = (size_t)regions * sizeof(Reddo2dAtlasRegion);
+    const size_t pages_bytes = (size_t)pages * sizeof(Reddo2dAtlasPage);
+    void *const cell =
+        (answer == REDDO2D_READ)
+            ? g_platform_guard->temporary_buf_alloc(
+                  regions_bytes + pages_bytes + ((size_t)pairs * sizeof(Reddo2dAtlasPair)) + 8u, args->owner)
+            : NULL;
     if (cell == NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
     }
     cut->atlas.regions = (Reddo2dAtlasRegion *)cell;
-    cut->atlas.regions_room = names;
-    // a pair and a region hold numbers of 32 bits at most, and so the pairs follow the regions in line
-    cut->atlas.pairs = (Reddo2dAtlasPair *)(void *)((unsigned char *)cell + regions_bytes);
+    cut->atlas.regions_room = regions;
+    // each record holds numbers of 32 bits at most, and so the pages and the pairs follow the regions in line
+    cut->atlas.pages = (Reddo2dAtlasPage *)(void *)((unsigned char *)cell + regions_bytes);
+    cut->atlas.pages_room = pages;
+    cut->atlas.pairs = (Reddo2dAtlasPair *)(void *)((unsigned char *)cell + regions_bytes + pages_bytes);
     cut->atlas.pairs_room = pairs;
     answer = EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length, .atlas = &cut->atlas,
                         .line_out = args->line_out, .owner = args->owner);
@@ -428,8 +433,7 @@ static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned in
                                  ((cut->pages == SPINE_CUT_PAGES_PMA) == (cut->atlas.pages[page].pma != 0u));
         answer = taken ? spine_cut_page(cut, page) : REDDO2D_READ;
     }
-    cut->atlas.regions = NULL;
-    cut->atlas.pairs = NULL;
+    cut->atlas = (Reddo2dAtlas){0};
     g_platform_guard->buf_release(cell, args->owner);
     return answer;
 }

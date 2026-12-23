@@ -12,10 +12,13 @@
 // the cell of the tables of the check at the alignment of a double, and the room of the regions and of a page
 #define CHECK_CELL_DOUBLES (1u << 16u)
 #define CHECK_REGIONS 8u
+// the pages of the atlas of the check at most
+#define CHECK_ATLAS_PAGES 4u
 #define CHECK_PAGE_PIXELS (64u * 64u)
 static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
+static Reddo2dAtlasPage s_atlas_pages[CHECK_ATLAS_PAGES];
 static Reddo2dAtlas s_atlas;
 static Color s_page[CHECK_PAGE_PIXELS];
 static unsigned int s_page_width;
@@ -107,7 +110,8 @@ static unsigned int baked(const char *text, const Reddo2dSvgDocument *art, unsig
     {
         return answer;
     }
-    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    s_atlas = (Reddo2dAtlas){
+        .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .art_read = art,
                       .parts_read = (art == NULL) ? s_parts : NULL, .parts_count = (art == NULL) ? 2u : 0u,
                       .rasters = s_rasters, .skin = REDDO2D_NONE, .page_side = 64u, .atlas = &s_atlas,

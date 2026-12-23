@@ -21,6 +21,14 @@ static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
 static Reddo2dAtlasRegion s_again_regions[CHECK_REGIONS];
 static Reddo2dAtlas s_atlas;
 static Reddo2dAtlas s_again;
+// the pages of an atlas of the check, and the pages of the atlas that reads its text again
+#define CHECK_PAGES 4u
+static Reddo2dAtlasPage s_pages[CHECK_PAGES];
+static Reddo2dAtlasPage s_again_pages[CHECK_PAGES];
+
+// the pages of an atlas past the pages of a bake, and the bytes of the text of each at most
+#define CHECK_MANY (REDDO2D_PAGES + 88u)
+#define CHECK_PAGE_BYTES 64u
 
 // the atlas of the check: the second page in the older keys, and a walk of three frames out of order
 static const char s_text[] = "\n"
@@ -68,6 +76,8 @@ static unsigned int length_of(const char *text)
 // the text read into `atlas` over `regions`: the answer, with the line of a refusal into `line`
 static unsigned int read_of(const char *text, Reddo2dAtlas *atlas, Reddo2dAtlasRegion *regions, unsigned int *line)
 {
+    atlas->pages = (atlas == &s_atlas) ? s_pages : s_again_pages;
+    atlas->pages_room = CHECK_PAGES;
     atlas->regions = regions;
     atlas->regions_room = CHECK_REGIONS;
     *line = 0u;
@@ -99,10 +109,11 @@ static unsigned int found(const char *name, embed_i32 index)
 static void read_checked(void)
 {
     unsigned int regions = 0u;
+    unsigned int pages = 0u;
     cli_check((EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = s_text, .length = length_of(s_text),
-                          .regions_out = &regions) == REDDO2D_READ) &&
-                  (regions == 7u),
-              "the first pass counts each name of a page or a region");
+                          .pages_out = &pages, .regions_out = &regions) == REDDO2D_READ) &&
+                  (pages == 2u) && (regions == 5u),
+              "the first pass counts each page and each region");
     unsigned int line = 0u;
     cli_check(read_of(s_text, &s_atlas, s_regions, &line) == REDDO2D_READ, "the atlas reads whole");
     const Reddo2dAtlasPage *const hero = &s_atlas.pages[0];
@@ -152,6 +163,8 @@ static void written_checked(void)
     const unsigned long long size = platform_text_size(&text);
     const char *const bytes = platform_text_bytes(&text);
     unsigned int line = 0u;
+    s_again.pages = s_again_pages;
+    s_again.pages_room = CHECK_PAGES;
     s_again.regions = s_again_regions;
     s_again.regions_room = CHECK_REGIONS;
     // the text of the check is a few hundred bytes
@@ -181,14 +194,14 @@ static const char s_decimal[] = "a.png\nsize: 8, 8\n\"run:fast\"\nbounds: 0, 0, 
 static void decimal_checked(void)
 {
     unsigned int line = 0u;
+    unsigned int pages = 0u;
     unsigned int names = 0u;
-    // an atlas holds REDDO2D_PAGES pages inline, too large for the stack
-    static Reddo2dAtlas atlas;
-    static Reddo2dAtlas again;
+    Reddo2dAtlas atlas = {0};
+    Reddo2dAtlas again = {0};
     Reddo2dAtlasRegion regions[CHECK_REGIONS];
     cli_check((EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = s_decimal, .length = length_of(s_decimal),
-                          .regions_out = &names) == REDDO2D_READ) &&
-                  (names == 6u),
+                          .pages_out = &pages, .regions_out = &names) == REDDO2D_READ) &&
+                  (pages == 1u) && (names == 5u),
               "the first pass counts a name in quotes, with a `:` or with no byte");
     cli_check(read_of(s_decimal, &atlas, s_again_regions, &line) == REDDO2D_READ, "a quoted name and a decimal read");
     const Reddo2dAtlasRegion *const fast = &atlas.regions[4];
@@ -242,18 +255,18 @@ static int pair_is(const Reddo2dAtlas *atlas, unsigned int at, unsigned int regi
 
 static void pairs_checked(void)
 {
-    // an atlas holds REDDO2D_PAGES pages inline, too large for the stack
-    static Reddo2dAtlas atlas;
-    static Reddo2dAtlas again;
+    Reddo2dAtlas atlas = {0};
+    Reddo2dAtlas again = {0};
     Reddo2dAtlasRegion regions[CHECK_REGIONS];
     Reddo2dAtlasRegion again_regions[CHECK_REGIONS];
     Reddo2dAtlasPair pairs[CHECK_PAIRS];
+    unsigned int pages = 0u;
     unsigned int names = 0u;
     unsigned int count = 0u;
     unsigned int line = 0u;
     cli_check((EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = s_pairs, .length = length_of(s_pairs),
-                          .regions_out = &names, .pairs_out = &count) == REDDO2D_READ) &&
-                  (names == 3u) && (count == CHECK_PAIRS),
+                          .pages_out = &pages, .regions_out = &names, .pairs_out = &count) == REDDO2D_READ) &&
+                  (pages == 1u) && (names == 2u) && (count == CHECK_PAIRS),
               "the first pass counts each key and each word that the format does not give");
     atlas.pairs = pairs;
     atlas.pairs_room = CHECK_PAIRS;
@@ -288,11 +301,56 @@ static void pairs_checked(void)
               "a turn with a part of a degree reads back from the write");
 }
 
+// An atlas with more pages than a bake packs, each with one region of its name, read into one cell at its counts
+static void pages_checked(void)
+{
+    PlatformText text;
+    platform_text_begun(&text, CHECK_MANY * CHECK_PAGE_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    for (unsigned int page = 0u; page < CHECK_MANY; page += 1u)
+    {
+        mmgr_line_put(&text.line, (page == 0u) ? "p" : "\np");
+        mmgr_line_decimal(&text.line, page, 4u);
+        mmgr_line_put(&text.line, ".png\nsize: 1, 1\nr");
+        mmgr_line_decimal(&text.line, page, 4u);
+        mmgr_line_put(&text.line, "\nbounds: 0, 0, 1, 1\n");
+    }
+    const char *const bytes = platform_text_bytes(&text);
+    // the text is CHECK_MANY times CHECK_PAGE_BYTES bytes at most, which an unsigned int holds
+    const unsigned int length = (unsigned int)platform_text_size(&text);
+    unsigned int pages = 0u;
+    unsigned int regions = 0u;
+    cli_check((bytes != NULL) &&
+                  (EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = bytes, .length = length,
+                              .pages_out = &pages, .regions_out = &regions) == REDDO2D_READ) &&
+                  (pages == CHECK_MANY) && (regions == CHECK_MANY),
+              "the first pass counts more pages than a bake packs");
+    const size_t pages_bytes = (size_t)CHECK_MANY * sizeof(Reddo2dAtlasPage);
+    unsigned char *const cell = (unsigned char *)g_platform_guard->temporary_buf_alloc(
+        pages_bytes + ((size_t)CHECK_MANY * sizeof(Reddo2dAtlasRegion)), g_view_owner);
+    Reddo2dAtlas atlas = {.pages = (Reddo2dAtlasPage *)(void *)cell,
+                          .pages_room = CHECK_MANY,
+                          .regions = (Reddo2dAtlasRegion *)(void *)(cell + pages_bytes),
+                          .regions_room = CHECK_MANY};
+    unsigned int line = 0u;
+    cli_check((EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes, .length = length, .atlas = &atlas,
+                          .line_out = &line, .owner = g_view_owner) == REDDO2D_READ) &&
+                  (atlas.pages_count == CHECK_MANY) && same(atlas.pages[CHECK_MANY - 1u].name, "p0599.png") &&
+                  same(atlas.regions[CHECK_MANY - 1u].name, "r0599") &&
+                  (atlas.regions[CHECK_MANY - 1u].page == (CHECK_MANY - 1u)),
+              "an atlas reads each of its pages");
+    atlas.pages_room = CHECK_MANY - 1u;
+    cli_check((EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes, .length = length, .atlas = &atlas,
+                          .line_out = &line, .owner = g_view_owner) == REDDO2D_TABLE_FULL) &&
+                  (line == ((5u * (CHECK_MANY - 1u)) + 1u)),
+              "a page with no room is a refusal at its line");
+    g_platform_guard->buf_release(cell, g_view_owner);
+    platform_text_ended(&text);
+}
+
 static void refusals_checked(void)
 {
     Reddo2dAtlasRegion regions[CHECK_REGIONS];
-    // an atlas holds REDDO2D_PAGES pages inline, too large for the stack
-    static Reddo2dAtlas atlas;
+    Reddo2dAtlas atlas = {0};
     unsigned int line = 0u;
     cli_check((read_of("size: 4, 4\n", &atlas, regions, &line) == REDDO2D_NO_HEAD) && (line == 1u),
               "a key before a page is a refusal");
@@ -333,6 +391,7 @@ int program_main(int word_count, char **words)
     written_checked();
     decimal_checked();
     pairs_checked();
+    pages_checked();
     refusals_checked();
     return cli_on_check();
 }

@@ -33,7 +33,8 @@
 #define REDDO2D_XML_NODES 65536u
 #define REDDO2D_XML_ATTRIBUTES 262144u
 
-// The records of an atlas at most: its pages and its regions
+// The regions of an atlas at most. The pages at most are those that a bake packs, and those of an atlas that a scene
+// takes. The read of an atlas takes each page of its text
 #define REDDO2D_PAGES 512u
 #define REDDO2D_REGIONS 16384u
 

@@ -234,16 +234,22 @@ static unsigned int pack_page_put(Bake *bake, const Pack *pack, unsigned int pag
 }
 
 // The pages given to the caller, and the atlas made: a page for each, and a region for each frame. The answer is
-// REDDO2D_READ, REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES, REDDO2D_NO_CELL, or the refusal of a paint
+// REDDO2D_READ, or REDDO2D_TABLE_FULL for pages past the room of the atlas. It is REDDO2D_TEXT_LONG for a name past
+// REDDO2D_CHAIN_BYTES, else REDDO2D_NO_CELL or the refusal of a paint
 static unsigned int pack_atlas_made(Bake *bake, const Pack *pack)
 {
     Reddo2dAtlas *const atlas = bake->args->atlas;
     unsigned int widest = 1u;
     unsigned int tallest = 1u;
+    if (pack->pages > atlas->pages_room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
     atlas->pages_count = pack->pages;
     for (unsigned int page = 0u; page < pack->pages; page += 1u)
     {
         Reddo2dAtlasPage *const record = &atlas->pages[page];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0u, .bytes = sizeof(*record));
         if (pack_page_named(bake, page, record->name) == 0u)
         {
             return REDDO2D_TEXT_LONG;

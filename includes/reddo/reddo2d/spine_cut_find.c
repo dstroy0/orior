@@ -252,7 +252,7 @@ unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args)
     {
         return REDDO2D_READ;
     }
-    // the atlas of a cut holds REDDO2D_PAGES pages inline, too large for the stack, and the cut gives it back
+    // a cut holds four paths of REDDO2D_ART_PATH bytes, and so it goes into a cell in place of the stack
     SpineCut *const cut = g_platform_guard->temporary_buf_alloc(sizeof(SpineCut), args->owner);
     if (cut == NULL)
     {

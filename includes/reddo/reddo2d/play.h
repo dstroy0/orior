@@ -5,8 +5,9 @@
 // that is a `.skeleton` bakes once, as the play begins.
 //
 // An atlas that is the `.json` or the `.skel` of a skeleton of Spine imports first. The atlas beside that file cuts
-// into the folder of its art, and then the skeleton bakes (spine.h). Then the scene of the game comes, and each of its images reads once.
-// The play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them so.
+// into the folder of its art, and then the skeleton bakes (spine.h). Then the scene of the game comes, and each of its
+// images reads once. The play multiplies the colors of each image by their alpha, except the pages of an atlas whose
+// pages hold them so.
 //
 // Last, the play makes its drawn set at the scale of the window, where the caller gives that scale. Each input file
 // reads once into one cell at its size, and that cell goes back after the read. What the play keeps, it keeps on the
@@ -27,10 +28,11 @@ typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 typedef int (*Reddo2dOpenTexts)(const char *path, void (*each)(const EachTextLengthCfg *args), void *context);
 
 // A play. It holds the path of its game, and the open texts that an editor gives in place of its files, NULL for none.
-// It holds the game, and the cell of the tables of the game. It holds each atlas, the cell of its regions, and whether
-// it is a skeleton that the play baked, with the pages of the bake. It holds the live limbs of a skeleton of strokes
-// alone, and their cell (live.h). It holds each map, and the list of the atlases and of the maps that the scene and
-// the world take.
+// It holds the game, and the cell of the tables of the game. It holds each atlas, and the cell of its regions and its
+// pages. It holds whether the atlas is a skeleton that the play baked, with the pages of the bake.
+//
+// It holds the live limbs of a skeleton of strokes alone, and their cell (live.h). It holds each map, and the list of
+// the atlases and of the maps that the scene and the world take.
 //
 // It holds the scene, and the raster of each of its images at the scale 1, with whether the play took its cell. Then
 // it holds the drawn images at the drawn scale of the scene, with whether the play took each cell and their count. It
@@ -46,7 +48,7 @@ typedef struct
     FontProgram font;
     unsigned int font_read;
     Reddo2dAtlas atlases[REDDO2D_MAPS];
-    void *regions_cells[REDDO2D_MAPS];
+    void *atlas_cells[REDDO2D_MAPS];
     unsigned int baked[REDDO2D_MAPS];
     Raster pages[REDDO2D_MAPS][REDDO2D_PAGES];
     Reddo2dLive lives[REDDO2D_MAPS];

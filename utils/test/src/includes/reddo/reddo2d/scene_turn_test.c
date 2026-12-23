@@ -24,6 +24,8 @@
 #define CHECK_WIDTH 32u
 #define CHECK_HEIGHT 24u
 #define CHECK_REGIONS 16u
+// the pages of the atlas of the check at most
+#define CHECK_ATLAS_PAGES 4u
 
 // the colors of the check, each with its alpha whole
 #define CHECK_RED 0xffff0000u
@@ -42,6 +44,7 @@ static Reddo2dGame s_game;
 static Reddo2dWorld s_world;
 static Reddo2dScene s_scene;
 static Reddo2dAtlas s_atlas;
+static Reddo2dAtlasPage s_atlas_pages[CHECK_ATLAS_PAGES];
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
 static Reddo2dMap s_map;
 static const Reddo2dAtlas *s_atlases[1];
@@ -125,6 +128,8 @@ static unsigned int game_of(const char *text)
 static unsigned int atlas_of(const char *text)
 {
     unsigned int line = 0u;
+    s_atlas.pages = s_atlas_pages;
+    s_atlas.pages_room = CHECK_ATLAS_PAGES;
     s_atlas.regions = s_regions;
     s_atlas.regions_room = CHECK_REGIONS;
     return EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length_of(text), .atlas = &s_atlas,

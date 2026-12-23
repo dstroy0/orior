@@ -19,7 +19,7 @@
 #define CHECK_FILE (4u << 20u)
 static char s_file[CHECK_FILE];
 static char s_root[PATH_MAX_LEN];
-// the sheet of the bake of a sample, as its atlas holds REDDO2D_PAGES pages inline, and the bytes of its pages
+// the sheet of the bake of a sample, and the bytes of its pages
 static Reddo2dSheet s_sheet;
 static unsigned long long s_page_bytes;
 

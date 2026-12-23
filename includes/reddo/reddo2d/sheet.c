@@ -28,9 +28,9 @@ void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
     {
         g_platform_guard->buf_release(sheet->live_cell, args->owner);
     }
-    if (sheet->regions_cell != NULL)
+    if (sheet->atlas_cell != NULL)
     {
-        g_platform_guard->buf_release(sheet->regions_cell, args->owner);
+        g_platform_guard->buf_release(sheet->atlas_cell, args->owner);
     }
     EMBED_CALL(reddo2d_art.ended, Reddo2dArtCfg, .art = &sheet->art, .owner = args->owner);
     if (sheet->skeleton_cell != NULL)
@@ -44,12 +44,10 @@ void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
     sheet->places = NULL;
     sheet->live_cell = NULL;
     sheet->live = (Reddo2dLive){0};
-    sheet->regions_cell = NULL;
+    sheet->atlas_cell = NULL;
     sheet->skeleton_cell = NULL;
     sheet->skeleton.count = (Reddo2dSkeletonCounts){0};
-    sheet->atlas.regions = NULL;
-    sheet->atlas.regions_count = 0u;
-    sheet->atlas.regions_room = 0u;
+    sheet->atlas = (Reddo2dAtlas){0};
 }
 
 // The skeleton of the text `text` read into its cell, on the persistent tier where `persistent` is 1, else on the
@@ -103,17 +101,21 @@ static unsigned int sheet_live_laid(const Reddo2dSheetCfg *args, unsigned int fr
     return REDDO2D_READ;
 }
 
-// The atlas of the skeleton baked, with a region for each frame in a cell at the count of the frames. The answer is
-// REDDO2D_READ or the refusal of the bake
+// The atlas of the skeleton baked, with a region for each frame in a cell at the count of the frames. The pages follow
+// the regions in the cell. Each page holds one frame at the least, or stays clear for a skeleton that plays live. The
+// answer is REDDO2D_READ or the refusal of the bake
 static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
     const Reddo2dSkeleton *const skeleton = &sheet->skeleton;
     const unsigned int frames =
         EMBED_CALL(reddo2d_bake.frames, Reddo2dBakeCfg, .skeleton_read = skeleton, .setup = args->setup);
-    sheet->regions_cell =
-        g_platform_guard->temporary_buf_alloc((size_t)frames * sizeof(Reddo2dAtlasRegion) + 8u, args->owner);
-    if (sheet->regions_cell == NULL)
+    const unsigned int pages = (frames < REDDO2D_PAGES) ? (frames + 1u) : REDDO2D_PAGES;
+    // the frames of a skeleton inside its bounds, and REDDO2D_PAGES pages at most, fit a size
+    const size_t regions_bytes = (size_t)frames * sizeof(Reddo2dAtlasRegion);
+    sheet->atlas_cell =
+        g_platform_guard->temporary_buf_alloc(regions_bytes + ((size_t)pages * sizeof(Reddo2dAtlasPage)), args->owner);
+    if (sheet->atlas_cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
@@ -151,7 +153,12 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     {
         return REDDO2D_NO_CELL;
     }
-    sheet->atlas = (Reddo2dAtlas){.regions = (Reddo2dAtlasRegion *)sheet->regions_cell, .regions_room = frames};
+    // a page and a region hold numbers of 32 bits at most, and so the pages follow the regions in line
+    sheet->atlas =
+        (Reddo2dAtlas){.pages = (Reddo2dAtlasPage *)(void *)((unsigned char *)sheet->atlas_cell + regions_bytes),
+                       .pages_room = pages,
+                       .regions = (Reddo2dAtlasRegion *)sheet->atlas_cell,
+                       .regions_room = frames};
     const Reddo2dArt *const art = &sheet->art;
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,

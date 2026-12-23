@@ -352,7 +352,7 @@ static unsigned int texture_page_put(const UnityTextureCfg *args, unsigned int i
 {
     const UnityYaml *const meta = args->meta;
     Reddo2dAtlas *const atlas = args->atlas;
-    if (atlas->pages_count == REDDO2D_PAGES)
+    if (atlas->pages_count >= atlas->pages_room)
     {
         return REDDO2D_TABLE_FULL;
     }

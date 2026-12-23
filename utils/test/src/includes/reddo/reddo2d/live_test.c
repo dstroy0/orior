@@ -16,11 +16,14 @@
 #define CHECK_LIVE_DOUBLES 1024u
 // the regions of the atlas of the check
 #define CHECK_REGIONS 8u
+// the pages of the atlas of the check at most
+#define CHECK_ATLAS_PAGES 4u
 
 static double s_cell[CHECK_CELL_DOUBLES];
 static double s_live_cell[CHECK_LIVE_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
+static Reddo2dAtlasPage s_atlas_pages[CHECK_ATLAS_PAGES];
 static Reddo2dAtlas s_atlas;
 static Reddo2dLive s_live;
 static unsigned int s_page_width;
@@ -132,7 +135,8 @@ static void baked_checked(void)
     cli_check(bytes <= sizeof(s_live_cell), "the tables of the live limbs fit the cell of the check");
     EMBED_CALL(reddo2d_live.laid, Reddo2dLiveCfg, .capsules = 2u + REDDO2D_LIVE_STEPS, .frames = frames,
                .slots = s_skeleton.count.slots, .live = &s_live, .cell = s_live_cell);
-    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    s_atlas = (Reddo2dAtlas){
+        .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     unsigned int refused = 0u;
     cli_check(EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .skin = REDDO2D_NONE,
                          .page_side = 64u, .atlas = &s_atlas, .page_put = page_kept, .owner = g_view_owner,

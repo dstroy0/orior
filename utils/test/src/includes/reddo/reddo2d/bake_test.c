@@ -16,12 +16,15 @@
 #define CHECK_CELL_DOUBLES (1u << 16u)
 // the regions of the atlas of the check
 #define CHECK_REGIONS 16u
+// the pages of the atlas of the check at most
+#define CHECK_ATLAS_PAGES 4u
 // the most pixels of a page that the check keeps
 #define CHECK_PAGE_PIXELS 4096u
 
 static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
+static Reddo2dAtlasPage s_atlas_pages[CHECK_ATLAS_PAGES];
 static Reddo2dAtlas s_atlas;
 static Color s_page[CHECK_PAGE_PIXELS];
 static unsigned int s_page_width;
@@ -259,7 +262,8 @@ static unsigned int s_scale;
 static unsigned int baked(unsigned long long budget, unsigned int *refused)
 {
     s_pages = 0u;
-    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    s_atlas = (Reddo2dAtlas){
+        .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .skin = REDDO2D_NONE,
                       .page_side = 64u, .scale = s_scale, .budget = budget, .atlas = &s_atlas, .page_put = page_kept,
                       .owner = g_view_owner, .refused_out = refused);
@@ -324,7 +328,8 @@ static void between_checked(void)
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &s_atlas, .text_out = &text);
     const char *const bytes = platform_text_bytes(&text);
     unsigned int line = 0u;
-    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    s_atlas = (Reddo2dAtlas){
+        .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     cli_check((bytes != NULL) &&
                   (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes,
                               .length = (unsigned int)platform_text_size(&text), .atlas = &s_atlas, .line_out = &line,
@@ -398,7 +403,8 @@ static void art_checked(void)
                          .file = &file, .owner = g_view_owner, .line_out = &refused) == REDDO2D_READ,
               "the file of the art reads");
     cli_check(read_of(s_face) == REDDO2D_READ, "the skeleton of the art reads");
-    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    s_atlas = (Reddo2dAtlas){
+        .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     const unsigned int answer =
         EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .art_read = &file.document,
                    .skin = REDDO2D_NONE, .page_side = 64u, .atlas = &s_atlas, .page_put = page_kept,
@@ -419,7 +425,8 @@ static void part_checked(void)
     const Raster *const rasters[1] = {&raster};
     const Reddo2dPngPart part = {.name = "face", .index = -1, .file = 0u};
     cli_check(read_of(s_sized) == REDDO2D_READ, "the skeleton of the PNG part reads");
-    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    s_atlas = (Reddo2dAtlas){
+        .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     cli_check(EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .parts_read = &part,
                          .parts_count = 1u, .rasters = rasters, .skin = REDDO2D_NONE, .page_side = 64u,
                          .atlas = &s_atlas, .page_put = page_kept, .owner = g_view_owner,

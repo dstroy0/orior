@@ -45,7 +45,7 @@ static unsigned int bake_file_read(const char *path, char **text_out, unsigned l
 // beside the atlas. The answer is 0, or 1 for a refusal
 static int bake_skeleton_written(const char *path, const char *out)
 {
-    // the sheet holds REDDO2D_PAGES pages inline, too large for the stack, and a run of r2d makes one sheet at a time
+    // a run of r2d makes one sheet at a time
     static Reddo2dSheet s_sheet;
     char *text = NULL;
     unsigned long long got = 0ULL;

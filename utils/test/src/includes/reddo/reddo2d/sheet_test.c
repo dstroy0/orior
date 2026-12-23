@@ -16,11 +16,14 @@
 #include "../../../ui/cli/cli_check.h"
 
 #define CHECK_REGIONS 8u
+// the pages of the atlas of the check at most
+#define CHECK_ATLAS_PAGES 4u
 #define CHECK_FILE (1u << 16u)
 
 static char s_root[PATH_MAX_LEN];
 static Reddo2dSheet s_sheet;
 static unsigned int s_pages;
+static Reddo2dAtlasPage s_atlas_pages[CHECK_ATLAS_PAGES];
 static Reddo2dAtlas s_atlas;
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
 static unsigned char s_file[CHECK_FILE];
@@ -105,8 +108,8 @@ static unsigned int sheet_of(const char *text, const char *out, unsigned int *li
                           .owner = g_view_owner, .line_out = line, .step_out = step);
     }
     return EMBED_CALL(reddo2d_sheet.written, Reddo2dSheetCfg, .text = text, .length = length_of(text), .folder = s_root,
-                      .page_side = 64u, .sheet = &s_sheet, .owner = g_view_owner, .line_out = line,
-                      .step_out = step, .out = out);
+                      .page_side = 64u, .sheet = &s_sheet, .owner = g_view_owner, .line_out = line, .step_out = step,
+                      .out = out);
 }
 
 // 1 where the bone `bone` is at `x0`, `y0` with its tip at `x1`, `y1`, inside a hundredth of a pixel
@@ -125,8 +128,8 @@ static void bones_checked(void)
     unsigned int step = 0u;
     const unsigned int answer =
         EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = s_long, .length = length_of(s_long), .folder = s_root,
-                   .page_side = 64u, .bones = 1u, .page_put = page_counted, .sheet = &s_sheet,
-                   .owner = g_view_owner, .line_out = &line, .step_out = &step);
+                   .page_side = 64u, .bones = 1u, .page_put = page_counted, .sheet = &s_sheet, .owner = g_view_owner,
+                   .line_out = &line, .step_out = &step);
     const Reddo2dAtlasRegion *const regions = s_sheet.atlas.regions;
     const int made = (answer == REDDO2D_READ) && (s_sheet.bones != NULL) && (s_sheet.atlas.regions_count == 2u);
     const Reddo2dBakeBone *const first = made ? &s_sheet.bones[regions[0].frame] : NULL;
@@ -175,9 +178,9 @@ static void pose_bake_checked(void)
 {
     unsigned int line = 0u;
     unsigned int step = 0u;
-    const unsigned int begun = EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_square,
-                                          .length = length_of(s_square), .folder = s_root, .sheet = &s_sheet,
-                                          .owner = g_view_owner, .line_out = &line, .step_out = &step);
+    const unsigned int begun =
+        EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_square, .length = length_of(s_square),
+                   .folder = s_root, .sheet = &s_sheet, .owner = g_view_owner, .line_out = &line, .step_out = &step);
     const Reddo2dSkeleton *const skeleton = &s_sheet.skeleton;
     static Reddo2dPose pose;
     // the place of the box of the square is far inside the range of a float
@@ -244,7 +247,8 @@ static void written_checked(void)
     unsigned long long size = 0ULL;
     const int atlas_read = file_read("out/dot.atlas", &size);
     s_file[size] = '\0';
-    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    s_atlas = (Reddo2dAtlas){
+        .pages = s_atlas_pages, .pages_room = CHECK_ATLAS_PAGES, .regions = s_regions, .regions_room = CHECK_REGIONS};
     // the atlas of the check is a few hundred bytes
     cli_check(
         atlas_read &&

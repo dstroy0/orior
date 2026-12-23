@@ -35,10 +35,11 @@ static int atlas_region_order(const void *left, const void *right)
     return (names != 0) ? names : ((one->index < other->index) ? -1 : ((one->index > other->index) ? 1 : 0));
 }
 
-// the counts of the lines of an atlas: the names of its pages and of its regions, and its pairs
+// the counts of the lines of an atlas: the names of its pages, the names of its regions, and its pairs
 typedef struct
 {
-    unsigned int names;
+    unsigned int pages;
+    unsigned int regions;
     unsigned int pairs;
 } AtlasCounts;
 
@@ -46,7 +47,7 @@ typedef struct
 // double quotes, names a page or a region
 static AtlasCounts atlas_lines_counted(const char *text, unsigned int length)
 {
-    AtlasCounts counts = {0u, 0u};
+    AtlasCounts counts = {0u, 0u, 0u};
     unsigned int in = ATLAS_IN_NONE;
     int blank = 1;
     unsigned int at = 0u;
@@ -58,8 +59,9 @@ static AtlasCounts atlas_lines_counted(const char *text, unsigned int length)
             (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':') != NULL);
         if ((line.length != 0u) && !keyed)
         {
-            counts.names += 1u;
             in = (blank || (in == ATLAS_IN_NONE)) ? ATLAS_IN_PAGE : ATLAS_IN_REGION;
+            counts.pages += (in == ATLAS_IN_PAGE) ? 1u : 0u;
+            counts.regions += (in == ATLAS_IN_REGION) ? 1u : 0u;
         }
         const int paired =
             keyed && EMBED_CALL(atlas_line_paired, AtlasLineCfg, .in = &in, .text = line.text, .length = line.length);
@@ -76,13 +78,13 @@ unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args)
     {
         return REDDO2D_NOT_TEXT;
     }
-    // the names count each page with the regions, and the pages are REDDO2D_PAGES at most
     const AtlasCounts counts = atlas_lines_counted(args->text, args->length);
-    if (counts.names > (REDDO2D_REGIONS + REDDO2D_PAGES))
+    if (counts.regions > REDDO2D_REGIONS)
     {
         return REDDO2D_TOO_LARGE;
     }
-    *args->regions_out = counts.names;
+    *args->pages_out = counts.pages;
+    *args->regions_out = counts.regions;
     if (args->pairs_out != NULL)
     {
         *args->pairs_out = counts.pairs;

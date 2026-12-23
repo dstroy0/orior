@@ -388,6 +388,8 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
     for (unsigned int file = 0u; (answer == REDDO2D_READ) && (file < game->count.atlases); file += 1u)
     {
         const Reddo2dAtlas *const atlas = args->atlases[file];
+        // the handles of the pages of an atlas lie in a table of REDDO2D_PAGES (scene.h)
+        answer = (atlas->pages_count > REDDO2D_PAGES) ? REDDO2D_TABLE_FULL : REDDO2D_READ;
         for (unsigned int page = 0u; (answer == REDDO2D_READ) && (page < atlas->pages_count); page += 1u)
         {
             const unsigned int place[3] = {REDDO2D_SCENE_PAGE, file, page};

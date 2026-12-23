@@ -15,6 +15,8 @@
 #define CHECK_TEXT 4096u
 #define CHECK_FILE (1u << 20u)
 #define CHECK_REGIONS 2048u
+// the pages of an atlas of the check at most: a project of the samples has a page for each texture
+#define CHECK_ATLAS_PAGES 512u
 
 #define CHECK_HEAD "fileFormatVersion: 2\nguid: eff080ca3ace8a04d895f3147e146c55\nTextureImporter:\n"
 
@@ -55,6 +57,8 @@ static const char s_cut[] =
 
 static Reddo2dAtlas s_atlas;
 static Reddo2dAtlas s_again;
+static Reddo2dAtlasPage s_atlas_pages[CHECK_ATLAS_PAGES];
+static Reddo2dAtlasPage s_again_pages[CHECK_ATLAS_PAGES];
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
 static Reddo2dAtlasRegion s_again_regions[CHECK_REGIONS];
 static UnitySprite s_sprites[CHECK_REGIONS];
@@ -125,6 +129,8 @@ static int meta_read(const char *text, unsigned int length)
 // the tables of the check made empty
 static void tables_begun(void)
 {
+    s_atlas.pages = s_atlas_pages;
+    s_atlas.pages_room = CHECK_ATLAS_PAGES;
     s_atlas.pages_count = 0u;
     s_atlas.regions = s_regions;
     s_atlas.regions_count = 0u;
@@ -198,6 +204,8 @@ static void cut_checked(void)
     EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &s_atlas, .text_out = &text);
     const char *const bytes = platform_text_bytes(&text);
     unsigned int line = 0u;
+    s_again.pages = s_again_pages;
+    s_again.pages_room = CHECK_ATLAS_PAGES;
     s_again.regions = s_again_regions;
     s_again.regions_room = CHECK_REGIONS;
     cli_check((bytes != NULL) &&
@@ -369,6 +377,10 @@ static void out_checked(void)
               "an image with a side of 0 is a refusal");
     s_atlas.regions_room = 0u;
     cli_check(texture_put("Assets/a.png", 32u, 48u) == REDDO2D_TABLE_FULL, "a table with no room is a refusal");
+    tables_begun();
+    s_atlas.pages_room = 0u;
+    cli_check((texture_put("Assets/a.png", 32u, 48u) == REDDO2D_TABLE_FULL) && (s_atlas.pages_count == 0u),
+              "a page with no room is a refusal");
     meta_ended();
 }
 

@@ -21,9 +21,11 @@ typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
 #define REDDO2D_SHEET_ART 1u
 #define REDDO2D_SHEET_BAKE 2u
 
-// A sheet as the make gives it: the skeleton and its cell, the art, and the atlas with the cell of its regions. Then
-// come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Then come the bones of each
-// frame in a cell of their own, NULL where the caller asks for none (bake.h). The outlines of each frame and their
+// A sheet as the make gives it: the skeleton and its cell, and the art. Then comes the atlas, with the cell of its
+// regions and its pages.
+//
+// Then come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Then come the bones of
+// each frame in a cell of their own, NULL where the caller asks for none (bake.h). The outlines of each frame and their
 // vertices come next, in one cell. The count of the outlines of a frame and the room of its vertices follow them. Then
 // comes the image of each attachment in a cell of its own, NULL where the sheet has no bones.
 //
@@ -35,7 +37,7 @@ typedef struct
     void *skeleton_cell;
     Reddo2dArt art;
     Reddo2dAtlas atlas;
-    void *regions_cell;
+    void *atlas_cell;
     Reddo2dLive live;
     void *live_cell;
     Reddo2dBakeBone *bones;

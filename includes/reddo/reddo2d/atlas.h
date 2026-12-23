@@ -124,12 +124,13 @@ typedef struct
     unsigned int values[2];
 } Reddo2dAtlasPair;
 
-// An atlas as the read gives it. Its pages lie inline. Its regions lie in the table of the caller, with their count
-// and the room of the table. Its pairs do too, in the order of the text, and a NULL table takes none
+// An atlas as the read gives it. Its pages lie in the table of the caller, with their count and the room of the table.
+// Its regions and its pairs do too. The pairs go in the order of the text, and a NULL table takes none
 typedef struct
 {
-    Reddo2dAtlasPage pages[REDDO2D_PAGES];
+    Reddo2dAtlasPage *pages;
     unsigned int pages_count;
+    unsigned int pages_room;
     Reddo2dAtlasRegion *regions;
     unsigned int regions_count;
     unsigned int regions_room;
@@ -138,9 +139,10 @@ typedef struct
     unsigned int pairs_room;
 } Reddo2dAtlas;
 
-// The most regions that the `length` bytes at `text` can hold, into `regions_out`: its lines with no `:` or in double
-// quotes. The count of its pairs goes into `pairs_out`, NULL where the caller takes none. The answer is REDDO2D_READ,
-// REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE where the count passes the bounds
+// The counts of the records of the `length` bytes at `text`. The count of its pages goes into `pages_out`, and that of
+// its regions into `regions_out`. The count of its pairs goes into `pairs_out`, NULL where the caller takes none. The
+// answer is REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE for regions past
+// REDDO2D_REGIONS
 unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args);
 // The `length` bytes at `text` read into `atlas`, whose tables the caller takes at the counts of the first pass. The
 // regions go in the order of their names and indexes, through a cell from `owner` that the call gives back. A page with
@@ -171,6 +173,7 @@ struct Reddo2dAtlasCfg
 {
     const char *text;
     unsigned int length;
+    unsigned int *pages_out;
     unsigned int *regions_out;
     unsigned int *pairs_out;
     Reddo2dAtlas *atlas;

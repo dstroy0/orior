@@ -465,7 +465,7 @@ static unsigned int atlas_name_put(AtlasCtx *read, AtlasPiece line, unsigned int
     Reddo2dAtlas *const atlas = read->atlas;
     if (page)
     {
-        if (atlas->pages_count == REDDO2D_PAGES)
+        if (atlas->pages_count == atlas->pages_room)
         {
             return REDDO2D_TABLE_FULL;
         }
