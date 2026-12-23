@@ -181,7 +181,19 @@ unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args);
 // The keys of the timelines of the tool on the bone at the frame go. The first of them gives its place, its time and
 // its curve to the new key. Else the new key goes after the last key, at the time of the frame, and linear. The count
 // of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
+//
+// With `axis` at 1 the key holds X alone, and with `axis` at 2 it holds Y alone. Only a key of that axis then goes
 int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args);
+// Separate of Spine for the keys of the tool `tool` of the bone `bone` of `skeleton_read` in the animation `animation`.
+// The keys are among the `entries_count` keys at `entries` of a take of that animation. With `separate` at 1, a key of
+// X and a key of Y take the place of each key of both. With 0, one key of both stands at each time of a key of X or of
+// Y.
+//
+// The new statements go after the `length` bytes at `text_out`, inside `text_room` bytes. The new length goes into
+// `length_out`, and it stays where no key changes. The count of the keys goes into `entries_count_out`. The join takes
+// a cell from `owner`, and gives it back. The answer is 1, or 0 where the keys, the text or the cell have no room
+// (dopesheet_separate.c)
+int reddo2d_dopesheet_separated(const Reddo2dDopesheetCfg *args);
 // The deform key of the attachment `attachment` of the `slot` `slot` of `skeleton_read`, at the frame `frame` of the
 // animation `animation`. The attachment is a path or a mesh, and `numbers_read` holds its new numbers in its own
 // order. The key goes among the `entries_count` keys at `entries` of a take of that animation, as a key of a bone goes.
@@ -305,6 +317,8 @@ struct Reddo2dDopesheetCfg
     unsigned int timeline;
     unsigned int bone;
     unsigned int tool;
+    unsigned int axis;
+    unsigned int separate;
     unsigned int frame;
     const Reddo2dPoseValues *values_read;
     char *text_out;
@@ -349,9 +363,10 @@ typedef struct
     int (*deformed)(const Reddo2dDopesheetCfg *args);
     int (*attached)(const Reddo2dDopesheetCfg *args);
     int (*inherited)(const Reddo2dDopesheetCfg *args);
+    int (*separated)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset, adjusted, deformed, attached, inherited);
+                   pasted, offset, adjusted, deformed, attached, inherited, separated);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -370,6 +385,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .deformed = reddo2d_dopesheet_deformed,
     .attached = reddo2d_dopesheet_attached,
     .inherited = reddo2d_dopesheet_inherited,
+    .separated = reddo2d_dopesheet_separated,
 };
 
 #endif

@@ -279,9 +279,18 @@ int skeleton_editor_preview_row(const WindowImageRowCfg *args);
 // the Preview as the view shows it, into `shown` (skeleton_editor_preview.c)
 void skeleton_editor_preview_shown(R2dSkeletonPreviewShown *shown);
 
-// the mark of a key of the bone `bone_` at the frame `frame_` of the tool `tool_`
-#define SKELETON_EDITOR_MARK(bone_, frame_, tool_)                                                                     \
-    (((unsigned long long)(bone_) << 40u) | ((unsigned long long)(frame_) << 2u) | (unsigned long long)(tool_))
+// the axis of the bone timeline `timeline_` of a tool: 0 for both and for Rotate, 1 for X, and 2 for Y
+#define SKELETON_EDITOR_AXIS(timeline_) (((timeline_) == REDDO2D_TIMELINE_ROTATE) ? 0u : (((timeline_) - 1u) % 3u))
+_Static_assert((SKELETON_EDITOR_AXIS(REDDO2D_TIMELINE_TRANSLATE) == 0u) &&
+                   (SKELETON_EDITOR_AXIS(REDDO2D_TIMELINE_TRANSLATE_Y) == 2u) &&
+                   (SKELETON_EDITOR_AXIS(REDDO2D_TIMELINE_SCALE) == 0u) &&
+                   (SKELETON_EDITOR_AXIS(REDDO2D_TIMELINE_SHEAR_X) == 1u) &&
+                   (SKELETON_EDITOR_AXIS(REDDO2D_TIMELINE_SHEAR_Y) == 2u),
+               "skeleton_editor_internal.h: the timelines of X and of Y follow the timeline of both");
+// the mark of a key of the bone `bone_` at the frame `frame_` of the tool `tool_` and the axis `axis_`
+#define SKELETON_EDITOR_MARK(bone_, frame_, tool_, axis_)                                                              \
+    (((unsigned long long)(bone_) << 40u) | ((unsigned long long)(frame_) << 4u) |                                     \
+     ((unsigned long long)(axis_) << 2u) | (unsigned long long)(tool_))
 // The mark of a deform key of the path `attachment_` at the frame `frame_`. The top bit keeps it apart from the mark of
 // each key of a bone
 #define SKELETON_EDITOR_DEFORM_MARK(attachment_, frame_)                                                               \
@@ -782,11 +791,11 @@ int skeleton_editor_box_edge_held(void);
 int skeleton_editor_box_edge_moved(float place, int free);
 // the drag of an edge ended, and each kept box scaled as the keys were (skeleton_editor_box.c)
 void skeleton_editor_box_edge_released(void);
-// The keys of the tools whose bits `tools` holds for each bone, at the frame on show, written into the body of the
-// active animation. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the tools into `tools`. The
+// The keys of the timelines whose bits `timelines` holds for each bone, at the frame on show, written into the body of
+// the active animation. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the timelines. The
 // values are those of the pose at that frame, with its changes. With `deform` at 1, the deform that the editor holds
 // takes a key too. `drag` is the step of undo of the replace. 1 where the text changed (skeleton_editor_pose.c)
-int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, unsigned int lines_count, int deform,
+int skeleton_editor_keys_put(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count, int deform,
                              unsigned int drag);
 // Auto Key of the deform that the editor holds, with the step of undo `drag`. 1 where the text changed
 // (skeleton_editor_pose.c)
@@ -842,6 +851,13 @@ void skeleton_editor_inherit_keyed(int written);
 // The code of `codes` as the inherit of each bone whose bit is in `picks`, at the frame on show. With `keys` at 1 or
 // Auto Key on, it takes a key. 1 where the text changed
 int skeleton_editor_inherit_changed(const unsigned long long *picks, const unsigned int *codes, int keys);
+// The checks of Separate read from the keys of the animation `animation` of `skeleton`. A check that no key holds stays
+// up to a change of the animation (skeleton_editor_separate.c). The next two are in that file too
+void skeleton_editor_separate_read(const Reddo2dSkeleton *skeleton, unsigned int animation);
+// each check of Separate turned off
+void skeleton_editor_separate_cleared(void);
+// a bit for each tool whose keys hold X and Y apart for the bone `bone`
+unsigned int skeleton_editor_separate_tools(unsigned int bone);
 // 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_sheet.c)
 int skeleton_editor_mark_held(unsigned long long mark);
 // the state of the key button of the deform of each row of the tree that is a path (skeleton_editor_deform.c)

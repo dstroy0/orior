@@ -5656,6 +5656,38 @@ static void bone_inherit_checked(Work *work, const WindowFrame *frame, Glyphs *g
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
 }
 
+// Separate of the bone `turn` in animate mode, at the frame 0 of the animation `wave`. The key button of Translate
+// writes a key of both, and Separate splits it and joins it again
+static void bone_separate_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const unsigned int check = R2D_SKELETONVIEW_BONE_KEYS + R2D_SKELETONVIEW_BONE_SEPARATE;
+    const unsigned int button = R2D_SKELETONVIEW_KEYING + REDDO2D_TOOL_TRANSLATE;
+    // the fields of a number go by tool, X before Y, after the one field of Rotate
+    const unsigned int across = R2D_SKELETONVIEW_VALUES + 1u;
+    const unsigned int bit = 1u << REDDO2D_TOOL_TRANSLATE;
+    cli_check(shown_read().bone.separating && (shown_read().bone.separate == 0u) &&
+                  (pressed(work, frame, glyphs, check) == (int)WORK_TAKEN) && (shown_read().bone.separate == bit),
+              "Separate goes on for a bone with no key, and the text stays");
+    cli_check((pressed(work, frame, glyphs, button) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.turn.translatex(px 0)\nroot.turn.translatey(px 0)\nend\n") &&
+                  (shown_read().key_states[REDDO2D_TOOL_TRANSLATE] == R2D_SKELETON_EDITOR_KEY_KEYED),
+              "the key button then writes a key of X and a key of Y");
+    (void)pressed(work, frame, glyphs, across);
+    (void)field_typed(work, frame, glyphs, "5");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+                  view_holds(key, "root.turn.translatex(px 3)\nroot.turn.translatey(px 0)\nend\n"),
+              "K after a change of X writes the key of X");
+    cli_check((pressed(work, frame, glyphs, check) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.turn.translate(px 3 0)\nend\n") && (shown_read().bone.separate == 0u),
+              "Separate off joins the two keys");
+    arm_undone(work, frame, glyphs, key);
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    cli_check(view_holds(key, "root.turn.translatex(px 3)\nroot.turn.translatey(px 0)\nend\n") &&
+                  (shown_read().bone.separate == bit),
+              "one undo splits the key again, and the check follows the text");
+}
+
 // The properties of the bones in the Inspector. The bone `reach` is of an IK constraint, and thus has a lock on its
 // Inherit. A change goes to each selected bone as one step of undo
 static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
@@ -5843,6 +5875,7 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
                   !shown_read().field_open,
               "animate mode locks Length and keeps Inherit open");
     bone_inherit_checked(work, frame, glyphs, key);
+    bone_separate_checked(work, frame, glyphs, key);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
 }
 

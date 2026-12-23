@@ -225,6 +225,9 @@ typedef struct
     unsigned int locked;
     // the state of the key button of Inherit, one of R2D_SKELETON_EDITOR_KEY_*
     unsigned int inherit_state;
+    // 1 where the checks of Separate show, and a bit for each tool with its check on
+    int separating;
+    unsigned int separate;
     const char *length;
     int length_locked;
     // the color 0xRRGGBBAA with its six digits, the icon, the open pane, and the numbers of the picker from 0 to 1.
@@ -1480,15 +1483,21 @@ int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args);
 // (skeleton_editor_bone_keys.c)
 int r2d_skeleton_bone_keys_keyed(const R2dSkeletonEditorCfg *args);
 
+// Separate of the tool `tool` turned on or off for each selected bone, as the bone of the cursor turns. Its keys in the
+// active animation change as one step of undo. 1 where the text changed (skeleton_editor_separate.c)
+int r2d_skeleton_bone_keys_separated(const R2dSkeletonEditorCfg *args);
+
 typedef struct
 {
     int (*turned)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
+    int (*separated)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonBoneKeysNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonBoneKeysNs, turned, keyed);
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneKeysNs, turned, keyed, separated);
 EMBED_TABLE_STORAGE R2dSkeletonBoneKeysNs r2d_skeleton_bone_keys EMBED_UNUSED = {
     .turned = r2d_skeleton_bone_keys_turned,
     .keyed = r2d_skeleton_bone_keys_keyed,
+    .separated = r2d_skeleton_bone_keys_separated,
 };
 
 // The pane `at` of R2D_SKELETON_BONE_PANE_* opened, or closed where it is open (skeleton_editor_bone_color.c). The next

@@ -143,6 +143,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->constraints_shown, .val = 0xff,
                .bytes = sizeof(editor->constraints_shown));
     skeleton_editor_hidden_read();
+    skeleton_editor_separate_cleared();
     skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;

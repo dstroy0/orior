@@ -470,6 +470,13 @@ In animate mode, a press on a check of Inherit is a change that no key holds, as
 has a key button there, which writes an `inherit` key for each selected bone. `K` and Auto Key key it too
 (`dopesheet_inherit.c`). The bone inherits by that key up to the next one.
 
+Separate stands above Inherit in animate mode, with the checks Translate, Scale and Shear. With a check on, X and Y take
+keys apart, such as `translatex` and `translatey`, in the active animation (`dopesheet_separate.c`). A press on the check
+splits each key that the selected bones have, and each half keeps its curve.
+
+A second press joins them: a key of both then stands at each time of a key of X or of Y. `K` and Auto Key write a key for
+each axis that changed, and the key button of the tool writes one for each axis.
+
 Length takes a number, and a `+`, `*` or `/` before it works on the length of each bone. With Name on, the viewport
 always shows the name of the bone. With Select off, a press or a box in the viewport passes over the bone, and the tree
 still selects it.

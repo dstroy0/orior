@@ -15,6 +15,17 @@ void dopesheet_number_put(VerbaLinea *out, double number);
 // `next` is the next key of its timeline, NULL where none is. Each handle goes against its key (dopesheet_curve.c)
 void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, const Reddo2dKey *next,
                            Reddo2dDopesheetEntry *entry);
+// The time `time` kept at REDDO2D_DOPESHEET_TICKS places after the point, and 0 for a time before 0 (dopesheet_write.c)
+long long dopesheet_tick(double time);
+// The timeline of the keys of the tool `tool` of a bone for the axis `axis`: 0 for both, 1 for X and 2 for Y. Rotate
+// has no axis (dopesheet_key.c). The next two are in that file too
+unsigned int dopesheet_bone_timeline(unsigned int tool, unsigned int axis);
+// The group of the keys of the tool, the axis and the bone of `args`. It is the place of the first key of that timeline
+// in the animation. A timeline with no key yet gets a group past each place of a key
+unsigned int dopesheet_bone_group(const Reddo2dDopesheetCfg *args);
+// The statement of a key of the tool, the axis and the bone of `args` onto `out`, with its line end. `numbers` has its
+// X and its Y. 1, or 0 where `out` is full
+int dopesheet_bone_statement(const Reddo2dDopesheetCfg *args, const double *numbers, VerbaLinea *out);
 // The statement of the key `entry` onto `out`, with its curve of its own after its brackets, and its line end. The
 // statement is the line `statement`. The key is at the time `time` after the write. `next` is the next key of its
 // timeline after the write, at the time `next_time`, and NULL where none is (dopesheet_curve.c)

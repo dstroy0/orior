@@ -150,8 +150,9 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
         // a time of an animation is a few minutes at most, and its frame is far inside an unsigned int
         const unsigned int frame = (unsigned int)((key->time * skeleton->fps) + 0.5);
         const int room = marks < R2D_SKELETON_EDITOR_SHEET_KEYS;
-        editor->marks[room ? marks : 0u] =
-            room ? SKELETON_EDITOR_MARK(REDDO2D_SKELETON_INDEX(key->target), frame, tool) : editor->marks[0];
+        editor->marks[room ? marks : 0u] = room ? SKELETON_EDITOR_MARK(REDDO2D_SKELETON_INDEX(key->target), frame, tool,
+                                                                       SKELETON_EDITOR_AXIS(key->timeline))
+                                                : editor->marks[0];
         editor->names[at] = (SkeletonEditorKeyName){key->line, SHEET_NAME(key->target, key->timeline, frame)};
         // a key of a bone adds its mark, a deform key adds the mark of the path that it keys, and another key adds
         // nothing
@@ -206,6 +207,7 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         sheet_marks_put(skeleton, animation);
         skeleton_editor_visible_keys(skeleton, animation);
         skeleton_editor_inherit_keys(skeleton, animation);
+        skeleton_editor_separate_read(skeleton, animation);
     }
     if (keys != NULL)
     {

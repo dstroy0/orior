@@ -40,7 +40,7 @@ static int dopesheet_link_order(const void *left, const void *right)
 }
 
 // the time `time` kept at REDDO2D_DOPESHEET_TICKS places after the point, and 0 for a time before 0
-static long long dopesheet_tick(double time)
+long long dopesheet_tick(double time)
 {
     // a time of an animation is a few minutes at most, far inside a long long at its places
     return (time > 0.0) ? (long long)((time * REDDO2D_DOPESHEET_TICKS) + 0.5) : 0LL;

@@ -322,6 +322,8 @@ void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
     // the bits of the checks of Inherit are the first bits of the properties, in the same order
     shown_out->on = checks | (read->named ? (1u << R2D_SKELETON_BONE_NAME) : 0u) |
                     (read->selects ? (1u << R2D_SKELETON_BONE_SELECT) : 0u);
+    shown_out->separating = skeleton_editor_inherit_animates();
+    shown_out->separate = skeleton_editor_separate_tools(lead);
     shown_out->inherit_state = read->bound ? R2D_SKELETON_EDITOR_KEY_OFF : skeleton_editor_inherit_state(lead);
     shown_out->locked = inherited ? (reflects ? 0u : (1u << R2D_SKELETON_BONE_REFLECTION)) : inherits;
     skeleton_editor_number_put(read->length, BONE_KEYS_PLACES, s_bone_length);

@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dopesheet_key.c: a key of a bone put among the keys of a take, as the key buttons of Spine set one. The key takes
 // the values of the bone from its setup pose. A turn, a place and a shear take the setup away, and a scale divides by
-// it. Translate, scale and shear key x and y together.
+// it. Translate, scale and shear key x and y together, or one of them alone for a bone with Separate on.
 //
 // The keys of the timelines of the tool on the bone at the frame go. The first of them gives its place, its time, its
 // curve and the lines round its statement to the new key. Its curve of its own stays, and the write moves its handles
 // with the new values. Else the new key goes after the last key, at the time of the frame. The write then puts each key
 // in the order of its time (dopesheet_write.c).
 //
-// Adjust adds the change of a drag of the bone to each selected key of the timeline of the tool. The change is the
+// Adjust adds the change of a drag of the bone to each selected key of the timelines of the tool. The change is the
 // difference of the values that a key would take before and after the drag
 #include "dopesheet_internal.h"
 
@@ -19,9 +19,12 @@
 // the least scale of a setup pose that a key divides by
 #define DOPESHEET_SMALL 0.0001
 
-// the words of a key of each tool after the name of its bone, up to its first value
-static const char *const s_dopesheet_verbs[REDDO2D_TOOLS] = {".rotate(deg ", ".translate(px ", ".scale(",
-                                                             ".shear(deg "};
+// the words of a key of each tool and axis after the name of its bone, up to its first value
+static const char *const s_dopesheet_verbs[REDDO2D_TOOLS][3] = {
+    {".rotate(deg ", ".rotate(deg ", ".rotate(deg "},
+    {".translate(px ", ".translatex(px ", ".translatey(px "},
+    {".scale(", ".scalex(", ".scaley("},
+    {".shear(deg ", ".shearx(deg ", ".sheary(deg "}};
 
 unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args)
 {
@@ -43,6 +46,18 @@ static double dopesheet_share(float value, double setup)
 // the timeline of the key of each tool
 static const unsigned int s_dopesheet_timelines[REDDO2D_TOOLS] = {REDDO2D_TIMELINE_ROTATE, REDDO2D_TIMELINE_TRANSLATE,
                                                                   REDDO2D_TIMELINE_SCALE, REDDO2D_TIMELINE_SHEAR};
+_Static_assert((REDDO2D_TIMELINE_TRANSLATE_X == (REDDO2D_TIMELINE_TRANSLATE + 1u)) &&
+                   (REDDO2D_TIMELINE_TRANSLATE_Y == (REDDO2D_TIMELINE_TRANSLATE + 2u)) &&
+                   (REDDO2D_TIMELINE_SCALE_X == (REDDO2D_TIMELINE_SCALE + 1u)) &&
+                   (REDDO2D_TIMELINE_SCALE_Y == (REDDO2D_TIMELINE_SCALE + 2u)) &&
+                   (REDDO2D_TIMELINE_SHEAR_X == (REDDO2D_TIMELINE_SHEAR + 1u)) &&
+                   (REDDO2D_TIMELINE_SHEAR_Y == (REDDO2D_TIMELINE_SHEAR + 2u)),
+               "dopesheet_key.c: the timelines of X and of Y follow the timeline of both");
+
+unsigned int dopesheet_bone_timeline(unsigned int tool, unsigned int axis)
+{
+    return s_dopesheet_timelines[tool] + ((tool != REDDO2D_TOOL_ROTATE) ? axis : 0u);
+}
 
 // The values of the key of the tool `tool` of the bone `bone` into `numbers`, from the setup pose of the bone
 static void dopesheet_numbers(const Reddo2dDopesheetCfg *args, double *numbers)
@@ -59,15 +74,13 @@ static void dopesheet_numbers(const Reddo2dDopesheetCfg *args, double *numbers)
     numbers[1] = all[args->tool][1];
 }
 
-// The statement of the key of the tool `tool` of the bone `bone` with the values `numbers` onto `out`, with its line
-// end. 1, or 0 where `out` is full
-static int dopesheet_statement_put(const Reddo2dDopesheetCfg *args, const double *numbers, VerbaLinea *out)
+int dopesheet_bone_statement(const Reddo2dDopesheetCfg *args, const double *numbers, VerbaLinea *out)
 {
     const unsigned int tool = args->tool;
     mmgr_line_put(out, args->skeleton_read->bones[args->bone].name);
-    mmgr_line_put(out, s_dopesheet_verbs[tool]);
-    statement_value_put(out, numbers[0]);
-    if (tool != REDDO2D_TOOL_ROTATE)
+    mmgr_line_put(out, s_dopesheet_verbs[tool][args->axis]);
+    statement_value_put(out, numbers[(args->axis == 2u) ? 1u : 0u]);
+    if ((tool != REDDO2D_TOOL_ROTATE) && (args->axis == 0u))
     {
         mmgr_line_ch(out, ' ');
         statement_value_put(out, numbers[1]);
@@ -76,19 +89,22 @@ static int dopesheet_statement_put(const Reddo2dDopesheetCfg *args, const double
     return mmgr_line_ok(out) ? 1 : 0;
 }
 
-// The group of the timeline of the key of the tool on the bone. It is the place of the first key of that timeline in
-// the animation. A timeline with no key yet gets a group past each place of a key
-static unsigned int dopesheet_group(const Reddo2dDopesheetCfg *args)
+unsigned int dopesheet_bone_group(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
     const unsigned int target = (REDDO2D_SKELETON_BONE << 24u) | args->bone;
-    unsigned int group = REDDO2D_KEYFRAMES + (args->bone * REDDO2D_TOOLS) + args->tool;
+    const unsigned int timeline = dopesheet_bone_timeline(args->tool, args->axis);
+    const unsigned int pair = (args->bone * REDDO2D_TOOLS) + args->tool;
+    // the groups of the axes come after those of the inherit keys (dopesheet_inherit.c)
+    const unsigned int axes =
+        REDDO2D_KEYFRAMES + (REDDO2D_BONES * REDDO2D_TOOLS) + (2u * REDDO2D_SLOTS) + REDDO2D_BONES;
+    unsigned int group = (args->axis == 0u) ? (REDDO2D_KEYFRAMES + pair) : (axes + (2u * pair) + (args->axis - 1u));
     for (unsigned int key = animation->keys; key > 0u; key -= 1u)
     {
         const unsigned int place = animation->first_key + key - 1u;
         const Reddo2dKey *const held = &skeleton->keys[place];
-        group = ((held->target == target) && (held->timeline == s_dopesheet_timelines[args->tool])) ? place : group;
+        group = ((held->target == target) && (held->timeline == timeline)) ? place : group;
     }
     return group;
 }
@@ -231,11 +247,12 @@ Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, Dop
     return entry;
 }
 
-// whether the key `key` is a key of the tool of the put on its bone
+// whether the key `key` is a key of the tool and the axis of the put on its bone. A put of both takes each axis
 static int dopesheet_bone_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key)
 {
     const unsigned int target = (REDDO2D_SKELETON_BONE << 24u) | args->bone;
-    return (key->target == target) &&
+    const int axis = (args->axis == 0u) || (key->timeline == dopesheet_bone_timeline(args->tool, args->axis));
+    return axis && (key->target == target) &&
            (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = key->timeline) == args->tool);
 }
 
@@ -245,28 +262,29 @@ static int dopesheet_bone_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out, 
     double numbers[2] = {0.0, 0.0};
     dopesheet_numbers(args, numbers);
     *lines = 1u;
-    return dopesheet_statement_put(args, numbers, out);
+    return dopesheet_bone_statement(args, numbers, out);
 }
 
 int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (skeleton->fps <= 0.0))
+    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (args->axis > 2u) ||
+        ((args->axis != 0u) && (args->tool == REDDO2D_TOOL_ROTATE)) || (skeleton->fps <= 0.0))
     {
         return 0;
     }
-    Reddo2dDopesheetEntry *const entry =
-        dopesheet_key_placed(args, dopesheet_bone_hit, dopesheet_bone_put, s_dopesheet_timelines[args->tool]);
+    Reddo2dDopesheetEntry *const entry = dopesheet_key_placed(args, dopesheet_bone_hit, dopesheet_bone_put,
+                                                              dopesheet_bone_timeline(args->tool, args->axis));
     if (entry == NULL)
     {
         return 0;
     }
     double numbers[2] = {0.0, 0.0};
     dopesheet_numbers(args, numbers);
-    entry->group = dopesheet_group(args);
-    entry->curves = (args->tool == REDDO2D_TOOL_ROTATE) ? 1u : 2u;
+    entry->group = dopesheet_bone_group(args);
+    entry->curves = ((args->tool == REDDO2D_TOOL_ROTATE) || (args->axis != 0u)) ? 1u : 2u;
     // a value of a bone lies far inside the range of a float
-    entry->values[0] = (float)numbers[0];
+    entry->values[0] = (float)numbers[(args->axis == 2u) ? 1u : 0u];
     entry->values[1] = (float)numbers[1];
     return 1;
 }
@@ -286,20 +304,34 @@ int reddo2d_dopesheet_adjusted(const Reddo2dDopesheetCfg *args)
         &(Reddo2dDopesheetCfg){
             .skeleton_read = skeleton, .bone = args->bone, .tool = args->tool, .values_read = args->values_before},
         before);
-    const unsigned int group = dopesheet_group(args);
-    const unsigned int timeline = s_dopesheet_timelines[args->tool];
+    // the timelines of both, of X and of Y
+    const unsigned int axes = (args->tool == REDDO2D_TOOL_ROTATE) ? 1u : 3u;
+    const unsigned int timeline = dopesheet_bone_timeline(args->tool, 0u);
+    unsigned int groups[3] = {0u};
+    for (unsigned int axis = 0u; axis < axes; axis += 1u)
+    {
+        groups[axis] = dopesheet_bone_group(&(Reddo2dDopesheetCfg){.skeleton_read = skeleton,
+                                                                   .animation = args->animation,
+                                                                   .bone = args->bone,
+                                                                   .tool = args->tool,
+                                                                   .axis = axis});
+    }
     unsigned int length = args->length;
     unsigned int adjusted = 0u;
     int put = 1;
     for (unsigned int at = 0u; put && (at < args->entries_count); at += 1u)
     {
         const Reddo2dDopesheetEntry *const entry = &args->entries[at];
-        const int taken = (entry->selected != 0u) && (entry->group == group) && (entry->timeline == timeline);
+        // a timeline before the first one wraps past the axes
+        const unsigned int axis = entry->timeline - timeline;
+        const int taken =
+            (entry->selected != 0u) && (axis < axes) && (entry->group == groups[(axis < axes) ? axis : 0u]);
         for (unsigned int value = 0u; put && taken && (value < entry->curves) && (value < 2u); value += 1u)
         {
+            const unsigned int own = (axis == 2u) ? 1u : value;
             put = EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = args->entries,
                              .entries_count = args->entries_count, .entry = at, .value = value,
-                             .number = (double)entry->values[value] + (after[value] - before[value]),
+                             .number = (double)entry->values[value] + (after[own] - before[own]),
                              .text_out = args->text_out, .length = length, .text_room = args->text_room,
                              .length_out = &length);
         }

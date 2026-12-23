@@ -192,13 +192,14 @@
 #define R2D_SKELETONVIEW_OPTION_GROUND 9u
 #define R2D_SKELETONVIEW_OPTION_PARTS 10u
 // The properties of a bone in the Inspector from R2D_SKELETONVIEW_BONE_KEYS: R2D_SKELETON_BONE_*. Then come the field
-// of Length, the buttons of Icon and Color, and the key button of Inherit
+// of Length, the buttons of Icon and Color, and the key button of Inherit. Last are the checks of Separate
 #define R2D_SKELETONVIEW_BONE_KEYS 0x1A00000u
 #define R2D_SKELETONVIEW_BONE_LENGTH 5u
 #define R2D_SKELETONVIEW_BONE_ICON 6u
 #define R2D_SKELETONVIEW_BONE_COLOR 7u
 #define R2D_SKELETONVIEW_BONE_KEYING 8u
-#define R2D_SKELETONVIEW_BONE_PARTS 9u
+#define R2D_SKELETONVIEW_BONE_SEPARATE 9u
+#define R2D_SKELETONVIEW_BONE_PARTS 12u
 // The open pane of a bone from R2D_SKELETONVIEW_BONE_PANE. Its ground comes first, and then the icons. The picker has
 // the square, the bar of the hue and the field in their place
 #define R2D_SKELETONVIEW_BONE_PANE 0x1B00000u
