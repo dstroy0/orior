@@ -3790,8 +3790,8 @@ static void parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 static int value_is(unsigned int at, const char *text)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    return (shown.values != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.values[at], .other = text,
-                                                 .cap = R2D_SKELETON_FIELD_BYTES) != EMBED_FALSE);
+    return (shown.values[at] != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.values[at], .other = text,
+                                                     .cap = R2D_SKELETON_FIELD_BYTES) != EMBED_FALSE);
 }
 
 // The number fields of the toolbar. They show the values of the bone root in the second row. Enter puts a number, `+-`
@@ -3819,7 +3819,7 @@ static void values_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     const unsigned int part = R2D_SKELETONVIEW_VALUES;
     int x = 0;
     int y = 0;
-    cli_check((shown_read().values == NULL) && !part_found(work, frame, glyphs, part, &x, &y),
+    cli_check((shown_read().values[0] == NULL) && !part_found(work, frame, glyphs, part, &x, &y),
               "with no bone as the selection, the toolbar has no number");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
     (void)editor_stepped(key, "skel/lever.skeleton");
@@ -3881,6 +3881,29 @@ static void values_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)field_typed(work, frame, glyphs, "1.1");
     (void)key_typed(work, frame, glyphs, "Enter");
     cli_check(value_is(1u, "1.1"), "a number in the axes of a turned bone shows as the user typed it");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_PARENT);
+    (void)pressed(work, frame, glyphs, part + 2u);
+    (void)field_typed(work, frame, glyphs, "2");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    (void)key_typed(work, frame, glyphs, "Up");
+    cli_check(value_is(2u, "1") && (key_typed(work, frame, glyphs, "Shift+Right") == (int)WORK_EDITED) &&
+                  !shown_read().field_open,
+              "with no field open, the arrow keys move the bone, and Up moves it up the screen");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_SCALE,
+               .axes = REDDO2D_AXES_LOCAL);
+    (void)pressed(work, frame, glyphs, part + 3u);
+    (void)field_typed(work, frame, glyphs, "-2");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_SCALE,
+               .axes = REDDO2D_AXES_WORLD);
+    const int whole = value_is(3u, "2");
+    (void)pressed(work, frame, glyphs, part + 3u);
+    cli_check(whole && value_is(3u, "-2") && (shown_read().field_length == 2u) &&
+                  (key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && value_is(3u, "2"),
+              "Scale in the axes World shows the scale in the world, and an open field that of the bone");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_PARENT);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE + 1u);
     (void)editor_stepped(key, "skel/lever.skeleton");
     (void)pressed(work, frame, glyphs, part);

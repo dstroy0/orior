@@ -63,6 +63,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return resized;
     }
+    const int stepped = EMBED_CALL(r2d_skeleton_value.keyed, R2dSkeletonEditorCfg, .name = args->name);
+    if (stepped != 0)
+    {
+        return (stepped == 2) ? WORK_EDITED : WORK_TAKEN;
+    }
     const int deselects = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Space", .cap = 16ULL}) ||
                           cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL});
     if (deselects)

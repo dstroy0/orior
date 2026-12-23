@@ -402,13 +402,20 @@ pick the tools: B Pose, C Rotate, V Translate, X Scale and Z Shear.
 
 Under the word of each tool stand its number fields, while a bone is the selection. They show the values of the bone in
 the picked axes. Local measures the place from the parent along the axes of the bone, and Parent along those of the
-parent. World measures it from the origin of the world. Rotate shows the angle in the world for World, and Scale and
-Shear show the values of the bone in each of the axes.
+parent. World measures it from the origin of the world, and there Rotate shows the angle in the world.
 
-A press opens a field, and Enter or Tab puts its text. `+` before a number adds it to the value, `+-` takes it away,
-`*` multiplies and `/` divides. The arrow keys, the wheel over a field, and a drag up or down from it change the value
-by steps. Shift makes the steps smaller. In setup mode Rotate goes from 0 to 360, and in animate mode a value past 360
-is a whole turn more.
+Scale shows the scale of the bone, and in World that scale with the scale of its parents. While a field of Scale is
+open, it shows the scale of the bone alone, and a new number is that scale. Shear shows the values of the bone in each
+of the axes.
+
+A press opens a field, and Enter or Tab puts its text. `+` before a number adds it to the value, `+-` takes it away, `*`
+multiplies and `/` divides. The arrow keys, the wheel over a field, and a drag up or down from it change the value by
+steps. Shift makes the steps smaller.
+
+With no field open, the arrow keys change the value of the picked tool. Left and Right take its first number, and Up and
+Down its second.
+
+In setup mode Rotate goes from 0 to 360, and in animate mode a value past 360 is a whole turn more.
 
 A press on a bone outside the selection selects that bone alone, and a press on a selected bone keeps the selection.
 A Ctrl press puts the bone into the selection or out of it, and moves no bone. Each selected bone is lit. A move of

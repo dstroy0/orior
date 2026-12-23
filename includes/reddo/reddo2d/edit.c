@@ -233,8 +233,9 @@ unsigned int reddo2d_edit_values_read(const Reddo2dEditCfg *args)
         }
         return 2u;
     case REDDO2D_TOOL_SCALE:
-        value[0] = local->scale_x;
-        value[1] = local->scale_y;
+        // the scale in the world is the length of each axis of the bone, with the scale of each parent in it
+        value[0] = world ? arith_hypot_f32(drag->world.a, drag->world.c) : local->scale_x;
+        value[1] = world ? arith_hypot_f32(drag->world.b, drag->world.d) : local->scale_y;
         return 2u;
     default:
         value[0] = local->shear_x;

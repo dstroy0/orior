@@ -283,9 +283,10 @@ static void numbers_checked(void)
                   numbers_are("root.arm", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_LOCAL, 0.0f, -5.0f) &&
                   numbers_are("root.arm.hand", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_WORLD, 15.0f, 30.0f),
               "Translate gives the place from the parent in either axes, or from the origin of the world");
-    cli_check(numbers_are("root.flip", REDDO2D_TOOL_SCALE, REDDO2D_AXES_WORLD, -1.0f, 1.0f) &&
+    cli_check(numbers_are("root.flip", REDDO2D_TOOL_SCALE, REDDO2D_AXES_PARENT, -1.0f, 1.0f) &&
+                  numbers_are("root.flip", REDDO2D_TOOL_SCALE, REDDO2D_AXES_WORLD, 1.0f, 1.0f) &&
                   numbers_are("root.arm", REDDO2D_TOOL_SHEAR, REDDO2D_AXES_LOCAL, 0.0f, 0.0f),
-              "Scale and Shear give the values of the statement");
+              "Scale and Shear give the values of the statement, and Scale in the axes World the lengths of the axes");
     Reddo2dPoseValues values;
     cli_check((number_put("root.arm", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_PARENT, 1u, 3.0f, &values) ==
                REDDO2D_EDIT_BIT(REDDO2D_BONE_Y)) &&
@@ -306,6 +307,8 @@ static void numbers_checked(void)
     s_pose.bones[bone_of("root.flip")].local.rotation = 25.0f;
     s_pose.bones[bone_of("root.flip")].local.scale_y = 2.0f;
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+    cli_check(numbers_are("root.flip.finger", REDDO2D_TOOL_SCALE, REDDO2D_AXES_WORLD, 1.0f, 2.0f),
+              "Scale in the axes World holds the scale of the parent");
     cli_check(numbers_return(), "each number reads back the same under a parent that turns, stretches and reflects");
     (void)posed();
 }

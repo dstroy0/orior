@@ -775,9 +775,9 @@ const char *skeleton_editor_resize_shown(void);
 // The numbers of the transform tools read again, where the text, the cursor, the frame or a change of a bone moved. 1
 // where what the fields show changed. The next five are in skeleton_editor_values.c too
 int skeleton_editor_values_followed(void);
-// the texts of the number fields in the picked axes, NULL where no bone is the selection
-const char (*skeleton_editor_values_shown(void))[R2D_SKELETON_FIELD_BYTES];
-// the text of the number field `at`, NULL where the toolbar does not show it
+// the text of each number field in the picked axes into `texts`, NULL for each where no bone is the selection
+void skeleton_editor_values_shown(const char **texts);
+// the text of the number that a change of the field `at` works on, NULL where the toolbar does not show the field
 const char *skeleton_editor_value_text(unsigned int at);
 // The `length` bytes at `text`, which end in a 0, put as the value of the number field `at`. A `+`, `*` or `/` at the
 // start works on the value. 1 where the bone changed, and 0 also for a text that is no number

@@ -5,7 +5,11 @@
 //
 // A press opens a field with its number selected. Enter or Tab puts the text. A `+` before a number adds it to the
 // value, `+-` takes it away, `*` multiplies and `/` divides. The arrow keys, the wheel over a field and a drag up or
-// down change the value by steps, and Shift makes the steps smaller.
+// down change the value by steps, and Shift makes the steps smaller. With no field open, the arrow keys change the
+// value of the picked tool. Left and Right take the first number, and Up and Down the second.
+//
+// Scale in the axes World shows the scale of the bone with that of its parents. While a field of Scale is open, both
+// show the scale of the bone alone, and a change works on that.
 //
 // In setup mode the statement of the bone takes the value, and Rotate shows 0 to 360. In animate mode the value is a
 // change of the bone, which Auto Key or K keys, as a drag in the viewport is (skeleton_editor_drag.c)
@@ -79,6 +83,15 @@ static unsigned int values_second(unsigned int at)
 static float values_step(unsigned int at)
 {
     return (values_tool(at) == REDDO2D_TOOL_SCALE) ? 0.1f : 1.0f;
+}
+
+// The axes of the number of the field `at` that a change works on. No one edits the scale in the world, and thus the
+// change of a scale works on the scale of the bone, as in Spine
+static unsigned int values_axes(unsigned int at)
+{
+    const unsigned int axes = g_skeleton_editor.axes;
+    const int world = (axes == REDDO2D_AXES_WORLD) && (values_tool(at) == REDDO2D_TOOL_SCALE);
+    return world ? REDDO2D_AXES_LOCAL : axes;
 }
 
 // the degrees `turn` as setup mode of Spine shows them, 0 to 360 without 360
@@ -194,9 +207,17 @@ int skeleton_editor_values_followed(void)
     return changes;
 }
 
-const char (*skeleton_editor_values_shown(void)) [R2D_SKELETON_FIELD_BYTES] {
-    const unsigned int axes = g_skeleton_editor.axes;
-    return (s_values.present && (axes < VALUES_AXES)) ? s_values.text[axes] : NULL;
+void skeleton_editor_values_shown(const char **texts)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const int shows = s_values.present && (editor->axes < VALUES_AXES);
+    // the open field, where it is one of the two of Scale
+    const int scales = editor->field_open && (editor->field >= R2D_SKELETON_FIELD_VALUES) &&
+                       (values_tool(editor->field - R2D_SKELETON_FIELD_VALUES) == REDDO2D_TOOL_SCALE);
+    for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
+    {
+        texts[at] = shows ? s_values.text[scales ? values_axes(at) : editor->axes][at] : NULL;
+    }
 }
 
 // The number `number` put on the field `at` as the step of undo `drag`. 1 where the bone changed
@@ -248,8 +269,8 @@ static int values_number_read(const char *text, unsigned long long length, float
 
 const char *skeleton_editor_value_text(unsigned int at)
 {
-    const char (*const texts)[R2D_SKELETON_FIELD_BYTES] = skeleton_editor_values_shown();
-    return ((texts != NULL) && (at < R2D_SKELETON_VALUES)) ? texts[at] : NULL;
+    const int shows = s_values.present && (at < R2D_SKELETON_VALUES) && (g_skeleton_editor.axes < VALUES_AXES);
+    return shows ? s_values.text[values_axes(at)][at] : NULL;
 }
 
 int skeleton_editor_value_typed(unsigned int at, const char *text, unsigned long long length)
@@ -258,7 +279,7 @@ int skeleton_editor_value_typed(unsigned int at, const char *text, unsigned long
     {
         return 0;
     }
-    const float value = s_values.number[g_skeleton_editor.axes][at];
+    const float value = s_values.number[values_axes(at)][at];
     const char first = (length != 0ULL) ? text[0] : '\0';
     const int relative = (first == '+') || (first == '*') || (first == '/');
     const unsigned long long from = relative ? 1ULL : 0ULL;
@@ -280,7 +301,7 @@ int skeleton_editor_value_stepped(unsigned int at, float steps, int fine)
         return 0;
     }
     const float step = values_step(at) * (fine ? VALUES_FINE : 1.0f);
-    return values_put(at, s_values.number[g_skeleton_editor.axes][at] + (steps * step), VIEW_DRAG_NONE);
+    return values_put(at, s_values.number[values_axes(at)][at] + (steps * step), VIEW_DRAG_NONE);
 }
 
 void r2d_skeleton_value_pressed(const R2dSkeletonEditorCfg *args)
@@ -293,7 +314,7 @@ void r2d_skeleton_value_pressed(const R2dSkeletonEditorCfg *args)
     EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_VALUES + args->at);
     s_values.held = args->at + 1u;
     s_values.from = args->y;
-    s_values.base = s_values.number[g_skeleton_editor.axes][args->at];
+    s_values.base = s_values.number[values_axes(args->at)][args->at];
     s_values.steps = 0.0f;
     s_values.written = 0;
 }
@@ -333,6 +354,38 @@ int r2d_skeleton_value_turned(const R2dSkeletonEditorCfg *args)
     // the wheel up turns a count of rows below 0, and it makes the value greater
     const float steps = (args->rows < 0) ? 1.0f : -1.0f;
     return (args->rows != 0) && skeleton_editor_value_stepped(args->at, steps, (args->keep & REDDO2D_EDIT_ANGLE) != 0u);
+}
+
+int r2d_skeleton_value_keyed(const R2dSkeletonEditorCfg *args)
+{
+    // each arrow key, with 1 for the second number of the tool, its steps, and 1 for the smaller steps of Shift
+    static const struct
+    {
+        const char *name;
+        unsigned int second;
+        float steps;
+        int fine;
+    } s_arrows[8] = {{"Up", 1u, 1.0f, 0},          {"Down", 1u, -1.0f, 0},      {"Right", 0u, 1.0f, 0},
+                     {"Left", 0u, -1.0f, 0},       {"Shift+Up", 1u, 1.0f, 1},   {"Shift+Down", 1u, -1.0f, 1},
+                     {"Shift+Right", 0u, 1.0f, 1}, {"Shift+Left", 0u, -1.0f, 1}};
+    const unsigned int tool = g_skeleton_editor.tool;
+    if ((tool >= REDDO2D_TOOLS) || !s_values.present)
+    {
+        return 0;
+    }
+    int answer = 0;
+    for (unsigned int each = 0u; each < 8u; each += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = s_arrows[each].name, .cap = 16ULL))
+        {
+            const unsigned int at = (tool == REDDO2D_TOOL_ROTATE) ? 0u : ((2u * tool) - 1u + s_arrows[each].second);
+            // a place grows down the screen, and Up moves the bone up
+            const int down = (tool == REDDO2D_TOOL_TRANSLATE) && (s_arrows[each].second != 0u);
+            const float steps = down ? -s_arrows[each].steps : s_arrows[each].steps;
+            answer = skeleton_editor_value_stepped(at, steps, s_arrows[each].fine) ? 2 : 1;
+        }
+    }
+    return answer;
 }
 
 void skeleton_editor_values_released(void)

@@ -288,7 +288,6 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .field_text = g_skeleton_editor.field_text,
         .field_length = g_skeleton_editor.field_length,
         .field_selected = g_skeleton_editor.field_selected,
-        .values = skeleton_editor_values_shown(),
         .loop_ends = {g_skeleton_editor.loop_ends[0], g_skeleton_editor.loop_ends[1]},
         .sheet_boxes = &g_skeleton_editor.sheet_boxes[0][0],
         .sheet_box_count = g_skeleton_editor.sheet_box_count,
@@ -333,6 +332,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_mesh_shown(&args->shown_out->mesh);
     skeleton_editor_wires_shown(args->shown_out);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
+    skeleton_editor_values_shown(args->shown_out->values);
 }
 
 void r2d_skeleton_editor_picked(const R2dSkeletonEditorCfg *args)

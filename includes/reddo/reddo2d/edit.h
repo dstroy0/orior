@@ -159,7 +159,8 @@ unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args);
 //
 // Rotate gives the rotation of the statement, and in the axes World the angle of the axis x from 0 to 360. Translate
 // gives the place from the parent, in the axes of the parent or of the bone, or from the origin of the world. Scale and
-// Shear give the values of the statement in each of the axes
+// Shear give the values of the statement. In the axes World, Scale gives the length of each axis of the bone in the
+// world. A number put is the scale of the statement in each of the axes
 unsigned int reddo2d_edit_values_read(const Reddo2dEditCfg *args);
 // The number `x` put as the first number that values_read gives, or as the second where `options` is 1. The new values
 // of the bone go into `values_out`. The answer holds the bit of each value that changes

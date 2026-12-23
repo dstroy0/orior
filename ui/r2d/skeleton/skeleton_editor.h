@@ -570,8 +570,8 @@ typedef struct
     const char *field_text;
     unsigned int field_length;
     int field_selected;
-    // the texts of the number fields of the transform tools in the picked axes, NULL where no bone is the selection
-    const char (*values)[R2D_SKELETON_FIELD_BYTES];
+    // the text of each number field of the transform tools in the picked axes, each NULL where no bone is the selection
+    const char *values[R2D_SKELETON_VALUES];
     unsigned int loop_ends[2];
     const float *sheet_boxes;
     unsigned int sheet_box_count;
@@ -1223,6 +1223,11 @@ int r2d_skeleton_value_dragged(const R2dSkeletonEditorCfg *args);
 // The wheel turned `rows` rows over the field `at`, one step for a turn, with `keep` as for the drag. 1 where the bone
 // changed
 int r2d_skeleton_value_turned(const R2dSkeletonEditorCfg *args);
+// The key `name` with no field open. An arrow key steps the value of the picked tool. Left and Right take
+// the first number, and Up and Down the second. Shift makes the step smaller. Up moves the bone up the screen.
+//
+// 0 for another key, with no bone as the selection or with the Pose tool. 2 where the bone changed, and else 1
+int r2d_skeleton_value_keyed(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1230,13 +1235,15 @@ typedef struct
     int (*held)(const R2dSkeletonEditorCfg *args);
     int (*dragged)(const R2dSkeletonEditorCfg *args);
     int (*turned)(const R2dSkeletonEditorCfg *args);
+    int (*keyed)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonValueNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonValueNs, pressed, held, dragged, turned);
+EMBED_TABLE_LAYOUT(R2dSkeletonValueNs, pressed, held, dragged, turned, keyed);
 EMBED_TABLE_STORAGE R2dSkeletonValueNs r2d_skeleton_value EMBED_UNUSED = {
     .pressed = r2d_skeleton_value_pressed,
     .held = r2d_skeleton_value_held,
     .dragged = r2d_skeleton_value_dragged,
     .turned = r2d_skeleton_value_turned,
+    .keyed = r2d_skeleton_value_keyed,
 };
 
 // The pane of Duplicate opened for the picked skin of the view `key`, with the options that the skin has a use for. 1,
