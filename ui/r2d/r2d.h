@@ -108,7 +108,8 @@
 //
 // Then the host of the skeleton view and what holds it, and what the editor showed at the last frame. Then
 // the count of presses in a row, with the time and place of the last press. Then the serial of the text last baked, and
-// the count of the bakes.
+// the count of the bakes. Then the count of the changes
+// in the folder of the skeleton, which its watch writes, and that count at the last bake.
 //
 // Last, whether the door opened, the pacer with its word, R2D_PACER_*, and the baker with its word, R2D_BAKER_ENDED
 typedef struct
@@ -158,6 +159,8 @@ typedef struct
     unsigned long long double_click_deadline_ms;
     unsigned long long baked_serial;
     unsigned long long bakes;
+    embed_atomic_word art_changed;
+    embed_atomic_word_value art_baked;
     int door;
     embed_atomic_word paced;
     PlatformWorker pacer;
@@ -293,6 +296,9 @@ void r2d_import_ticked(const R2dCfg *args);
 // The baker: it bakes the sheet of the skeleton for each count that the window asks for, and wakes the window. A new
 // count or the end of r2d stops a bake before its next frame (r2d_frame.c)
 void r2d_baker(void *context);
+// The call of the watch of the folder of the skeleton at a change, on the thread of the watch. The next frame asks the
+// baker, which bakes where the art changed (r2d_frame.c)
+void r2d_art_changed(void);
 // The frame of the window: the baker asked for the sheet where the text changed, the editor stepped, and the chrome
 // ticked. Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the
 // next deadline (r2d_frame.c)

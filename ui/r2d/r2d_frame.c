@@ -4,11 +4,11 @@
 // the chrome (r2d_chrome.c). An input that the chrome does not take goes to the skeleton view as the floated view of
 // tab routes it (ui/gui/src/window_floated_view.c). A key that the view passes runs its command of the catalog of r2d.
 //
-// Each frame runs the commands of the door, and asks the baker for the sheet where the text changed. The baker bakes on
-// a thread of its own, and the editor shows the last sheet until the new one is there. Then the frame steps the editor
-// and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's parts over
-// them, in the order of tab (ui/gui/src/window_step.c). Then the window of Preferences follows (r2d_preferences.c).
-// Last it tells the pacer the next wake
+// Each frame runs the commands of the door, and asks the baker for the sheet where the text or the art changed. The
+// baker bakes on a thread of its own, and the editor shows the last sheet until the new one is there. Then the frame
+// steps the editor and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's
+// parts over them, in the order of tab (ui/gui/src/window_step.c). Then the window of Preferences follows
+// (r2d_preferences.c). Last it tells the pacer the next wake
 #include "../cli/src/editor/files.h"
 #include "r2d.h"
 
@@ -65,15 +65,28 @@ void r2d_baker(void *context)
     }
 }
 
-// where the serial of the text of the view moved, the baker asked for the sheet of the new text
+void r2d_art_changed(void)
+{
+    // the watch has one thread, and so the count has one writer. A count that wraps still changes
+    const embed_atomic_word_value count =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &g_r2d.art_changed);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &g_r2d.art_changed, .value = count + 1u);
+    EMBED_CALL(system_table.wake, SystemCfg, .system = g_r2d.system);
+}
+
+// The baker asked for the sheet where the serial of the text moved, or a file in the folder of the skeleton changed. A
+// text and art as the last bake read them bake no more (servers_sheets_bake.c)
 static void r2d_sheet_baked(R2d *r2d)
 {
     DocumentMarks marks;
-    if (!document_marks(r2d->view_key, &marks) || (marks.serial == r2d->baked_serial))
+    const embed_atomic_word_value art =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->art_changed);
+    if (!document_marks(r2d->view_key, &marks) || ((marks.serial == r2d->baked_serial) && (art == r2d->art_baked)))
     {
         return;
     }
     r2d->baked_serial = marks.serial;
+    r2d->art_baked = art;
     r2d->bakes += 1ULL;
     // Explicit cast takes the count of the bakes as a word, which no run of r2d fills
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->baked,

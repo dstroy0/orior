@@ -252,7 +252,8 @@ static int r2d_window_opened(R2d *r2d)
 }
 
 // The window run until it closes, with the pacer and the baker beside it. Both stop after the window. A skeleton needs
-// the baker, and a game has no sheet. 1, or 0 with the reason said where the system starts no baker
+// the baker, and a game has no sheet. A watch of the folder of the skeleton runs too, for its art. 1, or 0 with the
+// reason said where the system starts no baker
 static int r2d_run(R2d *r2d)
 {
     if (!r2d->game && !platform_worker_started(&r2d->baker, r2d_baker, r2d))
@@ -263,11 +264,20 @@ static int r2d_run(R2d *r2d)
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
     }
+    char folder[PATH_MAX_LEN];
+    const int watched =
+        !r2d->game &&
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = r2d->path, .out = folder) &&
+        EMBED_CALL(folder_watch_internal.start, FolderWatchCtx, .folder = folder, .changed = r2d_art_changed);
     const int paced = platform_worker_started(&r2d->pacer, r2d_paced, r2d);
     // The first frame, as tab draws it before its run (ui/gui/src/main.c). The size of the window came before the view
     // opened, and that frame did not draw. No wake comes before an input
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
     EMBED_CALL(system_table.run, SystemCfg, .system = r2d->system);
+    if (watched)
+    {
+        folder_watch_stop();
+    }
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
     embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->paced});
     if (paced)
