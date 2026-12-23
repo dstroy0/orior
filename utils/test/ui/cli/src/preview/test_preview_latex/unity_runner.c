@@ -50,6 +50,8 @@ extern void test_a_flush_page_ends_at_its_foot_and_a_ragged_page_keeps_its_footn
 extern void test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration(void);
 extern void test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it(void);
 extern void test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none(void);
+extern void test_a_list_takes_the_spaces_that_its_class_gives_its_depth(void);
+extern void test_a_paragraph_after_a_list_takes_its_indent_after_a_blank_line_alone(void);
 
 
 /*=======Mock Management=====*/
@@ -195,6 +197,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_takes_the_spaces_that_its_class_gives_its_depth");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_paragraph_after_a_list_takes_its_indent_after_a_blank_line_alone");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -239,6 +245,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration, "test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration", 1443);
   run_test(test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it, "test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it", 1516);
   run_test(test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none, "test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none", 1529);
+  run_test(test_a_list_takes_the_spaces_that_its_class_gives_its_depth, "test_a_list_takes_the_spaces_that_its_class_gives_its_depth", 1557);
+  run_test(test_a_paragraph_after_a_list_takes_its_indent_after_a_blank_line_alone, "test_a_paragraph_after_a_list_takes_its_indent_after_a_blank_line_alone", 1580);
 
   return UNITY_END();
 }

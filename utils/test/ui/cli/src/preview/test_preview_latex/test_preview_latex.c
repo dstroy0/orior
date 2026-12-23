@@ -1532,3 +1532,64 @@ void test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none(void)
     TEST_ASSERT_TRUE(widths_ending(s_text, "well-") > 0u);
     TEST_ASSERT_EQUAL_UINT(0u, widths_ending(s_text, "well--"));
 }
+
+// the space between the baselines of `upper` and `lower` in the document of `options` whose lists `text` writes
+static int list_rows_apart(const char *options, const char *upper, const char *lower)
+{
+    static const char s_text[] = "\\begin{document}\nBefore\n\n"
+                                 "\\begin{itemize}\n\\item Alpha\n\n\\begin{itemize}\n\\item Bravo\n\\item Charlie\n\n"
+                                 "Delta\n\\begin{itemize}\n\\item Echo\n\\item Foxtrot\n\\end{itemize}\n\\end{itemize}\n"
+                                 "\\item Golf\n\\end{itemize}\n\nAfter\n\\end{document}\n";
+    char whole[2048];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass");
+    mmgr_line_put(&line, options);
+    mmgr_line_put(&line, "\n");
+    mmgr_line_put(&line, s_text);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(whole, &items);
+    const int apart = rows_apart(&items, upper, lower);
+    released(&items);
+    return apart;
+}
+
+void test_a_list_takes_the_spaces_that_its_class_gives_its_depth(void)
+{
+    // A KOMA class at 11pt has a baselineskip of 13.6pt, and its parsep is 4.5pt at each depth. A list outside a
+    // paragraph adds the partopsep, which is 3pt, and 1pt from the third depth
+    static const char s_koma[] = "[11pt]{scrbook}";
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 900 + 300, list_rows_apart(s_koma, "Before", "Alpha"));
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 300 + 450, list_rows_apart(s_koma, "Alpha", "Bravo"));
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 450, list_rows_apart(s_koma, "Bravo", "Charlie"));
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 450, list_rows_apart(s_koma, "Charlie", "Delta"));
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 450, list_rows_apart(s_koma, "Delta", "Echo"));
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 450, list_rows_apart(s_koma, "Echo", "Foxtrot"));
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 900, list_rows_apart(s_koma, "Foxtrot", "Golf"));
+    TEST_ASSERT_INT_WITHIN(2, 1360 + 900 + 300, list_rows_apart(s_koma, "Golf", "After"));
+    // The article class at 10pt has a baselineskip of 12pt. Its second depth has a topsep of 4pt, and a parsep and an
+    // itemsep of 2pt. Its third depth has a topsep of 2pt, and no parsep
+    static const char s_article[] = "{article}";
+    TEST_ASSERT_INT_WITHIN(2, 1200 + 400 + 200 + 400, list_rows_apart(s_article, "Alpha", "Bravo"));
+    TEST_ASSERT_INT_WITHIN(2, 1200 + 400, list_rows_apart(s_article, "Bravo", "Charlie"));
+    TEST_ASSERT_INT_WITHIN(2, 1200 + 200, list_rows_apart(s_article, "Charlie", "Delta"));
+    TEST_ASSERT_INT_WITHIN(2, 1200 + 200 + 200, list_rows_apart(s_article, "Delta", "Echo"));
+    TEST_ASSERT_INT_WITHIN(2, 1200 + 200, list_rows_apart(s_article, "Echo", "Foxtrot"));
+}
+
+void test_a_paragraph_after_a_list_takes_its_indent_after_a_blank_line_alone(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\begin{document}\nBefore\n\\begin{itemize}\n\\item One\n\\end{itemize}\n"
+               "Joined\n\\begin{itemize}\n\\item Two\n\\end{itemize}\n\nParted\n\\end{document}\n",
+               &items);
+    CliPreviewItem before = {0};
+    CliPreviewItem joined = {0};
+    CliPreviewItem parted = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Before", &before));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Joined", &joined));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Parted", &parted));
+    released(&items);
+    TEST_ASSERT_INT_WITHIN(2, before.x - 1500, joined.x);
+    TEST_ASSERT_INT_WITHIN(2, before.x, parted.x);
+}

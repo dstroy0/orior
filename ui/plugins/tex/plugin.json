@@ -333,6 +333,7 @@
   },
   "typeset": {
     "commands": [
+      ["@listlevel", "listlevel"],
       ["@textblock", "textblock"],
       ["AA", "char", 197],
       ["Centering", "ragged", "center", "CenteringLeftskip"],
@@ -982,6 +983,8 @@
         "\\ExecuteOptions{11pt}",
         "\\ProcessOptions",
         "\\normalsize",
+        "\\@listlevel{2}{\\setlength{\\topsep}{0pt}\\setlength{\\itemsep}{0pt}}",
+        "\\@listlevel{3}{\\setlength{\\topsep}{0pt}\\setlength{\\partopsep}{1pt minus1pt}\\setlength{\\itemsep}{0pt}}",
         "\\setlength\\parindent{1em}",
         "\\@textblock"
       ],
@@ -996,6 +999,8 @@
         "\\ExecuteOptions{11pt}",
         "\\ProcessOptions",
         "\\normalsize",
+        "\\@listlevel{2}{\\setlength{\\topsep}{0pt}\\setlength{\\itemsep}{0pt}}",
+        "\\@listlevel{3}{\\setlength{\\topsep}{0pt}\\setlength{\\partopsep}{1pt minus1pt}\\setlength{\\itemsep}{0pt}}",
         "\\setlength\\parindent{1em}",
         "\\@textblock"
       ],
@@ -1010,6 +1015,8 @@
         "\\ExecuteOptions{11pt}",
         "\\ProcessOptions",
         "\\normalsize",
+        "\\@listlevel{2}{\\setlength{\\topsep}{0pt}\\setlength{\\itemsep}{0pt}}",
+        "\\@listlevel{3}{\\setlength{\\topsep}{0pt}\\setlength{\\partopsep}{1pt minus1pt}\\setlength{\\itemsep}{0pt}}",
         "\\setlength\\parindent{1em}",
         "\\@textblock"
       ]
@@ -1039,6 +1046,8 @@
         "\\setlength{\\partopsep}{2pt plus1pt minus1pt}",
         "\\setlength{\\itemsep}{4pt plus2pt minus1pt}",
         "\\setlength{\\parsep}{4pt plus2pt minus1pt}",
+        "\\@listlevel{2}{\\setlength{\\topsep}{4pt plus2pt minus1pt}\\setlength{\\itemsep}{2pt plus1pt minus1pt}\\setlength{\\parsep}{2pt plus1pt minus1pt}}",
+        "\\@listlevel{3}{\\setlength{\\topsep}{2pt plus1pt minus1pt}\\setlength{\\partopsep}{1pt minus1pt}\\setlength{\\itemsep}{2pt plus1pt minus1pt}\\setlength{\\parsep}{0pt}}",
         "\\setlength{\\floatsep}{12pt plus2pt minus2pt}",
         "\\setlength{\\textfloatsep}{20pt plus2pt minus4pt}",
         "\\setlength{\\intextsep}{12pt plus2pt minus2pt}",
@@ -1072,6 +1081,8 @@
         "\\setlength{\\partopsep}{3pt plus1pt minus1pt}",
         "\\setlength{\\itemsep}{4.5pt plus2pt minus1pt}",
         "\\setlength{\\parsep}{4.5pt plus2pt minus1pt}",
+        "\\@listlevel{2}{\\setlength{\\topsep}{4.5pt plus2pt minus1pt}\\setlength{\\itemsep}{2pt plus1pt minus1pt}\\setlength{\\parsep}{2pt plus1pt minus1pt}}",
+        "\\@listlevel{3}{\\setlength{\\topsep}{2pt plus1pt minus1pt}\\setlength{\\partopsep}{1pt minus1pt}\\setlength{\\itemsep}{2pt plus1pt minus1pt}\\setlength{\\parsep}{0pt}}",
         "\\setlength{\\floatsep}{12pt plus2pt minus2pt}",
         "\\setlength{\\textfloatsep}{20pt plus2pt minus4pt}",
         "\\setlength{\\intextsep}{12pt plus2pt minus2pt}",
@@ -1105,6 +1116,8 @@
         "\\setlength{\\partopsep}{3pt plus2pt minus2pt}",
         "\\setlength{\\itemsep}{5pt plus2.5pt minus1pt}",
         "\\setlength{\\parsep}{5pt plus2.5pt minus1pt}",
+        "\\@listlevel{2}{\\setlength{\\topsep}{5pt plus2.5pt minus1pt}\\setlength{\\itemsep}{2.5pt plus1pt minus1pt}\\setlength{\\parsep}{2.5pt plus1pt minus1pt}}",
+        "\\@listlevel{3}{\\setlength{\\topsep}{2.5pt plus1pt minus1pt}\\setlength{\\partopsep}{1pt minus1pt}\\setlength{\\itemsep}{2.5pt plus1pt minus1pt}\\setlength{\\parsep}{0pt}}",
         "\\setlength{\\floatsep}{12pt plus2pt minus4pt}",
         "\\setlength{\\textfloatsep}{20pt plus2pt minus4pt}",
         "\\setlength{\\intextsep}{14pt plus4pt minus4pt}",

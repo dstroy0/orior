@@ -91,6 +91,10 @@
 #define LAY_SPANS 64u
 #define LAY_LABEL 48u
 #define LAY_LISTS 8u
+
+// The depths of a list that a class gives glue of their own, as \@listi to \@listvi do, and the lengths of each
+#define LAY_LIST_LEVELS 6u
+#define LAY_LIST_LENGTHS 4u
 #define LAY_MATH_BREAKS 64u
 
 // An interword space with its stretch, its shrink and its added space after a sentence, in thousandths of an em. The
@@ -349,9 +353,11 @@ typedef struct
 // Last, the stretch of a table's rows in thousandths, as a definition of \arraystretch sets it. Then whether
 // `\frenchspacing` holds, which gives a space after a sentence no more width than any other space. Last, the most
 // badness of a line in the first pass of a paragraph's breaks and in the second, as \pretolerance and \tolerance set
-// them. The ragged skip is the stretch of each side skip that the commands of ragged2e set. A ragged skip of 0 gives
+// them.
+//
+// The ragged skip is the stretch of each side skip that the commands of ragged2e set. A ragged skip of 0 gives
 // the infinite stretch of LaTeX's own commands. Last, whether a page keeps its natural height, as \raggedbottom
-// sets it, or stretches to the foot, as \flushbottom does
+// sets it, or stretches to the foot, as \flushbottom does. Then how many lists and quotes hold the text
 typedef struct
 {
     LayFont font;
@@ -369,6 +375,7 @@ typedef struct
     int french;
     int tolerance[2];
     int ragged_bottom;
+    unsigned int list_depth;
 } LayScope;
 
 // The geometry package's options: each dimension given, with whether it was, and the scales of the text block. Then
@@ -801,6 +808,8 @@ typedef struct
     int para_caption;
     int para_ragged;
     int no_indent;
+    int indent_after;
+    int continued;
     int quiet;
     int capturing;
     int sf;
@@ -822,6 +831,8 @@ typedef struct
     unsigned int list_kind[LAY_LISTS];
     unsigned int list_count[LAY_LISTS];
     int list_margin[LAY_LISTS];
+    int list_level_set[LAY_LIST_LEVELS];
+    int list_glue[LAY_LIST_LEVELS][LAY_LIST_LENGTHS][3];
     unsigned int float_kind;
     unsigned int part_from[3];
     unsigned int part_to[3];
@@ -2099,8 +2110,13 @@ static void para_open(unsigned int at)
     s_lay.para_open = 1;
     s_lay.words = 0u;
     s_lay.word_open = 0;
-    // TeX puts \parskip above each paragraph
-    vskip_shrinking(lay_len(LEN_PARSKIP), length_stretch(LEN_PARSKIP), length_shrink(LEN_PARSKIP));
+    // TeX puts \parskip above each paragraph, and the text after a display goes on with the paragraph above it
+    if (!s_lay.continued)
+    {
+        vskip_shrinking(lay_len(LEN_PARSKIP), length_stretch(LEN_PARSKIP), length_shrink(LEN_PARSKIP));
+    }
+    s_lay.continued = 0;
+    s_lay.indent_after = 0;
     s_lay.para_indent = s_lay.no_indent ? 0 : lay_len(LEN_PARINDENT);
     s_lay.no_indent = 0;
     s_lay.para_line = line_at(at);
@@ -3256,6 +3272,7 @@ static void para_end(void)
     s_lay.run_in_words = 0u;
     if (!s_lay.para_open)
     {
+        s_lay.continued = 0;
         return;
     }
     s_lay.para_open = 0;
@@ -3509,6 +3526,7 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_LINESPACE 88u
 #define T_PAGEFOOT 89u
 #define T_HYPHENATION 90u
+#define T_LISTLEVEL 91u
 
 // the most commands and environments that the plugin gives
 #define LAY_COMMANDS 1024u
@@ -5032,6 +5050,25 @@ static void heading_set(unsigned int level, int numbered, const LayTitle *title,
     s_lay.run_in_words = s_lay.words;
 }
 
+// The text after an environment or a display takes no indent. Where a blank line comes before the text, a paragraph
+// starts there, and it takes its indent
+static void text_goes_on(void)
+{
+    s_lay.no_indent = 1;
+    s_lay.indent_after = 1;
+}
+
+// The end of a paragraph that a blank line or \par writes
+static void paragraph_ended(void)
+{
+    if (s_lay.indent_after)
+    {
+        s_lay.no_indent = 0;
+        s_lay.indent_after = 0;
+    }
+    para_end();
+}
+
 // Whether the open paragraph holds a heading that runs in and nothing after it. LaTeX keeps such a heading for the
 // next paragraph. Thus an end of a paragraph here ends nothing
 static int run_in_held(void)
@@ -5049,9 +5086,15 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
     }
     // the paragraph above ends with the penalty before its last line that a display sets
     const int after_text = s_lay.para_open && (s_lay.words > 0u);
+    // a display outside a paragraph starts one, and \parskip goes above it
+    const int starts = !s_lay.para_open && !s_lay.continued;
     s_lay.display_next = 1;
     para_end();
     s_lay.display_next = 0;
+    if (starts)
+    {
+        vskip_shrinking(lay_len(LEN_PARSKIP), length_stretch(LEN_PARSKIP), length_shrink(LEN_PARSKIP));
+    }
     g_cli_latex.placed_count = 0u;
     const unsigned int size = s_lay.scope.font.size;
     LatexBox box = {0, 0, 0};
@@ -5165,7 +5208,8 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
     item_height_put(block, px(baseline + box.depth) - top);
     g_cli_latex.placed_count = 0u;
     vskip_shrinking(lay_len(below), length_stretch(below), length_shrink(below));
-    s_lay.no_indent = 1;
+    text_goes_on();
+    s_lay.continued = 1;
 }
 
 // the formula from `from` to before `to` set in the open word, in text style at the type's size
@@ -5294,9 +5338,7 @@ static void item_set(int labeled, unsigned int label_from, unsigned int label_to
     if (s_lay.list_count[level] != 0u)
     {
         page_penalty_put(LAY_LIST_PENALTY);
-        vskip_shrinking(lay_len(LEN_ITEMSEP) + lay_len(LEN_PARSEP),
-                        length_stretch(LEN_ITEMSEP) + length_stretch(LEN_PARSEP),
-                        length_shrink(LEN_ITEMSEP) + length_shrink(LEN_PARSEP));
+        vspace_shrinking(lay_len(LEN_ITEMSEP), length_stretch(LEN_ITEMSEP), length_shrink(LEN_ITEMSEP));
     }
     s_lay.list_count[level] += 1u;
     const unsigned int kind = s_lay.list_kind[level];
@@ -5383,31 +5425,104 @@ static void item_set(int labeled, unsigned int label_from, unsigned int label_to
     s_lay.no_indent = 1;
 }
 
-// A list of `kind` whose body runs from `from` to before `to`. The space above and below it is the topsep. A list
-// that begins outside a paragraph adds the partopsep to each, and one right under a heading takes none above it
+// The lengths that the depth of a list sets, as \@listi to \@listvi set them
+static const unsigned int s_list_lengths[LAY_LIST_LENGTHS] = {LEN_TOPSEP, LEN_PARTOPSEP, LEN_ITEMSEP, LEN_PARSEP};
+
+// The lengths of a list `level` lists deep read from the assignments from `from` to before `to`. A length that they do
+// not assign keeps the value that it has there
+static void list_level_read(unsigned int level, unsigned int from, unsigned int to)
+{
+    if ((level == 0u) || (level > LAY_LIST_LEVELS))
+    {
+        return;
+    }
+    const LayScope saved = scope_saved();
+    walk(from, to, 1u);
+    for (unsigned int at = 0u; at < LAY_LIST_LENGTHS; at += 1u)
+    {
+        int *const glue = s_lay.list_glue[level - 1u][at];
+        glue[0] = lay_len(s_list_lengths[at]);
+        glue[1] = length_stretch(s_list_lengths[at]);
+        glue[2] = length_shrink(s_list_lengths[at]);
+    }
+    s_lay.list_level_set[level - 1u] = 1;
+    scope_restored(&saved);
+}
+
+// the left margin of a list at the depth now, in the layout's unit
+static int list_margin_now(void)
+{
+    const unsigned int depth = s_lay.scope.list_depth;
+    return em(s_list_margins[(depth < 4u) ? depth : 3u]);
+}
+
+// The spaces of a list or a quote as it begins, in the scope that it keeps. Its depth sets its lengths. Above it go
+// the topsep and the \parskip of the text around it, and also the partopsep where it is `vertical`. Its own \parskip is
+// `parsep`, or the parsep where that is NULL. A list right under a heading takes no topsep. A list that starts an item
+// takes no space at all
+static void list_opened(int vertical, const int *parsep)
+{
+    const int outer[3] = {lay_len(LEN_PARSKIP), length_stretch(LEN_PARSKIP), length_shrink(LEN_PARSKIP)};
+    const unsigned int depth = s_lay.scope.list_depth;
+    s_lay.scope.list_depth += 1u;
+    for (unsigned int at = 0u; (depth < LAY_LIST_LEVELS) && s_lay.list_level_set[depth] && (at < LAY_LIST_LENGTHS);
+         at += 1u)
+    {
+        glue_set(s_list_lengths[at], s_lay.list_glue[depth][at]);
+    }
+    const int own[3] = {lay_len(LEN_PARSEP), length_stretch(LEN_PARSEP), length_shrink(LEN_PARSEP)};
+    glue_set(LEN_PARSKIP, (parsep != NULL) ? parsep : own);
+    length_set(LEN_PARINDENT, 0);
+    if (s_lay.label_pending)
+    {
+        return;
+    }
+    if (s_lay.nobreak)
+    {
+        vskip_shrinking(outer[0], outer[1], outer[2]);
+    }
+    else
+    {
+        int part_stretch = 0;
+        int part_shrink = 0;
+        const int part = partopsep(&part_stretch, &part_shrink);
+        page_penalty_put(LAY_LIST_PENALTY);
+        vspace_shrinking(lay_len(LEN_TOPSEP) + outer[0] + (vertical ? part : 0),
+                         length_stretch(LEN_TOPSEP) + outer[1] + (vertical ? part_stretch : 0),
+                         length_shrink(LEN_TOPSEP) + outer[2] + (vertical ? part_shrink : 0));
+    }
+    // the first paragraph puts the list's own \parskip back
+    vskip_shrinking(-lay_len(LEN_PARSKIP), -length_stretch(LEN_PARSKIP), -length_shrink(LEN_PARSKIP));
+}
+
+// The space under a list or a quote as it ends, before its scope goes: the topsep, and the partopsep where it is
+// `vertical`
+static void list_closed(int vertical)
+{
+    int part_stretch = 0;
+    int part_shrink = 0;
+    const int part = partopsep(&part_stretch, &part_shrink);
+    page_penalty_put(LAY_LIST_PENALTY);
+    vspace_shrinking(lay_len(LEN_TOPSEP) + (vertical ? part : 0),
+                     length_stretch(LEN_TOPSEP) + (vertical ? part_stretch : 0),
+                     length_shrink(LEN_TOPSEP) + (vertical ? part_shrink : 0));
+}
+
+// A list of `kind` whose body runs from `from` to before `to`, at the left margin `margin`, or at its depth's where that
+// is 0
 static void list_set(unsigned int kind, unsigned int from, unsigned int to, int margin)
 {
-    const int vertical = !s_lay.para_open;
+    const int vertical = !s_lay.para_open && !s_lay.continued;
     para_end();
     if (s_lay.lists >= LAY_LISTS)
     {
         walk(from, to, 1u);
         return;
     }
-    int part_stretch = 0;
-    int part_shrink = 0;
-    const int part = vertical ? partopsep(&part_stretch, &part_shrink) : 0;
-    part_stretch = vertical ? part_stretch : 0;
-    part_shrink = vertical ? part_shrink : 0;
-    const unsigned int sep = (s_lay.lists == 0u) ? LEN_TOPSEP : LEN_ITEMSEP;
-    if (!s_lay.nobreak)
-    {
-        page_penalty_put(LAY_LIST_PENALTY);
-        vspace_shrinking(lay_len(sep) + part, length_stretch(sep) + part_stretch, length_shrink(sep) + part_shrink);
-    }
     const LayScope saved = scope_saved();
     const unsigned int level = s_lay.lists;
-    const int left = (margin > 0) ? margin : em(s_list_margins[(level < 4u) ? level : 3u]);
+    const int left = (margin > 0) ? margin : list_margin_now();
+    list_opened(vertical, NULL);
     s_lay.list_kind[level] = kind;
     s_lay.list_count[level] = 0u;
     s_lay.list_margin[level] = left;
@@ -5418,10 +5533,9 @@ static void list_set(unsigned int kind, unsigned int from, unsigned int to, int 
     para_end();
     s_lay.label_pending = 0;
     s_lay.lists -= 1u;
+    list_closed(vertical);
     scope_restored(&saved);
-    page_penalty_put(LAY_LIST_PENALTY);
-    vspace_shrinking(lay_len(sep) + part, length_stretch(sep) + part_stretch, length_shrink(sep) + part_shrink);
-    s_lay.no_indent = 1;
+    text_goes_on();
 }
 
 // the lines of a verbatim body from `from` to before `to`, each in the monospaced type with its spaces kept
@@ -5498,7 +5612,7 @@ static void verbatim_set(unsigned int from, unsigned int to, unsigned int at)
         item_height_put(block, px(vertical_bottom()) - top);
     }
     topsep_put();
-    s_lay.no_indent = 1;
+    text_goes_on();
 }
 
 // the parts of a long table, each ended by its command: its first head, its head, its foot and its last foot
@@ -5871,6 +5985,7 @@ static unsigned int cell_captured(const LayTable *table, unsigned int from, unsi
     }
     *made = (LayCell){.column = column, .span = span, .align = align, .first = s_lay.words};
     const LayScope saved = scope_saved();
+    length_set(LEN_PARSKIP, 0);
     if (align == 'p')
     {
         s_lay.scope.left = 0;
@@ -6628,7 +6743,7 @@ static void theorem_set(unsigned int kind, unsigned int from, unsigned int to, u
     para_end();
     scope_restored(&saved);
     topsep_put();
-    s_lay.no_indent = 1;
+    text_goes_on();
 }
 
 // the mark that ends a proof, right flush on the last line
@@ -6782,6 +6897,7 @@ static void notes_page_set(unsigned int page, unsigned int first, unsigned int e
     s_lay.scope.left = s_lay.page_left;
     s_lay.scope.width = s_lay.page_width;
     s_lay.scope.align = LAY_JUSTIFY;
+    length_set(LEN_PARSKIP, 0);
     for (unsigned int at = first; at < end; at += 1u)
     {
         const LayNotePart part = s_lay.part[at];
@@ -7683,6 +7799,7 @@ static void float_set(unsigned int kind, const unsigned int option[2], unsigned 
                                                                                   : placement;
     const unsigned int kind_before = s_lay.float_kind;
     const int no_indent = s_lay.no_indent;
+    const int indent_after = s_lay.indent_after;
     s_lay.float_kind = kind;
     s_lay.no_indent = 1;
     s_lay.float_empty = 1;
@@ -7694,6 +7811,7 @@ static void float_set(unsigned int kind, const unsigned int option[2], unsigned 
         vskip(lay_len(LEN_INTEXTSEP));
         s_lay.float_kind = kind_before;
         s_lay.no_indent = no_indent;
+        s_lay.indent_after = indent_after;
         return;
     }
     LayLaid *const laid = s_lay.laid;
@@ -7715,6 +7833,8 @@ static void float_set(unsigned int kind, const unsigned int option[2], unsigned 
     s_lay.pending = 0;
     s_lay.pending_stretch = 0;
     s_lay.pending_shrink = 0;
+    // the text of a float has no \parskip, as \@parboxrestore sets it
+    length_set(LEN_PARSKIP, 0);
     walk(body, end, depth + 1u);
     para_end();
     // A float's box ends with glue. Thus it has no depth, and its height holds its last space. The box starts at 0.
@@ -7736,6 +7856,7 @@ static void float_set(unsigned int kind, const unsigned int option[2], unsigned 
     s_lay.float_kind = kind_before;
     // a float leaves the indent of the paragraph after it as it was
     s_lay.no_indent = no_indent;
+    s_lay.indent_after = indent_after;
     float_held(&held, item, block);
     float_placed(&held);
     floats_store_trimmed();
@@ -8740,7 +8861,7 @@ static void tikz_set(unsigned int options_from, unsigned int options_to, unsigne
     const int left = s_lay.scope.left + ((s_lay.scope.align == LAY_CENTER) ? (s_lay.scope.width - width) / 2 : 0);
     int drawn_box[4] = {0, 0, 0, 0};
     tikz_statements(&s_tikz, from, to, 1, left - box[0], baseline - box[3], drawn_box, at);
-    s_lay.no_indent = 1;
+    text_goes_on();
 }
 
 // the accent `accent` set over the character or group at `at`: the place past it
@@ -9060,16 +9181,25 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         list_set(environment->value, after_name, end, 0);
         break;
     case E_QUOTE:
+    {
+        // a quotation indents each paragraph, and its \parsep is 0pt plus 1pt
+        static const int s_parsep[3] = {0, LAY_PT, 0};
+        const int indents = environment->value != 0u;
+        const int vertical = !s_lay.para_open && !s_lay.continued;
+        const int indent = lay_len(LEN_PARINDENT);
+        const int margin = list_margin_now();
         para_end();
-        topsep_put();
-        s_lay.scope.left += em(LAY_QUOTE);
-        s_lay.scope.width -= 2 * em(LAY_QUOTE);
-        s_lay.no_indent = environment->value == 0u;
+        list_opened(vertical, indents ? s_parsep : NULL);
+        s_lay.scope.left += margin;
+        s_lay.scope.width -= 2 * margin;
+        length_set(LEN_PARINDENT, indents ? indent : 0);
+        s_lay.no_indent = !indents;
         walk(after_name, end, depth + 1u);
         para_end();
-        topsep_put();
-        s_lay.no_indent = 1;
+        list_closed(vertical);
+        text_goes_on();
         break;
+    }
     case E_ALIGN:
         para_end();
         topsep_put();
@@ -9079,7 +9209,7 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         walk(after_name, end, depth + 1u);
         para_end();
         topsep_put();
-        s_lay.no_indent = 1;
+        text_goes_on();
         break;
     case E_VERBATIM: {
         s_lay.scope.font.family = LAY_MONO;
@@ -9108,7 +9238,8 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
             s_lay.scope.left += (s_lay.scope.align == LAY_CENTER) ? (s_lay.scope.width - wide) / 2 : 0;
             s_lay.scope.width = wide;
         }
-        s_lay.scope.len[LEN_PARINDENT] = 0;
+        length_set(LEN_PARINDENT, 0);
+        length_set(LEN_PARSKIP, 0);
         s_lay.no_indent = 1;
         walk(body, end, depth + 1u);
         para_end();
@@ -9197,7 +9328,7 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         qed_set(at);
         para_end();
         topsep_put();
-        s_lay.no_indent = 1;
+        text_goes_on();
         break;
     }
     case E_BIBLIOGRAPHY: {
@@ -9707,7 +9838,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_PAR:
         if (!run_in_held())
         {
-            para_end();
+            paragraph_ended();
         }
         return after;
     case T_NOINDENT:
@@ -9729,6 +9860,15 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
             s_words[s_lay.words - 1u].bare = 1;
         }
         return after;
+    }
+    case T_LISTLEVEL: {
+        // the depth of a list, then the assignments that a list at that depth makes
+        unsigned int level_end = 0u;
+        const unsigned int body = arg_read(args_at, to, range);
+        const unsigned int level = number_read(range[0], range[1], &level_end);
+        const unsigned int past = arg_read(body, to, range);
+        list_level_read(level, range[0], range[1]);
+        return past;
     }
     case T_HYPHENATION: {
         const unsigned int past = arg_read(args_at, to, range);
@@ -10455,7 +10595,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
             }
             else if (blank)
             {
-                para_end();
+                paragraph_ended();
                 after = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                                  .at = after, .size = to, .set = " \t\n");
             }
@@ -10953,6 +11093,7 @@ static const LayAction s_command_actions[] = {
     {"label", T_LABEL, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"lengtharg", T_LENGTHARG, {V_LENGTH, V_NUMBER, V_NUMBER}},
     {"linespace", T_LINESPACE, {V_LENGTH, V_LENGTH, V_LENGTH}},
+    {"listlevel", T_LISTLEVEL, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"logo", T_LOGO, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"maketitle", T_MAKETITLE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"matter", T_MATTER, {V_NUMBER, V_NUMBER, V_NUMBER}},
