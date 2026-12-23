@@ -78,6 +78,11 @@ int reddo2d_grid_touched(const Reddo2dGridCfg *args);
 // The side `side` of the cell `column`, `row` of `map_read` into `side_out`. The answer is 1, or 0 for a side with no
 // length
 int reddo2d_grid_sided(const Reddo2dGridCfg *args);
+// The place in the room of the place `x`, `y` of an object in the file of `map_read`, into `x_out` and `y_out`. An
+// isometric map gives the place of an object along the axes of its cells. The height of a tile is one step of a cell on
+// each axis. Each other map gives the place in the pixels of the room. The answer is 1, or 0 for a place in the room
+// past 16.16
+int reddo2d_grid_projected(const Reddo2dGridCfg *args);
 
 struct Reddo2dGridCfg
 {
@@ -107,8 +112,9 @@ typedef struct
     int (*found)(const Reddo2dGridCfg *args);
     int (*touched)(const Reddo2dGridCfg *args);
     int (*sided)(const Reddo2dGridCfg *args);
+    int (*projected)(const Reddo2dGridCfg *args);
 } Reddo2dGridNs;
-EMBED_TABLE_LAYOUT(Reddo2dGridNs, formed, line, placed, found, touched, sided);
+EMBED_TABLE_LAYOUT(Reddo2dGridNs, formed, line, placed, found, touched, sided, projected);
 EMBED_TABLE_STORAGE Reddo2dGridNs reddo2d_grid EMBED_UNUSED = {
     .formed = reddo2d_grid_formed,
     .line = reddo2d_grid_line,
@@ -116,6 +122,7 @@ EMBED_TABLE_STORAGE Reddo2dGridNs reddo2d_grid EMBED_UNUSED = {
     .found = reddo2d_grid_found,
     .touched = reddo2d_grid_touched,
     .sided = reddo2d_grid_sided,
+    .projected = reddo2d_grid_projected,
 };
 
 #endif

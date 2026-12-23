@@ -327,6 +327,57 @@ static void grids_checked(void)
               "an isometric map of 3000 by 1 tiles is 24008 pixels across, and it begins");
 }
 
+// a map with the grid `grid` of 2 by 2 tiles of 16 by 8 pixels, and the hero with the attributes `place` at the line 2
+#define ROOM_PLACED(grid, place)                                                                                       \
+    "<map " grid " width=\"2\" height=\"2\" tilewidth=\"16\" tileheight=\"8\"><objectgroup>\n"                         \
+    "<object type=\"hero\" " place "/></objectgroup></map>"
+
+// Whether the map `text` reads, and its room begins with the hero at `x`, `y` in pixels. The call gives back the map
+static int hero_placed(const char *text, int x, int y)
+{
+    unsigned int line = 0u;
+    const int read = (map_of(&s_other, text) == REDDO2D_READ) && (begun(&s_other, &s_two, &line) == REDDO2D_READ);
+    const unsigned int hero = read ? row_of("hero") : REDDO2D_NONE;
+    const int placed =
+        (hero != REDDO2D_NONE) && (s_world.x[hero] == REDDO2D_FIXED(x)) && (s_world.y[hero] == REDDO2D_FIXED(y));
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+    return placed;
+}
+
+// The top corner of the cell 0, 0 of the isometric map is at 16, 0. The place 8, 8 of an object is one tile along each
+// axis from there. The place 12, 4 is one tile and a half along the columns, and half a tile along the rows
+static void objects_checked(void)
+{
+    cli_check(hero_placed(ROOM_PLACED("orientation=\"isometric\"", "x=\"8\" y=\"8\""), 16, 8) &&
+                  hero_placed(ROOM_PLACED("orientation=\"isometric\"", "x=\"12\" y=\"4\""), 24, 8) &&
+                  hero_placed(ROOM_PLACED("orientation=\"isometric\"", "x=\"0\" y=\"0\""), 16, 0),
+              "an object of an isometric map stands at its place along the axes of the cells, in tile heights");
+    cli_check(
+        hero_placed(ROOM_PLACED("orientation=\"isometric\"", "gid=\"1\" x=\"12\" y=\"4\" width=\"16\" height=\"6\""),
+                    24, 2),
+        "a tile object of an isometric map has its top above that place by its height in pixels");
+    cli_check(
+        hero_placed(ROOM_PLACED("orientation=\"staggered\"", "x=\"12\" y=\"4\""), 12, 4) &&
+            hero_placed(ROOM_PLACED("orientation=\"hexagonal\" hexsidelength=\"4\"", "x=\"12\" y=\"4\""), 12, 4) &&
+            hero_placed(ROOM_PLACED("orientation=\"orthogonal\"", "x=\"12\" y=\"4\""), 12, 4),
+        "an object of each other map stands at its pixels");
+    unsigned int line = 0u;
+    cli_check(
+        (map_of(&s_other, "<map orientation=\"isometric\" width=\"1\" height=\"1\" tilewidth=\"4096\" "
+                          "tileheight=\"1\"><objectgroup>\n"
+                          "<object type=\"hero\" x=\"32767\" y=\"-32767\"/></objectgroup></map>") == REDDO2D_READ) &&
+            (begun(&s_other, &s_two, &line) == REDDO2D_RANGE) && (line == 2u),
+        "an object of an isometric map whose place passes 16.16 does not begin, at its line");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+    // the top of the tile object is at 20000, and its bottom is at 40000
+    line = 0u;
+    cli_check((map_of(&s_other, ROOM_PLACED("orientation=\"isometric\"",
+                                            "gid=\"1\" x=\"0\" y=\"40000\" height=\"20000\"")) == REDDO2D_READ) &&
+                  (begun(&s_other, &s_two, &line) == REDDO2D_RANGE) && (line == 2u),
+              "a tile object of an isometric map whose bottom passes 16.16 does not begin, at its line");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+}
+
 // The hero stands at `x`, `y` in the room of `s_other` for one step, with the image scale `xscale`. The answer is its
 // health after it
 static embed_i32 slant_spiked(int x, int y, embed_i32 xscale)
@@ -408,6 +459,7 @@ int program_main(int word_count, char **words)
     solid_checked();
     sides_checked();
     grids_checked();
+    objects_checked();
     slants_checked();
     refusals_checked();
     return cli_on_check();

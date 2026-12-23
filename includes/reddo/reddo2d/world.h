@@ -244,7 +244,7 @@ typedef struct
 // create event of the game runs. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_TABLE_FULL for more keys than REDDO2D_KEYS.
 // - REDDO2D_NAME_UNKNOWN for an object of a map whose type names no object.
-// - REDDO2D_RANGE for a map past 32767 pixels across or down.
+// - REDDO2D_RANGE for a map past 32767 pixels across or down, or an object of an isometric map that stands past 16.16.
 //
 // The line of the object of a refusal in its map goes into `line_out`, where it is not NULL
 unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args);

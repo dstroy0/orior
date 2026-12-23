@@ -139,7 +139,10 @@ typedef struct
 
 // An object of an object layer: its layer, its name, and its type, which Tiled also calls its class. Its box is in
 // 16.16 pixels from its top left, and the box of a tile object moves up by its height to that corner. Its turn is in
-// 16.16 degrees. It holds its gid, 0 where it is not a tile, and whether it is visible
+// 16.16 degrees. It holds its gid, 0 where it is not a tile, and whether it is visible.
+//
+// The place is as the file gives it. An isometric map gives it along the axes of its cells, and the grid gives the
+// place in the room (map_grid.h)
 typedef struct
 {
     unsigned int layer;

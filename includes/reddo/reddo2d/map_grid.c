@@ -169,6 +169,30 @@ void reddo2d_grid_placed(const Reddo2dGridCfg *args)
     grid_place(args->map_read, args->form_read, args->column, args->row, args->x_out, args->y_out);
 }
 
+int reddo2d_grid_projected(const Reddo2dGridCfg *args)
+{
+    const Reddo2dGridForm *const form = args->form_read;
+    if (args->map_read->orientation != REDDO2D_MAP_ISOMETRIC)
+    {
+        *args->x_out = args->x;
+        *args->y_out = args->y;
+        return 1;
+    }
+    // A step of a tile along the columns goes right and down by the cuts, and one along the rows goes left and down.
+    // The difference is below 2^32 and a cut is 2^27 at most, and thus the product holds in 64 bits
+    const embed_i64 across = (((embed_i64)args->x - args->y) * form->cut_x) / form->cell_height;
+    // the top corner of the cell 0, 0 has half a tile to its left for each row
+    const embed_i64 x = across + ((embed_i64)args->map_read->height * form->cut_x);
+    if ((x < -2147483648LL) || (x > 2147483647LL))
+    {
+        return 0;
+    }
+    // the mean of two places of 32 bits, and a place that the test above keeps inside them
+    *args->x_out = (embed_i32)x;
+    *args->y_out = (embed_i32)(((embed_i64)args->x + args->y) / 2);
+    return 1;
+}
+
 // The way from the place `way` into a box side of `size` to the nearer end of that side
 static embed_i64 grid_near(embed_i32 way, embed_i32 size)
 {

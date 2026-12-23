@@ -3,7 +3,7 @@
 // world_room.c: the rooms of a world, each a map of its game. The begin checks each map once, and so the entry to a
 // room cannot fail. An entry takes the size that the grid of the map gives, and the solid tiles of the map. It takes
 // the bit in the map of the flag of each tile rule. Then each object of the map whose type names an object of the game
-// comes, with its create event
+// comes, with its create event. The grid gives its place in the room
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "map_grid.h"
 #include "memoria_operor/memoria_operor.h"
@@ -24,6 +24,34 @@ static unsigned int room_object(const Reddo2dGame *game, const Reddo2dMapObject 
                                                                                           : REDDO2D_NONE;
 }
 
+// whether `place` is inside the range of 16.16
+static int room_fixed(embed_i64 place)
+{
+    return (place >= -2147483648LL) && (place <= 2147483647LL);
+}
+
+// The place in the room of the top left of `object`, an object of `map` with the grid `form`, into `x` and `y`. The
+// record of a tile object has its top left, and the grid takes the bottom left that the file gives. The answer is 1, or
+// 0 for a place past 16.16
+static int room_placed(const Reddo2dMap *map, const Reddo2dGridForm *form, const Reddo2dMapObject *object, embed_i32 *x,
+                       embed_i32 *y)
+{
+    const embed_i32 lift = ((map->orientation == REDDO2D_MAP_ISOMETRIC) && (object->gid != 0u)) ? object->height : 0;
+    const embed_i64 foot = (embed_i64)object->y + lift;
+    if (!room_fixed(foot) || !EMBED_CALL(reddo2d_grid.projected, Reddo2dGridCfg, .map_read = map, .form_read = form,
+                                         .x = object->x, .y = (embed_i32)foot, .x_out = x, .y_out = y))
+    {
+        return 0;
+    }
+    const embed_i64 top = (embed_i64)*y - lift;
+    if (!room_fixed(top))
+    {
+        return 0;
+    }
+    *y = (embed_i32)top;
+    return 1;
+}
+
 unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *const *maps, unsigned int *line_out)
 {
     for (unsigned int room = 0u; room < game->count.maps; room += 1u)
@@ -38,10 +66,14 @@ unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *cons
         for (unsigned int at = 0u; at < map->objects_count; at += 1u)
         {
             const Reddo2dMapObject *const object = &map->objects[at];
-            if ((object->type[0] != '\0') && (room_object(game, object) == REDDO2D_NONE))
+            embed_i32 x = 0;
+            embed_i32 y = 0;
+            const int typed = object->type[0] != '\0';
+            const int known = !typed || (room_object(game, object) != REDDO2D_NONE);
+            if (!known || (typed && !room_placed(map, &form, object, &x, &y)))
             {
                 *line_out = object->line;
-                return REDDO2D_NAME_UNKNOWN;
+                return known ? REDDO2D_RANGE : REDDO2D_NAME_UNKNOWN;
             }
         }
     }
@@ -100,8 +132,11 @@ void world_room_entered(Reddo2dWorld *world, unsigned int room)
         const unsigned int made = room_object(game, object);
         if (made != REDDO2D_NONE)
         {
-            (void)EMBED_CALL(reddo2d_world_created, Reddo2dWorldCfg, .world = world, .object = made, .x = object->x,
-                             .y = object->y);
+            embed_i32 x = 0;
+            embed_i32 y = 0;
+            // the place holds in 16.16, as the begin checks
+            (void)room_placed(map, &form, object, &x, &y);
+            (void)EMBED_CALL(reddo2d_world_created, Reddo2dWorldCfg, .world = world, .object = made, .x = x, .y = y);
         }
     }
 }
