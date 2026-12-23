@@ -15,8 +15,11 @@ int game_create_named(const GameCreateCfg *args);
 // Component adds to the object of that instance. 0 where `game` is NULL
 int game_create_offered(const GameCreateCfg *args);
 // The command `name` written into the text of the view `key`. A new instance goes to `place_x`, `place_y`, in whole
-// pixels of the room. The kind of the row of the Hierarchy that the command makes goes into `kind_out`, and its index
-// into `index_out`. The kind is R2D_GAME_EDITOR_NONE where the selection stays. 1 where the view took the text
+// pixels of the room. Below the default parent `adopter` it has the same place in the room. An `adopter` of
+// REDDO2D_NONE is no default parent.
+//
+// The kind of the row of the Hierarchy that the command makes goes into `kind_out`, and its index into `index_out`. The
+// kind is R2D_GAME_EDITOR_NONE where the selection stays. 1 where the view took the text
 int game_create_written(const GameCreateCfg *args);
 
 struct GameCreateCfg
@@ -25,6 +28,7 @@ struct GameCreateCfg
     const char *key;
     const char *name;
     unsigned int selected;
+    unsigned int adopter;
     long long place_x;
     long long place_y;
     unsigned int *kind_out;

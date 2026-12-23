@@ -32,16 +32,31 @@ int gameview_row_height(const WorkCfg *args)
     return (int)inspector_size(args) * 2;
 }
 
-void gameview_text_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length, Color color,
-                        Rect clip)
+// the text of gameview_text_draw in the face `face`
+static void inspector_text_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length,
+                                Color color, Rect clip, unsigned int face)
 {
     const unsigned int size = inspector_size(args);
     (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)line.x,
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                     .face = FACE_HEAD, .size = size, .top = line.y, .pixel_height = line.height),
+                     .face = face, .size = size, .x_f32 = (float)line.x,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = face,
+                                     .size = size, .top = line.y, .pixel_height = line.height),
                      .text = text, .length = length, .color = color,
                      .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = clip));
+}
+
+void gameview_text_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length, Color color,
+                        Rect clip)
+{
+    inspector_text_draw(args, line, text, length, color, clip, FACE_HEAD);
+}
+
+void gameview_bold_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length, Color color,
+                        Rect clip)
+{
+    // the read looks for the face once. With no such face the draw takes the plain one
+    (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = args->glyphs, .face = FACE_HEAD_BOLD);
+    inspector_text_draw(args, line, text, length, color, clip, FACE_HEAD_BOLD);
 }
 
 // the room of the lines in the panel `body`, inside the pad

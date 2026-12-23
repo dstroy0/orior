@@ -67,6 +67,8 @@
         },
         "-",
         { "label": "menu.gameobject.clear-parent", "command": "clear-parent" },
+        { "label": "menu.gameobject.default-parent", "command": "set-as-default-parent" },
+        { "label": "menu.gameobject.clear-default-parent", "command": "clear-default-parent" },
         { "label": "menu.gameobject.first-sibling", "command": "set-as-first-sibling", "keys": "Ctrl+=" },
         { "label": "menu.gameobject.last-sibling", "command": "set-as-last-sibling", "keys": "Ctrl+-" }
       ]

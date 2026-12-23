@@ -3,13 +3,14 @@
 // game_nest_test.c: the parent of an instance by hand in the game editor of r2d, on a tree of its own. A drag of a row
 // of the Hierarchy onto another row makes it a child, and a drag between two rows gives it that place. The instance
 // stays where it is in the room. The menu GameObject has the commands for a parent, for the siblings and for a new
-// parent or a new child. Each of them is one step of the undo
+// parent or a new child. Each of them is one step of the undo. It has those of the default parent too
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_state.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
@@ -455,6 +456,111 @@ static void created_checked(void)
     stepped();
 }
 
+// the instance that is the default parent, or REDDO2D_NONE
+static unsigned int adopter(void)
+{
+    return EMBED_CALL(r2d_game_tree.adopter, R2dGameTreeCfg, .at = 0u);
+}
+
+// the pixels with the color of a name in the row `at` of the Hierarchy, after a draw of the view
+static unsigned int name_pixels(unsigned int at)
+{
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &s_check.work, .frame = &s_check.frame,
+               .raster = &s_check.raster, .glyphs = &s_check.glyphs, .icons = &s_icons, .palette = s_check.palette);
+    const Rect body = tree_body();
+    unsigned int count = 0u;
+    for (int y = 0; y < GUI_PANE_ROW; y += 1)
+    {
+        // the eye and the hand stand at the left of the row
+        for (int x = body.x + (2 * GUI_PANE_ROW); x < (body.x + body.width); x += 1)
+        {
+            // the rows of the check are few, and each place is inside the raster and thus not negative
+            const unsigned int place =
+                ((unsigned int)(body.y + ((int)at * GUI_PANE_ROW) + y) * s_check.raster.width) + (unsigned int)x;
+            count += (s_check.raster.pixels[place] == s_check.palette->text) ? 1u : 0u;
+        }
+    }
+    return count;
+}
+
+// One instance at most is the default parent, and its name is bold. It stays the default parent below a new parent and
+// in the state of the Scene
+static void adopter_checked(void)
+{
+    static char s_state[4096];
+    chosen(LOOSE);
+    const unsigned int plain = name_pixels(row_of(BODY));
+    chosen(BODY);
+    cli_check((adopter() == REDDO2D_NONE) && offered("set-as-default-parent") && !offered("clear-default-parent"),
+              "a game begins with no default parent");
+    cli_check(commanded("set-as-default-parent") && (adopter() == BODY) && !offered("set-as-default-parent") &&
+                  offered("clear-default-parent") && view_is(s_game),
+              "Set as Default Parent takes the selection, and the text stays");
+    chosen(LOOSE);
+    cli_check(name_pixels(row_of(BODY)) > plain, "the name of the default parent is bold");
+    cli_check(!offered("clear-default-parent") && commanded("set-as-default-parent") && (adopter() == LOOSE),
+              "a second default parent takes the place of the first");
+    cli_check(name_pixels(row_of(BODY)) == plain, "and the name of the first is plain again");
+    row_dragged(row_of(LOOSE), row_of(BODY), ROW_MIDDLE);
+    cli_check(adopter() == RIGHT, "the default parent stays so below a new parent");
+    cli_check(undone() && (adopter() == LOOSE), "and after an undo");
+    VerbaLinea line = mmgr_line_over(s_state, sizeof(s_state));
+    cli_check(EMBED_CALL(r2d_scene_state.written, R2dSceneStateCfg, .out = &line) != 0, "the Scene has a state");
+    // the text of the state is a few hundred bytes
+    const unsigned int length = (unsigned int)mmgr_line_finish(&line);
+    chosen(LOOSE);
+    cli_check(commanded("clear-default-parent") && (adopter() == REDDO2D_NONE), "Clear Default Parent leaves none");
+    cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_state, .length = length) &&
+                  (adopter() == LOOSE),
+              "the state of the Scene gives it back");
+    chosen(0u);
+    EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
+    stepped();
+    cli_check(!offered("set-as-default-parent"), "a play has no command of the default parent");
+    EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
+    stepped();
+    cli_check(adopter() == LOOSE, "and the default parent stays after a play");
+}
+
+// A new instance goes below the default parent, at the middle of the Scene as with none
+static void adopted_checked(void)
+{
+    chosen(LOOSE);
+    (void)commanded("clear-default-parent");
+    cli_check(commanded("create-empty") && view_holds("\ninstance game_object 160 90"),
+              "with no default parent a new instance stands at the top");
+    const R2dGameEditorHandle before = handle_read(6u);
+    cli_check(undone(), "one undo takes it back");
+    chosen(LEFT);
+    (void)commanded("set-as-default-parent");
+    chosen(LOOSE);
+    cli_check(commanded("create-empty") && picked(6u) && view_holds("\ninstance game_object -15 30 parent left") &&
+                  (adopter() == LEFT),
+              "Create Empty puts the new instance below the default parent");
+    const R2dGameEditorHandle after = handle_read(6u);
+    cli_check((after.x == before.x) && (after.y == before.y) && undone(),
+              "it stands in the room as it does with no default parent");
+    cli_check(commanded("spot-light-2d") && view_holds("\ninstance spot_light_2d -15 30 parent left") && undone(),
+              "a new light goes there too");
+    cli_check(commanded("global-light-2d") && !view_holds("instance global_light_2d") && undone(),
+              "a global light has no instance and no parent");
+    chosen(BODY);
+    cli_check(commanded("create-empty-child") && view_holds("\ninstance game_object 0 0 parent body") && undone(),
+              "Create Empty Child keeps the selection as the parent");
+    chosen(LOOSE);
+    cli_check(commanded("create-empty-parent") && (adopter() == LEFT) &&
+                  view_holds("instance game_object 120 60 name game_object\n") && undone(),
+              "Create Empty Parent keeps the place of the selection");
+    chosen(POST);
+    cli_check(commanded("set-as-default-parent") && commanded("create-empty") && (adopter() == POST) &&
+                  view_holds("instance post 200 40 name post\n") &&
+                  view_holds("\ninstance game_object -40 50 parent post") && undone(),
+              "a default parent with no name gets one, and one undo takes both back");
+    chosen(POST);
+    (void)commanded("set-as-default-parent");
+    (void)commanded("clear-default-parent");
+}
+
 // whether the instance `index` has a closed row with its eye off, and the instance after it has its hand off
 static int stated(unsigned int index)
 {
@@ -684,6 +790,8 @@ int program_main(int word_count, char **words)
     between_checked();
     siblings_checked();
     created_checked();
+    adopter_checked();
+    adopted_checked();
     states_checked();
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     return cli_on_check();

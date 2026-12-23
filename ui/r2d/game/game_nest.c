@@ -23,10 +23,13 @@
 #define GAME_NEST_CLEAR 0u
 #define GAME_NEST_FIRST 1u
 #define GAME_NEST_LAST 2u
-#define GAME_NEST_COMMANDS 3u
+// the commands of the default parent, which write no text
+#define GAME_NEST_ADOPTS 3u
+#define GAME_NEST_ADOPTS_NONE 4u
+#define GAME_NEST_COMMANDS 5u
 
-static const char *const s_nest_commands[GAME_NEST_COMMANDS] = {"clear-parent", "set-as-first-sibling",
-                                                                "set-as-last-sibling"};
+static const char *const s_nest_commands[GAME_NEST_COMMANDS] = {
+    "clear-parent", "set-as-first-sibling", "set-as-last-sibling", "set-as-default-parent", "clear-default-parent"};
 
 // the least change of a value that the write of a number shows
 #define NEST_LEAST 0.0005
@@ -369,8 +372,30 @@ int game_nest_named(const GameNestCfg *args)
 
 int game_nest_offered(const GameNestCfg *args)
 {
-    return (args->game != NULL) && (args->index < args->game->count.placements) &&
-           (args->game->placements[args->index].parent != REDDO2D_NONE);
+    if ((args->game == NULL) || (args->index >= args->game->count.placements))
+    {
+        return 0;
+    }
+    const unsigned int command = nest_command(args->name);
+    if ((command == GAME_NEST_ADOPTS) || (command == GAME_NEST_ADOPTS_NONE))
+    {
+        const int adopts = EMBED_CALL(r2d_game_tree.adopter, R2dGameTreeCfg, .index = args->index) == args->index;
+        return adopts == (command == GAME_NEST_ADOPTS_NONE);
+    }
+    return args->game->placements[args->index].parent != REDDO2D_NONE;
+}
+
+int game_nest_adopted(const GameNestCfg *args)
+{
+    const unsigned int command = nest_command(args->name);
+    const int adopts = (command == GAME_NEST_ADOPTS) || (command == GAME_NEST_ADOPTS_NONE);
+    if (!adopts || !game_nest_offered(args))
+    {
+        return 0;
+    }
+    EMBED_CALL(r2d_game_tree.adopted, R2dGameTreeCfg,
+               .index = (command == GAME_NEST_ADOPTS) ? args->index : REDDO2D_NONE);
+    return 1;
 }
 
 int game_nest_commanded(const GameNestCfg *args)

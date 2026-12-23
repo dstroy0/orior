@@ -7,6 +7,9 @@
 // The second replace of a command lies before the first in the text. Thus its places stay right after the first.
 //
 // Create Empty Child puts its instance at the place of the selection, as its child, and a parent with no name gets one.
+// Each other new instance goes below the default parent of the Hierarchy, where it has one, and keeps its place in the
+// room.
+//
 // Create Empty Parent puts its instance before the line of the selection. The new parent has the place of the
 // selection, and the selection stands at the place 0, 0 of it.
 //
@@ -19,6 +22,7 @@
 #include "game_create.h"
 #include "game_inspector.h"
 #include "game_nest_line.h"
+#include "game_nested.h"
 #include "game_tree.h"
 
 #include "../../../includes/editor/document.h"
@@ -63,11 +67,14 @@ typedef struct
     Position to;
 } GameCreateWrite;
 
-// the write of a command: its call and its place among the commands, then its replaces and their count
+// The write of a command: its call and its place among the commands. `near` is the instance whose line the command
+// changes: the selection, or the default parent where that takes the new instance. REDDO2D_NONE is no such instance.
+// Then come the replaces and their count
 typedef struct
 {
     const GameCreateCfg *args;
     unsigned int command;
+    unsigned int near;
     GameCreateWrite writes[GAME_CREATE_WRITES];
     unsigned int count;
 } GameCreateEntry;
@@ -226,35 +233,67 @@ static void create_ended(GameCreateEntry *entry, VerbaLinea *line)
     entry->count = (write->length != 0ULL) ? (entry->count + 1u) : 0u;
 }
 
-// The line of the selected instance with the changes `edit` onto `out`, with no line end. 1, or 0 where the text has
+// The line of the instance `near` with the changes `edit` onto `out`, with no line end. 1, or 0 where the text has
 // another line there
 static int create_line(const GameCreateEntry *entry, const EachTextLengthCfg *args, const GameNestEdit *edit,
                        VerbaLinea *out)
 {
     // the read of the game took the text, whose length an unsigned int holds
     return EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = entry->args->game, .text = args->text,
-                      .length = (unsigned int)args->length, .index = entry->args->selected, .edit = edit, .out = out);
+                      .length = (unsigned int)args->length, .index = entry->near, .edit = edit, .out = out);
 }
 
-// the text of the next replace of `entry`, which goes in for the whole line of the selected instance
+// the text of the next replace of `entry`, which goes in for the whole line of the instance `near`
 static VerbaLinea create_line_begun(GameCreateEntry *entry, const EachTextLengthCfg *args)
 {
-    const Reddo2dPlacement *const placement = &entry->args->game->placements[entry->args->selected];
+    const Reddo2dPlacement *const placement = &entry->args->game->placements[entry->near];
     GameCreateWrite *const write = &entry->writes[entry->count];
     const VerbaLinea line = create_begun(write, (Position){(unsigned long long)placement->line - 1ULL, 0ULL});
     write->to = create_line_end(args->text, args->length, placement->at, placement->line);
     return line;
 }
 
-// The name of the selected instance as a parent into `name`. An instance with no name gets the one of its object, and
+// The name of the instance `near` as a parent into `name`. An instance with no name gets the one of its object, and
 // `named` is then 1. 1, or 0 where the name goes past its bound
-static int create_parent_name(const GameCreateCfg *args, char *name, unsigned int *named)
+static int create_parent_name(const GameCreateEntry *entry, char *name, unsigned int *named)
 {
-    const Reddo2dPlacement *const placement = &args->game->placements[args->selected];
+    const Reddo2dGame *const game = entry->args->game;
+    const Reddo2dPlacement *const placement = &game->placements[entry->near];
     *named = (placement->name[0] == '\0') ? 1u : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = placement->name, .bytes = REDDO2D_CHAIN_BYTES);
-    return (*named == 0u) || EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = args->game,
-                                        .base = args->game->objects[placement->object].name, .name_out = name);
+    return (*named == 0u) || EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = game,
+                                        .base = game->objects[placement->object].name, .name_out = name);
+}
+
+// The place of a new instance as the two numbers of its line onto `line`. A child of the selection stands at the place
+// 0, 0 of it. A default parent with no area gives no way back from the room, and its child stands at 0, 0 too
+static void create_place_put(const GameCreateEntry *entry, VerbaLinea *line)
+{
+    const GameCreateCfg *const args = entry->args;
+    if (entry->near == REDDO2D_NONE)
+    {
+        mmgr_line_decimal_signed(line, args->place_x);
+        mmgr_line_ch(line, ' ');
+        mmgr_line_decimal_signed(line, args->place_y);
+        return;
+    }
+    Reddo2dTransform inside = {0};
+    if (entry->command != GAME_CREATE_CHILD)
+    {
+        // the camera keeps its middle from -32768 to 32767 (game_camera.c), and 16.16 takes that
+        Reddo2dTransform frame = {.x = (embed_i32)(args->place_x * 65536LL),
+                                  .y = (embed_i32)(args->place_y * 65536LL),
+                                  .xscale = REDDO2D_FIXED(1),
+                                  .yscale = REDDO2D_FIXED(1)};
+        EMBED_CALL(reddo2d_transform.turned, Reddo2dTransformCfg, .transform = &frame);
+        Reddo2dTransform local = {0};
+        const int goes =
+            game_nested_inside(&(GameNestedCfg){.index = entry->near, .frame = &frame, .local_out = &local});
+        inside = goes ? local : inside;
+    }
+    statement_value_put(line, (double)inside.x / 65536.0);
+    mmgr_line_ch(line, ' ');
+    statement_value_put(line, (double)inside.y / 65536.0);
 }
 
 // a new parent of the selected instance, at its place and below its parent
@@ -306,11 +345,11 @@ static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *arg
         (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : NULL;
     char name[REDDO2D_CHAIN_BYTES];
     char light[REDDO2D_CHAIN_BYTES];
-    const int child = entry->command == GAME_CREATE_CHILD;
+    const int child = entry->near != REDDO2D_NONE;
     char parent[REDDO2D_CHAIN_BYTES];
     unsigned int named = 0u;
     if (!create_names(game, row->name, name, (row->kind != NULL) ? light : NULL) ||
-        (child && !create_parent_name(entry->args, parent, &named)))
+        (child && !create_parent_name(entry, parent, &named)))
     {
         return;
     }
@@ -339,9 +378,7 @@ static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *arg
     mmgr_line_put(&line, "\ninstance ");
     mmgr_line_put(&line, name);
     mmgr_line_ch(&line, ' ');
-    mmgr_line_decimal_signed(&line, child ? 0LL : entry->args->place_x);
-    mmgr_line_ch(&line, ' ');
-    mmgr_line_decimal_signed(&line, child ? 0LL : entry->args->place_y);
+    create_place_put(entry, &line);
     if (child)
     {
         mmgr_line_put(&line, " parent ");
@@ -565,6 +602,14 @@ static void create_moved(const GameCreateCfg *args, unsigned int command)
     EMBED_CALL(r2d_game_tree.moved, R2dGameTreeCfg, .places = s_places, .count = count + 1u);
 }
 
+// the instance whose line the command `command` changes, or REDDO2D_NONE
+static unsigned int create_near(const GameCreateCfg *args, unsigned int command)
+{
+    const int beside = (command == GAME_CREATE_CHILD) || (command == GAME_CREATE_PARENT);
+    // a command past the global light changes an object, and a global light has no instance
+    return beside ? args->selected : ((command < GAME_CREATE_GLOBAL) ? args->adopter : REDDO2D_NONE);
+}
+
 int game_create_written(const GameCreateCfg *args)
 {
     if (!game_create_offered(args))
@@ -573,7 +618,8 @@ int game_create_written(const GameCreateCfg *args)
     }
     *args->kind_out = R2D_GAME_EDITOR_NONE;
     *args->index_out = 0u;
-    GameCreateEntry entry = {.args = args, .command = create_command(args->name)};
+    const unsigned int command = create_command(args->name);
+    GameCreateEntry entry = {.args = args, .command = command, .near = create_near(args, command)};
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = create_read, .context = &entry);
     int taken = entry.count != 0u;
     for (unsigned int at = 0u; (at < entry.count) && taken; at += 1u)
@@ -590,9 +636,9 @@ int game_create_written(const GameCreateCfg *args)
         taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
                            .err_msg = &err_msg) != 0;
     }
-    if (taken && ((entry.command == GAME_CREATE_CHILD) || (entry.command == GAME_CREATE_PARENT)))
+    if (taken && (entry.near != REDDO2D_NONE))
     {
-        create_moved(args, entry.command);
+        create_moved(args, command);
     }
     return taken;
 }

@@ -143,9 +143,18 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
                    .color = args->palette->text_2, .clip = args->rect);
     }
     const int name_x = box.x + box.width;
-    gameview_text_draw(args, (Rect){name_x, line.y, line.x + line.width - name_x, line.height}, row->name,
-                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = sizeof(row->name)),
-                       (row->dim != 0u) ? args->palette->text_2 : args->palette->text, args->rect);
+    const Rect place = {name_x, line.y, line.x + line.width - name_x, line.height};
+    const unsigned long long length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = sizeof(row->name));
+    const Color color = (row->dim != 0u) ? args->palette->text_2 : args->palette->text;
+    if (row->adopts != 0u)
+    {
+        gameview_bold_draw(args, place, row->name, length, color, args->rect);
+    }
+    else
+    {
+        gameview_text_draw(args, place, row->name, length, color, args->rect);
+    }
 }
 
 // The place of the drag on the row at `line`: a line round the row that becomes the parent, or a line between two rows

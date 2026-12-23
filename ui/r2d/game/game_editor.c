@@ -757,6 +757,7 @@ static GameCreateCfg editor_create(const char *name)
                             .key = s_editor.key,
                             .name = name,
                             .selected = s_editor.selected,
+                            .adopter = EMBED_CALL(r2d_game_tree.adopter, R2dGameTreeCfg, .at = 0u),
                             .place_x = ((long long)world->view_x >> REDDO2D_FIXED_SHIFT) + across,
                             .place_y = ((long long)world->view_y >> REDDO2D_FIXED_SHIFT) + down};
     (void)game_camera_middle(&(GameCameraCfg){.x_out = &create.place_x, .y_out = &create.place_y});
@@ -852,21 +853,6 @@ int r2d_scene_snap_grid(const R2dSceneSnapCfg *args)
     return 1;
 }
 
-int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
-{
-    const R2dGameTreeRow row = editor_picked();
-    const unsigned int snap = game_snap_command(&(GameSnapCfg){.name = args->name});
-    if (snap != R2D_SNAP_COMMANDS)
-    {
-        (void)EMBED_CALL(r2d_scene_snap.run, R2dSceneSnapCfg, .at = snap, .parts = 3u);
-        return 1;
-    }
-    return game_camera_commanded(&(GameCameraCfg){.runner = (s_editor.running != 0u) ? &s_editor.runner : NULL,
-                                                  .name = args->name,
-                                                  .kind = row.kind,
-                                                  .index = row.index});
-}
-
 // The parent and the siblings of the selected instance, for the command `name`. While the game plays, they have no game
 // and thus no use. The rows are then those of the text and not those of the world
 static GameNestCfg editor_nest(const char *name)
@@ -877,6 +863,26 @@ static GameNestCfg editor_nest(const char *name)
                          .name = name,
                          .index = s_editor.selected,
                          .index_out = &s_editor.made_index};
+}
+
+int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
+{
+    const R2dGameTreeRow row = editor_picked();
+    const unsigned int snap = game_snap_command(&(GameSnapCfg){.name = args->name});
+    if (snap != R2D_SNAP_COMMANDS)
+    {
+        (void)EMBED_CALL(r2d_scene_snap.run, R2dSceneSnapCfg, .at = snap, .parts = 3u);
+        return 1;
+    }
+    const GameNestCfg nest = editor_nest(args->name);
+    if (game_nest_adopted(&nest))
+    {
+        return 1;
+    }
+    return game_camera_commanded(&(GameCameraCfg){.runner = (s_editor.running != 0u) ? &s_editor.runner : NULL,
+                                                  .name = args->name,
+                                                  .kind = row.kind,
+                                                  .index = row.index});
 }
 
 int r2d_game_nest_takes(const R2dGameNestCfg *args)

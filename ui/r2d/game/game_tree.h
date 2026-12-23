@@ -12,6 +12,8 @@
 //
 // Then it holds the eye of each row. The Scene draws no row whose eye is off, and the game keeps it. An isolation of
 // the selection turns each other eye off until it ends. Each eye then has the state from before it
+//
+// One instance at most is the default parent. A new instance of the editor goes below it
 #ifndef R2D_GAME_TREE_H
 #define R2D_GAME_TREE_H
 #include "../../../includes/reddo/reddo2d/play.h"
@@ -37,7 +39,7 @@ typedef struct R2dGameTreeCfg R2dGameTreeCfg;
 // `before` is the state of its eye from before an isolation. `id` is the identity that keeps each state over a read.
 //
 // `dim` is 1 for an instance that is not active, and for the light that it carries. `over` is the place of the row over
-// it among all rows, REDDO2D_NONE for the room
+// it among all rows, REDDO2D_NONE for the room. `adopts` is 1 for the default parent
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -55,6 +57,7 @@ typedef struct
     unsigned int hidden;
     unsigned int hidden_mixed;
     unsigned int before;
+    unsigned int adopts;
     unsigned long long id;
 } R2dGameTreeRow;
 
@@ -112,6 +115,10 @@ int r2d_game_tree_state(const R2dGameTreeCfg *args);
 // The `count` states at `states` put on the rows with their identities. Each other row has none of the states. The call
 // sorts the states in place, and it ends an isolation
 void r2d_game_tree_stated(const R2dGameTreeCfg *args);
+// the instance `index` made the default parent in place of any other. An index of REDDO2D_NONE leaves none
+void r2d_game_tree_adopted(const R2dGameTreeCfg *args);
+// the instance that is the default parent, or REDDO2D_NONE
+unsigned int r2d_game_tree_adopter(const R2dGameTreeCfg *args);
 // The row of the kind `kind` and the index `index` selected, and each closed row over it opened. The room
 // becomes the selection where the tree has no such row
 void r2d_game_tree_chosen(const R2dGameTreeCfg *args);
@@ -127,11 +134,12 @@ typedef struct
     unsigned int hidden;
 } R2dGameTreeEyes;
 
-// The states of a row as bits: a closed arrow, a hand that is off and an eye that is off
+// The states of a row as bits: a closed arrow, a hand that is off, an eye that is off, and the default parent
 #define R2D_GAME_TREE_STATE_CLOSED 1u
 #define R2D_GAME_TREE_STATE_OFF 2u
 #define R2D_GAME_TREE_STATE_HIDDEN 4u
-#define R2D_GAME_TREE_STATE_BITS 7u
+#define R2D_GAME_TREE_STATE_ADOPTS 8u
+#define R2D_GAME_TREE_STATE_BITS 15u
 
 // the identity of a row and its states, the bits R2D_GAME_TREE_STATE_*
 typedef struct
@@ -181,9 +189,12 @@ typedef struct
     unsigned int (*states)(const R2dGameTreeCfg *args);
     int (*state)(const R2dGameTreeCfg *args);
     void (*stated)(const R2dGameTreeCfg *args);
+    void (*adopted)(const R2dGameTreeCfg *args);
+    unsigned int (*adopter)(const R2dGameTreeCfg *args);
 } R2dGameTreeNs;
 EMBED_TABLE_LAYOUT(R2dGameTreeNs, read, moved, lifted, placed, hidden, cleared, seen, row, turned, handed, barred,
-                   chosen, picked, eyed, unseen, hides, isolated, opened, eyes, states, state, stated);
+                   chosen, picked, eyed, unseen, hides, isolated, opened, eyes, states, state, stated, adopted,
+                   adopter);
 EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
     .read = r2d_game_tree_read,
     .moved = r2d_game_tree_moved,
@@ -207,6 +218,8 @@ EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
     .states = r2d_game_tree_states,
     .state = r2d_game_tree_state,
     .stated = r2d_game_tree_stated,
+    .adopted = r2d_game_tree_adopted,
+    .adopter = r2d_game_tree_adopter,
 };
 
 #endif

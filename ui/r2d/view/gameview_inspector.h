@@ -19,6 +19,9 @@ int gameview_row_height(const WorkCfg *args);
 // the `length` bytes of `text` drawn in `color` on the line `line`, from its left, no further than `clip`
 void gameview_text_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length, Color color,
                         Rect clip);
+// the same in the bold face
+void gameview_bold_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length, Color color,
+                        Rect clip);
 // The lines of the inspector drawn in its panel `body`, from the first that shows. The reason that the field refused
 // its last text stands at the foot
 void gameview_inspector_draw(const WorkCfg *args, Rect body, const R2dGameEditorShown *shown);

@@ -307,8 +307,8 @@ void r2d_game_editor_panned(const R2dGameEditorCfg *args);
 // The zoom of the Scene moved by `steps` steps, toward the room where `steps` is above 0. The place of the room at
 // `x`, `y` of the frame stays there
 void r2d_game_editor_zoomed(const R2dGameEditorCfg *args);
-// The command `name` of the menu Edit run on the selection, where it is one of the camera (game_camera.h). 1, or 0 for
-// each other command
+// The command `name` run on the selection, where it is one of the camera (game_camera.h), of Grid and Snap or of the
+// default parent (game_nest.h). It writes no text. 1, or 0 for each other command
 int r2d_game_editor_commanded(const R2dGameEditorCfg *args);
 
 struct R2dGameEditorCfg

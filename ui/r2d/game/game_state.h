@@ -5,7 +5,7 @@
 //
 // It has a line for each of these: the tool, the camera, Grid and Snap, the View Options and the switch of the eyes.
 // Then come the rows of the Hierarchy, each with its identity. A row has a line where its arrow, its hand or its eye is
-// not as at the start. A row that the game no longer has is no fault (game_state.c)
+// not as at the start. The default parent has a line too. A row that the game no longer has is no fault (game_state.c)
 #ifndef R2D_GAME_STATE_H
 #define R2D_GAME_STATE_H
 #include "embed_types.h"
