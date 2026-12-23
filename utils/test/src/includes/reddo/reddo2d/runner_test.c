@@ -632,6 +632,10 @@ static void zoom_checked(const char *path)
               "a view of half the size shows a pixel of the room as a square of 4");
     cli_check((s_runner.view.width == 32u) && (s_runner.view.height == 18u), "it draws the smaller view alone");
     cli_check(!shown_drawn(0u), "a view that stands still makes nothing again");
+    // the mark of a grown view whose texts found no cell for their bake
+    s_runner.texts_open = 1u;
+    cli_check(shown_drawn(0u) && (s_runner.texts_open == 0u) && !shown_drawn(0u),
+              "a bake of texts that waited for a cell makes the whole picture once");
     const Color *const cell = s_runner.view.pixels;
     pressed("B");
     cli_check(shown_drawn(0u) && square_stands(8u, 4u, 4u),

@@ -669,15 +669,18 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     const int profiled = runner->profile != NULL;
     const unsigned long long from = profiled ? platform_clock_ns() : 0ULL;
     const embed_i32 alpha = reddo2d_runner_share(&(Reddo2dRunnerCfg){.runner_read = runner});
-    if (runner->texts_open != 0u)
+    const int waited = runner->texts_open != 0u;
+    if (waited)
     {
         runner_texts_baked(runner);
     }
+    // The layout of a text that waited can stay as it was, and thus its box is empty. The whole picture then shows it
+    const int baked = waited && (runner->texts_open == 0u);
     const RunZoom zoom = runner_zoomed(runner, alpha);
     const int resized = (runner->fit.pictured != 0u) && runner_view_resized(runner, &zoom);
     // another size of the view moves each pixel of the picture, though the drawn view can keep its own size
-    const int whole =
-        (args->whole != 0u) || resized || (zoom.width != runner->view_width) || (zoom.height != runner->view_height);
+    const int whole = (args->whole != 0u) || resized || baked || (zoom.width != runner->view_width) ||
+                      (zoom.height != runner->view_height);
     runner->view_width = zoom.width;
     runner->view_height = zoom.height;
     const Reddo2dWorld *const world = &runner->world;
