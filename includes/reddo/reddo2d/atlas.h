@@ -148,7 +148,7 @@ unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args);
 // regions go in the order of their names and indexes, through a cell from `owner` that the call gives back. A page with
 // a pair in place of its format, its filter or its repeat has the value of a page with no such key. The answer is
 // REDDO2D_READ, or one of these refusals at the line in `line_out`:
-// - REDDO2D_NO_HEAD for a key before the first page, or a region key before the first region.
+// - REDDO2D_NO_HEAD for a key before the first page. A key of a region before the first region is a pair of the page.
 // - REDDO2D_UNKNOWN for a `pma` that is not `true` or `false`.
 // - REDDO2D_WORD_COUNT for a key with too many or too few values, and REDDO2D_NUMBER for a value that is no number.
 // - REDDO2D_RANGE for a number past the range of its key.

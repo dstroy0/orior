@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spine_cut_internal.h: what the sources of the cut of the atlases of Spine share. The first finds the atlases beside
-// a JSON, the second cuts one of them, and the third gives its notes (spine_cut_find.c, spine_cut.c, spine_cut_note.c)
+// a JSON, and the second cuts one of them (spine_cut_find.c, spine_cut.c). The third puts its files and its refusals,
+// and the fourth gives its notes (spine_cut_file.c, spine_cut_note.c)
 #ifndef REDDO2D_SPINE_CUT_INTERNAL_H
 #define REDDO2D_SPINE_CUT_INTERNAL_H
 #include "art.h"
