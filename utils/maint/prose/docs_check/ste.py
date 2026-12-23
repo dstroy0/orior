@@ -4,8 +4,11 @@
 #
 # The ASD-STE100 rules over a source file's comments. The rules are the ones ste_check.py applies to
 # the technical documents. This module reads them through that file. The tree holds one rule set.
-# This module writes the comments of a file to build/gate/ste_comments.txt, one line a line with the
-# code lines empty, and the checker reads that file. A finding then names the line a reader opens.
+#
+# This module writes the comments of a source file to a file in build/gate, and the checker reads that file.
+# Each code line is an empty line there. A finding then names the line a reader opens. Two checks can run at
+# one time in one tree. Thus the name of the file has the number of the process, and the file goes after the
+# read.
 #
 
 import importlib.util
@@ -18,12 +21,12 @@ from .scan import MARKER
 PROSE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STE_CHECK = os.path.join(PROSE, "ste_check.py")
 STE_NAMES = os.path.join(PROSE, "ste_names.txt")
-COMMENTS = os.path.join(REPOSITORY, "build", "gate", "ste_comments.txt")
+COMMENTS = os.path.join(REPOSITORY, "build", "gate", "ste_comments_%d.txt" % os.getpid())
 
 _CHECKER = []
 # A Doxygen tag at the start of a comment line, with @ before its name. Only the names Doxygen gives its commands
-# count, because a style sheet in a comment also opens a line with @, as @media does. The backslash form is not
-# read, because TeX in a comment opens a line with \ref or \par too.
+# count, because a style sheet in a comment also opens a line with @, as @media does. The backslash form does not
+# count, because TeX in a comment opens a line with \ref or \par too.
 # The mark of a Doxygen comment on the member before it, in either of its forms
 MEMBER_MARK = re.compile(r"/\*\*<|//[/!]<")
 DOXYGEN_TAG = re.compile(
@@ -69,4 +72,8 @@ def ste_findings(said):
     with open(COMMENTS, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(comment_text(said)) + "\n")
     names = ste.word_list(STE_NAMES) if os.path.isfile(STE_NAMES) else set()
-    return [(number, "ste %s: %s" % (rule, what)) for number, rule, what in ste.findings(COMMENTS, set(), names)]
+    try:
+        found = ste.findings(COMMENTS, set(), names)
+    finally:
+        os.remove(COMMENTS)
+    return [(number, "ste %s: %s" % (rule, what)) for number, rule, what in found]

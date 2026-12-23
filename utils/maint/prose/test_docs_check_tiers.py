@@ -695,5 +695,29 @@ class OneAuthor(unittest.TestCase):
             self.assertEqual(one_author, [], "%r fired on %r" % (one_author, sentence))
 
 
+class TheCommentsFileIsOfOneProcess(unittest.TestCase):
+    """Two checks can run at one time in one tree. Each reads the comments that it wrote itself, and leaves no file."""
+
+    def test_a_check_that_runs_beside_reads_its_own_comments(self):
+        from docs_check import ste
+
+        rules = ste.checker()
+        read = rules.findings
+        beside = "import sys; sys.path.insert(0, %r); from docs_check import ste; ste.ste_findings([%r])" % (
+            HERE, "// The box is a box.")
+
+        def read_after(path, *rest):
+            subprocess.check_call([sys.executable, "-c", beside])
+            return read(path, *rest)
+
+        rules.findings = read_after
+        try:
+            found = ste.ste_findings(["// The box was painted."])
+        finally:
+            rules.findings = read
+        self.assertTrue(any("passive" in what for _, what in found), found)
+        self.assertFalse(os.path.exists(ste.COMMENTS))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
