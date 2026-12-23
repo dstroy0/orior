@@ -19,10 +19,15 @@ the count that sizes the table of open chunks, and the table itself. It holds fo
 - `image_ends`: over the tiles of an image no chunk finds the table full. Each chunk goes to its file whole, one time,
   and the table ends empty.
 - `small_table`: a witness that a table one entry smaller refuses a good grid.
+- `odometer_walks`: the loop of `zarr_shard_box_copied` walks each place of the box of a tile and a chunk, in order.
+- `runs_inside`: each run of its copies stays inside the bytes of the chunk and of the tile.
+- `chunk_filled`: after the tiles, each element of a chunk is the array's own, or the fill value past the array's end.
+- `array_filled`: the same of an image in one run. The tiles give the whole array back.
+- `fits_places` and `fits_filled`: the places of `fits_shard_tile` are those, and its tiles give the image back.
 
-The model holds the count of each chunk's elements, and not the elements. The chunks of a side are distinct chunks of
-the grid, and a store may lack some. The C puts the last entry in the place of an entry that goes, and the order of the
-table is thus free here.
+The chunks of a side are distinct chunks of the grid, and a store may lack some. A chunk that streams to its coder has
+no model yet. The C puts the last entry in the place of an entry that goes, and the order of the table is thus free
+here.
 -/
 
 namespace NoiseCatalog.Grid
@@ -977,6 +982,591 @@ theorem image_ends (as : List Axis) (h : ∀ a ∈ as, a.Ok) (ms : List (List Na
   refine ⟨given, e, i.once, fun k => ?_⟩
   rw [i.went]
   exact ⟨fun h1 => h1.1, fun h1 => ⟨h1, hw k h1⟩⟩
+
+/-! ## The place of an element in a chunk and in a tile -/
+
+/-- The elements of a chunk, those past the array's end too. -/
+def chunkElements : List Axis → Nat
+  | [] => 1
+  | a :: as => a.chunk * chunkElements as
+
+/-- The elements of the tile `T`. -/
+def tileElements : List Axis → Nat → Nat
+  | [], _ => 1
+  | a :: as, T => (min (T / total as * a.tile + a.tile) a.size - T / total as * a.tile) * tileElements as (T % total as)
+
+/-- The sum over `chunk_stride` in `zarr_shard_box_copied`: the place of an element in the chunk's bytes. -/
+def toChunk : List Axis → List Nat → List Nat → Nat
+  | a :: as, x :: xs, q :: qs => (q - x * a.chunk) * chunkElements as + toChunk as xs qs
+  | _, _, _ => 0
+
+/-- The sum over `tile_stride`: the place of an element in the tile's bytes. -/
+def fromTile : List Axis → Nat → List Nat → Nat
+  | a :: as, T, q :: qs => (q - T / total as * a.tile) * tileElements as (T % total as) + fromTile as (T % total as) qs
+  | _, _, _ => 0
+
+/-- The place in the array of the element `n` of a chunk. -/
+def chunkPlace : List Axis → List Nat → Nat → List Nat
+  | a :: as, x :: xs, n => (x * a.chunk + n / chunkElements as) :: chunkPlace as xs (n % chunkElements as)
+  | _, _, _ => []
+
+/-- The place in the array of the element `n` of the tile `T`. -/
+def tilePlace : List Axis → Nat → Nat → List Nat
+  | a :: as, T, n => (T / total as * a.tile + n / tileElements as (T % total as)) ::
+      tilePlace as (T % total as) (n % tileElements as (T % total as))
+  | [], _, _ => []
+
+theorem two_digits (d r R : Nat) (hr : r < R) : (d * R + r) / R = d ∧ (d * R + r) % R = r := by
+  have h := ((digit_le d r R (d * R + r) hr).2.2.2).mp rfl
+  exact ⟨h.1.symm, h.2.symm⟩
+
+theorem digits_lt (d r e R : Nat) (hd : d < e) (hr : r < R) : d * R + r < e * R := by
+  have := Nat.mul_le_mul_right R (Nat.succ_le_of_lt hd)
+  rw [Nat.succ_mul] at this
+  omega
+
+/-- An element of a chunk lies inside the chunk's bytes, and its place there gives the place in the array back. Two
+elements thus never share a place. -/
+theorem toChunk_back (as : List Axis) (h : ∀ a ∈ as, a.Ok) (k p : List Nat) (hk : k ∈ allChunks as)
+    (hp : p ∈ places as k) : toChunk as k p < chunkElements as ∧ chunkPlace as k (toChunk as k p) = p := by
+  induction as generalizing k p with
+  | nil =>
+    simp only [allChunks, List.mem_singleton] at hk
+    subst hk
+    simp only [places, List.mem_singleton] at hp
+    subst hp
+    simp [toChunk, chunkElements, chunkPlace]
+  | cons a as ih =>
+    obtain ⟨x, _, xs, hxs, rfl⟩ := (mem_pairs _ _ _).mp hk
+    obtain ⟨q, hq, qs, hqs, rfl⟩ := (mem_pairs _ _ _).mp hp
+    have m := (mem_along a (h a (by simp)) x q).mp hq
+    rw [Nat.add_mul, Nat.one_mul] at m
+    obtain ⟨h1, h2⟩ := ih (fun b hb => h b (by simp [hb])) xs qs hxs hqs
+    obtain ⟨e1, e2⟩ := two_digits (q - x * a.chunk) _ _ h1
+    simp only [toChunk, chunkPlace, chunkElements, e1, e2, h2]
+    refine ⟨digits_lt _ _ _ _ (by omega) h1, ?_⟩
+    congr 1
+    omega
+
+/-- Each element of a chunk has its own place in the array, or past the array's end. -/
+theorem chunkPlace_back (as : List Axis) (k : List Nat) (hk : k ∈ allChunks as) (n : Nat)
+    (hn : n < chunkElements as) : toChunk as k (chunkPlace as k n) = n := by
+  induction as generalizing k n with
+  | nil =>
+    simp only [chunkElements] at hn
+    simp only [toChunk]
+    omega
+  | cons a as ih =>
+    obtain ⟨x, _, xs, hxs, rfl⟩ := (mem_pairs _ _ _).mp hk
+    simp only [chunkElements] at hn
+    have hE : 0 < chunkElements as := by
+      rcases Nat.eq_zero_or_pos (chunkElements as) with h0 | h0
+      · rw [h0] at hn
+        omega
+      · exact h0
+    have hd := Nat.div_add_mod n (chunkElements as)
+    rw [Nat.mul_comm] at hd
+    simp only [toChunk, chunkPlace, ih xs hxs _ (Nat.mod_lt n hE), Nat.add_sub_cancel_left]
+    exact hd
+
+/-- An element of a tile lies inside the tile's bytes, and its place there gives the place in the array back. -/
+theorem fromTile_back (as : List Axis) (h : ∀ a ∈ as, a.Ok) (k p : List Nat) (hk : k ∈ allChunks as)
+    (hp : p ∈ places as k) (T : Nat) (hT : num as p = T) :
+    fromTile as T p < tileElements as T ∧ tilePlace as T (fromTile as T p) = p := by
+  induction as generalizing k p T with
+  | nil =>
+    simp only [allChunks, List.mem_singleton] at hk
+    subst hk
+    simp only [places, List.mem_singleton] at hp
+    subst hp
+    simp [fromTile, tileElements, tilePlace]
+  | cons a as ih =>
+    obtain ⟨x, _, xs, hxs, rfl⟩ := (mem_pairs _ _ _).mp hk
+    obtain ⟨q, hq, qs, hqs, rfl⟩ := (mem_pairs _ _ _).mp hp
+    have ha := h a (by simp)
+    have has : ∀ b ∈ as, b.Ok := fun b hb => h b (by simp [hb])
+    have m := (mem_along a ha x q).mp hq
+    obtain ⟨d1, d2⟩ := ((digit_le (q / a.tile) (num as qs) (total as) T (num_lt as has xs qs hxs hqs)).2.2.2).mp hT
+    have g1 := (@Nat.le_div_iff_mul_le a.tile (T / total as) q ha.2.1).mp (by omega)
+    have g2 := (@Nat.div_lt_iff_lt_mul a.tile q (T / total as + 1) ha.2.1).mp (by omega)
+    rw [Nat.add_mul, Nat.one_mul] at g2
+    obtain ⟨h1, h2⟩ := ih has xs qs hxs hqs (T % total as) d2
+    obtain ⟨e1, e2⟩ := two_digits (q - T / total as * a.tile) _ _ h1
+    simp only [fromTile, tilePlace, tileElements, e1, e2, h2]
+    refine ⟨digits_lt _ _ _ _ (by omega) h1, ?_⟩
+    congr 1
+    omega
+
+/-! ## The box of a tile and a chunk, and its odometer -/
+
+/-- `zarr_shard_meets`: the box where the tile `T` meets a chunk, its first place and its end on each axis. -/
+def box : List Axis → List Nat → Nat → List (Nat × Nat)
+  | a :: as, x :: xs, T =>
+    (max (T / total as * a.tile) (x * a.chunk), min (min (T / total as * a.tile + a.tile) a.size) (a.stop x)) ::
+      box as xs (T % total as)
+  | _, _, _ => []
+
+/-- The places of a box, the last axis the fastest. -/
+def inBox : List (Nat × Nat) → List (List Nat)
+  | [] => [[]]
+  | b :: bs => pairs (List.range' b.1 (b.2 - b.1)) (inBox bs)
+
+/-- The box holds the chunk's places in the tile, and no other. -/
+theorem mem_box (as : List Axis) (h : ∀ a ∈ as, a.Ok) (k : List Nat) (hk : k ∈ allChunks as) (T : Nat)
+    (hT : T < total as) (p : List Nat) : p ∈ inBox (box as k T) ↔ p ∈ places as k ∧ num as p = T := by
+  induction as generalizing k T p with
+  | nil =>
+    simp only [allChunks, List.mem_singleton] at hk
+    subst hk
+    simp only [total] at hT
+    have h0 : T = 0 := by omega
+    subst h0
+    simp [box, inBox, places, num]
+  | cons a as ih =>
+    obtain ⟨x, _, xs, hxs, rfl⟩ := (mem_pairs _ _ _).mp hk
+    have ha := h a (by simp)
+    have has : ∀ b ∈ as, b.Ok := fun b hb => h b (by simp [hb])
+    have hi := ih has xs hxs (T % total as) (Nat.mod_lt T (total_pos as has))
+    have hq : ∀ q, q ∈ List.range' (max (T / total as * a.tile) (x * a.chunk))
+        (min (min (T / total as * a.tile + a.tile) a.size) (a.stop x) - max (T / total as * a.tile) (x * a.chunk)) ↔
+          q ∈ along a x ∧ q / a.tile = T / total as := by
+      intro q
+      have g1 := @Nat.le_div_iff_mul_le a.tile (T / total as) q ha.2.1
+      have g2 := @Nat.div_lt_iff_lt_mul a.tile q (T / total as + 1) ha.2.1
+      rw [Nat.add_mul, Nat.one_mul] at g2
+      rw [mem_along a ha, List.mem_range'_1, Nat.add_mul, Nat.one_mul]
+      unfold Axis.stop
+      omega
+    simp only [box, inBox, places, mem_pairs]
+    constructor
+    · rintro ⟨q, h1, qs, h2, rfl⟩
+      obtain ⟨h3, h4⟩ := (hq q).mp h1
+      obtain ⟨h5, h6⟩ := (hi qs).mp h2
+      exact ⟨⟨q, h3, qs, h5, rfl⟩,
+        ((digit_le (q / a.tile) (num as qs) (total as) T (num_lt as has xs qs hxs h5)).2.2.2).mpr ⟨h4, h6⟩⟩
+    · rintro ⟨⟨q, h3, qs, h5, rfl⟩, h6⟩
+      obtain ⟨h7, h8⟩ := ((digit_le (q / a.tile) (num as qs) (total as) T (num_lt as has xs qs hxs h5)).2.2.2).mp h6
+      exact ⟨q, (hq q).mpr ⟨h3, h7⟩, qs, (hi qs).mpr ⟨h5, h8⟩, rfl⟩
+
+/-- The step of the odometer: the last axis that can count on does, and each axis after it starts again. -/
+def next : List (Nat × Nat) → List Nat → Option (List Nat)
+  | b :: bs, p :: ps =>
+    match next bs ps with
+    | some ps' => some (p :: ps')
+    | none => if p + 1 < b.2 then some ((p + 1) :: bs.map (·.1)) else none
+  | _, _ => none
+
+/-- A list that the loop walks: each place steps to the one after it, and the last one ends the loop. -/
+def Walk (bs : List (Nat × Nat)) : List (List Nat) → Prop
+  | [] => False
+  | [p] => next bs p = none
+  | p :: q :: r => next bs p = some q ∧ Walk bs (q :: r)
+
+theorem walk_row (b : Nat × Nat) (bs : List (Nat × Nat)) (x : Nat) (l : List (List Nat)) (hl : Walk bs l)
+    (rest : List (List Nat)) (hr : if x + 1 < b.2 then Walk (b :: bs) rest ∧ rest.head? = some ((x + 1) :: bs.map (·.1))
+      else rest = []) : Walk (b :: bs) (l.map (x :: ·) ++ rest) := by
+  induction l with
+  | nil => exact absurd hl (by simp [Walk])
+  | cons p l ih =>
+    cases l with
+    | nil =>
+      simp only [Walk] at hl
+      split at hr
+      · rename_i hx
+        cases rest with
+        | nil => simp at hr
+        | cons q r =>
+          simp only [List.head?_cons, Option.some.injEq] at hr
+          simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, Walk, next, hl, hx, ↓reduceIte,
+            hr.2, true_and]
+          rw [← hr.2]
+          exact hr.1
+      · rename_i hx
+        subst hr
+        simp [Walk, next, hl, hx]
+    | cons q r =>
+      simp only [Walk] at hl
+      have := ih hl.2
+      simp only [List.map_cons, List.cons_append] at this ⊢
+      simp only [Walk, next, hl.1, true_and]
+      exact this
+
+/-- The loop starts at the first place of a box and walks every place of it in order. -/
+theorem odometer_walks (bs : List (Nat × Nat)) (h : ∀ b ∈ bs, b.1 < b.2) :
+    Walk bs (inBox bs) ∧ (inBox bs).head? = some (bs.map (·.1)) := by
+  induction bs with
+  | nil => simp [inBox, Walk, next]
+  | cons b bs ih =>
+    obtain ⟨h1, h2⟩ := ih (fun c hc => h c (by simp [hc]))
+    have hb := h b (by simp)
+    have key : ∀ n x, x + (n + 1) = b.2 → Walk (b :: bs) (pairs (List.range' x (n + 1)) (inBox bs)) ∧
+        (pairs (List.range' x (n + 1)) (inBox bs)).head? = some (x :: bs.map (·.1)) := by
+      intro n
+      induction n with
+      | zero =>
+        intro x hx
+        have := walk_row b bs x _ h1 [] (by rw [ite_eq_right (by omega)])
+        refine ⟨by simpa [pairs, List.range'] using this, ?_⟩
+        simp [pairs, List.range', h2]
+      | succ n ihn =>
+        intro x hx
+        obtain ⟨i1, i2⟩ := ihn (x + 1) (by omega)
+        have := walk_row b bs x _ h1 _ (by rw [ite_eq_left (show x + 1 < b.2 by omega)]; exact ⟨i1, i2⟩)
+        refine ⟨by simpa [pairs, List.range'_succ] using this, ?_⟩
+        simp [pairs, List.range'_succ, h2]
+    have := key (b.2 - b.1 - 1) b.1 (by omega)
+    rw [show b.2 - b.1 - 1 + 1 = b.2 - b.1 by omega] at this
+    exact this
+
+/-! ## The copies -/
+
+/-- The box with its last axis at its first place alone, where each run of `zarr_shard_box_copied` starts. -/
+def heads : List (Nat × Nat) → List (Nat × Nat)
+  | [] => []
+  | [b] => [(b.1, b.1 + 1)]
+  | b :: c :: bs => b :: heads (c :: bs)
+
+/-- The elements of a run: the box on its last axis. -/
+def run : List (Nat × Nat) → Nat
+  | [] => 1
+  | [b] => b.2 - b.1
+  | _ :: c :: bs => run (c :: bs)
+
+theorem box_cons (a : Axis) (as : List Axis) (x : Nat) (xs : List Nat) (T : Nat) :
+    ∃ b, box (a :: as) (x :: xs) T = b :: box as xs (T % total as) ∧ x * a.chunk ≤ b.1 ∧
+      T / total as * a.tile ≤ b.1 :=
+  ⟨_, rfl, Nat.le_max_right _ _, Nat.le_max_left _ _⟩
+
+/-- The runs copy the same pairs of places as the box, one element at a time, does. -/
+theorem runs_same (as : List Axis) (k : List Nat) (hk : k ∈ allChunks as) (T : Nat) (h0 : 0 < run (box as k T))
+    (w : Nat × Nat) :
+    (∃ o ∈ inBox (heads (box as k T)), ∃ j, j < run (box as k T) ∧ w = (toChunk as k o + j, fromTile as T o + j)) ↔
+      ∃ p ∈ inBox (box as k T), w = (toChunk as k p, fromTile as T p) := by
+  induction as generalizing k T w with
+  | nil =>
+    simp only [allChunks, List.mem_singleton] at hk
+    subst hk
+    simp only [box, heads, inBox, run, List.mem_singleton, toChunk, fromTile]
+    constructor
+    · rintro ⟨_, rfl, j, hj, rfl⟩
+      exact ⟨[], rfl, by simp only [Prod.mk.injEq]; omega⟩
+    · rintro ⟨_, rfl, rfl⟩
+      exact ⟨[], rfl, 0, by omega, rfl⟩
+  | cons a as ih =>
+    obtain ⟨x, _, xs, hxs, rfl⟩ := (mem_pairs _ _ _).mp hk
+    obtain ⟨b, hb, b1, b2⟩ := box_cons a as x xs T
+    rw [hb] at h0 ⊢
+    cases as with
+    | nil =>
+      simp only [allChunks, List.mem_singleton] at hxs
+      subst hxs
+      simp only [box, heads, run, inBox, mem_pairs, List.mem_singleton, List.mem_range'_1] at h0 ⊢
+      constructor
+      · rintro ⟨_, ⟨q, hq, _, rfl, rfl⟩, j, hj, rfl⟩
+        refine ⟨_, ⟨q + j, by omega, _, rfl, rfl⟩, ?_⟩
+        simp only [toChunk, fromTile, chunkElements, tileElements, Nat.mul_one, Nat.add_zero, Prod.mk.injEq]
+        omega
+      · rintro ⟨_, ⟨q, hq, _, rfl, rfl⟩, rfl⟩
+        refine ⟨_, ⟨b.1, by omega, _, rfl, rfl⟩, q - b.1, by omega, ?_⟩
+        simp only [toChunk, fromTile, chunkElements, tileElements, Nat.mul_one, Nat.add_zero, Prod.mk.injEq]
+        omega
+    | cons a' as =>
+      obtain ⟨x', _, xs', _, rfl⟩ := (mem_pairs _ _ _).mp hxs
+      obtain ⟨c, hc, _, _⟩ := box_cons a' as x' xs' (T % total (a' :: as))
+      have hh : heads (b :: box (a' :: as) (x' :: xs') (T % total (a' :: as))) =
+          b :: heads (box (a' :: as) (x' :: xs') (T % total (a' :: as))) := by rw [hc]; rfl
+      have hr : run (b :: box (a' :: as) (x' :: xs') (T % total (a' :: as))) =
+          run (box (a' :: as) (x' :: xs') (T % total (a' :: as))) := by rw [hc]; rfl
+      rw [hr] at h0
+      rw [hh, hr]
+      have hi := ih (x' :: xs') hxs (T % total (a' :: as)) h0
+      generalize a' :: as = rest at hi ⊢
+      generalize x' :: xs' = xs at hi ⊢
+      simp only [inBox, mem_pairs]
+      constructor
+      · rintro ⟨_, ⟨q, hq, o, ho, rfl⟩, j, hj, rfl⟩
+        obtain ⟨p, hp, e⟩ := (hi _).mp ⟨o, ho, j, hj, rfl⟩
+        simp only [Prod.mk.injEq] at e
+        refine ⟨_, ⟨q, hq, p, hp, rfl⟩, ?_⟩
+        simp only [toChunk, fromTile, Prod.mk.injEq]
+        omega
+      · rintro ⟨_, ⟨q, hq, p, hp, rfl⟩, rfl⟩
+        obtain ⟨o, ho, j, hj, e⟩ := (hi _).mpr ⟨p, hp, rfl⟩
+        simp only [Prod.mk.injEq] at e
+        refine ⟨_, ⟨q, hq, o, ho, rfl⟩, j, hj, ?_⟩
+        simp only [toChunk, fromTile, Prod.mk.injEq]
+        omega
+
+/-- The writes of one tile into a chunk, each a place and an element: a run at each head. `tile` holds the tile's
+elements in the array's order. -/
+def writes {E : Type} (as : List Axis) (k : List Nat) (T : Nat) (tile : Nat → E) : List (Nat × E) :=
+  (inBox (heads (box as k T))).flatMap fun o =>
+    (List.range (run (box as k T))).map fun j => (toChunk as k o + j, tile (fromTile as T o + j))
+
+/-- The elements of a chunk after some writes. -/
+def put {E : Type} (raw : Nat → E) : List (Nat × E) → Nat → E
+  | [] => raw
+  | w :: ws => put (fun n => if n = w.1 then w.2 else raw n) ws
+
+theorem put_value {E : Type} (ws : List (Nat × E)) (raw : Nat → E) (n : Nat) (v : E)
+    (h : ∀ w ∈ ws, w.1 = n → w.2 = v) (h0 : (∃ w ∈ ws, w.1 = n) ∨ raw n = v) : put raw ws n = v := by
+  induction ws generalizing raw with
+  | nil => simpa [put] using h0
+  | cons w ws ih =>
+    rw [put]
+    apply ih _ (fun u hu => h u (by simp [hu]))
+    by_cases hw : n = w.1
+    · exact Or.inr (by simp only [hw, ↓reduceIte]; exact h w (by simp) hw.symm)
+    · rcases h0 with ⟨u, hu, e⟩ | h0
+      · rcases List.mem_cons.mp hu with rfl | hu
+        · exact absurd e.symm hw
+        · exact Or.inl ⟨u, hu, e⟩
+      · exact Or.inr (by simp only [hw, ↓reduceIte]; exact h0)
+
+/-- Each write takes an element of the tile to the place in the chunk of the same place in the array. -/
+theorem mem_writes {E : Type} (as : List Axis) (h : ∀ a ∈ as, a.Ok) (k : List Nat) (hk : k ∈ allChunks as) (T : Nat)
+    (hT : T < total as) (h0 : 0 < run (box as k T)) (image : List Nat → E) (w : Nat × E) :
+    w ∈ writes as k T (fun n => image (tilePlace as T n)) ↔
+      ∃ p ∈ places as k, num as p = T ∧ w = (toChunk as k p, image p) := by
+  simp only [writes, List.mem_flatMap, List.mem_map, List.mem_range]
+  constructor
+  · rintro ⟨o, ho, j, hj, rfl⟩
+    obtain ⟨p, hp, e⟩ := (runs_same as k hk T h0 _).mp ⟨o, ho, j, hj, rfl⟩
+    obtain ⟨h1, h2⟩ := (mem_box as h k hk T hT p).mp hp
+    simp only [Prod.mk.injEq] at e
+    refine ⟨p, h1, h2, ?_⟩
+    rw [e.1, e.2, (fromTile_back as h k p hk h1 T h2).2]
+  · rintro ⟨p, h1, h2, rfl⟩
+    obtain ⟨o, ho, j, hj, e⟩ := (runs_same as k hk T h0 _).mpr ⟨p, (mem_box as h k hk T hT p).mpr ⟨h1, h2⟩, rfl⟩
+    simp only [Prod.mk.injEq] at e
+    refine ⟨o, ho, j, hj, ?_⟩
+    rw [← e.1, ← e.2, (fromTile_back as h k p hk h1 T h2).2]
+
+/-- Each run stays inside the chunk's bytes and the tile's bytes. -/
+theorem runs_inside (as : List Axis) (h : ∀ a ∈ as, a.Ok) (k : List Nat) (hk : k ∈ allChunks as) (T : Nat)
+    (hT : T < total as) (o : List Nat) (ho : o ∈ inBox (heads (box as k T))) (j : Nat) (hj : j < run (box as k T)) :
+    toChunk as k o + j < chunkElements as ∧ fromTile as T o + j < tileElements as T := by
+  obtain ⟨p, hp, e⟩ := (runs_same as k hk T (by omega) _).mp ⟨o, ho, j, hj, rfl⟩
+  obtain ⟨h1, h2⟩ := (mem_box as h k hk T hT p).mp hp
+  simp only [Prod.mk.injEq] at e
+  rw [e.1, e.2]
+  exact ⟨(toChunk_back as h k p hk h1).1, (fromTile_back as h k p hk h1 T h2).1⟩
+
+/-- A chunk of the store: the array's element at each place, and the fill value past the array's end. -/
+def chunkOf {E : Type} (as : List Axis) (k : List Nat) (image : List Nat → E) (fill : E) (n : Nat) : E :=
+  if chunkPlace as k n ∈ places as k then image (chunkPlace as k n) else fill
+
+/-- The chunk after the tiles before `T`. A tile that does not meet the chunk writes nothing (`zarr_shard_tile`). -/
+def filled {E : Type} (as : List Axis) (k : List Nat) (image : List Nat → E) (fill : E) : Nat → Nat → E
+  | 0 => fun _ => fill
+  | T + 1 => if meets as k T = 0 then filled as k image fill T
+    else put (filled as k image fill T) (writes as k T fun n => image (tilePlace as T n))
+
+/-- A box with places has a run of them. -/
+theorem run_pos (bs : List (Nat × Nat)) (p : List Nat) (hp : p ∈ inBox bs) : 0 < run bs := by
+  induction bs generalizing p with
+  | nil => simp [run]
+  | cons b bs ih =>
+    obtain ⟨q, hq, qs, hqs, rfl⟩ := (mem_pairs _ _ _).mp hp
+    rw [List.mem_range'_1] at hq
+    cases bs with
+    | nil =>
+      simp only [run]
+      omega
+    | cons c bs => exact ih qs hqs
+
+theorem filled_so_far {E : Type} (as : List Axis) (h : ∀ a ∈ as, a.Ok) (k : List Nat) (hk : k ∈ allChunks as)
+    (image : List Nat → E) (fill : E) (T : Nat) (hT : T ≤ total as) (n : Nat) (hn : n < chunkElements as) :
+    filled as k image fill T n =
+      if chunkPlace as k n ∈ places as k ∧ num as (chunkPlace as k n) < T then image (chunkPlace as k n) else fill := by
+  induction T with
+  | zero => simp [filled]
+  | succ T ih =>
+    have hi := ih (by omega)
+    have hb := chunkPlace_back as k hk n hn
+    have hm : meets as k T = List.countP (fun p => num as p == T) (places as k) := by
+      rcases meets_count as h k hk T with h1 | h1
+      · exact h1
+      · omega
+    rw [filled]
+    split
+    · rename_i h0
+      rw [hm, List.countP_eq_zero] at h0
+      rw [hi]
+      by_cases hp : chunkPlace as k n ∈ places as k
+      · have := h0 _ hp
+        simp only [beq_iff_eq] at this
+        simp only [hp, true_and]
+        congr 1
+        simp only [eq_iff_iff]
+        omega
+      · simp [hp]
+    · rename_i h0
+      obtain ⟨p0, hp0, e0⟩ := List.countP_pos_iff.mp (Nat.pos_of_ne_zero (hm ▸ h0))
+      have hrun := run_pos _ p0 ((mem_box as h k hk T (by omega) p0).mpr ⟨hp0, by simpa using e0⟩)
+      have hw := mem_writes as h k hk T (by omega) hrun image
+      -- a write to this place comes from this place of the array
+      have only : ∀ w ∈ writes as k T (fun n => image (tilePlace as T n)), w.1 = n →
+          chunkPlace as k n ∈ places as k ∧ num as (chunkPlace as k n) = T ∧ w.2 = image (chunkPlace as k n) := by
+        intro w hin e
+        obtain ⟨p, h1, h2, rfl⟩ := (hw w).mp hin
+        have h3 := (toChunk_back as h k p hk h1).2
+        simp only at e
+        rw [e] at h3
+        rw [h3]
+        exact ⟨h1, h2, rfl⟩
+      by_cases hp : chunkPlace as k n ∈ places as k ∧ num as (chunkPlace as k n) < T + 1
+      · rw [ite_eq_left hp]
+        apply put_value _ _ _ _ (fun w hin e => (only w hin e).2.2)
+        by_cases ht : num as (chunkPlace as k n) = T
+        · exact Or.inl ⟨(n, image (chunkPlace as k n)), (hw _).mpr ⟨_, hp.1, ht, by rw [hb]⟩, rfl⟩
+        · exact Or.inr (by rw [hi, ite_eq_left ⟨hp.1, by omega⟩])
+      · rw [ite_eq_right hp]
+        apply put_value
+        · intro w hin e
+          have := only w hin e
+          exact absurd ⟨this.1, by omega⟩ hp
+        · exact Or.inr (by rw [hi, ite_eq_right (fun hx => hp ⟨hx.1, by omega⟩)])
+
+/-- After the tiles of the image, each element of each chunk is the array's own, or the fill value past its end. -/
+theorem chunk_filled {E : Type} (as : List Axis) (h : ∀ a ∈ as, a.Ok) (k : List Nat) (hk : k ∈ allChunks as)
+    (image : List Nat → E) (fill : E) (n : Nat) (hn : n < chunkElements as) :
+    filled as k image fill (total as) n = chunkOf as k image fill n := by
+  rw [filled_so_far as h k hk image fill (total as) (Nat.le_refl _) n hn]
+  unfold chunkOf
+  by_cases hp : chunkPlace as k n ∈ places as k
+  · simp [hp, num_lt as h k _ hk hp]
+  · simp [hp]
+
+/-! ## A file whose image is one run -/
+
+/-- The array as one chunk. The image of a FITS file lies so. -/
+def oneChunk (as : List Axis) : List Axis := as.map fun a => ⟨a.size, a.size, a.tile⟩
+
+/-- The place of the element `n` of an array in its own order. -/
+def arrayPlace : List Axis → Nat → List Nat
+  | [], _ => []
+  | _ :: as, n => n / chunkElements (oneChunk as) :: arrayPlace as (n % chunkElements (oneChunk as))
+
+theorem one_place (as : List Axis) (n : Nat) (hn : n < chunkElements (oneChunk as)) :
+    chunkPlace (oneChunk as) (as.map fun _ => 0) n = arrayPlace as n ∧
+      arrayPlace as n ∈ places (oneChunk as) (as.map fun _ => 0) := by
+  induction as generalizing n with
+  | nil => simp [oneChunk, chunkPlace, arrayPlace, places]
+  | cons a as ih =>
+    simp only [oneChunk, List.map_cons, chunkElements] at hn ih ⊢
+    generalize hE : chunkElements (List.map (fun a => (⟨a.size, a.size, a.tile⟩ : Axis)) as) = R at hn ih
+    have hR : 0 < R := by
+      rcases Nat.eq_zero_or_pos R with h0 | h0
+      · rw [h0] at hn
+        omega
+      · exact h0
+    obtain ⟨h1, h2⟩ := ih (n % R) (Nat.mod_lt n hR)
+    have hd : n / R < a.size := (Nat.div_lt_iff_lt_mul hR).mpr hn
+    simp only [chunkPlace, arrayPlace, oneChunk, hE, places, h1, Nat.zero_mul, Nat.zero_add, true_and, mem_pairs]
+    refine ⟨n / R, ?_, _, h2, rfl⟩
+    simp [along, hd, Nat.div_eq_of_lt hd]
+
+/-- The tiles of a grid, each written at its own place, give the whole array back in its own order. -/
+theorem array_filled {E : Type} (as : List Axis) (h : ∀ a ∈ as, a.Ok) (image : List Nat → E) (fill : E) (n : Nat)
+    (hn : n < chunkElements (oneChunk as)) :
+    filled (oneChunk as) (as.map fun _ => 0) image fill (total (oneChunk as)) n = image (arrayPlace as n) := by
+  have ho : ∀ a ∈ oneChunk as, a.Ok := by
+    intro a ha
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+    have := h b hb
+    unfold Axis.Ok at this ⊢
+    simp only
+    omega
+  have hk : (as.map fun _ => 0) ∈ allChunks (oneChunk as) := by
+    clear hn n
+    induction as with
+    | nil => simp [oneChunk, allChunks]
+    | cons a as ih =>
+      simp only [oneChunk, List.map_cons, allChunks, mem_pairs]
+      refine ⟨0, ?_, _, ih (fun b hb => h b (by simp [hb])) (fun b hb => ho b (by
+        simp only [oneChunk, List.map_cons, List.mem_cons]
+        exact Or.inr hb)), rfl⟩
+      rw [List.mem_range]
+      exact chunks_pos _ (ho _ (by simp [oneChunk]))
+  obtain ⟨h1, h2⟩ := one_place as n hn
+  rw [chunk_filled (oneChunk as) ho _ hk image fill n hn, chunkOf, h1, ite_eq_left h2]
+
+/-- The axes of a FITS grid: the planes, all in one tile, and the rows and the columns with the grid's side. The C clips
+a side past the end of an axis, and the axis then has one tile of its own size. -/
+def fitsAxes (outer rows columns side : Nat) : List Axis :=
+  [⟨outer, outer, outer⟩, ⟨rows, rows, min side rows⟩, ⟨columns, columns, min side columns⟩]
+
+/-- A side past the end of an axis gives the same tiles as the axis's own size: their count, first place and end. -/
+theorem side_clipped (n side t : Nat) (hn : 0 < n) (hs : 0 < side) :
+    (n + min side n - 1) / min side n = (n + side - 1) / side ∧
+      (t < (n + side - 1) / side →
+        t * min side n = t * side ∧ min (t * min side n + min side n) n - t * min side n = min (n - t * side) side) := by
+  rcases Nat.le_total side n with h | h
+  · rw [Nat.min_eq_left h]
+    exact ⟨rfl, fun _ => ⟨rfl, by omega⟩⟩
+  · rw [Nat.min_eq_right h]
+    have h1 : (n + side - 1) / side = 1 := by
+      rw [show n + side - 1 = (n - 1) + side by omega, Nat.add_div_right _ hs, Nat.div_eq_of_lt (by omega)]
+    have h2 : (n + n - 1) / n = 1 := by
+      rw [show n + n - 1 = (n - 1) + n by omega, Nat.add_div_right _ hn, Nat.div_eq_of_lt (by omega)]
+    refine ⟨by rw [h1, h2], fun ht => ?_⟩
+    have h0 : t = 0 := by omega
+    subst h0
+    simp [Nat.min_eq_left h]
+
+/-- The sums of `fits_grid_tile_place` and `fits_shard_tile` are the places of the model. A row of a tile goes to
+`(line * columns) + column` of the image, where the line is `(plane * rows) + row + at`. It comes from the tile's
+elements in turn, and the tile has as many as the C asks of a crystal. -/
+theorem fits_places (outer rows columns side T plane down : Nat) (hr : 0 < rows) (hc : 0 < columns)
+    (hs : 0 < side) (hT : T < (rows + side - 1) / side * ((columns + side - 1) / side)) :
+    let across := (columns + side - 1) / side
+    let row := T / across * side
+    let column := T % across * side
+    let high := min (rows - row) side
+    let wide := min (columns - column) side
+    toChunk (fitsAxes outer rows columns side) [0, 0, 0] [plane, row + down, column] =
+        (plane * rows + row + down) * columns + column ∧
+      fromTile (fitsAxes outer rows columns side) T [plane, row + down, column] = (plane * high + down) * wide ∧
+      tileElements (fitsAxes outer rows columns side) T = outer * high * wide := by
+  intro across row column high wide
+  have hX : 0 < across := by
+    rcases Nat.eq_zero_or_pos across with h0 | h0
+    · rw [show (columns + side - 1) / side = 0 from h0, Nat.mul_zero] at hT
+      omega
+    · exact h0
+  have hy : T / across < (rows + side - 1) / side := (Nat.div_lt_iff_lt_mul hX).mpr hT
+  have hx : T % across < (columns + side - 1) / side := Nat.mod_lt T hX
+  obtain ⟨r1, r2⟩ := side_clipped rows side (T / across) hr hs
+  obtain ⟨c1, c2⟩ := side_clipped columns side (T % across) hc hs
+  obtain ⟨r3, r4⟩ := r2 hy
+  obtain ⟨c3, c4⟩ := c2 hx
+  rw [r3] at r4
+  rw [c3] at c4
+  have t1 : T / ((rows + side - 1) / side * across) = 0 := Nat.div_eq_of_lt hT
+  have t2 : T % ((rows + side - 1) / side * across) = T := Nat.mod_eq_of_lt hT
+  have e : (columns + side - 1) / side = across := rfl
+  have e1 : row + down - T / across * side = down := Nat.add_sub_cancel_left _ _
+  have e2 : column - T % across * side = 0 := Nat.sub_self _
+  simp only [fitsAxes, toChunk, fromTile, tileElements, chunkElements, total, Axis.tiles, r1, c1, e, Nat.mul_one,
+    Nat.div_one, t1, t2, r3, r4, c3, c4, e1, e2, Nat.zero_mul, Nat.zero_add, Nat.sub_zero, Nat.add_zero,
+    Nat.min_self]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [Nat.add_mul, Nat.mul_assoc, Nat.add_assoc]
+  · simp only [Nat.add_mul, Nat.mul_assoc, high, wide, row, column]
+  · simp only [Nat.mul_assoc, high, wide, row, column]
+
+/-- The tiles of a FITS grid give each element of the image back at its own place. -/
+theorem fits_filled {E : Type} (outer rows columns side : Nat) (ho : 0 < outer) (hr : 0 < rows) (hc : 0 < columns)
+    (hs : 0 < side) (image : List Nat → E) (fill : E) (n : Nat) (hn : n < outer * (rows * columns)) :
+    filled (fitsAxes outer rows columns side) [0, 0, 0] image fill (total (fitsAxes outer rows columns side)) n =
+      image (arrayPlace (fitsAxes outer rows columns side) n) := by
+  apply array_filled (fitsAxes outer rows columns side) _ image fill n
+  · simpa [oneChunk, fitsAxes, chunkElements] using hn
+  · intro a ha
+    simp only [fitsAxes, List.mem_cons, List.not_mem_nil, or_false] at ha
+    unfold Axis.Ok
+    rcases ha with rfl | rfl | rfl <;> simp only <;> omega
 
 /-! ## Rows -/
 

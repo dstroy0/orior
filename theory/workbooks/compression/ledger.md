@@ -4993,3 +4993,35 @@ neither has a chunk that streams to its coder. The model takes the chunks of a s
 damaged side may break that, and the C then gives an error at the end of the table.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
+
+## The copies of a tile into its chunks in Lean (host)
+
+The entry before this one counts the elements of a zarr chunk. Here Grid.lean also models their values, with the copy
+loop of zarr_shard_box_copied. It holds for any count of axes and any element.
+
+| theorem | says |
+|---|---|
+| mem_box | the box of a tile and a chunk has the places that both have, and no other |
+| odometer_walks | the loop starts at the first place of a box and walks each place of it in order |
+| runs_same | the runs copy the same pairs of places as a copy of one element at a time |
+| runs_inside | each run stays inside the bytes of the chunk and of the tile |
+| chunk_filled | after the tiles, each element of a chunk is the element of the array, or the fill value past its end |
+| fits_places | the row and column sums of fits_shard_tile are the places of the model, for any side |
+| fits_filled | the tiles of a FITS grid give each element of the image back at its place |
+
+The C and the model ran over the same small grids. In the C, a c axis went first, between the others, last, or not at
+all. Each wrote the bytes of every chunk. A control took the stride of a whole tile where the end of the array clips it.
+
+| | count |
+|---|---:|
+| grids | 64,000 |
+| chunks | 357,911 |
+| bytes | 3,112,136 |
+| bytes that differ, the C | 0 |
+| bytes that differ, the control | 108,416 |
+
+The model has no c axis: the run of the C covers it, and the proof does not. The FITS part rests on a reading of its C,
+and no run compares the two. The CRC of a FITS file, which the writer folds from the rows of the tiles, has no model. A
+TIFF writer codes its chunks again from the tiles, and has no model here.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.

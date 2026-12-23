@@ -7034,3 +7034,47 @@ numbers that differ & 0 \\
 The model counts the elements of a chunk, and does not hold them. The copy of a tile's box into a chunk has no model, and neither has a chunk that streams to its coder. The model takes the chunks of a side as distinct chunks of one grid. A damaged side may break that, and the C then gives an error at the end of the table.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
+
+\section{\texorpdfstring{The copies of a tile into its chunks in Lean (host)}{The copies of a tile into its chunks in Lean (host)}}
+
+The entry before this one counts the elements of a zarr chunk. Here Grid.lean also models their values, with the copy loop of zarr\_\allowbreak{}shard\_\allowbreak{}box\_\allowbreak{}copied. It holds for any count of axes and any element.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3381\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6619\linewidth-2\tabcolsep\relax}}
+\toprule
+theorem & says \\
+\midrule
+\endhead
+mem\_\allowbreak{}box & the box of a tile and a chunk has the places that both have, and no other \\
+odometer\_\allowbreak{}walks & the loop starts at the first place of a box and walks each place of it in order \\
+runs\_\allowbreak{}same & the runs copy the same pairs of places as a copy of one element at a time \\
+runs\_\allowbreak{}inside & each run stays inside the bytes of the chunk and of the tile \\
+chunk\_\allowbreak{}filled & after the tiles, each element of a chunk is the element of the array, or the fill value past its end \\
+fits\_\allowbreak{}places & the row and column sums of fits\_\allowbreak{}shard\_\allowbreak{}tile are the places of the model, for any side \\
+fits\_\allowbreak{}filled & the tiles of a FITS grid give each element of the image back at its place \\
+\bottomrule
+\end{longtable}
+}
+
+The C and the model ran over the same small grids. In the C, a c axis went first, between the others, last, or not at all. Each wrote the bytes of every chunk. A control took the stride of a whole tile where the end of the array clips it.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5630\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4370\linewidth-2\tabcolsep\relax}}
+\toprule
+ & count \\
+\midrule
+\endhead
+grids & 64,000 \\
+chunks & 357,911 \\
+bytes & 3,112,136 \\
+bytes that differ, the C & 0 \\
+bytes that differ, the control & 108,416 \\
+\bottomrule
+\end{longtable}
+}
+
+The model has no c axis: the run of the C covers it, and the proof does not. The FITS part rests on a reading of its C, and no run compares the two. The CRC of a FITS file, which the writer folds from the rows of the tiles, has no model. A TIFF writer codes its chunks again from the tiles, and has no model here.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
