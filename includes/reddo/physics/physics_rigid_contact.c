@@ -204,10 +204,14 @@ static unsigned int contact_lever(const PhysicsRigid *rigid, const PhysicsRigidC
     return lever;
 }
 
-// the impulse `impulse` of the belt at the point `at` of the contact
+// the impulse `impulse` of the belt at the point `at` of the contact. An impulse of 0 changes no speed
 static void contact_belt_put(PhysicsRigid *rigid, const PhysicsRigidContact *contact, const ContactBelt *belt,
                              unsigned int at, embed_i64 impulse)
 {
+    if (impulse == 0)
+    {
+        return;
+    }
     contact_put(rigid, contact, -contact->normal_y, contact->normal_x,
                 (belt->centered[0] != 0u) ? 0 : contact->point[at].slide_one,
                 (belt->centered[1] != 0u) ? 0 : contact->point[at].slide_other, impulse);
@@ -289,9 +293,13 @@ static void contact_friction(PhysicsRigid *rigid, const PhysicsRigidContact *con
 }
 
 // The impulse of the belt at the point `at` of the contact, inside its most either way. A point with no impulse along
-// the normal takes none
+// the normal takes none. Most contacts have no belt, and their most is 0
 static void contact_belt(PhysicsRigid *rigid, const PhysicsRigidContact *contact, ContactBelt *belt, unsigned int at)
 {
+    if (belt->most[at] == 0)
+    {
+        return;
+    }
     const embed_i64 speed = contact_speed(rigid, contact, -contact->normal_y, contact->normal_x,
                                           (belt->centered[0] != 0u) ? 0 : contact->point[at].slide_one,
                                           (belt->centered[1] != 0u) ? 0 : contact->point[at].slide_other);

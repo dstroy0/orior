@@ -8,6 +8,8 @@
 #include "../../../ui/cli/cli_check.h"
 
 // 0.6 and 0.8 in 2.30, toward 0: 644245094.4 and 858993459.2
+// the products of the check of the two forms
+#define CHECK_FORMS 100000u
 #define CHECK_SIX_TENTHS 644245094LL
 #define CHECK_EIGHT_TENTHS 858993459LL
 // 60 parts below 1 in 2.30
@@ -72,6 +74,32 @@ static void between_checked(void)
               "a whole turn holds each way but its own");
 }
 
+// the two forms of the wide product over a fixed sequence of values of each size, with each shift
+static void forms_checked(void)
+{
+    embed_u64 state = 88172645463325252ULL;
+    unsigned int apart = 0u;
+    for (unsigned int round = 0u; round < CHECK_FORMS; round += 1u)
+    {
+        embed_i64 values[2];
+        const unsigned int shift = 1u + (round % 63u);
+        for (unsigned int at = 0u; at < 2u; at += 1u)
+        {
+            state ^= state << 13u;
+            state ^= state >> 7u;
+            state ^= state << 17u;
+            // the product of the two fits 62 bits and the shift, and thus the answer fits 63 bits
+            const unsigned int bits = 1u + (unsigned int)((state >> 8u) % ((62u + shift) / 2u));
+            const embed_u64 size = state >> (64u - ((bits < 63u) ? bits : 63u));
+            values[at] = ((state & 1ULL) != 0ULL) ? -(embed_i64)size : (embed_i64)size;
+        }
+        apart += (physics_scaled(values[0], values[1], shift) != physics_scaled_parts(values[0], values[1], shift))
+                     ? 1u
+                     : 0u;
+    }
+    cli_check(apart == 0u, "the two forms of a wide product give the same values");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -81,5 +109,6 @@ int program_main(int word_count, char **words)
     unit_checked();
     sine_checked();
     between_checked();
+    forms_checked();
     return cli_on_check();
 }

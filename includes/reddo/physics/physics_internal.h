@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_internal.h: the integer math that the motion, the ragdoll and the body share. The whole root is
 // arith_root_whole. The inverse takes the quotient of the doubles as its first guess, and one correction down and one
-// up make it exact. The sine is a series in 2.30. A wide product takes 128 bits, and the unit of a line keeps the bits
-// of a short line. Three cross products tell whether a way lies inside a turn, and so each target gives the same values
+// up make it exact.
+//
+// The sine is a series in 2.30. A wide product takes 128 bits, and the unit of a line keeps the bits
+// of a short line. Three cross products find whether a way lies inside a turn. Each value is whole, and thus each
+// target gives the same
 #ifndef PHYSICS_INTERNAL_H
 #define PHYSICS_INTERNAL_H
 #include "../../arith/arith.h"
@@ -81,9 +84,17 @@ static inline embed_i64 physics_cosine(embed_i64 angle)
     return physics_sine_fine((angle * (1LL << (PHYSICS_FINE_SHIFT - 16))) + PHYSICS_HALF_PI_FINE);
 }
 
+// 1 where the compiler has a whole number of 128 bits, else 0
+#ifdef __SIZEOF_INT128__
+#define PHYSICS_HAS_WIDE 1
+#else
+#define PHYSICS_HAS_WIDE 0
+#endif
+
 // The product of `one` and `other` over 2 to the power `shift`, toward 0. The product takes 128 bits in four parts, and
-// thus no product of two values wraps. `shift` is from 1 to 63, and the answer must fit 63 bits
-static inline embed_i64 physics_scaled(embed_i64 one, embed_i64 other, unsigned int shift)
+// thus no product of two values wraps. `shift` is from 1 to 63, and the answer must fit 63 bits. It is the form for a
+// compiler with no whole number of 128 bits, and the reference that the check holds physics_scaled to
+static inline embed_i64 physics_scaled_parts(embed_i64 one, embed_i64 other, unsigned int shift)
 {
     const embed_u64 negative = (embed_u64)((one < 0) != (other < 0));
     // a magnitude of a value of 64 bits fits a word without a sign
@@ -98,6 +109,21 @@ static inline embed_i64 physics_scaled(embed_i64 one, embed_i64 other, unsigned 
     const embed_u64 whole = (high << (64u - shift)) | (low >> shift);
     // the two forms of a word hold the same bits, and the sign goes back by the complement
     return (embed_i64)((whole ^ (0ULL - negative)) + negative);
+}
+
+// the product of physics_scaled_parts in the fastest form that the compiler has. Each form gives the same values
+static inline embed_i64 physics_scaled(embed_i64 one, embed_i64 other, unsigned int shift)
+{
+#if PHYSICS_HAS_WIDE
+    __extension__ typedef __int128 PhysicsWide;
+    const PhysicsWide product = (PhysicsWide)one * other;
+    // a shift goes down, and a product below 0 thus takes the bits below the shift with it to go toward 0. The answer
+    // fits 63 bits
+    const PhysicsWide below = (product < 0) ? (((PhysicsWide)1 << shift) - 1) : 0;
+    return (embed_i64)((product + below) >> shift);
+#else
+    return physics_scaled_parts(one, other, shift);
+#endif
 }
 
 // The length in 16.16 of the line `across`, `down` in 16.16, and its unit in 2.30 into `unit`. The line first grows to
