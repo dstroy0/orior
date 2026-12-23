@@ -101,6 +101,14 @@ typedef struct
     unsigned int shear_x;
 } Reddo2dEditDrag;
 
+// A copied transform: the name of its bone or of its `slot`, its values, and its matrix in the world
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    Reddo2dPoseValues local;
+    Reddo2dEditMatrix world;
+} Reddo2dEditTransform;
+
 // The vertices of the attachment of a `slot`, the place of the attachment and its type. Then come the count of the
 // vertices, whether they have weights, and the count of their numbers and of their weights. Then come whether a path
 // closes and whether its speed is constant, and whether its block gives `lengths`.
@@ -358,6 +366,16 @@ int reddo2d_edit_bone_slotted(const Reddo2dEditCfg *args);
 // A place inside `grip` of the press gives a length of 0 and keeps the rotation. The answer has the bits of the values
 // (edit_bone.c)
 unsigned int reddo2d_edit_bone_drawn(const Reddo2dEditCfg *args);
+// The paste of the transform `copy_read` onto the bone or the attachment whose drag is `drag_read`, in the axes
+// `axes`. Local gives it the copied values, and World puts it at the copied place in the world. The length and the
+// inherit of a bone stay.
+//
+// The new values go into `values_out`, and the answer has the bits of those that change. A parent whose matrix has no
+// inverse takes no paste in World (edit_transform.c)
+unsigned int reddo2d_edit_transform_pasted(const Reddo2dEditCfg *args);
+// The vertices at the press of `vertex_drag_read` into `vertices_out`, each at its world place in `places_read`, x and
+// y. The pose is `pose_read` (edit_transform.c)
+void reddo2d_edit_transform_vertices(const Reddo2dEditCfg *args);
 // The drag of the tip of the bone `bone` of `poses` from the place `places_read` to `x`, `y`. The pose has the values
 // at the press and takes the new ones. Each bone whose bit is in `vertex_picks` takes the same change of its length.
 // With REDDO2D_EDIT_ALONE in `keep`, each child bone of them moves along the axis x by the change of its parent.
@@ -399,6 +417,7 @@ struct Reddo2dEditCfg
     unsigned int *changed_out;
     const unsigned int *changed_read;
     const Reddo2dEditItem *items_read;
+    const Reddo2dEditTransform *copy_read;
     Reddo2dPose *poses;
     const char *text;
     unsigned int length;
@@ -517,6 +536,18 @@ EMBED_TABLE_LAYOUT(Reddo2dEditCompensationNs, posed, written);
 EMBED_TABLE_STORAGE Reddo2dEditCompensationNs reddo2d_edit_compensation EMBED_UNUSED = {
     .posed = reddo2d_edit_compensation_posed,
     .written = reddo2d_edit_compensation_written,
+};
+
+// the paste of a transform and of vertices
+typedef struct
+{
+    unsigned int (*pasted)(const Reddo2dEditCfg *args);
+    void (*vertices)(const Reddo2dEditCfg *args);
+} Reddo2dEditTransformNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditTransformNs, pasted, vertices);
+EMBED_TABLE_STORAGE Reddo2dEditTransformNs reddo2d_edit_transform EMBED_UNUSED = {
+    .pasted = reddo2d_edit_transform_pasted,
+    .vertices = reddo2d_edit_transform_vertices,
 };
 
 // the Create tool and the length tool on the bones

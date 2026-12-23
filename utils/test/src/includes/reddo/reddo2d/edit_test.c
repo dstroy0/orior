@@ -345,6 +345,31 @@ static void region_checked(void)
     cli_check(near(value[0], 180.0f), "Rotate gives the angle of the region in the world");
 }
 
+// The hand copied onto the root and onto the arm. Local gives the numbers of the hand. World gives those that put the
+// arm where the hand is in the world
+static void transform_checked(void)
+{
+    (void)posed();
+    const Reddo2dEditDrag hand = begun("root.arm.hand", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_LOCAL, 0.0f, 0.0f);
+    const Reddo2dEditDrag arm = begun("root.arm", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_LOCAL, 0.0f, 0.0f);
+    const Reddo2dEditTransform copy = {.local = hand.local, .world = hand.world};
+    Reddo2dPoseValues values;
+    (void)EMBED_CALL(reddo2d_edit_transform.pasted, Reddo2dEditCfg, .drag_read = &arm, .copy_read = &copy,
+                     .axes = REDDO2D_AXES_LOCAL, .values_out = &values);
+    cli_check(near(values.x, hand.local.x) && near(values.y, hand.local.y) &&
+                  near(values.rotation, hand.local.rotation) && near(values.length, arm.local.length),
+              "a paste in Local gives the copied values, and the length stays");
+    (void)EMBED_CALL(reddo2d_edit_transform.pasted, Reddo2dEditCfg, .drag_read = &arm, .copy_read = &copy,
+                     .axes = REDDO2D_AXES_WORLD, .values_out = &values);
+    const unsigned int own = bone_of("root.arm");
+    s_pose.bones[own].local = values;
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+    const Reddo2dPoseBone *const bone = &s_pose.bones[own];
+    cli_check(near(bone->world_x, hand.world.x) && near(bone->world_y, hand.world.y) && near(bone->a, hand.world.a) &&
+                  near(bone->b, hand.world.b) && near(bone->c, hand.world.c) && near(bone->d, hand.world.d),
+              "a paste in World puts the bone at the copied place in the world");
+}
+
 // 1 where the Create tool puts a bone under the bone `name` at `x`, `y` as the text `expected`, at the line `line`
 static int made_as(const char *name, float x, float y, const char *expected, unsigned int line)
 {
@@ -446,5 +471,6 @@ int program_main(int word_count, char **words)
     region_checked();
     pose_checked();
     bone_checked();
+    transform_checked();
     return cli_on_check();
 }

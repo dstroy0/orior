@@ -24,7 +24,8 @@
 // Then come whether the drag is of a tool on
 // the whole selection, whether it left the press, and the reach of the press. The tool, the axes, and the origin of a
 // tool that a number moves come after it. The rotation and the scale of a mesh at
-// the press follow. The drag of the edit and the vertices of a move end the record
+// the press follow. The drag of the edit and the vertices of a move come next. The paste ends the record, NULL for a
+// drag
 typedef struct
 {
     int held;
@@ -42,6 +43,7 @@ typedef struct
     float transform[3];
     Reddo2dEditVertexDrag drag;
     Reddo2dEditVertices made;
+    const SkeletonVertexPaste *paste;
 } SkeletonVertexDrag;
 
 // The write of a block: whether it is whole, and whether it changes the text. Its first and its last line from 0
@@ -433,6 +435,7 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
         EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->vertex_picks, .val = 0, .bytes = sizeof(editor->vertex_picks));
     }
     *word = args->adds ? (*word ^ bit) : (*word | bit);
+    skeleton_editor_order_followed();
     return vertices_grabbed(args->key, args->x, args->y, !args->adds, 0);
 }
 
@@ -478,6 +481,30 @@ static void vertices_mesh_put(const SkeletonVertexRead *read, const Reddo2dSkele
     skeleton_editor_mesh_shape_put(read, skeleton, &s_vertex_drag.made, s_vertex_drag.line, transform);
 }
 
+// the places of the paste put onto the vertices of the press, and each other vertex stays
+static void vertices_paste_put(const Reddo2dPose *pose)
+{
+    const SkeletonVertexPaste *const paste = s_vertex_drag.paste;
+    const Reddo2dEditVertices *const press = &s_vertex_drag.drag.press;
+    const Reddo2dPoseBone *const bone = &pose->bones[pose->skeleton->slots[press->slot].bone];
+    float places[2u * REDDO2D_EDIT_VERTICES];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = press->world, .bytes = sizeof(places));
+    for (unsigned int at = 0u; at < paste->count; at += 1u)
+    {
+        const unsigned int vertex = paste->vertex[at];
+        if (vertex >= press->vertices)
+        {
+            continue;
+        }
+        const float x = paste->places[2u * at];
+        const float y = paste->places[(2u * at) + 1u];
+        places[2u * vertex] = paste->world ? x : ((bone->a * x) + (bone->b * y) + bone->world_x);
+        places[(2u * vertex) + 1u] = paste->world ? y : ((bone->c * x) + (bone->d * y) + bone->world_y);
+    }
+    EMBED_CALL(reddo2d_edit_transform.vertices, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag,
+               .pose_read = pose, .places_read = places, .vertices_out = &s_vertex_drag.made);
+}
+
 // The selected vertices moved to the place of the read, or changed by the tool of the drag. The block of their
 // attachment is the write
 static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
@@ -491,9 +518,16 @@ static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
     float turn[3] = {0.0f, 1.0f, 1.0f};
     void (*const change)(const Reddo2dEditCfg *) =
         s_vertex_drag.tooled ? reddo2d_edit_vertices.transformed : reddo2d_edit.vertices_moved;
-    EMBED_CALL(change, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag, .pose_read = pose, .x = read->x,
-               .y = read->y, .keep = read->keep, .tool = s_vertex_drag.tool, .axes = s_vertex_drag.axes,
-               .grip = s_vertex_drag.grip, .vertices_out = &s_vertex_drag.made, .transform_out = turn);
+    if (s_vertex_drag.paste != NULL)
+    {
+        vertices_paste_put(pose);
+    }
+    else
+    {
+        EMBED_CALL(change, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag, .pose_read = pose, .x = read->x,
+                   .y = read->y, .keep = read->keep, .tool = s_vertex_drag.tool, .axes = s_vertex_drag.axes,
+                   .grip = s_vertex_drag.grip, .vertices_out = &s_vertex_drag.made, .transform_out = turn);
+    }
     g_platform_guard->buf_release(pose, g_skeleton_owner);
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
@@ -573,6 +607,22 @@ int skeleton_editor_vertices_tool_moved(const char *key, unsigned int tool, cons
     s_vertex_drag.x = s_vertex_drag.drag.from_x;
     s_vertex_drag.y = s_vertex_drag.drag.from_y;
     return skeleton_editor_vertices_dragged(key, center[0] + place[0], center[1] + place[1], 0u);
+}
+
+int skeleton_editor_vertices_pasted(const char *key, const SkeletonVertexPaste *paste)
+{
+    (void)vertices_grabbed(key, 0.0f, 0.0f, 1, 0);
+    if (!s_vertex_drag.held)
+    {
+        skeleton_editor_region_released();
+        return 0;
+    }
+    s_vertex_drag.paste = paste;
+    // the paste gives the places, and a place off the press makes the move
+    const int taken = skeleton_editor_vertices_dragged(key, 1.0f, 0.0f, 0u);
+    s_vertex_drag.paste = NULL;
+    skeleton_editor_vertices_released();
+    return taken;
 }
 
 void skeleton_editor_vertices_released(void)

@@ -58,6 +58,7 @@ void r2d_skeleton_editor_closed(const R2dSkeletonEditorCfg *args)
     {
         skeleton_editor_mesh_dropped();
         skeleton_editor_selects_cleared();
+        r2d_skeleton_transform_closed(args);
         r2d_skeleton_editor_released(args);
         skeleton_editor_changes_cleared();
         skeleton_editor_preview_closed();
@@ -209,6 +210,7 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
     const int previewed = skeleton_editor_previewed(args->now_ms);
     const int valued = skeleton_editor_values_followed();
     skeleton_editor_selects_followed();
+    skeleton_editor_order_followed();
     return read | advanced | followed | graphed | tracked | previewed | valued;
 }
 
@@ -333,6 +335,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .duplicate_options = editor->duplicate_options,
         .duplicate_skin = editor->skin_picked,
         .resize_name = skeleton_editor_resize_shown(),
+        .pasting = skeleton_editor_transforms_asking(),
+        .pointed = skeleton_editor_bone_pointing(),
         .parenting = skeleton_editor_parenting() ? 1u : 0u};
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_deform_shown(args->shown_out);

@@ -4452,6 +4452,118 @@ static void slotted_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the thing of the row `name` of the kind `kind` alone in the selection, and then the row `other` with it where it is
+// not NULL
+static void rows_picked(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind, const char *name,
+                        const char *other)
+{
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(kind, name));
+    if (other != NULL)
+    {
+        row_added(work, frame, glyphs, tree_row_found(kind, other));
+    }
+}
+
+// Copy and paste of Spine. Two bones take the transforms of two others in the axes Local, and one bone goes to the
+// place of another in World. A region takes the transform of another region. Two vertices take the places of two
+// others, in the order of the two selections. One undo takes back each paste
+static void paste_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_limbs[] =
+        "skeleton limbs\n"
+        "x -8\n"
+        "y -8\n"
+        "size 16 16\n"
+        "fps 2\n"
+        "bone root\n"
+        "bone root.left x -4 rotation 90\n"
+        "bone root.left.tip x 2 scaleX 2\n"
+        "bone root.right x 4 rotation 180\n"
+        "bone root.right.hand x 3\n"
+        "slot root.left.body attachment body\n"
+        "slot root.right.plate attachment plate\n"
+        "slot root.left.zone attachment zone\n"
+        "slot root.right.gate attachment gate\n"
+        "skin default\n"
+        "attachment root.left.body.body region x 1 y 2 width 2 height 2 rotation 30 scaleX 2\n"
+        "rect -1 -1 2 2 color ff0000ff\n"
+        "end\n"
+        "attachment root.right.plate.plate region x 0 y 0 width 2 height 2\n"
+        "rect -1 -1 2 2 color 00ff00ff\n"
+        "end\n"
+        "attachment root.left.zone.zone boundingbox\n"
+        "vertices 0 0 3 0 0 3\n"
+        "end\n"
+        "attachment root.right.gate.gate boundingbox\n"
+        "vertices 0 0 3 0 0 3\n"
+        "end\n"
+        "end\n";
+    file_written("skel/limbs.skeleton", s_limbs);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/limbs.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/limbs.skeleton", s_limbs, 1ULL);
+    (void)editor_stepped(key, "skel/limbs.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_BONE, "left", "tip");
+    cli_check((key_typed(work, frame, glyphs, "Mod+C") == (int)WORK_TAKEN) && !shown_read().pasting,
+              "Ctrl+C copies the selected bones");
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_BONE, "right", "hand");
+    cli_check((key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_TAKEN) && shown_read().pasting &&
+                  (key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && !shown_read().pasting &&
+                  view_holds(key, s_limbs),
+              "Ctrl+V asks for World or Local, and Escape closes the question");
+    (void)key_typed(work, frame, glyphs, "Mod+V");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD + 1u) ==
+               (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.right x -4 rotation 90\nbone root.right.hand x 2 scaleX 2\n") &&
+                  !shown_read().pasting,
+              "Local gives the two bones the values of the two others, in the order of the hierarchy");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_limbs), "one undo takes back the paste onto both");
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_BONE, "tip", NULL);
+    (void)key_typed(work, frame, glyphs, "Mod+C");
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_BONE, "hand", NULL);
+    (void)key_typed(work, frame, glyphs, "Mod+V");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD);
+    cli_check(view_holds(key, "bone root.right.hand x 8 y -2 rotation -90 scaleX 2\n"),
+              "World puts the bone at the copied place in the world");
+    arm_undone(work, frame, glyphs, key);
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "body", NULL);
+    (void)key_typed(work, frame, glyphs, "Mod+C");
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "plate", NULL);
+    (void)key_typed(work, frame, glyphs, "Mod+V");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD + 1u);
+    cli_check(view_holds(key, "plate.plate region x 1 y 2 width 2 height 2 rotation 30 scaleX 2\n"),
+              "a region takes the transform of another region");
+    arm_undone(work, frame, glyphs, key);
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "zone", NULL);
+    (void)arm_pressed(work, frame, glyphs, -4.0f, 3.0f, MOD_CONTROL);
+    (void)arm_pressed(work, frame, glyphs, -4.0f, 0.0f, MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)key_typed(work, frame, glyphs, "Mod+C");
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "gate", NULL);
+    (void)arm_pressed(work, frame, glyphs, 4.0f, 0.0f, MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)key_typed(work, frame, glyphs, "Mod+V");
+    cli_check(!shown_read().pasting, "another count of vertices takes no paste");
+    (void)arm_pressed(work, frame, glyphs, 1.0f, 0.0f, MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)key_typed(work, frame, glyphs, "Mod+V");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD + 1u);
+    cli_check(view_holds(key, "gate.gate boundingbox\nvertices 3 0 0 0 0 3\n"),
+              "vertices take the copied places in the order of the two selections");
+    arm_undone(work, frame, glyphs, key);
+    (void)key_typed(work, frame, glyphs, "Mod+V");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD);
+    cli_check(view_holds(key, "gate.gate boundingbox\nvertices 8 -3 8 0 0 3\n"),
+              "World puts the vertices at the copied places in the world");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_limbs), "one undo takes back the paste of the vertices");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -4991,6 +5103,7 @@ int program_main(int word_count, char **words)
     bones_checked(&work, &frame, &glyphs);
     items_checked(&work, &frame, &glyphs);
     slotted_checked(&work, &frame, &glyphs);
+    paste_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

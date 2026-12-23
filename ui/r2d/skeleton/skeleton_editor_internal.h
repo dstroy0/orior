@@ -406,6 +406,16 @@ typedef struct
     int finds;
 } SkeletonVertexRead;
 
+// The paste of `count` places onto the vertices `vertex` of the selection, x and y for each. With `world` at 1 they
+// are places in the world, else on the bone of the `slot`
+typedef struct
+{
+    const unsigned int *vertex;
+    unsigned int count;
+    const float *places;
+    int world;
+} SkeletonVertexPaste;
+
 // The text of the view `key` read once for `read`, and its skeleton given to the use of the read
 void skeleton_editor_vertices_each(const char *key, SkeletonVertexRead *read);
 // The setup pose of `skeleton` in a temporary cell, NULL where the pool has no room. The caller gives it back
@@ -978,6 +988,18 @@ int skeleton_editor_bone_dragged(const R2dSkeletonEditorCfg *args);
 void skeleton_editor_bone_released(void);
 // the place of the tip under the pointer, two numbers in the units of the pose, or NULL for none
 const float *skeleton_editor_bone_tip(void);
+// the places of `paste` put onto the selected vertices of the view `key`, as one step of undo. 1 where they changed
+// (skeleton_editor_vertices.c)
+int skeleton_editor_vertices_pasted(const char *key, const SkeletonVertexPaste *paste);
+// The order of the selected vertices followed. A new vertex comes after the others, and one that leaves the selection
+// goes (skeleton_editor_transforms.c). The next two are in that file too
+void skeleton_editor_order_followed(void);
+// the copied transforms and vertices given up, as the clipboard takes keys
+void skeleton_editor_transforms_dropped(void);
+// 1 while the paste asks for World or Local
+int skeleton_editor_transforms_asking(void);
+// 1 while the pointer is on the viewport (skeleton_editor_bone.c)
+int skeleton_editor_bone_pointing(void);
 // a new selection put on the history of the selection (skeleton_editor_selects.c)
 void skeleton_editor_selects_followed(void);
 // the history and the groups of the selection emptied (skeleton_editor_selects.c)

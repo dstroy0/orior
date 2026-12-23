@@ -520,4 +520,5 @@ void skeletonview_drawn(const WorkCfg *args)
     EMBED_CALL(skeletonview_preview_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_duplicate_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_resize_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_paste_draw, SkeletonviewCtx, .work = args, .laid = &laid);
 }

@@ -453,6 +453,16 @@ With Rotate, Translate or Scale in setup mode, a mark shows on the tip of a sele
 A drag from there changes the `length` of each selected bone, and with Alt each child bone goes with the tip. A press
 of the right button in the viewport picks the tool before.
 
+Ctrl+C copies the transforms of the selected bones and attachments, or the places of the selected vertices. The copy has
+the values of each one and its place in the world. Ctrl+V asks for World or Local, and Escape closes the question. Local
+gives the values, and World puts each one at its copied place in the world.
+
+A bone takes the rotation, the translation, the scale and the shear, and an attachment takes no shear. Where the copy
+has each selected thing by its name, each takes its own values back. Else they go by the order of the hierarchy, and a
+copy of one goes onto each. Vertices go onto the same count of vertices, in the order of the two selections.
+
+In animate mode Ctrl+C takes the transforms while the pointer is on the viewport, and else the selected keys.
+
 Images and Bones under the axes are Compensation of Spine. With Images on, a change of a bone leaves its attachments in
 their place, and with Bones on it leaves its child bones there. Each takes the opposite transform in its statement or
 its block, and one undo takes back all of them. In animate mode Bones gives each child bone a change, and Images does

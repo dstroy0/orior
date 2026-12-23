@@ -185,6 +185,10 @@
 #define R2D_SKELETONVIEW_COMPENSATE_WORDS 2u
 // the Create tool, under the Pose tool
 #define R2D_SKELETONVIEW_CREATING 0x1400000u
+// the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local
+#define R2D_SKELETONVIEW_PASTE 0x1500000u
+#define R2D_SKELETONVIEW_PASTE_WORLD 1u
+#define R2D_SKELETONVIEW_PASTE_PARTS 3u
 // the parts of the pane of the image resize from R2D_SKELETONVIEW_RESIZE: the ground, then Yes and No
 #define R2D_SKELETONVIEW_RESIZE 0x1100000u
 #define R2D_SKELETONVIEW_RESIZE_YES 1u

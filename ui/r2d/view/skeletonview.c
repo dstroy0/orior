@@ -101,6 +101,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_paste_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
 void skeletonview_read(const SkeletonviewCtx *args)
@@ -123,9 +124,10 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &read, .shown_out = &shown,
                    .laid_out = &laid);
     }
-    // One pane shows at a time, that of Duplicate or of the image resize, and it stands over each other part. Then come
+    // The panes of the paste, of Duplicate and of the image resize stand over each other part. Then come
     // the Preview and the open menu of the filters
-    if (EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+    if (EMBED_CALL(skeletonview_paste_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
@@ -270,6 +272,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (duplicated != WORK_PASSED)
     {
         return duplicated;
+    }
+    const unsigned int pasted = EMBED_CALL(skeletonview_paste_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (pasted != WORK_PASSED)
+    {
+        return pasted;
     }
     const unsigned int resized = EMBED_CALL(skeletonview_resize_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (resized != WORK_PASSED)

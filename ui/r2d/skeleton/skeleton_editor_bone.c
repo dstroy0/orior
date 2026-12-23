@@ -370,6 +370,11 @@ const float *skeleton_editor_bone_tip(void)
     return s_bone.tip;
 }
 
+int skeleton_editor_bone_pointing(void)
+{
+    return s_bone.pointer.at != 0u;
+}
+
 int skeleton_editor_bone_held(void)
 {
     return s_bone.held != BONE_NONE;

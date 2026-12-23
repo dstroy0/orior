@@ -140,6 +140,7 @@ typedef struct
     Rect mesh_traces[R2D_SKELETONVIEW_TRACE_PARTS];
     Rect duplicate_parts[R2D_SKELETONVIEW_DUPLICATE_PARTS];
     Rect resize_parts[R2D_SKELETONVIEW_RESIZE_PARTS];
+    Rect paste_parts[R2D_SKELETONVIEW_PASTE_PARTS];
     Rect values[R2D_SKELETON_VALUES];
 } SkeletonviewLaid;
 
@@ -655,6 +656,18 @@ void skeletonview_values_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_values_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_values_dragged(const SkeletonviewCtx *args);
 unsigned int skeletonview_values_wheel(const SkeletonviewCtx *args);
+// The pane of the paste laid out while it shows, in the middle of the viewport (skeletonview_paste.c). The next four
+// are in that file too
+void skeletonview_paste_laid(const SkeletonviewCtx *args);
+// 1 where `work` is on the pane of the paste, with its part put
+int skeletonview_paste_hit(const SkeletonviewCtx *args);
+// The press of `work` on the pane of the paste: World or Local. WORK_PASSED for another part
+unsigned int skeletonview_paste_press(const SkeletonviewCtx *args);
+// The key of `work`: Escape on the pane of the paste, and Ctrl+C and Ctrl+V on the selection. WORK_PASSED for another
+// key, and for a paste of keys
+unsigned int skeletonview_paste_key(const SkeletonviewCtx *args);
+// the pane of the paste drawn over each other part of the view while it shows
+void skeletonview_paste_draw(const SkeletonviewCtx *args);
 // the pane of the image resize laid out while it shows, in the middle of the viewport (skeletonview_resize.c)
 void skeletonview_resize_laid(const SkeletonviewCtx *args);
 // 1 where `work` is on the pane of the image resize, with its part put (skeletonview_resize.c)

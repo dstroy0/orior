@@ -618,6 +618,9 @@ typedef struct
     const char *duplicate_skin;
     // the name of the mesh that the pane of the image resize asks for, NULL while the pane does not show
     const char *resize_name;
+    // whether the pane of the paste asks for World or Local, and whether the pointer is on the viewport
+    int pasting;
+    int pointed;
     // 1 while Set Parent takes the next press in the tree, else 0
     unsigned int parenting;
     unsigned int parent_offered;
@@ -1313,6 +1316,34 @@ typedef struct
 EMBED_TABLE_LAYOUT(R2dSkeletonResizeNs, answered);
 EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
     .answered = r2d_skeleton_resize_answered,
+};
+
+// Copy of Spine for the selection of the view `key`. The selected vertices go first, else the bones and the
+// attachments, each with its values and its place in the world. 1, or 0 where the selection has none of them
+// (skeleton_editor_transforms.c). The next three are in that file too
+int r2d_skeleton_transform_copied(const R2dSkeletonEditorCfg *args);
+// The paste asked for. The pane of World and Local shows where the copy can go onto the selection. 1, or 0 where the
+// last copy was of keys
+int r2d_skeleton_transform_asked(const R2dSkeletonEditorCfg *args);
+// The copy put onto the selection of the view `key` in the axes `axes`, World or Local, and the pane closed. 1 where
+// the selection changed
+int r2d_skeleton_transform_pasted(const R2dSkeletonEditorCfg *args);
+// the pane of the paste closed with no paste
+void r2d_skeleton_transform_closed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*copied)(const R2dSkeletonEditorCfg *args);
+    int (*asked)(const R2dSkeletonEditorCfg *args);
+    int (*pasted)(const R2dSkeletonEditorCfg *args);
+    void (*closed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonTransformNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonTransformNs, copied, asked, pasted, closed);
+EMBED_TABLE_STORAGE R2dSkeletonTransformNs r2d_skeleton_transform EMBED_UNUSED = {
+    .copied = r2d_skeleton_transform_copied,
+    .asked = r2d_skeleton_transform_asked,
+    .pasted = r2d_skeleton_transform_pasted,
+    .closed = r2d_skeleton_transform_closed,
 };
 
 // Set Parent of Spine turned on or off for the picked attachment. It turns on only while a skin is active

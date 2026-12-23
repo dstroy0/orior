@@ -111,6 +111,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return resized;
     }
+    const unsigned int pasted = EMBED_CALL(skeletonview_paste_key, SkeletonviewCtx, .work = args);
+    if (pasted != WORK_PASSED)
+    {
+        return pasted;
+    }
     const unsigned int selected = keys_selection(args);
     if (selected != WORK_PASSED)
     {
@@ -147,11 +152,7 @@ unsigned int skeletonview_key(const WorkCfg *args)
         EMBED_CALL(r2d_skeleton_hide.none, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+C", .cap = 16ULL}))
-    {
-        (void)EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL);
-        return WORK_TAKEN;
-    }
+
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+X", .cap = 16ULL}))
     {
         return EMBED_CALL(r2d_skeleton_clip.cut, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;

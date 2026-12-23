@@ -76,6 +76,8 @@ int r2d_skeleton_clip_copied(const R2dSkeletonEditorCfg *args)
         clipboard->count += 1u;
     }
     clipboard->first = take->least;
+    // a paste takes the last copy, of keys or of transforms
+    skeleton_editor_transforms_dropped();
     return 1;
 }
 
