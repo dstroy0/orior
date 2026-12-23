@@ -49,10 +49,12 @@ typedef struct
     unsigned char words;
 } StatementKey;
 
-// The keys of a record, as the read of the keys gives them to it. `value` and `given` are its row. `name` takes its
-// STATEMENT_NAME. The list takes each word of a STATEMENT_LIST as the place of the word in the text, in the table of
-// links from `links_count`. `text` takes each STATEMENT_TEXT as a place and a length, two for each place. `bound` takes
-// the name of a STATEMENT_BOUND in the same way, and the value of that key then keeps its default
+// The keys of a record, as the read of the keys gives them to it. `value` and `given` are its row. `given` has a word
+// for each 32 places of the table of keys. `name` takes its STATEMENT_NAME.
+//
+// The list takes each word of a STATEMENT_LIST as the place of the word in the text, in the table of links from
+// `links_count`. `text` takes each STATEMENT_TEXT as a place and a length, two for each place. `bound` takes the name
+// of a STATEMENT_BOUND in the same way, and the value of that key then keeps its default
 typedef struct
 {
     const StatementKey *keys;

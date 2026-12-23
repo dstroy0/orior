@@ -294,7 +294,7 @@ static unsigned int statement_value_read(const char *text, const StatementWords 
         record->text[(2u * key->place) + 1u] = word.length;
         return REDDO2D_READ;
     }
-    *record->given |= (answer == REDDO2D_READ) ? (1u << key->place) : 0u;
+    record->given[key->place / 32u] |= (answer == REDDO2D_READ) ? (1u << (key->place % 32u)) : 0u;
     return answer;
 }
 

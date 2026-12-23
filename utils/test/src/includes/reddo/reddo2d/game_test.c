@@ -492,6 +492,23 @@ static int refused(const char *text, unsigned int answer, unsigned int line)
     return (read_of(text, &at) == answer) && (at == line) && (s_game.count.objects == 0u);
 }
 
+// the codes of the variables that the world keeps have room for one more below the codes of the alarms
+_Static_assert(REDDO2D_VARIABLE_ALARM > (REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY + 1u),
+               "a new variable of the world must have a code");
+
+// the last alarm keeps the last code below the codes of the variables of an object
+static void codes_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(read_of("game g\nobject o\nvariable o power 1\nstep.o self.alarm.7.set(2)\nalarm.7.o self.power.add(1)\n",
+                      &line) == REDDO2D_READ,
+              "a rule of the last alarm reads");
+    cli_check(rule_of(REDDO2D_EVENT_STEP, index_of("o"))->action.variable == (REDDO2D_VARIABLE_ALARM + 7u),
+              "the last alarm has the last code before the variables of an object");
+    cli_check(rule_of(REDDO2D_EVENT_ALARM, index_of("o"))->action.variable == REDDO2D_VARIABLE_OWN,
+              "the first variable of an object has the code after the alarms");
+}
+
 static void refusals_checked(void)
 {
     cli_check(refused("object a\n", REDDO2D_NO_HEAD, 1u), "a statement before the head is a refusal at its line");
@@ -728,6 +745,7 @@ int program_main(int word_count, char **words)
     objects_checked();
     rules_checked();
     grown_checked();
+    codes_checked();
     refusals_checked();
     lights_checked();
     light_refusals_checked();

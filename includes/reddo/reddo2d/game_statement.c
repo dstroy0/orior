@@ -204,12 +204,11 @@ static unsigned int game_object_values(Reddo2dObject *object, const double *numb
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_OBJECT_IMAGE_BLEND); at += 1u)
     {
-        answer = ((object->given & (1u << at)) != 0u) ? statement_fixed(number[at], &object->value[at]) : REDDO2D_READ;
+        answer = game_given(object, at) ? statement_fixed(number[at], &object->value[at]) : REDDO2D_READ;
     }
     // a color of 6 hex digits is below 2 to the power 24, and it keeps its bits
-    object->value[REDDO2D_OBJECT_IMAGE_BLEND] = ((object->given & (1u << REDDO2D_OBJECT_IMAGE_BLEND)) != 0u)
-                                                    ? (embed_i32)number[REDDO2D_OBJECT_IMAGE_BLEND]
-                                                    : 0;
+    object->value[REDDO2D_OBJECT_IMAGE_BLEND] =
+        game_given(object, REDDO2D_OBJECT_IMAGE_BLEND) ? (embed_i32)number[REDDO2D_OBJECT_IMAGE_BLEND] : 0;
     const double xscale = number[REDDO2D_OBJECT_IMAGE_XSCALE];
     const double yscale = number[REDDO2D_OBJECT_IMAGE_YSCALE];
     const double alpha = number[REDDO2D_OBJECT_IMAGE_ALPHA];
@@ -270,7 +269,7 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
                                             0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8, 0.5,       0.1,
                                             0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 0.0, 16777215.0};
     unsigned int text[10] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    StatementRecord record = statement_record(STATEMENT_KEYS(g_game_object_keys), number, &object->given);
+    StatementRecord record = statement_record(STATEMENT_KEYS(g_game_object_keys), number, object->given);
     record.text = text;
     answer = statement_keys_read(read->text, s_object_tables, words + 2u, count - 2u, &record);
     char *const names[3] = {object->sprite, object->mask, object->light};
@@ -496,7 +495,7 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
     const embed_i32 *const from = parented ? game->objects[object->parent].value : s_object_defaults;
     for (unsigned int value = 0u; value < REDDO2D_OBJECT_VALUES; value += 1u)
     {
-        object->value[value] = ((object->given & (1u << value)) != 0u) ? object->value[value] : from[value];
+        object->value[value] = game_given(object, value) ? object->value[value] : from[value];
     }
     game_caster_parented(object, parented ? &game->objects[object->parent] : NULL);
     // an object that names no rendering layers takes those of its parent, or else the Default layer

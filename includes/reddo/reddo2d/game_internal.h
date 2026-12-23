@@ -8,8 +8,11 @@
 #include "game.h"
 #include "statement.h"
 
-// the bits of `given` hold one value each
-_Static_assert(REDDO2D_OBJECT_VALUES <= 32u, "the values of an object must fit the bits of `given`");
+// whether the line of `object` gives the value `value`
+EMBED_INLINE int game_given(const Reddo2dObject *object, unsigned int value)
+{
+    return ((object->given[value / 32u] >> (value % 32u)) & 1u) != 0u;
+}
 
 // The state of the first walk: the game, the text of the file, the line, and whether the head came
 typedef struct

@@ -88,6 +88,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_MATERIAL 30u
 #define REDDO2D_OBJECT_IMAGE_BLEND 31u
 #define REDDO2D_OBJECT_VALUES 32u
+// the words of the bits that say which values the line of an object gives
+#define REDDO2D_GIVEN_WORDS ((REDDO2D_OBJECT_VALUES + 31u) / 32u)
 
 // The materials of a sprite, as Unity has them for 2D. A lit sprite takes the light of the lights. An unlit sprite
 // shows its own color
@@ -232,9 +234,12 @@ extern const char *const g_reddo2d_room_layers[REDDO2D_ROOM_LAYERS];
 #define REDDO2D_VARIABLE_PHY_MASS 21u
 #define REDDO2D_VARIABLE_PHY_ROTATION 22u
 #define REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY 23u
-#define REDDO2D_VARIABLE_ALARM 24u
-#define REDDO2D_VARIABLE_OWN 32u
+// the codes below the alarms that no variable has are free for a variable that the world keeps
+#define REDDO2D_VARIABLE_ALARM 32u
+#define REDDO2D_VARIABLE_OWN 40u
 #define REDDO2D_ALARMS 8u
+_Static_assert((REDDO2D_VARIABLE_ALARM + REDDO2D_ALARMS) == REDDO2D_VARIABLE_OWN,
+               "the variables of an object must come after the alarms");
 
 // The events of a rule, in the order that the world runs them in a step
 #define REDDO2D_EVENT_CREATE 0u
@@ -329,7 +334,7 @@ typedef struct
     unsigned int lamp;
     unsigned int parent;
     embed_i32 value[REDDO2D_OBJECT_VALUES];
-    unsigned int given;
+    unsigned int given[REDDO2D_GIVEN_WORDS];
     unsigned int caster_layers;
     unsigned int rendering;
     unsigned int caster_first;
