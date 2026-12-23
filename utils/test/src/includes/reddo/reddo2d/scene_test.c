@@ -233,6 +233,15 @@ static void made_checked(void)
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_scene.images[8].path, .other = "maps/tiles_m.png",
                               .bytes = 17u) == 0),
               "each image has its normal map at the images after it, then its mask, each beside it with its suffix");
+    int named = 1;
+    for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
+    {
+        const int base = image < s_scene.bases;
+        named = named &&
+                (s_scene.companion[REDDO2D_COMPANION_NORMALS][image] == (base ? (image + 3u) : REDDO2D_NONE)) &&
+                (s_scene.companion[REDDO2D_COMPANION_MASK][image] == (base ? (image + 6u) : REDDO2D_NONE));
+    }
+    cli_check(named, "the scene names the normal map and the mask of each image of a file, and none of each other one");
     cli_check((s_scene.layer_place[0][0] == REDDO2D_LAYER_FAR) && (s_scene.layer_place[0][1] == REDDO2D_LAYER_NEAR) &&
                   (s_scene.layer_place[0][3] == REDDO2D_LAYER_FRONT),
               "an image before the tiles is far, the tiles under the objects are near, and the rest is in front");
@@ -552,6 +561,40 @@ static void options_checked(unsigned int hero)
     value[REDDO2D_OBJECT_MATERIAL] = REDDO2D_FIXED(REDDO2D_MATERIAL_LIT);
 }
 
+// The sprites drawn from an image past the images of the scene, as a page of a larger scale is. Each reads the normal
+// map and the mask that the scene names for that image, and none where it names none. Last, the image of each frame
+// goes back
+static void other_image_checked(void)
+{
+    const unsigned int other = s_scene.images_count;
+    for (unsigned int image = other; image < (other + 3u); image += 1u)
+    {
+        (void)EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = image,
+                         .pixels = s_page, .width = 16u, .height = 8u);
+    }
+    for (unsigned int frame = 0u; frame < s_scene.frames_count; frame += 1u)
+    {
+        s_scene.drawn_frames[frame].image = other;
+    }
+    // each draw gives the layer the commands that it shows
+    const CompositorLayer *const layer = &s_compositor.surface[0].layer[REDDO2D_LAYER_INSTANCES];
+    cli_check((drawn(REDDO2D_FIXED(1)) == 0u) && (layer->shown[0].image == other) && (layer->shown[0].normals == 0u) &&
+                  (layer->shown[0].mask == 0u),
+              "a page past the images with no companion reads none");
+    s_scene.companion[REDDO2D_COMPANION_NORMALS][other] = other + 1u;
+    s_scene.companion[REDDO2D_COMPANION_MASK][other] = other + 2u;
+    cli_check((drawn(REDDO2D_FIXED(1)) == 0u) && (layer->shown[0].normals == (other + 2u)) &&
+                  (layer->shown[0].mask == (other + 3u)),
+              "a page past the images reads the normal map and the mask that the scene names for it");
+    s_scene.companion[REDDO2D_COMPANION_NORMALS][other] = REDDO2D_NONE;
+    s_scene.companion[REDDO2D_COMPANION_MASK][other] = REDDO2D_NONE;
+    for (unsigned int frame = 0u; frame < s_scene.frames_count; frame += 1u)
+    {
+        s_scene.drawn_frames[frame].image = s_scene.frames[frame].image;
+    }
+    (void)drawn(REDDO2D_FIXED(1));
+}
+
 static void lights_checked(void)
 {
     unsigned int line = 0u;
@@ -626,6 +669,7 @@ static void lights_checked(void)
     cli_check((layer->shown_count == 2u) && (layer->shown[0].normals == (s_scene.bases + 1u)) &&
                   (layer->shown[0].mask == 0u),
               "a region on a lit layer reads the normal map of its page, and a page with no mask reads none");
+    other_image_checked();
     const CompositorEdge *const edge = s_compositor.surface[0].edge;
     cli_check((edge[0].cast == 1u) && (edge[0].self == 0u) && (edge[0].fills == 0u) && (edge[4].cast == 1u) &&
                   (edge[4].fills == 0u),

@@ -5,7 +5,8 @@
 // bakes the skeleton, and reads each image once with its colors multiplied by their alpha. Then the compositor takes
 // each image, and the drawn set comes again at the scale 2 and at the scale 1.
 //
-// The normal map and the mask of the image of a skeleton come with its bake, at the handles of its page.
+// The normal map and the mask of the image of a skeleton come with its bake, at the handles of its page. At a
+// larger scale they come with the bake at that scale, and a page past those of the scale 1 names its own.
 //
 // A tileset with an SVG image paints it once at each scale. A sprite caster on an SVG page traces that page painted at
 // the scale 1. The JSON or the binary of a skeleton of Spine imports, its atlas cuts into its art, then it bakes. Last,
@@ -16,11 +17,13 @@
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"
 
-// the colors of the pages of the check: red at half its alpha, and gray
+// the colors of the pages of the check: red at half its alpha, gray, and red
 #define CHECK_RED_HALF 0x80ff0000u
 #define CHECK_GRAY 0xff808080u
-// a normal to the right, the flat normal, and a mask with an alpha below 255
+#define CHECK_RED 0xffff0000u
+// a normal to the right and one to the left, the flat normal, and a mask with an alpha below 255
 #define CHECK_RIGHT 0xffff8080u
+#define CHECK_LEFT 0xff018080u
 #define CHECK_FLAT 0xff8080ffu
 #define CHECK_MASK 0x40806020u
 
@@ -251,13 +254,57 @@ static const char s_face_skeleton[] = "skeleton face\nx -4\ny -4\nsize 8 8\nfps 
 static const char s_face_game[] = "game play\nview 32 24\natlas dot dot.skeleton\natlas face face.skeleton\n"
                                   "object ball sprite_index dot.dot.move\nobject hero sprite_index face.face.still\n";
 
-// the texel of `raster` at the middle of the first region of the skeleton of the image `face`
-static Color face_texel(const Raster *raster)
+// A skeleton of two frames of 520 by 520 pixels. Both are on one page at the scale 1. At the scale 2 each takes a page
+// of its own
+static const char s_wide_skeleton[] = "skeleton wide\nx -260\ny -260\nsize 520 520\nfps 2\nimages faces\nbone root\n"
+                                      "slot root.body attachment face\nskin default\n"
+                                      "attachment root.body.face region width 520 height 520\n"
+                                      "attachment root.body.twin region width 520 height 520\n"
+                                      "end\nanimation move\ntime 0\nroot.body.attachment(face)\n"
+                                      "time 0.5\nroot.body.attachment(twin)\n"
+                                      "time 1\nroot.body.attachment(twin)\nend\n";
+
+// the texel of `raster` at the middle of the rectangle of `frame`
+static Color frame_texel(const Raster *raster, const Reddo2dSceneFrame *frame)
 {
-    const Reddo2dAtlasRegion *const region = &s_play.atlases[1].regions[0];
-    const unsigned int column = region->x + (region->width / 2u);
-    const unsigned int row = region->y + (region->height / 2u);
+    const unsigned int column = frame->source_x + (frame->width / 2u);
+    const unsigned int row = frame->source_y + (frame->height / 2u);
     return raster->pixels[((size_t)row * raster->width) + column];
+}
+
+// the drawn companion `kind` of the page of the drawn frame `frame`, NULL where it has none
+static const Raster *drawn_companion(unsigned int kind, const Reddo2dSceneFrame *frame)
+{
+    const unsigned int companion = s_play.scene.companion[kind][frame->image];
+    const Raster *const raster = (companion != REDDO2D_NONE) ? &s_play.drawn[companion] : NULL;
+    return ((raster != NULL) && (raster->pixels != NULL)) ? raster : NULL;
+}
+
+// the drawn set of the play made again at the scale `scale`: the answer
+static unsigned int scaled_to(unsigned int scale)
+{
+    return EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = scale, .owner = g_view_owner);
+}
+
+// The drawn companions of the skeleton of the image `face` at the scales 2 and 3, then at the scale 1 again. A bake at
+// a larger scale gives them, at the size of its page and with the normals of the art
+static void companions_scaled_checked(unsigned int page, unsigned int normals)
+{
+    const unsigned int hero = s_play.scene.first[1];
+    const Reddo2dSceneFrame *const frame = &s_play.scene.drawn_frames[hero];
+    const Raster *const drawn = &s_play.drawn[normals];
+    for (unsigned int scale = 2u; scale < 4u; scale += 1u)
+    {
+        cli_check((scaled_to(scale) == REDDO2D_READ) && (frame->image == page) && (drawn->pixels != NULL) &&
+                      (drawn->width == s_play.drawn[page].width) && (drawn->height == s_play.drawn[page].height) &&
+                      (s_play.scene.companion[REDDO2D_COMPANION_NORMALS][page] == normals) &&
+                      (frame_texel(drawn, frame) == CHECK_RIGHT),
+                  "a skeleton with a normal map bakes it again at the scale of the window");
+        cli_check(drawn_companion(REDDO2D_COMPANION_MASK, frame) == NULL, "its page has no mask at that scale");
+    }
+    cli_check((scaled_to(1u) == REDDO2D_READ) && (drawn->pixels != NULL) &&
+                  (drawn->pixels == s_play.images[normals].pixels),
+              "at the scale 1 again the drawn normal map is the one that the play read");
 }
 
 // The normal map `face_n.png` beside `face.png` bakes with the image, and the play reads it at the handle of the normal
@@ -282,7 +329,8 @@ static void companions_checked(void)
     const unsigned int mask = page + (2u * bases);
     const Raster *const read = &s_play.images[normals];
     cli_check((read->pixels != NULL) && (read->width == s_play.images[page].width) &&
-                  (read->height == s_play.images[page].height) && (face_texel(read) == CHECK_RIGHT),
+                  (read->height == s_play.images[page].height) &&
+                  (frame_texel(read, &s_play.scene.frames[s_play.scene.first[1]]) == CHECK_RIGHT),
               "the normal map of a baked page is an image of the size of the page, with the normals of the art");
     cli_check((s_play.images[mask].pixels == NULL) &&
                   (s_play.images[s_play.scene.page_image[0][0] + bases].pixels == NULL),
@@ -294,9 +342,7 @@ static void companions_checked(void)
                      .owner = g_view_owner);
     cli_check((read->pixels != NULL) && (s_compositor.image[normals].pixels == read->pixels),
               "the compositor takes the baked normal map at its handle");
-    cli_check(EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 2u, .owner = g_view_owner) ==
-                  REDDO2D_READ,
-              "a skeleton with a normal map draws at the scale 2");
+    companions_scaled_checked(page, normals);
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     cli_check((s_play.companions_count == 0u) && (mmgr_owner_in_use(g_view_owner) == before),
               "the end of the play gives back each companion");
@@ -304,7 +350,8 @@ static void companions_checked(void)
     png_written("faces/face_m.png", 4u, 4u, CHECK_MASK);
     const unsigned int masked = play_of();
     cli_check((masked == REDDO2D_READ) && (s_play.companions_count == 1u) && (s_play.images[normals].pixels == NULL) &&
-                  (s_play.images[mask].pixels != NULL) && (face_texel(&s_play.images[mask]) == CHECK_MASK),
+                  (s_play.images[mask].pixels != NULL) &&
+                  (frame_texel(&s_play.images[mask], &s_play.scene.frames[s_play.scene.first[1]]) == CHECK_MASK),
               "a baked mask keeps its four channels, and a page of flat normals takes no cell");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     path_of("faces/face_n.png", path);
@@ -315,6 +362,59 @@ static void companions_checked(void)
               "an art with no companion gives none");
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of these plays goes back");
+}
+
+// A page past those of the scale 1 takes a handle past the images of the scene, and its normal map takes one more. A
+// page with no normal map takes none more. At the scale 1 again no handle past the images names one. An atlas that a
+// game names two times keeps no cell of its first bake
+static void companion_pages_checked(void)
+{
+    text_written("game.game", "game play\nview 32 24\natlas wide wide.skeleton\n"
+                              "object hero sprite_index wide.wide.move\n");
+    text_written("wide.skeleton", s_wide_skeleton);
+    png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
+    png_written("faces/twin.png", 4u, 4u, CHECK_RED);
+    png_written("faces/twin_n.png", 4u, 4u, CHECK_LEFT);
+    const size_t before = mmgr_owner_in_use(g_view_owner);
+    const Color normal[2] = {CHECK_RIGHT, CHECK_LEFT};
+    const Reddo2dScene *const scene = &s_play.scene;
+    cli_check((play_of() == REDDO2D_READ) && (s_play.atlases[0].pages_count == 1u) && (scene->frames_count == 2u),
+              "two frames of 520 pixels share a page at the scale 1");
+    cli_check((scaled_to(2u) == REDDO2D_READ) && (s_play.drawn_count == (scene->images_count + 2u)) &&
+                  (scene->drawn_frames[0].image != scene->drawn_frames[1].image),
+              "at the scale 2 the second page takes a handle past the images, and so does its normal map");
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        const Reddo2dSceneFrame *const frame = &scene->drawn_frames[at];
+        const Raster *const normals = drawn_companion(REDDO2D_COMPANION_NORMALS, frame);
+        cli_check((normals != NULL) && (normals->width == s_play.drawn[frame->image].width) &&
+                      (normals->height == s_play.drawn[frame->image].height) &&
+                      (frame_texel(normals, frame) == normal[at]) &&
+                      (drawn_companion(REDDO2D_COMPANION_MASK, frame) == NULL),
+                  "each page names the normal map of its own frames");
+    }
+    const unsigned int past = scene->images_count;
+    cli_check((scaled_to(1u) == REDDO2D_READ) && (s_play.drawn_count == past) &&
+                  (scene->companion[REDDO2D_COMPANION_NORMALS][past] == REDDO2D_NONE),
+              "at the scale 1 again no handle past the images names a normal map");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+    char path[PATH_MAX_LEN];
+    path_of("faces/twin_n.png", path);
+    (void)platform_file_removed(path);
+    cli_check((play_of() == REDDO2D_READ) && (scaled_to(2u) == REDDO2D_READ) &&
+                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[0]) != NULL) &&
+                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[1]) == NULL),
+              "a page whose art has no normal map names none");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+    text_written("game.game", "game play\nview 32 24\natlas one face.skeleton\natlas two face.skeleton\n"
+                              "object hero sprite_index one.face.still\n");
+    cli_check((play_of() == REDDO2D_READ) && (scaled_to(2u) == REDDO2D_READ) &&
+                  (drawn_companion(REDDO2D_COMPANION_NORMALS, &scene->drawn_frames[0]) != NULL),
+              "a skeleton that two atlases name bakes at the scale 2");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+    cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of the drawn companions goes back");
+    path_of("faces/face_n.png", path);
+    (void)platform_file_removed(path);
 }
 
 // A tileset whose image is an SVG file paints the file once at its own size, with its colors multiplied by their
@@ -537,6 +637,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     made_checked();
     companions_checked();
+    companion_pages_checked();
     painted_checked();
     svg_outlined_checked();
     spine_checked();

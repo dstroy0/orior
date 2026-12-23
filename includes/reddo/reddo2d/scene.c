@@ -342,13 +342,18 @@ static unsigned int scene_companion_path(char *path, const char *base, const cha
 }
 
 // The normal map and the mask of each image of `scene`, after its images. The normal map of the image n is at n plus
-// `bases`, and its mask is at n plus twice `bases`. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG with the line of
-// the atlas or the map of the image in `line_out`
+// `bases`, and its mask is at n plus twice `bases`. The scene names them for the image, and none for each other image.
+// The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG with the line of the atlas or the map of the image in `line_out`
 static unsigned int scene_companions_made(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
 {
     const unsigned int bases = scene->images_count;
     static const char *const suffix[2] = {"_n.png", "_m.png"};
     static const unsigned int kind[2] = {REDDO2D_SCENE_NORMALS, REDDO2D_SCENE_MASK};
+    for (unsigned int image = 0u; image < REDDO2D_SCENE_IMAGES; image += 1u)
+    {
+        scene->companion[REDDO2D_COMPANION_NORMALS][image] = (image < bases) ? (image + bases) : REDDO2D_NONE;
+        scene->companion[REDDO2D_COMPANION_MASK][image] = (image < bases) ? (image + (2u * bases)) : REDDO2D_NONE;
+    }
     for (unsigned int base = 0u; base < bases; base += 1u)
     {
         for (unsigned int at = 0u; at < 2u; at += 1u)

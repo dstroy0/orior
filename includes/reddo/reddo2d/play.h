@@ -105,8 +105,9 @@ unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args);
 // 0. The world keeps the boxes of its sprites at the scale 1. Thus a replay plays the same at each scale.
 //
 // At the scale 1 the drawn set is the set that the play read. At a larger scale each skeleton bakes again at the
-// scale, and each SVG paints at the scale. Each PNG takes each pixel as a square of that side. The cells of the last
-// drawn set go back first. The answer is REDDO2D_READ, or a refusal put into the play (play_scale.c)
+// scale, with its normal maps and its masks, and each SVG paints at the scale. Each PNG takes each pixel as a square of
+// that side. The cells of the last drawn set go back first. The answer is REDDO2D_READ, or a refusal put into the play
+// (play_scale.c)
 unsigned int reddo2d_play_scaled(const Reddo2dPlayCfg *args);
 // Each drawn image of `play` given to `compositor` at its handle. Then the texts bake as reddo2d_play_texts bakes them
 unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args);

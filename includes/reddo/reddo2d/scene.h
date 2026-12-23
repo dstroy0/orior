@@ -20,6 +20,7 @@
 #include "../../compositor/compositor.h"
 #include "../../font/font_program.h"
 #include "atlas.h"
+#include "bake.h"
 #include "live.h"
 #include "world.h"
 
@@ -144,8 +145,11 @@ typedef struct
 // the `tilemap` of each layer of each map among the tilemaps of the game, REDDO2D_NONE for none.
 //
 // It holds the count of the images of files. The normal map of the image `n` of those is the image `n + bases`, and its
-// mask is the image `n + 2 * bases`. It holds the sprite of each sprite light and the cookie of each light,
-// REDDO2D_NONE for none. Then it holds the bit of the flag `shadow` in each map, 0 where no tile has it.
+// mask is the image `n + 2 * bases`. A play can draw a page from a handle past those images. Thus the scene names the
+// normal map and the mask of each drawn image in a table for each kind (REDDO2D_COMPANION_*), REDDO2D_NONE for none.
+//
+// It holds the sprite of each sprite light and the cookie of each light, REDDO2D_NONE for none. Then it holds the bit
+// of the flag `shadow` in each map, 0 where no tile has it.
 //
 // For each object whose shadow caster is `sprite_renderer`, it holds the sprite of its mask, else REDDO2D_NONE. It also
 // holds the place of its alpha cutoff among the cutoffs. The cutoffs are the least alpha of a pixel of an outline, one
@@ -204,6 +208,7 @@ typedef struct
     embed_i64 reach[REDDO2D_MAPS][REDDO2D_REACH_SIDES];
     unsigned int layer_tilemap[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned int bases;
+    unsigned int companion[REDDO2D_COMPANIONS][REDDO2D_SCENE_IMAGES];
     unsigned int light_sprite[REDDO2D_LIGHTS];
     unsigned int light_cookie[REDDO2D_LIGHTS];
     embed_u32 shadow_bit[REDDO2D_MAPS];

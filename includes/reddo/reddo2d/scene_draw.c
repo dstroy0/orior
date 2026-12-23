@@ -142,24 +142,32 @@ static DrawRole draw_role(const Reddo2dObject *object)
                       object->caster_layers, object->rendering, material == REDDO2D_MATERIAL_UNLIT};
 }
 
+// The handle of the companion `kind` that the scene names for the image `image`. It is REDDO2D_NONE where the scene
+// names none, or where the compositor has no pixels for it
+static unsigned int draw_companion(const SceneDraw *draw, unsigned int kind, unsigned int image)
+{
+    const unsigned int companion = draw->scene->companion[kind][image];
+    const int there = (companion != REDDO2D_NONE) && (draw->compositor->image[companion].pixels != NULL);
+    return there ? companion : REDDO2D_NONE;
+}
+
 // The rectangle of the image of `frame` from its source, at the place x, y of the view in 16.16 moved by `left`, `top`
-// pixels of the window. On a layer that a lamp lights, the region reads the normal map and the mask of its image. It
-// reads each where the compositor holds its pixels. An unlit region reads neither. The region has the role `role` in
-// the shadows
+// pixels of the window. On a layer that a lamp lights, the region reads the normal map and the mask that the scene
+// names for its image. It reads each where the compositor holds its pixels. An unlit region reads neither. The region
+// has the role `role` in the shadows
 static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i64 x, embed_i64 y, embed_i32 left, embed_i32 top,
                         const Reddo2dSceneFrame *frame, embed_u32 light, embed_u32 flip, DrawRole role)
 {
-    const unsigned int bases = draw->scene->bases;
-    const int lit = (((draw->lit >> layer) & 1u) != 0u) && (frame->image < bases) && !role.unlit;
-    const embed_u32 normals = lit ? (frame->image + bases) : 0u;
-    const embed_u32 mask = lit ? (frame->image + (2u * bases)) : 0u;
+    const int lit = (((draw->lit >> layer) & 1u) != 0u) && !role.unlit;
+    const embed_u32 normals = lit ? draw_companion(draw, REDDO2D_COMPANION_NORMALS, frame->image) : REDDO2D_NONE;
+    const embed_u32 mask = lit ? draw_companion(draw, REDDO2D_COMPANION_MASK, frame->image) : REDDO2D_NONE;
     const int recorded = EMBED_CALL(
         compositor_compositor_record.region, CompositorRegionCfg, .compositor = draw->compositor,
         .surface = draw->surface, .layer = layer, .x = draw_scaled(draw, x, left), .y = draw_scaled(draw, y, top),
         .image = frame->image, .source_x = frame->source_x, .source_y = frame->source_y, .width = frame->width,
         .height = frame->height, .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL, .flip = flip,
-        .lit = lit && (draw->compositor->image[normals].pixels != NULL), .normals = normals,
-        .masked = lit && (draw->compositor->image[mask].pixels != NULL), .mask = mask, .shadow = role.shadow,
+        .lit = normals != REDDO2D_NONE, .normals = (normals != REDDO2D_NONE) ? normals : 0u,
+        .masked = mask != REDDO2D_NONE, .mask = (mask != REDDO2D_NONE) ? mask : 0u, .shadow = role.shadow,
         .cutoff = role.cutoff, .caster_layers = role.caster_layers, .rendering = role.rendering, .unlit = role.unlit);
     draw->refused += recorded ? 0u : 1u;
 }
@@ -190,10 +198,9 @@ static void draw_part(SceneDraw *draw, embed_i32 x, embed_i32 y, const float mat
     {
         return;
     }
-    const unsigned int bases = draw->scene->bases;
-    const int lit = (((draw->lit >> REDDO2D_LAYER_INSTANCES) & 1u) != 0u) && (frame->image < bases) && !role.unlit;
-    const embed_u32 normals = lit ? (frame->image + bases) : 0u;
-    const embed_u32 mask = lit ? (frame->image + (2u * bases)) : 0u;
+    const int lit = (((draw->lit >> REDDO2D_LAYER_INSTANCES) & 1u) != 0u) && !role.unlit;
+    const embed_u32 normals = lit ? draw_companion(draw, REDDO2D_COMPANION_NORMALS, frame->image) : REDDO2D_NONE;
+    const embed_u32 mask = lit ? draw_companion(draw, REDDO2D_COMPANION_MASK, frame->image) : REDDO2D_NONE;
     // the ways of a pixel of the instance, as the compositor takes them
     const double way[4] = {(double)matrix[0], (double)matrix[1], (double)matrix[2], (double)matrix[3]};
     const double place_x = ((double)x * draw->scale) / SCENE_WHOLE;
@@ -207,8 +214,8 @@ static void draw_part(SceneDraw *draw, embed_i32 x, embed_i32 y, const float mat
         .reach_x = part->reach_x, .reach_y = part->reach_y, .image = frame->image, .source_x = part->source_x,
         .source_y = part->source_y, .width = part->width, .height = part->height,
         .filter = draw->scene->image_filter[frame->image], .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL,
-        .lit = lit && (draw->compositor->image[normals].pixels != NULL), .normals = normals,
-        .masked = lit && (draw->compositor->image[mask].pixels != NULL), .mask = mask, .shadow = role.shadow,
+        .lit = normals != REDDO2D_NONE, .normals = (normals != REDDO2D_NONE) ? normals : 0u,
+        .masked = mask != REDDO2D_NONE, .mask = (mask != REDDO2D_NONE) ? mask : 0u, .shadow = role.shadow,
         .cutoff = role.cutoff, .caster_layers = role.caster_layers, .rendering = role.rendering, .unlit = role.unlit);
     draw->refused += recorded ? 0u : 1u;
 }
