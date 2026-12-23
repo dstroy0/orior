@@ -110,6 +110,9 @@ The Console stands beside it. Each file that r2d cannot read adds a row with the
 file, the line and the reason. The same row again raises its count, and Clear takes all rows out. For a
 skeleton in animate mode, the foot has the tab Animation too. **Window > Console** (Ctrl+Shift+C) shows it.
 
+The menu Help opens the keyboard shortcuts, the page of a new issue and the release notes. Its About puts the
+version of r2d into the Console.
+
 The menus GameObject and Component are those of the Unity editor. GameObject puts a new instance at the
 middle of the view: an empty one, or one with a freeform, a sprite or a spot light. Its Global Light 2D adds
 a global light. Component adds a Light 2D, a Shadow Caster 2D or a Composite Shadow Caster 2D to the object

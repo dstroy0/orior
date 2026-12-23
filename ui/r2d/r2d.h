@@ -290,6 +290,12 @@ int r2d_import_run(const R2dCfg *args);
 // The file `text`, a path from the top of the tree, opened. A game or a skeleton opens in an r2d of its own, and
 // another file opens in the window of tab. 1, or 0 with the reason said (r2d_import.c)
 int r2d_file_opened(const R2dCfg *args);
+// The file outside the tree at the whole path `text`, opened in the window of tab, which puts it beside its tree. 1, or
+// 0 with the reason said (r2d_import.c)
+int r2d_mount_opened(const R2dCfg *args);
+// The command `text` of the Help menu. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is no
+// command of that menu (r2d_help.c)
+int r2d_help_run(const R2dCfg *args);
 // The end of the system's picker of Import Spine Skeleton, which runs the import on the file that the person chose. The
 // path of the file goes from the top of the tree, and a file outside the tree is a refusal (r2d_import.c)
 void r2d_import_ticked(const R2dCfg *args);

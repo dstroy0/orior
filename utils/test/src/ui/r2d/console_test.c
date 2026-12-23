@@ -73,6 +73,12 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(r2d_console.last, R2dConsoleCfg, .at = 0u) == 0u),
               "the same text raises the count of its row, and that row came last");
     cli_check(!EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 2u, .row_out = &row), "no row comes after the last");
+    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = "b.game:1: a name", .length = 16u, .type = R2D_CONSOLE_LOG);
+    cli_check(
+        (rows() == 3u) && row_is(1u, "b.game:1: a name", 1u) && row_is(2u, "b.game:1: a name", 1u) &&
+            EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 1u, .row_out = &row) && (row->type == R2D_CONSOLE_ERROR) &&
+            EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 2u, .row_out = &row) && (row->type == R2D_CONSOLE_LOG),
+        "a log and an error with the same text are two rows");
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
     cli_check(rows() == 0u, "Clear takes out each row");
     char text[R2D_CONSOLE_BYTES + 8u];

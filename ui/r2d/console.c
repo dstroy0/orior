@@ -51,10 +51,11 @@ void r2d_console_put(const R2dConsoleCfg *args)
     }
     R2dConsoleRow wanted;
     console_written(&wanted, args->text, length);
+    wanted.type = args->type;
     for (unsigned int at = 0u; at < s_console.count; at += 1u)
     {
         R2dConsoleRow *const row = console_at(at);
-        if ((row->length == wanted.length) &&
+        if ((row->type == wanted.type) && (row->length == wanted.length) &&
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = row->text, .other = wanted.text, .bytes = wanted.length) == 0))
         {
             row->times += 1u;

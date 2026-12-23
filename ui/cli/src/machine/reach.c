@@ -381,7 +381,8 @@ int reach_request_in(const ReachMenuCfg *args)
             (args->root != NULL)
                 ? (entry->has_root && EMBED_CALL(reach_same, ReachCtx, .one = entry->root, .other = args->root))
                 : (read.count == 1u);
-        if (!goes)
+        const int own = args->others && (entry->process == process_own());
+        if (!goes || own)
         {
             continue;
         }
@@ -420,7 +421,7 @@ int reach_request(const ReachMenuCfg *args)
     }
     return EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = home, .root = args->root, .menu = args->menu,
                       .command = args->command, .request = args->request, .count = args->count, .answer = args->answer,
-                      .err_msg = args->err_msg);
+                      .err_msg = args->err_msg, .others = args->others);
 }
 
 // the max words a command through the interface carries

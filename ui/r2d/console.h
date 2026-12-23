@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // console.h: the rows of the Console of r2d, on the thread of the window. Each refusal of r2d, of a game and of a
-// skeleton is a row. A text that is there already raises the count of its row, as Collapse of the Unity editor does.
-// The view of the Console draws the rows (console.c)
+// skeleton is an error, and the text of About is a log. A text that is there already raises the count of its row, as
+// Collapse of the Unity editor does. The view of the Console draws the rows (console.c)
 #ifndef R2D_CONSOLE_H
 #define R2D_CONSOLE_H
 #include "../../includes/command_line/command_line_base.h"
@@ -12,17 +12,23 @@
 #define R2D_CONSOLE_ROWS 128u
 #define R2D_CONSOLE_BYTES 512u
 
-// a row: its text and the bytes of it, then the times that it came
+// the types of a row, as the Console of the Unity editor has them
+#define R2D_CONSOLE_ERROR 0u
+#define R2D_CONSOLE_LOG 1u
+
+// a row: its text and the bytes of it, then the times that it came and its type
 typedef struct
 {
     char text[R2D_CONSOLE_BYTES];
     unsigned int length;
     unsigned int times;
+    unsigned int type;
 } R2dConsoleRow;
 
 typedef struct R2dConsoleCfg R2dConsoleCfg;
 
-// The first line of the `length` bytes at `text` put into the Console. An empty line puts nothing
+// The first line of the `length` bytes at `text` put into the Console as a row of the type `type`. An empty line puts
+// nothing
 void r2d_console_put(const R2dConsoleCfg *args);
 // each row taken out
 void r2d_console_cleared(const R2dConsoleCfg *args);
@@ -39,6 +45,7 @@ struct R2dConsoleCfg
     unsigned long long length;
     unsigned int at;
     const R2dConsoleRow **row_out;
+    unsigned int type;
 };
 
 typedef struct

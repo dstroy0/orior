@@ -180,7 +180,7 @@ static GuiStatus r2d_status(const R2d *r2d)
     return (GuiStatus){.path = r2d->relative,
                        .indent_tabs = -1,
                        .notice = filled ? row->text : NULL,
-                       .notice_failed = 1,
+                       .notice_failed = filled && (row->type == R2D_CONSOLE_ERROR),
                        .notice_alone = 1,
                        .items = s_r2d_items,
                        .items_count = R2D_ITEMS,
@@ -359,6 +359,11 @@ int r2d_command_run(const R2dCfg *args)
     if (created != R2D_GAME_EDITOR_PASSED)
     {
         return created == R2D_GAME_EDITOR_WRITTEN;
+    }
+    const int helped = r2d_help_run(args);
+    if (helped != REACH_NONE)
+    {
+        return helped;
     }
     const unsigned int at = r2d_tool_of(args);
     if (at == r2d_tool_set(args)->count)

@@ -18,6 +18,7 @@
 // The menu bar has the titles of the Unity editor. A press on a title opens its menu, a press on a row runs its
 // command, and a press off the menus closes them. In animate mode the status bar shows the animation and its frame at
 // its right
+#include "../../../../../includes/machine/reach.h"
 #include "../../../../../includes/window/claim.h"
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../ui/gui/src/faces.h"
@@ -71,10 +72,16 @@ void r2d_said(const R2dCfg *args)
     cli_check(0, args->text);
 }
 
-// No case of the check refuses, and thus a refusal is a failure. The answer is 1, as main.c gives it
+// 1 while a case of the check refuses
+static int s_refuses;
+
+// A refusal is a failure where no case of the check refuses. The answer is 1, as main.c gives it
 int r2d_refused(const R2dCfg *args)
 {
-    cli_check(0, args->text);
+    if (s_refuses == 0)
+    {
+        cli_check(0, args->text);
+    }
     return 1;
 }
 
@@ -318,6 +325,58 @@ static void r2d_console_checked(R2d *r2d)
     EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
 }
 
+// About puts its row into the Console and shows it. Keyboard Shortcuts opens Preferences at its shortcuts, and a second
+// one keeps Preferences open. Each command of the Help menu has its name in the menus
+static void r2d_help_checked(R2d *r2d)
+{
+    static const char *const s_names[] = {"r2d-keys", "report-issue", "show-release-notes", "about"};
+    for (unsigned int at = 0u; at < (sizeof(s_names) / sizeof(s_names[0])); at += 1u)
+    {
+        cli_check(EMBED_CALL(r2d_command_named, R2dCfg, .text = s_names[at]), s_names[at]);
+    }
+    EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
+    const R2dConsoleRow *row = NULL;
+    const int shown = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = "about");
+    cli_check((shown == 1) && EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
+                  (row->type == R2D_CONSOLE_LOG) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = row->text, .other = "r2d " VERSION, .cap = R2D_CONSOLE_BYTES}),
+              "About puts the version of r2d into the Console");
+    const GuiPreferences *const preferences = &r2d->preferences_view.preferences;
+    const int first = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = "r2d-keys");
+    cli_check((first == 1) && preferences->displayed && (preferences->section == GUI_PREFERENCES_SHORTCUTS),
+              "Keyboard Shortcuts opens Preferences at its shortcuts");
+    const int second = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = "r2d-keys");
+    cli_check((second == 1) && preferences->displayed, "a second Keyboard Shortcuts keeps Preferences open");
+    r2d_preferences_toggled(&(R2dCfg){.r2d = r2d});
+    EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_ANIMATION);
+    EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
+}
+
+// A file for tab goes to the other windows of the tree alone. The window of this process has a door here that nobody
+// answers. A request that tries a door with no answer takes its file away, and thus the file of this process stays
+static void r2d_tab_checked(R2d *r2d)
+{
+    char reason[ERR_MSG_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    const int stored = EMBED_CALL(machine_reach.store, ReachCfg, .root = r2d->root, .address = "none", .key = "none",
+                                  .err_msg = &why) &&
+                       EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home);
+    s_refuses = 1;
+    const int opened = EMBED_CALL(r2d_file_opened, R2dCfg, .r2d = r2d, .text = "notes.txt");
+    s_refuses = 0;
+    VerbaLinea file = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&file, home);
+    mmgr_line_put(&file, "/windows/");
+    mmgr_line_decimal(&file, process_own(), 1u);
+    mmgr_line_put(&file, ".window");
+    (void)mmgr_line_finish(&file);
+    cli_check(stored && !opened && EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path),
+              "a file for tab with no tab open is a refusal, and r2d does not ask its own door");
+    reach_forget();
+}
+
 // the strip brought at the left edge, and each of its tools pressed
 static void r2d_strip_checked(R2d *r2d)
 {
@@ -433,7 +492,7 @@ static int r2d_row_found(const R2d *r2d, const char *command, Input *place)
 // view, and the press of a row runs its command and closes the menu. A row of the other kind of file does nothing
 static void r2d_menus_checked(R2d *r2d)
 {
-    static const char *const s_titles[] = {"File", "Edit", "Assets", "GameObject", "Component", "Window"};
+    static const char *const s_titles[] = {"File", "Edit", "Assets", "GameObject", "Component", "Window", "Help"};
     const unsigned int count = (unsigned int)(sizeof(s_titles) / sizeof(s_titles[0]));
     int named = (menu_titles() == count) && (r2d->menubar.titles == count);
     for (unsigned int at = 0u; named && (at < count); at += 1u)
@@ -673,6 +732,8 @@ int program_main(int word_count, char **words)
     r2d_toolbar_checked(r2d);
     r2d_strip_checked(r2d);
     r2d_console_checked(r2d);
+    r2d_help_checked(r2d);
+    r2d_tab_checked(r2d);
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);

@@ -80,7 +80,10 @@ void reach_held_answer(const ReachCfg *args);
 // `command` of `menu`, with `args`, `count` of them, sent to a window open on `root` among those stored in `home`. With
 // no tree named, it goes to the one open window where there is only one. A window that has no such command passes it
 // to the next window of the tree. Where no window takes it, the answer of the last window stays. Its answer goes into
-// `answer`. 1, 0 with why, or -1 where no window is open there
+// `answer`. 1, 0 with why, or -1 where no window is open there.
+//
+// With `others` 1, the request leaves the window of this process out. The thread of that window cannot answer a request
+// that it waits on
 int reach_request_in(const ReachMenuCfg *args);
 // the same in orior's home. It answers as reach_request_in does
 int reach_request(const ReachMenuCfg *args);
@@ -95,6 +98,7 @@ struct ReachMenuCfg
     const char *const *request;
     unsigned int count;
     ReachAnswer *answer;
+    int others;
 };
 
 struct ReachCfg

@@ -71,6 +71,17 @@
       ]
     },
     {
+      "title": "menu.help",
+      "items": [
+        { "label": "menu.help.keys", "command": "r2d-keys" },
+        "-",
+        { "label": "menu.help.report-issue", "command": "report-issue" },
+        "-",
+        { "label": "menu.help.show-release-notes", "command": "show-release-notes" },
+        { "label": "menu.help.about", "command": "about" }
+      ]
+    },
+    {
       "title": "menu.preferences",
       "popup": true,
       "items": [

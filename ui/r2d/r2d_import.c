@@ -117,22 +117,16 @@ static int r2d_path_ends(const char *path, const char *end)
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path + (length - tail), .other = end, .cap = LABEL_MAX_LEN);
 }
 
-int r2d_file_opened(const R2dCfg *args)
+// The command `command` of the File menu of tab run on the path `path`. The request goes to the other windows of the
+// tree, as this thread answers the door of r2d. 1, or 0 with the reason said
+static int r2d_tab_asked(R2d *r2d, const char *command, const char *path)
 {
-    R2d *const r2d = args->r2d;
-    if (r2d_path_ends(args->text, ".game") || r2d_path_ends(args->text, ".skeleton"))
-    {
-        return r2d_import_started(r2d->root, args->text) ||
-               (EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
-                           .text = command_line_message("window-notice.cannot-open-file")) == 0);
-    }
-    // the door of r2d has no such command, and so it passes the command on to the window of tab
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     ReachAnswer answer = {0, {'\0'}};
-    const char *const words[1u] = {args->text};
+    const char *const words[1u] = {path};
     const int asked = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = r2d->root, .err_msg = &why, .menu = "file",
-                                 .command = "open-file", .request = words, .count = 1u, .answer = &answer);
+                                 .command = command, .request = words, .count = 1u, .answer = &answer, .others = 1);
     (void)mmgr_line_finish(&why);
     if ((asked == 1) && (answer.done != 0))
     {
@@ -142,6 +136,23 @@ int r2d_file_opened(const R2dCfg *args)
     (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
                      .text = (cause[0] != '\0') ? cause : command_line_message("window-notice.cannot-open-file"));
     return 0;
+}
+
+int r2d_file_opened(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    if (r2d_path_ends(args->text, ".game") || r2d_path_ends(args->text, ".skeleton"))
+    {
+        return r2d_import_started(r2d->root, args->text) ||
+               (EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
+                           .text = command_line_message("window-notice.cannot-open-file")) == 0);
+    }
+    return r2d_tab_asked(r2d, "open-file", args->text);
+}
+
+int r2d_mount_opened(const R2dCfg *args)
+{
+    return r2d_tab_asked(args->r2d, "add-file", args->text);
 }
 
 // The picker on its own thread, which wakes the window at its end. No wake comes where r2d ends first
