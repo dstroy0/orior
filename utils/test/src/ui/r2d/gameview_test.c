@@ -41,7 +41,7 @@ int r2d_refused(const R2dCfg *args)
 static char s_root[PATH_MAX_LEN];
 
 // the row of the name of the object of an instance, after the words and the keys of the instance
-#define HERO_ROW (3u + REDDO2D_PLACEMENT_VALUES)
+#define HERO_ROW (3u + REDDO2D_PLACEMENT_KEYS)
 
 // A room of 32 by 24 under a white global light. The hero stands at its middle, a red square of eight units
 static const char s_game[] = "game lit\n"
@@ -95,7 +95,7 @@ static const char s_turned[] = "game turned\n"
                                "caster_point hero -4 -4\n"
                                "caster_point hero 4 -4\n"
                                "caster_point hero 4 4\n"
-                               "instance hero 16 12\n";
+                               "instance hero 16 12 name \"left arm\"\n";
 
 // a game with a statement that the grammar does not hold, at the line 3
 static const char s_bad[] = "game bad\n"
@@ -483,6 +483,28 @@ static void turned_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     frame_pressed(work, frame, glyphs, left + (12 * scale), top + (8 * scale), 1);
     cli_check(view_holds(key, "caster_point hero -4 -4\ncaster_point hero 2 -4\ncaster_point hero 4 -4\n"),
               "a press on an edge of a turned instance adds a point at its own place");
+    cli_check(undone(key) && editor_stepped(key, "room/turned.game"), "one undo takes back the point");
+    frame_pressed(work, frame, glyphs, left + (16 * scale), top + (12 * scale), 1);
+    row_pressed(work, frame, glyphs, 3u);
+    (void)text_sent(work, frame, glyphs, "2");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "instance hero 16 12 name \"left arm\" depth 2\n"),
+              "a new key goes after the quote that ends the last word");
+    cli_check(editor_stepped(key, "room/turned.game"), "the step reads the new key");
+    row_pressed(work, frame, glyphs, 3u + REDDO2D_PLACEMENT_NAME);
+    (void)text_sent(work, frame, glyphs, "s");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "instance hero 16 12 name \"left arms\" depth 2\n"),
+              "a value with a gap keeps its quotes");
+    cli_check(undone(key) && editor_stepped(key, "room/turned.game"), "one undo takes back the name");
+    row_pressed(work, frame, glyphs, 3u + REDDO2D_PLACEMENT_NAME);
+    for (unsigned int byte = 0u; byte < 8u; byte += 1u)
+    {
+        (void)key_sent(work, frame, glyphs, "Backspace");
+    }
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "instance hero 16 12 depth 2\n"),
+              "an empty field takes out a word with both its quotes");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
 }
 

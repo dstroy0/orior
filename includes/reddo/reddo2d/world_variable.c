@@ -71,22 +71,22 @@ static void variable_moved(Reddo2dWorld *world, unsigned int row, double speed, 
     world->vspeed[row] = variable_fixed(-speed * arith_sin(turn));
 }
 
-// The inverses of the mass and of the inertia of the row back at 0, as they come from its mask. The next read then
-// takes them from the mask that the row has. A row with a ragdoll keeps them, as they come from its bones
-static void variable_unweighed(Reddo2dWorld *world, unsigned int row)
+void world_unweighed(Reddo2dWorld *world, unsigned int row)
 {
     const int boned = world->ragdoll[row] != REDDO2D_NONE;
     world->inverse_mass[row] = boned ? world->inverse_mass[row] : 0;
     world->inverse_inertia[row] = boned ? world->inverse_inertia[row] : 0;
 }
 
-// the turn `value` of the row in degrees in 16.16, with its cosine and its sine
-static void variable_turned(Reddo2dWorld *world, unsigned int row, embed_i32 value)
+void world_angle_put(Reddo2dWorld *world, unsigned int row, embed_i32 value)
 {
-    const double turn = variable_pixels(value) * (3.14159265358979323846 / 180.0);
+    Reddo2dTransform turned = {.angle = value, .shear = world->image_shear[row]};
+    EMBED_CALL(reddo2d_transform.turned, Reddo2dTransformCfg, .transform = &turned);
     world->image_angle[row] = value;
-    world->turn_cosine[row] = variable_fixed(arith_cos(turn));
-    world->turn_sine[row] = variable_fixed(arith_sin(turn));
+    world->turn_cosine[row] = turned.turn[0];
+    world->turn_sine[row] = turned.turn[1];
+    world->rise_cosine[row] = turned.turn[2];
+    world->rise_sine[row] = turned.turn[3];
 }
 
 embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned int variable)
@@ -228,14 +228,14 @@ void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int vari
         break;
     case REDDO2D_VARIABLE_IMAGE_XSCALE:
         world->image_xscale[row] = value;
-        variable_unweighed(world, row);
+        world_unweighed(world, row);
         break;
     case REDDO2D_VARIABLE_IMAGE_YSCALE:
         world->image_yscale[row] = value;
-        variable_unweighed(world, row);
+        world_unweighed(world, row);
         break;
     case REDDO2D_VARIABLE_IMAGE_ANGLE:
-        variable_turned(world, row, value);
+        world_angle_put(world, row, value);
         break;
     case REDDO2D_VARIABLE_IMAGE_ALPHA:
         world->image_alpha[row] = (value < 0) ? 0 : ((value > REDDO2D_FIXED(1)) ? REDDO2D_FIXED(1) : value);
@@ -269,7 +269,7 @@ void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int vari
     default:
         // the write of a mask gives the place of its sprite in the table of sprites
         world->mask[row] = (unsigned int)value;
-        variable_unweighed(world, row);
+        world_unweighed(world, row);
         break;
     }
 }

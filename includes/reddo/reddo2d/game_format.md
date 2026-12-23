@@ -408,9 +408,24 @@ where the game starts. The objects of the first room come after them. The keys a
 | `image_xscale`, `image_yscale` | its scales |
 | `image_angle` | its turn in degrees |
 | `image_alpha` | its opacity, from 0 to 1 |
+| `name` | its name, as a GameObject of Unity has one, in quotes where it has a blank |
+| `parent` | the name of its parent, an instance of a line before it |
 
-Each key takes the place of the value of the object for that instance alone. An instance with no key has the value of
+Each key of a value takes the place of the value of the object for that instance alone. An instance with no key has the value of
 its object. The create event of the instance runs after its values.
+
+No two instances of the start have one name. An instance with a parent is a child, and its line gives its place, its
+scales and its turn inside those of its parent. A name of no instance, or of one on the same line or a later one, stops
+the game at the line of the child.
+
+A child moves, turns and scales with its parent, as the Transform of Unity does. Its own rules and its own motion read
+and write its values in the room, and it keeps its new values inside its parent. A child with a turn in a parent with
+two sizes of scale has a skew, and it draws with it. The end of a parent ends each of its children, with their destroy
+events. An instance that a rule creates has no parent.
+
+The children take the change of their parents two times in a step: after the solid tiles stop the instances, and before
+the view moves. Thus a rule reads the place that a child had at the last of the two. The solid tiles do not stop a child
+that its parent takes along. Two instances with one parent at the top do not push each other.
 
 ## Lights
 

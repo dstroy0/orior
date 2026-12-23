@@ -3,9 +3,10 @@
 // world_internal.h: what the sources of the world share. That is the kind of an event, and the test of the parents of
 // an object. Then it is the read and the write of a variable, the start and the end of an instance, and the runs of
 // the rules. The sources of the world alone include this (world.c, world_variable.c, world_rule.c, world_step.c,
-// world_ragdoll.c)
+// world_ragdoll.c, world_tree.c)
 #ifndef REDDO2D_WORLD_INTERNAL_H
 #define REDDO2D_WORLD_INTERNAL_H
+#include "../../codecs/blake3/blake3.h"
 #include "world.h"
 
 // The kind of the event `event` of an object, with the alarm `detail`, among the REDDO2D_WORLD_KINDS runs of an object.
@@ -27,9 +28,7 @@ EMBED_INLINE int world_kin(const Reddo2dWorld *world, unsigned int object, unsig
 // `value` kept inside 32 bits
 EMBED_INLINE embed_i32 world_kept(embed_i64 value)
 {
-    const embed_i64 raised = (value < -2147483647LL) ? -2147483647LL : value;
-    // the value lies inside 32 bits
-    return (embed_i32)((raised > 2147483647LL) ? 2147483647LL : raised);
+    return reddo2d_transform_kept(value);
 }
 
 // Whether the solid tiles of the room stop the row, whose mask has the box `box`. A mask with no area stops at none
@@ -47,10 +46,36 @@ unsigned int world_rules_bound(const Reddo2dGame *game, unsigned int event, unsi
 // of a sprite or a mask takes the place of a sprite in the table of sprites
 embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned int variable);
 void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int variable, embed_i32 value);
+// The turn `value` of the row `row` in degrees in 16.16, with the cosines and the sines of its turn and of its turn
+// plus its skew (world_variable.c)
+void world_angle_put(Reddo2dWorld *world, unsigned int row, embed_i32 value);
+// The inverses of the mass and of the inertia of the row back at 0, as they come from its mask. The next read then
+// takes them from the mask that the row has. A row with a ragdoll keeps them, as they come from its bones
+// (world_variable.c)
+void world_unweighed(Reddo2dWorld *world, unsigned int row);
+// Each row with a parent joined with it. A row that changed gets its local values, and then a row whose parent changed
+// gets its values of the room. Where `jumps` is 1, a row that goes with its parent has no way between its two places. A
+// game with no parent runs nothing (world_tree.c)
+void world_tree_followed(Reddo2dWorld *world, unsigned int jumps);
+// The tables of the parents of the new row `row`, which has no parent (world_tree.c)
+void world_tree_made(Reddo2dWorld *world, unsigned int row);
+// The row `row` put into the parent `up`, with the values that it has as its local values (world_tree.c)
+void world_tree_placed(Reddo2dWorld *world, unsigned int row, unsigned int up);
+// the row at the top of the tree of the row `row`, itself where it has no parent (world_tree.c)
+unsigned int world_tree_top(const Reddo2dWorld *world, unsigned int row);
+// The rows that went taken out of the tables of the parents, with the new row of each parent. The pass comes before
+// the flags lose the rows that went (world_tree.c)
+void world_tree_compacted(Reddo2dWorld *world);
+// the tables of the parents into `hash`, where the game can give an instance a parent (world_tree.c)
+void world_tree_digest(Reddo2dWorld *world, Blake3 *hash);
+// The rows of the table `rows` whose instance is in the world, moved to its start in their order. The answer is their
+// count (world.c)
+unsigned int world_column_kept(embed_u32 *rows, const embed_u32 *flags, unsigned int count);
 // The row of a new instance of `object` at `x` and `y`, with the values of its object, and no event. The answer is
 // REDDO2D_NONE where the table is full (world.c)
 unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, embed_i32 y);
-// The row `row` gone from the world, with its destroy event. A row that already went stays gone (world.c)
+// The row `row` gone from the world, with its destroy event. Then each row below it goes in the same way. A row that
+// already went stays gone (world.c)
 void world_gone(Reddo2dWorld *world, unsigned int row);
 // The rows that went taken out of the tables, with the order of the rows kept (world.c)
 void world_compacted(Reddo2dWorld *world);

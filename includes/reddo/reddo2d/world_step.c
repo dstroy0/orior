@@ -7,11 +7,11 @@
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
-// The box of the mask of the row at the place `x`, `y` in 16.16, with the scale of the row. The turn has the cosine and
-// the sine given. The box goes along the axes and holds each turned corner. A row with a scale of 0 has a box of no
-// area
-static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i64 cosine,
-                           embed_i64 sine)
+// The box of the mask of the row at the place `x`, `y` in 16.16, with the scale of the row. `turn` has the cosine and
+// the sine of the way across, then those of the way down. The box goes along the axes and holds each turned corner. A
+// row with a scale of 0 has a box of no area
+static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y,
+                           const embed_i32 turn[4])
 {
     const unsigned int mask = world->mask[row];
     const Reddo2dSprite *const sprite = (mask != REDDO2D_NONE) ? &world->sprites[mask] : NULL;
@@ -20,8 +20,10 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
     // A scale of 0 makes the mask a line, which has no area. The box of a turned line has an area. Thus a line keeps
     // the box of no turn
     const int line = (xscale == 0) || (yscale == 0);
-    const embed_i64 kept_cosine = line ? 65536 : cosine;
-    const embed_i64 kept_sine = line ? 0 : sine;
+    const embed_i64 cosine = line ? 65536 : turn[0];
+    const embed_i64 sine = line ? 0 : turn[1];
+    const embed_i64 rise_cosine = line ? 65536 : turn[2];
+    const embed_i64 rise_sine = line ? 0 : turn[3];
     // two numbers of 32 bits have a product inside 64 bits
     const embed_i64 across[2] = {(sprite != NULL) ? world_kept((sprite->left * xscale) / 65536) : 0,
                                  (sprite != NULL) ? world_kept((sprite->right * xscale) / 65536) : 0};
@@ -34,8 +36,8 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
         const embed_i64 side = across[corner & 1u];
         const embed_i64 rise = down[corner >> 1u];
         // a side of 32 bits times a cosine of 17 bits fits 49 bits
-        const embed_i64 turned[2] = {((side * kept_cosine) + (rise * kept_sine)) / 65536,
-                                     ((rise * kept_cosine) - (side * kept_sine)) / 65536};
+        const embed_i64 turned[2] = {((side * cosine) + (rise * rise_sine)) / 65536,
+                                     ((rise * rise_cosine) - (side * sine)) / 65536};
         for (unsigned int axis = 0u; axis < 2u; axis += 1u)
         {
             least[axis] = ((corner == 0u) || (turned[axis] < least[axis])) ? turned[axis] : least[axis];
@@ -51,21 +53,26 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
 
 PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y)
 {
-    return box_made(world, row, x, y, world->turn_cosine[row], world->turn_sine[row]);
+    const embed_i32 turn[4] = {world->turn_cosine[row], world->turn_sine[row], world->rise_cosine[row],
+                               world->rise_sine[row]};
+    return box_made(world, row, x, y, turn);
 }
 
 PhysicsBox world_box_still(const Reddo2dWorld *world, unsigned int row)
 {
-    return box_made(world, row, world->x[row], world->y[row], 65536, 0);
+    static const embed_i32 still[4] = {65536, 0, 65536, 0};
+    return box_made(world, row, world->x[row], world->y[row], still);
 }
 
 void world_turned(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i32 *out)
 {
     const embed_i64 cosine = world->turn_cosine[row];
     const embed_i64 sine = world->turn_sine[row];
+    const embed_i64 rise_cosine = world->rise_cosine[row];
+    const embed_i64 rise_sine = world->rise_sine[row];
     // a number of 32 bits times a cosine of 17 bits fits 49 bits
-    out[0] = world_kept(((x * cosine) + (y * sine)) / 65536);
-    out[1] = world_kept(((y * cosine) - (x * sine)) / 65536);
+    out[0] = world_kept(((x * cosine) + (y * rise_sine)) / 65536);
+    out[1] = world_kept(((y * rise_cosine) - (x * sine)) / 65536);
 }
 
 void world_way(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i32 *out)
@@ -156,6 +163,11 @@ static void step_pushes(Reddo2dWorld *world, unsigned int count)
     {
         const unsigned int one = world->pairs[at].one;
         const unsigned int other = world->pairs[at].other;
+        // two rows of one tree move as one, and no push parts them
+        if ((world->nested != 0u) && (world_tree_top(world, one) == world_tree_top(world, other)))
+        {
+            continue;
+        }
         const int first = (world->x[one] < world->x[other]) || ((world->x[one] == world->x[other]) && (one < other));
         const unsigned int left = first ? one : other;
         const unsigned int right = first ? other : one;
@@ -443,6 +455,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     step_layers(world);
     step_frames(world, count);
     step_walls(world, count);
+    world_tree_followed(world, 0u);
     step_collisions(world, world->count);
     step_tiles(world, world->count);
     step_bounds(world, world->count);
@@ -456,6 +469,7 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
         world_room_left(world);
         world_room_entered(world, room);
     }
+    world_tree_followed(world, 0u);
     step_view(world);
     // the view of a new room has no place before the step, and it stays where the step puts it
     world->view_xprevious = (room != REDDO2D_NONE) ? world->view_x : world->view_xprevious;

@@ -24,6 +24,7 @@
 #include "live.h"
 #include "map.h"
 #include "pad.h"
+#include "transform.h"
 
 typedef struct Reddo2dWorldCfg Reddo2dWorldCfg;
 
@@ -112,7 +113,15 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // Then the view, with its place before the step, the room and the step. The sounds that the step plays come next, in
 // their order, REDDO2D_SOUNDS_PLAYED at most. Last are the keys, and what the world works out once from its game. That
 // is the objects that each object descends from, and the rules of each kind of each object. `turns` is 1 where the
-// game can turn an instance, and the digest then holds the turns
+// game can turn an instance, and the digest then holds the turns.
+//
+// Then come the parents of the instances. `nested` is 1 where the game can give an instance a parent. The pass over
+// the parents then runs, and the digest holds these tables. `parent` is the row of the parent, REDDO2D_NONE for none,
+// and `children` is the count of the rows whose parent a row is. The skew of a row follows, in degrees in 16.16. Then
+// come the cosine and the sine of its turn plus its skew, the way of the image down.
+//
+// `local` is the Transform of a row inside its parent, and `passed` is that of each row in the room at the last pass
+// (transform.h, world_tree.c). Last are the tables that one pass needs
 typedef struct
 {
     const Reddo2dGame *game;
@@ -214,6 +223,16 @@ typedef struct
     PhysicsBox boxes_spare[REDDO2D_INSTANCES];
     PhysicsPair pairs[REDDO2D_PAIRS];
     unsigned int turns;
+    unsigned int nested;
+    unsigned int parent[REDDO2D_INSTANCES];
+    unsigned int children[REDDO2D_INSTANCES];
+    embed_i32 image_shear[REDDO2D_INSTANCES];
+    embed_i32 rise_cosine[REDDO2D_INSTANCES];
+    embed_i32 rise_sine[REDDO2D_INSTANCES];
+    embed_i32 local[REDDO2D_TRANSFORM_VALUES][REDDO2D_INSTANCES];
+    embed_i32 passed[REDDO2D_TRANSFORM_VALUES][REDDO2D_INSTANCES];
+    unsigned int tree_rows[REDDO2D_INSTANCES];
+    unsigned char tree_done[REDDO2D_INSTANCES];
 } Reddo2dWorld;
 
 // The world `world` begun from `game` and its `sprites_count` sprites `sprites`. The world works out what it needs

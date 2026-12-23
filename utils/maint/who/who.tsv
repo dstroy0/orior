@@ -4095,3 +4095,9 @@ number	source
 0x1001	utils/test/src/ui/r2d/game_snap_test.c
 0x1002	utils/test/src/ui/r2d/game_options_test.c
 0x1003	utils/test/src/ui/r2d/game_live_test.c
+0x1004	includes/reddo/reddo2d/game_instance.c
+0x1005	includes/reddo/reddo2d/transform.c
+0x1006	includes/reddo/reddo2d/transform.h
+0x1007	includes/reddo/reddo2d/world_tree.c
+0x1008	utils/test/src/includes/reddo/reddo2d/transform_test.c
+0x1009	utils/test/src/includes/reddo/reddo2d/world_tree_test.c

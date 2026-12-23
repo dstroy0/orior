@@ -119,12 +119,14 @@ static LightPlace light_placed(const LightGather *gather, unsigned int row, floa
     const float down = (world->image_yscale[row] < 0) ? -1.0f : 1.0f;
     const float cosine = light_float(world->turn_cosine[row]);
     const float sine = light_float(world->turn_sine[row]);
+    const float rise_cosine = light_float(world->rise_cosine[row]);
+    const float rise_sine = light_float(world->rise_sine[row]);
     LightPlace place = {
         .x = light_window(gather, scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x),
         .y = light_window(gather, scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y),
-        .turn = {across * cosine, down * sine, -across * sine, down * cosine},
+        .turn = {across * cosine, down * rise_sine, -across * sine, down * rise_cosine},
         .size = {across * light_float(world->image_xscale[row]), down * light_float(world->image_yscale[row])},
-        .up = {-sine, -cosine},
+        .up = {-rise_sine, -rise_cosine},
         .plain = scene_plain(world, row)};
     scene_matrix(world, row, place.matrix);
     for (unsigned int at = 0u; at < 4u; at += 1u)

@@ -86,7 +86,7 @@ static void tool_line_read(const EachTextLengthCfg *args)
         (EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = args->text, .length = (unsigned int)args->length,
                     .at = entry->placement->at, .keys_out = s_keys, .keys_count_out = &count) == REDDO2D_READ);
     // a line of another statement stands there after an edit that the editor did not read yet
-    if (!reads || (count != (TOOL_PLACES + REDDO2D_PLACEMENT_VALUES)) ||
+    if (!reads || (count != (TOOL_PLACES + REDDO2D_PLACEMENT_KEYS)) ||
         (s_keys[s_values[GAME_TOOL_Y].row].at == REDDO2D_NONE))
     {
         return;
@@ -94,7 +94,11 @@ static void tool_line_read(const EachTextLengthCfg *args)
     unsigned int end = 0u;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        const unsigned int past = (s_keys[row].at != REDDO2D_NONE) ? (s_keys[row].at + s_keys[row].length) : 0u;
+        const int given = s_keys[row].at != REDDO2D_NONE;
+        const StatementWord word = {args->text + (given ? s_keys[row].at : 0u), s_keys[row].length};
+        // the end of a word is inside the text, whose length is an unsigned int
+        const unsigned int past =
+            given ? (unsigned int)(statement_word_end(args->text + args->length, word) - args->text) : 0u;
         end = (past > end) ? past : end;
     }
     const unsigned int first = s_keys[s_values[GAME_TOOL_X].row].at;

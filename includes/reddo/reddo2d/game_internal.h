@@ -44,8 +44,8 @@ typedef struct
 
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;
-// The keys of an object and their count, and the keys of an instance and their count (game_statement.c). Then the
-// keys of a light and their count (game_light.c)
+// The keys of an object and their count (game_statement.c), and the keys of an instance and their count
+// (game_instance.c). Then the keys of a light and their count (game_light.c)
 extern const StatementKey g_game_object_keys[];
 extern const unsigned int g_game_object_keys_count;
 extern const StatementKey g_game_instance_keys[];
@@ -74,6 +74,15 @@ unsigned int game_layers_read(StatementWord word, unsigned int *layers);
 // REDDO2D_RENDERING_LAYERS, and a comma comes between two. The answer is REDDO2D_READ, REDDO2D_RANGE for a number past
 // the layers, or REDDO2D_TWICE. A word that is no number or is empty gives its refusal (game_light.c)
 unsigned int game_rendering_read(StatementWord word, unsigned int *rendering);
+// An instance from the words of one line of the first walk. It keeps `at`, the place of its line in the text, and the
+// place of the word of its parent. The answer is REDDO2D_READ, or a refusal of game_format.md (game_instance.c)
+unsigned int game_instance_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
+// The object of each instance found, then its parent among the names of the instances. The names take a cell from
+// `owner`, which goes back. The answer is REDDO2D_READ, or a refusal at the line in `line_out` (game_instance.c)
+unsigned int game_instances_found(Reddo2dGame *game, const char *text, unsigned int length, const CellOwner *owner,
+                                  unsigned int *line_out);
+// Each value that the line of an instance does not give, taken from its object (game_instance.c)
+void game_instances_filled(Reddo2dGame *game);
 // A point of a shape caster from the words of one line of the first walk. The point keeps `at`, the place of its line
 // in the text. The answer is REDDO2D_READ, or a refusal of game_format.md (game_caster.c)
 unsigned int game_caster_point_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);

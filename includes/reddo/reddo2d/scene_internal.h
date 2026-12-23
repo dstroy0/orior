@@ -41,20 +41,23 @@ EMBED_INLINE void scene_matrix(const Reddo2dWorld *world, unsigned int row, floa
     const float down = (float)world->image_yscale[row] / (float)SCENE_WHOLE;
     const float cosine = (float)world->turn_cosine[row] / (float)SCENE_WHOLE;
     const float sine = (float)world->turn_sine[row] / (float)SCENE_WHOLE;
+    const float rise_cosine = (float)world->rise_cosine[row] / (float)SCENE_WHOLE;
+    const float rise_sine = (float)world->rise_sine[row] / (float)SCENE_WHOLE;
     matrix[0] = across * cosine;
-    matrix[1] = down * sine;
+    matrix[1] = down * rise_sine;
     matrix[2] = -across * sine;
-    matrix[3] = down * cosine;
+    matrix[3] = down * rise_cosine;
 }
 
-// 1 where the row `row` has a scale of 1 or -1 on each axis and no turn. A turn below 0.22 degrees has a cosine of 1
-// in 16.16, and its sine alone shows it
+// 1 where the row `row` has a scale of 1 or -1 on each axis, no turn and no skew. A turn below 0.22 degrees has a
+// cosine of 1 in 16.16, and its sine alone shows it
 EMBED_INLINE int scene_plain(const Reddo2dWorld *world, unsigned int row)
 {
     const embed_i32 across = world->image_xscale[row];
     const embed_i32 down = world->image_yscale[row];
     return ((across == SCENE_WHOLE) || (across == -SCENE_WHOLE)) && ((down == SCENE_WHOLE) || (down == -SCENE_WHOLE)) &&
-           (world->turn_cosine[row] == SCENE_WHOLE) && (world->turn_sine[row] == 0);
+           (world->turn_cosine[row] == SCENE_WHOLE) && (world->turn_sine[row] == 0) &&
+           (world->rise_cosine[row] == SCENE_WHOLE) && (world->rise_sine[row] == 0);
 }
 
 // The alpha cutoff of `object` as a byte. A pixel at or above the cutoff marks the stencil, as Unity's test keeps it.

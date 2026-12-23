@@ -522,6 +522,35 @@ static int refused(const char *text, unsigned int answer, unsigned int line)
     return (read_of(text, &at) == answer) && (at == line) && (s_game.count.objects == 0u);
 }
 
+// The names of the instances of a game, and the parents that they name. A name can come after its use in a line, and a
+// name in quotes can have a blank
+static void parents_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(read_of("game g\nobject a\ninstance a 10 20 name body\ninstance a 5 0 parent body name \"left arm\"\n"
+                      "instance a 1 1 depth 3 parent \"left arm\"\ninstance a 2 2 name \"\"\n",
+                      &line) == REDDO2D_READ,
+              "a line of three instances, each in the one before it, reads");
+    const Reddo2dPlacement *const placements = s_game.placements;
+    cli_check((placements[0].parent == REDDO2D_NONE) && (placements[1].parent == 0u) && (placements[2].parent == 1u) &&
+                  (placements[3].parent == REDDO2D_NONE),
+              "each instance has the place of its parent");
+    cli_check(same(placements[0].name, "body") && same(placements[1].name, "left arm") &&
+                  same(placements[2].name, "") && same(placements[3].name, "") &&
+                  (placements[2].value[REDDO2D_PLACEMENT_DEPTH] == REDDO2D_FIXED(3)),
+              "an instance keeps its name beside its values");
+    cli_check(refused("game g\nobject a\ninstance a 0 0 parent b\ninstance a 0 0 name b\n", REDDO2D_NAME_UNKNOWN, 3u),
+              "a parent on a later line is a refusal at the line of its child");
+    cli_check(refused("game g\nobject a\ninstance a 0 0 name b\ninstance a 0 0 name c\ninstance a 0 0 name b\n",
+                      REDDO2D_TWICE, 5u),
+              "a name that comes twice is a refusal at the second line");
+    cli_check(refused("game g\nobject a\ninstance a 0 0 name b parent b\n", REDDO2D_NAME_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\ninstance a 0 0\ninstance a 0 0 parent a\n", REDDO2D_NAME_UNKNOWN, 4u) &&
+                  refused("game g\nobject a\ninstance a 0 0 name \"\"\ninstance a 0 0 parent \"\"\n",
+                          REDDO2D_NAME_UNKNOWN, 4u),
+              "an instance is no parent of its own, and neither an object nor an instance with no name is one");
+}
+
 // the codes of the variables that the world keeps have room for one more below the codes of the alarms
 _Static_assert(REDDO2D_VARIABLE_ALARM > (REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY + 1u),
                "a new variable of the world must have a code");
@@ -806,5 +835,6 @@ int program_main(int word_count, char **words)
     light_refusals_checked();
     bound_lights_checked();
     placements_checked();
+    parents_checked();
     return cli_on_check();
 }

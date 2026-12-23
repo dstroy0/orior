@@ -7,7 +7,6 @@
 //
 // A row that goes stays in the tables until the end of the step. Then one pass over each table moves each row that
 // stays down over the rows that went, with no branch
-#include "../../codecs/blake3/blake3.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
@@ -244,7 +243,9 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     world->image_speed[row] = kept->value[REDDO2D_OBJECT_IMAGE_SPEED];
     world->image_xscale[row] = kept->value[REDDO2D_OBJECT_IMAGE_XSCALE];
     world->image_yscale[row] = kept->value[REDDO2D_OBJECT_IMAGE_YSCALE];
+    world->image_shear[row] = 0;
     world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ANGLE, kept->value[REDDO2D_OBJECT_IMAGE_ANGLE]);
+    world_tree_made(world, row);
     world->image_alpha[row] = kept->value[REDDO2D_OBJECT_IMAGE_ALPHA];
     world->depth[row] = kept->value[REDDO2D_OBJECT_DEPTH];
     world->strength[row] = kept->value[REDDO2D_OBJECT_STRENGTH];
@@ -269,23 +270,49 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     return row;
 }
 
+// The row, which is in the world, gone from it with its destroy event. Its parent has one child less
+static void world_row_gone(Reddo2dWorld *world, unsigned int row)
+{
+    world->flags[row] &= ~REDDO2D_ALIVE;
+    for (unsigned int parent = world->object[row]; parent != REDDO2D_NONE; parent = world->game->objects[parent].parent)
+    {
+        world->number[parent] -= 1u;
+    }
+    const unsigned int up = world->parent[row];
+    if (up != REDDO2D_NONE)
+    {
+        world->children[up] -= 1u;
+    }
+    world_kind_run(world, row, REDDO2D_EVENT_DESTROY);
+}
+
 void world_gone(Reddo2dWorld *world, unsigned int row)
 {
     if ((world->flags[row] & REDDO2D_ALIVE) == 0u)
     {
         return;
     }
-    world->flags[row] &= ~REDDO2D_ALIVE;
-    for (unsigned int parent = world->object[row]; parent != REDDO2D_NONE; parent = world->game->objects[parent].parent)
+    world_row_gone(world, row);
+    // Each sweep takes the rows whose parent went, until one sweep takes none. A row before its parent goes in the
+    // sweep after that of its parent
+    unsigned int took = world->children[row];
+    while (took != 0u)
     {
-        world->number[parent] -= 1u;
+        took = 0u;
+        for (unsigned int below = 0u; below < world->count; below += 1u)
+        {
+            const unsigned int up = world->parent[below];
+            const int orphan = (up != REDDO2D_NONE) && ((world->flags[up] & REDDO2D_ALIVE) == 0u);
+            if (orphan && ((world->flags[below] & REDDO2D_ALIVE) != 0u))
+            {
+                world_row_gone(world, below);
+                took += 1u;
+            }
+        }
     }
-    world_kind_run(world, row, REDDO2D_EVENT_DESTROY);
 }
 
-// The rows of the table `rows` whose instance is in the world, moved to its start in their order. The answer is their
-// count
-static unsigned int world_column_kept(embed_u32 *rows, const embed_u32 *flags, unsigned int count)
+unsigned int world_column_kept(embed_u32 *rows, const embed_u32 *flags, unsigned int count)
 {
     unsigned int kept = 0u;
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -309,6 +336,7 @@ void world_compacted(Reddo2dWorld *world)
     {
         (void)world_column_kept(turned[column], flags, world->count);
     }
+    world_tree_compacted(world);
     // the placements are of an editor alone, and thus the digest and world_columns do not have them
     (void)world_column_kept((embed_u32 *)world->placement, flags, world->count);
     // the flags are the last of the columns, and thus each pass before the last reads them whole
@@ -320,10 +348,31 @@ void world_compacted(Reddo2dWorld *world)
     world->count = kept;
 }
 
-// The placement `index` of the game made at the start, with the values that the game gives it. Its create runs after
+// The row of the placement `index` in the world, REDDO2D_NONE where it did not come or went. A parent comes a short way
+// before its children in most games, and thus the walk begins at the last row
+static unsigned int world_placed_row(const Reddo2dWorld *world, unsigned int index)
+{
+    for (unsigned int row = world->count; row > 0u; row -= 1u)
+    {
+        if (world->placement[row - 1u] == index)
+        {
+            return ((world->flags[row - 1u] & REDDO2D_ALIVE) != 0u) ? (row - 1u) : REDDO2D_NONE;
+        }
+    }
+    return REDDO2D_NONE;
+}
+
+// The placement `index` of the game made at the start, with the values that the game gives it. Its create runs after.
+// A placement whose parent is not in the world does not come
 static void world_placed(Reddo2dWorld *world, unsigned int index)
 {
     const Reddo2dPlacement *const placement = &world->game->placements[index];
+    const int nested = placement->parent != REDDO2D_NONE;
+    const unsigned int up = nested ? world_placed_row(world, placement->parent) : REDDO2D_NONE;
+    if (nested && (up == REDDO2D_NONE))
+    {
+        return;
+    }
     const unsigned int row = world_made(world, placement->object, placement->x, placement->y);
     if (row == REDDO2D_NONE)
     {
@@ -339,6 +388,11 @@ static void world_placed(Reddo2dWorld *world, unsigned int index)
     world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_YSCALE, value[REDDO2D_PLACEMENT_IMAGE_YSCALE]);
     world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ANGLE, value[REDDO2D_PLACEMENT_IMAGE_ANGLE]);
     world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ALPHA, value[REDDO2D_PLACEMENT_IMAGE_ALPHA]);
+    world_tree_made(world, row);
+    if (up != REDDO2D_NONE)
+    {
+        world_tree_placed(world, row, up);
+    }
     world_kind_run(world, row, REDDO2D_EVENT_CREATE);
 }
 
@@ -361,6 +415,7 @@ void reddo2d_world_put(const Reddo2dWorldCfg *args)
         world->yprevious[row] = world->y[row];
         world_ragdoll_carried(world, row, (embed_i64)world->x[row] - x, (embed_i64)world->y[row] - y);
     }
+    world_tree_followed(world, 1u);
 }
 
 unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
@@ -399,6 +454,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     world->ragdolls_down = 0u;
     world_objects_worked(world);
     world->turns = 0u;
+    world->nested = 0u;
     for (unsigned int object = 0u; object < game->count.objects; object += 1u)
     {
         world->turns |= (game->objects[object].value[REDDO2D_OBJECT_IMAGE_ANGLE] != 0) ? 1u : 0u;
@@ -406,7 +462,10 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     for (unsigned int at = 0u; at < game->count.placements; at += 1u)
     {
         world->turns |= (game->placements[at].value[REDDO2D_PLACEMENT_IMAGE_ANGLE] != 0) ? 1u : 0u;
+        world->nested |= (game->placements[at].parent != REDDO2D_NONE) ? 1u : 0u;
     }
+    // a parent can turn its children
+    world->turns |= world->nested;
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
         const Reddo2dAction *const action = &game->rules[rule].action;
@@ -445,6 +504,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
         world_room_entered(world, 0u);
     }
     world_game_run(world, REDDO2D_EVENT_CREATE, NULL);
+    world_tree_followed(world, 1u);
     return REDDO2D_READ;
 }
 
@@ -516,5 +576,6 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
     {
         blake3_taken(&hash, turned[column], (unsigned long long)world->count * sizeof(embed_u32));
     }
+    world_tree_digest(world, &hash);
     blake3_digest(&hash, args->digest_out);
 }

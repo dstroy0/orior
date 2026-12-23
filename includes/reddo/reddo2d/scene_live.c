@@ -266,6 +266,8 @@ SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int 
     const embed_i64 yscale = (ragdoll == NULL) ? world->image_yscale[row] : (down * SCENE_WHOLE);
     const embed_i64 cosine = (ragdoll == NULL) ? world->turn_cosine[row] : SCENE_WHOLE;
     const embed_i64 sine = (ragdoll == NULL) ? world->turn_sine[row] : 0;
+    const embed_i64 rise_cosine = (ragdoll == NULL) ? world->rise_cosine[row] : SCENE_WHOLE;
+    const embed_i64 rise_sine = (ragdoll == NULL) ? world->rise_sine[row] : 0;
     const embed_i64 wide = across * xscale;
     const embed_i64 high = down * yscale;
     return (SceneLive){
@@ -273,8 +275,8 @@ SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int 
         y,
         across,
         down,
-        {(xscale * cosine) / SCENE_WHOLE, (yscale * sine) / SCENE_WHOLE, -(xscale * sine) / SCENE_WHOLE,
-         (yscale * cosine) / SCENE_WHOLE},
+        {(xscale * cosine) / SCENE_WHOLE, (yscale * rise_sine) / SCENE_WHOLE, -(xscale * sine) / SCENE_WHOLE,
+         (yscale * rise_cosine) / SCENE_WHOLE},
         ((wide == 0) || (high == 0)) ? 0 : ((wide > high) ? wide : high),
         scene->live[sprite],
         same ? live_pose(scene, before, world->image_index_previous[row]) : after,

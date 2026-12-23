@@ -51,7 +51,7 @@ static const char s_game[] = "game tools\n"
                              "instance hero 160 90\n"
                              "instance crate 60 40  image_angle 90 depth 3 image_xscale 2\n"
                              "instance none 260 140\n"
-                             "instance flag 100 140\n";
+                             "instance flag 100 140 name \"far flag\"\n";
 
 // the instances of the game, in their order
 #define HERO 0u
@@ -428,11 +428,11 @@ static void center_checked(void)
     cli_check((aside.x == flag.x + room_pixels(4)) && (aside.y == flag.y),
               "with Center the gizmo is at the middle of a square beside its place");
     cli_check(dragged(aside.x + aside.ring, aside.y, aside.x, aside.y - aside.ring, 0u) &&
-                  view_holds("instance flag 104 144 image_angle 90\n") && undone(),
+                  view_holds("instance flag 104 144 name \"far flag\" image_angle 90\n") && undone(),
               "with Center a turn goes round the middle of the square, and the place follows");
     control_pressed(R2D_GAMEVIEW_TOOL_PLACE);
     cli_check(dragged(flag.x + aside.ring, flag.y, flag.x, flag.y - aside.ring, 0u) &&
-                  view_holds("instance flag 100 140 image_angle 90\n") && undone(),
+                  view_holds("instance flag 100 140 name \"far flag\" image_angle 90\n") && undone(),
               "with Pivot a turn keeps the place");
 }
 

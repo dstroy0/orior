@@ -8,6 +8,8 @@
 // window, and thus the scale of the window goes on the place alone. The filter of the page of the atlas gives the
 // pixels between two texels.
 //
+// A child with a turn in a parent with two sizes of scale draws with its skew.
+//
 // The light of an instance and the points of its caster take the scale and the turn too. The radius of a spot keeps
 // its pixels at each scale. A sprite light gives a box that turns about its middle, with its way up in the way that it
 // faces.
@@ -269,6 +271,23 @@ static void scaled_checked(void)
     s_world.image_xscale[row_of("hero")] = REDDO2D_FIXED(2);
     cli_check((drawn(REDDO2D_FIXED(1)) == 0u) && (instances_shown()->shown_count == 0u),
               "a frame with no pixels draws nothing at each scale, and the compositor refuses nothing");
+}
+
+// The leaf has a scale of 2 and a turn of 45 degrees, and its parent is two times as wide as it is tall. The square of
+// 8 pixels is thus a diamond about 12.2, 11.8, with 11.3 pixels to its left and right and 5.7 up and down. A turned box
+// with no skew covers other pixels
+static void skewed_checked(void)
+{
+    const int shown =
+        shown_of(CHECK_LIT("object frame\nobject leaf sprite_index a.hero\n",
+                           "") "instance frame 15 16 name wide image_xscale 2\n"
+                               "instance leaf 0 0 image_xscale 2 image_yscale 2 image_angle 45 parent wide\n",
+                 s_atlas_text);
+    cli_check(shown && red_at(3u, 11u) && red_at(21u, 11u) && red_at(12u, 7u) && red_at(12u, 16u),
+              "a child with a turn in a wide parent draws to each corner of its diamond");
+    cli_check(!red_at(3u, 8u) && !red_at(21u, 8u) && !red_at(3u, 15u) && !red_at(21u, 15u) && !red_at(12u, 5u) &&
+                  !red_at(12u, 18u),
+              "the skew leaves the pixels past the sides of the diamond");
 }
 
 // The hero is two texels wide at a scale of 8 across. Thus the red goes from 12 to 19 and the green from 20 on
@@ -549,6 +568,8 @@ static void ragdoll_checked(void)
     s_world.image_xscale[hero] = REDDO2D_FIXED(2);
     s_world.turn_cosine[hero] = 0;
     s_world.turn_sine[hero] = REDDO2D_FIXED(1);
+    s_world.rise_cosine[hero] = 0;
+    s_world.rise_sine[hero] = REDDO2D_FIXED(1);
     cli_check((drawn(REDDO2D_FIXED(1)) == 0u) && capsule_is(10, 10, 8, 14, 1),
               "live limbs with a ragdoll take no scale and no turn");
     s_scene.live[sprite] = NULL;
@@ -576,6 +597,7 @@ int program_main(int word_count, char **words)
               "the compositor of the check begins, and its map reads");
     turned_checked();
     scaled_checked();
+    skewed_checked();
     filtered_checked();
     cli_check(compositor_begun(1u), "the compositor of the lights begins");
     spot_checked();

@@ -370,10 +370,18 @@ typedef struct
 #define REDDO2D_PLACEMENT_IMAGE_ANGLE 5u
 #define REDDO2D_PLACEMENT_IMAGE_ALPHA 6u
 #define REDDO2D_PLACEMENT_VALUES 7u
+// The keys of the line of an instance: its values, then its name and its parent
+#define REDDO2D_PLACEMENT_NAME 7u
+#define REDDO2D_PLACEMENT_PARENT 8u
+#define REDDO2D_PLACEMENT_KEYS 9u
 
 // An instance at the start of the game: the place of its object, and its place in 16.16. Then its values in 16.16,
-// and a bit for each value that its line gives. After the read, each other value is that of the object. Then its
-// line, and the place of its line in the text
+// and a bit for each key that its line gives. After the read, each other value is that of the object.
+//
+// Then comes its name, empty where its line gives none. Then comes the place of its parent among the instances of the
+// start, REDDO2D_NONE where it has none. A parent stands before its children. The place and the values of an instance
+// with a parent are local, inside the Transform of the parent (transform.h). Last come its line, and the place of its
+// line in the text
 typedef struct
 {
     unsigned int object;
@@ -381,6 +389,8 @@ typedef struct
     embed_i32 y;
     embed_i32 value[REDDO2D_PLACEMENT_VALUES];
     unsigned int given;
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int parent;
     unsigned int line;
     unsigned int at;
 } Reddo2dPlacement;

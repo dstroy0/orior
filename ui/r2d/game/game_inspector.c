@@ -12,23 +12,26 @@
 #include "../../../includes/editor/document.h"
 #include "../../../includes/editor/view.h"
 #include "../../../includes/reddo/reddo2d/answer.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_layer_rows.h"
 #include "game_live_rows.h"
 #include "game_sections.h"
 #include "memoria_operor/memoria_operor.h"
 
-// a key and its value, a gap before each, and the 0 at the end
+// a key and its value, a gap before each, the quotes of the value and the 0 at the end
 #define GAME_INSPECTOR_ENTRY_BYTES (R2D_GAME_EDITOR_VALUE_BYTES + 64u)
 
 // A row of the inspector and the places in the text that its write needs. First the row as the window shows it. Then
-// the place of its line, of its value and of its key, and the place after the last word of its line. Last, 1 for a
-// head statement that no line gives: its write adds its line after the line of the statement `game`
+// the place of its line, the place of its value and the place past it, each with its quotes. Then the place of its key
+// and the place after the last word of its line. Last, 1 for a head statement that no line gives: its write adds its
+// line after the line of the statement `game`
 typedef struct
 {
     R2dGameEditorRow shown;
     unsigned int line_at;
     unsigned int at;
+    unsigned int past;
     unsigned int from;
     unsigned int end;
     unsigned int added;
@@ -150,6 +153,7 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
     {
         const Reddo2dGameKey *const read = &s_keys[key];
         const unsigned int given = read->at != REDDO2D_NONE;
+        const StatementWord word = {text + (given ? read->at : 0u), read->length};
         GameInspectorRow *const row = &s_inspector.rows[first + key];
         const unsigned int fits = read->length < R2D_GAME_EDITOR_VALUE_BYTES;
         row->shown = (R2dGameEditorRow){.key = read->key,
@@ -169,9 +173,13 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
         row->shown.value[bytes] = '\0';
         row->shown.length = bytes;
         row->line_at = at;
-        row->at = read->at;
+        // each end of a word is inside the text, whose length is an unsigned int
+        row->at = given ? (unsigned int)(statement_word_from(text, word) - text) : REDDO2D_NONE;
+        row->past = given ? (unsigned int)(statement_word_end(text + length, word) - text) : 0u;
         row->from = read->from;
-        end = (given && ((read->at + read->length) > end)) ? (read->at + read->length) : end;
+        // a row of the head of the game can stand here before
+        row->added = 0u;
+        end = (row->past > end) ? row->past : end;
     }
     for (unsigned int key = 0u; key < count; key += 1u)
     {
@@ -423,7 +431,7 @@ static int inspector_span(const GameInspectorRow *row, const char *line, GameIns
     {
         const unsigned int start = (empty && (row->from != REDDO2D_NONE)) ? row->from : row->at;
         *from = start - row->line_at;
-        *to = (row->at + row->shown.length) - row->line_at;
+        *to = row->past - row->line_at;
         // Explicit cast reads the byte before the key as the unsigned byte that chr seeks
         const int gap = empty && (*from > 0ULL) &&
                         (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_gaps, .cap = 2u,
@@ -442,7 +450,13 @@ static int inspector_span(const GameInspectorRow *row, const char *line, GameIns
             mmgr_line_ch(&put, ' ');
         }
     }
+    // a word with a gap goes in quotes
+    const int parted =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s_inspector.field, .cap = s_inspector.field_length,
+                   .other = s_gaps, .other_cap = sizeof(s_gaps) - 1u) != s_inspector.field_length;
+    mmgr_line_put(&put, parted ? "\"" : "");
     mmgr_line_put(&put, s_inspector.field);
+    mmgr_line_put(&put, parted ? "\"" : "");
     const size_t bytes = mmgr_line_finish(&put);
     entry->length = empty ? 0ULL : bytes;
     return (s_inspector.refused == REDDO2D_READ) && !(empty && (row->shown.given == 0u));
