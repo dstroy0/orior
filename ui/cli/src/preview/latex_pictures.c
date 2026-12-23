@@ -15,6 +15,8 @@
 // the most bytes of a PDF file, and the most pixels that one of its pages draws in
 #define PICTURE_PDF_BYTES 0x4000000ULL
 #define PICTURE_PDF_PIXELS (1ULL << 24u)
+// the pixels that the window keeps before a new picture lets the others go
+#define PICTURES_PIXELS (1ULL << 24u)
 
 // One picture that the window keeps: its path, its page there, and the time of its file's last write. Then the size of the place that it reads for. Then its raster, with no pixels where the file does not read, and whether a draw took it since the last
 // layout
@@ -228,9 +230,16 @@ const Raster *latex_picture_shown(const char *path, unsigned int page, unsigned 
     {
         at += 1u;
     }
-    if (at == LATEX_PICTURES)
+    // the pixels of the other pictures, where this one does not have its raster yet
+    const int ready = (at < s_picture_count) && (s_pictures[at].width == width) && (s_pictures[at].height == height);
+    unsigned long long pixels = 0ULL;
+    for (unsigned int one = 0u; !ready && (one < s_picture_count); one += 1u)
     {
-        // a full table lets each picture go, and those that still draw read again
+        pixels += (one != at) ? (unsigned long long)s_pictures[one].raster.width * s_pictures[one].raster.height : 0ULL;
+    }
+    if ((at == LATEX_PICTURES) || (pixels > PICTURES_PIXELS))
+    {
+        // a full table, or too many pixels, lets each picture go, and those that still draw read again
         for (unsigned int one = 0u; one < s_picture_count; one += 1u)
         {
             latex_picture_released(&s_pictures[one].raster);

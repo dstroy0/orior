@@ -8,6 +8,8 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../preview/latex_pictures.h"
+#include "../preview/preview.h"
 #include "../remote/remote_views.h"
 #include "archive.h"
 #include "files.h"
@@ -250,6 +252,14 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
         {
             EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = args->err_msg);
             return CLI_FILES_OPEN_REFUSED;
+        }
+        PdfHead head = {0};
+        if ((EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = args->file) == CLI_PREVIEW_PDF) &&
+            latex_picture_page(path, 0u, &head))
+        {
+            FilesStored empty = {args->key, 0, 0};
+            files_bytes_stored(&(EachBytesSizeCfg){.context = &empty, .bytes = "", .size = 0ULL});
+            return empty.stored ? CLI_FILES_OPEN_PAGES : CLI_FILES_OPEN_REFUSED;
         }
         if (size > CLI_WINDOW_FROM)
         {

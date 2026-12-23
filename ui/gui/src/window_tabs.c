@@ -397,8 +397,10 @@ void window_tab_save(const GuiWindowCtx *args)
     char relative[PATH_MAX_LEN];
     const char *const root = command_line_root();
     if (!editor_view_key(&(ViewAtCfg){.at = args->at, .key_out = key}) ||
-        !view_path_at(&(ViewAtCfg){.at = args->at, .path_out = relative}) || (root == NULL))
+        !view_path_at(&(ViewAtCfg){.at = args->at, .path_out = relative}) || (root == NULL) ||
+        (EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = relative) == CLI_PREVIEW_PDF))
     {
+        // a PDF file shows its pages, and its view has no text to save
         return;
     }
     // Git Blame reads the saved file again at the next step

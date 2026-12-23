@@ -3,7 +3,8 @@
 // preview.h: the live preview of the displayed view, as the window draws it beside the text or alone over it. It holds
 // the type of preview that a file's path has, and the mode, chosen once for every file and saved. Also the view that
 // the preview is bound to. Then the step that sets the view's text out again as it changes, at max once a look. A
-// Markdown text and a LaTeX text go as items (cli_preview.c, preview_markdown.c, preview_latex.c).
+// Markdown text and a LaTeX text go as items (cli_preview.c, preview_markdown.c, preview_latex.c). A PDF file has no text,
+// and its pages go as items from the file itself (preview_pdf.c).
 //
 // The items are in two movable cells with their size: the items with the blocks after them, and the text that the items
 // draw. The call reads them out by copy at each site. Each item is a row of the first cell, sorted by its top. It is a
@@ -30,7 +31,7 @@ typedef struct CliPreviewScrollCfg CliPreviewScrollCfg;
 typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 
 // The types of preview a file has by its path's ending: none, Markdown, HTML, CSS, SVG, Mermaid and LaTeX. Then a
-// file of requests
+// file of requests, and a PDF file
 #define CLI_PREVIEW_NONE 0u
 #define CLI_PREVIEW_MARKDOWN 1u
 #define CLI_PREVIEW_HTML 2u
@@ -39,6 +40,7 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_MERMAID 5u
 #define CLI_PREVIEW_LATEX 6u
 #define CLI_PREVIEW_REQUESTS 7u
+#define CLI_PREVIEW_PDF 8u
 
 // The modes: no preview, the preview beside the text, and the preview alone over the editor's rectangle. Also the
 // setting in orior's folder that holds the mode, and the setting that holds the preview's share of the editor's width
@@ -192,10 +194,11 @@ typedef struct
 void cli_preview_begin(const CliPreviewCfg *args);
 // the type of preview that the file at `path` has, CLI_PREVIEW_NONE for none
 unsigned int cli_preview_type(const CliPreviewCfg *args);
-// the mode
+// the mode, and CLI_PREVIEW_ALONE while the view of a PDF file is bound, which has no text beside its pages
 unsigned int cli_preview_mode_get(const CliPreviewCfg *args);
 // the mode set for every file, and saved. It is the mode that `word` reads, off, beside or alone, where `word` is not
-// NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already
+// NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already. The pages of a PDF file
+// show in any mode, thus a `mode` with no word changes nothing while they show
 void cli_preview_mode_set(const CliPreviewCfg *args);
 // The preview's share of the editor's width beside the text, in thousandths, 0 for half
 unsigned int cli_preview_share_get(const CliPreviewCfg *args);
@@ -207,8 +210,10 @@ int cli_preview_show(const CliPreviewCfg *args);
 // the step at `now_ms` for the view under `key`, shown in a rectangle `width_px` by `height_px` frame pixels at
 // `scale`. The view stays bound. The call arranges the text again where it changed since the last look, and a look is
 // due or the width moved. The top follows the view's where the editor moved it, and the block of the cursor's line gets
-// the mark. A LaTeX text reads its \input and \include files from its folder under `root`, the open tree's top, and
-// none where it is NULL. 1 where the preview draws anew
+// the mark. 1 where the preview draws anew
+//
+// A LaTeX text reads its \input and \include files from its folder under `root`, the open tree's top, and none where it
+// is NULL. The pages of a PDF file go out again when the file changes and reads
 int cli_preview_step(const CliPreviewCfg *args);
 // when the next look is due, 0 for none
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args);
@@ -316,6 +321,10 @@ EMBED_TABLE_STORAGE CliPreviewItemNs cli_preview_item EMBED_UNUSED = {
 // last fills the rectangle. In the beside mode, the call passes the source line at the new top to the view as its
 // scroll. Then it reads the view's top back. Thus the follow leads nothing. 1 where the top moved
 int cli_preview_scroll_by(const CliPreviewScrollCfg *args);
+// The key `name` given to the pages of a PDF file, which its view has no text to move in. An arrow moves the top by a row,
+// and a page key by the rectangle less a row. Home and End go to the first page and the last. 1 where the pages took the
+// key, else 0
+int cli_preview_scroll_key(const CliPreviewScrollCfg *args);
 // the top, in the items' unit
 int cli_preview_scroll_top(const CliPreviewScrollCfg *args);
 // the source line at the top `top_px`, between the two blocks that it is between. Its fraction of a line, in 65536ths,
@@ -331,18 +340,21 @@ struct CliPreviewScrollCfg
     unsigned long long line;
     unsigned int line_fraction;
     unsigned int *fraction_out;
+    const char *name;
 };
 
 typedef struct
 {
     int (*by)(const CliPreviewScrollCfg *args);
+    int (*key)(const CliPreviewScrollCfg *args);
     int (*top)(const CliPreviewScrollCfg *args);
     unsigned long long (*line_at)(const CliPreviewScrollCfg *args);
     int (*top_of)(const CliPreviewScrollCfg *args);
 } CliPreviewScrollNs;
-EMBED_TABLE_LAYOUT(CliPreviewScrollNs, by, top, line_at, top_of);
+EMBED_TABLE_LAYOUT(CliPreviewScrollNs, by, key, top, line_at, top_of);
 EMBED_TABLE_STORAGE CliPreviewScrollNs cli_preview_scroll EMBED_UNUSED = {
     .by = cli_preview_scroll_by,
+    .key = cli_preview_scroll_key,
     .top = cli_preview_scroll_top,
     .line_at = cli_preview_scroll_line_at,
     .top_of = cli_preview_scroll_top_of,

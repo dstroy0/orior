@@ -73,6 +73,20 @@ static int stepped(const char *key, const WindowFrame *frame, unsigned long long
                       .height_px = frame->preview.height, .scale = frame->scale);
 }
 
+// the same for the view of a PDF file, which the preview reads from the tree
+static int sheet_stepped(const char *key, const WindowFrame *frame, unsigned long long now_ms)
+{
+    return EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = key, .root = s_root, .now_ms = now_ms,
+                      .width_px = frame->preview.width, .height_px = frame->preview.height, .scale = frame->scale);
+}
+
+// a PDF file of two pages, each with a box of the color `ink_` on it
+#define SHEET_OF(ink_)                                                                                                \
+    "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R 3 0 R] "       \
+    "/Count 2 /MediaBox [0 0 400 600] >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n" \
+    "4 0 obj << /Length 32 >> stream\n" ink_ " rg 50 50 300 500 re f      \nendstream endobj\n"                      \
+    "trailer << /Root 1 0 R >>\n%%EOF\n"
+
 // the item reading `text` whole: its row, or the count where none does
 static unsigned int run_reading(const char *text)
 {
@@ -309,6 +323,53 @@ int program_main(int word_count, char **words)
     const unsigned int left = colored_in(&raster, frame.preview, red);
     cli_check((left > 0u) && (left <= ((reds / 4u) * 3u)) && (drawn_in(&raster, over) == 0u),
               "a picture cut by the top of the rectangle draws the rest of it");
+
+    // A PDF file opens as its pages alone in any mode, and follows its file
+    static const char s_red_sheet[] = SHEET_OF("1 0 0");
+    static const char s_blue_sheet[] = SHEET_OF("0 0 1");
+    file_written("notes/sheet.pdf", s_red_sheet);
+    EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "off");
+    why.at = 0ULL;
+    const int pdf_place = view_file_open(s_root, "notes/sheet.pdf", 40u, 120u, NULL, &why);
+    char pdf_key[NAME_MAX_LEN];
+    cli_check((pdf_place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)pdf_place, .key_out = pdf_key}),
+              "a PDF file opens as a view");
+    now_ms += CLI_PREVIEW_LOOK_MS;
+    cli_check(sheet_stepped(pdf_key, &frame, now_ms) &&
+                  (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms) == CLI_PREVIEW_ALONE),
+              "and shows its pages alone where the mode is off");
+    drawn(&raster, &glyphs, palette, &frame);
+    cli_check(colored_in(&raster, frame.preview, red) > 10000u, "its page draws");
+    now_ms += CLI_PREVIEW_LOOK_MS;
+    cli_check(!sheet_stepped(pdf_key, &frame, now_ms), "a file that does not change draws nothing anew");
+    const ViewInput typed = {.type = VIEW_TEXT, .text = "x", .length = 1ULL};
+    view_input(pdf_key, &typed);
+    char sheet_path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes/sheet.pdf", .joined = sheet_path);
+    unsigned long long sheet_size = 0ULL;
+    cli_check(EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = pdf_key, .full = sheet_path, .err_msg = &why) &&
+                  platform_file_size(sheet_path, &sheet_size) && (sheet_size == sizeof(s_red_sheet) - 1u) &&
+                  !view_modified(&(ViewCfg){.key = pdf_key}),
+              "text typed on its view goes nowhere, and a save leaves the file as it is");
+    // a write that stops half way keeps the pages that show, and the whole file then takes their place
+    file_written("notes/sheet.pdf", "%PDF-1.4\n1 0 obj << /Type");
+    now_ms += CLI_PREVIEW_LOOK_MS;
+    (void)sheet_stepped(pdf_key, &frame, now_ms);
+    drawn(&raster, &glyphs, palette, &frame);
+    cli_check(colored_in(&raster, frame.preview, red) > 10000u, "a file that does not read yet keeps the pages");
+    file_written("notes/sheet.pdf", s_blue_sheet);
+    now_ms += CLI_PREVIEW_LOOK_MS;
+    cli_check(sheet_stepped(pdf_key, &frame, now_ms), "a file written anew draws anew");
+    drawn(&raster, &glyphs, palette, &frame);
+    cli_check((colored_in(&raster, frame.preview, blue) > 10000u) && (colored_in(&raster, frame.preview, red) == 0u),
+              "with its new page");
+    const int sheet_top = EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0);
+    cli_check(EMBED_CALL(cli_preview_scroll.key, CliPreviewScrollCfg, .name = "End") &&
+                  (EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0) > sheet_top) &&
+                  EMBED_CALL(cli_preview_scroll.key, CliPreviewScrollCfg, .name = "Home") &&
+                  (EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0) == 0) &&
+                  !EMBED_CALL(cli_preview_scroll.key, CliPreviewScrollCfg, .name = "Tab"),
+              "the keys move its pages");
 
     raster.pixels = NULL;
     EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);

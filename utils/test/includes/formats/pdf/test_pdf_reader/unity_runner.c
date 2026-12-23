@@ -119,18 +119,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/formats/pdf/test_pdf_reader/test_pdf_reader.c");
-  run_test(test_a_box_fills_its_pixels_and_a_part_of_a_pixel_mixes, "test_a_box_fills_its_pixels_and_a_part_of_a_pixel_mixes", 76);
-  run_test(test_the_two_rules_of_a_fill_differ_where_a_path_goes_round_twice, "test_the_two_rules_of_a_fill_differ_where_a_path_goes_round_twice", 93);
-  run_test(test_a_curve_fills_as_a_circle, "test_a_curve_fills_as_a_circle", 104);
-  run_test(test_a_stroke_covers_its_width_its_joins_its_caps_and_its_dashes, "test_a_stroke_covers_its_width_its_joins_its_caps_and_its_dashes", 120);
-  run_test(test_a_clip_cuts_and_goes_with_its_state, "test_a_clip_cuts_and_goes_with_its_state", 153);
-  run_test(test_the_color_spaces_and_the_functions_give_their_colors, "test_the_color_spaces_and_the_functions_give_their_colors", 172);
-  run_test(test_an_alpha_and_a_blend_mode_mix_with_the_ground, "test_an_alpha_and_a_blend_mode_mix_with_the_ground", 197);
-  run_test(test_a_form_and_an_image_draw_in_their_places, "test_a_form_and_an_image_draw_in_their_places", 206);
-  run_test(test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text, "test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text", 236);
-  run_test(test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses, "test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses", 253);
-  run_test(test_a_page_copied_as_a_form_draws_the_same_in_another_pdf, "test_a_page_copied_as_a_form_draws_the_same_in_another_pdf", 283);
-  run_test(test_pages_of_the_research_papers_draw, "test_pages_of_the_research_papers_draw", 359);
+  run_test(test_a_box_fills_its_pixels_and_a_part_of_a_pixel_mixes, "test_a_box_fills_its_pixels_and_a_part_of_a_pixel_mixes", 75);
+  run_test(test_the_two_rules_of_a_fill_differ_where_a_path_goes_round_twice, "test_the_two_rules_of_a_fill_differ_where_a_path_goes_round_twice", 92);
+  run_test(test_a_curve_fills_as_a_circle, "test_a_curve_fills_as_a_circle", 103);
+  run_test(test_a_stroke_covers_its_width_its_joins_its_caps_and_its_dashes, "test_a_stroke_covers_its_width_its_joins_its_caps_and_its_dashes", 119);
+  run_test(test_a_clip_cuts_and_goes_with_its_state, "test_a_clip_cuts_and_goes_with_its_state", 152);
+  run_test(test_the_color_spaces_and_the_functions_give_their_colors, "test_the_color_spaces_and_the_functions_give_their_colors", 171);
+  run_test(test_an_alpha_and_a_blend_mode_mix_with_the_ground, "test_an_alpha_and_a_blend_mode_mix_with_the_ground", 196);
+  run_test(test_a_form_and_an_image_draw_in_their_places, "test_a_form_and_an_image_draw_in_their_places", 205);
+  run_test(test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text, "test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text", 235);
+  run_test(test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses, "test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses", 252);
+  run_test(test_a_page_copied_as_a_form_draws_the_same_in_another_pdf, "test_a_page_copied_as_a_form_draws_the_same_in_another_pdf", 282);
+  run_test(test_pages_of_the_research_papers_draw, "test_pages_of_the_research_papers_draw", 358);
 
   return UNITY_END();
 }

@@ -263,13 +263,14 @@ typedef struct
 int cli_files_search(const FilesRootOutErrMsgCfg *args);
 
 // What opening a file left: nothing, with why given; its text stored whole; its text paged; or a file that is not text,
-// nothing stored. Last, nothing yet: in the remote mode the far imp sends the text, and an open again after it comes
-// stores it
+// nothing stored. Then nothing yet: in the remote mode the far imp sends the text, and an open again after it comes
+// stores it. Last, a PDF file, which shows its pages, with a text of no bytes stored
 #define CLI_FILES_OPEN_REFUSED 0u
 #define CLI_FILES_OPEN_WHOLE 1u
 #define CLI_FILES_OPEN_PAGED 2u
 #define CLI_FILES_OPEN_NOT_TEXT 3u
 #define CLI_FILES_OPEN_WAITS 4u
+#define CLI_FILES_OPEN_PAGES 5u
 // The file at `file` of `root` opened under `key`. A text the window takes whole goes into the document store, and a
 // larger one opens in the pages. A file within an archive comes out of it first. Returns what that left (files_read.c)
 typedef struct

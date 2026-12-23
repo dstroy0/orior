@@ -637,6 +637,13 @@ static int cli_view_input_run(const ViewInputCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("view-frame.no-view-open-under"));
         return 0;
     }
+    const unsigned int type = args->input->type;
+    if (view->sealed && ((type == VIEW_TEXT) || (type == EDITOR_VIEW_KEY) || (type == VIEW_COMPLETE) ||
+                         (type == VIEW_REPLACE)))
+    {
+        // a view with no text to edit takes the input and does nothing with it
+        return 1;
+    }
     const int reserved = EMBED_CALL(view_input_taken, ViewCtx, .view = view, .key = args->key, .input = args->input,
                                     .err_msg = args->err_msg);
     (void)g_platform_guard->movable_buf_write(

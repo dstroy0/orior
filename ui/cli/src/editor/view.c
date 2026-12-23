@@ -7,6 +7,7 @@
 // A view reads the text's lines in jobs of the documents, and edits it through document_edit, one edit a time.
 // Each edit goes into a step with the text it took out. Thus an undo of the step writes that text back over what
 // it put in.
+#include "../preview/preview.h"
 #include "view_internal.h"
 
 // The views table: CLI_VIEWS records in one movable cell, taken once as the first view opens. A read copies a record
@@ -550,6 +551,7 @@ static int cli_view_open_run(const ViewCfg *args)
     (void)mmgr_line_finish(&pathed);
     view->rows = 1u;
     view->paged = paged;
+    view->sealed = EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = path) == CLI_PREVIEW_PDF;
     EMBED_CALL(cli_editorconfig.indent, CliEditorconfigCfg, .path = path, .indent = &view->indent);
     EMBED_CALL(view_language_read, ViewCtx, .view = view);
     EMBED_CALL(view_column_measure_all, ViewCtx, .view = view);

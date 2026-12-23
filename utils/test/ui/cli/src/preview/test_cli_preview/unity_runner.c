@@ -6,11 +6,13 @@
 #include "includes/editor/view.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_markdown.h"
+#include "ui/cli/src/preview/preview_pdf.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_type_answers_each_ending_and_none_for_others(void);
+extern void test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures(void);
 extern void test_mode_reads_its_word_turns_off_where_it_is_and_is_saved(void);
 extern void test_first_starts_at_the_outermost_block_at_a_top(void);
 extern void test_line_at_and_top_of_answer_each_other_between_two_blocks(void);
@@ -90,6 +92,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_type_answers_each_ending_and_none_for_others");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_mode_reads_its_word_turns_off_where_it_is_and_is_saved");
       UNITY_PRINT_EOL();
       UnityPrint("  test_first_starts_at_the_outermost_block_at_a_top");
@@ -112,15 +116,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/preview/test_cli_preview/test_cli_preview.c");
-  run_test(test_type_answers_each_ending_and_none_for_others, "test_type_answers_each_ending_and_none_for_others", 141);
-  run_test(test_mode_reads_its_word_turns_off_where_it_is_and_is_saved, "test_mode_reads_its_word_turns_off_where_it_is_and_is_saved", 161);
-  run_test(test_first_starts_at_the_outermost_block_at_a_top, "test_first_starts_at_the_outermost_block_at_a_top", 191);
-  run_test(test_line_at_and_top_of_answer_each_other_between_two_blocks, "test_line_at_and_top_of_answer_each_other_between_two_blocks", 210);
-  run_test(test_the_wheel_leads_the_view_and_the_follow_leads_nothing_back, "test_the_wheel_leads_the_view_and_the_follow_leads_nothing_back", 230);
-  run_test(test_a_scroll_by_the_editor_moves_the_top_and_none_goes_back, "test_a_scroll_by_the_editor_moves_the_top_and_none_goes_back", 249);
-  run_test(test_the_cursor_line_marks_its_block, "test_the_cursor_line_marks_its_block", 262);
-  run_test(test_a_press_follows_its_link_and_elsewhere_nothing, "test_a_press_follows_its_link_and_elsewhere_nothing", 280);
-  run_test(test_a_step_positions_the_text_again_only_where_it_changed, "test_a_step_positions_the_text_again_only_where_it_changed", 301);
+  run_test(test_type_answers_each_ending_and_none_for_others, "test_type_answers_each_ending_and_none_for_others", 142);
+  run_test(test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures, "test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures", 162);
+  run_test(test_mode_reads_its_word_turns_off_where_it_is_and_is_saved, "test_mode_reads_its_word_turns_off_where_it_is_and_is_saved", 188);
+  run_test(test_first_starts_at_the_outermost_block_at_a_top, "test_first_starts_at_the_outermost_block_at_a_top", 218);
+  run_test(test_line_at_and_top_of_answer_each_other_between_two_blocks, "test_line_at_and_top_of_answer_each_other_between_two_blocks", 237);
+  run_test(test_the_wheel_leads_the_view_and_the_follow_leads_nothing_back, "test_the_wheel_leads_the_view_and_the_follow_leads_nothing_back", 257);
+  run_test(test_a_scroll_by_the_editor_moves_the_top_and_none_goes_back, "test_a_scroll_by_the_editor_moves_the_top_and_none_goes_back", 276);
+  run_test(test_the_cursor_line_marks_its_block, "test_the_cursor_line_marks_its_block", 289);
+  run_test(test_a_press_follows_its_link_and_elsewhere_nothing, "test_a_press_follows_its_link_and_elsewhere_nothing", 307);
+  run_test(test_a_step_positions_the_text_again_only_where_it_changed, "test_a_step_positions_the_text_again_only_where_it_changed", 328);
 
   return UNITY_END();
 }

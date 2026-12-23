@@ -207,6 +207,16 @@ EMBED_INLINE int view_steps_room(const ViewCtx *args)
 int view_edit_cell_write(const ViewCtx *args)
 {
     unsigned int type = args->type;
+    if (args->view->sealed)
+    {
+        command_line_message_put(&(MessageCfg){.id = "document-store.no-text-stored-under",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->view->path},
+                                               .count = 1u});
+        g_platform_guard->buf_release(args->made, g_views_owner);
+        return 0;
+    }
     // the edit made, a paged text's through the pages, and the line cell read anew after it
     const Edit edit = {args->made->from, args->made->to, args->made->put, args->made->append_length};
     const Edit *const edits[1] = {&edit};

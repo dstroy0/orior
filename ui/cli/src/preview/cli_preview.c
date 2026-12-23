@@ -18,13 +18,17 @@
 #include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "latex_pictures.h"
 #include "preview_latex.h"
 #include "preview_markdown.h"
+#include "preview_pdf.h"
 
 // a scale's whole, in percent; a line's fraction's whole; and no block
 #define PREVIEW_SCALE_ONE 100
 #define PREVIEW_FRACTION 65536ULL
 #define PREVIEW_NONE_AT 0xffffffffu
+// the unscaled pixels that an arrow key moves the pages of a PDF file by
+#define PREVIEW_ROW 60
 
 // A path's ending and the type of preview it has
 typedef struct
@@ -40,7 +44,7 @@ static const PreviewEnding s_endings[] = {
     {"htm", CLI_PREVIEW_HTML},      {"xhtml", CLI_PREVIEW_HTML},        {"css", CLI_PREVIEW_CSS},
     {"svg", CLI_PREVIEW_SVG},       {"mmd", CLI_PREVIEW_MERMAID},       {"mermaid", CLI_PREVIEW_MERMAID},
     {"tex", CLI_PREVIEW_LATEX},     {"latex", CLI_PREVIEW_LATEX},       {"ltx", CLI_PREVIEW_LATEX},
-    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS},
+    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS}, {"pdf", CLI_PREVIEW_PDF},
 };
 
 // the modes' words, as the setting saves them and the command reads them, in the modes' order
@@ -50,6 +54,8 @@ static const char *const s_mode_words[3] = {"off", "beside", "alone"};
 // type of the bound view, and whether it has a view, with its key and its path. Also the text last set out with its
 // bytes, in a movable cell of its own, NULL where it has no bytes. Then the items set out from it, and whether they are
 // for it.
+//
+// Then the last write and the size of the PDF file that the preview last looked at.
 //
 // Then the width they had and the rectangle's height, in unscaled pixels, and the frame's scale in percent. Then the
 // scroll top in the items' unit, the millisecond of the last look at the text, and the view's top last seen. Last,
@@ -66,6 +72,8 @@ typedef struct
     unsigned long long source_length;
     CliPreviewItems items;
     int positioned;
+    unsigned long long file_modified;
+    unsigned long long file_size;
     int width_px;
     int height_px;
     int top_px;
@@ -95,6 +103,18 @@ typedef struct
     int here;
     int pixels;
 } PreviewCtx;
+
+// whether the bound view is of a PDF file, which shows its pages alone
+static int preview_sheets(void)
+{
+    return s_preview.bound && (s_preview.type == CLI_PREVIEW_PDF);
+}
+
+// the mode that the bound view shows in
+static unsigned int preview_mode_shown(void)
+{
+    return preview_sheets() ? CLI_PREVIEW_ALONE : s_preview.mode;
+}
 
 // the unscaled pixels that the pages fill across: the rectangle's width less a pad on each side, at least one
 EMBED_INLINE int pages_wide(const PreviewCtx *args)
@@ -243,7 +263,7 @@ EMBED_INLINE void top_led(const PreviewCtx *args)
 {
     s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = args->top_px);
     // items with no blocks have no source line to lead the view to
-    if ((s_preview.mode != CLI_PREVIEW_BESIDE) || !s_preview.bound || (s_preview.items.blocks == 0u))
+    if ((preview_mode_shown() != CLI_PREVIEW_BESIDE) || !s_preview.bound || (s_preview.items.blocks == 0u))
     {
         return;
     }
@@ -542,11 +562,15 @@ unsigned int cli_preview_type(const CliPreviewCfg *args)
 unsigned int cli_preview_mode_get(const CliPreviewCfg *args)
 {
     (void)args;
-    return s_preview.mode;
+    return preview_mode_shown();
 }
 
 void cli_preview_mode_set(const CliPreviewCfg *args)
 {
+    if ((args->mode_word == NULL) && preview_sheets())
+    {
+        return;
+    }
     unsigned int mode = (s_preview.mode == args->mode) ? CLI_PREVIEW_OFF : args->mode;
     for (unsigned int each = 0u; (args->mode_word != NULL) && (each < 3u); each += 1u)
     {
@@ -635,6 +659,8 @@ int cli_preview_show(const CliPreviewCfg *args)
     s_preview.type = EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = s_preview.path);
     s_preview.top_px = 0;
     s_preview.looked_ms = 0ULL;
+    s_preview.file_modified = 0ULL;
+    s_preview.file_size = 0ULL;
     s_preview.editor_top = editor_view_top(&(ViewAtCfg){.key = s_preview.key});
     s_preview.cursor_seen = 0;
     return 1;
@@ -730,16 +756,56 @@ static void preview_text_looked(const EachTextLengthCfg *args)
     }
 }
 
-// whether the bound view's type has items: Markdown and LaTeX
+// whether the bound view's type has items: Markdown, LaTeX and the pages of a PDF file
 static int preview_laid_out(void)
 {
-    return (s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX);
+    return (s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX) || preview_sheets();
+}
+
+// The bound PDF file under `root`, the tree's top, looked at, and its pages laid out where the file changed. A file that
+// does not read, as one that a program still writes, leaves the pages as they are until its next change. 1 where the
+// pages went out again
+static int preview_file_looked(const char *root)
+{
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_preview.path, .cap = PATH_MAX_LEN});
+    const unsigned long long name =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = s_preview.path, .at = length, .set = "/");
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    if (!EMBED_CALL(folder_found, PreviewCtx, .text = root, .folder_out = folder))
+    {
+        return 0;
+    }
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, s_preview.path + name);
+    unsigned long long modified = 0ULL;
+    unsigned long long size = 0ULL;
+    if ((mmgr_line_finish(&line) == 0ULL) || !platform_file_modified(path, &modified) ||
+        !platform_file_size(path, &size) || ((modified == s_preview.file_modified) && (size == s_preview.file_size)))
+    {
+        return 0;
+    }
+    s_preview.file_modified = modified;
+    s_preview.file_size = size;
+    CliPreviewItems fresh = {0};
+    if (!EMBED_CALL(cli_preview_pdf.layout, CliPreviewPdfCfg, .path = path, .items = &fresh))
+    {
+        return 0;
+    }
+    EMBED_CALL(items_released, PreviewCtx, .key = NULL);
+    latex_pictures_followed();
+    s_preview.items = fresh;
+    s_preview.positioned = 1;
+    s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px);
+    return 1;
 }
 
 int cli_preview_step(const CliPreviewCfg *args)
 {
     int redrawn = EMBED_CALL(cli_preview.show, CliPreviewCfg, .key = args->key);
-    if ((s_preview.mode == CLI_PREVIEW_OFF) || !preview_laid_out() || !s_preview.bound)
+    if ((preview_mode_shown() == CLI_PREVIEW_OFF) || !preview_laid_out() || !s_preview.bound)
     {
         return redrawn;
     }
@@ -757,6 +823,15 @@ int cli_preview_step(const CliPreviewCfg *args)
     }
     if (width <= 0)
     {
+        return redrawn;
+    }
+    if (preview_sheets())
+    {
+        if (!s_preview.positioned || (args->now_ms >= s_preview.looked_ms + CLI_PREVIEW_LOOK_MS))
+        {
+            s_preview.looked_ms = args->now_ms;
+            redrawn = preview_file_looked(args->root) || redrawn;
+        }
         return redrawn;
     }
     Position cursor = {0ULL, 0ULL};
@@ -797,7 +872,7 @@ int cli_preview_step(const CliPreviewCfg *args)
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args)
 {
     (void)args;
-    if ((s_preview.mode == CLI_PREVIEW_OFF) || !preview_laid_out() || !s_preview.bound)
+    if ((preview_mode_shown() == CLI_PREVIEW_OFF) || !preview_laid_out() || !s_preview.bound)
     {
         return 0ULL;
     }
@@ -907,6 +982,32 @@ int cli_preview_scroll_by(const CliPreviewScrollCfg *args)
     }
     EMBED_CALL(top_led, PreviewCtx, .top_px = top);
     return 1;
+}
+
+int cli_preview_scroll_key(const CliPreviewScrollCfg *args)
+{
+    // each key with the rows and the rectangles that it moves the top by, and an end that it goes to
+    static const struct
+    {
+        const char *name;
+        int rows;
+        int rectangles;
+        int end;
+    } s_keys[8] = {{"Down", 1, 0, 0}, {"Up", -1, 0, 0},     {"PageDown", -1, 1, 0}, {"PageUp", 1, -1, 0},
+                   {"Home", 0, 0, -1}, {"Mod+Home", 0, 0, -1}, {"End", 0, 0, 1},       {"Mod+End", 0, 0, 1}};
+    for (unsigned int at = 0u; preview_sheets() && (args->name != NULL) && (at < 8u); at += 1u)
+    {
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_keys[at].name, .cap = 16ULL}))
+        {
+            continue;
+        }
+        const int moved = (s_keys[at].rows * PREVIEW_ROW) + (s_keys[at].rectangles * s_preview.height_px);
+        const int top = s_preview.top_px + EMBED_CALL(pixels_units, PreviewCtx, .pixels = moved);
+        EMBED_CALL(top_led, PreviewCtx,
+                   .top_px = (s_keys[at].end == 0) ? top : ((s_keys[at].end > 0) ? s_preview.items.height : 0));
+        return 1;
+    }
+    return 0;
 }
 
 int cli_preview_scroll_top(const CliPreviewScrollCfg *args)

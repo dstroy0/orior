@@ -31,7 +31,8 @@ typedef struct
 } PdfHead;
 
 // The count of the pages of the `size` bytes of a PDF file, and the size of the page `page` counted from 0, into `head`.
-// The call takes its cells from `owner` and gives them back before it returns. The answer is PDF_READ, or why not
+// Where `sizes` is not NULL, the width and the height of each page go into it, up to `sizes_most` pages. The call takes its
+// cells from `owner` and gives them back before it returns. The answer is PDF_READ, or why not
 unsigned int pdf_head(const PdfCfg *args);
 // The page `page` of the file drawn over the whole of `raster`, whose size and pixels the caller gives. Each pixel is
 // opaque. The call takes its cells from `owner` and gives them back before it returns. The answer is PDF_READ, or why
@@ -49,6 +50,8 @@ struct PdfCfg
     unsigned long long size;
     unsigned int page;
     PdfHead *head;
+    float (*sizes)[2];
+    unsigned int sizes_most;
     Raster *raster;
     unsigned int number;
     unsigned int first;

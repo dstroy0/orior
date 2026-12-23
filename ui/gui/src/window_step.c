@@ -293,6 +293,12 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
         return;
     }
+    // the pages of a PDF file have no text for the key to move in, and it moves them
+    if (EMBED_CALL(cli_preview_scroll.key, CliPreviewScrollCfg, .name = name))
+    {
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0);
+        return;
+    }
     const ViewInput keyed = {.type = EDITOR_VIEW_KEY, .name = name};
     EMBED_CALL(window_macro_recorded, GuiWindowCtx, .window = window, .key = "key", .name = name,
                .row = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = GUI_WINDOW_MACRO_BYTES}));

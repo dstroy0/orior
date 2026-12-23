@@ -967,6 +967,14 @@ static void page_matrix(const PdfPage *page, float width, float height, float *o
     pdf_matrix_joined(out, size, out);
 }
 
+// the width and the height of `page` as it shows, into `size`
+static void page_sized(const PdfPage *page, float *size)
+{
+    const unsigned int turned = page->turn % 2u;
+    size[turned] = page->box[2] - page->box[0];
+    size[1u - turned] = page->box[3] - page->box[1];
+}
+
 unsigned int pdf_head(const PdfCfg *args)
 {
     PdfDocument document;
@@ -983,10 +991,18 @@ unsigned int pdf_head(const PdfCfg *args)
     }
     if (answer == PDF_READ)
     {
-        const float wide = page.box[2] - page.box[0];
-        const float tall = page.box[3] - page.box[1];
-        args->head->width = ((page.turn % 2u) == 0u) ? wide : tall;
-        args->head->height = ((page.turn % 2u) == 0u) ? tall : wide;
+        float size[2];
+        page_sized(&page, size);
+        args->head->width = size[0];
+        args->head->height = size[1];
+        // a page that does not read takes the size of the first one
+        for (unsigned int at = 0u; (args->sizes != NULL) && (at < args->head->pages) && (at < args->sizes_most); at += 1u)
+        {
+            PdfPage one;
+            const unsigned int cells = document.cells;
+            page_sized(pdf_page_found(&document, at, &one) ? &one : &page, args->sizes[at]);
+            pdf_let(&document, cells);
+        }
     }
     pdf_closed(&document);
     return answer;

@@ -290,6 +290,11 @@ static int cli_view_save_run(const ViewSaveCfg *args)
                                                .count = 1u});
         return 0;
     }
+    if (view->sealed)
+    {
+        // the file holds its pages, and the view has no text to write over them
+        return 1;
+    }
     // In the remote mode the far imp saves its own view of the file, and it reports a save that it refuses
     const int written =
         command_line_remote()

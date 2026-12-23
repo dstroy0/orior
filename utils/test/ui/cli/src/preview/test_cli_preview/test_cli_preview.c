@@ -17,6 +17,7 @@
 #include "includes/editor/view.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_markdown.h"
+#include "ui/cli/src/preview/preview_pdf.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the key and the path of the view the preview is bound to, the rectangle it is positioned in, and the clock the steps
@@ -142,12 +143,12 @@ void test_type_answers_each_ending_and_none_for_others(void)
 {
     static const char *const s_paths[] = {"a.md",  "b/c.MARKDOWN", "d.mdown", "e.mkd",  "f.mdx", "g.html",
                                           "h.htm", "i.xhtml",      "j.css",   "k.svg",  "l.mmd", "m.mermaid",
-                                          "n.tex", "o.latex",      "p.ltx",   "q.http", "r.rest"};
+                                          "n.tex", "o.latex",      "p.ltx",   "q.http", "r.rest", "s.PDF"};
     static const unsigned int s_types[] = {
         CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN, CLI_PREVIEW_MARKDOWN,
         CLI_PREVIEW_HTML,     CLI_PREVIEW_HTML,     CLI_PREVIEW_HTML,     CLI_PREVIEW_CSS,      CLI_PREVIEW_SVG,
         CLI_PREVIEW_MERMAID,  CLI_PREVIEW_MERMAID,  CLI_PREVIEW_LATEX,    CLI_PREVIEW_LATEX,    CLI_PREVIEW_LATEX,
-        CLI_PREVIEW_REQUESTS, CLI_PREVIEW_REQUESTS};
+        CLI_PREVIEW_REQUESTS, CLI_PREVIEW_REQUESTS, CLI_PREVIEW_PDF};
     for (unsigned int at = 0u; at < sizeof(s_paths) / sizeof(s_paths[0]); at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT(s_types[at], EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = s_paths[at]));
@@ -156,6 +157,32 @@ void test_type_answers_each_ending_and_none_for_others(void)
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = "md"));
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = "notes.md/readme"));
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_NONE, EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = NULL));
+}
+
+void test_the_pages_of_a_pdf_file_go_out_as_a_column_of_pictures(void)
+{
+    // the suite runs in build/cli_unit, two folders under the tree's top
+    static const char s_paper[] = "../../theory/theory/quantum/quantum.pdf";
+    CliPreviewItems items = {0};
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_preview_pdf.layout, CliPreviewPdfCfg, .path = "../../README.md",
+                                        .items = &items));
+    TEST_ASSERT_NULL(items.cell);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_pdf.layout, CliPreviewPdfCfg, .path = s_paper, .items = &items));
+    TEST_ASSERT_EQUAL_UINT(20u, items.pages);
+    TEST_ASSERT_EQUAL_UINT(20u, items.blocks);
+    TEST_ASSERT_EQUAL_UINT(40u, items.items);
+    // A4 is 595.28 by 841.89 big points
+    TEST_ASSERT_INT_WITHIN(2, 59751, items.page_width);
+    TEST_ASSERT_INT_WITHIN(2, 84505, items.page_height);
+    TEST_ASSERT_EQUAL_INT(items.page_gap + (20 * (items.page_height + items.page_gap)), items.height);
+    CliPreviewItem last = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = items.cell, .offset = CLI_PREVIEW_ITEM_AT(39u), .dst = &last, .bytes = sizeof(last)});
+    TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_ITEM_PICTURE, last.type);
+    TEST_ASSERT_EQUAL_UINT(19u, last.page);
+    TEST_ASSERT_EQUAL_INT(items.height - items.page_gap - items.page_height, last.y);
+    TEST_ASSERT_EQUAL_INT(1, g_platform_guard->movable_buf_release(items.cell, g_preview_owner) != 0);
+    TEST_ASSERT_EQUAL_INT(1, g_platform_guard->movable_buf_release(items.text_cell, g_preview_owner) != 0);
 }
 
 void test_mode_reads_its_word_turns_off_where_it_is_and_is_saved(void)

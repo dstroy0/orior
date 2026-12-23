@@ -146,6 +146,8 @@ typedef struct
 // whether the view knows it. The view reads a line's units once for the moves along it. Then whether its close waits on
 // a second press, and whether its text changed.
 //
+// `sealed` is 1 for a file that shows its pages, as a PDF does. Its view has no text to edit, and a save writes nothing.
+//
 // Then the bracket pair at the cursor as of the last read: whether the view knows it, and whether a pair is there. Then
 // the cursor, the text's serial and the count of the text's states at that read, and the pair. A frame reads the pair
 // again only where one of those three moved.
@@ -162,6 +164,7 @@ typedef struct
     char served[PATH_MAX_LEN];
     int changed;
     int paged;
+    int sealed;
     unsigned int pair_open[CLI_VIEW_PAIRS];
     unsigned int pair_close[CLI_VIEW_PAIRS];
     unsigned int pairs;
