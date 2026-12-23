@@ -240,6 +240,7 @@ typedef struct
     unsigned int graph_shape;
     unsigned long long bone_picks[R2D_SKELETON_PICK_WORDS];
     unsigned long long slot_picks[R2D_SKELETON_SLOT_WORDS];
+    unsigned int slot_first;
     unsigned int pick_bones;
     unsigned long long pick_cursor;
     int bone_boxing;
@@ -341,7 +342,8 @@ typedef struct
 
 // A change of some bones: the line from 1 of the statement that keeps the cursor, and the count of the bones. Then come
 // the place of each bone in the table, its values at the press and its new values. The bits of the values that change
-// follow. Last come the changes of attachments with their count
+// follow. Then come the changes of attachments with their count. Last comes the bone that each `slot` has at the press,
+// NULL where each one keeps its bone
 typedef struct
 {
     unsigned int line;
@@ -352,6 +354,7 @@ typedef struct
     unsigned int changed[REDDO2D_BONES];
     unsigned int items;
     Reddo2dEditItem item[REDDO2D_SLOTS];
+    const unsigned int *rode;
 } SkeletonEditorBones;
 
 // The skeleton of the text read into tables of a temporary cell, given to the use, and given back. 1 where the text
@@ -981,6 +984,10 @@ void skeleton_editor_selects_followed(void);
 void skeleton_editor_selects_cleared(void);
 // 1 where the selection has the attachment of the `slot` `slot`, else 0 (skeleton_editor_picks.c)
 int skeleton_editor_slot_picked(unsigned int slot);
+// the `slot` of the first selected attachment, or REDDO2D_NONE (skeleton_editor_picks.c)
+unsigned int skeleton_editor_slot_first(void);
+// the first selected bone in the order of the text, or REDDO2D_NONE (skeleton_editor_picks.c)
+unsigned int skeleton_editor_bone_first(void);
 // the line from 1 of the row of the attachment that the `slot` `slot` shows, or 0 (skeleton_editor_picks.c)
 unsigned long long skeleton_editor_slot_line(unsigned int slot);
 // 1 where the selection has more than one thing, and an attachment is among them (skeleton_editor_picks.c)

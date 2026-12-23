@@ -445,6 +445,10 @@ and the drag from there points the bone and gives its `length`. The new bone bec
 parent stays it. With Alt, the press and its drag put the selected bone there again, and its child bones and its
 attachments stay in their place. In a skeleton with no bone, the press makes the bone `root`.
 
+The workflow of Create in Spine takes attachments to a new bone. Select the parent bone, add the attachments with Ctrl,
+then press or drag with Create. The slots of the attachments go to the new bone, which takes the name of the `slot` of
+the first attachment. The attachments stay in their place, and one undo takes all of it back.
+
 With Rotate, Translate or Scale in setup mode, a mark shows on the tip of a selected bone while the pointer is on it.
 A drag from there changes the `length` of each selected bone, and with Alt each child bone goes with the tip. A press
 of the right button in the viewport picks the tool before.

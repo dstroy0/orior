@@ -177,8 +177,9 @@ static void compensate_run_made(CompensateRead *read, const Reddo2dSkeleton *ske
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .length = (unsigned int)read->run.length, .poses = poses, .vertex_picks = picks,
                                 .changed_read = changed, .items_read = read->set->item, .count = read->set->items,
-                                .line = read->set->line, .lines_out = &line, .options = compensate_options(),
-                                .vertices_out = &s_compensate_made, .out = &out, .places_out = places);
+                                .line = read->set->line, .bones = read->set->rode, .lines_out = &line,
+                                .options = compensate_options(), .vertices_out = &s_compensate_made, .out = &out,
+                                .places_out = places);
     skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
 }
 

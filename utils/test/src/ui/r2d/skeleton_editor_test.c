@@ -4383,6 +4383,69 @@ static unsigned long long slot_picks(void)
     return (shown.slot_picks != NULL) ? shown.slot_picks[0] : 0ULL;
 }
 
+// The workflow of Create in Spine. With the parent bone and attachments selected, a press takes the slots of the
+// attachments to a new bone with the name of the first `slot`. Each attachment stays in its place, also from another
+// bone than the parent. The drag gives the length, and one undo takes back all of it
+static void slotted_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_cabinet[] = "skeleton cabinet\n"
+                                    "x -8\n"
+                                    "y -8\n"
+                                    "size 16 16\n"
+                                    "fps 2\n"
+                                    "bone root\n"
+                                    "bone root.left x -4\n"
+                                    "bone root.right x 4 rotation 180\n"
+                                    "slot root.left.body attachment body\n"
+                                    "slot root.right.plate attachment plate\n"
+                                    "slot root.right.zone attachment zone\n"
+                                    "skin default\n"
+                                    "attachment root.left.body.body region x 0 y 0 width 6 height 6\n"
+                                    "rect -3 -3 6 6 color ff0000ff\n"
+                                    "end\n"
+                                    "attachment root.right.plate.plate region x 0 y 0 width 6 height 6\n"
+                                    "rect -3 -3 6 6 color 00ff00ff\n"
+                                    "end\n"
+                                    "attachment root.right.zone.zone boundingbox\n"
+                                    "vertices 0 3 3 3 0 6\n"
+                                    "end\n"
+                                    "end\n";
+    file_written("skel/cabinet.skeleton", s_cabinet);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/cabinet.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/cabinet.skeleton", s_cabinet, 1ULL);
+    (void)editor_stepped(key, "skel/cabinet.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = R2D_SKELETON_TOOL_CREATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_ATTACHMENT, "plate"));
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_ATTACHMENT, "body"));
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_ATTACHMENT, "zone"));
+    (void)editor_stepped(key, "skel/cabinet.skeleton");
+    cli_check((slot_picks() == 7ULL) && (arm_picks() == 1ULL), "the parent and the attachments are the selection");
+    cli_check((arm_pressed(work, frame, glyphs, 0.0f, -6.0f, 0u) == WORK_EDITED) &&
+                  view_holds(key, "bone root.right x 4 rotation 180\nbone root.plate x 0 y -6\n") &&
+                  view_holds(key, "slot root.plate.body attachment body\nslot root.plate.plate attachment plate\n"
+                                  "slot root.plate.zone attachment zone\n"),
+              "a press with Create takes the slots to a new bone with the name of the first `slot`");
+    cli_check(view_holds(key, "root.plate.body.body region x -4 y 6 width 6 height 6\n") &&
+                  view_holds(key, "root.plate.plate.plate region x 4 y 6 width 6 height 6 rotation -180\n") &&
+                  view_holds(key, "root.plate.zone.zone boundingbox\nvertices 4 3 1 3 4 0\n"),
+              "each attachment stays in its place, from the bone that it was on");
+    cli_check((arm_moved(work, frame, glyphs, 0.0f, -3.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root.plate x 0 y -6 rotation 90 length 3\n") &&
+                  view_holds(key, "root.plate.body.body region x 6 y 4 width 6 height 6 rotation -90\n"),
+              "the drag points the new bone, and its attachments stay");
+    Position cursor = {0ULL, 0ULL};
+    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 8ULL),
+              "the new bone is the selection");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_cabinet), "one undo takes back the bone, the slots and the attachments");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -4921,6 +4984,7 @@ int program_main(int word_count, char **words)
     selects_checked(&work, &frame, &glyphs);
     bones_checked(&work, &frame, &glyphs);
     items_checked(&work, &frame, &glyphs);
+    slotted_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

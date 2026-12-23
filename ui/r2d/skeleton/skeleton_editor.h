@@ -1561,7 +1561,10 @@ EMBED_TABLE_STORAGE R2dSkeletonOriginNs r2d_skeleton_origin EMBED_UNUSED = {
 #define R2D_SKELETON_CREATE_KEEPS 2u
 
 // A press of the Create tool at `x`, `y` in the view `key`, with the keys `keep`. It makes a bone under the selected
-// bone, and the moves of the drag point the bone and give its length. The answer is the line from 1 of the selection.
+// bone, and the moves of the drag point the bone and give its length. The slots of the selected attachments go to the
+// new bone, which takes the name of the first.
+//
+// The answer is the line from 1 of the selection.
 // It is 0 in animate mode, or where the selection is no bone (skeleton_editor_bone.c). The next two are in that file
 // too
 unsigned long long r2d_skeleton_bone_created(const R2dSkeletonEditorCfg *args);

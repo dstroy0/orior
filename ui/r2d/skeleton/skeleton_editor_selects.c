@@ -17,11 +17,13 @@
 // the most selections of the history
 #define SELECTS_KEPT 64u
 
-// a selection: the identity of its row, 0 for none, the count of the bones that its bits name, and the bits
+// A selection: the identity of its row, 0 for none, and the count of the bones that its bits name. Then come the `slot`
+// of its first attachment, and the bits
 typedef struct
 {
     unsigned long long id;
     unsigned long long bones;
+    unsigned long long first;
     unsigned long long bone_picks[R2D_SKELETON_PICK_WORDS];
     unsigned long long slot_picks[R2D_SKELETON_SLOT_WORDS];
     unsigned long long vertex_picks[REDDO2D_EDIT_VERTEX_WORDS];
@@ -67,6 +69,7 @@ static void selects_read(SkeletonSelect *select)
     if (skeleton_editor_picks_held())
     {
         select->bones = editor->pick_bones;
+        select->first = skeleton_editor_slot_first();
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = select->bone_picks, .src = editor->bone_picks,
                    .bytes = sizeof(select->bone_picks));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = select->slot_picks, .src = editor->slot_picks,
@@ -86,7 +89,7 @@ static int selects_same(const SkeletonSelect *left, const SkeletonSelect *right)
 }
 
 _Static_assert(sizeof(SkeletonSelect) ==
-                   ((2u + R2D_SKELETON_PICK_WORDS + R2D_SKELETON_SLOT_WORDS + REDDO2D_EDIT_VERTEX_WORDS) *
+                   ((3u + R2D_SKELETON_PICK_WORDS + R2D_SKELETON_SLOT_WORDS + REDDO2D_EDIT_VERTEX_WORDS) *
                     sizeof(unsigned long long)),
                "skeleton_editor_selects.c: a selection has no padding, and a compare of its bytes is whole");
 
@@ -172,6 +175,8 @@ void r2d_skeleton_select_put(const R2dSkeletonEditorCfg *args)
                    .bytes = sizeof(editor->bone_picks));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->slot_picks, .src = again->slot_picks,
                    .bytes = sizeof(editor->slot_picks));
+        // the first is the place of a `slot`, or REDDO2D_NONE
+        editor->slot_first = (unsigned int)again->first;
         editor->pick_bones = editor->head.bones;
         // the cursor is on the row that the view selected, and its line counts from 1
         editor->pick_cursor = skeleton_editor_cursor_line() - 1ULL;

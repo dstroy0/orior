@@ -5,6 +5,10 @@
 // length. With Alt they put the selected bone there again, and its child bones and its attachments
 // keep their place in the world (skeleton_editor_compensate.c).
 //
+// With selected attachments beside the parent, the press also takes their slots to the new bone, which has the name of
+// the first `slot`. The attachments keep their place in the world as they do with Alt.
+//
+//
 // With Rotate, Translate or Scale, a press on the tip of a selected bone holds the tip. The drag changes the length of
 // each selected bone, and with Alt each child bone goes with the tip of its parent.
 //
@@ -29,7 +33,8 @@
 // The press. It holds what the press took, the line of the statement of the bone from 1, and the line that the cursor
 // keeps from 1. Then come the place of the press, whether a move left it, and whether a write went to the view. The
 // values of each bone at the press follow, with whether they are kept, and the bits of the values that a move changed.
-// Then come the bits of the selected bones. Last come the place of the pointer, and the tip under it
+// Then come the bits of the selected bones, whether slots went to the new bone, and the bone that each `slot` had
+// before. Last come the place of the pointer, and the tip under it
 typedef struct
 {
     unsigned int held;
@@ -42,6 +47,8 @@ typedef struct
     Reddo2dPoseValues local[REDDO2D_BONES];
     unsigned int touched[REDDO2D_BONES];
     unsigned long long picks[R2D_SKELETON_PICK_WORDS];
+    int slotted;
+    unsigned int rode[REDDO2D_SLOTS];
     R2dSkeletonEditorCfg pointer;
     float tip[2];
 } SkeletonBone;
@@ -106,6 +113,38 @@ static void bone_text_each(const char *key, void (*use)(const Reddo2dSkeleton *s
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = bone_text_read, .context = &text);
 }
 
+// The run of a new bone under the first selected bone of `skeleton`, which takes the slots of the selected attachments
+static void bone_slotted(const Reddo2dSkeleton *skeleton, SkeletonBoneRead *read)
+{
+    const unsigned int parent = read->bone;
+    // each record names two slots at most, and a chain is under REDDO2D_CHAIN_BYTES
+    const size_t names = (size_t)skeleton->count.slots + skeleton->count.constraints + skeleton->count.keys +
+                         (2u * (size_t)skeleton->count.attachments);
+    const size_t room = (size_t)read->run.length + (names * REDDO2D_CHAIN_BYTES) + BONE_ADDS;
+    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
+    if (read->run.cell == NULL)
+    {
+        return;
+    }
+    VerbaLinea out = mmgr_line_over(read->run.cell, room);
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    s_bone.slotted = EMBED_CALL(reddo2d_edit_bone.slotted, Reddo2dEditCfg, .skeleton_read = skeleton, .bone = parent,
+                                .slot = skeleton_editor_slot_first(), .vertex_picks = g_skeleton_editor.slot_picks,
+                                .text = read->run.text,
+                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                                .length = (unsigned int)read->run.length, .out = &out, .places_out = places,
+                                .lines_out = &line, .owner = g_skeleton_owner);
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        // the new bone moves each bone after it one place on in the table
+        const unsigned int rode = skeleton->slots[slot].bone;
+        s_bone.rode[slot] = rode + ((skeleton->bones[rode].line >= line) ? 1u : 0u);
+    }
+    s_bone.cursor = skeleton->bones[parent].line;
+    skeleton_editor_run_made(&read->run, places, out.at, s_bone.slotted ? line : 0u);
+}
+
 // The press of Create in `skeleton`. With Alt it finds the bone under the cursor. Else it makes the run of a new bone
 // under that bone
 static void bone_pressed(const Reddo2dSkeleton *skeleton, void *context)
@@ -113,6 +152,14 @@ static void bone_pressed(const Reddo2dSkeleton *skeleton, void *context)
     SkeletonBoneRead *const read = (SkeletonBoneRead *)context;
     read->bone = bone_found(skeleton, s_bone.cursor);
     const int first = skeleton->count.bones == 0u;
+    const unsigned int parent = skeleton_editor_bone_first();
+    if (((read->args->keep & R2D_SKELETON_CREATE_AGAIN) == 0u) && (parent < skeleton->count.bones) &&
+        (skeleton_editor_slot_first() < skeleton->count.slots))
+    {
+        read->bone = parent;
+        bone_slotted(skeleton, read);
+        return;
+    }
     if (((read->args->keep & R2D_SKELETON_CREATE_AGAIN) != 0u) || ((read->bone == REDDO2D_NONE) && !first))
     {
         return;
@@ -219,6 +266,7 @@ unsigned long long r2d_skeleton_bone_created(const R2dSkeletonEditorCfg *args)
         return 0ULL;
     }
     s_bone.cursor = skeleton_editor_cursor_line();
+    s_bone.slotted = 0;
     SkeletonBoneRead read = {.args = args, .bone = REDDO2D_NONE};
     bone_text_each(args->key, bone_pressed, &read);
     if ((args->keep & R2D_SKELETON_CREATE_AGAIN) != 0u)
@@ -240,12 +288,18 @@ unsigned long long r2d_skeleton_bone_created(const R2dSkeletonEditorCfg *args)
     {
         return 0ULL;
     }
-    bone_begun(args, BONE_CREATED);
+    bone_begun(args, s_bone.slotted ? BONE_RECREATED : BONE_CREATED);
     s_bone.written = 1;
     s_bone.line = line;
     const int keeps = ((args->keep & R2D_SKELETON_CREATE_KEEPS) != 0u) && (read.bone != REDDO2D_NONE);
     s_bone.cursor = keeps ? s_bone.cursor : line;
     skeleton_editor_cursor_placed(args->key, s_bone.cursor);
+    if (s_bone.slotted)
+    {
+        // the press alone puts the bone there with no length, and its attachments stay in their place
+        s_bone.moved = 1;
+        (void)skeleton_editor_bone_dragged(args);
+    }
     return s_bone.cursor;
 }
 
@@ -353,9 +407,15 @@ int skeleton_editor_bone_dragged(const R2dSkeletonEditorCfg *args)
             skeleton_editor_compensate_forced();
             s_bone_set.count = 0u;
             s_bone_set.items = 0u;
+            s_bone_set.rode = s_bone.slotted ? s_bone.rode : NULL;
             // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
             s_bone_set.line = (unsigned int)s_bone.line;
-            skeleton_editor_bones_put(&s_bone_set, read.bone, &s_bone.local[read.bone], &read.values, read.changed);
+            const Reddo2dPoseValues *const local = &s_bone.local[read.bone];
+            // each move writes the text of the press again, and a value that is as it was there needs no write
+            const unsigned int kept =
+                ((read.values.rotation == local->rotation) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) : 0u) |
+                ((read.values.length == local->length) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_LENGTH) : 0u);
+            skeleton_editor_bones_put(&s_bone_set, read.bone, local, &read.values, read.changed & ~kept);
         }
         if (!again || !skeleton_editor_compensate_moved(args->key, &s_bone_set, drag, &taken))
         {

@@ -13,6 +13,7 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
+#include "clz/clz.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the word of the bits that holds the bit of the bone `bone`
@@ -92,6 +93,51 @@ int skeleton_editor_picks_several(void)
     return (slots != 0ULL) && (pairs || (filled > 1u)) && skeleton_editor_picks_held();
 }
 
+// The first bit of the `words` words at `picks`, or REDDO2D_NONE where each is 0
+static unsigned int picks_lowest(const unsigned long long *picks, unsigned int words)
+{
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int word = words; word > 0u; word -= 1u)
+    {
+        const unsigned long long own = picks[word - 1u];
+        // the count of the zeros under a bit of a word is below 64
+        found = (own != 0ULL) ? (((word - 1u) * 64u) + (unsigned int)EMBED_CALL(clz.trail, ClzCfg, .val = own)) : found;
+    }
+    return found;
+}
+
+// a `slot` that is alone in the selection kept as the first of it
+static void picks_first_kept(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int slots = 0u;
+    for (unsigned int word = 0u; word < R2D_SKELETON_SLOT_WORDS; word += 1u)
+    {
+        const unsigned long long own = editor->slot_picks[word];
+        slots += (own != 0ULL) ? 1u : 0u;
+        // a word with its lowest bit gone has a bit left where it had two
+        slots += ((own & (own - 1ULL)) != 0ULL) ? 1u : 0u;
+    }
+    editor->slot_first = (slots == 1u) ? picks_lowest(editor->slot_picks, R2D_SKELETON_SLOT_WORDS) : editor->slot_first;
+}
+
+unsigned int skeleton_editor_slot_first(void)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    if (!skeleton_editor_picks_held())
+    {
+        return REDDO2D_NONE;
+    }
+    return skeleton_editor_slot_picked(editor->slot_first) ? editor->slot_first
+                                                           : picks_lowest(editor->slot_picks, R2D_SKELETON_SLOT_WORDS);
+}
+
+unsigned int skeleton_editor_bone_first(void)
+{
+    return skeleton_editor_picks_held() ? picks_lowest(g_skeleton_editor.bone_picks, R2D_SKELETON_PICK_WORDS)
+                                        : REDDO2D_NONE;
+}
+
 // The word of the selection for the row `row` of the tree, with its bit into `bit`. A row of a bone has one, and so has
 // a row of an attachment that its `slot` shows. NULL for each other row
 static unsigned long long *picks_row(unsigned int row, unsigned long long *bit)
@@ -164,6 +210,7 @@ unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args)
         if (cursor != NULL)
         {
             *cursor |= lit;
+            picks_first_kept();
         }
     }
     else if (!args->adds && ((*word & bit) == 0ULL))
@@ -171,6 +218,7 @@ unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args)
         picks_emptied();
     }
     *word = args->adds ? (*word ^ bit) : (*word | bit);
+    picks_first_kept();
     unsigned long long line = ((*word & bit) != 0ULL) ? args->line : 0ULL;
     for (unsigned int at = 0u; (line == 0ULL) && (at < editor->head.bones); at += 1u)
     {

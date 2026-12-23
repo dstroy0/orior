@@ -31,6 +31,8 @@ EMBED_INLINE void edit_text_put(const Reddo2dEditCfg *args, unsigned int from, u
 float edit_turn_sign(const Reddo2dEditDrag *drag);
 // 1 where the bits of `picks` name the bone `bone`, else 0 (edit_bone.c)
 int edit_bone_picked(const unsigned long long *picks, unsigned int bone);
+// the line after the last bone under the bone `parent`, the bone itself among them (edit_bone.c)
+unsigned int edit_bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent);
 
 // The walk of the text of a write: the byte that begins the next line, and the number of that line from 1
 typedef struct

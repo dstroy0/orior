@@ -20,8 +20,7 @@
 #define BONE_STEM "bone"
 #define BONE_ROOT "root"
 
-// the line after the last bone under the bone `parent`, the bone itself among them
-static unsigned int bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent)
+unsigned int edit_bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent)
 {
     unsigned char under[REDDO2D_BONES] = {0u};
     unsigned int last = 0u;
@@ -71,7 +70,7 @@ int reddo2d_edit_bone_made(const Reddo2dEditCfg *args)
     const float x = first ? across : (((across * parent->d) - (down * parent->b)) / whole);
     const float y = first ? down : (((down * parent->a) - (across * parent->c)) / whole);
     EditWalk walk = {.line = 1u};
-    edit_walked(args, &walk, first ? edit_skin_line(skeleton) : bone_line(skeleton, args->bone), 0);
+    edit_walked(args, &walk, first ? edit_skin_line(skeleton) : edit_bone_line(skeleton, args->bone), 0);
     const int ends = walk.at >= args->length;
     if (ends && (args->length != 0u) && (args->text[args->length - 1u] != '\n'))
     {
