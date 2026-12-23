@@ -1324,7 +1324,8 @@ static void moved(int x, int y)
     stepped();
 }
 
-// the window stepped until `milliseconds` pass
+// The window stepped until `milliseconds` pass, and once after them. On a loaded machine a wait can last past the end,
+// and the last step then sees each time that came due in it
 static void stepped_for(unsigned long long milliseconds)
 {
     Wake pause = WAKE_INIT;
@@ -1334,6 +1335,7 @@ static void stepped_for(unsigned long long milliseconds)
         stepped();
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
+    stepped();
 }
 
 // The window stepped until its scroll comes to rest, for 5 s at most. A step eases the scroll by at most
