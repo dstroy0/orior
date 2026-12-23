@@ -40,6 +40,7 @@ void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
         {
             pose->bones[at].local = (editor->changed[at] != 0u) ? editor->changes[at] : pose->bones[at].local;
         }
+        skeleton_editor_visible_posed(pose);
     }
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
 }
@@ -70,6 +71,7 @@ void skeleton_editor_changes_cleared(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->changed, .val = 0u, .bytes = sizeof(editor->changed));
     editor->change_count = 0u;
     skeleton_editor_deform_cleared();
+    skeleton_editor_visible_cleared();
     pose_sheet_ended();
 }
 
@@ -196,15 +198,17 @@ static void pose_bones_posed(void)
 void skeleton_editor_changes_followed(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const int lost = (editor->change_count != 0u) && ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) ||
-                                                      (editor->span.frames == 0u) || (editor->at != editor->change_at));
+    const int changes = (editor->change_count != 0u) || skeleton_editor_visible_held();
+    const int lost = changes && ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u) ||
+                                 (editor->at != editor->change_at));
     if (lost)
     {
         skeleton_editor_changes_cleared();
     }
     // A pose bake of an older put of the file reads the text again. With Hide viewport skin bones off, each bone is
     // active, and the pose bake shows the attachments of the skin bones
-    const int posing = (editor->change_count != 0u) || skeleton_editor_skinned() || skeleton_editor_mesh_viewed() ||
+    const int posing = (editor->change_count != 0u) || skeleton_editor_visible_held() || skeleton_editor_skinned() ||
+                       skeleton_editor_mesh_viewed() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
     if (!posing || ((editor->posed_puts != editor->head.puts) && !skeleton_editor_mesh_still()))
     {
@@ -258,7 +262,9 @@ static int pose_keyed(unsigned int *tools, const unsigned int *lines, unsigned i
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const int deforms = deform && skeleton_editor_deform_held();
-    if (!skeleton_editor_keys_put(tools, lines, lines_count, deforms, drag))
+    const int written = skeleton_editor_keys_put(tools, lines, lines_count, deforms, drag);
+    skeleton_editor_visible_keyed(written);
+    if (!written)
     {
         return 0;
     }
@@ -336,7 +342,7 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    const int changes = (editor->change_count != 0u) || skeleton_editor_deform_held();
+    const int changes = (editor->change_count != 0u) || skeleton_editor_deform_held() || skeleton_editor_visible_held();
     if (!changes || (editor->mode != R2D_SKELETON_EDITOR_ANIMATE))
     {
         return 0;
@@ -346,6 +352,7 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
     {
         tools[bone] = skeleton_editor_tools(editor->changed[bone]);
     }
+    skeleton_editor_visible_keying();
     return pose_keyed(tools, NULL, 0u, 1, VIEW_DRAG_NONE);
 }
 
@@ -353,6 +360,12 @@ int skeleton_editor_deform_automatic(unsigned int drag)
 {
     unsigned int tools[REDDO2D_BONES] = {0u};
     return (g_skeleton_editor.auto_key != 0) && pose_keyed(tools, NULL, 0u, 1, drag);
+}
+
+int skeleton_editor_visible_key(void)
+{
+    unsigned int tools[REDDO2D_BONES] = {0u};
+    return pose_keyed(tools, NULL, 0u, 0, VIEW_DRAG_NONE);
 }
 
 int skeleton_editor_deform_key(void)
@@ -428,6 +441,7 @@ static void pose_text_keyed(const Reddo2dSkeleton *skeleton, void *context)
     kept = kept && (!put->deform || skeleton_editor_deform_put(skeleton, animation, take));
     // a deform adds 1 to the keys of the put, and no deform adds 0
     any |= (unsigned int)put->deform;
+    kept = kept && skeleton_editor_visible_put(skeleton, animation, take, &any);
     put->put = kept && (any != 0u);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }

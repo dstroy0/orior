@@ -184,6 +184,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         row->depth = rows[at].depth;
         row->line = rows[at].line;
         row->key_state = R2D_SKELETON_EDITOR_KEY_OFF;
+        row->clip = R2D_SKELETON_TREE_CLIP_NONE;
         row->dot =
             (!in_skin && tree_skinned(skeleton, &rows[at])) ? R2D_SKELETON_TREE_DOT_SKIN : R2D_SKELETON_TREE_DOT_NONE;
         row->picked = 0u;
@@ -224,6 +225,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     skeleton_editor_folds_put(&folds);
     skeleton_editor_folds_ended(&folds);
+    skeleton_editor_visible_setup(skeleton);
     skeleton_editor_shape_followed(skeleton);
 }
 

@@ -160,7 +160,8 @@
 #define R2D_SKELETONVIEW_PREVIEW_ROWS 8u
 #define R2D_SKELETONVIEW_PREVIEW_PARTS (R2D_SKELETONVIEW_PREVIEW_LIST + R2D_SKELETONVIEW_PREVIEW_ROWS)
 // From R2D_SKELETONVIEW_ROW_BUTTONS on, the button at the right of the row of the tree whose index is the number less
-// R2D_SKELETONVIEW_ROW_BUTTONS. That is the key button of the deform of a path, or the visibility dot of a skin
+// R2D_SKELETONVIEW_ROW_BUTTONS. That is the key button of the deform of a path or of the attachment of a `slot`, or the
+// visibility dot of a skin
 #define R2D_SKELETONVIEW_ROW_BUTTONS 0xd00000u
 // The parts of the pane of Duplicate from R2D_SKELETONVIEW_DUPLICATE: the ground, the options in the order of
 // REDDO2D_DUPLICATE_*, then OK and Cancel
@@ -170,6 +171,9 @@
 // From R2D_SKELETONVIEW_ROW_ARROWS on, the arrow of the row of the tree whose index is the number less
 // R2D_SKELETONVIEW_ROW_ARROWS. A row with no rows under it has none
 #define R2D_SKELETONVIEW_ROW_ARROWS 0xf00000u
+// From R2D_SKELETONVIEW_ROW_CLIPS on, the paperclip icon of the row of the tree whose index is the number less
+// R2D_SKELETONVIEW_ROW_CLIPS. Only an attachment has one
+#define R2D_SKELETONVIEW_ROW_CLIPS 0x1000000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
 // Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of

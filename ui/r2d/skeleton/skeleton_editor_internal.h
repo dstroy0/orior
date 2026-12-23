@@ -632,6 +632,31 @@ int skeleton_editor_deform_automatic(unsigned int drag);
 // the deform that the editor holds keyed at the frame on show, as one step of undo. 1 where the text changed
 // (skeleton_editor_pose.c)
 int skeleton_editor_deform_key(void);
+// the attachments of the slots that wait for a key keyed at the frame on show, as one step of undo. 1 where the text
+// changed (skeleton_editor_pose.c)
+int skeleton_editor_visible_key(void);
+// the `slot` of each attachment of `skeleton` read, and the attachment of each `slot` in its setup pose
+// (skeleton_editor_visible.c)
+void skeleton_editor_visible_setup(const Reddo2dSkeleton *skeleton);
+// the attachment keys of the animation `animation` of `skeleton` read (skeleton_editor_visible.c)
+void skeleton_editor_visible_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);
+// The paperclip icons of the attachments in the tree and the key buttons of the slots, at the frame on show. They go
+// after the key buttons of the deforms (skeleton_editor_visible.c)
+void skeleton_editor_visible_states(void);
+// 1 where the attachment of a `slot` has a change that no key holds, and each such change lost
+// (skeleton_editor_visible.c)
+int skeleton_editor_visible_held(void);
+void skeleton_editor_visible_cleared(void);
+// the changes of the attachments put into the slots of `pose` (skeleton_editor_visible.c)
+void skeleton_editor_visible_posed(Reddo2dPose *pose);
+// each change of an attachment then takes a key at the next put of keys (skeleton_editor_visible.c)
+void skeleton_editor_visible_keying(void);
+// The keys of the attachments that wait for the put into the take `take`, and 1 into `any` where there is one. 1, or 0
+// where the take has no room (skeleton_editor_visible.c)
+int skeleton_editor_visible_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
+                                unsigned int *any);
+// The put of keys ended. The changes that it keyed go where `written` is 1 (skeleton_editor_visible.c)
+void skeleton_editor_visible_keyed(int written);
 // 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_sheet.c)
 int skeleton_editor_mark_held(unsigned long long mark);
 // the state of the key button of the deform of each row of the tree that is a path (skeleton_editor_deform.c)

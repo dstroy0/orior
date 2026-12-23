@@ -169,6 +169,13 @@ EMBED_INLINE Rect skeletonview_row_key(const SkeletonviewCtx *args)
     return (Rect){row.x + row.width - side - (2 * inset), row.y + inset, side, side};
 }
 
+// the paperclip icon of the row `rect` of the tree, a square at the left of the button of the row
+EMBED_INLINE Rect skeletonview_row_clip(const SkeletonviewCtx *args)
+{
+    const Rect button = EMBED_CALL(skeletonview_row_key, SkeletonviewCtx, .rect = args->rect);
+    return (Rect){button.x - button.width - (button.width / 3), button.y, button.width, button.height};
+}
+
 // `pixels` of the page at the frame's scale
 EMBED_INLINE int skeletonview_scaled(const SkeletonviewCtx *args)
 {
@@ -509,6 +516,8 @@ void skeletonview_tree_scrolled(const SkeletonviewCtx *args);
 // The bone or the vertex of the press dragged to the pointer. WORK_EDITED where its statement takes new values, else
 // WORK_TAKEN (skeletonview_bones.c)
 unsigned int skeletonview_bone_dragged(const SkeletonviewCtx *args);
+// the paperclip icon `at` of R2D_SKELETON_TREE_CLIP_* drawn in `rect` (skeletonview_outlines.c)
+void skeletonview_clip_draw(const SkeletonviewCtx *args);
 // the button `at` of R2D_SKELETON_TREE_DOT_* drawn in `rect` at the right of a row of the tree
 void skeletonview_dot_draw(const SkeletonviewCtx *args);
 // What stands before the name of the row `at` of the tree, drawn at `x` in the second text color. A placeholder has the

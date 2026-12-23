@@ -143,6 +143,13 @@ int program_main(int word_count, char **words)
                     "attachment root.arm.m mesh path face width 8 height 4\n" CHECK_BODY
                     "attachment root.arm.m2 linkedmesh parent m skin red path face width 8 height 4\nend\n"),
               "New Linked Mesh goes after the mesh in its skin, with its image");
+    cli_check(boxed("skeleton t\nbone root\nslot root.arm attachment \"left hand\"\nskin default\n"
+                    "attachment \"root.arm.left hand\" mesh path face\n" CHECK_BODY "end\n",
+                    0u, REDDO2D_NONE,
+                    "skeleton t\nbone root\nslot root.arm attachment \"left hand2\"\nskin default\n"
+                    "attachment \"root.arm.left hand\" mesh path face\n" CHECK_BODY
+                    "attachment \"root.arm.left hand2\" linkedmesh parent \"left hand\" path face\nend\n"),
+              "a new linked mesh keeps the quotes of a name with a blank");
     s_type = REDDO2D_ATTACHMENT_MESH;
     cli_check(!boxed(s_text, 0u, REDDO2D_NONE, s_text), "New makes no mesh");
     return cli_on_check();

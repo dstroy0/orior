@@ -167,6 +167,26 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     skeletonview_mesh_edges_draw(args);
 }
 
+// The paperclip icon `at` of R2D_SKELETON_TREE_CLIP_* in `rect`. It stands in the text color for the attachment that
+// its `slot` shows, and in the second text color for each other one
+void skeletonview_clip_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    // the side of a row button is far inside an int and stays positive at any scale
+    const RasterMask *const icon = (work->icons != NULL)
+                                       ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons,
+                                                    .name = "paperclip", .size = (unsigned int)args->rect.width,
+                                                    .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
+                                       : NULL;
+    if (icon != NULL)
+    {
+        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
+                   .x = args->rect.x, .y = args->rect.y,
+                   .color = (args->at == R2D_SKELETON_TREE_CLIP_ON) ? work->palette->text : work->palette->text_2,
+                   .clip = args->rect);
+    }
+}
+
 // The button `at` of R2D_SKELETON_TREE_DOT_* in `rect`. The skin icon of Spine stands in the color of a text of the
 // second rank. The visibility dot of a skin is a square in the line color, filled in the text color where it is on
 void skeletonview_dot_draw(const SkeletonviewCtx *args)
@@ -218,8 +238,10 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
         (void)EMBED_CALL(r2d_skeleton_editor.skinned, R2dSkeletonEditorCfg, .at = row);
         return WORK_TAKEN;
     }
-    return EMBED_CALL(r2d_skeleton_key.deformed, R2dSkeletonEditorCfg, .key = shown->key, .at = row) ? WORK_EDITED
-                                                                                                     : WORK_TAKEN;
+    int (*const keyed)(const R2dSkeletonEditorCfg *) =
+        ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_SLOT)) ? r2d_skeleton_visible.keyed
+                                                                              : r2d_skeleton_key.deformed;
+    return EMBED_CALL(keyed, R2dSkeletonEditorCfg, .key = shown->key, .at = row) ? WORK_EDITED : WORK_TAKEN;
 }
 
 unsigned int skeletonview_row_press(const SkeletonviewCtx *args)

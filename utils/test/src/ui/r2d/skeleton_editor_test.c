@@ -3058,8 +3058,9 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     // the rows of the tree: root, the slot line, and then the path
     const unsigned int button = R2D_SKELETONVIEW_ROW_BUTTONS + 2u;
     cli_check((shown_read().tree[2].key_state == R2D_SKELETON_EDITOR_KEY_NONE) &&
-                  (shown_read().tree[1].key_state == R2D_SKELETON_EDITOR_KEY_OFF),
-              "in animate mode, the row of the path in the tree has a key button with no key");
+                  (shown_read().tree[1].key_state == R2D_SKELETON_EDITOR_KEY_NONE) &&
+                  (shown_read().tree[0].key_state == R2D_SKELETON_EDITOR_KEY_OFF),
+              "in animate mode, the rows of the path and of its slot in the tree have a key button with no key");
     int button_x = 0;
     int button_y = 0;
     cli_check(part_found(work, frame, glyphs, button, &button_x, &button_y),

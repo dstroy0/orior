@@ -148,6 +148,14 @@ static int skeletonview_hit(const WorkCfg *args)
             *args->index_out = R2D_SKELETONVIEW_ROW_ARROWS + row;
             return 1;
         }
+        if ((row < shown.rows) && (shown.tree[row].clip != R2D_SKELETON_TREE_CLIP_NONE) &&
+            EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                       .rect = EMBED_CALL(skeletonview_row_clip, SkeletonviewCtx, .rect = rect), .x = args->x,
+                       .y = args->y))
+        {
+            *args->index_out = R2D_SKELETONVIEW_ROW_CLIPS + row;
+            return 1;
+        }
         const int buttoned = (row < shown.rows) && ((shown.tree[row].key_state != R2D_SKELETON_EDITOR_KEY_OFF) ||
                                                     (shown.tree[row].dot != R2D_SKELETON_TREE_DOT_NONE));
         const int keyed =
@@ -336,6 +344,14 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return EMBED_CALL(skeletonview_row_button_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .at = args->index - R2D_SKELETONVIEW_ROW_BUTTONS);
+    }
+    if ((args->index >= R2D_SKELETONVIEW_ROW_CLIPS) &&
+        (args->index < (R2D_SKELETONVIEW_ROW_CLIPS + R2D_SKELETON_EDITOR_TREE_ROWS)))
+    {
+        return EMBED_CALL(r2d_skeleton_visible.turned, R2dSkeletonEditorCfg, .key = shown.key,
+                          .at = args->index - R2D_SKELETONVIEW_ROW_CLIPS)
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
     }
     // an arrow opens and closes the rows under its row, and Alt takes each row under them too, as in Unity
     if ((args->index >= R2D_SKELETONVIEW_ROW_ARROWS) &&

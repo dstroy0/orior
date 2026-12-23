@@ -209,6 +209,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
 {
     skeleton_editor_sync_viewed();
     skeleton_editor_deform_states();
+    skeleton_editor_visible_states();
     skeleton_editor_skin_states();
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];

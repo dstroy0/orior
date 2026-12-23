@@ -436,6 +436,11 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
         {
             EMBED_CALL(skeletonview_key_draw, SkeletonviewCtx, .work = work, .rect = button, .at = row->key_state);
         }
+        if (row->clip != R2D_SKELETON_TREE_CLIP_NONE)
+        {
+            EMBED_CALL(skeletonview_clip_draw, SkeletonviewCtx, .work = work,
+                       .rect = EMBED_CALL(skeletonview_row_clip, SkeletonviewCtx, .rect = rect), .at = row->clip);
+        }
         if (row->dot != R2D_SKELETON_TREE_DOT_NONE)
         {
             EMBED_CALL(skeletonview_dot_draw, SkeletonviewCtx, .work = work, .rect = button, .at = row->dot);

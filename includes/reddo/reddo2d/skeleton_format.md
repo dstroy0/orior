@@ -521,6 +521,14 @@ green where the path has no deform key at the frame on show, and red where it ha
 changed the path and no key holds the change. A press on the button keys the change, or else the vertices of the path
 as the frame shows them. The path must be the attachment that its `slot` shows at that frame.
 
+Each attachment in the tree has a paperclip icon, as in Spine. The icon of the attachment that its `slot` shows is bright.
+A press on the icon of another attachment shows that one, and a press on the bright icon hides the attachment. A `slot`
+shows one attachment or none. In setup mode the press writes `attachment` of the `slot` statement, as one step of undo.
+
+In animate mode the press is a change that no key holds, and the viewport shows it. Auto Key keys it at once, and K keys
+it with the other changes. The row of each `slot` has a key button there. A press on it keys the attachment that the
+`slot` shows at the frame on show, and a key with empty brackets shows none. The colors of the button are those of a path.
+
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones. The groups Skins, Constraints, Events and Animations follow, each
 with its records under it.

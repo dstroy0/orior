@@ -188,6 +188,10 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args);
 // Its offsets are the new numbers less those of the setup pose, from the first offset that is not 0 to the last. The
 // answer is 1, or 0 where the keys or the text have no room (dopesheet_deform.c)
 int reddo2d_dopesheet_deformed(const Reddo2dDopesheetCfg *args);
+// The attachment key of the `slot` `slot` of `skeleton_read`, at the frame `frame` of the animation `animation`. The
+// `slot` shows the attachment `attachment` from that key on, or none for REDDO2D_NONE. The key goes among the keys of a
+// take as a deform key goes. The answer is 1, or 0 where the keys or the text have no room (dopesheet_attachment.c)
+int reddo2d_dopesheet_attached(const Reddo2dDopesheetCfg *args);
 // The curve `value` of the key `entry` of the `entries_count` keys at `entries` of a take set to `number`, in the unit
 // of the curve. The `length` bytes at `text_out` are the bytes of the take. The lines of the key go after them, with
 // the new value in its statement, inside `text_room` bytes. The new length goes into `length_out`.
@@ -338,9 +342,10 @@ typedef struct
     int (*offset)(const Reddo2dDopesheetCfg *args);
     int (*adjusted)(const Reddo2dDopesheetCfg *args);
     int (*deformed)(const Reddo2dDopesheetCfg *args);
+    int (*attached)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset, adjusted, deformed);
+                   pasted, offset, adjusted, deformed, attached);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -357,6 +362,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .offset = reddo2d_dopesheet_offset,
     .adjusted = reddo2d_dopesheet_adjusted,
     .deformed = reddo2d_dopesheet_deformed,
+    .attached = reddo2d_dopesheet_attached,
 };
 
 #endif

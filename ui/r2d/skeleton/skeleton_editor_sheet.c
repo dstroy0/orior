@@ -204,6 +204,7 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
             .keys_count_out = &keys_count, .owner = g_skeleton_owner, .key_kept = skeleton_editor_sheet_key_kept);
         sheet_rows_put(skeleton, animation, rows, rows_count, keys, keys_count);
         sheet_marks_put(skeleton, animation);
+        skeleton_editor_visible_keys(skeleton, animation);
     }
     if (keys != NULL)
     {

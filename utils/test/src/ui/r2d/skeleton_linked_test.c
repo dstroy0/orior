@@ -59,6 +59,16 @@ static void linked_checked(const char *key)
                   ((cursor.line + 1ULL) == (unsigned long long)s_shown.tree[row_of("m2")].line),
               "the linked mesh stays the pick");
     mesh_let_go(key);
+    const int other = EMBED_CALL(r2d_skeleton_visible.turned, R2dSkeletonEditorCfg, .key = key, .at = row_of("m"));
+    stepped(key);
+    cli_check(other && view_holds(key, "slot root.body attachment m\n") && (s_shown.shape_slot == REDDO2D_NONE) &&
+                  (s_shown.mesh_offered == R2D_SKELETON_MESH_LINKED),
+              "a picked linked mesh that its slot hides is not the selection of the viewport");
+    const int back = EMBED_CALL(r2d_skeleton_visible.turned, R2dSkeletonEditorCfg, .key = key, .at = row_of("m2"));
+    stepped(key);
+    cli_check(back && view_holds(key, "slot root.body attachment m2\n") && (s_shown.shape_slot == 0u),
+              "the linked mesh is the selection again where its slot shows it");
+    mesh_let_go(key);
     (void)EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = key);
     baked_again(key);
     cli_check(row_pressed(key, "m2") && EMBED_CALL(r2d_skeleton_mesh.inherited, R2dSkeletonEditorCfg, .key = key) &&

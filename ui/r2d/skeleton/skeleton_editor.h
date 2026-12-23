@@ -294,6 +294,11 @@ typedef struct
 #define R2D_SKELETON_TREE_DOT_OFF 1u
 #define R2D_SKELETON_TREE_DOT_ON 2u
 #define R2D_SKELETON_TREE_DOT_SKIN 3u
+// The paperclip icon of an attachment in the tree. First comes a row with no icon. Then comes an attachment that its
+// `slot` hides, and last the attachment that its `slot` shows
+#define R2D_SKELETON_TREE_CLIP_NONE 0u
+#define R2D_SKELETON_TREE_CLIP_OFF 1u
+#define R2D_SKELETON_TREE_CLIP_ON 2u
 
 // The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
 // those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Set
@@ -392,8 +397,11 @@ typedef struct
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
-// with no records has the line 0. The state of the key button of the deform of a path follows, one of
-// R2D_SKELETON_EDITOR_KEY_*. It is R2D_SKELETON_EDITOR_KEY_OFF outside animate mode and for a row that is no path.
+// with no records has the line 0. The state of the key button follows, one of
+// R2D_SKELETON_EDITOR_KEY_*. A path has the button of its deform, and a `slot` has that of the attachment that it
+// shows. It is R2D_SKELETON_EDITOR_KEY_OFF outside animate mode and for each other row.
+//
+// An attachment has a paperclip icon at the left of its button, one of R2D_SKELETON_TREE_CLIP_*.
 //
 // The button at its right comes next, one of R2D_SKELETON_TREE_DOT_*. A skin shows its visibility dot. A bone or a
 // constraint with `skin true` shows the skin icon. Then comes 1 where a press on the skin icon picked the row. Last
@@ -420,6 +428,7 @@ typedef struct
     unsigned int wireframe;
     unsigned int inherits;
     unsigned int key_state;
+    unsigned int clip;
     unsigned int dot;
     unsigned int picked;
     unsigned int hidden;
@@ -1361,6 +1370,25 @@ int r2d_skeleton_vertices_keyed(const R2dSkeletonEditorCfg *args);
 // The selected vertices of the selected mesh deselected, and the mesh stays the selection. 1, or 0 where the selection
 // is no mesh or has no vertex (skeleton_editor_mesh_shape.c)
 int r2d_skeleton_vertices_emptied(const R2dSkeletonEditorCfg *args);
+
+// A press on the paperclip icon of the row `at` of the tree, in the view `key`. The `slot` then shows the attachment,
+// or none where it showed that attachment. In animate mode the change waits for a key, or Auto Key keys it. 1 where the
+// text changed (skeleton_editor_visible.c)
+int r2d_skeleton_visible_turned(const R2dSkeletonEditorCfg *args);
+// A press on the key button of the `slot` of the row `at`. The attachment that the `slot` shows takes a key at the
+// frame on show. 1 where the text changed (skeleton_editor_visible.c)
+int r2d_skeleton_visible_keyed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*turned)(const R2dSkeletonEditorCfg *args);
+    int (*keyed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonVisibleNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonVisibleNs, turned, keyed);
+EMBED_TABLE_STORAGE R2dSkeletonVisibleNs r2d_skeleton_visible EMBED_UNUSED = {
+    .turned = r2d_skeleton_visible_turned,
+    .keyed = r2d_skeleton_visible_keyed,
+};
 
 typedef struct
 {

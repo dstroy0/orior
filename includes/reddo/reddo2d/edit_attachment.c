@@ -106,8 +106,13 @@ static int box_slot_put(const Reddo2dEditCfg *args, const BoxPart *part, const c
     const StatementLine line = statement_line(args->text, args->length, part->at);
     const char *const front = args->text + part->at;
     (void)mmgr_line_put_n(out, front, (size_t)(line.text - front));
+    // a name with a blank stands in quotes
+    char quoted[REDDO2D_CHAIN_BYTES + 3u];
+    VerbaLinea value = mmgr_line_over(quoted, sizeof(quoted));
+    statement_name_put(&value, name);
+    (void)mmgr_line_finish(&value);
     const int put = EMBED_CALL(reddo2d_edit.keyed, Reddo2dEditCfg, .text = line.text, .length = line.length,
-                               .key_word = "attachment", .value_word = name, .out = out);
+                               .key_word = "attachment", .value_word = quoted, .out = out);
     mmgr_line_ch(out, '\n');
     return put;
 }
