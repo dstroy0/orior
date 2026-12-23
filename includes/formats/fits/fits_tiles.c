@@ -563,7 +563,7 @@ static long long fits_tile_coded(const FitsTiling *tiling, FitsTileScratch *scra
 }
 
 // One tile from the heap into the image, and its kind. The tile's words come from the column that holds them. Raw
-// words are kind 0, as is a tile the coder gives back byte for byte from its integers; every other stays in the
+// words are kind 0, as is a tile the coder gives back byte for byte from the elements; every other stays in the
 // file, kind 1
 static unsigned int fits_tile_decoded(const FitsTiling *tiling, const FitsCards *cards, const unsigned char *data,
                                       unsigned long long row, unsigned int flip, FitsTileScratch *scratch,
@@ -690,6 +690,17 @@ static unsigned int fits_tile_decoded(const FitsTiling *tiling, const FitsCards 
     {
         fits_element_put(image, scratch->offsets[pixel], tiling->element_bytes, flip,
                          (long long)scratch->values[pixel]);
+    }
+    // The bridge has the elements alone, and codes the tile from them. A coder's integer may be wider than the element
+    // that took it. The check thus codes what the element keeps, the integer that fits_element_got reads from it
+    if (tiling->element_bytes < sizeof(int))
+    {
+        const int mask = (1 << (8u * tiling->element_bytes)) - 1;
+        const int top = (tiling->element_bytes == 1u) ? 0 : ((mask + 1) / 2);
+        for (unsigned long long pixel = 0ULL; pixel < count; pixel += 1ULL)
+        {
+            scratch->values[pixel] = ((scratch->values[pixel] & mask) ^ top) - top;
+        }
     }
     const long long coded =
         (replayable != 0u) ? fits_tile_coded(tiling, scratch, reach, count, scratch->coded, scratch->coded_capacity)

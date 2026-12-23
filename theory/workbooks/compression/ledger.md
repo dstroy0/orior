@@ -5058,3 +5058,31 @@ The turn of the elements into the byte order of the file has no proof, and the r
 the top bit was off in the run. FITS tiles with a codec of their own have no model yet.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
+
+## A FITS tile whose integers are wider than its elements (host)
+
+The read of the C for a Lean model of compressed FITS tiles found this fault. The reader marks a tile that the bridge can
+code again. It coded the integers of the decoder for that test, and the bridge codes the elements of the image. A Rice
+stream with BYTEPIX 4 may hold an integer past an image of 16 bits, and the element then keeps its low bits alone.
+
+arto rebuilds each file at the ingest. It thus refused such a file, and wrote no crystal that a bridge cannot turn back.
+The reader now codes what the element keeps, and a tile that does not come back stays in the side bytes.
+
+| check | before | after |
+|---|---:|---:|
+| fits_read_check, rows that fail of 395 | 4 | 0 |
+| real and made files with compressed tiles, 668 | 1 refused | 0 refused |
+| of the 667 others, files with another crystal or set | | 0 |
+
+The first form of the fix read each element back from the image. The time is for the read of one image of 180,000 bytes
+with H-compress tiles, the middle of the runs in microseconds.
+
+| reader | time |
+|---|---:|
+| before | 590 to 599 |
+| the element read back | 627 to 629 |
+| a mask of the integer | 590 to 600 |
+
+Refuted: the element read back, for its time. The mask gives the same integers.
+
+Status: in the reader, with three new rows in the check.

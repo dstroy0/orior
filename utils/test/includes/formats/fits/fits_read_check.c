@@ -478,13 +478,19 @@ static void check_units(const char *folder)
     check_line("units", "planes past the last are refused", fits_read(&past) < 0LL);
 }
 
-// one tile-compressed case: the image, the algorithm, and whether the first tile carries a byte the coder would not
+// The first tile of a case may carry what the bridge cannot code from the elements. That is a byte after its stream, or
+// an integer past the image's element
+#define CHECK_FOREIGN_BYTE 1u
+#define CHECK_FOREIGN_VALUE 2u
+
+// one tile-compressed case: the image, the algorithm, what its first tile carries, and the BYTEPIX of a Rice stream
 typedef struct
 {
     const char *name;
     const CheckImage *image;
     const char *algorithm;
     unsigned int foreign;
+    unsigned int bytepix;
 } CheckTiled;
 
 static const CheckImage s_tiled_images[] = {
@@ -492,14 +498,21 @@ static const CheckImage s_tiled_images[] = {
     {"plio8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u},
     {"hcomp16", 16u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_SIGNED, 0u},
     // 4,800 bytes of image from a table and heap of one block: the image outgrows the file after its data
-    {"plio_wide", 8u, 0u, 2u, {800ULL, 6ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 1u}};
+    {"plio_wide", 8u, 0u, 2u, {800ULL, 6ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 1u},
+    {"rice8", 8u, 0u, 2u, {7ULL, 5ULL, 0ULL}, NULL, NULL, 0u, ENGINE_ELEMENT_UNSIGNED, 0u}};
 
-static const CheckTiled s_tiled[] = {{"tiled_rice", &s_tiled_images[0], "'RICE_1  '", 0u},
-                                     {"tiled_plio", &s_tiled_images[1], "'PLIO_1  '", 0u},
-                                     {"tiled_hcomp", &s_tiled_images[2], "'HCOMPRESS_1'", 0u},
-                                     {"tiled_foreign", &s_tiled_images[0], "'RICE_1  '", 1u},
-                                     {"tiled_raw", &s_tiled_images[2], "'NOCOMPRESS'", 0u},
-                                     {"tiled_wide", &s_tiled_images[3], "'PLIO_1  '", 0u}};
+static const CheckTiled s_tiled[] = {
+    {"tiled_rice", &s_tiled_images[0], "'RICE_1  '", 0u, 2u},
+    {"tiled_plio", &s_tiled_images[1], "'PLIO_1  '", 0u, 0u},
+    {"tiled_hcomp", &s_tiled_images[2], "'HCOMPRESS_1'", 0u, 0u},
+    {"tiled_foreign", &s_tiled_images[0], "'RICE_1  '", CHECK_FOREIGN_BYTE, 2u},
+    {"tiled_raw", &s_tiled_images[2], "'NOCOMPRESS'", 0u, 0u},
+    {"tiled_wide", &s_tiled_images[3], "'PLIO_1  '", 0u, 0u},
+    // the coder's integers are wider than the elements: they fit, and then one does not
+    {"tiled_four", &s_tiled_images[2], "'RICE_1  '", 0u, 4u},
+    {"tiled_past", &s_tiled_images[2], "'RICE_1  '", CHECK_FOREIGN_VALUE, 4u},
+    // the coder gives a byte with its top bit set as an integer below zero, and the stream is the same
+    {"tiled_byte", &s_tiled_images[4], "'RICE_1  '", 0u, 1u}};
 
 #define CHECK_TILE_ROWS 2u
 #define CHECK_TILES 3u
@@ -543,7 +556,12 @@ static unsigned long long check_tile_coded(const CheckTiled *tiled, unsigned lon
     }
     if (tiled->algorithm[1] == 'R')
     {
-        const long long bytes = rice_encode(s_values, count, image->bits / 8u, CHECK_RICE_BLOCK, out, capacity);
+        // the element keeps the low 16 bits alone, and the image is thus the same
+        if ((tiled->foreign == CHECK_FOREIGN_VALUE) && (first_row == 0ULL))
+        {
+            s_values[count / 2ULL] += 0x10000;
+        }
+        const long long bytes = rice_encode(s_values, count, tiled->bytepix, CHECK_RICE_BLOCK, out, capacity);
         return (bytes < 0LL) ? 0ULL : (unsigned long long)bytes;
     }
     if (tiled->algorithm[1] == 'P')
@@ -603,7 +621,7 @@ static void put_tiled(const CheckTiled *tiled, unsigned long long *tile_bytes)
             ((image->sizes[1] - first_row) < CHECK_TILE_ROWS) ? (image->sizes[1] - first_row) : CHECK_TILE_ROWS;
         tile_bytes[tile] = check_tile_coded(tiled, first_row, rows, tiles[tile], sizeof(tiles[tile]));
         // a byte after the stream, which the coder reads past but would not write
-        if ((tile == 0u) && (tiled->foreign != 0u))
+        if ((tile == 0u) && (tiled->foreign == CHECK_FOREIGN_BYTE))
         {
             tiles[tile][tile_bytes[tile]] = 0u;
             tile_bytes[tile] += 1ULL;
@@ -640,7 +658,7 @@ static void put_tiled(const CheckTiled *tiled, unsigned long long *tile_bytes)
         put_card("ZNAME1", "'BLOCKSIZE'");
         put_number("ZVAL1", CHECK_RICE_BLOCK);
         put_card("ZNAME2", "'BYTEPIX '");
-        put_number("ZVAL2", image->bits / 8u);
+        put_number("ZVAL2", tiled->bytepix);
     }
     if (tiled->algorithm[1] == 'H')
     {
