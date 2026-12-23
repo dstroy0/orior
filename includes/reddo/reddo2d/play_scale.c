@@ -5,7 +5,8 @@
 //
 // A skeleton bakes again at the scale. Its regions come in the order of its regions at the scale 1, as one bake makes
 // both. Each page of the bake takes the handle of the page of that number at the scale 1. A page past those takes a
-// new handle past the images of the scene. The frames of an atlas that the play read are its frames times the scale
+// new handle past the images of the scene, with the filter of the first page. The frames of an atlas that the play read
+// are its frames times the scale
 #include "memoria_operor/memoria_operor.h"
 #include "play_internal.h"
 
@@ -51,6 +52,8 @@ static unsigned int scale_page_handle(Reddo2dPlay *play, unsigned int file, unsi
     {
         return REDDO2D_TABLE_FULL;
     }
+    // a bake gives each of its pages one filter
+    play->scene.image_filter[play->drawn_count] = play->scene.image_filter[play->scene.page_image[file][0]];
     *handle_out = play->drawn_count;
     play->drawn_count += 1u;
     return REDDO2D_READ;

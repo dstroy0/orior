@@ -306,6 +306,18 @@ static void scene_handle_put(Reddo2dScene *scene, const Reddo2dSceneImage *use, 
     table[use->part] = image;
 }
 
+// The filter that the use `use` asks of its image, a code of COMPOSITOR_FILTER_*. A page of `atlases` gives the filter
+// that enlarges it, and the first word of a MipMap pair is the filter inside an image. MipMap alone is the pair
+// MipMapLinearLinear, as libGDX has it. Each other use asks for the nearest texel
+static unsigned int scene_use_filter(const Reddo2dAtlas *const *atlases, const Reddo2dSceneImage *use)
+{
+    const unsigned int word =
+        (use->kind == REDDO2D_SCENE_PAGE) ? atlases[use->file]->pages[use->part].filter_mag : REDDO2D_ATLAS_NEAREST;
+    const int nearest = (word == REDDO2D_ATLAS_NEAREST) || (word == REDDO2D_ATLAS_MIPMAP_NEAREST_LINEAR) ||
+                        (word == REDDO2D_ATLAS_MIPMAP_NEAREST_NEAREST);
+    return nearest ? COMPOSITOR_FILTER_NEAREST : COMPOSITOR_FILTER_LINEAR;
+}
+
 // The path into `path` of the companion of the image at `base`: its path up to the dot of its extension, then
 // `suffix`. A path with no extension takes `suffix` at its end. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG
 static unsigned int scene_companion_path(char *path, const char *base, const char *suffix)
@@ -400,9 +412,16 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
         if (!same)
         {
             scene->images[scene->images_count] = uses[at];
+            scene->image_filter[scene->images_count] = COMPOSITOR_FILTER_NEAREST;
             scene->images_count += 1u;
         }
-        scene_handle_put(scene, &uses[at], scene->images_count - 1u);
+        const unsigned int image = scene->images_count - 1u;
+        scene_handle_put(scene, &uses[at], image);
+        // One use that asks for the linear filter gives it to the image, and no later use takes it back
+        if (scene_use_filter(args->atlases, &uses[at]) == COMPOSITOR_FILTER_LINEAR)
+        {
+            scene->image_filter[image] = COMPOSITOR_FILTER_LINEAR;
+        }
     }
     g_platform_guard->buf_release(uses, args->owner);
     return (answer == REDDO2D_READ) ? scene_companions_made(scene, args) : answer;

@@ -5,8 +5,9 @@
 // deepest first, and in the order of their rows inside one depth. The draw sorts them only where that order changes.
 //
 // Each place of the view goes to the pixels of the window times the drawn scale of the scene. Each frame is a drawn
-// frame at that scale. A sprite of live limbs draws a capsule for each stroke instead, at the joints of its pose
-// (scene_live.c). The texts of the GUI draw over the window apart from the view (scene_gui.c).
+// frame at that scale. An instance with a turn, or with a scale other than 1 and -1, draws its frame through its
+// matrix. A sprite of live limbs draws a capsule for each stroke instead, at the joints of its pose (scene_live.c). The
+// texts of the GUI draw over the window apart from the view (scene_gui.c).
 //
 // The lamps of the game come first (scene_light.c). A region on a layer that a lamp lights reads the normal map and
 // the mask of its image, where the play read them
@@ -128,6 +129,55 @@ static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32
         .surface = draw->surface, .layer = layer, .x = draw_scaled(draw, x, left), .y = draw_scaled(draw, y, top),
         .image = frame->image, .source_x = frame->source_x, .source_y = frame->source_y, .width = frame->width,
         .height = frame->height, .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL, .flip = flip,
+        .lit = lit && (draw->compositor->image[normals].pixels != NULL), .normals = normals,
+        .masked = lit && (draw->compositor->image[mask].pixels != NULL), .mask = mask, .shadow = role.shadow,
+        .cutoff = role.cutoff, .caster_layers = role.caster_layers, .rendering = role.rendering, .unlit = role.unlit);
+    draw->refused += recorded ? 0u : 1u;
+}
+
+// A part of a frame as a sprite draws it. It holds the place of its top left from the origin of the instance, and the
+// pixels of the instance that one texel covers. Then it holds the texels that it covers, and its rectangle on the page
+typedef struct
+{
+    double left;
+    double top;
+    double step_x;
+    double step_y;
+    double reach_x;
+    double reach_y;
+    embed_u32 source_x;
+    embed_u32 source_y;
+    embed_u32 width;
+    embed_u32 height;
+} DrawPart;
+
+// The part `part` of `frame` through the matrix `matrix`, at the place x, y of the view in 16.16. The frame is in the
+// pixels of the window, and thus the scale of the window goes on the place alone. The sprite reads the normal map and
+// the mask as a region does, and the filter of its page. A part with no pixels draws nothing
+static void draw_part(SceneDraw *draw, embed_i32 x, embed_i32 y, const float matrix[4], const Reddo2dSceneFrame *frame,
+                      const DrawPart *part, embed_u32 light, DrawRole role)
+{
+    if ((part->width == 0u) || (part->height == 0u))
+    {
+        return;
+    }
+    const unsigned int bases = draw->scene->bases;
+    const int lit = (((draw->lit >> REDDO2D_LAYER_INSTANCES) & 1u) != 0u) && (frame->image < bases) && !role.unlit;
+    const embed_u32 normals = lit ? (frame->image + bases) : 0u;
+    const embed_u32 mask = lit ? (frame->image + (2u * bases)) : 0u;
+    // the ways of a pixel of the instance, as the compositor takes them
+    const double way[4] = {(double)matrix[0], (double)matrix[1], (double)matrix[2], (double)matrix[3]};
+    const double place_x = ((double)x * draw->scale) / SCENE_WHOLE;
+    const double place_y = ((double)y * draw->scale) / SCENE_WHOLE;
+    const int recorded = EMBED_CALL(
+        compositor_compositor_record.sprite, CompositorSpriteCfg, .compositor = draw->compositor,
+        .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES,
+        .x = place_x + (way[0] * part->left) + (way[1] * part->top),
+        .y = place_y + (way[2] * part->left) + (way[3] * part->top),
+        .matrix = {way[0] * part->step_x, way[1] * part->step_y, way[2] * part->step_x, way[3] * part->step_y},
+        .reach_x = part->reach_x, .reach_y = part->reach_y, .image = frame->image, .source_x = part->source_x,
+        .source_y = part->source_y, .width = part->width, .height = part->height,
+        .filter = draw->scene->image_filter[frame->image], .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL,
         .lit = lit && (draw->compositor->image[normals].pixels != NULL), .normals = normals,
         .masked = lit && (draw->compositor->image[mask].pixels != NULL), .mask = mask, .shadow = role.shadow,
         .cutoff = role.cutoff, .caster_layers = role.caster_layers, .rendering = role.rendering, .unlit = role.unlit);
@@ -341,14 +391,24 @@ static void draw_instances(SceneDraw *draw)
         const embed_i32 last = (embed_i32)scene->sprites[sprite].frames - 1;
         const embed_i32 index = draw_inside(world->image_index[row] >> REDDO2D_FIXED_SHIFT, 0, last);
         const Reddo2dSceneFrame *const frame = &scene->drawn_frames[scene->first[sprite] + (unsigned int)index];
+        const embed_u32 light = draw_tinted(world->image_alpha[row], blend);
+        if (!scene_plain(world, row))
+        {
+            float matrix[4];
+            scene_matrix(world, row, matrix);
+            const DrawPart whole = {
+                frame->left,     frame->top,      1.0,          1.0,          frame->width, frame->height,
+                frame->source_x, frame->source_y, frame->width, frame->height};
+            draw_part(draw, x, y, matrix, frame, &whole, light, role);
+            continue;
+        }
         const int across = world->image_xscale[row] < 0;
         const int down = world->image_yscale[row] < 0;
         // the size of a frame lies inside its page
         const embed_i32 left = across ? -(frame->left + (embed_i32)frame->width) : frame->left;
         const embed_i32 top = down ? -(frame->top + (embed_i32)frame->height) : frame->top;
         const embed_u32 flip = (across ? COMPOSITOR_FLIP_ACROSS : 0u) | (down ? COMPOSITOR_FLIP_DOWN : 0u);
-        draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, draw_tinted(world->image_alpha[row], blend),
-                    flip, role);
+        draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, light, flip, role);
     }
 }
 

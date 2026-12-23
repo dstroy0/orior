@@ -99,8 +99,9 @@ typedef struct
 // It holds the live limbs of each sprite, NULL for a sprite of pixels. Then it holds the place of each frame among the
 // frames of its live limbs.
 //
-// Then it holds the images with the handle of each page, tileset and image layer. It holds the layer of the compositor
-// for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers.
+// Then it holds the images with the handle of each page, tileset and image layer. It holds the filter of each image for
+// a sprite, a code of COMPOSITOR_FILTER_*. It holds the layer of the compositor for each layer of each map. It holds
+// the tiles past its grid that the largest tile of a map covers.
 //
 // It holds the count of the images of files. The normal map of the image `n` of those is the image `n + bases`, and its
 // mask is the image `n + 2 * bases`. It holds the sprite of each sprite light and the cookie of each light,
@@ -150,6 +151,7 @@ typedef struct
     unsigned int live_frame[REDDO2D_REGIONS];
     Reddo2dSceneImage images[REDDO2D_SCENE_IMAGES];
     unsigned int images_count;
+    unsigned char image_filter[REDDO2D_SCENE_IMAGES];
     unsigned int page_image[REDDO2D_MAPS][REDDO2D_PAGES];
     unsigned int tileset_image[REDDO2D_MAPS][REDDO2D_MAP_TILESETS];
     unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
@@ -242,7 +244,8 @@ void reddo2d_scene_ended(const Reddo2dSceneCfg *args);
 unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 // The room and the instances of `world_read` recorded into the layers of `surface` of `compositor`, from the far
 // layer to the front layer. Each place is the share `alpha` of the way from its place before the step to its place
-// after, in 16.16 from 0 to 1. An instance takes the sign of its image scale as a flip.
+// after, in 16.16 from 0 to 1. An instance draws its frame through its image scale and its turn, both as they are after
+// the step. Live limbs take the sign of the image scale alone.
 //
 // A game with lights gives the compositor its lamps, its blend styles and the edges of its shadow casters before the
 // record (scene_light.c). They take their cell from `owner` at their counts. A region on a layer that a lamp lights

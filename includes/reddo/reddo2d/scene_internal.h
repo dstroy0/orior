@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// scene_internal.h: what the draw of a scene and its lights share. That is the place between two steps, the lamps
-// and the casters of a draw, and the live limbs of an instance in their place. The sources of the draw and of the
-// casters alone include this (scene.c, scene_draw.c, scene_light.c, scene_live.c)
+// scene_internal.h: what the draw of a scene and its lights share. That is the place between two steps and the matrix
+// of an instance. Then it is the lamps and the casters of a draw, and the live limbs of an instance in their place. The
+// sources of the draw and of the casters alone include this (scene.c, scene_draw.c, scene_light.c, scene_live.c)
 #ifndef REDDO2D_SCENE_INTERNAL_H
 #define REDDO2D_SCENE_INTERNAL_H
 #include "scene.h"
@@ -18,6 +18,30 @@ EMBED_INLINE embed_i32 scene_between(embed_i32 before, embed_i32 after, embed_i3
 {
     // two places of a room lie inside 32767 pixels, and a share of their way stays inside 32 bits
     return before + (embed_i32)((((embed_i64)after - (embed_i64)before) * alpha) / SCENE_WHOLE);
+}
+
+// The matrix of the row `row` of `world`: a place of the instance goes to the room by its scale and then by its turn.
+// The way of a pixel across is in 0 and 2, and the way of a pixel down is in 1 and 3
+EMBED_INLINE void scene_matrix(const Reddo2dWorld *world, unsigned int row, float matrix[4])
+{
+    const float across = (float)world->image_xscale[row] / (float)SCENE_WHOLE;
+    const float down = (float)world->image_yscale[row] / (float)SCENE_WHOLE;
+    const float cosine = (float)world->turn_cosine[row] / (float)SCENE_WHOLE;
+    const float sine = (float)world->turn_sine[row] / (float)SCENE_WHOLE;
+    matrix[0] = across * cosine;
+    matrix[1] = down * sine;
+    matrix[2] = -across * sine;
+    matrix[3] = down * cosine;
+}
+
+// 1 where the row `row` has a scale of 1 or -1 on each axis and no turn. A turn below 0.22 degrees has a cosine of 1
+// in 16.16, and its sine alone shows it
+EMBED_INLINE int scene_plain(const Reddo2dWorld *world, unsigned int row)
+{
+    const embed_i32 across = world->image_xscale[row];
+    const embed_i32 down = world->image_yscale[row];
+    return ((across == SCENE_WHOLE) || (across == -SCENE_WHOLE)) && ((down == SCENE_WHOLE) || (down == -SCENE_WHOLE)) &&
+           (world->turn_cosine[row] == SCENE_WHOLE) && (world->turn_sine[row] == 0);
 }
 
 // The alpha cutoff of `object` as a byte. A pixel at or above the cutoff marks the stencil, as Unity's test keeps it.

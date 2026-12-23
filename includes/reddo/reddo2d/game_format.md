@@ -168,11 +168,19 @@ of that side. The game does this work once at its start, and again where the sca
 The boxes of the sprites
 stay in the pixels of the view. Thus a replay gives the same steps at each size of the window.
 
-The instances draw in the order of their depth, the greatest depth first. A negative `image_xscale` or
-`image_yscale` mirrors the sprite about its origin, and `image_alpha` is its opacity. `image_blend` multiplies each
-color of the sprite, as GameMaker tints a sprite, and white keeps the colors. Each frame of the window
-draws the instances and the view between their places before the step and after it. Thus the motion is smooth at any
-speed of the monitor.
+The instances draw in the order of their depth, the greatest depth first. `image_xscale` and `image_yscale` scale the
+sprite about its origin, and a negative one also mirrors it. `image_angle` then turns it about its origin. A scale of 0
+draws nothing. A sprite with live limbs takes the mirror alone.
+
+`image_alpha` is the opacity of the sprite. `image_blend` multiplies each color of the sprite, as GameMaker tints a
+sprite, and white keeps the colors.
+
+A sprite with a scale or a turn takes its pixels through the `filter` of its page in the `.atlas`. The second word of
+`filter` is the filter that enlarges. `Nearest` gives each pixel one texel, and it is the default. `Linear` blends four
+texels. The first word of a `MipMap` pair counts, as reddo2d has one size of each image.
+
+Each frame of the window draws the instances and the view between their places before the step and after it. Thus the
+motion is smooth at any speed of the monitor. A scale and a turn show as they are after the step.
 
 ## The run
 
