@@ -44,6 +44,19 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
                    .text = r2d_skeletonview_words[at], .lit = (unsigned long long)picked);
     }
     EMBED_CALL(skeletonview_values_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = laid);
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_COMPENSATE_WORDS; at += 1u)
+    {
+        const int acts = ((args->shown->compensated >> at) & 1u) != 0u;
+        const Rect rect = laid->compensating[at];
+        // the ground of a word that acts is the color of a change that no key holds
+        if (acts)
+        {
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->dot_stopping);
+        }
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = rect,
+                   .text = r2d_skeletonview_compensate[at],
+                   .lit = acts ? 0ULL : (unsigned long long)((args->shown->compensate >> at) & 1u));
+    }
     if (args->shown->mode != R2D_SKELETON_EDITOR_ANIMATE)
     {
         return;

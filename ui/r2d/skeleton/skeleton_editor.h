@@ -531,6 +531,9 @@ typedef struct
     float box[4];
     unsigned int key_states[REDDO2D_TOOLS];
     int auto_key;
+    // the options of Compensation that act in the mode, and those that the drag on now applies, REDDO2D_COMPENSATE_*
+    unsigned int compensate;
+    unsigned int compensated;
     unsigned int tab;
     const R2dSkeletonGraphRow *graph;
     unsigned int graph_rows;
@@ -952,6 +955,20 @@ EMBED_TABLE_STORAGE R2dSkeletonKeyNs r2d_skeleton_key EMBED_UNUSED = {
     .changes = r2d_skeleton_key_changes,
     .shown = r2d_skeleton_key_shown,
     .deformed = r2d_skeleton_key_deformed,
+};
+
+// Each option of Compensation that the bits `at` of REDDO2D_COMPENSATE_* name turned on or off
+// (skeleton_editor_compensate.c)
+void r2d_skeleton_compensate_turned(const R2dSkeletonEditorCfg *args);
+
+// the call of Compensation
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonCompensateNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonCompensateNs, turned);
+EMBED_TABLE_STORAGE R2dSkeletonCompensateNs r2d_skeleton_compensate EMBED_UNUSED = {
+    .turned = r2d_skeleton_compensate_turned,
 };
 
 // The view `at` put on show at the foot, R2D_SKELETON_EDITOR_DOPESHEET or R2D_SKELETON_EDITOR_GRAPH. The Graph reads

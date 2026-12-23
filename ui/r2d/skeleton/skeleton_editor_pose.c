@@ -313,7 +313,7 @@ static int pose_keyed(unsigned int *tools, const unsigned int *lines, unsigned i
 }
 
 int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, const Reddo2dPoseValues *values,
-                                unsigned int changed, unsigned int drag)
+                                const unsigned int *changed, unsigned int drag)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     editor->change_at = (editor->change_count != 0u) ? editor->change_at : editor->at;
@@ -324,8 +324,8 @@ int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, c
         const unsigned int bone = bones[at];
         editor->change_count += (editor->changed[bone] == 0u) ? 1u : 0u;
         editor->changes[bone] = values[at];
-        editor->changed[bone] |= changed;
-        tools[bone] = skeleton_editor_tools(changed);
+        editor->changed[bone] |= changed[at];
+        tools[bone] = skeleton_editor_tools(changed[at]);
     }
     const int written = (editor->auto_key != 0) && pose_keyed(tools, NULL, 0u, 0, drag);
     pose_bones_posed();
@@ -335,7 +335,7 @@ int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, c
 int skeleton_editor_dragged_keyed(unsigned int bone, const Reddo2dPoseValues *values, unsigned int changed,
                                   unsigned int drag)
 {
-    return skeleton_editor_chain_keyed(&bone, 1u, values, changed, drag);
+    return skeleton_editor_chain_keyed(&bone, 1u, values, &changed, drag);
 }
 
 void r2d_skeleton_key_automatic(const R2dSkeletonEditorCfg *args)

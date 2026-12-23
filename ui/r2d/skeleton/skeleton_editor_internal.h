@@ -176,6 +176,8 @@ typedef struct
     // a count that grows as the changes of the bones do
     unsigned long long change_serial;
     int auto_key;
+    // the options of Compensation that are on, REDDO2D_COMPENSATE_* of edit.h
+    unsigned int compensate;
     unsigned long long marks[R2D_SKELETON_EDITOR_SHEET_KEYS];
     unsigned int mark_count;
     SkeletonEditorKeyName names[R2D_SKELETON_EDITOR_SHEET_KEYS];
@@ -872,11 +874,23 @@ void skeleton_editor_key_states(unsigned int *states);
 // bones on show come from the pose. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_dragged_keyed(unsigned int bone, const Reddo2dPoseValues *values, unsigned int changed,
                                   unsigned int drag);
-// A move of a drag of the Pose tool in animate mode. Each of the `count` bones at `bones` keeps its values of `values`
-// as its change, with the bits `changed`. Auto Key keys them in one write, as one step of undo `drag`. 1 where
-// the text changed (skeleton_editor_pose.c)
+// A move of some bones in animate mode, for the Pose tool and for Compensation. Each of the `count` bones at `bones`
+// keeps its values of `values` as its change, with its bits of `changed`. Auto Key keys them in one write, as one step
+// of undo `drag`. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, const Reddo2dPoseValues *values,
-                                unsigned int changed, unsigned int drag);
+                                const unsigned int *changed, unsigned int drag);
+// The options of Compensation that act in the mode, bits of REDDO2D_COMPENSATE_* (skeleton_editor_compensate.c). The
+// next three are in that file too
+unsigned int skeleton_editor_compensating(void);
+// the options that the drag on now applied at its last move, 0 for none
+unsigned int skeleton_editor_compensated(void);
+// A change of the bone `bone` in the view `key` with Compensation: the new values `values`, the bits `changed` of those
+// that change, and the step of undo `drag`. `changes` takes 1 where the text changed. 1, or 0 where Compensation is
+// off, and the caller then writes the bone alone
+int skeleton_editor_compensate_moved(const char *key, unsigned int bone, const Reddo2dPoseValues *values,
+                                     unsigned int changed, unsigned int drag, int *changes);
+// the change ended, with its kept text given back
+void skeleton_editor_compensate_released(void);
 // 1 where the selection of the bones holds. The bones of the text keep their count, and the cursor stays where the
 // last change of the selection left it (skeleton_editor_picks.c)
 int skeleton_editor_picks_held(void);

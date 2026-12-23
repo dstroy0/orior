@@ -92,6 +92,16 @@ static void edit_shares(const Reddo2dEditDrag *drag, PoseMatrix basis, float x, 
     }
 }
 
+void edit_values_carried(const Reddo2dPoseValues *before, const Reddo2dPoseValues *after, Reddo2dPoseValues *values)
+{
+    const int scaled_x = arith_abs_f32(before->scale_x) > EDIT_SMALL;
+    const int scaled_y = arith_abs_f32(before->scale_y) > EDIT_SMALL;
+    values->rotation += pose_wrapped(after->rotation - before->rotation);
+    values->scale_x *= scaled_x ? (after->scale_x / before->scale_x) : 1.0f;
+    values->scale_y *= scaled_y ? (after->scale_y / before->scale_y) : 1.0f;
+    values->shear_y += pose_wrapped(after->shear_y - before->shear_y);
+}
+
 // The scale of `drag` to the place `x`, `y` into `values`. In the axes Local, each share multiplies the scale of its
 // axis. In the axes Parent or World, the stretch acts on the matrix of the bone, and the values come back from it
 static unsigned int edit_scaled(const Reddo2dEditDrag *drag, float x, float y, float grip, Reddo2dPoseValues *values)
@@ -127,12 +137,7 @@ static unsigned int edit_scaled(const Reddo2dEditDrag *drag, float x, float y, f
     Reddo2dPoseValues after = drag->local;
     pose_values_found(parent, world, (int)drag->root, &before);
     pose_values_found(parent, stretched, (int)drag->root, &after);
-    const int scaled_x = arith_abs_f32(before.scale_x) > EDIT_SMALL;
-    const int scaled_y = arith_abs_f32(before.scale_y) > EDIT_SMALL;
-    values->rotation = drag->local.rotation + pose_wrapped(after.rotation - before.rotation);
-    values->scale_x = scaled_x ? (drag->local.scale_x * (after.scale_x / before.scale_x)) : drag->local.scale_x;
-    values->scale_y = scaled_y ? (drag->local.scale_y * (after.scale_y / before.scale_y)) : drag->local.scale_y;
-    values->shear_y = drag->local.shear_y + pose_wrapped(after.shear_y - before.shear_y);
+    edit_values_carried(&before, &after, values);
     return REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) |
            REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SHEAR_Y);
 }
@@ -185,18 +190,30 @@ float edit_rounded(float value, float round)
     return arith_round_f32(value * round) / round;
 }
 
-unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
+unsigned int edit_values_rounded(Reddo2dPoseValues *values, const Reddo2dPoseValues *from, unsigned int keys)
 {
-    const unsigned int changed = edit_moved(args);
-    Reddo2dPoseValues *const values = args->values_out;
+    const float before[EDIT_KEYS] = {from->x,       from->y,       from->rotation, from->scale_x,
+                                     from->scale_y, from->shear_x, from->shear_y};
+    unsigned int differs = 0u;
     float *const value[EDIT_KEYS] = {&values->x,       &values->y,       &values->rotation, &values->scale_x,
                                      &values->scale_y, &values->shear_x, &values->shear_y};
     for (unsigned int key = 0u; key < EDIT_KEYS; key += 1u)
     {
         const int scale = (key == REDDO2D_BONE_SCALE_X) || (key == REDDO2D_BONE_SCALE_Y);
-        const float rounded = edit_rounded(*value[key], scale ? EDIT_DRAG_SCALE : EDIT_DRAG);
-        *value[key] = ((changed & REDDO2D_EDIT_BIT(key)) != 0u) ? rounded : *value[key];
+        const float round = scale ? EDIT_DRAG_SCALE : EDIT_DRAG;
+        const float rounded = edit_rounded(*value[key], round);
+        const int named = (keys & REDDO2D_EDIT_BIT(key)) != 0u;
+        *value[key] = named ? rounded : *value[key];
+        differs |= (named && (rounded != edit_rounded(before[key], round))) ? REDDO2D_EDIT_BIT(key) : 0u;
     }
+    return differs;
+}
+
+unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
+{
+    const unsigned int changed = edit_moved(args);
+    // a tool writes each of its values, also one that the round leaves the same
+    (void)edit_values_rounded(args->values_out, &args->drag->local, changed);
     return changed;
 }
 

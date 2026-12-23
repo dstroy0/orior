@@ -19,6 +19,8 @@ const char *const r2d_skeletonview_modes[R2D_SKELETONVIEW_MODES] = {"Setup", "An
 const char r2d_skeletonview_auto[] = "Auto Key";
 // the word of the Pose tool, as Spine names it
 const char r2d_skeletonview_pose[] = "Pose";
+// the words of Compensation, as Spine names them, in the order of the bits of REDDO2D_COMPENSATE_*
+const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS] = {"Images", "Bones"};
 // the icons of the controls of the playback, in the order of R2D_SKELETON_EDITOR_FIRST and on
 const char *const r2d_skeletonview_icons[R2D_SKELETONVIEW_CONTROLS] = {"first", "previous", "reverse", "play",
                                                                        "next",  "last",     "refresh"};
@@ -181,7 +183,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[26] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+    } parts[27] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
                    {laid.mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
                    {laid.mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
                    {laid.words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
@@ -189,6 +191,7 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
                    {laid.keying, R2D_SKELETONVIEW_TOOLS, R2D_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, R2D_SKELETONVIEW_AUTO},
+                   {laid.compensating, R2D_SKELETONVIEW_COMPENSATE_WORDS, R2D_SKELETONVIEW_COMPENSATE},
                    {laid.controls, R2D_SKELETONVIEW_CONTROLS, R2D_SKELETONVIEW_CONTROL},
                    {laid.tabs, R2D_SKELETONVIEW_TABS, R2D_SKELETONVIEW_TAB},
                    {laid.plotting, R2D_SKELETONVIEW_PLOT_WORDS, R2D_SKELETONVIEW_PLOTTING},
@@ -314,6 +317,13 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (args->index == R2D_SKELETONVIEW_AUTO)
     {
         EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if ((args->index >= R2D_SKELETONVIEW_COMPENSATE) &&
+        (args->index < R2D_SKELETONVIEW_COMPENSATE + R2D_SKELETONVIEW_COMPENSATE_WORDS))
+    {
+        EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg,
+                   .at = 1u << (args->index - R2D_SKELETONVIEW_COMPENSATE));
         return WORK_TAKEN;
     }
     if ((args->index >= R2D_SKELETONVIEW_CONTROL) &&

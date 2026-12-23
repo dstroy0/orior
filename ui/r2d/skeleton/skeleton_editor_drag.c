@@ -207,12 +207,20 @@ int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
     }
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
-        const int keyed = skeleton_editor_dragged_keyed(s_skeleton_drag.bone, &values, changed, drag);
+        int keyed = 0;
+        if (!skeleton_editor_compensate_moved(args->key, s_skeleton_drag.bone, &values, changed, drag, &keyed))
+        {
+            keyed = skeleton_editor_dragged_keyed(s_skeleton_drag.bone, &values, changed, drag);
+        }
         s_skeleton_drag.written = s_skeleton_drag.written || keyed;
         // the bones on show follow each move
         return 1;
     }
-    const int taken = skeleton_editor_line_written(args->key, s_skeleton_drag.line, &values, changed, drag);
+    int taken = 0;
+    if (!skeleton_editor_compensate_moved(args->key, s_skeleton_drag.bone, &values, changed, drag, &taken))
+    {
+        taken = skeleton_editor_line_written(args->key, s_skeleton_drag.line, &values, changed, drag);
+    }
     s_skeleton_drag.written = s_skeleton_drag.written || taken;
     return taken;
 }
@@ -243,6 +251,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     s_skeleton_drag.chained = 0;
     s_skeleton_drag.written = 0;
     skeleton_editor_values_released();
+    skeleton_editor_compensate_released();
     skeleton_editor_picks_released();
     skeleton_editor_vertices_released();
     skeleton_editor_region_released();

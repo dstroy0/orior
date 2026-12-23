@@ -4053,6 +4053,103 @@ static void vertices_values_checked(Work *work, const WindowFrame *frame, Glyphs
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Compensation. With Images and Bones on, a typed rotation of a bone turns its child bone, its region and its vertices
+// back. Each stays in its place in the world. A drag of the field works from its press, and one undo takes it back.
+// In animate mode the child bone takes a change
+static void compensate_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_rack[] = "skeleton rack\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root\n"
+                                 "bone root.arm x 2 length 3\n"
+                                 "bone root.arm.hand x 3 length 1\n"
+                                 "slot root.arm.body attachment square\n"
+                                 "slot root.arm.zone attachment zone\n"
+                                 "skin default\n"
+                                 "attachment root.arm.body.square region x 1 width 4 height 4\n"
+                                 "rect -2 -2 4 4 color ff0000ff\n"
+                                 "end\n"
+                                 "attachment root.arm.zone.zone boundingbox\n"
+                                 "vertices 0 0 2 0 2 2\n"
+                                 "end\n"
+                                 "end\n"
+                                 "animation sway\n"
+                                 "time 0\n"
+                                 "root.arm.rotate(deg 0)\n"
+                                 "time 1\n"
+                                 "end\n";
+    file_written("skel/rack.skeleton", s_rack);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rack.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/rack.skeleton", s_rack, 1ULL);
+    (void)editor_stepped(key, "skel/rack.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_PARENT);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    (void)editor_stepped(key, "skel/rack.skeleton");
+    const unsigned int part = R2D_SKELETONVIEW_VALUES;
+    (void)pressed(work, frame, glyphs, part);
+    (void)field_typed(work, frame, glyphs, "90");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "bone root.arm.hand x 3 length 1\n") && view_holds(key, "vertices 0 0 2 0 2 2\n"),
+              "with no Compensation, a turn changes the bone alone");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_COMPENSATE);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_COMPENSATE + 1u);
+    cli_check(shown_read().compensate == (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES),
+              "a press on Images and on Bones turns each on");
+    (void)pressed(work, frame, glyphs, part);
+    (void)field_typed(work, frame, glyphs, "90");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.arm x 2 length 3 rotation 90\n"),
+              "with Compensation on, the typed rotation goes into the bone");
+    cli_check(view_holds(key, "bone root.arm.hand x 0 length 1 y -3 rotation -90\n"),
+              "Bones keeps the child bone in its place");
+    cli_check(view_holds(key, "region x 0 width 4 height 4 y -1 rotation -90\n"),
+              "Images keeps the region in its place");
+    cli_check(view_holds(key, "vertices 0 0 0 -2 2 -2\n"), "Images keeps the vertices in their place");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_rack), "one undo takes back the turn with its Compensation");
+    int x = 0;
+    int y = 0;
+    (void)part_found(work, frame, glyphs, part, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = part, .x = x,
+                     .y = y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 120);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 360);
+    cli_check(view_holds(key, "bone root.arm.hand x 0 length 1 y -3 rotation -90\n") &&
+                  view_holds(key, "vertices 0 0 0 -2 2 -2\n") &&
+                  (shown_read().compensated == (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES)),
+              "each move of a drag works from the press, and Images and Bones show that they act");
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(view_holds(key, "bone root.arm.hand x 3 length 1\n") &&
+                  view_holds(key, "region x 1 width 4 height 4\n") && view_holds(key, "vertices 0 0 2 0 2 2\n"),
+              "a drag back to its press gives each its first text back");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().compensated == 0u, "the release ends the sign that Compensation acts");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/rack.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    (void)editor_stepped(key, "skel/rack.skeleton");
+    cli_check(shown_read().compensate == REDDO2D_COMPENSATE_BONES, "in animate mode Bones acts alone");
+    (void)pressed(work, frame, glyphs, part);
+    (void)field_typed(work, frame, glyphs, "90");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "hand"));
+    (void)editor_stepped(key, "skel/rack.skeleton");
+    cli_check(value_is(0u, "-90") && value_is(1u, "0") && value_is(2u, "-3"),
+              "in animate mode the child bone takes the opposite turn as a change");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg,
+               .at = REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
+    cli_check(shown_read().compensate == 0u, "a second turn puts Compensation off");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The pane of the image resize of Spine. The statement of the mesh gives an image of 3 by 4, and the bake has one of
 // 6 by 4. The pane stands in the viewport with Yes and No. Yes writes the new texture coordinates, and one undo takes
 // them back. Escape is No, and it writes the new size alone
@@ -4401,6 +4498,7 @@ int program_main(int word_count, char **words)
     values_checked(&work, &frame, &glyphs);
     region_checked(&raster, &work, &frame, &glyphs, palette);
     vertices_values_checked(&work, &frame, &glyphs);
+    compensate_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

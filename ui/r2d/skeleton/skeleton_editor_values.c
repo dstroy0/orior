@@ -299,6 +299,15 @@ static int values_put(unsigned int at, float number, unsigned int drag, int cont
             skeleton_editor_vertices_released();
         }
     }
+    else if (skeleton_editor_compensate_moved(editor->key, read.bone, &read.values, read.changed, drag, &changed))
+    {
+        // the drag of a field keeps its press until the release
+        if (s_values.held == 0u)
+        {
+            skeleton_editor_compensate_released();
+        }
+        changed = changed || !setup;
+    }
     else if (setup)
     {
         changed = skeleton_editor_line_written(editor->key, read.line, &read.values, read.changed, drag);

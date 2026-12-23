@@ -60,7 +60,12 @@ int skeleton_editor_chain_dragged(const char *key, float x, float y, unsigned in
                                             .x = x, .y = y, .values_out = held->values);
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
-        *written = skeleton_editor_chain_keyed(held->chain.bones, count, held->values, changed, drag);
+        unsigned int bits[REDDO2D_BONES];
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            bits[at] = changed;
+        }
+        *written = skeleton_editor_chain_keyed(held->chain.bones, count, held->values, bits, drag);
         // the bones on show follow each move
         return 1;
     }

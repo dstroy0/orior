@@ -94,6 +94,18 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_values_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid,
                .pixels = field);
     laid->automatic = (Rect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
+    // Compensation stands under the axes, and animate mode has no Images
+    const Rect axes = laid->words[R2D_SKELETONVIEW_TOOLS];
+    int under = axes.x;
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_COMPENSATE_WORDS; at += 1u)
+    {
+        const int shows = !animate || ((1u << at) == REDDO2D_COMPENSATE_BONES);
+        const int width = shows ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                             .text = r2d_skeletonview_compensate[at])
+                                : 0;
+        laid->compensating[at] = (Rect){under, axes.y + axes.height + gap, width, shows ? high : 0};
+        under += shows ? (width + gap) : 0;
+    }
     x = laid->viewport.x + pad;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_MODES; at += 1u)
     {

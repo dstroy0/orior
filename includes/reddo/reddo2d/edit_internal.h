@@ -46,6 +46,12 @@ unsigned int edit_attachment_end(const Reddo2dEditCfg *args, unsigned int at, un
 // 1 where `key` is a deform key of the attachment `attachment` (edit_skin.c)
 int edit_key_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment);
 
+// The turn, the scale and the shear of `values` changed as those of `before` change into those of `after`. Each of the
+// two comes from a matrix, and `values` keeps the split of its turn and its shear (edit.c)
+void edit_values_carried(const Reddo2dPoseValues *before, const Reddo2dPoseValues *after, Reddo2dPoseValues *values);
+// The values of `values` that the bits `keys` name rounded as a drag rounds them. The answer has the bits of those that
+// differ from `from` after the same round (edit.c)
+unsigned int edit_values_rounded(Reddo2dPoseValues *values, const Reddo2dPoseValues *from, unsigned int keys);
 // `value` rounded by `round`, as a drag gives a value of a bone (edit.c)
 float edit_rounded(float value, float round);
 // the rounds of the values of a drag: two places after the point, and three for a scale

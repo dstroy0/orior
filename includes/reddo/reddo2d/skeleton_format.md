@@ -440,6 +440,14 @@ In setup mode, a drag moves the selected vertices, and the block of the attachme
 knot by the same angle. With Alt, the handle moves alone, and with Shift, it keeps its angle. A weighted vertex moves
 the place of the vertex on each of its bones. The writes of one drag undo as one step.
 
+Images and Bones under the axes are Compensation of Spine. With Images on, a change of a bone leaves its attachments in
+their place, and with Bones on it leaves its child bones there. Each takes the opposite transform in its statement or
+its block, and one undo takes back all of them. In animate mode Bones gives each child bone a change, and Images does
+not show. A word of the two is orange while a drag applies it.
+
+A region has no shear, and thus a scale of one axis can move the image of a turned region. Compensation does nothing
+for a bone with a scale of 0.
+
 With Rotate, Translate or Scale, a press on the image of a region or a mesh selects it, the one in front first. A drag
 from there works on it at once. A region changes its `x` and `y`, its `rotation`, or its `scaleX` and `scaleY`, and
 goes round its middle. Its number fields stand in the toolbar, with none for Shear. Lines round its image show the

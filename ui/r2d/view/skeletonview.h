@@ -179,6 +179,9 @@
 #define R2D_SKELETONVIEW_ROW_CLIPS 0x1000000u
 // From R2D_SKELETONVIEW_VALUES on, the number fields of the transform tools in the second row of the toolbar
 #define R2D_SKELETONVIEW_VALUES 0x1200000u
+// from here on, Images and Bones of Compensation, under the axes
+#define R2D_SKELETONVIEW_COMPENSATE 0x1300000u
+#define R2D_SKELETONVIEW_COMPENSATE_WORDS 2u
 // the parts of the pane of the image resize from R2D_SKELETONVIEW_RESIZE: the ground, then Yes and No
 #define R2D_SKELETONVIEW_RESIZE 0x1100000u
 #define R2D_SKELETONVIEW_RESIZE_YES 1u

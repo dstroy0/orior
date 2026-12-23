@@ -65,6 +65,10 @@ _Static_assert((REDDO2D_EDIT_VERTICES % 64u) == 0u, "edit.h: the bits of the sel
 #define REDDO2D_DUPLICATE_KEYS 4u
 #define REDDO2D_DUPLICATE_RENAME 8u
 
+// The options of Compensation of Spine, a bit for each: Images and Bones
+#define REDDO2D_COMPENSATE_IMAGES 1u
+#define REDDO2D_COMPENSATE_BONES 2u
+
 // a matrix of the world and its place: the four numbers a, b, c and d, then x and y
 typedef struct
 {
@@ -297,6 +301,19 @@ int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args);
 // past its table, no name is free, a chain is too long or `out` is full (edit_attachment.c)
 int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args);
 
+// Compensation of Spine for the bone `bone` with the new values `values_read`, by the bits `options`. `poses` has two
+// poses, and the first holds the skeleton with its old values. The second takes the new values, and those of each child
+// bone with Bones. `changed_out` takes the bits of the values that change for each bone of REDDO2D_BONES, 0 for the
+// bone itself. The answer is `options`, or 0 where a matrix of the bone has no inverse (edit_compensate.c)
+unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
+// The text of that Compensation onto `out`, from the first statement that it takes to the last. `poses` and
+// `changed_read` are those of the call before. `changed` has the bits of the bone, and `options` those of the user.
+// `vertices_out` is room for the vertices of an attachment.
+//
+// The first line goes into `places_out`, and then the line after the last, 0 for the end of the text. They stay the
+// same for each value of the bone. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
+int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args);
+
 struct Reddo2dEditCfg
 {
     const Reddo2dPose *pose_read;
@@ -314,6 +331,9 @@ struct Reddo2dEditCfg
     Reddo2dPoseValues *values_out;
     const Reddo2dPoseValues *values_read;
     unsigned int changed;
+    unsigned int *changed_out;
+    const unsigned int *changed_read;
+    Reddo2dPose *poses;
     const char *text;
     unsigned int length;
     VerbaLinea *out;
@@ -419,6 +439,18 @@ EMBED_TABLE_LAYOUT(Reddo2dEditValuesNs, read, put);
 EMBED_TABLE_STORAGE Reddo2dEditValuesNs reddo2d_edit_values EMBED_UNUSED = {
     .read = reddo2d_edit_values_read,
     .put = reddo2d_edit_values_put,
+};
+
+// Compensation of Spine
+typedef struct
+{
+    unsigned int (*posed)(const Reddo2dEditCfg *args);
+    int (*written)(const Reddo2dEditCfg *args);
+} Reddo2dEditCompensationNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditCompensationNs, posed, written);
+EMBED_TABLE_STORAGE Reddo2dEditCompensationNs reddo2d_edit_compensation EMBED_UNUSED = {
+    .posed = reddo2d_edit_compensation_posed,
+    .written = reddo2d_edit_compensation_written,
 };
 
 // the tools of the toolbar on a region

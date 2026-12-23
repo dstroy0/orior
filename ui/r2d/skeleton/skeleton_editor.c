@@ -245,6 +245,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .box = {editor->box[0], editor->box[1], editor->box[2], editor->box[3]},
         .key_states = {states[0], states[1], states[2], states[3]},
         .auto_key = editor->auto_key,
+        .compensate = skeleton_editor_compensating(),
+        .compensated = skeleton_editor_compensated(),
         .tab = editor->tab,
         .graph = editor->graph,
         .graph_rows = editor->graph_rows,
