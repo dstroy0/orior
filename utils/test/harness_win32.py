@@ -456,6 +456,15 @@ def job_processor_seconds(job):
     return (accounting.TotalUserTime + accounting.TotalKernelTime) / 10_000_000
 
 
+def idle_processor_seconds():
+    """The time that the processors of the machine had no work, summed over each of them, in seconds. None where the
+    system does not answer."""
+    idle = wintypes.FILETIME()
+    if not kernel32.GetSystemTimes(ctypes.byref(idle), None, None):
+        return None
+    return ((idle.dwHighDateTime << 32) | idle.dwLowDateTime) / 10_000_000
+
+
 def main_window(process_id):
     """(handle, title) of a process's main window, the visible unowned one that is no tool window, or (0, "") where
     it has none yet. The pointer's surface is a tool window. Thus it is never the main window."""
@@ -756,7 +765,7 @@ def keys_sent(handle, names, repeats=0):
     modifiers go up after it. The window's thread reads the same keys down while it translates the key into its
     character. A character that no key types goes as the character itself, and so does one that needs Ctrl or Alt.
     Each key goes down `repeats` times more before it goes up, each marked down before, as the system repeats a key
-    held down.
+    that stays down.
 
     Everything goes to the window's own queue. The window needs no focus, and nothing reaches another window."""
     import time

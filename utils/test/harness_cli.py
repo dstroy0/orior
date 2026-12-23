@@ -1,11 +1,14 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py cli: the CLI built, its checks run and its common paths timed.
+"""harness.py cli: builds the CLI, runs its checks and times its common paths.
 
-    harness.py cli build                  the CLI library and programs, ui/cli/build.sh
-    harness.py cli test [name...]         the CLI's Unity suites, every one where none is named
-    harness.py cli coverage build|test|report  the suites built for gcov, run, and merged by gcovr into build/sonarqube/coverage.xml
-    harness.py cli bench [--label L] [--repeat N]  the CLI's common paths timed over ui/cli/src, rows retained in build/harness/bench
+    harness.py cli build                  the CLI library and programs, ui/cli/build.sh.
+
+    harness.py cli test [name...]         the CLI's Unity suites, each of them with no name.
+
+    harness.py cli coverage build|test|report  the suites for gcov, and their report in build/sonarqube/coverage.xml.
+
+    harness.py cli bench [--label L] [--repeat N]  the times of the common paths, with rows in build/harness/bench.
 
 A child's output streams through the harness's own; the invocation's log under build/harness/log therefore holds it."""
 
@@ -52,8 +55,8 @@ def bash():
 
 
 def processor_seconds(process, job=None):
-    """The processor time a child and its descendants have used, in seconds; None where it cannot be read. On Windows
-    the descendants are read through `job`, the job the child was put in as it started (harness_win32.job_joined)."""
+    """The processor time of a child and its descendants, in seconds. None where the system does not give it. On
+    Windows `job` gives the descendants. The child joins that job as it starts (harness_win32.job_joined)."""
     if os.name == "nt":
         import harness_win32 as win
 
@@ -85,23 +88,43 @@ def processor_seconds(process, job=None):
     return total / os.sysconf("SC_CLK_TCK")
 
 
-# how long a child may go without a line or any processor time before it is called stalled and ended, and how often
-# a quiet child that still works is said to be alive
+def idle_processor_seconds():
+    """The time that the processors of the machine had no work, summed over each of them, in seconds. None where the
+    system does not give it."""
+    if os.name == "nt":
+        import harness_win32 as win
+
+        return win.idle_processor_seconds()
+    try:
+        with open("/proc/stat", encoding="ascii", errors="replace") as stat:
+            return int(stat.readline().split()[4]) / os.sysconf("SC_CLK_TCK")
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+# A child stalls where it gives no line and uses no processor time for STALL_SECONDS, and the harness then ends it. A
+# quiet child that still works gets a heartbeat line each HEARTBEAT_SECONDS. The tests run at a low priority, and on a
+# full machine a child that has work waits for its turn. Thus only the time with a processor to spare counts toward a
+# stall. SPARE_SHARE is the share of one processor that the machine must have to spare
 STALL_SECONDS = 90
 HEARTBEAT_SECONDS = 30
+SPARE_SHARE = 0.5
 
 
 def streamed(command, cwd=ROOT, env=None, stall=STALL_SECONDS, seen=None):
-    """A command run with its output streamed line by line through the harness's standard output, each line added to
-    `seen` where it is a list. Its exit code.
-    A child that writes nothing is watched: while its processor time moves a heartbeat says so every
-    HEARTBEAT_SECONDS; one whose time is stationary for `stall` seconds is ended and 124 is the exit code. A child whose work
-    runs inside a container shows no processor time here; such a child is therefore run with no stall, the heartbeat alone."""
+    """Runs a command and gives its exit code. Its output goes line by line to the harness's standard output, and each
+    line goes to `seen` where that is a list.
+
+    A quiet child gets a heartbeat line each HEARTBEAT_SECONDS. The harness ends a child that uses no processor time
+    for `stall` seconds while the machine has a processor to spare. The exit code is then 124.
+
+    A child whose work runs inside a container shows no processor time here. Give such a child no `stall`, and it has
+    the heartbeat alone."""
     import queue
     import threading
     import time
 
-    # on Windows the child starts suspended and joins a job before it runs, so that every process under it is counted
+    # on Windows the child starts suspended and joins a job before it runs. The job then counts every process under it
     job = None
     flags = 0
     if os.name == "nt":
@@ -127,19 +150,26 @@ def streamed(command, cwd=ROOT, env=None, stall=STALL_SECONDS, seen=None):
     quiet_since = time.monotonic()
     said_at = quiet_since
     cpu_was = processor_seconds(process, job)
-    cpu_moved_at = quiet_since
+    idle_was = idle_processor_seconds()
+    looked_at = quiet_since
+    still = 0.0
     while True:
         try:
             line = lines.get(timeout=5)
         except queue.Empty:
             now = time.monotonic()
             cpu = processor_seconds(process, job)
+            idle = idle_processor_seconds()
+            spare = (idle is None) or (idle_was is None) or (idle - idle_was >= SPARE_SHARE * (now - looked_at))
+            still += (now - looked_at) if spare else 0.0
             if cpu is not None and cpu_was is not None and cpu > cpu_was + 0.05:
-                cpu_moved_at = now
+                still = 0.0
+            idle_was = idle
+            looked_at = now
             cpu_was = cpu if cpu is not None else cpu_was
             # a system that cannot say the child's processor time, as macOS cannot, gives no ground to call a quiet
             # child stalled: the heartbeat alone
-            if (stall is not None) and (cpu is not None) and (now - max(cpu_moved_at, quiet_since) >= stall):
+            if (stall is not None) and (cpu is not None) and (still >= stall):
                 print("stalled: no output and no processor time for %d s, ended: %s" % (stall, " ".join(command)), flush=True)
                 # the child's own children are in its job, and a stalled check is such a child of its script
                 if job is not None:
@@ -156,7 +186,9 @@ def streamed(command, cwd=ROOT, env=None, stall=STALL_SECONDS, seen=None):
         print(line, end="", flush=True)
         if seen is not None:
             seen.append(line)
-        quiet_since = said_at = time.monotonic()
+        quiet_since = said_at = looked_at = time.monotonic()
+        idle_was = idle_processor_seconds()
+        still = 0.0
     return process.wait()
 
 
@@ -226,7 +258,7 @@ def coverage_library_built(target, window):
 
 
 def cmd_cli_coverage_build(a):
-    # the program and the window are built too, their sources having no suite yet, for a build wrapper to record every source
+    # The program and the window have no suite. Their build lets a build wrapper record every source
     code = harness_unity.coverage_built(ROOT, a.names, coverage_library_built)
     for words in ((CLI_BUILD,), (CLI_BUILD, "window")):
         code = code or streamed([bash(), *words], env=coverage_env())
@@ -258,8 +290,8 @@ def cmd_cli_coverage_report(a):
 def cmd_cli_bench(a):
     if not a.docker:
         return streamed([bash(), CLI_BENCH, a.label, str(a.repeat)])
-    # the tree's sources copied into the container's own filesystem first; the rows therefore measure the code and not the
-    # mount; the rows the run retains are appended to the host's bench.tsv under a label that says where they ran
+    # The sources go into the container's own filesystem first, and thus the rows measure the code and not the mount.
+    # The rows of the run go after those of the host's bench.tsv, under a label that says where they ran
     inside = ("mkdir -p /work /usr/src/build/harness/bench && cp -r /usr/src/ui /usr/src/src /usr/src/utils /usr/src/bin_names.tsv /work/"
               " && cd /work && bash utils/test/src/ui/cli/cli_bench.sh %s %d"
               " && cat build/harness/bench/bench.tsv >> /usr/src/build/harness/bench/bench.tsv") % ("docker-" + a.label, a.repeat)
