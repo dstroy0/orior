@@ -24,6 +24,14 @@ EMBED_INLINE int world_kin(const Reddo2dWorld *world, unsigned int object, unsig
     return (world->kin[object][parent / 32u] >> (parent % 32u)) & 1u;
 }
 
+// `value` kept inside 32 bits
+EMBED_INLINE embed_i32 world_kept(embed_i64 value)
+{
+    const embed_i64 raised = (value < -2147483647LL) ? -2147483647LL : value;
+    // the value lies inside 32 bits
+    return (embed_i32)((raised > 2147483647LL) ? 2147483647LL : raised);
+}
+
 // The first rule of the event `event`, the object `object`, the other object `other` and the detail `detail`, or the
 // rule after the last of them where `after` is 1. A binary search of the sorted rules finds it
 unsigned int world_rules_bound(const Reddo2dGame *game, unsigned int event, unsigned int object, unsigned int other,
@@ -72,8 +80,9 @@ void world_ragdolls_posed(Reddo2dWorld *world);
 void world_ragdoll_reached(Reddo2dWorld *world, unsigned int row, unsigned int at, const Reddo2dLive *live,
                            PhysicsRagdoll *ragdoll, int limp);
 // The impulse `x`, `y` in 16.16 on the row `row`, at the place of the row `other`, REDDO2D_NONE for the center of its
-// mass. The speed takes the impulse over the mass, and the spin takes its turn about the center over the inertia. The
-// points of a ragdoll near the place take the speed once more (world_ragdoll.c)
+// mass. The impulse goes to the side that `other` faces, else to the side that `row` faces, and then it takes the turn
+// of that row. The speed takes the impulse over the mass, and the spin takes its turn about the center over the
+// inertia. The points of a ragdoll near the place take the speed once more (world_ragdoll.c)
 void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int other, embed_i32 x, embed_i32 y);
 // The ragdoll of the row `row` moved across by `x` in 16.16 with its row, where the ragdoll is limp. A limp row follows
 // the root of its ragdoll, and thus a move of the row alone does not last. The move is the part of a push `asked` that
@@ -96,5 +105,11 @@ PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, e
 // The box of the mask of the row `row` at its place, with its scale and no turn. The mass of a body comes from it, as a
 // turn does not change a mass (world_step.c)
 PhysicsBox world_box_still(const Reddo2dWorld *world, unsigned int row);
+// The way `x`, `y` in 16.16 turned as the row `row` turns, into the two numbers at `out`, each kept inside 32 bits
+// (world_step.c)
+void world_turned(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i32 *out);
+// The way `x`, `y` in 16.16 by the scale of the row `row` and then by its turn, into the two numbers at `out`, each
+// kept inside 32 bits (world_step.c)
+void world_way(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i32 *out);
 
 #endif

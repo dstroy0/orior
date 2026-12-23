@@ -275,9 +275,9 @@ holds the place across of the root at its frame and at the next frame. In each s
 an instance with `root_motion` moves. Then the instance moves across by the change of the root, and the part of a
 frame gives a part of that change. A pass of the end of the loop adds the root of the whole loop.
 
-An `image_xscale`
-of -1 turns the move round, and an `image_speed` below 0 moves the instance back. The pushes and the solid tiles come
-after, and they stop the move as they stop the motion.
+The move takes the `image_xscale` of the instance and then goes along its `image_angle`. A scale below 0 turns the move
+round, and an `image_speed` below 0 moves the instance back. The pushes and the solid tiles come after, and they stop
+the move as they stop the motion.
 
 A ragdoll is a set of points, as `skeleton_format.md` gives them. A point is at the origin of each bone of the live
 limbs, and one more is at the far end of each last bone. A link holds each point at its length from its parent.
@@ -347,9 +347,11 @@ then changes as the inertia changes, and the angular momentum stays. Thus a tuck
 
 An impulse adds the impulse over the mass to the speed. It acts at the place of `other`, or at the center where the
 event has no `other`. Its turn about the center, over the inertia, adds to the spin. The speed across turns to the
-side that `other` faces, else to the side that `self` faces. Points of a ragdoll inside 12 pixels of the place take
-the speed once more, and the body bends there. Thus the same impulse moves a heavy body less, and a hit high on the
-body turns it.
+side that `other` faces, else to the side that `self` faces. The impulse then turns by the `image_angle` of that
+instance.
+
+Points of a ragdoll inside 12 pixels of the place take the speed once more, and the body bends there. Thus the same
+impulse moves a heavy body less, and a hit high on the body turns it.
 
 The spin turns the body, and the pose of a ragdoll turns about its center. A body on the floor has no spin, and a
 body that stands springs back upright by its `strength`. At the step that a ragdoll falls limp, each point takes the
@@ -358,7 +360,8 @@ speed and the spin of the body. At the step that it rises, the body is upright w
 Each `ik` of the skeleton is a reach of its limb, as `skeleton_format.md` gives it. In each step, before the springs,
 the reach turns the pose of the limb toward a place. The end goes to the place, and the joint keeps the length of each
 bone. A place that `skeleton_bone_state_set` gives holds for one step. A relative place goes from the place of `self`,
-mirrored by its `image_xscale`. The reach takes the whole mix, and the mix of the `ik` holds for the bake alone.
+and it takes the scales of `self` and then its turn. The reach takes the whole mix, and the mix of the `ik` holds for
+the bake alone.
 
 A foot stays where it lands. The end of a reach is on the floor where a solid tile stopped the bottom of the
 instance, and the strength is above 0. The pose must also put the end at most 2 pixels above the bottom of the mask, or
@@ -655,7 +658,7 @@ These actions name no instance.
 | Action | Meaning |
 |---|---|
 | `instance.create(<object> px <x> <y>)` | an instance of the object comes at the place |
-| `instance.create(<object> relative px <x> <y>)` | an instance comes at the place from `self`, mirrored by its `image_xscale` |
+| `instance.create(<object> relative px <x> <y>)` | an instance comes at the place from `self`, by its scales and then its turn |
 | `instance.create(<object> bone <bone>)` | an instance comes at the end of the limb of the `ik` of `self` whose target is the bone |
 | `instance.create(<object> contact)` | in a collision, an instance comes at the middle of the overlap of the masks |
 | `view.follow(<object>)` | the view follows the first instance of the object |
@@ -671,15 +674,16 @@ These actions name no instance.
 | `draw_text(<value> px <x> <y>)` | the value draws with its top left at the place in the view |
 | `draw_healthbar(<amount> px <x1> <y1> <x2> <y2>)` | a bar of the amount, from 0 to 100, draws between the corners |
 
-A relative place needs an event with an instance. Where the `image_xscale` of `self` is -1, the place across goes the
-other way. The new instance takes the `image_xscale` of `self` before its create event runs.
+A relative place needs an event with an instance. The place takes the `image_xscale` and the `image_yscale` of `self`,
+and then it turns by the `image_angle` of `self`. Where the `image_xscale` is -1, the place across goes the other way.
+The new instance takes both scales and the turn of `self` before its create event runs.
 
 A place at a bone also needs an event with an instance. The end of the limb is the fist of an arm or the foot of a leg.
 It is where the ragdoll was at the end of the step before. An instance with no ragdoll, or with no `ik` of that target,
 puts the new instance at its own place.
 
 A place at the contact needs a collision. Masks that do not overlap put it at the middle of the gap between them. Each
-of these two places takes the `image_xscale` of `self`, as a relative place does.
+of these two places gives the new instance both scales and the turn of `self`, as a relative place does.
 
 An impulse needs an event with an instance, and it does nothing to an instance with no ragdoll. In a collision, the
 speed across goes the way that `other` faces, and the points within 12 pixels of `other` take all of it. The other

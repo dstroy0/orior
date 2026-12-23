@@ -7,14 +7,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
-// `value` kept inside 32 bits
-static embed_i32 box_kept(embed_i64 value)
-{
-    const embed_i64 raised = (value < -2147483647LL) ? -2147483647LL : value;
-    // the value lies inside 32 bits
-    return (embed_i32)((raised > 2147483647LL) ? 2147483647LL : raised);
-}
-
 // The box of the mask of the row at the place `x`, `y` in 16.16, with the scale of the row. The turn has the cosine and
 // the sine given. The box goes along the axes and holds each turned corner
 static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i64 cosine,
@@ -25,10 +17,10 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
     const embed_i64 xscale = world->image_xscale[row];
     const embed_i64 yscale = world->image_yscale[row];
     // two numbers of 32 bits have a product inside 64 bits
-    const embed_i64 across[2] = {(sprite != NULL) ? box_kept((sprite->left * xscale) / 65536) : 0,
-                                 (sprite != NULL) ? box_kept((sprite->right * xscale) / 65536) : 0};
-    const embed_i64 down[2] = {(sprite != NULL) ? box_kept((sprite->top * yscale) / 65536) : 0,
-                               (sprite != NULL) ? box_kept((sprite->bottom * yscale) / 65536) : 0};
+    const embed_i64 across[2] = {(sprite != NULL) ? world_kept((sprite->left * xscale) / 65536) : 0,
+                                 (sprite != NULL) ? world_kept((sprite->right * xscale) / 65536) : 0};
+    const embed_i64 down[2] = {(sprite != NULL) ? world_kept((sprite->top * yscale) / 65536) : 0,
+                               (sprite != NULL) ? world_kept((sprite->bottom * yscale) / 65536) : 0};
     embed_i64 least[2] = {0, 0};
     embed_i64 most[2] = {0, 0};
     for (unsigned int corner = 0u; corner < 4u; corner += 1u)
@@ -44,10 +36,10 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
             most[axis] = ((corner == 0u) || (turned[axis] > most[axis])) ? turned[axis] : most[axis];
         }
     }
-    return (PhysicsBox){.left = box_kept(x + least[0]),
-                        .top = box_kept(y + least[1]),
-                        .right = box_kept(x + most[0]),
-                        .bottom = box_kept(y + most[1]),
+    return (PhysicsBox){.left = world_kept(x + least[0]),
+                        .top = world_kept(y + least[1]),
+                        .right = world_kept(x + most[0]),
+                        .bottom = world_kept(y + most[1]),
                         .body = row};
 }
 
@@ -59,6 +51,22 @@ PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, e
 PhysicsBox world_box_still(const Reddo2dWorld *world, unsigned int row)
 {
     return box_made(world, row, world->x[row], world->y[row], 65536, 0);
+}
+
+void world_turned(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i32 *out)
+{
+    const embed_i64 cosine = world->turn_cosine[row];
+    const embed_i64 sine = world->turn_sine[row];
+    // a number of 32 bits times a cosine of 17 bits fits 49 bits
+    out[0] = world_kept(((x * cosine) + (y * sine)) / 65536);
+    out[1] = world_kept(((y * cosine) - (x * sine)) / 65536);
+}
+
+void world_way(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i32 *out)
+{
+    // two numbers of 32 bits have a product inside 64 bits
+    world_turned(world, row, world_kept(((embed_i64)x * (embed_i64)world->image_xscale[row]) / 65536),
+                 world_kept(((embed_i64)y * (embed_i64)world->image_yscale[row]) / 65536), out);
 }
 
 void reddo2d_world_boxed(const Reddo2dWorldCfg *args)
@@ -201,8 +209,8 @@ static embed_i32 step_root(const Reddo2dSprite *sprite, embed_i32 frames, embed_
 }
 
 // The frame of each row moved by its image speed. A frame that passes the end of the sprite, or its start, wraps and
-// runs the event of the end of the animation. A row with root motion moves across by the change of the root times its
-// `image_xscale`, and a scale below 0 turns the move round
+// runs the event of the end of the animation. A row with root motion moves by the change of the root across, which
+// takes the scale of the row and then its turn
 static void step_frames(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -224,9 +232,11 @@ static void step_frames(Reddo2dWorld *world, unsigned int count)
         if (rooted)
         {
             const embed_i32 root = step_root(shown, frames, index) - step_root(shown, frames, world->image_index[row]);
-            const embed_i64 across = ((embed_i64)root * (embed_i64)world->image_xscale[row]) / 65536;
-            // the sum wraps through 32 bits without a fault, as the motion adds
-            world->x[row] = (embed_i32)((embed_u32)world->x[row] + (embed_u32)across);
+            embed_i32 way[2] = {0, 0};
+            world_way(world, row, root, 0, way);
+            // each sum wraps through 32 bits without a fault, as the motion adds
+            world->x[row] = (embed_i32)((embed_u32)world->x[row] + (embed_u32)way[0]);
+            world->y[row] = (embed_i32)((embed_u32)world->y[row] + (embed_u32)way[1]);
         }
         world->image_index[row] = (frames > 0) ? (((index % frames) + frames) % frames) : 0;
         if (past)

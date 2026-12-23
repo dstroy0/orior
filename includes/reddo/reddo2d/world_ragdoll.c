@@ -445,11 +445,13 @@ void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int ot
     const int placed = other != REDDO2D_NONE;
     const unsigned int facing = placed ? other : row;
     const embed_i32 across = (world->image_xscale[facing] < 0) ? -x : x;
+    embed_i32 way[2] = {0, 0};
+    world_turned(world, facing, across, y, way);
     const embed_i32 place_x = placed ? world->x[other] : mass.x;
     const embed_i32 place_y = placed ? world->y[other] : mass.y;
     const embed_i32 apart_x = place_x - mass.x;
     const embed_i32 apart_y = place_y - mass.y;
-    const PhysicsImpulses impulse = {.rx = &apart_x, .ry = &apart_y, .jx = &across, .jy = &y};
+    const PhysicsImpulses impulse = {.rx = &apart_x, .ry = &apart_y, .jx = &way[0], .jy = &way[1]};
     const embed_i32 hspeed = world->hspeed[row];
     const embed_i32 vspeed = world->vspeed[row];
     PhysicsBodies body = ragdoll_body(world, row);

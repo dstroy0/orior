@@ -155,19 +155,21 @@ static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row, e
                                                                  : value);
 }
 
-// The place of the action `action` into `place`, from the place of the row `self` where the action is relative. The
-// `image_xscale` of `self` mirrors the place across. The answer is the side that `self` faces, REDDO2D_FIXED(1) for a
-// place of the room
-static embed_i32 rule_placed(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self,
-                             embed_i32 *place)
+// The place of the action `action` into `place`, from the place of the row `self` where the action is relative. A
+// relative place takes the scale of `self` and then its turn
+static void rule_placed(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, embed_i32 *place)
 {
-    const int relative = action->place == REDDO2D_PLACE_RELATIVE;
-    const embed_i32 facing = relative ? world->image_xscale[self] : REDDO2D_FIXED(1);
-    const embed_i32 across = (facing < 0) ? -action->value[0] : action->value[0];
-    // a place and an offset each keep inside 16 bits of whole pixels, and their sum wraps as the motion adds
-    place[0] = relative ? (embed_i32)((embed_u32)world->x[self] + (embed_u32)across) : action->value[0];
-    place[1] = relative ? (embed_i32)((embed_u32)world->y[self] + (embed_u32)action->value[1]) : action->value[1];
-    return facing;
+    if (action->place != REDDO2D_PLACE_RELATIVE)
+    {
+        place[0] = action->value[0];
+        place[1] = action->value[1];
+        return;
+    }
+    embed_i32 way[2] = {0, 0};
+    world_way(world, self, action->value[0], action->value[1], way);
+    // each sum wraps through 32 bits without a fault, as the motion adds
+    place[0] = (embed_i32)((embed_u32)world->x[self] + (embed_u32)way[0]);
+    place[1] = (embed_i32)((embed_u32)world->y[self] + (embed_u32)way[1]);
 }
 
 // The middle of the overlap of the masks of the rows `self` and `other` into `place`. Boxes that do not overlap give
@@ -187,7 +189,7 @@ static void rule_contact(const Reddo2dWorld *world, unsigned int self, unsigned 
 
 // The instance of the action `action` made, at the place of rule_placed, at the end of a limb of `self`, or at the
 // contact of `self` and `other`. A limb that `self` does not have puts the instance at the place of `self`. The new
-// instance takes the `image_xscale` of `self` where its place comes from `self`
+// instance takes the scale and the turn of `self` where its place comes from `self`
 static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, unsigned int other)
 {
     const int from_self = action->place != REDDO2D_PLACE_ROOM;
@@ -197,7 +199,6 @@ static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsig
         return;
     }
     embed_i32 place[2] = {0, 0};
-    const embed_i32 facing = from_self ? world->image_xscale[self] : REDDO2D_FIXED(1);
     switch (action->place)
     {
     case REDDO2D_PLACE_BONE:
@@ -209,7 +210,7 @@ static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsig
         rule_contact(world, self, other, place);
         break;
     default:
-        (void)rule_placed(world, action, self, place);
+        rule_placed(world, action, self, place);
         break;
     }
     const unsigned int row = world_made(world, action->object, place[0], place[1]);
@@ -217,7 +218,12 @@ static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsig
     {
         return;
     }
-    world->image_xscale[row] = from_self ? facing : world->image_xscale[row];
+    if (from_self)
+    {
+        world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_XSCALE, world->image_xscale[self]);
+        world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_YSCALE, world->image_yscale[self]);
+        world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ANGLE, world->image_angle[self]);
+    }
     world_kind_run(world, row, REDDO2D_EVENT_CREATE);
 }
 
@@ -261,7 +267,7 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
         if (self != REDDO2D_NONE)
         {
             embed_i32 place[2] = {0, 0};
-            (void)rule_placed(world, action, self, place);
+            rule_placed(world, action, self, place);
             world_ragdoll_reach_set(world, self, action->name, place[0], place[1]);
         }
         break;

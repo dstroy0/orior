@@ -5,7 +5,10 @@
 // The digest holds the turns only where the game can turn an instance, and the turn of a row moves with its row.
 //
 // The box of a mask takes the scale and then the turn, and it holds each turned corner, against numbers worked out by
-// hand. A mask with a scale of 0 touches nothing, and a turn does not change a mass
+// hand. A mask with a scale of 0 touches nothing, and a turn does not change a mass.
+//
+// A place from `self` takes both scales of `self` and then its turn, and the new instance takes the three. An impulse
+// turns as the instance turns, and the root motion goes along the turn at the scale
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
@@ -59,9 +62,36 @@ static const char s_boxes_text[] = "game boxes\n"
                                    "collision.thin.plain self.touches.add(1)\n"
                                    "collision.wide.plain self.touches.add(1)\n";
 
-// the sprite of the check, whose box goes 1 pixel left, 4 up and 3 right of its origin
-static const Reddo2dSprite s_sprites[1] = {
-    {"a.hero", 1u, 0, REDDO2D_FIXED(-1), REDDO2D_FIXED(-4), REDDO2D_FIXED(3), REDDO2D_FIXED(0), NULL, NULL, NULL}};
+// The game of the ways. A post that is two times as wide and turns up makes an instance 3 pixels across. A hanger that
+// is upside down makes one 3 pixels down. A ball that turns up takes an impulse across. A walker that is two times as
+// wide and turns up walks by its root motion
+static const char s_ways_text[] = "game ways\n"
+                                  "atlas a a.atlas\n"
+                                  "object post sprite_index a.hero image_xscale 2 image_angle 90\n"
+                                  "object hanger sprite_index a.hero image_yscale -1\n"
+                                  "object ball sprite_index a.hero image_angle 90\n"
+                                  "object walker sprite_index a.walk root_motion true image_xscale 2 image_angle 90\n"
+                                  "object one sprite_index a.hero\n"
+                                  "object two sprite_index a.hero\n"
+                                  "object still sprite_index a.hero\n"
+                                  "instance post 20 20\n"
+                                  "instance hanger 20 20\n"
+                                  "instance ball 60 40\n"
+                                  "instance walker 100 40\n"
+                                  "create.post instance.create(one relative px 3 0)\n"
+                                  "create.post instance.create(still px 5 6)\n"
+                                  "create.hanger instance.create(two relative px 0 3)\n"
+                                  "step.ball physics_apply_impulse(px 5 0)\n";
+
+// the root of each frame of the walk and of the next frame: each frame moves the root 4 pixels across
+static const embed_i32 s_walk_roots[2][2] = {{0, REDDO2D_FIXED(4)}, {REDDO2D_FIXED(4), REDDO2D_FIXED(8)}};
+
+// The sprites of the check, in the order of their names. The box of the hero goes 1 pixel left, 4 up and 3 right of its
+// origin. The walk has the same box, 2 frames and a root motion, and it moves one frame in each step
+static const Reddo2dSprite s_sprites[2] = {
+    {"a.hero", 1u, 0, REDDO2D_FIXED(-1), REDDO2D_FIXED(-4), REDDO2D_FIXED(3), REDDO2D_FIXED(0), NULL, NULL, NULL},
+    {"a.walk", 2u, REDDO2D_FIXED(1), REDDO2D_FIXED(-1), REDDO2D_FIXED(-4), REDDO2D_FIXED(3), REDDO2D_FIXED(0),
+     s_walk_roots, NULL, NULL}};
 
 // the length of a terminated text of the check, a few hundred bytes at most
 static unsigned int length_of(const char *text)
@@ -86,7 +116,7 @@ static unsigned int begun(const char *text)
     return (answer != REDDO2D_READ)
                ? answer
                : EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
-                            .sprites = s_sprites, .sprites_count = 1u, .room_width = 400u, .room_height = 80u);
+                            .sprites = s_sprites, .sprites_count = 2u, .room_width = 400u, .room_height = 80u);
 }
 
 // one step of the world with a press of the key `key`
@@ -204,6 +234,34 @@ static void boxes_checked(void)
               "a mask with no width touches nothing");
 }
 
+// whether the first `object` is at `x`, `y` in whole pixels
+static int place_is(const char *object, int x, int y)
+{
+    const unsigned int row = row_of(object);
+    return (row != REDDO2D_NONE) && (s_world.x[row] == REDDO2D_FIXED(x)) && (s_world.y[row] == REDDO2D_FIXED(y));
+}
+
+static void ways_checked(void)
+{
+    cli_check(begun(s_ways_text) == REDDO2D_READ, "the world of the ways begins");
+    const unsigned int one = row_of("one");
+    cli_check(place_is("one", 20, 14), "a place from self takes the scale of self and then its turn");
+    cli_check(turn_is(one, REDDO2D_FIXED(90), 0, REDDO2D_FIXED(1)) && (s_world.image_xscale[one] == REDDO2D_FIXED(2)) &&
+                  (s_world.image_yscale[one] == REDDO2D_FIXED(1)),
+              "the new instance takes the scales and the turn of self");
+    cli_check(place_is("two", 20, 17) && (s_world.image_yscale[row_of("two")] == REDDO2D_FIXED(-1)),
+              "a place from self takes the scale of self down");
+    cli_check(place_is("still", 5, 6) && turn_is(row_of("still"), 0, REDDO2D_FIXED(1), 0) &&
+                  (s_world.image_xscale[row_of("still")] == REDDO2D_FIXED(1)),
+              "an instance at a place of the room takes no scale and no turn of self");
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
+    const unsigned int ball = row_of("ball");
+    // the mass of the ball is 8, and 5 over it is 40960 in 16.16
+    cli_check((s_world.hspeed[ball] == 0) && (s_world.vspeed[ball] == -40960),
+              "an impulse across goes up on an instance that turns up");
+    cli_check(place_is("walker", 100, 32), "the root motion goes along the turn at the scale");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -212,5 +270,6 @@ int program_main(int word_count, char **words)
     turns_checked();
     digests_checked();
     boxes_checked();
+    ways_checked();
     return cli_on_check();
 }
