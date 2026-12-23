@@ -17,6 +17,8 @@
 #define CHECK_RULES 4u
 #define CHECK_TABLE 16u
 #define CHECK_SIDE 20u
+// a side whose paint fits in the pool only where the filter uses its planes again
+#define LARGE_SIDE 1600u
 
 static Reddo2dXmlNode s_nodes[CHECK_NODES];
 static Reddo2dXmlAttribute s_attributes[CHECK_ATTRIBUTES];
@@ -31,6 +33,7 @@ static Reddo2dNameKey s_names[CHECK_TABLE];
 static Reddo2dSvgId s_ids[CHECK_TABLE];
 static Reddo2dSvgDocument s_document;
 static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
+static Color s_large[LARGE_SIDE * LARGE_SIDE];
 static Raster s_raster;
 static unsigned int s_shape;
 
@@ -235,6 +238,46 @@ static void composites_checked(void)
               "a blend mode that SVG does not hold is a refusal");
 }
 
+// The results that a primitive reads after others work. Each keeps its pixels until its last reader
+static void results_checked(void)
+{
+    cli_check((painted(FILTERED("<feGaussianBlur stdDeviation=\"1.5\"/><feOffset dx=\"5\"/><feMerge><feMergeNode/>"
+                                "<feMergeNode in=\"SourceGraphic\"/></feMerge>")) == REDDO2D_READ) &&
+                  (pixel(7u, 7u) == 0xffff0000u) && ((pixel(12u, 7u) >> 24u) > 0x80u) && (pixel(1u, 1u) == 0u),
+              "the source is whole for a merge after a blur and an offset");
+    cli_check((painted(FILTERED("<feOffset dx=\"5\" result=\"o\"/><feFlood flood-color=\"blue\"/><feFlood "
+                                "flood-color=\"lime\"/><feComposite in2=\"o\" operator=\"in\"/><feMerge><feMergeNode/>"
+                                "<feMergeNode in=\"SourceAlpha\"/></feMerge>")) == REDDO2D_READ) &&
+                  (pixel(12u, 7u) == 0xff00ff00u) && (pixel(7u, 7u) == 0xff000000u) && (pixel(2u, 2u) == 0u),
+              "a named result and the alpha of the source are whole for the primitives after two floods");
+    cli_check((painted("<svg width=\"20\" height=\"20\"><filter id=\"f\" filterUnits=\"userSpaceOnUse\" x=\"0\" "
+                       "y=\"0\" width=\"20\" height=\"20\"><feGaussianBlur in=\"SourceGraphic\" "
+                       "stdDeviation=\"0\" result=\"a\"/><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"0\"/>"
+                       "<feComposite in2=\"a\" operator=\"in\"/></filter><rect x=\"5\" y=\"5\" width=\"5\" "
+                       "height=\"5\" fill=\"#804020\" filter=\"url(#f)\"/></svg>") == REDDO2D_READ) &&
+                  near(7u, 7u, 0xff804020u, 2u) && (pixel(2u, 2u) == 0u),
+              "the source goes to linear colors once for each of its two readers, and comes back");
+}
+
+// a blur and an offset over a raster of LARGE_SIDE
+static void large_checked(void)
+{
+    static const char s_text[] =
+        "<svg width=\"1600\" height=\"1600\"><filter id=\"f\" filterUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" "
+        "width=\"1600\" height=\"1600\"><feGaussianBlur stdDeviation=\"4\"/><feOffset dx=\"100\"/></filter>"
+        "<rect x=\"200\" y=\"200\" width=\"400\" height=\"400\" fill=\"red\" filter=\"url(#f)\"/></svg>";
+    unsigned int answer = document_of(s_text);
+    s_raster = (Raster){.width = LARGE_SIDE, .height = LARGE_SIDE, .pixels = s_large};
+    answer = (answer == REDDO2D_READ)
+                 ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document,
+                              .raster = &s_raster, .transform = {.scale_x = 1.0f, .scale_y = 1.0f}, .first_shape = 0u,
+                              .shapes = s_document.shapes_drawn, .owner = g_view_owner, .shape_out = &s_shape)
+                 : answer;
+    cli_check((answer == REDDO2D_READ) && (s_large[(400u * LARGE_SIDE) + 500u] == 0xffff0000u) &&
+                  (s_large[(400u * LARGE_SIDE) + 250u] == 0u),
+              "a blur and an offset of a large layer fit in the pool");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -244,5 +287,7 @@ int program_main(int word_count, char **words)
     moves_checked();
     colors_checked();
     composites_checked();
+    results_checked();
+    large_checked();
     return cli_on_check();
 }

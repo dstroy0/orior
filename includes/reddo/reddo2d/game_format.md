@@ -709,7 +709,7 @@ the view does not draw.
 | Answer | Reason |
 |---|---|
 | `REDDO2D_READ` | the file reads whole |
-| `REDDO2D_NO_CELL` | the pool has no cell for the sort |
+| `REDDO2D_NO_CELL` | the pool has no cell |
 | `REDDO2D_TOO_LARGE` | the file passes 64 MiB |
 | `REDDO2D_NOT_TEXT` | the file holds a 0 byte |
 | `REDDO2D_NO_HEAD` | a statement comes before `game` |

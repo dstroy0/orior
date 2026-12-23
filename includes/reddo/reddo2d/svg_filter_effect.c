@@ -90,9 +90,9 @@ static void effect_moved(const SvgFilter *filter, const embed_u32 *from, embed_u
     }
 }
 
-// The pixels blurred in place by the sigmas across and down, in the units of the primitives. The answer is
-// REDDO2D_READ, REDDO2D_NO_CELL, or REDDO2D_RANGE past the widest box of the compositor
-static unsigned int effect_blurred(SvgFilter *filter, embed_u32 *pixels, const float *sigmas)
+// The pixels blurred in place by the sigmas across and down, in the units of the primitives, with the plane `work` as
+// the work. The answer is REDDO2D_READ, or REDDO2D_RANGE past the widest box of the compositor
+static unsigned int effect_blurred(const SvgFilter *filter, embed_u32 *pixels, const float *sigmas, embed_u32 *work)
 {
     const VectorTransform *const units = &filter->units;
     const float across = sigmas[0] * arith_hypot_f32(units->scale_x, units->skew_y);
@@ -101,14 +101,9 @@ static unsigned int effect_blurred(SvgFilter *filter, embed_u32 *pixels, const f
     {
         return REDDO2D_READ;
     }
-    embed_u32 *const work = svg_filter_work(filter);
-    if (work == NULL)
-    {
-        return REDDO2D_NO_CELL;
-    }
     const int blurred = EMBED_CALL(compositor_blur, CompositorBlurCfg, .pixels = pixels, .width = filter->width,
                                    .height = filter->height, .stride = filter->width, .work = work,
-                                   .work_bytes = filter->work_bytes, .sigma = across, .sigma_down = down, .apart = 1u);
+                                   .work_bytes = filter->plane_bytes, .sigma = across, .sigma_down = down, .apart = 1u);
     return (blurred == 1) ? REDDO2D_READ : REDDO2D_RANGE;
 }
 
@@ -156,11 +151,22 @@ static embed_u32 effect_flood_color(const SvgPrimitive *primitive)
 unsigned int svg_filter_blurred(const SvgPrimitive *primitive)
 {
     SvgFilter *const filter = primitive->filter;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = primitive->out, .src = primitive->in,
-               .bytes = svg_filter_pixels(filter) * sizeof(embed_u32));
+    embed_u32 *const work = svg_filter_plane(filter);
+    if (work == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    // the result can be the plane of the input
+    if (primitive->out != primitive->in)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = primitive->out, .src = primitive->in,
+                   .bytes = svg_filter_pixels(filter) * sizeof(embed_u32));
+    }
     float sigmas[2] = {0.0f, 0.0f};
-    const unsigned int answer = effect_sigmas(primitive, sigmas);
-    return (answer == REDDO2D_READ) ? effect_blurred(filter, primitive->out, sigmas) : answer;
+    unsigned int answer = effect_sigmas(primitive, sigmas);
+    answer = (answer == REDDO2D_READ) ? effect_blurred(filter, primitive->out, sigmas, work) : answer;
+    svg_filter_plane_left(filter, work);
+    return answer;
 }
 
 unsigned int svg_filter_moved(const SvgPrimitive *primitive)
@@ -291,22 +297,19 @@ unsigned int svg_filter_shadowed(const SvgPrimitive *primitive)
     float move[2];
     unsigned int answer = effect_sigmas(primitive, sigmas);
     answer = (answer == REDDO2D_READ) ? effect_move_read(primitive, 2.0f, move) : answer;
-    const size_t bytes = svg_filter_pixels(filter) * sizeof(embed_u32);
-    filter->spare[2] = ((answer == REDDO2D_READ) && (filter->spare[2] == NULL))
-                           ? g_platform_guard->temporary_buf_alloc(bytes, filter->paint->owner)
-                           : filter->spare[2];
-    if ((answer != REDDO2D_READ) || (filter->spare[2] == NULL))
+    embed_u32 *const shade = (answer == REDDO2D_READ) ? svg_filter_plane(filter) : NULL;
+    if (shade == NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
     }
-    embed_u32 *const shade = filter->spare[2];
     const embed_u32 color = effect_flood_color(primitive);
     const size_t count = svg_filter_pixels(filter);
     for (size_t at = 0u; at < count; at += 1u)
     {
         shade[at] = svg_pixel_scaled(color, primitive->in[at] >> 24u);
     }
-    answer = effect_blurred(filter, shade, sigmas);
+    // the result has no pixels before the move of the shadow, and its plane is the work of the blur
+    answer = effect_blurred(filter, shade, sigmas, primitive->out);
     if (answer == REDDO2D_READ)
     {
         effect_moved(filter, shade, primitive->out, move[0], move[1]);
@@ -314,5 +317,6 @@ unsigned int svg_filter_shadowed(const SvgPrimitive *primitive)
         EMBED_CALL(compositor_over, CompositorOverCfg, .target = primitive->out, .source = primitive->in,
                    .count = (embed_u32)count);
     }
+    svg_filter_plane_left(filter, shade);
     return answer;
 }

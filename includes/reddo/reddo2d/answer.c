@@ -6,7 +6,7 @@
 // the reason of each answer, at the place of its code
 static const char *const s_reasons[] = {
     "the file reads whole",
-    "the pool has no cell for the sort",
+    "the pool has no cell",
     "the file passes 64 MiB",
     "the file holds a 0 byte",
     "a statement comes before `skeleton`, a key before `time`, or a shape before its attachment",
@@ -34,7 +34,7 @@ _Static_assert((sizeof(s_reasons) / sizeof(s_reasons[0])) == (REDDO2D_STOPPED + 
 // that the table does not hold, which takes its reason from the first table
 static const char *const s_game_reasons[] = {
     "the file reads whole",
-    "the pool has no cell for the sort",
+    "the pool has no cell",
     "the file passes 64 MiB",
     "the file holds a 0 byte",
     "a statement comes before `game`",

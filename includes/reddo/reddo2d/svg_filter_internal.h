@@ -16,14 +16,20 @@
 #define SVG_FILTER_NAMED 3u
 #define SVG_FILTER_RESULTS (SVG_FILTER_NAMED + REDDO2D_SVG_PRIMITIVES)
 
+// The planes of a filter at most. There is one for each result, and two for the inputs in other colors. The last is for
+// the work of a blur or the pixels of a shadow
+#define SVG_FILTER_PLANES (SVG_FILTER_RESULTS + 3u)
+
 // A result: its pixels, NULL until a primitive asks for it, and its subregion. The subregion is the left, the top, the
-// right and the bottom in the pixels of the paint. Then the name that its `result` gives, and 1 for linear colors
+// right and the bottom in the pixels of the paint. Then the name that its `result` gives, and 1 for linear colors. Last
+// comes the place of the last result that reads it. That is 0 where none does, and SVG_FILTER_RESULTS for the layer
 typedef struct
 {
     embed_u32 *pixels;
     int box[4];
     Reddo2dXmlPiece name;
     unsigned int linear;
+    unsigned int last;
 } SvgFilterResult;
 
 // A filter at work. It holds the paint, the filter, and the transform from the units of its primitives to the pixels.
@@ -31,8 +37,8 @@ typedef struct
 // top, the right and the bottom in the pixels of the paint. It is also x, y, width and height in user units, and a
 // size in pixels.
 //
-// Then come the viewport and the results. Last come the spare cells for inputs in other colors and for a shadow, and
-// the work of a blur
+// Then come the viewport and the results. Last come the planes, with 1 for each that is in use, their count, and the
+// bytes of one. A plane holds the pixels of the region, or the work of a blur of them
 typedef struct
 {
     SvgPaint *paint;
@@ -48,9 +54,10 @@ typedef struct
     float viewport_height;
     SvgFilterResult results[SVG_FILTER_RESULTS];
     unsigned int count;
-    embed_u32 *spare[3];
-    embed_u32 *work;
-    embed_u64 work_bytes;
+    embed_u32 *planes[SVG_FILTER_PLANES];
+    unsigned char used[SVG_FILTER_PLANES];
+    unsigned int planes_count;
+    embed_u64 plane_bytes;
 } SvgFilter;
 
 // A primitive at work: the filter, the element, and its style. Then its inputs in its colors, the pixels of its
@@ -87,10 +94,14 @@ void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, size_t count,
 // past the room
 unsigned int svg_primitive_numbers(const SvgPrimitive *primitive, const char *name, float *numbers, unsigned int room,
                                    unsigned int *count);
-// The cell of the work of a blur of the region, taken once for the filter. The answer is NULL where the pool has none
-embed_u32 *svg_filter_work(SvgFilter *filter);
+// A plane of the filter that is not in use, else a new cell of the pool. Its pixels are not clear. The answer is NULL
+// where the pool has none
+embed_u32 *svg_filter_plane(SvgFilter *filter);
+// the plane at `pixels` is not in use from here on, and NULL does nothing
+void svg_filter_plane_left(SvgFilter *filter, const embed_u32 *pixels);
 
-// The work of each primitive into its result (svg_filter_effect.c, svg_filter_blend.c). The answer is REDDO2D_READ,
+// The work of each primitive into its result (svg_filter_effect.c, svg_filter_blend.c). Each writes every pixel of it.
+// The result of a blur can be the plane of its input, and no other result is. The answer is REDDO2D_READ,
 // or the refusal of a value. A blur past the widest box of the compositor is REDDO2D_RANGE, and REDDO2D_NO_CELL is
 // where the pool has no cell for its work
 unsigned int svg_filter_blurred(const SvgPrimitive *primitive);

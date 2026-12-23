@@ -12,7 +12,10 @@
 // the union of the subregions of its inputs, or the region where an input is a source. The last result is what the
 // layer then holds.
 //
-// A filter with no primitive, or a region with no size, hides the layer. A url that names no filter applies nothing
+// A filter with no primitive, or a region with no size, hides the layer. A url that names no filter applies nothing.
+//
+// The filter knows the last reader of each result before the first primitive works. The plane of a result serves again
+// after that reader. A last reader takes its input in other colors in place, and a blur works in the plane of its input
 #include "../../arith/arith.h"
 #include "../../compositor/compositor.h"
 #include "../../platform/platform_pool.h"
@@ -52,28 +55,50 @@ unsigned int svg_primitive_numbers(const SvgPrimitive *primitive, const char *na
     return (answer == REDDO2D_TABLE_FULL) ? REDDO2D_WORD_COUNT : answer;
 }
 
-// a clear cell of the pixels of the region, NULL where the pool has none
-static embed_u32 *filter_cell(const SvgFilter *filter)
+embed_u32 *svg_filter_plane(SvgFilter *filter)
 {
-    const size_t bytes = svg_filter_pixels(filter) * sizeof(embed_u32);
-    embed_u32 *const pixels = g_platform_guard->temporary_buf_alloc(bytes, filter->paint->owner);
-    if (pixels != NULL)
+    unsigned int at = 0u;
+    while ((at < filter->planes_count) && (filter->used[at] != 0u))
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0, .bytes = bytes);
+        at += 1u;
     }
-    return pixels;
+    if (at == SVG_FILTER_PLANES)
+    {
+        return NULL;
+    }
+    if (at == filter->planes_count)
+    {
+        // the work of a blur of the region fits in the memory that the pool gives
+        filter->planes[at] =
+            g_platform_guard->temporary_buf_alloc((size_t)filter->plane_bytes, filter->paint->owner);
+        if (filter->planes[at] == NULL)
+        {
+            return NULL;
+        }
+        filter->planes_count += 1u;
+    }
+    filter->used[at] = 1u;
+    return filter->planes[at];
 }
 
-embed_u32 *svg_filter_work(SvgFilter *filter)
+void svg_filter_plane_left(SvgFilter *filter, const embed_u32 *pixels)
 {
-    if (filter->work == NULL)
+    for (unsigned int at = 0u; at < filter->planes_count; at += 1u)
     {
-        const CompositorBlurCfg size = {.width = filter->width, .height = filter->height};
-        filter->work_bytes = compositor_blur_bytes(&size);
-        // the work of a blur of the region fits in the memory that the pool gives
-        filter->work = g_platform_guard->temporary_buf_alloc((size_t)filter->work_bytes, filter->paint->owner);
+        filter->used[at] = (filter->planes[at] == pixels) ? 0u : filter->used[at];
     }
-    return filter->work;
+}
+
+// a clear plane of the filter, NULL where the pool has none
+static embed_u32 *filter_plane_clear(SvgFilter *filter)
+{
+    embed_u32 *const pixels = svg_filter_plane(filter);
+    if (pixels != NULL)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
+                   .bytes = svg_filter_pixels(filter) * sizeof(embed_u32));
+    }
+    return pixels;
 }
 
 // the row of the primitive whose name is the piece, by a binary search, NULL where none has it
@@ -127,15 +152,16 @@ static unsigned int filter_input_found(const SvgFilter *filter, unsigned int nod
     return (filter->count > SVG_FILTER_NAMED) ? (filter->count - 1u) : SVG_FILTER_SOURCE;
 }
 
-// The pixels of the result at `at` in the colors of `linear`. A result in other colors goes through the spare cell
-// `spare`. SourceAlpha and the clear input take a cell at their first use. The answer is NULL where the pool has none
-static const embed_u32 *filter_input(SvgFilter *filter, unsigned int at, unsigned int linear, unsigned int spare)
+// The pixels of the result at `at` in the colors of `linear`. A result in other colors takes them in place for its last
+// reader. For another reader they go through a spare plane into `spare`. SourceAlpha and the clear input take a plane at
+// their first use. The answer is NULL where the pool has none
+static embed_u32 *filter_input(SvgFilter *filter, unsigned int at, unsigned int linear, embed_u32 **spare)
 {
     SvgFilterResult *const result = &filter->results[at];
     const size_t count = svg_filter_pixels(filter);
     if (result->pixels == NULL)
     {
-        result->pixels = filter_cell(filter);
+        result->pixels = filter_plane_clear(filter);
         const embed_u32 *const source = filter->results[SVG_FILTER_SOURCE].pixels;
         for (size_t place = 0u; (at == SVG_FILTER_ALPHA) && (result->pixels != NULL) && (place < count); place += 1u)
         {
@@ -147,12 +173,18 @@ static const embed_u32 *filter_input(SvgFilter *filter, unsigned int at, unsigne
     {
         return result->pixels;
     }
-    filter->spare[spare] = (filter->spare[spare] == NULL) ? filter_cell(filter) : filter->spare[spare];
-    if (filter->spare[spare] != NULL)
+    if (result->last == filter->count)
     {
-        svg_filter_colors_moved(result->pixels, filter->spare[spare], count, linear);
+        svg_filter_colors_moved(result->pixels, result->pixels, count, linear);
+        result->linear = linear;
+        return result->pixels;
     }
-    return filter->spare[spare];
+    *spare = svg_filter_plane(filter);
+    if (*spare != NULL)
+    {
+        svg_filter_colors_moved(result->pixels, *spare, count, linear);
+    }
+    return *spare;
 }
 
 // the place `place` of the paint in the pixels of the region that starts at `start`, inside 0 to `side`
@@ -200,7 +232,8 @@ static unsigned int filter_merged(SvgFilter *filter, unsigned int node, SvgPrimi
             return REDDO2D_TABLE_FULL;
         }
         inputs[*count] = filter_input_found(filter, child, "in");
-        const embed_u32 *const in = filter_input(filter, inputs[*count], primitive->linear, 0u);
+        embed_u32 *spare = NULL;
+        const embed_u32 *const in = filter_input(filter, inputs[*count], primitive->linear, &spare);
         if (in == NULL)
         {
             return REDDO2D_NO_CELL;
@@ -208,9 +241,57 @@ static unsigned int filter_merged(SvgFilter *filter, unsigned int node, SvgPrimi
         // the count of the pixels of a region is far inside the range of the count of a blend
         EMBED_CALL(compositor_over, CompositorOverCfg, .target = primitive->out, .source = in,
                    .count = (embed_u32)svg_filter_pixels(filter));
+        svg_filter_plane_left(filter, spare);
         *count += 1u;
     }
     return REDDO2D_READ;
+}
+
+// each plane of a result that no result reads after the one at work
+static void filter_results_left(SvgFilter *filter)
+{
+    for (unsigned int at = 0u; at <= filter->count; at += 1u)
+    {
+        SvgFilterResult *const result = &filter->results[at];
+        if ((result->pixels != NULL) && (result->last <= filter->count))
+        {
+            svg_filter_plane_left(filter, result->pixels);
+            result->pixels = NULL;
+        }
+    }
+}
+
+// The inputs of the primitive that is no feMerge, and its work. The inputs at `inputs` are those of `in` and
+// `in2`. A blur works in the plane of its input where no result reads that input again. The answer is REDDO2D_READ,
+// REDDO2D_NO_CELL, or the refusal of the primitive
+static unsigned int filter_worked(SvgFilter *filter, const FilterRow *row, SvgPrimitive *primitive,
+                                  const unsigned int *inputs)
+{
+    SvgFilterResult *const first = &filter->results[inputs[0]];
+    embed_u32 *spares[2] = {NULL, NULL};
+    embed_u32 *const in = (row->inputs >= 1u) ? filter_input(filter, inputs[0], primitive->linear, &spares[0]) : NULL;
+    embed_u32 *const in2 = (row->inputs >= 2u) ? filter_input(filter, inputs[1], primitive->linear, &spares[1]) : NULL;
+    if (((row->inputs >= 1u) && (in == NULL)) || ((row->inputs >= 2u) && (in2 == NULL)))
+    {
+        return REDDO2D_NO_CELL;
+    }
+    const unsigned int blurs = row->work == &svg_filter_blurred;
+    const unsigned int own = (blurs == 1u) && ((spares[0] != NULL) || (first->last == filter->count));
+    primitive->in = in;
+    primitive->in2 = in2;
+    primitive->out = (own == 1u) ? in : svg_filter_plane(filter);
+    if (primitive->out == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    // the plane of the input goes from its holder to the result
+    first->pixels = ((own == 1u) && (spares[0] == NULL)) ? NULL : first->pixels;
+    spares[0] = (own == 1u) ? NULL : spares[0];
+    filter->results[filter->count].pixels = primitive->out;
+    const unsigned int answer = row->work(primitive);
+    svg_filter_plane_left(filter, spares[0]);
+    svg_filter_plane_left(filter, spares[1]);
+    return answer;
 }
 
 // The primitive `node` of the kind of `row` into a new result. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the
@@ -229,21 +310,19 @@ static unsigned int filter_primitive_run(SvgFilter *filter, unsigned int node, c
                        .reference = 1.0f};
     unsigned int answer = svg_element_styled(&set);
     SvgPrimitive primitive = {.filter = filter, .node = node, .style = &style, .linear = style.filters_srgb ^ 1u};
-    primitive.out = (answer == REDDO2D_READ) ? filter_cell(filter) : NULL;
-    if (primitive.out == NULL)
+    if (answer != REDDO2D_READ)
     {
-        return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
+        return answer;
     }
     SvgFilterResult *const result = &filter->results[filter->count];
-    *result = (SvgFilterResult){.pixels = primitive.out,
-                                .name = svg_trimmed(xml->text, svg_attribute(xml, node, "result").value),
-                                .linear = primitive.linear};
     unsigned int inputs[REDDO2D_SVG_PRIMITIVES] = {SVG_FILTER_SOURCE, SVG_FILTER_SOURCE};
     unsigned int count = row->inputs;
     // the result counts only after its work, as an input names the results before it
     if (row->work == NULL)
     {
-        answer = filter_merged(filter, node, &primitive, inputs, &count);
+        primitive.out = filter_plane_clear(filter);
+        result->pixels = primitive.out;
+        answer = (primitive.out != NULL) ? filter_merged(filter, node, &primitive, inputs, &count) : REDDO2D_NO_CELL;
     }
     else
     {
@@ -252,44 +331,90 @@ static unsigned int filter_primitive_run(SvgFilter *filter, unsigned int node, c
         // an offset moves its input in the colors that the input has
         const unsigned int moved = row->work == &svg_filter_moved;
         primitive.linear = (moved == 1u) ? filter->results[inputs[0]].linear : primitive.linear;
-        result->linear = primitive.linear;
-        primitive.in = (count >= 1u) ? filter_input(filter, inputs[0], primitive.linear, 0u) : NULL;
-        primitive.in2 = (count >= 2u) ? filter_input(filter, inputs[1], primitive.linear, 1u) : NULL;
-        const unsigned int missing =
-            ((count >= 1u) && (primitive.in == NULL)) || ((count >= 2u) && (primitive.in2 == NULL));
-        answer = (missing == 1u) ? REDDO2D_NO_CELL : row->work(&primitive);
+        answer = filter_worked(filter, row, &primitive, inputs);
     }
+    result->linear = primitive.linear;
+    filter_results_left(filter);
     filter->count += 1u;
     answer = (answer == REDDO2D_READ) ? svg_filter_subregion(filter, node, inputs, count, result->box) : answer;
     if (answer == REDDO2D_READ)
     {
-        filter_boxed(filter, primitive.out, result->box);
+        filter_boxed(filter, result->pixels, result->box);
     }
     return answer;
 }
 
-// each cell that the filter took given back
+// each plane that the filter took given back
 static void filter_released(SvgFilter *filter)
 {
-    const CellOwner *const owner = filter->paint->owner;
-    for (unsigned int at = 0u; at < filter->count; at += 1u)
+    for (unsigned int at = 0u; at < filter->planes_count; at += 1u)
     {
-        if (filter->results[at].pixels != NULL)
+        g_platform_guard->buf_release(filter->planes[at], filter->paint->owner);
+    }
+}
+
+// The first primitive of the filter from the node `child` on, or the end of the filter. The name of a primitive begins
+// with fe, and other elements, as desc and title are, go by
+static unsigned int filter_primitive_from(const SvgFilter *filter, unsigned int child)
+{
+    const Reddo2dXml *const xml = filter->paint->document->xml;
+    const unsigned int end = xml->nodes[filter->resource->node].end;
+    unsigned int at = child;
+    while ((at < end) &&
+           ((xml->nodes[at].kind != REDDO2D_XML_ELEMENT) || (xml->nodes[at].name.length <= 2u) ||
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = xml->text + xml->nodes[at].name.at, .other = "fe", .bytes = 2u) !=
+             0)))
+    {
+        at = xml->nodes[at].end;
+    }
+    return at;
+}
+
+// The next result reads the result at `at`. The first read of SourceAlpha reads the source too
+static void filter_reads(SvgFilter *filter, unsigned int at)
+{
+    if ((at == SVG_FILTER_ALPHA) && (filter->results[at].last == 0u))
+    {
+        filter->results[SVG_FILTER_SOURCE].last = filter->count;
+    }
+    filter->results[at].last = filter->count;
+}
+
+// The name and the last reader of each result, before the first primitive works. The layer reads the last result. The
+// walk ends at the first primitive that the paint refuses, and the primitives then give that refusal
+static void filter_planned(SvgFilter *filter)
+{
+    const Reddo2dXml *const xml = filter->paint->document->xml;
+    const unsigned int node = filter->resource->node;
+    unsigned int child = filter_primitive_from(filter, node + 1u);
+    while ((child < xml->nodes[node].end) && (filter->count < SVG_FILTER_RESULTS))
+    {
+        const FilterRow *const row = filter_row_found(xml->text, xml->nodes[child].name);
+        if (row == NULL)
         {
-            g_platform_guard->buf_release(filter->results[at].pixels, owner);
+            break;
         }
-    }
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        if (filter->spare[at] != NULL)
+        for (unsigned int at = child + 1u; (row->work == NULL) && (at < xml->nodes[child].end); at = xml->nodes[at].end)
         {
-            g_platform_guard->buf_release(filter->spare[at], owner);
+            if ((xml->nodes[at].kind == REDDO2D_XML_ELEMENT) && svg_is(xml->text, xml->nodes[at].name, "feMergeNode"))
+            {
+                filter_reads(filter, filter_input_found(filter, at, "in"));
+            }
         }
+        if (row->inputs >= 1u)
+        {
+            filter_reads(filter, filter_input_found(filter, child, "in"));
+        }
+        if (row->inputs >= 2u)
+        {
+            filter_reads(filter, filter_input_found(filter, child, "in2"));
+        }
+        filter->results[filter->count].name = svg_trimmed(xml->text, svg_attribute(xml, child, "result").value);
+        filter->count += 1u;
+        child = filter_primitive_from(filter, xml->nodes[child].end);
     }
-    if (filter->work != NULL)
-    {
-        g_platform_guard->buf_release(filter->work, owner);
-    }
+    filter->results[filter->count - 1u].last = SVG_FILTER_RESULTS;
+    filter->count = SVG_FILTER_NAMED;
 }
 
 // The primitives of the filter, each in turn. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a primitive that the
@@ -299,19 +424,11 @@ static unsigned int filter_primitives_run(SvgFilter *filter)
     const Reddo2dXml *const xml = filter->paint->document->xml;
     const unsigned int node = filter->resource->node;
     unsigned int answer = REDDO2D_READ;
-    for (unsigned int child = node + 1u; (answer == REDDO2D_READ) && (child < xml->nodes[node].end);
-         child = xml->nodes[child].end)
+    for (unsigned int child = filter_primitive_from(filter, node + 1u);
+         (answer == REDDO2D_READ) && (child < xml->nodes[node].end);
+         child = filter_primitive_from(filter, xml->nodes[child].end))
     {
-        const Reddo2dXmlPiece name = xml->nodes[child].name;
-        // the name of a primitive begins with fe, and other elements, as desc and title are, go by
-        const unsigned int primitive =
-            (xml->nodes[child].kind == REDDO2D_XML_ELEMENT) && (name.length > 2u) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = xml->text + name.at, .other = "fe", .bytes = 2u) == 0);
-        if (primitive == 0u)
-        {
-            continue;
-        }
-        const FilterRow *const row = filter_row_found(xml->text, name);
+        const FilterRow *const row = filter_row_found(xml->text, xml->nodes[child].name);
         answer = (row == NULL)                           ? REDDO2D_UNKNOWN
                  : (filter->count == SVG_FILTER_RESULTS) ? REDDO2D_TABLE_FULL
                                                          : filter_primitive_run(filter, child, row);
@@ -334,8 +451,9 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
     filter.viewport_width = target->viewport_width;
     filter.viewport_height = target->viewport_height;
     unsigned int answer = svg_filter_region_read(&filter, target);
+    filter.plane_bytes = compositor_blur_bytes(&(CompositorBlurCfg){.width = filter.width, .height = filter.height});
     SvgFilterResult *const source = &filter.results[SVG_FILTER_SOURCE];
-    source->pixels = ((answer == REDDO2D_READ) && (filter.width != 0u)) ? filter_cell(&filter) : NULL;
+    source->pixels = ((answer == REDDO2D_READ) && (filter.width != 0u)) ? svg_filter_plane(&filter) : NULL;
     answer = ((answer == REDDO2D_READ) && (filter.width != 0u) && (source->pixels == NULL)) ? REDDO2D_NO_CELL : answer;
     filter.count = SVG_FILTER_NAMED;
     for (unsigned int at = 0u; at < SVG_FILTER_NAMED; at += 1u)
@@ -350,11 +468,16 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
                    .src = pixels + (((size_t)filter.region[1] + y) * paint->width) + (unsigned int)filter.region[0],
                    .bytes = (size_t)filter.width * sizeof(embed_u32));
     }
-    answer = ((answer == REDDO2D_READ) && (source->pixels != NULL)) ? filter_primitives_run(&filter) : answer;
+    const unsigned int sourced = source->pixels != NULL;
+    if ((answer == REDDO2D_READ) && (sourced == 1u))
+    {
+        filter_planned(&filter);
+        answer = filter_primitives_run(&filter);
+    }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
                .bytes = (size_t)paint->width * paint->height * sizeof(embed_u32));
     const SvgFilterResult *const last = &filter.results[filter.count - 1u];
-    if ((answer == REDDO2D_READ) && (source->pixels != NULL) && (filter.count > SVG_FILTER_NAMED))
+    if ((answer == REDDO2D_READ) && (sourced == 1u) && (filter.count > SVG_FILTER_NAMED))
     {
         if (last->linear == 1u)
         {
