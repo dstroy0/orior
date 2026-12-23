@@ -4963,3 +4963,33 @@ codes that store.
 This settles the limit that the entry on damaged construction sets left open.
 
 Status: in the code, with the note in docs/arto.md.
+
+## The table of open chunks in Lean (host)
+
+Grid.lean models the tiles of a zarr image, the count that sizes the table of open chunks, and the table. It holds for
+any count of axes, and for any size of an axis, a chunk and a tile that the reader takes. The check of the entry before
+this one covers small grids of three axes alone.
+
+| theorem | says |
+|---|---|
+| box_digits | the odometer of the C gives a tile's place on each axis |
+| meets_count, whole_count | the products of the C count a chunk's elements in a tile, and in the array |
+| open_bound | the count bounds the chunks that a grid keeps open at one time |
+| count_is, count_fits | the loop of the C gives that count, or the chunks of the side where they are fewer, and no product wraps |
+| image_ends | no chunk finds the table full, each chunk goes to its file whole and one time, and the table ends empty |
+| small_table | a table one entry smaller refuses a good grid of three chunks |
+
+The C and the model ran over the same small grids. Each gave the size of the table, then the open chunks and the ended
+chunks after each tile.
+
+| | count |
+|---|---:|
+| grids | 64,000 |
+| tiles | 438,976 |
+| numbers that differ | 0 |
+
+The model counts the elements of a chunk, and does not hold them. The copy of a tile's box into a chunk has no model, and
+neither has a chunk that streams to its coder. The model takes the chunks of a side as distinct chunks of one grid. A
+damaged side may break that, and the C then gives an error at the end of the table.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
