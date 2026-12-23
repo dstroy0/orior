@@ -48,6 +48,8 @@ extern void test_the_plugin_names_the_faces_and_they_stay_while_it_names_the_sam
 extern void test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin(void);
 extern void test_a_flush_page_ends_at_its_foot_and_a_ragged_page_keeps_its_footnote_under_its_text(void);
 extern void test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration(void);
+extern void test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it(void);
+extern void test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none(void);
 
 
 /*=======Mock Management=====*/
@@ -189,6 +191,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -231,6 +237,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin, "test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin", 1333);
   run_test(test_a_flush_page_ends_at_its_foot_and_a_ragged_page_keeps_its_footnote_under_its_text, "test_a_flush_page_ends_at_its_foot_and_a_ragged_page_keeps_its_footnote_under_its_text", 1399);
   run_test(test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration, "test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration", 1443);
+  run_test(test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it, "test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it", 1516);
+  run_test(test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none, "test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none", 1529);
 
   return UNITY_END();
 }

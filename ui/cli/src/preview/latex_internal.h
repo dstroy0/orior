@@ -187,6 +187,20 @@ int latex_lines_read(const LatexLinesCfg *args);
 // with orior
 int latex_plugin_folder(char *folder_out);
 
+// The places where TeX hyphenates a word (latex_hyphen.c). A word holds LATEX_HYPHEN_LETTERS letters at most, as TeX
+// hyphenates no letter past them
+#define LATEX_HYPHEN_LETTERS 63u
+// the patterns and the exceptions read from the plugin
+void latex_hyphens_loaded(void);
+// the exceptions that the text gave taken out, for a pass that reads them again
+void latex_hyphens_begun(void);
+// the words of \hyphenation in `length` bytes of `text`, each with a - at each place for a hyphen, put to the exceptions
+void latex_hyphens_put(const char *text, unsigned int length);
+// The places of the `length` small letters `word` that take a hyphen, a bit for each count of letters before it. A
+// letter past ASCII comes as the byte LATEX_HYPHEN_OTHER, which no pattern holds
+#define LATEX_HYPHEN_OTHER '\x01'
+unsigned long long latex_hyphens_of(const char *word, unsigned int length);
+
 // The reads that a command makes before the definitions read the text. The first is none. Then the read of a file by
 // \input, by \include and by \InputIfFileExists. Last, the read of the text of a package and of a class
 #define LATEX_READS_NONE 0u

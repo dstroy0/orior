@@ -31,6 +31,15 @@
 // break inside one formula
 #define LAY_WORDS 4096u
 
+// The most pieces of the words of a paragraph that its lines break between, and the most places where one word breaks.
+// Then the penalty of a break after a hyphen, as \hyphenpenalty and \exhyphenpenalty give it. Then what two lines
+// in a row that end in hyphens add. Last, what a hyphen at the end of the line before the last adds
+#define LAY_PIECES (2u * LAY_WORDS)
+#define LAY_CUTS 64u
+#define LAY_HYPHEN_PENALTY 50
+#define LAY_DOUBLE_HYPHEN_DEMERITS 10000LL
+#define LAY_FINAL_HYPHEN_DEMERITS 5000LL
+
 // The fitness classes of a line, as TeX counts them: very loose, loose, decent and tight. Two lines next to each
 // other whose classes are more than one apart add \adjdemerits, 10000 in LaTeX
 #define LAY_VERY_LOOSE 0u
@@ -387,8 +396,11 @@ typedef struct
 
 // One word of a paragraph: its glyphs, `count` from `first` in the placed table, its width, and its ink above and
 // below the baseline. Then the glue after it: its width, its stretch, its shrink, and whether it fills a line. Last,
-// whether a line may not break at it, whether a line ends after it, and whether it holds glue. Then the penalty of a
-// break after it, as TeX gives one inside a formula
+// whether a line may not break at it, whether a line ends after it, and whether it holds glue. A break of a penalty
+// alone is `bare`. Then the penalty of a break after it, as TeX gives one inside a formula.
+//
+// A piece of a word that a line can end after has `hyphenated` set. A line that ends there is wider by `hyphen`, 0
+// where the piece ends in a hyphen of its own
 typedef struct
 {
     unsigned int first;
@@ -403,8 +415,28 @@ typedef struct
     int keep;
     int forced;
     int glued;
+    int bare;
     int penalty;
+    int hyphenated;
+    int hyphen;
 } LayWord;
+
+// A place inside a word where a line can break: the glyph after it, counted in the word. Where that glyph is a
+// ligature, `part` of its characters go before the place. A break there puts a hyphen where `hyphen`
+typedef struct
+{
+    unsigned int glyph;
+    unsigned int part;
+    int hyphen;
+} LayCut;
+
+// a piece of the word `word`, from the place `from` to the place `to`
+typedef struct
+{
+    unsigned int word;
+    LayCut from;
+    LayCut to;
+} LayPiece;
 
 // One kind of theorem: its environment's name, its title, the kind whose counter it shares, and its count. Then the
 // level of the heading whose number leads its number, plus one, or 0 for none. Then whether it has a number, and its
@@ -813,6 +845,7 @@ typedef struct
     int no_pages;
     int notes_room;
     unsigned int note_word[LAY_NOTES];
+    unsigned int note_moved[LAY_NOTES];
     unsigned int note_page[LAY_NOTES];
     unsigned int note_item[LAY_NOTES];
     unsigned int notes_come;
@@ -932,9 +965,12 @@ static LayWord s_words[LAY_WORDS];
 // The least demerits of the lines up to each word that end in a line of each fitness class. Then for each the start
 // of that line times LAY_FITS, with the fitness class of the line before it added. Last, the start of the line that
 // ends before each word in the breaks chosen
-static long long s_demerits[LAY_WORDS + 1u][LAY_FITS];
-static unsigned int s_links[LAY_WORDS + 1u][LAY_FITS];
-static unsigned int s_from[LAY_WORDS + 1u];
+static long long s_demerits[LAY_PIECES + 1u][LAY_FITS];
+static unsigned int s_links[LAY_PIECES + 1u][LAY_FITS];
+static unsigned int s_from[LAY_PIECES + 1u];
+// the pieces that the passes over a paragraph break between, as words, and the place of each in its word
+static LayWord s_unit[LAY_PIECES];
+static LayPiece s_piece[LAY_PIECES];
 static LayCell s_cells[LAY_COLUMNS];
 
 static void walk(unsigned int from, unsigned int to, unsigned int depth);
@@ -2441,6 +2477,7 @@ static void glue_put(int glue, int stretch, int shrink, int fill, int keep, unsi
     word->fill += fill;
     word->keep = word->keep || keep;
     word->glued = 1;
+    word->bare = 0;
     s_lay.word_open = 0;
 }
 
@@ -2458,7 +2495,7 @@ static void text_space(unsigned int at)
         text_glyph_put(' ', font->size, font->raise, at);
         return;
     }
-    if (s_words[s_lay.words - 1u].glued && !s_lay.word_open)
+    if (s_words[s_lay.words - 1u].glued && !s_words[s_lay.words - 1u].bare && !s_lay.word_open)
     {
         return;
     }
@@ -2625,13 +2662,332 @@ static void line_set(unsigned int from, unsigned int to, int first, int justify,
     s_lay.line_reach = (int)(x - s_lay.scope.left);
 }
 
-static int lines_pass(unsigned int first, unsigned int count, int measure, int indent, long long threshold,
-                      long long background, int final, unsigned int ragged);
+static int lines_pass(unsigned int count, int measure, int indent, long long threshold, long long background,
+                      int final, unsigned int ragged);
+
+// The glyphs of the word `whole` from the place `from` to the place `to` put as the word `made`, with a hyphen after them
+// where `hyphen`. A glyph keeps its distance from the glyph before it. A ligature that a place cuts sets again from its
+// characters on the side of the piece
+static void piece_put(LayWord *made, const LayWord *whole, const LayPiece *piece, int hyphen)
+{
+    *made = (LayWord){.first = g_cli_latex.placed_count, .height = whole->height, .depth = whole->depth};
+    int copied = 0;
+    int shift = 0;
+    for (unsigned int at = piece->from.glyph;
+         (at < piece->to.glyph) || ((at == piece->to.glyph) && (piece->to.part != 0u)); at += 1u)
+    {
+        const LatexPlaced one = g_cli_latex.placed[whole->first + at];
+        const unsigned int low = (at == piece->from.glyph) ? piece->from.part : 0u;
+        const unsigned int high = (at == piece->to.glyph) ? piece->to.part : 0u;
+        const unsigned int put = g_cli_latex.placed_count;
+        if ((low == 0u) && (high == 0u))
+        {
+            if (!copied)
+            {
+                const LatexPlaced *const before =
+                    (at > piece->from.glyph) ? &g_cli_latex.placed[whole->first + at - 1u] : NULL;
+                shift = made->width - ((before != NULL) ? before->x + before->width : one.x);
+            }
+            copied = 1;
+            LatexPlaced moved = one;
+            moved.x += shift;
+            (void)latex_placed_put(&moved);
+            made->width = moved.x + moved.width;
+            made->count = g_cli_latex.placed_count - made->first;
+            continue;
+        }
+        copied = 0;
+        unsigned int codes[LATEX_LIGATURE_LONGEST];
+        const unsigned int parts =
+            latex_file_ligature_parts(latex_file_of(preview_face(one.face), one.flags), one.code, codes);
+        s_lay.tails = 0u;
+        for (unsigned int part = low; part < ((high != 0u) ? high : parts); part += 1u)
+        {
+            if (!ligature_put(made, codes[part], one.size, one.y, one.face, one.flags))
+            {
+                const int kern = glyph_placed(made, codes[part], one.size, one.y, one.face, one.flags);
+                tail_put(1, codes[part], kern);
+            }
+        }
+        s_lay.tails = 0u;
+        for (unsigned int glyph = put; glyph < g_cli_latex.placed_count; glyph += 1u)
+        {
+            g_cli_latex.placed[glyph].role = one.role;
+            g_cli_latex.placed[glyph].link = one.link;
+            g_cli_latex.placed[glyph].link_length = one.link_length;
+        }
+    }
+    // the last glyph of a word can have space after it, as a letterspaced type puts it
+    made->width = (copied && (piece->to.glyph == whole->count)) ? whole->width + shift : made->width;
+    if (hyphen && (g_cli_latex.placed_count > made->first))
+    {
+        LatexPlaced last = g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+        last.code = '-';
+        last.x = made->width;
+        last.width = text_advance('-', last.size, last.face, last.flags);
+        (void)latex_placed_put(&last);
+        made->width += last.width;
+        made->count = g_cli_latex.placed_count - made->first;
+    }
+}
+
+// Whether a line can break after the glyph `glyph`, as XeTeX lets it break after a hyphen of the text and after a dash.
+// The monospaced family has no \hyphenchar, as fontspec sets it
+static int glyph_dashes(const LatexPlaced *glyph)
+{
+    const int hyphen = (glyph->code == '-') && (glyph->face != LATEX_FACE_CODE);
+    return (glyph->face != LATEX_FACE_MATH) && (hyphen || (glyph->code == 0x2013u) || (glyph->code == 0x2014u));
+}
+
+// the small letter of the character `code` for the patterns, LATEX_HYPHEN_OTHER for a letter past ASCII, or 0
+static char hyphen_letter(unsigned int code)
+{
+    if ((code >= 'A') && (code <= 'Z'))
+    {
+        // the small letter is 32 past the capital, inside a byte
+        return (char)(code + 32u);
+    }
+    if ((code >= 'a') && (code <= 'z'))
+    {
+        // an ASCII letter is inside a byte
+        return (char)code;
+    }
+    // Latin with accents, then Greek and Cyrillic
+    const int latin = (code >= 0xC0u) && (code < 0x250u) && (code != 0xD7u) && (code != 0xF7u);
+    return (latin || ((code >= 0x370u) && (code < 0x530u))) ? LATEX_HYPHEN_OTHER : '\0';
+}
+
+// The places where TeX hyphenates the word `word`, put into `cuts` after the `count` there. TeX takes the first letters
+// of the word that are of one font, past the marks before them. It hyphenates no word that holds a formula, a hyphen or
+// a dash. The result is the new count
+static unsigned int letters_cut(const LayWord *word, LayCut *cuts, unsigned int count)
+{
+    const LatexPlaced *const glyph = &g_cli_latex.placed[word->first];
+    char letters[LATEX_HYPHEN_LETTERS];
+    LayCut place[LATEX_HYPHEN_LETTERS];
+    unsigned int held = 0u;
+    int ended = 0;
+    unsigned int font = 0u;
+    for (unsigned int at = 0u; at < word->count; at += 1u)
+    {
+        if ((glyph[at].code == 0u) || (glyph[at].face == LATEX_FACE_MATH) || glyph_dashes(&glyph[at]))
+        {
+            return count;
+        }
+        const int other = (held > 0u) && ((glyph[at].face != glyph[font].face) || (glyph[at].flags != glyph[font].flags) ||
+                                          (glyph[at].size != glyph[font].size) || (glyph[at].y != glyph[font].y));
+        ended = ended || other;
+        unsigned int codes[LATEX_LIGATURE_LONGEST] = {glyph[at].code};
+        unsigned int parts = 0u;
+        if (!ended && (glyph[at].code >= 0x80u))
+        {
+            parts = latex_file_ligature_parts(latex_file_of(preview_face(glyph[at].face), glyph[at].flags),
+                                              glyph[at].code, codes);
+            codes[0] = (parts == 0u) ? glyph[at].code : codes[0];
+        }
+        for (unsigned int part = 0u; !ended && (part < ((parts != 0u) ? parts : 1u)); part += 1u)
+        {
+            const char letter = hyphen_letter(codes[part]);
+            if ((letter == '\0') || (held >= LATEX_HYPHEN_LETTERS))
+            {
+                ended = held > 0u;
+                continue;
+            }
+            font = (held == 0u) ? at : font;
+            letters[held] = letter;
+            place[held] = (LayCut){.glyph = at, .part = part, .hyphen = 1};
+            held += 1u;
+        }
+    }
+    // a letterspaced word has space after its last glyph, and the monospaced family has no \hyphenchar
+    const LatexPlaced *const last = &glyph[word->count - 1u];
+    if ((held == 0u) || (glyph[font].face == LATEX_FACE_CODE) || (word->width != last->x + last->width))
+    {
+        return count;
+    }
+    const unsigned long long hyphens = latex_hyphens_of(letters, held);
+    for (unsigned int before = 1u; (before < held) && (count < LAY_CUTS); before += 1u)
+    {
+        if (((hyphens >> before) & 1ULL) != 0ULL)
+        {
+            cuts[count] = place[before];
+            count += 1u;
+        }
+    }
+    return count;
+}
+
+// The places where a line can break inside the word `at` of those from `first` go into `cuts`. A line can break after
+// each hyphen and each dash that ends a run of them. Where `hyphens`, the places of a word that glue comes before follow, as TeX hyphenates
+// only such a word. The result is their count
+static unsigned int word_cut(unsigned int first, unsigned int at, int hyphens, LayCut *cuts)
+{
+    const LayWord *const word = &s_words[at];
+    // the pieces of the word go after the glyphs while the call measures them
+    if ((word->count < 2u) ||
+        (g_cli_latex.placed_count + word->count + LATEX_LIGATURE_LONGEST + 1u > LATEX_PLACED))
+    {
+        return 0u;
+    }
+    const LatexPlaced *const glyph = &g_cli_latex.placed[word->first];
+    unsigned int count = 0u;
+    for (unsigned int next = 1u; (next < word->count) && (count < LAY_CUTS); next += 1u)
+    {
+        if (glyph_dashes(&glyph[next - 1u]) && !glyph_dashes(&glyph[next]))
+        {
+            cuts[count] = (LayCut){.glyph = next};
+            count += 1u;
+        }
+    }
+    const int after_glue = (at > first) && s_words[at - 1u].glued && !s_words[at - 1u].bare;
+    return (hyphens && after_glue && (count == 0u)) ? letters_cut(word, cuts, count) : count;
+}
+
+// The words from `first` to before `count` put into s_unit as the pieces that lines break between. A `mode` of 0 keeps
+// each word whole, 1 breaks it after its hyphens and dashes, and 2 where TeX hyphenates it too. The result is the count
+// of the pieces, 0 where they are too many
+static unsigned int units_made(unsigned int first, unsigned int count, unsigned int mode)
+{
+    unsigned int units = 0u;
+    for (unsigned int at = first; at < count; at += 1u)
+    {
+        const LayWord *const word = &s_words[at];
+        LayCut cuts[LAY_CUTS];
+        const unsigned int inside = (mode != 0u) ? word_cut(first, at, mode == 2u, cuts) : 0u;
+        if (units + inside + 1u > LAY_PIECES)
+        {
+            return 0u;
+        }
+        LayCut from = {0};
+        for (unsigned int cut = 0u; cut <= inside; cut += 1u)
+        {
+            const int last = cut == inside;
+            LayPiece *const piece = &s_piece[units];
+            *piece = (LayPiece){.word = at, .from = from, .to = last ? (LayCut){.glyph = word->count} : cuts[cut]};
+            LayWord *const unit = &s_unit[units];
+            *unit = *word;
+            if (inside != 0u)
+            {
+                const unsigned int placed = g_cli_latex.placed_count;
+                LayWord made;
+                piece_put(&made, word, piece, 0);
+                const LatexPlaced end = g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+                g_cli_latex.placed_count = placed;
+                unit->width = made.width;
+                if (!last)
+                {
+                    *unit = (LayWord){.width = made.width, .penalty = LAY_HYPHEN_PENALTY, .hyphenated = 1};
+                    unit->hyphen = cuts[cut].hyphen ? text_advance('-', end.size, end.face, end.flags) : 0;
+                }
+                from = piece->to;
+            }
+            units += 1u;
+        }
+    }
+    return units;
+}
+
+// The lines that the pass chose over `units` pieces set in the words from `first`. A word that no line breaks stays. A
+// word that lines break becomes a word for each line that holds a part of it. Where its line ends in a hyphen, the
+// word takes one. The start of the line that ends before each word goes into s_from at that word's place.
+//
+// A footnote's mark stays at the end of its word. The result is 1, or 0 with nothing changed where the words or their
+// glyphs have no room
+static int units_set(unsigned int first, unsigned int units)
+{
+    static LayWord s_set[LAY_WORDS];
+    static unsigned int s_line_end[LAY_WORDS];
+    static unsigned char s_ends[LAY_PIECES + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_ends, .val = 0, .bytes = units + 1u});
+    unsigned int broken = 0u;
+    unsigned int glyphs = 0u;
+    for (unsigned int end = units; end > 0u; end = s_from[end])
+    {
+        s_ends[end] = 1u;
+        if ((end < units) && (s_piece[end].word == s_piece[end - 1u].word))
+        {
+            broken += 1u;
+            glyphs += s_words[s_piece[end].word].count + LATEX_LIGATURE_LONGEST + 1u;
+        }
+    }
+    const unsigned int words = s_lay.words;
+    if ((broken != 0u) && ((s_piece[units - 1u].word + 1u != words) || (words + broken > LAY_WORDS) ||
+                           (g_cli_latex.placed_count + (2u * glyphs) > LATEX_PLACED)))
+    {
+        return 0;
+    }
+    unsigned int out = 0u;
+    unsigned int lines = 0u;
+    for (unsigned int unit = 0u; unit < units;)
+    {
+        const unsigned int word = s_piece[unit].word;
+        unsigned int last = unit;
+        while ((last + 1u < units) && (s_piece[last + 1u].word == word) && (s_ends[last + 1u] == 0u))
+        {
+            last += 1u;
+        }
+        const int starts = (unit == 0u) || (s_piece[unit - 1u].word != word);
+        const int finishes = (last + 1u == units) || (s_piece[last + 1u].word != word);
+        const LayWord whole = s_words[word];
+        s_set[out] = whole;
+        if (!starts || !finishes)
+        {
+            const LayPiece piece = {.word = word, .from = s_piece[unit].from, .to = s_piece[last].to};
+            LayWord made;
+            piece_put(&made, &whole, &piece, !finishes && (s_unit[last].hyphen > 0));
+            if (finishes)
+            {
+                s_set[out].first = made.first;
+                s_set[out].count = made.count;
+                s_set[out].width = made.width;
+            }
+            else
+            {
+                s_set[out] = made;
+            }
+        }
+        if (finishes && (broken != 0u) && (first == 0u) && !s_lay.no_pages)
+        {
+            for (unsigned int note = s_lay.notes_come; note < s_lay.notes; note += 1u)
+            {
+                const int due = (s_lay.note_page[note] == LATEX_NONE) && (s_lay.note_word[note] == word);
+                s_lay.note_moved[note] = due ? first + out : s_lay.note_moved[note];
+            }
+        }
+        out += 1u;
+        if (s_ends[last + 1u] != 0u)
+        {
+            s_line_end[lines] = first + out;
+            lines += 1u;
+        }
+        unit = last + 1u;
+    }
+    if ((broken != 0u) && (first == 0u) && !s_lay.no_pages)
+    {
+        for (unsigned int note = s_lay.notes_come; note < s_lay.notes; note += 1u)
+        {
+            const int due = (s_lay.note_page[note] == LATEX_NONE) && (s_lay.note_word[note] < words);
+            s_lay.note_word[note] = due ? s_lay.note_moved[note] : s_lay.note_word[note];
+        }
+    }
+    if (broken != 0u)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = &s_words[first], .src = s_set, .bytes = out * sizeof(s_set[0])});
+        s_lay.words = first + out;
+    }
+    for (unsigned int line = 0u; line < lines; line += 1u)
+    {
+        s_from[s_line_end[line]] = (line == 0u) ? first : s_line_end[line - 1u];
+    }
+    return 1;
+}
 
 // The words from `first` to before `count` broken into lines `measure` wide, the first line `indent` narrower. A
 // justified text breaks by the least demerits. So does a text that ragged2e sets out by `align`, where its side skips
 // stretch by `ragged`. Any other text fills each line as far as it goes. The start of the line that ends before each
-// word goes into s_from at that word's place
+// word goes into s_from at that word's place.
+//
+// A line that breaks a word leaves a word more for it, and s_lay.words has the new count then
 static void lines_broken(unsigned int first, unsigned int count, int measure, int indent, unsigned int align,
                          int ragged)
 {
@@ -2665,21 +3021,29 @@ static void lines_broken(unsigned int first, unsigned int count, int measure, in
     const long long emergency = scope->len[LEN_EMERGENCYSTRETCH];
     const unsigned int way = (ragged > 0) ? align : LAY_JUSTIFY;
     const long long sides = (way == LAY_CENTER) ? 2LL * ragged : (long long)ragged;
-    if ((scope->tolerance[0] >= 0) && lines_pass(first, count, measure, indent, scope->tolerance[0], sides, 0, way))
+    // TeX hyphenates the words in the passes after the first. Where the pieces have no room, the words stay whole
+    unsigned int units = units_made(first, count, 1u);
+    if ((units != 0u) && (scope->tolerance[0] >= 0) &&
+        lines_pass(units, measure, indent, scope->tolerance[0], sides, 0, way) && units_set(first, units))
     {
         return;
     }
-    if (lines_pass(first, count, measure, indent, scope->tolerance[1], sides, emergency <= 0, way))
+    for (unsigned int mode = 2u;; mode -= 2u)
     {
-        return;
+        units = units_made(first, count, mode);
+        // Where no pass reaches the end, any line that is not too wide sets. TeX sets such a paragraph with an overfull
+        // line, and here the lines go short
+        const int set =
+            (units != 0u) &&
+            (lines_pass(units, measure, indent, scope->tolerance[1], sides, emergency <= 0, way) ||
+             ((emergency > 0) &&
+              lines_pass(units, measure, indent, scope->tolerance[1], sides + emergency, 1, way)) ||
+             lines_pass(units, measure, indent, LAY_NO_BREAK, sides + emergency, 1, way) || (mode == 0u));
+        if ((set && units_set(first, units)) || (mode == 0u))
+        {
+            return;
+        }
     }
-    if ((emergency > 0) && lines_pass(first, count, measure, indent, scope->tolerance[1], sides + emergency, 1, way))
-    {
-        return;
-    }
-    // Where no pass reaches the end, any line that is not too wide sets. TeX sets such a paragraph with an overfull
-    // line, and here the lines go short
-    (void)lines_pass(first, count, measure, indent, LAY_NO_BREAK, sides + emergency, 1, way);
 }
 
 // The fitness class of a line of badness `bad`. The line shrinks where `shrinks` is 1, else it stretches. A badness of
@@ -2745,7 +3109,7 @@ static int lines_chosen(unsigned int first, unsigned int count)
     return 1;
 }
 
-// One pass of the least demerits over the words from `first` to before `count`, as TeX makes it. A line whose
+// One pass of the least demerits over the `count` pieces of s_unit, as TeX makes it. A line whose
 // badness passes `threshold` is no line of the pass. `background` adds to the stretch of each line, as
 // \emergencystretch adds it. In the final pass, as `final` marks it, a word too wide for its line makes a line of
 // its own.
@@ -2753,12 +3117,13 @@ static int lines_chosen(unsigned int first, unsigned int count)
 // A text that ragged2e sets out by `ragged` has spaces that neither stretch nor shrink. Under \RaggedRight
 // its last line ends in a fill, and under the others it ends with no fill. The breaks go into s_from. The result is 1
 // where the pass reaches the paragraph's end
-static int lines_pass(unsigned int first, unsigned int count, int measure, int indent, long long threshold,
-                      long long background, int final, unsigned int ragged)
+static int lines_pass(unsigned int count, int measure, int indent, long long threshold, long long background,
+                      int final, unsigned int ragged)
 {
     const int rigid = ragged != LAY_JUSTIFY;
     const int last_fill = (ragged == LAY_JUSTIFY) || (ragged == LAY_LEFT);
     // the paragraph starts as a decent line ends
+    const unsigned int first = 0u;
     for (unsigned int fit = 0u; fit < LAY_FITS; fit += 1u)
     {
         s_demerits[first][fit] = (fit == LAY_DECENT) ? 0 : LAY_INFINITE;
@@ -2769,20 +3134,22 @@ static int lines_pass(unsigned int first, unsigned int count, int measure, int i
         {
             s_demerits[end][fit] = LAY_INFINITE;
         }
-        const int last_line = (end == count) || s_words[end - 1u].forced;
-        if (!last_line && s_words[end - 1u].keep)
+        const int last_line = (end == count) || s_unit[end - 1u].forced;
+        if (!last_line && s_unit[end - 1u].keep)
         {
             continue;
         }
-        long long natural = 0;
+        // a line that ends in a piece of a word holds the hyphen after it
+        const LayWord *const ending = &s_unit[end - 1u];
+        long long natural = ending->hyphen;
         long long stretch = 0;
         long long shrink = 0;
         long long fills = 0;
         // a forced break before the line's end ends the walk
-        for (unsigned int start = end; (start > first) && ((start == end) || !s_words[start - 1u].forced); start -= 1u)
+        for (unsigned int start = end; (start > first) && ((start == end) || !s_unit[start - 1u].forced); start -= 1u)
         {
             const unsigned int at = start - 1u;
-            const LayWord *const word = &s_words[at];
+            const LayWord *const word = &s_unit[at];
             natural += word->width;
             if (at + 1u < end)
             {
@@ -2819,7 +3186,11 @@ static int lines_pass(unsigned int first, unsigned int count, int measure, int i
             }
             else
             {
-                demerits = line_demerits(bad, last_line ? -LAY_NO_BREAK : s_words[end - 1u].penalty);
+                demerits = line_demerits(bad, last_line ? -LAY_NO_BREAK : ending->penalty);
+                // two lines in a row that end in hyphens, or a hyphen right above the last line
+                const int before = (at > first) && s_unit[at - 1u].hyphenated;
+                demerits += (before && ending->hyphenated) ? LAY_DOUBLE_HYPHEN_DEMERITS : 0LL;
+                demerits += (before && (end == count)) ? LAY_FINAL_HYPHEN_DEMERITS : 0LL;
             }
             line_taken(at, end, demerits, line_fit(bad, natural > width));
         }
@@ -2889,7 +3260,7 @@ static void para_end(void)
     }
     s_lay.para_open = 0;
     s_lay.word_open = 0;
-    const unsigned int count = s_lay.words;
+    unsigned int count = s_lay.words;
     if ((count == 0u) || s_lay.capturing)
     {
         if (!s_lay.capturing)
@@ -2914,6 +3285,8 @@ static void para_end(void)
     }
     const int ragged = (s_lay.para_ragged || s_lay.para_caption) ? 0 : s_lay.scope.ragged_skip;
     lines_broken(0u, count, s_lay.scope.width, s_lay.para_indent, align, ragged);
+    // a word that a line breaks is a word on each of its lines
+    count = s_lay.words;
     // the breaks read back from the end, then set from the start
     static unsigned int breaks[LAY_WORDS];
     unsigned int lines = 0u;
@@ -3135,6 +3508,7 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_COLUMNRULE 87u
 #define T_LINESPACE 88u
 #define T_PAGEFOOT 89u
+#define T_HYPHENATION 90u
 
 // the most commands and environments that the plugin gives
 #define LAY_COMMANDS 1024u
@@ -5409,7 +5783,7 @@ static int rules_height(const LayRule *rules, unsigned int count)
 static void cell_measured(LayCell *made, int measure, int strut_height, int strut_depth)
 {
     const unsigned int first = made->first;
-    const unsigned int end = first + made->words;
+    unsigned int end = first + made->words;
     made->width = 0;
     made->height = strut_height;
     made->depth = strut_depth;
@@ -5419,6 +5793,9 @@ static void cell_measured(LayCell *made, int measure, int strut_height, int stru
     }
     const int paragraph = made->align == 'p';
     lines_broken(first, end, measure, 0, paragraph ? made->way : LAY_LEFT, paragraph ? made->ragged_skip : 0);
+    // the cell's words are the last, and a word that a line breaks is a word on each of its lines
+    end = s_lay.words;
+    made->words = end - first;
     for (unsigned int stop = end; stop > first; stop = s_from[stop])
     {
         s_words[stop - 1u].forced = 1;
@@ -9343,9 +9720,21 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_BREAK:
         line_break(at);
         return after;
-    case T_HSKIP:
+    case T_HSKIP: {
+        // \allowbreak is a penalty, and no glue
+        const int glued = (s_lay.words != 0u) && !s_lay.word_open && s_words[s_lay.words - 1u].glued;
         glue_put(command->value * (int)font->size, 0, 0, 0, 0, at);
+        if ((command->other != 0) && !glued && (s_lay.words != 0u))
+        {
+            s_words[s_lay.words - 1u].bare = 1;
+        }
         return after;
+    }
+    case T_HYPHENATION: {
+        const unsigned int past = arg_read(args_at, to, range);
+        latex_hyphens_put(text + range[0], range[1] - range[0]);
+        return past;
+    }
     case T_HFILL:
         glue_put(0, 0, 0, 1, 0, at);
         return after;
@@ -10239,6 +10628,7 @@ static void pass_run(void)
     // the face's space at a size of a thousand, in thousandths of an em
     s_space = text_advance(' ', 1000u, LATEX_FACE_SERIF, 0u) / 1000;
     // LaTeX sets a pretolerance of 100 and a tolerance of 200
+    latex_hyphens_begun();
     s_lay.scope = (LayScope){.align = LAY_JUSTIFY, .stretch = 1000, .array_stretch = 1000, .tolerance = {100, 200},
                              .ragged_bottom = 1};
     sizes_read();
@@ -10555,6 +10945,7 @@ static const LayAction s_command_actions[] = {
     {"hskip", T_HSKIP, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"hspace", T_HSPACE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"hypersetup", T_HYPERSETUP, {V_NUMBER, V_NUMBER, V_NUMBER}},
+    {"hyphenation", T_HYPHENATION, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"indent", T_INDENT, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"input", T_INPUT, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"item", T_ITEM, {V_NUMBER, V_NUMBER, V_NUMBER}},
@@ -10773,6 +11164,7 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     // the rules of LaTeX come from the plugin before the join reads the commands that read files
     g_cli_latex.plugin = args->plugin;
     rules_loaded();
+    latex_hyphens_loaded();
     latex_faces_chosen();
     // the files that the text reads go in the places of their commands, before the definitions read it
     unsigned int source_length = whole_length;

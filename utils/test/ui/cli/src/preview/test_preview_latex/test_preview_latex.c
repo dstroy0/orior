@@ -1460,3 +1460,75 @@ void test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration(vo
                                          "Text \\texttt{Mono} text.\n"
                                          "\\end{document}\n"));
 }
+
+// How many lines of `text`, set `width` wide, end in the run `ending` with a line under them. The runs of a kerned word
+// count as one
+static unsigned int lines_ending(const char *width, const char *text, const char *ending)
+{
+    char whole[2048];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass{article}\n\\setlength{\\textwidth}{");
+    mmgr_line_put(&line, width);
+    mmgr_line_put(&line, "}\n\\begin{document}\n\\noindent ");
+    mmgr_line_put(&line, text);
+    mmgr_line_put(&line, "\n\\end{document}\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(whole, &items);
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        CliPreviewItem run = {0};
+        if (!run_joined(&items, at, ending, &run))
+        {
+            continue;
+        }
+        int rightmost = 1;
+        int under = 0;
+        for (unsigned int other = 0u; other < items.items; other += 1u)
+        {
+            const CliPreviewItem beside = item_of(&items, other);
+            const int text_run = beside.type == CLI_PREVIEW_ITEM_TEXT;
+            rightmost = rightmost && !(text_run && (baseline_of(&beside) == baseline_of(&run)) &&
+                                       (beside.x >= run.x + run.width));
+            under = under || (text_run && (baseline_of(&beside) > baseline_of(&run)));
+        }
+        count += (rightmost && under) ? 1u : 0u;
+    }
+    released(&items);
+    return count;
+}
+
+// The count of the widths of a narrow column at which a line of `text` ends in `ending`. The font of the page sets the
+// width of each word, thus the case names no width of its own
+static unsigned int widths_ending(const char *text, const char *ending)
+{
+    static const char *const s_widths[] = {"54pt", "58pt", "62pt", "66pt",  "70pt",  "74pt",  "78pt",  "82pt",
+                                           "86pt", "90pt", "94pt", "98pt", "102pt", "106pt", "110pt", "114pt"};
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < sizeof(s_widths) / sizeof(s_widths[0]); at += 1u)
+    {
+        count += (lines_ending(s_widths[at], text, ending) != 0u) ? 1u : 0u;
+    }
+    return count;
+}
+
+void test_a_line_that_no_space_fills_breaks_a_word_where_tex_hyphenates_it(void)
+{
+    static const char s_text[] = "We take the representation of it.";
+    // the patterns give rep-re-sen-ta-tion, and a line breaks at no other place in the word
+    TEST_ASSERT_TRUE(widths_ending(s_text, "represen-") > 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, widths_ending(s_text, "repres-"));
+    TEST_ASSERT_EQUAL_UINT(0u, widths_ending(s_text, "represent-"));
+    // the break goes inside the ligature of the two f, and each f goes on its own line
+    TEST_ASSERT_TRUE(widths_ending("Each one is different from it.", "dif-") > 0u);
+    // the first word of a paragraph has no glue before it, and TeX does not hyphenate it
+    TEST_ASSERT_EQUAL_UINT(0u, widths_ending("Representation of it.", "Represen-"));
+}
+
+void test_a_line_breaks_after_a_hyphen_of_the_text_and_adds_none(void)
+{
+    static const char s_text[] = "It is a big and well-known one of them.";
+    TEST_ASSERT_TRUE(widths_ending(s_text, "well-") > 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, widths_ending(s_text, "well--"));
+}
