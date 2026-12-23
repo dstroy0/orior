@@ -572,7 +572,10 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     shown->width = runs ? (s_editor.runner.shown->width / lens.shrink) : 0u;
     shown->height = runs ? (s_editor.runner.shown->height / lens.shrink) : 0u;
     shown->shrink = runs ? lens.shrink : 1u;
-    shown->view = runs ? editor_framed(&lens, world->view_x, world->view_y, world->view_width, world->view_height)
+    const Reddo2dGame *const game = &s_editor.runner.play.game;
+    // a view of a game has REDDO2D_VIEW_MOST pixels on a side at most, and thus it holds in 16.16
+    shown->view = runs ? editor_framed(&lens, world->view_x, world->view_y, REDDO2D_FIXED(game->view_width),
+                                       REDDO2D_FIXED(game->view_height))
                        : (CompositorRect){0, 0, 0, 0};
     const long long margin_x = 2LL * REDDO2D_FIXED((int)s_editor.runner.fit.margin_x);
     const long long margin_y = 2LL * REDDO2D_FIXED((int)s_editor.runner.fit.margin_y);

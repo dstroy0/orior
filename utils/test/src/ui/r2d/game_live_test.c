@@ -433,6 +433,12 @@ static void zoomed_checked(void)
     cli_check((pixel_read(crate.x + 6, crate.y + 6) == 0xffff0000u) &&
                   (pixel_read(room_pixels(200), room_pixels(90)) != 0xffff0000u),
               "and the frame shows its instance there");
+    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "r2d-scene") == 1, "the Scene shows");
+    const R2dGameEditorShown scene = shown_read();
+    cli_check((scene.view.width == room_pixels(320)) && (scene.view.height == room_pixels(180)) &&
+                  (scene.visible.width == room_pixels(240)) && (scene.visible.height == room_pixels(120)) &&
+                  (scene.view.x == scene.visible.x) && (scene.view.y == scene.visible.y),
+              "the Scene shows the Reference Resolution of the game and the area of the view beside it");
     EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
     stepped();
 }

@@ -87,8 +87,9 @@ typedef struct
 // shows, its width and height in the pixels of the window, and its scale. A Scene with a zoom below 1 has the
 // scale 1. One pixel of its frame then covers `shrink` pixels of the room on each side.
 //
-// Then come the view of the game, the area that its window shows and the room, on the frame. The editor has no window
-// for the game, and thus that area is the view of the game. Then the count of the handles and the selected handle,
+// Then come the view of the game, the area that its window shows and the room, on the frame. The view has the size that
+// the game names, its Reference Resolution, at the place of the view of the world. The editor has no window for the
+// game, and thus that area is the view of the world. Then the count of the handles and the selected handle,
 // R2D_GAME_EDITOR_NONE for none. Then the text of the refusal and its bytes, 0 where none.
 //
 // Then come the rows of the inspector and the row of the edit, R2D_GAME_EDITOR_NONE for none. Then the text of the
