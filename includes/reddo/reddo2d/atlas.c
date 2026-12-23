@@ -12,8 +12,8 @@
 // the blanks at the ends of a line
 static const char s_blanks[] = " \t\r";
 
-// the significant digits of the scale of a page that the write gives, which a float reads back whole
-#define ATLAS_SCALE_DIGITS 9u
+// the significant digits of a float that the write gives, which a float reads back whole
+#define ATLAS_FLOAT_DIGITS 9u
 // the decimals of a pivot that the write gives, which a number of 16.16 reads back whole
 #define ATLAS_PIVOT_DECIMALS 6u
 
@@ -35,11 +35,20 @@ static int atlas_region_order(const void *left, const void *right)
     return (names != 0) ? names : ((one->index < other->index) ? -1 : ((one->index > other->index) ? 1 : 0));
 }
 
-// The lines of the `length` bytes at `text` that hold a byte and no `:`, and those in double quotes. A jump finds each
-// line end. Each of those lines names a page or a region
-static unsigned int atlas_names_counted(const char *text, unsigned int length)
+// the counts of the lines of an atlas: the names of its pages and of its regions, and its pairs
+typedef struct
 {
-    unsigned int count = 0u;
+    unsigned int names;
+    unsigned int pairs;
+} AtlasCounts;
+
+// The counts of the `length` bytes at `text`. A jump finds each line end. A line that holds a byte and no `:`, or in
+// double quotes, names a page or a region
+static AtlasCounts atlas_lines_counted(const char *text, unsigned int length)
+{
+    AtlasCounts counts = {0u, 0u};
+    unsigned int in = ATLAS_IN_NONE;
+    int blank = 1;
     unsigned int at = 0u;
     while (at < length)
     {
@@ -47,10 +56,18 @@ static unsigned int atlas_names_counted(const char *text, unsigned int length)
         const int keyed =
             !atlas_quoted(line.text, line.length) &&
             (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':') != NULL);
-        count += ((line.length != 0u) && !keyed) ? 1u : 0u;
+        if ((line.length != 0u) && !keyed)
+        {
+            counts.names += 1u;
+            in = (blank || (in == ATLAS_IN_NONE)) ? ATLAS_IN_PAGE : ATLAS_IN_REGION;
+        }
+        const int paired =
+            keyed && EMBED_CALL(atlas_line_paired, AtlasLineCfg, .in = &in, .text = line.text, .length = line.length);
+        counts.pairs += paired ? 1u : 0u;
+        blank = line.length == 0u;
         at = line.next;
     }
-    return count;
+    return counts;
 }
 
 unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args)
@@ -60,12 +77,16 @@ unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args)
         return REDDO2D_NOT_TEXT;
     }
     // the names count each page with the regions, and the pages are REDDO2D_PAGES at most
-    const unsigned int names = atlas_names_counted(args->text, args->length);
-    if (names > (REDDO2D_REGIONS + REDDO2D_PAGES))
+    const AtlasCounts counts = atlas_lines_counted(args->text, args->length);
+    if (counts.names > (REDDO2D_REGIONS + REDDO2D_PAGES))
     {
         return REDDO2D_TOO_LARGE;
     }
-    *args->regions_out = names;
+    *args->regions_out = counts.names;
+    if (args->pairs_out != NULL)
+    {
+        *args->pairs_out = counts.pairs;
+    }
     return REDDO2D_READ;
 }
 
@@ -88,12 +109,41 @@ unsigned int reddo2d_atlas_sorted(const Reddo2dAtlasCfg *args)
     g_platform_guard->buf_release(spare, owner);
     for (unsigned int at = 1u; at < atlas->regions_count; at += 1u)
     {
-        if (atlas_region_order(&atlas->regions[at - 1u], &atlas->regions[at]) == 0)
+        const Reddo2dAtlasRegion *const one = &atlas->regions[at - 1u];
+        const Reddo2dAtlasRegion *const other = &atlas->regions[at];
+        if (atlas_region_order(one, other) == 0)
         {
+            if (args->line_out != NULL)
+            {
+                *args->line_out = (one->line > other->line) ? one->line : other->line;
+            }
             return REDDO2D_TWICE;
         }
     }
     return REDDO2D_READ;
+}
+
+// The place of each region after the sort put into its pairs. The pairs go in the order of the text, and so their lines
+// rise. A binary search finds the first pair of the line of a region, and the others follow it
+static void atlas_pairs_placed(const Reddo2dAtlas *atlas)
+{
+    for (unsigned int at = 0u; at < atlas->regions_count; at += 1u)
+    {
+        const unsigned int line = atlas->regions[at].line;
+        unsigned int low = 0u;
+        unsigned int high = atlas->pairs_count;
+        while (low < high)
+        {
+            const unsigned int middle = low + ((high - low) / 2u);
+            const int below = atlas->pairs[middle].line < line;
+            low = below ? (middle + 1u) : low;
+            high = below ? high : middle;
+        }
+        for (; (low < atlas->pairs_count) && (atlas->pairs[low].line == line); low += 1u)
+        {
+            atlas->pairs[low].region = at;
+        }
+    }
 }
 
 unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args)
@@ -101,7 +151,9 @@ unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args)
     Reddo2dAtlas *const atlas = args->atlas;
     atlas->pages_count = 0u;
     atlas->regions_count = 0u;
+    atlas->pairs_count = 0u;
     unsigned int in = ATLAS_IN_NONE;
+    unsigned int head = 0u;
     int blank = 1;
     unsigned int line = 0u;
     unsigned int at = 0u;
@@ -127,8 +179,9 @@ unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args)
         }
         else
         {
-            answer = EMBED_CALL(atlas_line_read, AtlasLineCfg, .atlas = atlas, .in = &in,
-                                .text = args->text + at + front, .length = length, .blank = blank);
+            answer = EMBED_CALL(atlas_line_read, AtlasLineCfg, .atlas = atlas, .in = &in, .head = &head,
+                                .text = args->text + at + front, .length = length, .at = at + front, .line = line,
+                                .blank = blank);
             blank = 0;
         }
         at = stop + 1u;
@@ -142,8 +195,11 @@ unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args)
     }
     if (answer == REDDO2D_READ)
     {
-        answer = EMBED_CALL(reddo2d_atlas.sorted, Reddo2dAtlasCfg, .atlas = atlas, .owner = args->owner);
-        line = (answer == REDDO2D_READ) ? line : 0u;
+        // the sort gives the line of a name that comes twice, and no other refusal of it has a line
+        line = 0u;
+        answer =
+            EMBED_CALL(reddo2d_atlas.sorted, Reddo2dAtlasCfg, .atlas = atlas, .line_out = &line, .owner = args->owner);
+        atlas_pairs_placed(atlas);
     }
     if ((answer != REDDO2D_READ) && (args->line_out != NULL))
     {
@@ -276,15 +332,17 @@ static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
                                   (embed_i32)region->original_height};
     const int trimmed = (region->offset_x != 0) || (region->offset_y != 0) ||
                         (region->original_width != region->width) || (region->original_height != region->height);
-    const embed_i32 rotate = (embed_i32)region->rotate;
     const embed_i32 duration = (embed_i32)region->duration;
     if (trimmed)
     {
         atlas_numbers_put(line, 1, "offsets", offsets, 4u);
     }
-    if (region->rotate != 0u)
+    if (region->rotate != 0.0f)
     {
-        atlas_numbers_put(line, 1, "rotate", &rotate, 1u);
+        mmgr_line_put(line, "  rotate: ");
+        // a double holds each float whole
+        mmgr_line_general(line, (double)region->rotate, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
+        mmgr_line_ch(line, '\n');
     }
     if (region->has_split)
     {
@@ -348,7 +406,7 @@ static void atlas_page_put(VerbaLinea *line, const Reddo2dAtlasPage *page)
     {
         mmgr_line_put(line, "scale: ");
         // a double holds each float whole
-        mmgr_line_general(line, (double)page->scale, ATLAS_SCALE_DIGITS, 0u, EMBED_FALSE);
+        mmgr_line_general(line, (double)page->scale, ATLAS_FLOAT_DIGITS, 0u, EMBED_FALSE);
         mmgr_line_ch(line, '\n');
     }
 }

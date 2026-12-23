@@ -4,7 +4,11 @@
 // takes. An atlas with the name of the file gives each of its regions, and so does the one atlas of a folder. More
 // atlases give the images that the skeleton names, and a page with straight alpha goes before one with `pma`.
 //
-// A file with no `images` takes the folder `./images/`. A folder with no atlas gives a note
+// A file with no `images` takes the folder `./images/`. A folder with no atlas gives a note.
+//
+// Each frame of an index has a file, and so has the first frame by its name alone. A region that does not cut is a
+// refusal at its line, and the other regions of its atlas cut. A value of an atlas that the import does not know, and a
+// region with no size, each give a note
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/art.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
@@ -211,6 +215,48 @@ static void damaged_checked(void)
               "an atlas that does not read does not stop the next one");
 }
 
+// The frames of an index, and a region whose name gives the file of a frame. The region goes before the frame
+static void frames_checked(void)
+{
+    folder_made("frames");
+    page_made("frames", "a.png", 0xffff0000u);
+    page_made("frames", "b.png", 0xff0000ffu);
+    file_made("frames", "hero.atlas",
+              "a.png\nsize: 4, 1\nrun\nindex: 1\nbounds: 0, 0, 1, 1\nrun\nindex: 0\nbounds: 0, 0, 2, 1\n"
+              "walk\nindex: 4\nbounds: 0, 0, 1, 1\n\n"
+              "b.png\nsize: 4, 1\nrun_0\nbounds: 0, 0, 1, 1\nwalk\nbounds: 0, 0, 1, 1\n");
+    cli_check(json_cut("frames", "hero.json", s_json) == REDDO2D_READ, "an atlas with frames of an index cuts");
+    cli_check((image_color("frames", "images/run.png") == 0xffff0000u) &&
+                  (image_color("frames", "images/run-1.png") == 0xffff0000u) &&
+                  (image_color("frames", "images/walk-4.png") == 0xffff0000u),
+              "each frame has a file of its index, and the first frame has the file of the name");
+    cli_check((image_color("frames", "images/run-0.png") == 0xff0000ffu) &&
+                  (image_color("frames", "images/walk.png") == 0xff0000ffu),
+              "a region with no index goes before a frame of the same file");
+}
+
+// A region whose turn is no multiple of 90 degrees, one past its page, one with no size, and values that the import
+// does not know
+static void values_checked(void)
+{
+    folder_made("values");
+    page_made("values", "a.png", 0xffff0000u);
+    file_made("values", "hero.atlas",
+              "a.png\nsize: 4, 1\nformat: ASTC\nodd\nbounds: 0, 0, 1, 1\nrotate: 45\norigin: 1, 2\n"
+              "arm\nbounds: 0, 0, 2, 1\norigin: 3, 4\nempty\npast\nbounds: 9, 0, 1, 1\nzero\nbounds: 0, 0, 1, 1\n");
+    cli_check((json_cut("values", "hero.json", s_json) == REDDO2D_UNKNOWN) && (s_line == 4u) &&
+                  text_ends(s_refused, "values/hero.atlas"),
+              "a region that does not cut is a refusal at its line, the first one of them");
+    cli_check((image_color("values", "images/arm.png") == 0xffff0000u) &&
+                  (image_color("values", "images/zero.png") == 0xffff0000u) &&
+                  (image_color("values", "images/odd.png") == 0u) && (image_color("values", "images/empty.png") == 0u),
+              "a region that does not cut does not stop the others");
+    cli_check(same(s_notes, "0: hero.atlas:1: a value that the import does not know: format\n"
+                            "0: hero.atlas:4: a value that the import does not know: origin\n"
+                            "0: hero.atlas:11: a region with no size has no image: empty\n"),
+              "a value that the import does not know gives one note, and so does a region with no size");
+}
+
 // a JSON with no `images`, and a folder with no atlas
 static void images_checked(void)
 {
@@ -239,6 +285,8 @@ int program_main(int word_count, char **words)
     atlases_checked();
     missing_checked();
     damaged_checked();
+    frames_checked();
+    values_checked();
     images_checked();
     return cli_on_check();
 }

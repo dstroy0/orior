@@ -206,9 +206,9 @@ static void cut_checked(void)
                   (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes,
                               .length = (unsigned int)platform_text_size(&text), .atlas = &s_again, .line_out = &line,
                               .owner = g_view_owner) == REDDO2D_READ) &&
-                  (s_again.regions_count == 1u) &&
+                  (s_again.regions_count == 1u) && (s_again_regions[0].line == 5u) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &s_again_regions[0], .other = &s_regions[0],
-                              .bytes = sizeof(s_regions[0])) == 0),
+                              .bytes = offsetof(Reddo2dAtlasRegion, line)) == 0),
               "the atlas of the texture reads back");
     platform_text_ended(&text);
 }

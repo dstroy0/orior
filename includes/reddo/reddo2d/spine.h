@@ -76,8 +76,12 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 //
 // Each region goes into the file that reddo2d_spine_image_named gives its name. The file has the whole size of the
 // frame of the region, with the pixels at their offsets in the frame. A region that its page turns 90, 180 or 270
-// degrees turns back, and the colors of a page with `pma` lose their alpha. A name with frames of an index cuts its
-// first frame alone.
+// degrees turns back, and the colors of a page with `pma` lose their alpha.
+//
+// Each frame of an index goes into the file of the image `<name>_<index>`. The first frame of a name goes into the file
+// of the name too. A region with no index goes before a frame of the same file. A region with no size has no pixels,
+// and gives a note in place of a file. A key of the atlas that the format does not give has a note for its name. So has
+// a format, a filter or a repeat with a word that the format does not give.
 //
 // A file that is there stays, as the images of the project of Spine are the art itself. A page whose regions all have
 // their files does not read. The cells come from `owner` on the temporary tier, and go back before the call returns
@@ -88,6 +92,9 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 // - REDDO2D_RANGE for a region outside its page or its frame.
 // - REDDO2D_UNKNOWN for a turn other than 0, 90, 180 or 270 degrees.
 // - REDDO2D_TEXT_LONG for a path past REDDO2D_ART_PATH, REDDO2D_UNWRITTEN, or REDDO2D_NO_CELL.
+//
+// A region that refuses its turn, its place or its path does not stop the other regions. The refusal is then at the
+// line of that region in the atlas, the first one of them.
 //
 // The path of the file of a refusal goes into `path_out`, REDDO2D_ART_PATH bytes. Its line in the atlas goes into
 // `line_out`, 0 where it has none

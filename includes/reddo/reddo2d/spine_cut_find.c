@@ -131,9 +131,9 @@ static unsigned int spine_parts_walked(const char *text, size_t length, Reddo2dN
 }
 
 // The `count` atlases of `names` cut for the images that the skeleton names. The pages with straight alpha of each
-// atlas go before the pages with `pma`, as a file that is there stays. An atlas that refuses
-// does not stop the next, as it can be the atlas of another skeleton. The answer is REDDO2D_READ, or the first refusal
-// of reddo2d_spine_cut, with its file and its line
+// atlas go before the pages with `pma`, as a file that is there stays. An atlas that refuses does not stop the next, as
+// it can be the atlas of another skeleton. The answer is REDDO2D_READ, or the first refusal of reddo2d_spine_cut, with
+// its file and its line
 static unsigned int spine_atlases_named_cut(SpineCut *cut, const SpineAtlasName *names, unsigned int count)
 {
     const Reddo2dSpineCfg *const args = cut->args;

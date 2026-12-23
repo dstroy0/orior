@@ -1,10 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spine_cut.c: the names of the images of an import of Spine, and the cut of one atlas into the PNG files of the art.
-// The cut reads the atlas into one cell at its size, and its regions into one cell at their count (atlas.h). Each page
-// that gives an image then reads once into a raster (png_art.h). Each region of the page goes into a raster of its
-// frame. That raster goes to its file as a PNG, as a page of a sheet does (sheet_write.c). Each cell goes back in the
-// reverse order of its take
+// The cut reads the atlas into one cell at its size, and its regions and pairs into one cell at their counts (atlas.h).
+//
+// The regions with no index go first, then the first frame of each name, then each frame. A file that is there stays.
+// Thus a region with no index goes before a frame of the same file.
+//
+// In each stage, a page that gives an image reads into a raster (png_art.h). Each region of the page goes into a raster
+// of its frame. That raster goes to its file as a PNG, as a page of a sheet does (sheet_write.c). Each cell goes back
+// in the reverse order of its take
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "png_write.h"
@@ -71,19 +75,24 @@ size_t spine_cut_slash(const char *path, size_t length)
     return (last != NULL) ? (size_t)(last - path) : length;
 }
 
+// the turns of a region that the cut takes back, in degrees
+#define SPINE_CUT_QUARTER 90.0f
+#define SPINE_CUT_HALF 180.0f
+#define SPINE_CUT_THREE 270.0f
+
 // The answer for the region `region` of the raster `page`. It is REDDO2D_READ where the region fits its page and its
 // frame. It is REDDO2D_UNKNOWN for a turn other than 0, 90, 180 or 270 degrees, else REDDO2D_RANGE. A frame past
 // REDDO2D_PNG_PIXELS or past REDDO2D_PNG_SIDE on a side does not fit
 static unsigned int spine_cut_fits(const Reddo2dAtlasRegion *region, const Raster *page)
 {
-    if ((region->rotate % 90u) != 0u)
+    const embed_bool turned = (region->rotate == SPINE_CUT_QUARTER) || (region->rotate == SPINE_CUT_THREE);
+    if (!turned && (region->rotate != 0.0f) && (region->rotate != SPINE_CUT_HALF))
     {
         return REDDO2D_UNKNOWN;
     }
     // each unsigned int and each embed_i32 widens whole into an embed_i64, and so no sum or difference here wraps
     const embed_i64 region_width = region->width;
     const embed_i64 region_height = region->height;
-    const embed_bool turned = (region->rotate == 90u) || (region->rotate == 270u);
     const embed_i64 across = turned ? region_height : region_width;
     const embed_i64 down = turned ? region_width : region_height;
     const embed_i64 width = region->original_width;
@@ -119,12 +128,12 @@ static size_t spine_cut_turned(const Reddo2dAtlasRegion *region, const Raster *p
 {
     const unsigned int width = region->width;
     const unsigned int height = region->height;
-    const unsigned int across = (region->rotate == 90u)    ? row
-                                : (region->rotate == 180u) ? (width - 1u - column)
-                                                           : (height - 1u - row);
-    const unsigned int down = (region->rotate == 90u)    ? (width - 1u - column)
-                              : (region->rotate == 180u) ? (height - 1u - row)
-                                                         : column;
+    const unsigned int across = (region->rotate == SPINE_CUT_QUARTER) ? row
+                                : (region->rotate == SPINE_CUT_HALF)  ? (width - 1u - column)
+                                                                      : (height - 1u - row);
+    const unsigned int down = (region->rotate == SPINE_CUT_QUARTER) ? (width - 1u - column)
+                              : (region->rotate == SPINE_CUT_HALF)  ? (height - 1u - row)
+                                                                    : column;
     // the region lies inside its page, as spine_cut_fits holds, and so its place widens whole into a size
     return ((size_t)(region->y + down) * page->width) + region->x + across;
 }
@@ -143,12 +152,12 @@ static void spine_cut_copied(const Reddo2dAtlasRegion *region, const Raster *pag
     for (unsigned int row = 0u; row < region->height; row += 1u)
     {
         Color *const into = frame->pixels + ((top + row) * frame_width) + left;
-        if (region->rotate == 0u)
+        if (region->rotate == 0.0f)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into,
                        .src = page->pixels + ((region->y + row) * page_width) + region->x, .bytes = row_bytes);
         }
-        for (unsigned int column = 0u; (region->rotate != 0u) && (column < region->width); column += 1u)
+        for (unsigned int column = 0u; (region->rotate != 0.0f) && (column < region->width); column += 1u)
         {
             into[column] = page->pixels[spine_cut_turned(region, page, column, row)];
         }
@@ -198,22 +207,46 @@ static int spine_cut_named(const SpineCut *cut, const char *file)
                        .name = part.name) != REDDO2D_NONE);
 }
 
-// The path of the file of the region at the place `at`, into `path_out` of the call, where the page `page` cuts it. A
-// name with frames of an index has the file of its first frame alone, the first in the order of the sort. The answer is
+// Whether the stage of the cut makes a file of the region at the place `at`. The regions go in the order of their names
+// and indexes. Thus the region before the first frame of a name has another name, or no index
+static int spine_cut_staged(const SpineCut *cut, unsigned int at)
+{
+    const Reddo2dAtlasRegion *const region = &cut->atlas.regions[at];
+    const embed_bool plain = region->index == REDDO2D_ATLAS_NO_INDEX;
+    if (cut->stage != SPINE_CUT_FIRST)
+    {
+        return plain == (cut->stage == SPINE_CUT_PLAIN);
+    }
+    const Reddo2dAtlasRegion *const before = (at != 0u) ? &cut->atlas.regions[at - 1u] : NULL;
+    const embed_bool later = (before != NULL) && (before->index != REDDO2D_ATLAS_NO_INDEX) &&
+                             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = before->name, .other = region->name,
+                                         .bytes = REDDO2D_CHAIN_BYTES) == 0);
+    return !plain && !later;
+}
+
+// The path of the file of the region at the place `at`, into `path_out` of the call. The page `page` cuts that region
+// in the stage of the cut. The file of a frame by its index is that of the image `<name>_<index>`. The answer is
 // REDDO2D_READ, REDDO2D_NONE where the page has nothing to cut there, or REDDO2D_TEXT_LONG
 static unsigned int spine_cut_region_named(SpineCut *cut, unsigned int page, unsigned int at)
 {
     const Reddo2dSpineCfg *const args = cut->args;
     const Reddo2dAtlasRegion *const region = &cut->atlas.regions[at];
-    const embed_bool later = (at != 0u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = cut->atlas.regions[at - 1u].name,
-                                                       .other = region->name, .bytes = REDDO2D_CHAIN_BYTES) == 0);
-    if (later || (region->page != page))
+    if ((region->page != page) || spine_cut_unsized(region) || !spine_cut_staged(cut, at))
     {
         return REDDO2D_NONE;
     }
+    char frame[REDDO2D_CHAIN_BYTES];
+    VerbaLinea line = mmgr_line_over(frame, sizeof(frame));
+    mmgr_line_put(&line, region->name);
+    mmgr_line_ch(&line, '_');
+    mmgr_line_decimal_signed(&line, region->index);
+    const embed_bool whole = mmgr_line_finish(&line) != 0u;
+    const embed_bool framed = cut->stage == SPINE_CUT_FRAMES;
     char file[REDDO2D_CHAIN_BYTES];
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg, .name = region->name, .file_out = file);
+    const unsigned int answer = (framed && !whole)
+                                    ? REDDO2D_TEXT_LONG
+                                    : EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg,
+                                                 .name = framed ? frame : region->name, .file_out = file);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -232,23 +265,29 @@ static unsigned int spine_cut_region_named(SpineCut *cut, unsigned int page, uns
     return filed ? REDDO2D_NONE : REDDO2D_READ;
 }
 
-// The region `region` of the raster `page` cut into the file at `path_out` of the call, its folders made first. The
-// answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+// The refusal `answer` of the region at the line `line` of the atlas kept in the cut, where it is the first one
+static void spine_cut_refused(SpineCut *cut, unsigned int answer, unsigned int line)
+{
+    if (cut->refused == REDDO2D_READ)
+    {
+        cut->refused = answer;
+        cut->refused_line = line;
+    }
+}
+
+// The region `region` of the raster `page`, which spine_cut_fits takes, cut into the file at `path_out` of the call,
+// its folders made first. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
 static unsigned int spine_cut_region(SpineCut *cut, const Reddo2dAtlasRegion *region, const Raster *page)
 {
     const Reddo2dSpineCfg *const args = cut->args;
-    unsigned int answer = spine_cut_fits(region, page);
     char folder[REDDO2D_ART_PATH];
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path_out, .cap = REDDO2D_ART_PATH);
     const size_t slash = spine_cut_slash(args->path_out, length);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = args->path_out, .bytes = slash);
     folder[slash] = '\0';
-    answer = ((answer == REDDO2D_READ) && (slash != length) && !platform_folders_made(folder, SPINE_CUT_FOLDER_MODE))
-                 ? REDDO2D_UNWRITTEN
-                 : answer;
-    if (answer != REDDO2D_READ)
+    if ((slash != length) && !platform_folders_made(folder, SPINE_CUT_FOLDER_MODE))
     {
-        return answer;
+        return REDDO2D_UNWRITTEN;
     }
     // the frame fits REDDO2D_PNG_PIXELS, as spine_cut_fits holds, and its bytes fit a size
     const size_t bytes = (size_t)region->original_width * region->original_height * sizeof(Color);
@@ -261,25 +300,42 @@ static unsigned int spine_cut_region(SpineCut *cut, const Reddo2dAtlasRegion *re
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame.pixels, .val = 0u, .bytes = bytes);
     spine_cut_copied(region, page, cut->atlas.pages[region->page].pma, &frame);
-    answer = spine_cut_written(args, &frame);
+    const unsigned int answer = spine_cut_written(args, &frame);
     cut->filed = (answer == REDDO2D_READ) ? 1u : cut->filed;
     g_platform_guard->buf_release(frame.pixels, args->owner);
     return answer;
 }
 
-// The page `page` of the atlas read into a raster, and each region of it cut that has no file yet. A page with no such
-// region does not read. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+// The place of the first region from the place `at` on that the page `page` cuts in the stage of the cut. The path of
+// its file goes into `path_out` of the call. The answer is the count of the regions where there is none. A region whose
+// path does not fit is a refusal of that region alone
+static unsigned int spine_cut_region_next(SpineCut *cut, unsigned int page, unsigned int at)
+{
+    unsigned int next = at;
+    unsigned int named = REDDO2D_NONE;
+    for (; next < cut->atlas.regions_count; next += 1u)
+    {
+        named = spine_cut_region_named(cut, page, next);
+        if (named == REDDO2D_READ)
+        {
+            break;
+        }
+        if (named != REDDO2D_NONE)
+        {
+            spine_cut_refused(cut, named, cut->atlas.regions[next].line);
+        }
+    }
+    return next;
+}
+
+// The page `page` of the atlas read into a raster. The stage of the cut then cuts each region of it that has no file
+// yet. A page with no such region does not read. A region that does not fit its page does not stop the others. The
+// answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
 static unsigned int spine_cut_page(SpineCut *cut, unsigned int page)
 {
     const Reddo2dSpineCfg *const args = cut->args;
-    unsigned int first = 0u;
-    unsigned int named = REDDO2D_NONE;
-    for (unsigned int at = 0u; (named == REDDO2D_NONE) && (at < cut->atlas.regions_count); at += 1u)
-    {
-        named = spine_cut_region_named(cut, page, at);
-        first = at;
-    }
-    if (named == REDDO2D_NONE)
+    const unsigned int first = spine_cut_region_next(cut, page, 0u);
+    if (first == cut->atlas.regions_count)
     {
         return REDDO2D_READ;
     }
@@ -305,11 +361,26 @@ static unsigned int spine_cut_page(SpineCut *cut, unsigned int page)
                               ? EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = bytes, .size = got,
                                            .raster_out = &raster, .owner = args->owner, .persistent = 0u)
                               : REDDO2D_NAME_UNKNOWN;
-    for (unsigned int at = first; (answer == REDDO2D_READ) && (at < cut->atlas.regions_count); at += 1u)
+    // the path of the file of the page went over the path of the first region, and so the find begins at it again
+    unsigned int at = first;
+    while (answer == REDDO2D_READ)
     {
-        answer = spine_cut_region_named(cut, page, at);
-        answer = (answer == REDDO2D_READ) ? spine_cut_region(cut, &cut->atlas.regions[at], &raster) : answer;
-        answer = (answer == REDDO2D_NONE) ? REDDO2D_READ : answer;
+        at = spine_cut_region_next(cut, page, at);
+        if (at == cut->atlas.regions_count)
+        {
+            break;
+        }
+        const Reddo2dAtlasRegion *const region = &cut->atlas.regions[at];
+        const unsigned int fits = spine_cut_fits(region, &raster);
+        if (fits == REDDO2D_READ)
+        {
+            answer = spine_cut_region(cut, region, &raster);
+        }
+        else
+        {
+            spine_cut_refused(cut, fits, region->line);
+        }
+        at += 1u;
     }
     if (raster.pixels != NULL)
     {
@@ -319,33 +390,46 @@ static unsigned int spine_cut_page(SpineCut *cut, unsigned int page)
     return answer;
 }
 
-// The `length` bytes at `text`, the atlas, read into the cut at the count of its names, and each page that the cut
-// takes cut. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+// The `length` bytes at `text`, the atlas, read into the cut at the counts of its names and of its pairs. Its notes go
+// once, as the cut of the pages with `pma` follows that of the others. Each stage then cuts the pages
+// that the cut takes. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
 static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned int length)
 {
     const Reddo2dSpineCfg *const args = cut->args;
     unsigned int names = 0u;
-    unsigned int answer =
-        EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length, .regions_out = &names);
-    // the names are below REDDO2D_REGIONS and REDDO2D_PAGES together, as the count checks, and their bytes fit a size
-    void *const cell =
-        (answer == REDDO2D_READ)
-            ? g_platform_guard->temporary_buf_alloc(((size_t)names * sizeof(Reddo2dAtlasRegion)) + 8u, args->owner)
-            : NULL;
+    unsigned int pairs = 0u;
+    unsigned int answer = EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length,
+                                     .regions_out = &names, .pairs_out = &pairs);
+    // The names are below REDDO2D_REGIONS and REDDO2D_PAGES together, as the count checks. Each pair is a line of a
+    // text below REDDO2D_FILE_BYTES. Thus the bytes of both fit a size
+    const size_t regions_bytes = (size_t)names * sizeof(Reddo2dAtlasRegion);
+    void *const cell = (answer == REDDO2D_READ)
+                           ? g_platform_guard->temporary_buf_alloc(
+                                 regions_bytes + ((size_t)pairs * sizeof(Reddo2dAtlasPair)) + 8u, args->owner)
+                           : NULL;
     if (cell == NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
     }
     cut->atlas.regions = (Reddo2dAtlasRegion *)cell;
     cut->atlas.regions_room = names;
+    // a pair and a region hold numbers of 32 bits at most, and so the pairs follow the regions in line
+    cut->atlas.pairs = (Reddo2dAtlasPair *)(void *)((unsigned char *)cell + regions_bytes);
+    cut->atlas.pairs_room = pairs;
     answer = EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length, .atlas = &cut->atlas,
                         .line_out = args->line_out, .owner = args->owner);
-    for (unsigned int page = 0u; (answer == REDDO2D_READ) && (page < cut->atlas.pages_count); page += 1u)
+    answer = ((answer == REDDO2D_READ) && (cut->pages != SPINE_CUT_PAGES_PMA)) ? spine_cut_noted(cut, text) : answer;
+    const unsigned int count = cut->atlas.pages_count;
+    for (unsigned int turn = 0u; (answer == REDDO2D_READ) && (turn < (SPINE_CUT_STAGES * count)); turn += 1u)
     {
+        const unsigned int page = turn % count;
+        cut->stage = turn / count;
         const embed_bool taken = (cut->pages == SPINE_CUT_PAGES) ||
                                  ((cut->pages == SPINE_CUT_PAGES_PMA) == (cut->atlas.pages[page].pma != 0u));
         answer = taken ? spine_cut_page(cut, page) : REDDO2D_READ;
     }
+    cut->atlas.regions = NULL;
+    cut->atlas.pairs = NULL;
     g_platform_guard->buf_release(cell, args->owner);
     return answer;
 }
@@ -353,6 +437,8 @@ static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned in
 unsigned int spine_cut_atlas(SpineCut *cut)
 {
     const Reddo2dSpineCfg *const args = cut->args;
+    cut->refused = REDDO2D_READ;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->file, .src = args->path_out, .bytes = REDDO2D_ART_PATH);
     unsigned long long size = 0ULL;
     const int sized = platform_file_size(args->path_out, &size);
     if (!sized || (size >= REDDO2D_FILE_BYTES))
@@ -371,5 +457,12 @@ unsigned int spine_cut_atlas(SpineCut *cut)
     // the atlas is below REDDO2D_FILE_BYTES, which an unsigned int holds
     const unsigned int answer = filled ? spine_cut_pages(cut, text, (unsigned int)got) : REDDO2D_NAME_UNKNOWN;
     g_platform_guard->buf_release(text, args->owner);
-    return answer;
+    if (cut->refused == REDDO2D_READ)
+    {
+        return answer;
+    }
+    // the refusal of a region goes before one that stops the cut after it
+    *args->line_out = cut->refused_line;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->path_out, .src = cut->file, .bytes = REDDO2D_ART_PATH);
+    return cut->refused;
 }

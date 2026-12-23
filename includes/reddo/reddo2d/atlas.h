@@ -14,6 +14,8 @@
 // - `root` is the place across of the root in the frame, and in the next frame, in 16.16. It is the root motion of
 //   Spine, and the move of the planted foot gives it.
 //
+// A key with any other name is a pair of its name and its values, as libGDX keeps it. The read gives it to the caller.
+//
 // The frames of one animation are one name, with `index` from 0 on, as libGDX numbers them. The read sorts the
 // regions by name and index once, and a find is a binary search. The write gives the text back for the same tables
 // (atlas.c, atlas_read.c)
@@ -70,11 +72,12 @@ typedef struct
 } Reddo2dAtlasPage;
 
 // A region. It holds its name, its page and its index, and its place and size on the page. It holds where the trim cut
-// it from its frame, and the size of the frame. It holds its turn in degrees, then its nine-patch split and pad where
-// it has them. Then come the keys of reddo2d, each with whether the region has it.
+// it from its frame, and the size of the frame. It holds its turn in degrees from 0 to below 360, then its nine-patch
+// split and pad where it has them. Then come the keys of reddo2d, each with whether the region has it.
 //
-// Last is the place of its frame among the frames of the bake, which the bake alone gives. The live limbs and the
-// bones of a frame are at that place (live.h, bake.h)
+// Next is the place of its frame among the frames of the bake, which the bake alone gives. The live limbs and the
+// bones of a frame are at that place (live.h, bake.h). Last is the line of its name in the text that the read took, 0
+// where no read gave the region
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -88,7 +91,7 @@ typedef struct
     embed_i32 offset_y;
     unsigned int original_width;
     unsigned int original_height;
-    unsigned int rotate;
+    float rotate;
     unsigned int has_split;
     embed_i32 split[4];
     unsigned int has_pad;
@@ -105,10 +108,24 @@ typedef struct
     unsigned int has_root;
     embed_i32 root[2];
     unsigned int frame;
+    unsigned int line;
 } Reddo2dAtlasRegion;
 
+// A pair of an atlas is a key with a name that the format does not give. A format, a filter or a repeat with a word
+// that the format does not give is one too. It holds its page, and its region or REDDO2D_NONE for a pair of the page.
+// It holds the line of the name of that page or region. Then come the place and the length of its name in the text of
+// the read, and those of its values
+typedef struct
+{
+    unsigned int page;
+    unsigned int region;
+    unsigned int line;
+    unsigned int name[2];
+    unsigned int values[2];
+} Reddo2dAtlasPair;
+
 // An atlas as the read gives it. Its pages lie inline. Its regions lie in the table of the caller, with their count
-// and the room of the table
+// and the room of the table. Its pairs do too, in the order of the text, and a NULL table takes none
 typedef struct
 {
     Reddo2dAtlasPage pages[REDDO2D_PAGES];
@@ -116,20 +133,25 @@ typedef struct
     Reddo2dAtlasRegion *regions;
     unsigned int regions_count;
     unsigned int regions_room;
+    Reddo2dAtlasPair *pairs;
+    unsigned int pairs_count;
+    unsigned int pairs_room;
 } Reddo2dAtlas;
 
 // The most regions that the `length` bytes at `text` can hold, into `regions_out`: its lines with no `:` or in double
-// quotes. The answer is REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE where the count
-// passes the bounds
+// quotes. The count of its pairs goes into `pairs_out`, NULL where the caller takes none. The answer is REDDO2D_READ,
+// REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE where the count passes the bounds
 unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args);
-// The `length` bytes at `text` read into `atlas`, whose table the caller takes at the count of the first pass. The
-// regions go in the order of their names and indexes, through a cell from `owner` that the call gives back. The answer
-// is REDDO2D_READ, or one of these refusals at the line in `line_out`:
+// The `length` bytes at `text` read into `atlas`, whose tables the caller takes at the counts of the first pass. The
+// regions go in the order of their names and indexes, through a cell from `owner` that the call gives back. A page with
+// a pair in place of its format, its filter or its repeat has the value of a page with no such key. The answer is
+// REDDO2D_READ, or one of these refusals at the line in `line_out`:
 // - REDDO2D_NO_HEAD for a key before the first page, or a region key before the first region.
-// - REDDO2D_UNKNOWN for a key or a word that the format does not hold.
+// - REDDO2D_UNKNOWN for a `pma` that is not `true` or `false`.
 // - REDDO2D_WORD_COUNT for a key with too many or too few values, and REDDO2D_NUMBER for a value that is no number.
 // - REDDO2D_RANGE for a number past the range of its key.
-// - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES, and REDDO2D_TWICE for a name and index that come twice.
+// - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES.
+// - REDDO2D_TWICE for a name and index that come twice, at the line of the second.
 // - REDDO2D_TABLE_FULL where a table has no room, and REDDO2D_NO_CELL where the pool has no cell for the sort.
 unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args);
 // The place of the region `name` at the index `index` of `atlas_read`, REDDO2D_NONE where it has none
@@ -138,10 +160,11 @@ unsigned int reddo2d_atlas_found(const Reddo2dAtlasCfg *args);
 // The answer is REDDO2D_NONE where it has none
 unsigned int reddo2d_atlas_frames(const Reddo2dAtlasCfg *args);
 // The text of `atlas_read` put on `text_out`, page after page, each region in the order of the table. A key with the
-// value that the read takes where the key is absent does not go
+// value that the read takes where the key is absent does not go, and no pair goes
 void reddo2d_atlas_written(const Reddo2dAtlasCfg *args);
 // The regions of `atlas` sorted by name and index once, through a cell from `owner`. The answer is REDDO2D_READ,
-// REDDO2D_NO_CELL, or REDDO2D_TWICE for a name and index that come twice
+// REDDO2D_NO_CELL, or REDDO2D_TWICE for a name and index that come twice. The later line of the two goes into
+// `line_out`, NULL where the caller takes none
 unsigned int reddo2d_atlas_sorted(const Reddo2dAtlasCfg *args);
 
 struct Reddo2dAtlasCfg
@@ -149,6 +172,7 @@ struct Reddo2dAtlasCfg
     const char *text;
     unsigned int length;
     unsigned int *regions_out;
+    unsigned int *pairs_out;
     Reddo2dAtlas *atlas;
     const Reddo2dAtlas *atlas_read;
     unsigned int *line_out;

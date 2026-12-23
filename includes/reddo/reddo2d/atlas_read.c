@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas_read.c: the read of an atlas. The read jumps from one line end to the next, and cuts the blanks off each line.
 // A line with no `:`, or in double quotes, names a page or a region. Each other line is a key and its values, split at
-// each comma. The key finds its row in the table of the page or of the region.
+// each comma. The key finds its row in the table of the page or of the region. A key of no row is a pair, and so is a
+// format, a filter or a repeat with a word of no row.
 //
 // The tables of keys and words are short, and a find walks them as the decoder walks its names (decoder_internal.h).
 // The regions are whole before a find, and the read sorts them once by name and index (chain.c)
@@ -69,6 +70,8 @@ static const unsigned int s_page_values[ATLAS_PAGE_KEYS] = {2u, 1u, 2u, 1u, 1u, 
 #define ATLAS_SCALE_MOST 1024.0
 // the most whole pivot on each side of 0, past which a pivot is out of range
 #define ATLAS_PIVOT_MOST 2147483647.0
+// the degrees of a whole turn, the most of a `rotate`
+#define ATLAS_TURN 360.0
 
 #define ATLAS_BOUNDS 0u
 #define ATLAS_XY 1u
@@ -104,6 +107,8 @@ typedef struct
     Reddo2dAtlas *atlas;
     unsigned int in;
     AtlasPiece key;
+    unsigned int code;
+    AtlasPiece rest;
     AtlasPiece value[ATLAS_VALUES];
     unsigned int values;
     embed_i32 number[ATLAS_VALUES];
@@ -243,15 +248,27 @@ static unsigned int atlas_scale_read(const AtlasCtx *read, Reddo2dAtlasPage *pag
     return REDDO2D_READ;
 }
 
-// The key of the context put on the last page. The answer is REDDO2D_READ, or a refusal of the format
+// The codes of the words of the key of the context into `codes`, for a key of a page that takes words. The answer is
+// REDDO2D_READ, or REDDO2D_UNKNOWN for a word of no row
+static unsigned int atlas_page_words(const AtlasCtx *read, unsigned int codes[2])
+{
+    static const AtlasWord *const s_words[ATLAS_PAGE_KEYS] = {NULL, s_formats, s_filters, s_repeats, s_truths, NULL};
+    static const unsigned int s_counts[ATLAS_PAGE_KEYS] = {
+        0u, ATLAS_FORMATS, ATLAS_FILTERS, ATLAS_REPEATS, ATLAS_TRUTHS, 0u};
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; at < read->values; at += 1u)
+    {
+        codes[at] = atlas_word_code(read->value[at], s_words[read->code], s_counts[read->code]);
+        answer = (codes[at] == REDDO2D_NONE) ? REDDO2D_UNKNOWN : answer;
+    }
+    return answer;
+}
+
+// The key of the context put on the last page, a key of a row. The answer is REDDO2D_READ, or a refusal of the format
 static unsigned int atlas_page_key(AtlasCtx *read)
 {
     Reddo2dAtlasPage *const page = &read->atlas->pages[read->atlas->pages_count - 1u];
-    const unsigned int key = atlas_word_code(read->key, s_page_keys, ATLAS_PAGE_KEYS);
-    if (key == REDDO2D_NONE)
-    {
-        return REDDO2D_UNKNOWN;
-    }
+    const unsigned int key = read->code;
     if (read->values != s_page_values[key])
     {
         return REDDO2D_WORD_COUNT;
@@ -272,16 +289,11 @@ static unsigned int atlas_page_key(AtlasCtx *read)
     {
         return atlas_scale_read(read, page);
     }
-    const AtlasWord *const words[ATLAS_PAGE_KEYS] = {NULL, s_formats, s_filters, s_repeats, s_truths, NULL};
-    const unsigned int counts[ATLAS_PAGE_KEYS] = {0u, ATLAS_FORMATS, ATLAS_FILTERS, ATLAS_REPEATS, ATLAS_TRUTHS, 0u};
     unsigned int codes[2] = {0u, 0u};
-    for (unsigned int at = 0u; at < read->values; at += 1u)
+    const unsigned int worded = atlas_page_words(read, codes);
+    if (worded != REDDO2D_READ)
     {
-        codes[at] = atlas_word_code(read->value[at], words[key], counts[key]);
-        if (codes[at] == REDDO2D_NONE)
-        {
-            return REDDO2D_UNKNOWN;
-        }
+        return worded;
     }
     page->format = (key == ATLAS_PAGE_FORMAT) ? codes[0] : page->format;
     page->filter_min = (key == ATLAS_PAGE_FILTER) ? codes[0] : page->filter_min;
@@ -403,52 +415,52 @@ static unsigned int atlas_pivot_read(const AtlasCtx *read, Reddo2dAtlasRegion *r
     return REDDO2D_READ;
 }
 
-// The key of the context put on the last region. The answer is REDDO2D_READ, or a refusal of the format
+// The value of the context read as the turn of `region`, a decimal from 0 to 360, where 360 is 0. The words `true` and
+// `false` of the older atlas are 90 degrees and none. The answer is REDDO2D_READ, REDDO2D_NUMBER for a value that is no
+// decimal, or REDDO2D_RANGE for a turn outside 0 to 360
+static unsigned int atlas_turn_read(const AtlasCtx *read, Reddo2dAtlasRegion *region)
+{
+    const unsigned int truth = atlas_word_code(read->value[0], s_truths, ATLAS_TRUTHS);
+    double turn = (truth == 1u) ? 90.0 : 0.0;
+    const unsigned int answer = (truth == REDDO2D_NONE) ? atlas_decimal_read(read->value[0], &turn) : REDDO2D_READ;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    if (!(turn >= 0.0) || (turn > ATLAS_TURN))
+    {
+        return REDDO2D_RANGE;
+    }
+    // the turn lies from 0 to 360, inside the range of a float
+    const float degrees = (float)turn;
+    region->rotate = (degrees >= (float)ATLAS_TURN) ? 0.0f : degrees;
+    return REDDO2D_READ;
+}
+
+// The key of the context put on the last region, a key of a row. The answer is REDDO2D_READ, or a refusal of the format
 static unsigned int atlas_region_key(AtlasCtx *read)
 {
     Reddo2dAtlasRegion *const region = &read->atlas->regions[read->atlas->regions_count - 1u];
-    const unsigned int key = atlas_word_code(read->key, s_region_keys, ATLAS_REGION_KEYS);
-    if (key == REDDO2D_NONE)
-    {
-        return REDDO2D_UNKNOWN;
-    }
+    const unsigned int key = read->code;
     if (read->values != s_region_values[key])
     {
         return REDDO2D_WORD_COUNT;
     }
-    // the rotate of the older atlas is true or false, for 90 degrees or none
-    const unsigned int truth =
-        (key == ATLAS_ROTATE) ? atlas_word_code(read->value[0], s_truths, ATLAS_TRUTHS) : REDDO2D_NONE;
-    if (truth != REDDO2D_NONE)
+    if (key == ATLAS_ROTATE)
     {
-        region->rotate = (truth == 1u) ? 90u : 0u;
-        return REDDO2D_READ;
+        return atlas_turn_read(read, region);
     }
     if (key == ATLAS_PIVOT)
     {
         return atlas_pivot_read(read, region);
     }
     const unsigned int answer = atlas_numbers_read(read);
-    if (answer != REDDO2D_READ)
-    {
-        return answer;
-    }
-    if (key == ATLAS_ROTATE)
-    {
-        if ((read->number[0] < 0) || (read->number[0] >= 360))
-        {
-            return REDDO2D_RANGE;
-        }
-        // the turn lies from 0 to 359
-        region->rotate = (unsigned int)read->number[0];
-        return REDDO2D_READ;
-    }
-    return atlas_region_numbers(read, region, key);
+    return (answer == REDDO2D_READ) ? atlas_region_numbers(read, region, key) : answer;
 }
 
-// The name `line` put as a new page where `page` is 1, else as a new region of the last page. The answer is
-// REDDO2D_READ, REDDO2D_TEXT_LONG, or REDDO2D_TABLE_FULL
-static unsigned int atlas_name_put(AtlasCtx *read, AtlasPiece line, int page)
+// The name `line` put as a new page where `page` is 1, else as a new region of the last page. `number` is the number of
+// the line. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG, or REDDO2D_TABLE_FULL
+static unsigned int atlas_name_put(AtlasCtx *read, AtlasPiece line, unsigned int number, int page)
 {
     Reddo2dAtlas *const atlas = read->atlas;
     if (page)
@@ -474,9 +486,89 @@ static unsigned int atlas_name_put(AtlasCtx *read, AtlasPiece line, int page)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = put, .val = 0, .bytes = sizeof(*put));
     put->page = atlas->pages_count - 1u;
     put->index = REDDO2D_ATLAS_NO_INDEX;
+    put->line = number;
     atlas->regions_count += 1u;
     read->in = ATLAS_IN_REGION;
     return atlas_name_set(put->name, line);
+}
+
+// The key and the values of the line into the context, for a line with a `:` at `colon`. The answer is REDDO2D_READ, or
+// the refusal of the split of the values
+static unsigned int atlas_key_split(AtlasCtx *read, AtlasPiece line, const char *colon)
+{
+    // the colon lies inside the line
+    const unsigned int length = (unsigned int)(colon - line.text);
+    const int page = read->in == ATLAS_IN_PAGE;
+    read->key = atlas_trimmed((AtlasPiece){.text = line.text, .length = length});
+    read->code =
+        atlas_word_code(read->key, page ? s_page_keys : s_region_keys, page ? ATLAS_PAGE_KEYS : ATLAS_REGION_KEYS);
+    read->rest = atlas_trimmed((AtlasPiece){.text = colon + 1, .length = line.length - length - 1u});
+    return atlas_values_split(read, read->rest);
+}
+
+// Whether the key of the context is a pair. A key of no row is one, and so is a format, a filter or a repeat with a
+// word of no row. `split` is the answer of the split of its values, as a key of a row with a wrong count of values is
+// damage
+static int atlas_paired(const AtlasCtx *read, unsigned int split)
+{
+    if (read->code == REDDO2D_NONE)
+    {
+        return 1;
+    }
+    const int worded =
+        (read->in == ATLAS_IN_PAGE) &&
+        ((read->code == ATLAS_PAGE_FORMAT) || (read->code == ATLAS_PAGE_FILTER) || (read->code == ATLAS_PAGE_REPEAT));
+    if (!worded || (split != REDDO2D_READ) || (read->values != s_page_values[read->code]))
+    {
+        return 0;
+    }
+    unsigned int codes[2] = {0u, 0u};
+    return atlas_page_words(read, codes) != REDDO2D_READ;
+}
+
+// The key of the context put as a pair at the end of the pairs, where the caller takes them. The answer is
+// REDDO2D_READ, or REDDO2D_TABLE_FULL
+static unsigned int atlas_pair_put(const AtlasCtx *read, const AtlasLineCfg *args)
+{
+    Reddo2dAtlas *const atlas = read->atlas;
+    if (atlas->pairs == NULL)
+    {
+        return REDDO2D_READ;
+    }
+    if (atlas->pairs_count == atlas->pairs_room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    // the key and the values lie inside the line, and the line inside the text, whose length is an unsigned int
+    atlas->pairs[atlas->pairs_count] =
+        (Reddo2dAtlasPair){.page = atlas->pages_count - 1u,
+                           .region = (read->in == ATLAS_IN_REGION) ? (atlas->regions_count - 1u) : REDDO2D_NONE,
+                           .line = *args->head,
+                           .name = {args->at + (unsigned int)(read->key.text - args->text), read->key.length},
+                           .values = {args->at + (unsigned int)(read->rest.text - args->text), read->rest.length}};
+    atlas->pairs_count += 1u;
+    return REDDO2D_READ;
+}
+
+// the place of the `:` of the line, NULL for a line with none and for a name in double quotes
+static const char *atlas_colon(AtlasPiece line)
+{
+    return atlas_quoted(line.text, line.length)
+               ? NULL
+               : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':');
+}
+
+int atlas_line_paired(const AtlasLineCfg *args)
+{
+    AtlasCtx read = {.in = *args->in};
+    const AtlasPiece line = {.text = args->text, .length = args->length};
+    const char *const colon = atlas_colon(line);
+    if ((colon == NULL) || (read.in == ATLAS_IN_NONE))
+    {
+        return 0;
+    }
+    const unsigned int split = atlas_key_split(&read, line, colon);
+    return atlas_paired(&read, split);
 }
 
 unsigned int atlas_line_read(const AtlasLineCfg *args)
@@ -484,14 +576,14 @@ unsigned int atlas_line_read(const AtlasLineCfg *args)
     AtlasCtx read = {.atlas = args->atlas, .in = *args->in};
     const AtlasPiece line = {.text = args->text, .length = args->length};
     const int quoted = atlas_quoted(line.text, line.length);
-    const char *const colon =
-        quoted ? NULL : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':');
+    const char *const colon = atlas_colon(line);
     unsigned int answer = REDDO2D_READ;
     if (colon == NULL)
     {
         // a quoted line holds its two quotes at the least
         const AtlasPiece name = quoted ? (AtlasPiece){.text = line.text + 1, .length = line.length - 2u} : line;
-        answer = atlas_name_put(&read, name, args->blank || (read.in == ATLAS_IN_NONE));
+        answer = atlas_name_put(&read, name, args->line, args->blank || (read.in == ATLAS_IN_NONE));
+        *args->head = args->line;
     }
     else if (read.in == ATLAS_IN_NONE)
     {
@@ -499,11 +591,12 @@ unsigned int atlas_line_read(const AtlasLineCfg *args)
     }
     else
     {
-        // the colon lies inside the line
-        const unsigned int key_length = (unsigned int)(colon - line.text);
-        read.key = atlas_trimmed((AtlasPiece){.text = line.text, .length = key_length});
-        answer = atlas_values_split(&read, (AtlasPiece){.text = colon + 1, .length = line.length - key_length - 1u});
-        if (answer == REDDO2D_READ)
+        answer = atlas_key_split(&read, line, colon);
+        if (atlas_paired(&read, answer))
+        {
+            answer = atlas_pair_put(&read, args);
+        }
+        else if (answer == REDDO2D_READ)
         {
             answer = (read.in == ATLAS_IN_PAGE) ? atlas_page_key(&read) : atlas_region_key(&read);
         }

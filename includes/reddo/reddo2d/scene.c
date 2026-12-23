@@ -110,7 +110,7 @@ void reddo2d_scene_framed(const Reddo2dSceneCfg *args)
 static unsigned int scene_frame_put(Reddo2dScene *scene, const Reddo2dAtlasRegion *region, unsigned int image,
                                     unsigned int speed, SceneSprite *made)
 {
-    if (region->rotate != 0u)
+    if (region->rotate != 0.0f)
     {
         return REDDO2D_RANGE;
     }

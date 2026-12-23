@@ -6,8 +6,11 @@
 //
 // A pivot keeps its fraction in 16.16, and a name in double quotes holds a `:`. Each reads back from the write.
 //
-// The write gives a text that reads back to the same tables. An unknown key or word and a key before a page are
-// refusals at their line. So are a wrong count of values, a name that is too long, and a name and index that come twice
+// A key that the format does not give is a pair of its page or its region. So is a word of a format, a filter or a
+// repeat. A pair keeps its region after the sort. A turn is a decimal from 0 to 360, and 360 is 0.
+//
+// The write gives a text that reads back to the same tables. A key before a page is a refusal at its line. So are a
+// wrong count of values, a name that is too long, and a name and index that come twice
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/atlas.h"
 #include "../../../ui/cli/cli_check.h"
@@ -72,6 +75,15 @@ static unsigned int read_of(const char *text, Reddo2dAtlas *atlas, Reddo2dAtlasR
                       .line_out = line, .owner = g_view_owner);
 }
 
+// the lines of the `count` regions at `regions` taken out, as a write puts a region at another line of its text
+static void lines_dropped(Reddo2dAtlasRegion *regions, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        regions[at].line = 0u;
+    }
+}
+
 // whether the terminated texts are the same
 static int same(const char *one, const char *other)
 {
@@ -116,11 +128,11 @@ static void read_checked(void)
                   (walk->has_root == 1u) && (walk->root[0] == 0) && (walk->root[1] == 196608),
               "a region holds its bounds, its offsets, and the pivot, box and root of reddo2d");
     const Reddo2dAtlasRegion *const idle = &s_regions[found("idle", REDDO2D_ATLAS_NO_INDEX)];
-    cli_check((idle->rotate == 90u) && (idle->index == REDDO2D_ATLAS_NO_INDEX) && (idle->original_width == 18u) &&
-                  (idle->original_height == 28u),
+    cli_check((idle->rotate == 90.0f) && (idle->line == 18u) && (idle->index == REDDO2D_ATLAS_NO_INDEX) &&
+                  (idle->original_width == 18u) && (idle->original_height == 28u),
               "a region with no offsets has its own size as its frame, and no index");
     const Reddo2dAtlasRegion *const grass = &s_regions[found("grass", REDDO2D_ATLAS_NO_INDEX)];
-    cli_check((grass->page == 1u) && (grass->rotate == 90u) && (grass->width == 16u) &&
+    cli_check((grass->page == 1u) && (grass->rotate == 90.0f) && (grass->width == 16u) &&
                   (grass->original_width == 18u) && (grass->offset_x == 1) && (grass->has_split == 1u) &&
                   (grass->split[2] == 3),
               "the older keys give the same facts");
@@ -148,6 +160,8 @@ static void written_checked(void)
                                      .atlas = &s_again, .line_out = &line, .owner = g_view_owner)
                         : REDDO2D_NO_CELL;
     platform_text_ended(&text);
+    lines_dropped(s_again_regions, CHECK_REGIONS);
+    lines_dropped(s_regions, CHECK_REGIONS);
     cli_check((answer == REDDO2D_READ) && (s_again.pages_count == s_atlas.pages_count) &&
                   (s_again.regions_count == s_atlas.regions_count) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_again.pages, .other = s_atlas.pages,
@@ -194,6 +208,8 @@ static void decimal_checked(void)
     const char *const bytes = platform_text_bytes(&text);
     const unsigned int answer = (bytes != NULL) ? read_of(bytes, &again, regions, &line) : REDDO2D_NO_CELL;
     platform_text_ended(&text);
+    lines_dropped(regions, again.regions_count);
+    lines_dropped(s_again_regions, atlas.regions_count);
     cli_check((answer == REDDO2D_READ) && (again.regions_count == atlas.regions_count) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = regions, .other = s_again_regions,
                               .bytes = sizeof(Reddo2dAtlasRegion) * atlas.regions_count) == 0),
@@ -204,6 +220,74 @@ static void decimal_checked(void)
               "a pivot that is no decimal, or past its range, is a refusal at its line");
 }
 
+// A page with a word of a format and a filter that no row has, and with a key of its own. Its two regions have keys of
+// their own, and a turn of 360 and of a part of a degree
+static const char s_pairs[] = "a.png\nsize: 8, 8\nformat: ASTC\nfilter: Linear, Cubic\nshape: 1\n"
+                              "run\nbounds: 0, 0, 8, 8\norigin: 12, 7\n  tag:  a, b, c, d, e \nrotate: 360\n"
+                              "idle\nbounds: 0, 0, 8, 8\norigin:\nrotate: 45.5\n";
+#define CHECK_PAIRS 6u
+
+// whether the pair at `at` of `atlas` has the name `name` and the values `values`, the page 0 and the region `region`
+static int pair_is(const Reddo2dAtlas *atlas, unsigned int at, unsigned int region, const char *name,
+                   const char *values)
+{
+    const Reddo2dAtlasPair *const pair = &atlas->pairs[at];
+    return (pair->page == 0u) && (pair->region == region) && (pair->name[1] == length_of(name)) &&
+           (pair->values[1] == length_of(values)) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_pairs + pair->name[0], .other = name, .bytes = pair->name[1]) ==
+            0) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_pairs + pair->values[0], .other = values,
+                       .bytes = pair->values[1]) == 0);
+}
+
+static void pairs_checked(void)
+{
+    // an atlas holds REDDO2D_PAGES pages inline, too large for the stack
+    static Reddo2dAtlas atlas;
+    static Reddo2dAtlas again;
+    Reddo2dAtlasRegion regions[CHECK_REGIONS];
+    Reddo2dAtlasRegion again_regions[CHECK_REGIONS];
+    Reddo2dAtlasPair pairs[CHECK_PAIRS];
+    unsigned int names = 0u;
+    unsigned int count = 0u;
+    unsigned int line = 0u;
+    cli_check((EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = s_pairs, .length = length_of(s_pairs),
+                          .regions_out = &names, .pairs_out = &count) == REDDO2D_READ) &&
+                  (names == 3u) && (count == CHECK_PAIRS),
+              "the first pass counts each key and each word that the format does not give");
+    atlas.pairs = pairs;
+    atlas.pairs_room = CHECK_PAIRS;
+    cli_check((read_of(s_pairs, &atlas, regions, &line) == REDDO2D_READ) && (atlas.pairs_count == CHECK_PAIRS),
+              "an atlas with keys of its own reads");
+    cli_check(pair_is(&atlas, 0u, REDDO2D_NONE, "format", "ASTC") &&
+                  pair_is(&atlas, 1u, REDDO2D_NONE, "filter", "Linear, Cubic") &&
+                  pair_is(&atlas, 2u, REDDO2D_NONE, "shape", "1") &&
+                  (atlas.pages[0].format == REDDO2D_ATLAS_RGBA8888) &&
+                  (atlas.pages[0].filter_min == REDDO2D_ATLAS_NEAREST),
+              "a pair of a page keeps its text, and the page keeps its defaults");
+    cli_check(same(regions[1].name, "run") && pair_is(&atlas, 3u, 1u, "origin", "12, 7") &&
+                  pair_is(&atlas, 4u, 1u, "tag", "a, b, c, d, e") && pair_is(&atlas, 5u, 0u, "origin", "") &&
+                  (atlas.pairs[4].line == 6u) && (regions[1].line == 6u) && (atlas.pairs[0].line == 1u),
+              "a pair of a region keeps its region after the sort");
+    cli_check((regions[1].rotate == 0.0f) && (regions[0].rotate == 45.5f),
+              "a turn of 360 is 0, and a turn keeps its part of a degree");
+    atlas.pairs_room = CHECK_PAIRS - 1u;
+    cli_check((read_of(s_pairs, &atlas, regions, &line) == REDDO2D_TABLE_FULL) && (line == 13u),
+              "a pair with no room is a refusal at its line");
+    atlas.pairs = NULL;
+    atlas.pairs_room = 0u;
+    cli_check((read_of(s_pairs, &atlas, regions, &line) == REDDO2D_READ) && (atlas.pairs_count == 0u),
+              "a caller with no table takes no pair");
+    PlatformText text;
+    platform_text_begun(&text, 1ULL << 20u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &atlas, .text_out = &text);
+    const char *const bytes = platform_text_bytes(&text);
+    const unsigned int answer = (bytes != NULL) ? read_of(bytes, &again, again_regions, &line) : REDDO2D_NO_CELL;
+    platform_text_ended(&text);
+    cli_check((answer == REDDO2D_READ) && (again_regions[0].rotate == 45.5f),
+              "a turn with a part of a degree reads back from the write");
+}
+
 static void refusals_checked(void)
 {
     Reddo2dAtlasRegion regions[CHECK_REGIONS];
@@ -212,9 +296,12 @@ static void refusals_checked(void)
     unsigned int line = 0u;
     cli_check((read_of("size: 4, 4\n", &atlas, regions, &line) == REDDO2D_NO_HEAD) && (line == 1u),
               "a key before a page is a refusal");
-    cli_check((read_of("a.png\nsize: 4, 4\nshape: 1\n", &atlas, regions, &line) == REDDO2D_UNKNOWN) && (line == 3u),
-              "a key that the format does not hold is a refusal at its line");
-    cli_check((read_of("a.png\nformat: RGB999\n", &atlas, regions, &line) == REDDO2D_UNKNOWN) &&
+    cli_check((read_of("a.png\nr\nrotate: 361\n", &atlas, regions, &line) == REDDO2D_RANGE) && (line == 3u) &&
+                  (read_of("a.png\nr\nrotate: -1\n", &atlas, regions, &line) == REDDO2D_RANGE) &&
+                  (read_of("a.png\nr\nrotate: inf\n", &atlas, regions, &line) == REDDO2D_NUMBER) &&
+                  (read_of("a.png\nr\nrotate: half\n", &atlas, regions, &line) == REDDO2D_NUMBER),
+              "a turn outside 0 to 360, or one that is no decimal, is a refusal at its line");
+    cli_check((read_of("a.png\npma: maybe\n", &atlas, regions, &line) == REDDO2D_UNKNOWN) && (line == 2u) &&
                   (read_of("a.png\nfilter: Linear\n", &atlas, regions, &line) == REDDO2D_WORD_COUNT) &&
                   (read_of("a.png\nr\nbounds: 1, 2, 3\n", &atlas, regions, &line) == REDDO2D_WORD_COUNT) &&
                   (read_of("a.png\nr\nbounds: 1, 2, x, 4\n", &atlas, regions, &line) == REDDO2D_NUMBER) &&
@@ -233,8 +320,8 @@ static void refusals_checked(void)
                       "an_animation_name_that_runs_past_the_bytes_of_a_chain_name_and_on\n",
                       &atlas, regions, &line) == REDDO2D_TEXT_LONG,
               "a name past its bound is a refusal");
-    cli_check(read_of("a.png\nr\nindex: 1\nr\nindex: 1\n", &atlas, regions, &line) == REDDO2D_TWICE,
-              "a name and index that come twice are a refusal");
+    cli_check((read_of("a.png\nr\nindex: 1\nr\nindex: 1\n", &atlas, regions, &line) == REDDO2D_TWICE) && (line == 4u),
+              "a name and index that come twice are a refusal at the line of the second");
 }
 
 int program_main(int word_count, char **words)
@@ -245,6 +332,7 @@ int program_main(int word_count, char **words)
     read_checked();
     written_checked();
     decimal_checked();
+    pairs_checked();
     refusals_checked();
     return cli_on_check();
 }
