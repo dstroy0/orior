@@ -41,8 +41,8 @@ static const char s_flat_text[] = "game quarter\natlas a a.atlas\nobject hero sp
 static const char s_ruled_text[] = "game quarter\natlas a a.atlas\nobject hero sprite_index a.hero\n"
                                    "instance hero 20 20\nkey.Right.pressed hero.image_angle.set(deg -90)\n";
 
-// The game of the boxes: an instance of each scale and turn at one place. The thin one has no width, and it counts its
-// touches of the plain one, as the wide one does
+// The game of the boxes: an instance of each scale and turn at one place. The thin one has no width, and the line has
+// no width and a turn. Each counts its touches of the plain one, as the wide one does
 static const char s_boxes_text[] = "game boxes\n"
                                    "atlas a a.atlas\n"
                                    "object plain sprite_index a.hero\n"
@@ -51,6 +51,8 @@ static const char s_boxes_text[] = "game boxes\n"
                                    "object post sprite_index a.hero image_xscale 2 image_angle 90\n"
                                    "object thin sprite_index a.hero image_xscale 0\n"
                                    "object slant sprite_index a.hero image_angle 45\n"
+                                   "object line sprite_index a.hero image_xscale 0 image_angle 45\n"
+                                   "variable line touches 0\n"
                                    "variable thin touches 0\n"
                                    "variable wide touches 0\n"
                                    "instance plain 20 20\n"
@@ -59,6 +61,8 @@ static const char s_boxes_text[] = "game boxes\n"
                                    "instance post 20 20\n"
                                    "instance thin 20 20\n"
                                    "instance slant 20 20\n"
+                                   "instance line 20 20\n"
+                                   "collision.line.plain self.touches.add(1)\n"
                                    "collision.thin.plain self.touches.add(1)\n"
                                    "collision.wide.plain self.touches.add(1)\n";
 
@@ -232,6 +236,8 @@ static void boxes_checked(void)
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
     cli_check((s_world.variable[0][row_of("thin")] == 0) && (s_world.variable[0][row_of("wide")] == REDDO2D_FIXED(1)),
               "a mask with no width touches nothing");
+    cli_check(box_is("line", 0, REDDO2D_FIXED(-4), 0, 0) && (s_world.variable[0][row_of("line")] == 0),
+              "a mask with a scale of 0 has no area at a turn too, and it touches nothing");
 }
 
 // whether the first `object` is at `x`, `y` in whole pixels

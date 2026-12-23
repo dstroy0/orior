@@ -8,7 +8,8 @@
 #include "world_internal.h"
 
 // The box of the mask of the row at the place `x`, `y` in 16.16, with the scale of the row. The turn has the cosine and
-// the sine given. The box goes along the axes and holds each turned corner
+// the sine given. The box goes along the axes and holds each turned corner. A row with a scale of 0 has a box of no
+// area
 static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i64 cosine,
                            embed_i64 sine)
 {
@@ -16,6 +17,11 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
     const Reddo2dSprite *const sprite = (mask != REDDO2D_NONE) ? &world->sprites[mask] : NULL;
     const embed_i64 xscale = world->image_xscale[row];
     const embed_i64 yscale = world->image_yscale[row];
+    // A scale of 0 makes the mask a line, which has no area. The box of a turned line has an area. Thus a line keeps
+    // the box of no turn
+    const int line = (xscale == 0) || (yscale == 0);
+    const embed_i64 kept_cosine = line ? 65536 : cosine;
+    const embed_i64 kept_sine = line ? 0 : sine;
     // two numbers of 32 bits have a product inside 64 bits
     const embed_i64 across[2] = {(sprite != NULL) ? world_kept((sprite->left * xscale) / 65536) : 0,
                                  (sprite != NULL) ? world_kept((sprite->right * xscale) / 65536) : 0};
@@ -28,8 +34,8 @@ static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i3
         const embed_i64 side = across[corner & 1u];
         const embed_i64 rise = down[corner >> 1u];
         // a side of 32 bits times a cosine of 17 bits fits 49 bits
-        const embed_i64 turned[2] = {((side * cosine) + (rise * sine)) / 65536,
-                                     ((rise * cosine) - (side * sine)) / 65536};
+        const embed_i64 turned[2] = {((side * kept_cosine) + (rise * kept_sine)) / 65536,
+                                     ((rise * kept_cosine) - (side * kept_sine)) / 65536};
         for (unsigned int axis = 0u; axis < 2u; axis += 1u)
         {
             least[axis] = ((corner == 0u) || (turned[axis] < least[axis])) ? turned[axis] : least[axis];

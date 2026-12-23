@@ -99,8 +99,8 @@ void world_ragdoll_reach_set(Reddo2dWorld *world, unsigned int row, const char *
 // The answer is 1, or 0 where the row has no ragdoll or no such reach (world_reach.c)
 int world_ragdoll_end(const Reddo2dWorld *world, unsigned int row, const char *bone, embed_i32 *place);
 // The box of the mask of the row `row` at the place `x`, `y` in 16.16. The mask takes the scale of the row and then its
-// turn, and the box goes along the axes and holds each turned corner. A row with no mask has a box of no size at its
-// place (world_step.c)
+// turn, and the box goes along the axes and holds each turned corner. A row with a scale of 0 has a box of no area. A
+// row with no mask has a box of no size at its place (world_step.c)
 PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y);
 // The box of the mask of the row `row` at its place, with its scale and no turn. The mass of a body comes from it, as a
 // turn does not change a mass (world_step.c)
