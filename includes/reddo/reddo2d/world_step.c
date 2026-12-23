@@ -300,7 +300,9 @@ static void step_collisions(Reddo2dWorld *world, unsigned int count)
 // whether the box lies all outside the rectangle from `left` and `top` across `width` and down `height`
 static int step_outside(PhysicsBox box, embed_i32 left, embed_i32 top, embed_i32 width, embed_i32 height)
 {
-    return (box.right <= left) | (box.left >= (left + width)) | (box.bottom <= top) | (box.top >= (top + height));
+    // a view at the end of the range of 16.16 ends past it, and thus the sums take 64 bits
+    return (box.right <= left) | (box.left >= ((embed_i64)left + width)) | (box.bottom <= top) |
+           (box.top >= ((embed_i64)top + height));
 }
 
 // The events of each row all outside the room or all outside the view
@@ -322,10 +324,11 @@ static void step_bounds(Reddo2dWorld *world, unsigned int count)
 }
 
 // the value inside 0 and `high`, and 0 where `high` is below 0
-static embed_i32 step_inside(embed_i32 value, embed_i32 high)
+static embed_i32 step_inside(embed_i64 value, embed_i32 high)
 {
     const embed_i32 top = (high > 0) ? high : 0;
-    return (value < 0) ? 0 : ((value > top) ? top : value);
+    // a value inside 0 and the top holds in 32 bits
+    return (value < 0) ? 0 : ((value > top) ? top : (embed_i32)value);
 }
 
 // The bits of the tiles of `map` whose cells the box `box` lies over, for a map that is not orthogonal. The box lies
@@ -438,17 +441,20 @@ static void step_motion(Reddo2dWorld *world, unsigned int count)
 // The view moved to keep the first active instance that it follows in its middle, inside the room
 static void step_view(Reddo2dWorld *world)
 {
+    // half of a view from an instance at the end of the range of 16.16 is past it, and thus the places take 64 bits
+    embed_i64 view_x = world->view_x;
+    embed_i64 view_y = world->view_y;
     for (unsigned int row = 0u; (world->view_follow != REDDO2D_NONE) && (row < world->count); row += 1u)
     {
         if (step_active(world, row) && world_kin(world, world->object[row], world->view_follow))
         {
-            world->view_x = world->x[row] - (world->view_width / 2);
-            world->view_y = world->y[row] - (world->view_height / 2);
+            view_x = (embed_i64)world->x[row] - (world->view_width / 2);
+            view_y = (embed_i64)world->y[row] - (world->view_height / 2);
             break;
         }
     }
-    world->view_x = step_inside(world->view_x, world->room_width - world->view_width);
-    world->view_y = step_inside(world->view_y, world->room_height - world->view_height);
+    world->view_x = step_inside(view_x, world->room_width - world->view_width);
+    world->view_y = step_inside(view_y, world->room_height - world->view_height);
 }
 
 // each layer of the room moved by its speed, as GameMaker moves a layer in each step
@@ -484,6 +490,8 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     world->sounds_played = 0u;
     world->view_xprevious = world->view_x;
     world->view_yprevious = world->view_y;
+    world->view_wprevious = world->view_width;
+    world->view_hprevious = world->view_height;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->layer_xprevious, .src = world->layer_x,
                .bytes = sizeof(world->layer_x));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = world->layer_yprevious, .src = world->layer_y,
@@ -525,9 +533,11 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     }
     world_tree_followed(world, 0u);
     step_view(world);
-    // the view of a new room has no place before the step, and it stays where the step puts it
+    // the view of a new room has no place and no size before the step, and it stays where the step puts it
     world->view_xprevious = (room != REDDO2D_NONE) ? world->view_x : world->view_xprevious;
     world->view_yprevious = (room != REDDO2D_NONE) ? world->view_y : world->view_yprevious;
+    world->view_wprevious = (room != REDDO2D_NONE) ? world->view_width : world->view_wprevious;
+    world->view_hprevious = (room != REDDO2D_NONE) ? world->view_height : world->view_hprevious;
     world->key_pressed = 0u;
     world->key_released = 0u;
     world->step += 1ULL;

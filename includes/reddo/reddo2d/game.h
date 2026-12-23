@@ -309,6 +309,12 @@ _Static_assert((REDDO2D_VARIABLE_ALARM + REDDO2D_ALARMS) == REDDO2D_VARIABLE_OWN
 #define REDDO2D_VERB_AUDIO_PLAY_SOUND 18u
 // the verb that gives an instance a parent or takes it out of its parent, as SetParent of Unity does
 #define REDDO2D_VERB_PARENT_SET 19u
+// The verbs that set the size of the view and that add to it, as GameMaker sets the size of a camera. A smaller view
+// shows larger pixels
+#define REDDO2D_VERB_VIEW_SIZE_SET 20u
+#define REDDO2D_VERB_VIEW_SIZE_ADD 21u
+// the most pixels of a side of a view, for the statement `view` and for a rule
+#define REDDO2D_VIEW_MOST 4096
 
 // whether the verb `verb` is an action of the game, which names no instance
 #define REDDO2D_VERB_OF_GAME(verb_)                                                                                    \
@@ -635,11 +641,12 @@ typedef struct
 // The head holds the path of the font of its texts, empty where none, with its size in pixels and its line. Then it
 // holds the blend styles of its lights, with a bit for each style that a line gives. Then it holds the HDR emulation
 // scale and the light render scale, each in 16.16, 0 where no line gives it. Then it holds the crop, the snap and the
-// filter of its camera, each a code of REDDO2D_CROP_*, REDDO2D_SNAPPING_* or REDDO2D_FILTER_*. Last it holds the place
+// filter of its camera, each a code of REDDO2D_CROP_*, REDDO2D_SNAPPING_* or REDDO2D_FILTER_*. Then it holds the place
 // of each head statement, at its REDDO2D_HEAD_* code.
 //
-// The names are in the order of their bytes. The rules go by their event, their object, their other object, their
-// detail, their state and their key. Inside that, they keep the order of the file
+// `view_sized` is 1 where a rule changes the size of the view. The names are in the order of their bytes. The rules go
+// by their event, their object, their other object, their detail, their state and their key. Inside that, they keep the
+// order of the file
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -657,6 +664,7 @@ typedef struct
     unsigned int grid_snapping;
     unsigned int filter_mode;
     Reddo2dHeadPlace head[REDDO2D_HEADS];
+    unsigned int view_sized;
     Reddo2dGameCounts room;
     Reddo2dGameCounts count;
     Reddo2dObject *objects;

@@ -272,6 +272,15 @@ static void rule_layer_put(Reddo2dWorld *world, unsigned int rule, const Reddo2d
     *speed = (action->verb == REDDO2D_VERB_LAYER_ADD) ? added : action->value[0];
 }
 
+// the side `side` of a view in 16.16, kept from 1 pixel to the most of a view
+static embed_i32 rule_view_kept(embed_i64 side)
+{
+    const embed_i64 least = REDDO2D_FIXED(1);
+    const embed_i64 most = REDDO2D_FIXED(REDDO2D_VIEW_MOST);
+    // the kept side holds in 16.16
+    return (embed_i32)((side < least) ? least : ((side > most) ? most : side));
+}
+
 // the action of the game of the rule `rule`, with `self` and `other` the rows of its event
 static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int self, unsigned int other)
 {
@@ -288,6 +297,14 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
         world->view_follow = REDDO2D_NONE;
         world->view_x = action->value[0];
         world->view_y = action->value[1];
+        break;
+    case REDDO2D_VERB_VIEW_SIZE_SET:
+        world->view_width = action->value[0];
+        world->view_height = action->value[1];
+        break;
+    case REDDO2D_VERB_VIEW_SIZE_ADD:
+        world->view_width = rule_view_kept((embed_i64)world->view_width + action->value[0]);
+        world->view_height = rule_view_kept((embed_i64)world->view_height + action->value[1]);
         break;
     case REDDO2D_VERB_PHYSICS_APPLY_IMPULSE:
         rule_impulse_put(world, action, self, other);

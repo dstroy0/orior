@@ -836,6 +836,8 @@ These actions name no instance.
 | `instance.create(<object> contact)` | in a collision, an instance comes at the middle of the overlap of the masks |
 | `view.follow(<object>)` | the view follows the first instance of the object |
 | `view.set(px <x> <y>)` | the view moves its top left corner to the place |
+| `view.size.set(px <width> <height>)` | the view takes the size, each side from 1 to 4096 |
+| `view.size.add(px <width> <height>)` | each side of the view changes by its number, from -4096 to 4096, and stays from 1 to 4096 |
 | `layer.<layer>.hspeed.set(<speed>)`, `.add` | the layer of the room moves across by the speed in each step |
 | `layer.<layer>.vspeed.set(<speed>)`, `.add` | the layer of the room moves down by the speed in each step |
 | `physics_apply_impulse(px <x> <y>)` | `self` takes the impulse across and down, at the place of `other` |
@@ -865,6 +867,10 @@ An impulse needs an event with an instance, and it does nothing to an instance w
 speed across goes the way that `other` faces, and the points within 12 pixels of `other` take all of it. The other
 points take a quarter. Thus a hit turns the body over from the part that it touches first. Outside a collision,
 each point takes all of it.
+
+The first size of the view is that of the statement `view`. A change of the size keeps the top left corner of the view
+at its place. A view that follows an instance keeps the instance in its middle. The size stays as the game goes to
+another room.
 
 A layer is a layer of the map of the room, by its name in the map. Each layer of a room is at its place and still as
 the room begins. An action whose layer the room does not hold moves nothing, as a line can name a layer of another

@@ -119,10 +119,10 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // has other live limbs starts again at the pose of its sprite. Each ragdoll then keeps the place of each reach that an
 // action sets for the next step, with a bit for each. Then come the place of each planted foot and a bit for each.
 //
-// Then the view, with its place before the step, the room and the step. The sounds that the step plays come next, in
-// their order, REDDO2D_SOUNDS_PLAYED at most. Last are the keys, and what the world works out once from its game. That
-// is the objects that each object descends from, and the rules of each kind of each object. `turns` is 1 where the
-// game can turn an instance, and the digest then holds the turns.
+// Then the view, with its place and its size before the step, the room and the step. The sounds that the step plays
+// come next, in their order, REDDO2D_SOUNDS_PLAYED at most. Last are the keys, and what the world works out once from
+// its game. That is the objects that each object descends from, and the rules of each kind of each object. `turns` is 1
+// where the game can turn an instance, and the digest then holds the turns.
 //
 // Then come the parents of the instances. `nested` is 1 where the game can give an instance a parent. The pass over
 // the parents then runs, and the digest holds these tables. `parent` is the row of the parent, REDDO2D_NONE for none,
@@ -198,6 +198,8 @@ typedef struct
     embed_i32 view_yprevious;
     embed_i32 view_width;
     embed_i32 view_height;
+    embed_i32 view_wprevious;
+    embed_i32 view_hprevious;
     embed_i32 layer_x[REDDO2D_MAP_LAYERS];
     embed_i32 layer_y[REDDO2D_MAP_LAYERS];
     embed_i32 layer_xprevious[REDDO2D_MAP_LAYERS];
@@ -265,7 +267,8 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args);
 // where the table of instances is full, which `refused` counts
 unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args);
 // The digest of `world_read`, from the instances, the view, the room, the ragdolls and the step, into `digest_out`. The
-// turns of the instances join it where the game can turn an instance
+// turns of the instances join it where the game can turn an instance. The size of the view joins it where a rule changes
+// that size
 void reddo2d_world_digest(const Reddo2dWorldCfg *args);
 // Whether each condition of the rule `rule` holds in `world_read` for the row `row` as `self`, REDDO2D_NONE for no
 // instance. The answer is 1 where they hold, else 0. The call changes nothing, as the draw of the GUI reads it

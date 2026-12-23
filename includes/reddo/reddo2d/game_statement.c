@@ -415,8 +415,10 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
     switch (statement)
     {
     case GAME_STATEMENT_VIEW: {
-        unsigned int answer = (count == 3u) ? game_whole(words[1], 1.0, 4096.0, &game->view_width) : REDDO2D_WORD_COUNT;
-        return (answer == REDDO2D_READ) ? game_whole(words[2], 1.0, 4096.0, &game->view_height) : answer;
+        unsigned int answer = (count == 3u) ? game_whole(words[1], 1.0, (double)REDDO2D_VIEW_MOST, &game->view_width)
+                                            : REDDO2D_WORD_COUNT;
+        return (answer == REDDO2D_READ) ? game_whole(words[2], 1.0, (double)REDDO2D_VIEW_MOST, &game->view_height)
+                                        : answer;
     }
     case GAME_STATEMENT_SPEED:
         return (count == 2u) ? game_whole(words[1], 1.0, 240.0, &game->speed) : REDDO2D_WORD_COUNT;

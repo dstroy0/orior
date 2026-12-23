@@ -447,6 +447,8 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     world->view_yprevious = 0;
     world->view_width = REDDO2D_FIXED(game->view_width);
     world->view_height = REDDO2D_FIXED(game->view_height);
+    world->view_wprevious = world->view_width;
+    world->view_hprevious = world->view_height;
     world->view_follow = REDDO2D_NONE;
     const int sized = (args->room_width != 0u) && (args->room_height != 0u);
     world->room_width = sized ? REDDO2D_FIXED(args->room_width) : world->view_width;
@@ -520,6 +522,9 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     }
     world_game_run(world, REDDO2D_EVENT_CREATE, NULL);
     world_tree_followed(world, 1u);
+    // the first draw shows the size that a create event gave to the view
+    world->view_wprevious = world->view_width;
+    world->view_hprevious = world->view_height;
     return REDDO2D_READ;
 }
 
@@ -592,5 +597,8 @@ void reddo2d_world_digest(const Reddo2dWorldCfg *args)
         blake3_taken(&hash, turned[column], (unsigned long long)world->count * sizeof(embed_u32));
     }
     world_tree_digest(world, &hash);
+    // the size of the view is a state of the world where a rule changes it. Each other game keeps its digest
+    const embed_i32 size[2] = {world->view_width, world->view_height};
+    blake3_taken(&hash, size, (world->game->view_sized != 0u) ? sizeof(size) : 0u);
     blake3_digest(&hash, args->digest_out);
 }

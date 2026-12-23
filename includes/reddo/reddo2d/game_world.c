@@ -229,6 +229,11 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     const unsigned int count = chain->arguments;
     unsigned int first = 0u;
     unsigned int answer = REDDO2D_READ;
+    // a size of a view has the range of the statement `view`, and each other pair of numbers is a place of the room
+    const int sized = action->verb == REDDO2D_VERB_VIEW_SIZE_SET;
+    const int grown = action->verb == REDDO2D_VERB_VIEW_SIZE_ADD;
+    const double low = sized ? 1.0 : (grown ? -(double)REDDO2D_VIEW_MOST : -32768.0);
+    const double high = (sized || grown) ? (double)REDDO2D_VIEW_MOST : 32767.0;
     switch (action->verb)
     {
     case REDDO2D_VERB_INSTANCE_CREATE:
@@ -267,6 +272,8 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     case REDDO2D_VERB_PHYSICS_APPLY_IMPULSE:
         return world_impulse_read(game, rule, chain, action);
     case REDDO2D_VERB_VIEW_SET:
+    case REDDO2D_VERB_VIEW_SIZE_SET:
+    case REDDO2D_VERB_VIEW_SIZE_ADD:
         if ((count != 2u) || ((chain->unit != REDDO2D_UNIT_NONE) && (chain->unit != REDDO2D_UNIT_PX)))
         {
             return (count != 2u) ? REDDO2D_WORD_COUNT : REDDO2D_UNKNOWN;
@@ -279,7 +286,7 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     {
         double number = 0.0;
         answer = EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain, .argument = first + at,
-                            .low = -32768.0, .high = 32767.0, .value_out = &number);
+                            .low = low, .high = high, .value_out = &number);
         answer = (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[at]) : answer;
     }
     return answer;
