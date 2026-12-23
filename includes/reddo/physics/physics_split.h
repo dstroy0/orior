@@ -28,7 +28,10 @@ typedef struct PhysicsSplitCfg PhysicsSplitCfg;
 // does a point at the place of the point before it. PHYSICS_SPLIT_FEW is the answer where a path then has fewer than 3
 // points. Two paths, or two parts of one, can touch at a point. Edges that cross or lie on each other give
 // PHYSICS_SPLIT_CROSSED, and so does a hole outside the outline or inside another hole. Each answer but
-// PHYSICS_SPLIT_DONE gives a count of 0
+// PHYSICS_SPLIT_DONE gives a count of 0.
+//
+// Each hull is convex in 16.16, and its points are 1/16 of a pixel or more apart on an axis. Thus a side of a hull can
+// lie near 1/16 of a pixel off the outline
 unsigned int physics_split_hulls(const PhysicsSplitCfg *args);
 
 struct PhysicsSplitCfg

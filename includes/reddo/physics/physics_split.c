@@ -583,7 +583,41 @@ static void split_pieces_joined(SplitWork *work)
     }
 }
 
-// the hull of `piece` in the places of the call. A corner on a straight side goes
+// The hull `hull` with no point nearer than 1/16 of a pixel to the point before it on both axes, and with each cross
+// product above 0. Two places in two cells of the grid can be nearer than a cell, and the side between them then goes
+// another way in 16.16. A hull with fewer than 3 points left has no area, and its count is 0
+static void split_hull_kept(PhysicsHull *hull)
+{
+    unsigned int gone = 1u;
+    while ((gone != 0u) && (hull->count >= 3u))
+    {
+        const unsigned int count = hull->count;
+        unsigned int kept = 0u;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            const embed_i32 x = hull->x[at];
+            const embed_i32 y = hull->y[at];
+            const unsigned int before = (kept != 0u) ? (kept - 1u) : (count - 1u);
+            const unsigned int after = split_next(at, count);
+            // each side is below 2^31, and the cross product fits 63 bits
+            const embed_i64 across = (embed_i64)x - hull->x[before];
+            const embed_i64 down = (embed_i64)y - hull->y[before];
+            const embed_i64 cross =
+                (across * ((embed_i64)hull->y[after] - y)) - (down * ((embed_i64)hull->x[after] - x));
+            const int apart = (across >= SPLIT_COARSE) || (across <= -SPLIT_COARSE) || (down >= SPLIT_COARSE) ||
+                              (down <= -SPLIT_COARSE);
+            hull->x[kept] = x;
+            hull->y[kept] = y;
+            kept += (unsigned int)(apart && (cross > 0));
+        }
+        gone = count - kept;
+        hull->count = kept;
+    }
+    hull->count = (hull->count >= 3u) ? hull->count : 0u;
+}
+
+// The hull of `piece` in the places of the call. A corner on a straight side goes. A piece with no area in 16.16 has a
+// count of 0
 static PhysicsHull split_hull(const SplitWork *work, const PhysicsSplitCfg *args, const SplitPiece *piece)
 {
     PhysicsHull hull = {.radius = args->radius};
@@ -599,6 +633,7 @@ static PhysicsHull split_hull(const SplitWork *work, const PhysicsSplitCfg *args
             hull.count += 1u;
         }
     }
+    split_hull_kept(&hull);
     return hull;
 }
 
@@ -638,14 +673,21 @@ unsigned int physics_split_hulls(const PhysicsSplitCfg *args)
         split_delaunay(&work);
     }
     split_pieces_joined(&work);
-    if (work.pieces_count > args->room)
-    {
-        return PHYSICS_SPLIT_FULL;
-    }
+    unsigned int made = 0u;
     for (unsigned int at = 0u; at < work.pieces_count; at += 1u)
     {
-        args->hulls_out[at] = split_hull(&work, args, &work.pieces[at]);
+        const PhysicsHull hull = split_hull(&work, args, &work.pieces[at]);
+        if (hull.count == 0u)
+        {
+            continue;
+        }
+        if (made == args->room)
+        {
+            return PHYSICS_SPLIT_FULL;
+        }
+        args->hulls_out[made] = hull;
+        made += 1u;
     }
-    *args->hulls_count_out = work.pieces_count;
+    *args->hulls_count_out = made;
     return PHYSICS_SPLIT_DONE;
 }

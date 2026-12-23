@@ -222,6 +222,28 @@ static void delaunay_checked(void)
     cli_check(split_right(1u) && (hulls_longest() <= CHECK_PIXELS(691)), "delaunay leaves a short one");
 }
 
+static void near_points_checked(void)
+{
+    // two points 118 parts across and 57 down from each other, in two cells of the grid of 1/16 of a pixel. The line
+    // between them goes another way than the line between their cells
+    static const embed_i32 across[] = {71468, 1929060, 1650744, 1650626, 705666, 28778, 26912, -39696};
+    static const embed_i32 down[] = {-2378218, -2629821, -1477326, -1477383, -1100061, -1460454, -1462796, -2246400};
+    outline_cleared();
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        s_outline.x[at] = across[at];
+        s_outline.y[at] = down[at];
+    }
+    s_outline.count = 8u;
+    s_outline.path_end[0] = 8u;
+    s_outline.paths = 1u;
+    const unsigned int answer = outline_split(0u, CHECK_ROOM);
+    cli_check((answer == PHYSICS_SPLIT_DONE) && hulls_convex(), "two points near each other leave each hull convex");
+    // the area of the outline is 495 pixels, and a point that goes changes it by less than 1 pixel
+    const embed_i64 apart = hulls_twice() - outline_twice();
+    cli_check((apart < CHECK_TWICE_PIXEL) && (apart > -CHECK_TWICE_PIXEL), "the hulls keep the area of the outline");
+}
+
 static void holes_checked(void)
 {
     static const embed_i32 inner[] = {25, 25, 75, 25, 75, 75, 25, 75};
@@ -413,6 +435,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     corner_checked();
     delaunay_checked();
+    near_points_checked();
     holes_checked();
     refusals_checked();
     sweep_checked();
