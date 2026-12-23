@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_tiles_test.c: the check of the draw of the tiles of a map. The cells of a map can be wider than high. Each tile
 // draws at the place of its cell, and the bottom left of the tile is at the bottom left of the cell. A tile larger than
-// its cell shows where its cell is outside the view. A tile with the flag `shadow` gives the edges of its cell
+// its cell shows where its cell is outside the view. A tile with the flag `shadow` gives the edges of its cell.
+//
+// A tile that turns across its diagonal is as wide as it was high, and then it turns over across and down. The bit of
+// the turn of a hexagon changes nothing on an orthogonal map
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -198,6 +201,43 @@ static void reach_checked(void)
               "a tile whose cell is at the left of the view shows its right half in the view");
 }
 
+// The gids of the tile 1 with its flips, on cells of 16 by 16. The gid 0x20000001 is the diagonal, and 0x60000001 is
+// the diagonal and then down. The gid 0xa0000001 is the diagonal and then across, and 0x10000001 is the turn of a
+// hexagon
+static void turns_checked(void)
+{
+    cli_check(shown_of(s_text, CHECK_MAP("2", "1", "16", "16", "536870913,1610612737")),
+              "a map with tiles turned across their diagonal draws");
+    cli_check(pixel_is(0u, 0u, CHECK_GRAY) && pixel_is(7u, 7u, CHECK_GRAY) && pixel_is(0u, 8u, CHECK_YELLOW) &&
+                  pixel_is(7u, 15u, CHECK_YELLOW) && pixel_is(8u, 0u, CHECK_BLACK) && pixel_is(0u, 16u, CHECK_BLACK),
+              "a tile of 16 by 8 turned across its diagonal draws 8 by 16, its left at the top");
+    cli_check(pixel_is(16u, 0u, CHECK_YELLOW) && pixel_is(23u, 7u, CHECK_YELLOW) && pixel_is(16u, 8u, CHECK_GRAY) &&
+                  pixel_is(23u, 15u, CHECK_GRAY) && pixel_is(24u, 0u, CHECK_BLACK),
+              "the flip down comes after the diagonal, and puts the left of the tile at the bottom");
+    // the tile takes a top row of red, and the diagonal puts that row in the left column
+    for (unsigned int at = 0u; at < 16u; at += 1u)
+    {
+        s_tiles[at] = CHECK_RED;
+    }
+    cli_check(shown_of(s_text, CHECK_MAP("2", "1", "16", "16", "536870913,2684354561")) &&
+                  pixel_is(0u, 0u, CHECK_RED) && pixel_is(0u, 15u, CHECK_RED) && pixel_is(7u, 0u, CHECK_GRAY) &&
+                  pixel_is(23u, 0u, CHECK_RED) && pixel_is(23u, 15u, CHECK_RED) && pixel_is(16u, 0u, CHECK_GRAY),
+              "the flip across comes after the diagonal, and puts the top of the tile at the right");
+    for (unsigned int at = 0u; at < 16u; at += 1u)
+    {
+        s_tiles[at] = (at < 8u) ? CHECK_GRAY : CHECK_YELLOW;
+    }
+    cli_check(shown_of(s_text, CHECK_MAP("2", "1", "16", "16", "268435457,0")) && pixel_is(0u, 8u, CHECK_GRAY) &&
+                  pixel_is(8u, 8u, CHECK_YELLOW) && pixel_is(0u, 7u, CHECK_BLACK),
+              "the bit of the turn of a hexagon does not turn a tile of an orthogonal map");
+    static const char below[] = CHECK_MAP("5", "8", "8", "4",
+                                          "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,"
+                                          "0,0,0,0,0,0,0,536870913,0,0");
+    cli_check(shown_of(s_text, below) && pixel_is(16u, 16u, CHECK_GRAY) && pixel_is(23u, 23u, CHECK_GRAY) &&
+                  pixel_is(16u, 15u, CHECK_BLACK) && pixel_is(24u, 16u, CHECK_BLACK),
+              "a turned tile whose cell is 2 rows below the view shows its top in the view");
+}
+
 // whether an edge of the surface goes from x0, y0 to x1, y1
 static int edge_found(float x0, float y0, float x1, float y1)
 {
@@ -231,6 +271,7 @@ int program_main(int word_count, char **words)
     cli_check(compositor_begun(), "the compositor of the check begins");
     cells_checked();
     reach_checked();
+    turns_checked();
     shadows_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return cli_on_check();

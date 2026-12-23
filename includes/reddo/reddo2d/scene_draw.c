@@ -215,7 +215,8 @@ static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned i
 }
 
 // The tile of the gid `raw` of `map`, with its flips, at the top left of its cell `x`, `y` in 16.16. A tile taller
-// than the cell grows up from the bottom of the cell, as Tiled draws it. A tile with the flag `shadow` is the renderer
+// than the cell grows up from the bottom of the cell, as Tiled draws it. A tile that turns across its diagonal is as
+// high as it was wide, and its bottom stays on the bottom of the cell. A tile with the flag `shadow` is the renderer
 // of a caster with no self shadows, at the cutoff of Unity, on each layer
 static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, embed_u32 raw, embed_i32 x,
                       embed_i32 y, embed_u32 layer, embed_u32 light)
@@ -239,11 +240,14 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
         0,
         0,
     };
+    const int diagonal = (raw & REDDO2D_MAP_FLIP_DIAGONAL) != 0u;
     const embed_u32 flip = (((raw & REDDO2D_MAP_FLIP_ACROSS) != 0u) ? COMPOSITOR_FLIP_ACROSS : 0u) |
-                           (((raw & REDDO2D_MAP_FLIP_DOWN) != 0u) ? COMPOSITOR_FLIP_DOWN : 0u);
+                           (((raw & REDDO2D_MAP_FLIP_DOWN) != 0u) ? COMPOSITOR_FLIP_DOWN : 0u) |
+                           (diagonal ? COMPOSITOR_FLIP_DIAGONAL : 0u);
     // the tiles of a tileset are inside 32767 pixels
-    draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_height) - REDDO2D_FIXED((embed_i32)tileset->tile_height), 0,
-                0, &frame, light, flip, role);
+    const embed_i32 high = (embed_i32)(diagonal ? tileset->tile_width : tileset->tile_height);
+    draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_height) - REDDO2D_FIXED(high), 0, 0, &frame, light, flip,
+                role);
 }
 
 // The tiles of the layer `at` of `map` that the view shows. The cells reach past the view by the tiles that the largest

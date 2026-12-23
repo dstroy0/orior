@@ -251,7 +251,7 @@ typedef struct
 // The answer is REDDO2D_READ, or one of these refusals at the line of the `atlas` or `map` statement in `line_out`:
 // - REDDO2D_TEXT_LONG for the name of a sprite past REDDO2D_CHAIN_BYTES, or a path past REDDO2D_MAP_PATH_BYTES.
 // - REDDO2D_TABLE_FULL for more sprites, frames or images than the scene holds.
-// - REDDO2D_RANGE for a turned region, or a map whose tiles turn across the diagonal or as a hexagon turns.
+// - REDDO2D_RANGE for a turned region.
 // - REDDO2D_UNKNOWN for a tileset of single images, with no image of its own.
 // - REDDO2D_NO_CELL where the pool has no cell for a sort.
 // - REDDO2D_NAME_UNKNOWN, at the line of the `light` statement, for a sprite light whose sprite the atlases do not

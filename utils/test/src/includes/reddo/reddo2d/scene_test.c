@@ -8,8 +8,8 @@
 // The lights of a game come to the compositor as lamps in their order. The edges of the casters and the normal maps of
 // the lit regions come with them. A sprite caster gives the outline of its sprite, mirrored with its instance.
 //
-// Last, the make refuses a turned region and a tile turned across its diagonal. It also refuses a sprite name past its
-// bound and a tileset with no image. Then it refuses a sprite light with no sprite, and a sprite caster with no sprite
+// Last, the make refuses a turned region. It also refuses a sprite name past its bound and a tileset with no image.
+// Then it refuses a sprite light with no sprite, and a sprite caster with no sprite
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -975,20 +975,13 @@ static void refusals_checked(void)
                   (map_of(s_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_RANGE) && (line == 3u),
               "a turned region does not draw, at the line of its atlas");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
-    cli_check((atlas_of(s_atlas_text) == REDDO2D_READ) &&
-                  (map_of("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"
-                          "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\" "
-                          "columns=\"1\"><image source=\"t.png\" width=\"8\" height=\"8\"/></tileset>"
-                          "<layer width=\"1\" height=\"1\"><data encoding=\"csv\">536870913</data></layer></map>") ==
-                   REDDO2D_READ) &&
-                  (scene_of(&line) == REDDO2D_RANGE) && (line == 4u),
-              "a tile turned across its diagonal does not draw, at the line of its map");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
-    cli_check((map_of("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"
-                      "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\"/></map>") ==
-               REDDO2D_READ) &&
-                  (scene_of(&line) == REDDO2D_UNKNOWN) && (line == 4u),
-              "a tileset of single images, with no image of its own, does not draw");
+    cli_check(
+        (atlas_of(s_atlas_text) == REDDO2D_READ) &&
+            (map_of("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"
+                    "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\"/></map>") ==
+             REDDO2D_READ) &&
+            (scene_of(&line) == REDDO2D_UNKNOWN) && (line == 4u),
+        "a tileset of single images, with no image of its own, does not draw");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check(
         (game_of(

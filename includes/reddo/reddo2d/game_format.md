@@ -157,9 +157,9 @@ Inside `far`, `near` and `front`, the layers draw in the order of the map. A map
 `front`.
 
 A layer of tiles draws the tiles in the view alone. Its parallax moves it by that share of the moves of the
-view, and its opacity and its offset apply. A tile can flip across and down, and a tile that turns across its
-diagonal does not draw, and the game stops at its start. A tileset needs an image of its own. The image is a PNG file
-or an SVG file.
+view, and its opacity and its offset apply. A tile can flip across and down, and it can turn across its diagonal. A
+tile that turns is as high as it was wide, and its bottom stays on the bottom of its cell. A tileset needs an image
+of its own. The image is a PNG file or an SVG file.
 
 The sprites and the tiles draw at the pixels of the window. The view shows at the largest whole scale that fits the
 window. Each skeleton bakes again at that scale, and each SVG paints at that scale. A PNG takes each pixel as a square

@@ -271,8 +271,7 @@ static unsigned int scene_map_uses_put(const Reddo2dSceneCfg *args, Reddo2dScene
     for (unsigned int file = 0u; file < game->count.maps; file += 1u)
     {
         const Reddo2dMap *const map = args->maps[file];
-        unsigned int answer =
-            ((map->flips & (REDDO2D_MAP_FLIP_DIAGONAL | REDDO2D_MAP_TURN)) != 0u) ? REDDO2D_RANGE : REDDO2D_READ;
+        unsigned int answer = REDDO2D_READ;
         for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < map->tilesets_count); at += 1u)
         {
             const Reddo2dMapTileset *const tileset = &map->tilesets[at];
