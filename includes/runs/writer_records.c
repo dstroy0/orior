@@ -299,7 +299,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
     // the list copied into a cell of its size, each name trimmed of the spaces about it and ended by a 0 in place. Also
     // a place for each line in a cell of their count
     const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->list_entries, .cap = POOL_BYTES});
-    char *const names = g_platform_guard->persistent_buf_alloc(size + 1u, g_query_owner);
+    char *const names = g_platform_guard->temporary_buf_alloc(size + 1u, g_query_owner);
     unsigned int lines = 1u;
     for (size_t at = 0u; at < size; at += 1u)
     {

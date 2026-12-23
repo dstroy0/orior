@@ -305,7 +305,8 @@ int query_sweep_run(const QueryLoopCfg *args)
     }
     EMBED_CALL(sweep_path, SweepCtx, .context_read = context, .relative = "build/qry_sweep/scratch.bin",
                .path = s_scratch);
-    s_bytes = g_platform_guard->persistent_buf_alloc(QUERY_SWEEP_READ_BYTES, g_query_owner);
+    // the call gives the bytes back before it returns: the temporary tier, whose large region holds them
+    s_bytes = g_platform_guard->temporary_buf_alloc(QUERY_SWEEP_READ_BYTES, g_query_owner);
     static unsigned long long s_rates[QUERY_SWEEP_ENTRIES][QUERY_SWEEP_ROUNDS];
     const int timed = s_bytes != NULL;
     if (timed)

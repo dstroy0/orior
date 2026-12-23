@@ -151,11 +151,12 @@ EMBED_INLINE int query_line_same(const LeavesCtx *args)
 // the reach on diagonal `k` before step `d`, as the band of that step records it
 #define QUERY_TRACED(diff_, d_, k_) (diff_)->band[((d_) * (d_)) + ((k_) + (d_))]
 
-// `count` items of `size` bytes each in a cell of their own, NULL where none are or the cells cannot meet them
+// `count` items of `size` bytes each in a cell of their own, NULL where none are or the cells cannot meet them. The
+// cell ends with the show of its file: the temporary tier
 EMBED_INLINE void *query_diff_part(const LeavesCtx *args)
 {
     size_t size = args->size_size;
-    return (args->count > 0ULL) ? g_platform_guard->persistent_buf_alloc(args->count * size, g_query_owner) : NULL;
+    return (args->count > 0ULL) ? g_platform_guard->temporary_buf_alloc(args->count * size, g_query_owner) : NULL;
 }
 
 // the lines of `before` and `after` counted, then cut into cells of their counts, with the reach over every diagonal
@@ -354,6 +355,21 @@ EMBED_INLINE void query_render(const LeavesCtx *args)
                .displayed = args->displayed);
 }
 
+// the cells of `diff` given back, the last cell first, and the diff empty
+EMBED_INLINE void query_diff_released(const LeavesCtx *args)
+{
+    g_platform_guard->buf_release(args->diff->change_length, g_query_owner);
+    g_platform_guard->buf_release((void *)args->diff->change_line, g_query_owner);
+    g_platform_guard->buf_release(args->diff->change, g_query_owner);
+    g_platform_guard->buf_release(args->diff->band, g_query_owner);
+    g_platform_guard->buf_release(args->diff->reach, g_query_owner);
+    g_platform_guard->buf_release(args->diff->after_length, g_query_owner);
+    g_platform_guard->buf_release((void *)args->diff->after, g_query_owner);
+    g_platform_guard->buf_release(args->diff->before_length, g_query_owner);
+    g_platform_guard->buf_release((void *)args->diff->before, g_query_owner);
+    memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = sizeof(*args->diff)});
+}
+
 void query_leaf_show(const QueryPathTreeCtx *args)
 {
     static const char *const s_text[] = {"khw", "krs", "klq", "klm", "md", "tsv", "txt", "h", "gsm", NULL};
@@ -383,28 +399,10 @@ void query_leaf_show(const QueryPathTreeCtx *args)
             mmgr_line_put(args->displayed, name);
             mmgr_line_ch(args->displayed, ':');
             EMBED_CALL(query_render, LeavesCtx, .diff_read = &diff, .changes = changes, .displayed = args->displayed);
-            g_platform_guard->buf_release((void *)diff.before, g_query_owner);
-            g_platform_guard->buf_release(diff.before_length, g_query_owner);
-            g_platform_guard->buf_release((void *)diff.after, g_query_owner);
-            g_platform_guard->buf_release(diff.after_length, g_query_owner);
-            g_platform_guard->buf_release(diff.reach, g_query_owner);
-            g_platform_guard->buf_release(diff.band, g_query_owner);
-            g_platform_guard->buf_release(diff.change, g_query_owner);
-            g_platform_guard->buf_release((void *)diff.change_line, g_query_owner);
-            g_platform_guard->buf_release(diff.change_length, g_query_owner);
-            memor.set(&(MemoriaCfg){.dst = (&diff), .val = 0, .bytes = sizeof(diff)});
+            EMBED_CALL(query_diff_released, LeavesCtx, .diff = &diff);
             return;
         }
-        g_platform_guard->buf_release((void *)diff.before, g_query_owner);
-        g_platform_guard->buf_release(diff.before_length, g_query_owner);
-        g_platform_guard->buf_release((void *)diff.after, g_query_owner);
-        g_platform_guard->buf_release(diff.after_length, g_query_owner);
-        g_platform_guard->buf_release(diff.reach, g_query_owner);
-        g_platform_guard->buf_release(diff.band, g_query_owner);
-        g_platform_guard->buf_release(diff.change, g_query_owner);
-        g_platform_guard->buf_release((void *)diff.change_line, g_query_owner);
-        g_platform_guard->buf_release(diff.change_length, g_query_owner);
-        memor.set(&(MemoriaCfg){.dst = (&diff), .val = 0, .bytes = sizeof(diff)});
+        EMBED_CALL(query_diff_released, LeavesCtx, .diff = &diff);
     }
     mmgr_line_put(args->displayed, name);
     if (args->stored_size > args->tree_size)
