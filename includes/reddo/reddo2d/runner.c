@@ -27,22 +27,37 @@ typedef struct
     unsigned int height_room;
 } RunSize;
 
-// The count of sets of rendering layers that the objects of `game` name, with the Default layer of the tiles, from 1 to
-// COMPOSITOR_LIGHT_SETS. A game of more sets gives the same pixels, as the compositor makes the light of a set again
+// The set `rendering` put last in the `count` sets at `found`, where they do not hold it and have room for it. The
+// answer is the new count, COMPOSITOR_LIGHT_SETS at most
+static unsigned int run_light_set_put(embed_u32 found[COMPOSITOR_LIGHT_SETS], unsigned int count, embed_u32 rendering)
+{
+    unsigned int at = 0u;
+    while ((at < count) && (found[at] != rendering))
+    {
+        at += 1u;
+    }
+    if ((at < count) || (count == COMPOSITOR_LIGHT_SETS))
+    {
+        return count;
+    }
+    found[count] = rendering;
+    return count + 1u;
+}
+
+// The count of sets of rendering layers that the objects and the tilemaps of `game` name, from 1 to
+// COMPOSITOR_LIGHT_SETS. The Default layer is one of them, as a layer with no tilemap is on it. A game of more sets
+// gives the same pixels, as the compositor makes the light of a set again
 static unsigned int run_light_sets(const Reddo2dGame *game)
 {
     embed_u32 found[COMPOSITOR_LIGHT_SETS] = {REDDO2D_RENDERING_DEFAULT};
     unsigned int count = 1u;
-    for (unsigned int object = 0u; (object < game->count.objects) && (count < COMPOSITOR_LIGHT_SETS); object += 1u)
+    for (unsigned int object = 0u; object < game->count.objects; object += 1u)
     {
-        const embed_u32 rendering = game->objects[object].rendering;
-        unsigned int at = 0u;
-        while ((at < count) && (found[at] != rendering))
-        {
-            at += 1u;
-        }
-        found[count] = rendering;
-        count += (at == count) ? 1u : 0u;
+        count = run_light_set_put(found, count, game->objects[object].rendering);
+    }
+    for (unsigned int at = 0u; at < game->count.tilemaps; at += 1u)
+    {
+        count = run_light_set_put(found, count, game->tilemaps[at].rendering);
     }
     return count;
 }

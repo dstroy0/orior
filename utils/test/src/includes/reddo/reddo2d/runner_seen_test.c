@@ -4,8 +4,8 @@
 // check writes a game with a room larger than its view into a folder, and draws it with each view.
 //
 // Each thing of the game has the same pixels in both views, moved by the way from one view to the other. The view of
-// the editor also shows an instance outside the view of the game. The last check draws the lights example with both
-// views
+// the editor also shows an instance outside the view of the game. The lights example draws with both views. Last, the
+// runner takes room for the light of each set of rendering layers that its game names
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
@@ -336,6 +336,42 @@ static void hidden_lights_checked(void)
     EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
 }
 
+// the count of sets of rendering layers that the runner keeps for a lit game with the lines `lines`, 0 for a refusal
+static unsigned int sets_of(const char *lines)
+{
+    static char text[1024];
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "game sets\nview 8 4\natlas a a.atlas\nmap one one.tmx\nmap two one.tmx\n"
+                         "light torch spot outer_radius 8\nobject hero sprite_index a.hero light torch\n"
+                         "instance hero 6 3\n");
+    mmgr_line_put(&line, lines);
+    (void)mmgr_line_finish(&line);
+    text_written("sets.game", text);
+    path_of("sets.game", path);
+    if (!begun(path, SEEN_WIDTH, SEEN_HEIGHT))
+    {
+        return 0u;
+    }
+    const unsigned int sets = s_runner.compositor.limits.lit;
+    EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
+    return sets;
+}
+
+// A lit tile keeps the light of each set of rendering layers that the objects and the tilemaps name. The hero and a
+// tile with no tilemap are on the Default layer
+static void sets_checked(void)
+{
+    cli_check((sets_of("") == 1u) && (sets_of("tilemap one back\n") == 1u),
+              "a game whose tiles are all on the Default layer keeps the light of one set");
+    cli_check((sets_of("tilemap one back rendering_layers 1\n") == 2u) &&
+                  (sets_of("tilemap one back rendering_layers 1\ntilemap two back rendering_layers 0,1\n") == 3u),
+              "a tilemap on other rendering layers adds its set");
+    cli_check(sets_of("object rock rendering_layers 2\ntilemap one back rendering_layers 2\n"
+                      "tilemap two back rendering_layers 2\n") == 2u,
+              "a set that an object and two tilemaps share counts one time");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -347,5 +383,6 @@ int program_main(int word_count, char **words)
     lights_checked();
     hidden_checked();
     hidden_lights_checked();
+    sets_checked();
     return cli_on_check();
 }
