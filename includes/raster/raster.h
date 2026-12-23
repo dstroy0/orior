@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster.h: pixels, and all that the code draws into them. A raster is BGRA words over pixels that its caller passes
 // it. The calls fill a rectangle, blend it by its color's alpha and clip it to the raster. They fill a rectangle with
-// round corners, draw a line, and blend a mask of coverage bytes in a color inside a clip. They draw a soft dot, the
-// stamp of one, and a raster at a whole factor into a larger one. Nothing else touches a pixel (includes_raster.c,
-// raster_scaled.c)
+// round corners, draw a line, and blend a mask of coverage bytes in a color inside a clip. They draw a soft dot and the
+// stamp of one.
+//
+// The calls put a raster at a whole factor into a larger one, and a rectangle of a raster at any size into another.
+// Nothing else touches a pixel (includes_raster.c, raster_scaled.c, raster_stretched.c)
 #ifndef RASTER_H
 #define RASTER_H
 // a scale that leaves a size as it is: every scale is a percent
 #define SCALE_ONE 100
 
 #include "embed_dispatch_layout.h"
+#include "embed_types.h"
 
 typedef struct RasterWidthXCfg RasterWidthXCfg;
 typedef struct RasterRadiusWorkCfg RasterRadiusWorkCfg;
@@ -31,11 +34,12 @@ typedef struct RasterRectCfg RasterRectCfg;
 typedef struct RasterCfg RasterCfg;
 typedef struct RasterOneCfg RasterOneCfg;
 typedef struct RasterScaledCfg RasterScaledCfg;
+typedef struct RasterStretchedCfg RasterStretchedCfg;
 
 // A color: alpha, red, green and blue, each a byte, as 0xAARRGGBB, the word a BGRA pixel holds in memory on a
 // little-endian machine
 typedef unsigned int Color;
-#define RGBA(red_, green_, blue_, alpha_)                                                                          \
+#define RGBA(red_, green_, blue_, alpha_)                                                                              \
     (((Color)(alpha_) << 24u) | ((Color)(red_) << 16u) | ((Color)(green_) << 8u) | (Color)(blue_))
 #define FORMATS_RGB(red_, green_, blue_) RGBA((red_), (green_), (blue_), 0xffu)
 #define ALPHA_OF(color_) (((color_) >> 24u) & 0xffu)
@@ -449,6 +453,29 @@ struct RasterScaledCfg
     Rect *written_out;
 };
 
+// The rectangle of `source` from `from_x`, `from_y` across `from_width` and down `from_height`, each in 16.16 pixels,
+// put into the rectangle `place` of `target`. A pixel of the target reads the place of its middle in the source. Where
+// `linear` is 1, it blends the four pixels round that place, and a place past an edge takes the pixel of the edge. Else
+// it takes the pixel that holds the place.
+//
+// Where `part` is not NULL, only the pixels of the target inside `part` change. The clip of the target stops each write
+// outside it. The call takes no cell. The answer is 1, or 0 where a raster has no pixels, a size is below 1, or `place`
+// is not inside the target (raster_stretched.c)
+unsigned int raster_stretched(const RasterStretchedCfg *args);
+
+struct RasterStretchedCfg
+{
+    Raster *target;
+    const Raster *source;
+    embed_i32 from_x;
+    embed_i32 from_y;
+    embed_i32 from_width;
+    embed_i32 from_height;
+    Rect place;
+    unsigned int linear;
+    const Rect *part;
+};
+
 typedef struct
 {
     unsigned int (*pitch)(const RasterWidthCfg *args);
@@ -628,10 +655,12 @@ EMBED_TABLE_STORAGE RasterColorNs raster_raster_color EMBED_UNUSED = {
 typedef struct
 {
     unsigned int (*scaled)(const RasterScaledCfg *args);
+    unsigned int (*stretched)(const RasterStretchedCfg *args);
 } RasterScaledNs;
-EMBED_TABLE_LAYOUT(RasterScaledNs, scaled);
+EMBED_TABLE_LAYOUT(RasterScaledNs, scaled, stretched);
 EMBED_TABLE_STORAGE RasterScaledNs raster_scale EMBED_UNUSED = {
     .scaled = raster_scaled,
+    .stretched = raster_stretched,
 };
 
 #endif

@@ -10,8 +10,8 @@
 #include "../../../../../includes/window/block.h"
 #include "../cli/cli_check.h"
 
-static void row_positioned(Raster *raster, const unsigned char *cover, unsigned int width, int left, int right,
-                           int y, Color color);
+static void row_positioned(Raster *raster, const unsigned char *cover, unsigned int width, int left, int right, int y,
+                           Color color);
 
 // the red channel of a pixel
 static unsigned int red_of(Color color)
@@ -26,10 +26,9 @@ static void stamps_checked(void)
     const float radii[5] = {0.5f, 0.563f, 0.64f, 0.716f, 2.0f};
     Raster whole_dots;
     Raster stamped_dots;
-    cli_check(
-        EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &whole_dots, .width = 12u, .height = 12u) &&
-            EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &stamped_dots, .width = 12u, .height = 12u),
-        "two rasters for the stamps are made");
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &whole_dots, .width = 12u, .height = 12u) &&
+                  EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &stamped_dots, .width = 12u, .height = 12u),
+              "two rasters for the stamps are made");
     const unsigned long long bytes = (unsigned long long)whole_dots.width * whole_dots.height * sizeof(Color);
     unsigned int same = 1u;
     for (unsigned int place = 0u; place < 16u; place += 1u)
@@ -69,7 +68,7 @@ static void stamps_checked(void)
             }
         }
     }
-    cli_check(same, "a stamp draws a dot of each radius to the same pixels as the dot drawn whole at its place");
+    cli_check(same != 0u, "a stamp draws a dot of each radius to the same pixels as the dot drawn whole at its place");
     whole_dots.pixels = NULL;
     stamped_dots.pixels = NULL;
 }
@@ -182,8 +181,8 @@ static void pictures_checked(void)
 }
 
 // a row stretched to coverage and that coverage put down, as the code makes and blits a stage of a movement
-static void row_positioned(Raster *raster, const unsigned char *cover, unsigned int width, int left, int right,
-                           int y, Color color)
+static void row_positioned(Raster *raster, const unsigned char *cover, unsigned int width, int left, int right, int y,
+                           Color color)
 {
     static unsigned char s_out[256];
     int x = 0;
@@ -216,18 +215,115 @@ static void scaled_checked(void)
     }
     const Rect part = {2, 1, 5, 5};
     Rect written = {0, 0, 0, 0};
-    cli_check((EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &target, .source = &source,
-                          .clear = clear, .part = &part, .written_out = &written) == 3u) &&
+    cli_check((EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &target, .source = &source, .clear = clear,
+                          .part = &part, .written_out = &written) == 3u) &&
                   (written.x == 7) && (written.y == 3) && (written.width == 3) && (written.height == 3) &&
                   (s_target[(3u * 11u) + 7u] == 6u) && (s_target[(5u * 11u) + 9u] == 6u) &&
                   (s_target[(3u * 11u) + 6u] == 0u) && (s_target[(2u * 11u) + 7u] == 0u) && (s_target[0] == 0u),
               "a part of a raster scales alone, cut to the source, and gives the rectangle that it wrote");
     target.width = 2u;
     s_target[0] = 0u;
-    cli_check((EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &target, .source = &source,
-                          .clear = clear) == 0u) &&
+    cli_check((EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &target, .source = &source, .clear = clear) ==
+               0u) &&
                   (s_target[0] == 0u),
               "a source larger than the target scales nothing and writes nothing");
+}
+
+// A source of 2 by 1, black and white, stretched to 4 by 1. The middles of the target read -0.25, 0.25, 0.75 and 1.25
+static void stretched_checked(void)
+{
+    static const Color s_source[2] = {0xff000000u, 0xffffffffu};
+    static Color s_target[4];
+    const Raster source = {2u, 1u, (Color *)s_source, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster target = {4u, 1u, s_target, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    cli_check((EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                          .from_width = 2 * 65536, .from_height = 65536, .place = {0, 0, 4, 1}, .linear = 1u) == 1u) &&
+                  (s_target[0] == 0xff000000u) && (s_target[1] == 0xff404040u) && (s_target[2] == 0xffbfbfbfu) &&
+                  (s_target[3] == 0xffffffffu),
+              "a blended stretch reads the middle of each pixel and keeps the edges");
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                     .from_width = 2 * 65536, .from_height = 65536, .place = {0, 0, 4, 1});
+    cli_check((s_target[1] == 0xff000000u) && (s_target[2] == 0xffffffffu), "a stretch by points takes whole pixels");
+    s_target[0] = 7u;
+    s_target[3] = 7u;
+    const Rect part = {1, 0, 2, 1};
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source, .from_x = 65536,
+                     .from_width = 65536, .from_height = 65536, .place = {0, 0, 4, 1}, .part = &part);
+    cli_check((s_target[0] == 7u) && (s_target[1] == 0xffffffffu) && (s_target[2] == 0xffffffffu) &&
+                  (s_target[3] == 7u),
+              "a part changes its own pixels alone");
+    cli_check(EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                         .from_width = 65536, .from_height = 65536, .place = {1, 0, 4, 1}) == 0u,
+              "a place past the target is refused");
+    cli_check((EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                          .from_height = 65536, .place = {0, 0, 4, 1}) == 0u) &&
+                  (EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                              .from_width = 65536, .from_height = 65536, .place = {0, 0, 4, 0}) == 0u) &&
+                  (s_target[0] == 7u) && (s_target[3] == 7u),
+              "a stretch with no size is refused and writes nothing");
+}
+
+// A target of 3 by 1 over a source of 2 by 1 has the middle of its second pixel at the place 1 exactly. That place is
+// the start of the second pixel of the source, and half way between the middles of the two
+static void stretched_middles_checked(void)
+{
+    static const Color s_source[2] = {0xff000000u, 0xffffffffu};
+    static Color s_target[3];
+    const Raster source = {2u, 1u, (Color *)s_source, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster target = {3u, 1u, s_target, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                     .from_width = 2 * 65536, .from_height = 65536, .place = {0, 0, 3, 1});
+    cli_check((s_target[0] == 0xff000000u) && (s_target[1] == 0xffffffffu) && (s_target[2] == 0xffffffffu),
+              "a place at the start of a pixel takes that pixel");
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                     .from_width = 2 * 65536, .from_height = 65536, .place = {0, 0, 3, 1}, .linear = 1u);
+    cli_check(s_target[1] == 0xff808080u, "a place half way between two pixels blends half of each");
+}
+
+// A source of 2 by 2 goes down in the same way as it goes across. At its own size it goes over pixel for pixel, and a
+// rectangle that starts past an edge takes the pixels of the edge. The clip of the target stops each write outside it
+static void stretched_rows_checked(void)
+{
+    static const Color s_source[4] = {0x10203040u, 0x50607080u, 0x90a0b0c0u, 0xd0e0f000u};
+    static Color s_target[4u * 4u];
+    const Raster source = {2u, 2u, (Color *)s_source, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster target = {4u, 4u, s_target, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                     .from_width = 2 * 65536, .from_height = 2 * 65536, .place = {1, 1, 2, 2}, .linear = 1u);
+    cli_check((s_target[5] == s_source[0]) && (s_target[6] == s_source[1]) && (s_target[9] == s_source[2]) &&
+                  (s_target[10] == s_source[3]) && (s_target[4] == 0u) && (s_target[7] == 0u) && (s_target[1] == 0u) &&
+                  (s_target[13] == 0u),
+              "a stretch to the same size copies each pixel");
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source, .from_x = -65536,
+                     .from_y = 65536, .from_width = 2 * 65536, .from_height = 2 * 65536, .place = {1, 1, 2, 2});
+    cli_check((s_target[5] == s_source[2]) && (s_target[6] == s_source[2]) && (s_target[9] == s_source[2]) &&
+                  (s_target[10] == s_source[2]),
+              "a place past an edge takes the pixel of the edge");
+    // the middles of the rows read -0.25, 0.25, 0.75 and 1.25, and each channel blends by itself
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                     .from_width = 65536, .from_height = 2 * 65536, .place = {0, 0, 1, 4}, .linear = 1u);
+    cli_check((s_target[0] == 0x10203040u) && (s_target[4] == 0x30405060u) && (s_target[8] == 0x708090a0u) &&
+                  (s_target[12] == 0x90a0b0c0u),
+              "a blended stretch goes down as it goes across, each channel alone");
+    target.clip = (Rect){2, 0, 1, 1};
+    s_target[1] = 7u;
+    s_target[3] = 7u;
+    s_target[6] = 7u;
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                     .from_width = 2 * 65536, .from_height = 2 * 65536, .place = {0, 0, 4, 4});
+    cli_check((s_target[2] == s_source[1]) && (s_target[1] == 7u) && (s_target[3] == 7u) && (s_target[6] == 7u),
+              "the clip of the target stops each write outside it");
+    const Rect apart = {3, 3, 1, 1};
+    s_target[15] = 7u;
+    cli_check(
+        (EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                    .from_width = 2 * 65536, .from_height = 2 * 65536, .place = {0, 0, 4, 4}, .part = &apart) == 1u) &&
+            (s_target[15] == 7u),
+        "a part outside the clip changes nothing");
+    target.pixels = NULL;
+    cli_check(EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &target, .source = &source,
+                         .from_width = 65536, .from_height = 65536, .place = {0, 0, 1, 1}) == 0u,
+              "a stretch into a raster with no pixels is refused");
 }
 
 int program_main(int word_count, char **words)
@@ -236,6 +332,9 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     scaled_checked();
+    stretched_checked();
+    stretched_middles_checked();
+    stretched_rows_checked();
     cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
@@ -255,8 +354,8 @@ int program_main(int word_count, char **words)
               "a fill leaves the pixels about its rectangle");
 
     const Color black = FORMATS_RGB(0u, 0u, 0u);
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster,
-               .rect = (Rect){-2, -2, 100, 100}, .color = black);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){-2, -2, 100, 100},
+               .color = black);
     cli_check((raster.pixels[0] == 0xff000000u) && (raster.pixels[31] == 0xff000000u),
               "a fill past the raster's edges is clipped to the raster");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 8, 4},
@@ -279,12 +378,12 @@ int program_main(int word_count, char **words)
                 const unsigned int color_green = (over * 3u) & 255u;
                 const unsigned int color_blue = 255u - over;
                 raster.pixels[0] = FORMATS_RGB(background_red, background_green, background_blue);
-                EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster,
-                           .rect = (Rect){0, 0, 1, 1}, .color = RGBA(color_red, color_green, color_blue, share));
+                EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1, 1},
+                           .color = RGBA(color_red, color_green, color_blue, share));
                 const Color required =
                     FORMATS_RGB(((color_red * share) + (background_red * (255u - share)) + 127u) / 255u,
-                            ((color_green * share) + (background_green * (255u - share)) + 127u) / 255u,
-                            ((color_blue * share) + (background_blue * (255u - share)) + 127u) / 255u);
+                                ((color_green * share) + (background_green * (255u - share)) + 127u) / 255u,
+                                ((color_blue * share) + (background_blue * (255u - share)) + 127u) / 255u);
                 wrong += (raster.pixels[0] != required) ? 1ULL : 0ULL;
             }
         }
@@ -296,26 +395,24 @@ int program_main(int word_count, char **words)
     const Color white = FORMATS_RGB(0xffu, 0xffu, 0xffu);
     const Rect whole = {0, 0, 8, 4};
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole, .color = black);
-    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = &raster, .mask_bits = &mask, .x = 3,
-               .y = 1, .color = white, .clip = whole);
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = &raster, .mask_bits = &mask, .x = 3, .y = 1,
+               .color = white, .clip = whole);
     cli_check(raster.pixels[(1u * 8u) + 3u] == 0xffffffffu, "a pixel a mask covers whole takes the color whole");
     cli_check(raster.pixels[(1u * 8u) + 4u] == 0xff000000u, "a pixel a mask leaves bare retains its ground");
     cli_check(red_of(raster.pixels[(2u * 8u) + 3u]) == 0x80u, "a pixel a mask covers by half takes half the color");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole, .color = black);
-    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = &raster, .mask_bits = &mask, .x = 3,
-               .y = 1, .color = white, .clip = (Rect){4, 0, 4, 4});
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = &raster, .mask_bits = &mask, .x = 3, .y = 1,
+               .color = white, .clip = (Rect){4, 0, 4, 4});
     cli_check(raster.pixels[(1u * 8u) + 3u] == 0xff000000u, "a mask draws nothing outside the clip");
     cli_check(raster.pixels[(1u * 8u) + 4u] == 0xff000000u, "a mask's bare pixel inside the clip stays bare");
-    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = &raster, .mask_bits = &mask, .x = -1,
-               .y = -1, .color = white, .clip = whole);
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = &raster, .mask_bits = &mask, .x = -1, .y = -1,
+               .color = white, .clip = whole);
     cli_check(red_of(raster.pixels[0]) == 0x40u, "a mask partly off the raster draws the pixel of it that is on");
 
-    Rect met =
-        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = whole, .other = (Rect){5, 2, 10, 10});
+    Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = whole, .other = (Rect){5, 2, 10, 10});
     cli_check((met.x == 5) && (met.y == 2) && (met.width == 3) && (met.height == 2),
               "two rectangles meet in their overlap");
-    met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = (Rect){0, 0, 2, 2},
-                     .other = (Rect){5, 5, 1, 1});
+    met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = (Rect){0, 0, 2, 2}, .other = (Rect){5, 5, 1, 1});
     cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = met), "rectangles apart meet in none");
     cli_check(EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = whole, .x = 7, .y = 3) &&
                   !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = whole, .x = 8, .y = 3),
@@ -357,8 +454,7 @@ int program_main(int word_count, char **words)
               "a corner cut to a ground raster positions its pixel bare");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole, .color = white);
     EMBED_CALL(raster_rect_radius_background.corners_cut, RasterRectRadiusBackgroundCfg, .raster = &raster,
-               .rect = whole, .radius = 3u,
-               .background_fill = (Under){&under, RGBA(0xffu, 0x00u, 0x00u, 0x80u)});
+               .rect = whole, .radius = 3u, .background_fill = (Under){&under, RGBA(0xffu, 0x00u, 0x00u, 0x80u)});
     cli_check((red_of(raster.pixels[0]) > 0x40u) && (((raster.pixels[0] >> 8u) & 0xffu) > 0x20u),
               "a color over the ground raster is blended into the corner");
     under.pixels = NULL;
@@ -460,8 +556,7 @@ int program_main(int word_count, char **words)
                          .color = RGBA(0xffu, 0xffu, 0xffu, 0x80u)) == 0xff808080u,
               "a half-clear white over black is mid gray");
     const unsigned char grained[4] = {0u, 255u, 0u, 0u};
-    const Under table = {NULL,  RGBA(0xffu, 0x00u, 0x00u, 0x80u), grained, 2u,
-                            black, FORMATS_RGB(0xffu, 0xffu, 0xffu)};
+    const Under table = {NULL, RGBA(0xffu, 0x00u, 0x00u, 0x80u), grained, 2u, black, FORMATS_RGB(0xffu, 0xffu, 0xffu)};
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole, .color = black);
     EMBED_CALL(raster_rect_radius_background.corners_cut, RasterRectRadiusBackgroundCfg, .raster = &raster,
                .rect = whole, .radius = 3u, .background_fill = table);
@@ -475,15 +570,15 @@ int program_main(int word_count, char **words)
     const Under plain_table = {NULL, RGBA(0x00u, 0x00u, 0xffu, 0x40u), NULL, 0u, black};
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole, .color = white);
     EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = &raster,
-               .background_fill = plain_table, .rect = whole, .radius = 2u,
-               .inner = RGBA(0x00u, 0x00u, 0xffu, 0xc0u), .corners_only = 0);
+               .background_fill = plain_table, .rect = whole, .radius = 2u, .inner = RGBA(0x00u, 0x00u, 0xffu, 0xc0u),
+               .corners_only = 0);
     cli_check((raster.pixels[(1u * 8u) + 3u] & 0xffu) == 0xc0u,
               "a pane's middle is the ink at the pane's alpha over the table's color");
     cli_check((raster.pixels[0] & 0xffu) < 0x90u, "a pane's corner pixel lies between the table's tint and the pane's");
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = whole, .color = white);
     EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = &raster,
-               .background_fill = plain_table, .rect = whole, .radius = 2u,
-               .inner = RGBA(0x00u, 0x00u, 0xffu, 0xc0u), .corners_only = 1);
+               .background_fill = plain_table, .rect = whole, .radius = 2u, .inner = RGBA(0x00u, 0x00u, 0xffu, 0xc0u),
+               .corners_only = 1);
     cli_check(raster.pixels[(1u * 8u) + 3u] == 0xffffffffu, "a pane's corners alone leave its middle");
     cli_check((raster.pixels[0] & 0xffu) < 0x90u, "and position its corner pixel");
 
@@ -516,9 +611,8 @@ int program_main(int word_count, char **words)
     const Under dark = {NULL, 0u, NULL, 0u, black};
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 40, 30},
                .color = white);
-    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = &raster, .work = work,
-               .inside = inside, .radius = 4u, .lines = &lines, .holes = NULL, .count = 0u, .table = plain,
-               .clear = dark);
+    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = &raster, .work = work, .inside = inside,
+               .radius = 4u, .lines = &lines, .holes = NULL, .count = 0u, .table = plain, .clear = dark);
     cli_check((raster.pixels[(2u * 40u) + 20u] == top) && (raster.pixels[(3u * 40u) + 20u] == top),
               "the head's line is two pixels of the signal");
     cli_check(raster.pixels[(4u * 40u) + 20u] == 0xffffffffu, "the work's inside is under the head's line");
@@ -533,9 +627,8 @@ int program_main(int word_count, char **words)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 40, 30},
                .color = white);
     const Rect notch = {12, 2, 16, 10};
-    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = &raster, .work = work,
-               .inside = inside, .radius = 4u, .lines = &lines, .holes = &notch, .count = 1u, .table = plain,
-               .clear = dark);
+    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = &raster, .work = work, .inside = inside,
+               .radius = 4u, .lines = &lines, .holes = &notch, .count = 1u, .table = plain, .clear = dark);
     cli_check(raster.pixels[(5u * 40u) + 20u] == 0xffffffffu, "a hole's middle is left to the base");
     cli_check(red_of(raster.pixels[(11u * 40u) + 12u]) < 0x20u, "inside a fillet's arc the hole is the table");
     cli_check(raster.pixels[(2u * 40u) + 7u] == top, "the head's line runs up to the hole's turn");
@@ -569,16 +662,14 @@ int program_main(int word_count, char **words)
         }
     }
     cli_check(arcs_right, "an arc's table holds each pixel's share inside it, at every reach");
-    cli_check(
-        (EMBED_CALL(raster_reach.arc_cover, RasterReachCfg, .reach = 7u, .across = 0u, .down = 0u) == 255u) &&
-            (EMBED_CALL(raster_reach.arc_cover, RasterReachCfg, .reach = 7u, .across = 7u, .down = 7u) == 0u),
-        "a pixel by the center is whole inside and one past the arc is out");
+    cli_check((EMBED_CALL(raster_reach.arc_cover, RasterReachCfg, .reach = 7u, .across = 0u, .down = 0u) == 255u) &&
+                  (EMBED_CALL(raster_reach.arc_cover, RasterReachCfg, .reach = 7u, .across = 7u, .down = 7u) == 0u),
+              "a pixel by the center is whole inside and one past the arc is out");
     cli_check(EMBED_CALL(raster_reach.arc_cover, RasterReachCfg, .reach = 90u, .across = 0u, .down = 0u) == 255u,
               "a reach past the tables is worked out");
     cli_check(EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg) != 0ULL,
               "a raster's bytes are a segment's capacity once the block has pages");
-    mmgr_ring *const positioned =
-        EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_BACKGROUND, .bytes = 4096ULL);
+    mmgr_ring *const positioned = EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_BACKGROUND, .bytes = 4096ULL);
     cli_check((positioned != NULL) &&
                   (EMBED_CALL(block_part.ring_read, BlockPartCfg, .part = BLOCK_BACKGROUND) == positioned),
               "a part's ring read as it is is the ring positioned over the part");
