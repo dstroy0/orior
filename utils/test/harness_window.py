@@ -399,10 +399,12 @@ def cmd_move(a):
     if not found:
         return 1
     process_id, handle, _ = found
+    _QUEUED.append(handle)
     if window_piped(process_id):
         window_joined(process_id)
     else:
         _POSTED.append(handle)
+    code = 0
     via = [(a.via[at], a.via[at + 1]) for at in range(0, len(a.via or []), 2)]
     # The window's own pointer, moved through the interface. The system's cursor stays where the person has it, and
     # the window reads no leave while its own pointer is on. A window with no pipe gets the moves in its queue
@@ -419,7 +421,10 @@ def cmd_move(a):
         for at, (x, y) in enumerate(via + [(a.x, a.y)]):
             if at:
                 time.sleep(a.pause)
-            pointer_said([x, y])
+            code = pointer_said([x, y]) or code
+    if code:
+        print("window %d took no move of the pointer" % process_id)
+        return code
     pointer_place_write(a.x, a.y)
     print("window %d pointer moved to %d,%d through %d places%s" % (process_id, a.x, a.y, len(via),
                                                                      " by hand" if a.human else ""))
@@ -599,6 +604,8 @@ class WindowPipe:
 _JOINED = []
 # the handle of a window that has no pipe of its own, as r2d. The command posts its moves to the window's queue
 _POSTED = []
+# the handle of the window that a move goes to where its pipe has no pointer command
+_QUEUED = []
 
 
 def window_piped(process_id):
@@ -614,15 +621,18 @@ def window_joined(process_id):
 
 
 def pointer_said(words):
-    """The window's pointer command run with `words` over the harness's one joined pipe: 0 where it ran, else 1. For a
-    window with no pipe, a move to x, y goes to the window's queue as the system posts a mouse's move. Other words
-    then get 1."""
+    """The window's pointer command run with `words` over the harness's one joined pipe: 0 where it ran, else 1. A
+    window can have no pipe, or a pipe with no pointer command. A move to x, y then goes to the window's queue, as the
+    system posts a mouse's move, and other words get 1."""
     if _POSTED:
         if len(words) != 2:
             return 1
         screen().pointer_moved(_POSTED[0], [(int(words[0]), int(words[1]))], 0.0)
         return 0
     ran, _ = _JOINED[0].command("help", "pointer", words)
+    if not ran and _QUEUED and (len(words) == 2):
+        screen().pointer_moved(_QUEUED[0], [(int(words[0]), int(words[1]))], 0.0)
+        return 0
     return 0 if ran else 1
 
 
