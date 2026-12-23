@@ -227,20 +227,28 @@ static unsigned int spine_atlases_cut(SpineCut *cut)
     return answer;
 }
 
-// The folder `images` of the art put into the cut as a path from the folder of the JSON, with no `./` before it. The
-// record of the call goes into the cut where that path stays in the folder, and else a note names it. A cut with no
-// record takes none. The answer is REDDO2D_READ or REDDO2D_TEXT_LONG
+// The folder `images` of the art put into the cut as a path from the folder of the JSON, with no `./` and no slash
+// before it. The read of the art joins the two paths, and thus a slash before `images` names no root (art.h).
+//
+// The record of the call goes into the cut where that path stays in the folder, and else a note names it. A path with a
+// drive does not stay, as a record takes none. A cut with no record takes none. The answer is REDDO2D_READ or
+// REDDO2D_TEXT_LONG
 static unsigned int spine_images_laid(SpineCut *cut, const char *images)
 {
     static const char s_slashes[] = "/\\";
-    const char *const start = ((images[0] == '.') && (images[1] == '/')) ? (images + 2u) : images;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = start, .cap = REDDO2D_ART_PATH);
-    if (length >= REDDO2D_ART_PATH)
+    const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = images, .cap = REDDO2D_ART_PATH);
+    if (whole >= REDDO2D_ART_PATH)
     {
         return REDDO2D_TEXT_LONG;
     }
+    const size_t here = ((images[0] == '.') && (images[1] == '/')) ? 2u : 0u;
+    const size_t skipped =
+        here + EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = images + here, .cap = whole - here, .other = s_slashes);
+    const char *const start = images + skipped;
+    const size_t length = whole - skipped;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->images, .src = start, .bytes = length + 1u);
-    embed_bool inside = EMBED_TRUE;
+    // the path ends in a 0, and thus its second byte is there where it has one byte
+    embed_bool inside = (length == 0u) || (start[1] != ':');
     size_t at = 0u;
     while (inside && (at < length))
     {

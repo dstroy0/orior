@@ -424,6 +424,21 @@ static void record_checked(void)
     record_ended("out/export", "hero.import");
 }
 
+// A cut with a record, whose `images` begins with a slash. The art of the skeleton reads that folder from the folder of
+// the JSON (art.h)
+static void slash_checked(void)
+{
+    folder_made("slash");
+    page_made("slash", "a.png", 0xffff0000u);
+    file_made("slash", "hero.atlas", "a.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    record_begun("slash", "hero");
+    cli_check((json_cut("slash", "hero.json",
+                        "{\"skeleton\":{\"spine\":\"4.2.11\",\"images\":\"/art/\"}," CHECK_BODY) == REDDO2D_READ) &&
+                  (image_color("slash", "art/arm.png") == 0xffff0000u) && (s_written == 2u) && (s_errors[0] == '\0'),
+              "a folder of images with a slash before it lies in the folder of the export");
+    record_ended("slash", "hero.import");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -438,5 +453,6 @@ int program_main(int word_count, char **words)
     images_checked();
     refusals_checked();
     record_checked();
+    slash_checked();
     return cli_on_check();
 }
