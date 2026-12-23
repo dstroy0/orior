@@ -3517,6 +3517,8 @@ sets and the same on 27, and higher on none.
 The ranks at each site come first on HST ACS and Keck LRIS. Neither camera holds a color mosaic. A guess, untested:
 their even and odd rows or columns pass through readouts of their own.
 
+The guess fails its test of 22 December ("Seven noise categories and the readout of a detector").
+
 Commit 2bfa2db14 of the device session changed the price of the sieve. Each crystal now takes the least of the words'
 four forms: the tower, flat, the byte coder and raw. On that build the HUAWEI ends at 5,037,384 bytes against 5,123,149.
 Its remainders take 96,189 bytes against 181,954, and the rest stays the same. The run took 76 s of wall time against
@@ -5193,3 +5195,103 @@ splits the range by 1/4096, and it breaks the bound on 7.
 The bound takes the chances as given. It says nothing of how fast a model learns them.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. I refute the full product.
+
+## Seven noise categories and the readout of a detector (host)
+
+The catalog takes seven categories more, and it holds 45. The C table equals the Lean on all 45 rows.
+
+| category | source |
+|---|---|
+| the 1/f bands of each output | Rauscher 2015, arXiv 1509.06264; CEERS, arXiv 2211.02495 |
+| the noise of the column parity, ACN | Rauscher 2015, arXiv 1509.06264 |
+| the reset over an integration | the kTC draw that the reads of one integration share |
+| persistence | the WFC3 handbook; Tulloch 2019, arXiv 1908.06469 |
+| the charge transfer trail | Massey 2010, arXiv 0909.0507 |
+| brighter-fatter | Astier 2019, arXiv 1905.08677 |
+| the uneven steps of a converter, DNL | the histogram test of a converter |
+
+Groups.lean and Causal.lean hold two general formulas. One takes a value from each group of samples, under any split into
+groups. The other predicts each sample from the samples before it, under any predictor. Both give every sample back. Five
+formulas of the new categories come from the two, and no reader of arto reads them yet. In Lean, median_least says that no
+other value gives a group a smaller sum of distances than its median.
+
+The prices below are the bytes of crystals under the price of the sieve. Each form is a scratch array, and the price
+counts its pages and its bands. No restore ran on these arrays.
+
+The first set is jwst_nircam: 100,663,296 bytes, two integrations of six reads, four outputs. Each row adds one term to
+the mean image, whose page takes 5,874,771 bytes.
+
+| term after the mean image | term | rest | both |
+|---|---:|---:|---:|
+| none | 0 | 36,152,928 | 36,152,928 |
+| the mean of each row | 14,233 | 36,383,312 | 36,397,545 |
+| the mean of each row of each output | 63,413 | 36,463,960 | 36,527,373 |
+| the median of each row | 10,721 | 36,088,040 | 36,098,761 |
+| the median of each row of each output | 38,661 | 36,002,824 | 36,041,485 |
+| the same with the parity of the columns | 78,117 | 36,006,200 | 36,084,317 |
+| the median of 8 parts of each row | 90,729 | 35,985,252 | 36,075,981 |
+| the median of 16 parts of each row | 199,065 | 35,965,964 | 36,165,029 |
+| one level for each frame | 199 | 36,124,616 | 36,124,815 |
+
+The means cost more than no term, and the medians save. The four outputs of the detector give the best split of the row.
+I refute the parity term on this set: it costs 42,832 bytes over the bands of the outputs.
+
+Six ramps more come from AstroCompress. The first four are the middle file by name of each of four detectors, between 50
+and 110 million bytes. They come from two exposures. The last two are the files with more than one integration in a
+sample of 57 headers. The totals below hold every page and band.
+
+| ramp | integrations x reads | mean image | with bands | image of each integration | with bands |
+|---|---|---:|---:|---:|---:|
+| jwst_nircam | 2 x 6 | 42,027,699 | 41,916,256 | 41,307,012 | 41,185,741 |
+| jw01286001001, nrcb1 | 1 x 8 | 24,060,497 | 23,304,498 | | |
+| jw01286001001, nrcb3 | 1 x 8 | 24,287,281 | 23,246,286 | | |
+| jw01243004001, nrca2 | 1 x 10 | 29,946,962 | 28,756,642 | | |
+| jw01243004001, nrca4 | 1 x 10 | 29,417,009 | 28,470,270 | | |
+| jw01410077001, nrcb2 | 2 x 5 | 34,776,874 | 34,641,495 | 33,404,016 | 32,220,224 |
+| jw02204001001, nrcb2 | 3 x 3 | 34,905,646 | 34,901,683 | 36,406,593 | 36,402,402 |
+
+The bands save on all seven, from 3,963 bytes to 1,190,320. The image of each integration saves on two of three. On the
+ramp of 3 x 3 its two added pages take 7,310,039 bytes, and the rest falls by 5,810,864. A reader must thus go by price.
+On jwst_nircam, the images made again from the frames without their bands save 1,784 bytes more.
+
+On one frame alone no mean image exists. The parity of each output then saves 9,434 bytes on JWST, and the bands cost
+6,401. On HST ACS both cost more than the source.
+
+The ranks at each site win on HST ACS and Keck LRIS. The guess of the entry above gave that to separate readouts. The
+controls split the samples in ways that no readout does. Each part ranks its samples in a table of its own.
+
+| split | Keck LRIS | HST ACS |
+|---|---:|---:|
+| none, one table | 18,692,625 | 46,621,529 |
+| the sites, 2 x 2 | 18,675,481 | 46,657,973 |
+| four bands of rows | 18,661,713 | 46,596,249 |
+| four diagonals | 18,676,949 | |
+| four parts at random | 18,671,137 | 46,657,097 |
+| the sites, 4 x 4 | 18,671,653 | 46,688,381 |
+| 8 bands of rows | 18,646,029 | 46,589,425 |
+| 16 bands of rows | 18,638,205 | 46,588,665 |
+| 32 bands of rows | 18,647,789 | 46,588,925 |
+
+I refute the guess. Parts at random do better than the sites on both sets, though by 876 bytes alone on HST ACS. There,
+one table for all the samples also does better than the sites. The bands of rows do best, and 16 of them give
+the least on both sets. Against the sites they save 37,276 bytes on Keck and 69,308 on HST. The cause of the gain stays
+open.
+
+The bounds of two more categories are estimates from the counts, with no coder.
+
+| category | set | bytes that it could save |
+|---|---|---:|
+| the charge transfer trail | hst_acs | 116 |
+| the charge transfer trail | keck_lris | 19 |
+| the uneven steps | ccd_flat | 237,979 |
+| the uneven steps | ccd_bias | 157,910 |
+| the uneven steps | ccd_dark | 150,932 |
+| the uneven steps | ccd_light | 40,659 |
+| the uneven steps | hst_acs | 18,217 |
+| the uneven steps | keck_lris | 16,585 |
+
+I refute the trail as a term on these two sets. The uneven steps need a prior on the value itself in the coder, and that
+stays open.
+
+Status: the catalog and the proofs are in the tree. Three readers stay open: the bands of the outputs, the image of each
+integration, and the ranks in bands of rows.
