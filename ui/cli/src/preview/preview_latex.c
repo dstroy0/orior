@@ -170,13 +170,14 @@ static int s_space;
 #define LEN_TEXTFLOATSEP 60u
 #define LEN_TEXTHEIGHT 61u
 #define LEN_TEXTWIDTH 62u
-#define LEN_TOCRMARG 63u
-#define LEN_TOPMARGIN 64u
-#define LEN_TOPSEP 65u
-#define LEN_TOPSKIP 66u
-#define LEN_UNITLENGTH 67u
-#define LEN_VOFFSET 68u
-#define LAY_LENGTHS 69u
+#define LEN_TITLEUNIT 63u
+#define LEN_TOCRMARG 64u
+#define LEN_TOPMARGIN 65u
+#define LEN_TOPSEP 66u
+#define LEN_TOPSKIP 67u
+#define LEN_UNITLENGTH 68u
+#define LEN_VOFFSET 69u
+#define LAY_LENGTHS 70u
 
 // the names of the lengths, in the order of their numbers and of their names, for a search by halves
 static const char *const s_length_names[LAY_LENGTHS] = {"@fpsep",
@@ -242,6 +243,7 @@ static const char *const s_length_names[LAY_LENGTHS] = {"@fpsep",
                                                         "textfloatsep",
                                                         "textheight",
                                                         "textwidth",
+                                                        "titleunit",
                                                         "tocrmarg",
                                                         "topmargin",
                                                         "topsep",
@@ -339,7 +341,8 @@ typedef struct
 // `\frenchspacing` holds, which gives a space after a sentence no more width than any other space. Last, the most
 // badness of a line in the first pass of a paragraph's breaks and in the second, as \pretolerance and \tolerance set
 // them. The ragged skip is the stretch of each side skip that the commands of ragged2e set. A ragged skip of 0 gives
-// the infinite stretch of LaTeX's own commands
+// the infinite stretch of LaTeX's own commands. Last, whether a page keeps its natural height, as \raggedbottom
+// sets it, or stretches to the foot, as \flushbottom does
 typedef struct
 {
     LayFont font;
@@ -356,6 +359,7 @@ typedef struct
     int array_stretch;
     int french;
     int tolerance[2];
+    int ragged_bottom;
 } LayScope;
 
 // The geometry package's options: each dimension given, with whether it was, and the scales of the text block. Then
@@ -573,7 +577,7 @@ typedef struct
 } LayNoteBox;
 
 // A part of a footnote on a page: the footnote, its lines from `from` to before `to`, and the page. LATEX_NONE is the
-// page of a part that waits for the next page. Last, how far the page's floats at its foot lift it
+// page of a part that waits for the next page. Last, how far the page's floats at its foot and the room of a ragged page lift it
 typedef struct
 {
     unsigned int note;
@@ -887,6 +891,11 @@ typedef struct
     unsigned int fill_item[LAY_FILLS];
     unsigned int fills;
     int break_forced;
+    long long rise_from;
+    long long rise_to;
+    int rise;
+    unsigned int rise_item;
+    unsigned int rise_block;
     unsigned int shrink_item[LAY_SHRINKS];
     int shrink_of[LAY_SHRINKS];
     int stretch_of[LAY_SHRINKS];
@@ -1530,7 +1539,10 @@ static void topsep_put(void)
 }
 
 static void page_next(void);
+static void page_forced(void);
 static void page_turned(unsigned int end);
+static void floats_raised(void);
+static void page_text_span(int *above_out, int *below_out);
 static void page_number_written(char out[LATEX_NUMBER]);
 static long long badness(long long natural, long long width, long long stretch, long long shrink);
 static long long vertical_bottom(void);
@@ -1849,10 +1861,9 @@ static long long page_broken(void)
     notes_page_room(page);
     // The text that moves lies under the page's floats at the top and above its floats at the foot. The footnotes of
     // earlier pages and the page's floats stay where they are
-    const int above = px((s_lay.page_top + s_lay.text_top + s_lay.top_floats) - LAY_FLOAT_REACH);
-    const int below =
-        px((s_lay.bottom_floats > 0) ? (s_lay.page_top + s_lay.text_top + s_lay.text_height) - s_lay.bottom_floats
-                                     : s_lay.page_top + s_lay.paper_height);
+    int above = 0;
+    int below = 0;
+    page_text_span(&above, &below);
     LayLaid *const laid = s_lay.laid;
     const unsigned int blocks = laid->blocks;
     s_lay.pen = best.pen;
@@ -1873,6 +1884,8 @@ static long long page_broken(void)
         const int top = laid->block[block].top;
         laid->block[block].top += ((top >= above) && (top < below)) ? px(shift) : 0;
     }
+    // the text under the break moves first, as the floats at the foot rise into its place
+    floats_raised();
     s_lay.para_top += (s_lay.para_block >= best.item) ? px(shift) : 0;
     for (unsigned int entry = best.contents; entry < s_content_count; entry += 1u)
     {
@@ -3121,6 +3134,7 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_TABLERULE 86u
 #define T_COLUMNRULE 87u
 #define T_LINESPACE 88u
+#define T_PAGEFOOT 89u
 
 // the most commands and environments that the plugin gives
 #define LAY_COMMANDS 1024u
@@ -3636,8 +3650,8 @@ static unsigned int link_role_of(unsigned int linked)
 }
 
 // The scale of the family `family` that the value from `from` to before `to` of fontspec's Scale key gives, in
-// thousandths. MatchLowercase gives the family the x-height of the roman, and MatchUppercase its capitals' height.
-// A number scales the size by that number
+// thousandths. MatchLowercase gives the family the ex of the font at the declaration, as fontspec reads it from
+// \fontdimen5. MatchUppercase gives it the height of the roman's capitals. A number scales the size by that number
 static unsigned int family_scale_read(unsigned int family, unsigned int from, unsigned int to)
 {
     const int lower = range_named(from, to, "MatchLowercase");
@@ -3648,7 +3662,8 @@ static unsigned int family_scale_read(unsigned int family, unsigned int from, un
     }
     const unsigned int letter = lower ? 'x' : 'H';
     const int own = family_letter_height(family, letter);
-    const int roman = family_letter_height(LAY_ROMAN, letter);
+    // the ex is in thousandths of an em, and a letter's height in millionths
+    const int roman = lower ? s_lay.ex * 1000 : family_letter_height(LAY_ROMAN, letter);
     // a height is below a million. Thus the quotient is far inside an unsigned int
     return ((own > 0) && (roman > 0)) ? (unsigned int)((((long long)roman * 1000LL) + (own / 2)) / own) : 1000u;
 }
@@ -3812,6 +3827,8 @@ static void class_read(unsigned int from, unsigned int to, unsigned int name_fro
                                ? (unsigned int)(thousandths_read(value[0], value[1]) / 1000)
                                : s_lay.area_parts;
     }
+    // the classes set \raggedbottom for one side, and leave \flushbottom of the kernel for two
+    s_lay.scope.ragged_bottom = !s_lay.twoside;
     if (turned)
     {
         paper_turned();
@@ -4581,8 +4598,9 @@ static void heading_set(unsigned int level, int numbered, const LayTitle *title,
     // A level that classicthesis spaces takes its `\titlespacing`. Any other takes titlesec's own spaces under a class
     // of KOMA-Script, and the standard classes' spaces else
     const int spaced = thesis && (s_thesis_before[level] >= 0);
-    // the unit of titlesec is 1ex of the font at its load, which classicthesis selects before it loads titlesec
-    const int unit = (thesis && s_lay.koma && !spaced) ? em(s_lay.ex) : 0;
+    // The unit of titlesec is 1ex of the font at its load. The plugin's text of classicthesis sets it, as that
+    // package selects a font of its own before it loads titlesec
+    const int unit = (thesis && s_lay.koma && !spaced) ? lay_len(LEN_TITLEUNIT) : 0;
     const int before =
         spaced ? length_share(baseline_skip(), s_thesis_before[level]) : ((unit != 0) ? 3 * unit : em(s_before[level]));
     vspace_added(follows ? 0 : before);
@@ -5713,7 +5731,8 @@ static void table_row_set(LayTable *table, unsigned int from, unsigned int to, i
         if (vertical_bottom() + s_lay.pending + height + depth + kept + table->foot_height > text_foot())
         {
             table_part_set(table, LAY_FOOT);
-            page_next();
+            // longtable puts a \vss under the rows of a page
+            page_forced();
             notes_flush(0);
             table_part_set(table, LAY_HEAD);
             cells = table_row_read(table, from, to, rules, &rule_count, &height, &depth);
@@ -6534,43 +6553,19 @@ static void spaces_carried(unsigned int end)
     }
 }
 
-// The page's spaces above the item `end` shrunk where the page's last line passes the foot of the text block. Each
-// space shrinks by its share of the excess. Each item after a space moves up by the shrink of each space before it.
-// The pass that counts moves nothing
-static void shrinks_applied(unsigned int end)
+// The tops between which the text of the page now lies, in the unit of the items. The text is under the floats at the
+// top and above the floats at the foot
+static void page_text_span(int *above_out, int *below_out)
 {
-    unsigned int shrinks = 0u;
-    int total = 0;
-    while ((shrinks < s_lay.shrinks) && (s_lay.shrink_item[shrinks] < end))
-    {
-        total += s_lay.shrink_of[shrinks];
-        shrinks += 1u;
-    }
-    const long long excess = s_lay.pen + ((s_lay.depth == LAY_IGNORE) ? 0 : depth_beyond(s_lay.depth)) - text_foot();
-    if ((shrinks == 0u) || (excess <= 0) || (total <= 0) || !s_lay.writing)
-    {
-        return;
-    }
-    // \skip\footins takes its share of the shrink, and the footnotes under it stay at the foot
-    const long long all = (long long)total + s_lay.notes_shrink;
-    const long long used = ((excess < all) ? excess : all);
-    long long moved = 0;
-    unsigned int passed = 0u;
-    for (unsigned int item = s_lay.shrink_item[0]; item < end; item += 1u)
-    {
-        while ((passed < shrinks) && (s_lay.shrink_item[passed] <= item))
-        {
-            moved += ((long long)s_lay.shrink_of[passed] * used) / all;
-            passed += 1u;
-        }
-        s_lay.laid->item[item].y -= px(moved);
-    }
+    const long long top = s_lay.page_top + s_lay.text_top;
+    *above_out = px((top + s_lay.top_floats) - LAY_FLOAT_REACH);
+    *below_out = px((s_lay.bottom_floats > 0) ? (top + s_lay.text_height) - s_lay.bottom_floats
+                                              : s_lay.page_top + s_lay.paper_height);
 }
 
-// The room under the page's last line above the item `end` shared among the page's \vfill glue above it. A forced
-// break keeps the fills at `end`, as TeX keeps the glue before a forced break. Each item after a fill moves down by a
-// share for each fill before it. The pass that counts moves nothing
-static void fills_spread(unsigned int end)
+// The count of the \vfill glue on the page above the item `end`. A forced break keeps the fills at `end`, as TeX keeps
+// the glue before a forced break
+static unsigned int page_fills(unsigned int end)
 {
     const unsigned int kept = s_lay.break_forced ? 1u : 0u;
     unsigned int fills = 0u;
@@ -6578,6 +6573,71 @@ static void fills_spread(unsigned int end)
     {
         fills += 1u;
     }
+    return fills;
+}
+
+// Whether the page that closes above the item `end` has glue that fills it. The commands \newpage and \clearpage put a
+// \vfil before their break, and a \vfill on the page does the same. Thus its spaces keep their natural height, and its
+// footnotes go to the foot
+static int page_filled(unsigned int end)
+{
+    return s_lay.break_forced || (page_fills(end) > 0u);
+}
+
+// how far the page's last line passes the foot of the text block, below 0 where the page has room
+static long long page_excess(void)
+{
+    return s_lay.pen + ((s_lay.depth == LAY_IGNORE) ? 0 : depth_beyond(s_lay.depth)) - text_foot();
+}
+
+// The page's spaces above the item `end` set so that its last line is at the foot of the text block. They shrink where
+// that line passes the foot, no further than they can. They stretch where it falls short, unless \raggedbottom or a
+// glue that fills takes the room. Each space takes its share, and each item after a space moves by the share of each
+// space before it. The floats at the top and at the foot stay. The pass that counts moves nothing
+static void spaces_set(unsigned int end)
+{
+    unsigned int spaces = 0u;
+    // \skip\footins takes its share too, and the footnotes under it stay at the foot
+    long long shrink = s_lay.notes_shrink;
+    long long stretch = s_lay.notes_stretch;
+    while ((spaces < s_lay.shrinks) && (s_lay.shrink_item[spaces] < end))
+    {
+        shrink += s_lay.shrink_of[spaces];
+        stretch += s_lay.stretch_of[spaces];
+        spaces += 1u;
+    }
+    const long long excess = page_excess();
+    const int shrinks = excess > 0;
+    const long long all = shrinks ? shrink : stretch;
+    long long used = shrinks ? ((excess < all) ? excess : all) : -excess;
+    used = (!shrinks && (s_lay.scope.ragged_bottom || page_filled(end))) ? 0 : used;
+    if ((spaces == 0u) || (used <= 0) || (all <= 0) || !s_lay.writing)
+    {
+        return;
+    }
+    const int *const share = shrinks ? s_lay.shrink_of : s_lay.stretch_of;
+    int above = 0;
+    int below = 0;
+    page_text_span(&above, &below);
+    long long moved = 0;
+    unsigned int passed = 0u;
+    for (unsigned int item = s_lay.shrink_item[0]; item < end; item += 1u)
+    {
+        while ((passed < spaces) && (s_lay.shrink_item[passed] <= item))
+        {
+            moved += ((long long)share[passed] * used) / all;
+            passed += 1u;
+        }
+        const int y = s_lay.laid->item[item].y;
+        s_lay.laid->item[item].y += ((y >= above) && (y < below)) ? px(shrinks ? -moved : moved) : 0;
+    }
+}
+
+// The room under the page's last line above the item `end` shared among the page's \vfill glue above it. Each item
+// after a fill moves down by a share for each fill before it. The pass that counts moves nothing
+static void fills_spread(unsigned int end)
+{
+    const unsigned int fills = page_fills(end);
     const long long room = s_lay.page_top + s_lay.text_top + s_lay.text_height - s_lay.pen;
     if ((fills == 0u) || (room <= 0) || !s_lay.writing)
     {
@@ -6625,12 +6685,27 @@ static void heads_set(int verso, const LatexPlaced *number, unsigned int count, 
 // of a verso is its left. A page of the empty style takes neither
 static void page_close(unsigned int end)
 {
-    // the page's footnotes go above its floats at the foot
+    // The page's footnotes go above its floats at the foot. Under \raggedbottom both come right under the text, unless
+    // the page fills. The last line of the footnotes then keeps its depth, three tenths of their baselineskip
+    const int ragged = s_lay.scope.ragged_bottom && !page_filled(end) && (page_excess() <= 0);
+    const long long under = s_lay.pen + ((s_lay.depth > 0) ? s_lay.depth : 0);
+    const long long left_over = ragged ? text_foot() - under : 0;
+    const long long noted = ragged ? left_over + ((3LL * s_skips[2] * LATEX_MILLI) / 10LL) : 0;
+    // the room left on a page is below its height, far inside an int
+    const int lift = s_lay.bottom_floats + ((noted > 0) ? (int)noted : 0);
     for (unsigned int at = s_lay.parts_set; at < s_lay.parts; at += 1u)
     {
-        s_lay.part[at].lift = (s_lay.part[at].page == s_lay.page) ? s_lay.bottom_floats : s_lay.part[at].lift;
+        s_lay.part[at].lift = (s_lay.part[at].page == s_lay.page) ? lift : s_lay.part[at].lift;
     }
-    shrinks_applied(end);
+    if ((s_lay.bottom_floats > 0) && (left_over > 0))
+    {
+        s_lay.rise_to = s_lay.page_top + s_lay.text_top + s_lay.text_height;
+        s_lay.rise_from = (s_lay.rise_to - s_lay.bottom_floats) + lay_len(LEN_TEXTFLOATSEP);
+        s_lay.rise = (int)left_over;
+        s_lay.rise_item = s_lay.page_item;
+        s_lay.rise_block = s_lay.page_block;
+    }
+    spaces_set(end);
     fills_spread(end);
     spaces_carried(end);
     const unsigned int style = s_lay.this_page_style;
@@ -6845,6 +6920,23 @@ static void page_items_moved(long long from, long long to, int down)
         const int top = laid->block[block].top;
         laid->block[block].top += ((top >= above) && (top < below)) ? moved : 0;
     }
+}
+
+// The floats at the foot of the page that closed moved up by the rise that page_close gave them. Then the rise is 0
+static void floats_raised(void)
+{
+    if (s_lay.rise == 0)
+    {
+        return;
+    }
+    const unsigned int item = s_lay.page_item;
+    const unsigned int block = s_lay.page_block;
+    s_lay.page_item = s_lay.rise_item;
+    s_lay.page_block = s_lay.rise_block;
+    page_items_moved(s_lay.rise_from, s_lay.rise_to, -s_lay.rise);
+    s_lay.page_item = item;
+    s_lay.page_block = block;
+    s_lay.rise = 0;
 }
 
 // The float `held` put on the page that holds nothing yet kept for \@doclearpage, at `top`, `where` on the page
@@ -7278,6 +7370,14 @@ static void page_next(void)
     page_turned(s_lay.laid->items);
 }
 
+// the page closed at a break that the text forces, with a \vfil before it, and the next begun
+static void page_forced(void)
+{
+    s_lay.break_forced = 1;
+    page_next();
+    s_lay.break_forced = 0;
+}
+
 // The page closed with the items above the item `end`, and the next begun, its counter one more. The mark in force
 // as the page ended holds where the next begins, and the next has no first mark yet. It has no best break yet. Where
 // the floats that wait make a page of floats, that page comes first and turns in its place. Else the floats that wait
@@ -7285,6 +7385,11 @@ static void page_next(void)
 static void page_turned(unsigned int end)
 {
     page_close(end);
+    // a break above the last items moves those first, and page_broken then raises the floats
+    if (end == s_lay.laid->items)
+    {
+        floats_raised();
+    }
     s_lay.page += 1u;
     s_lay.page_number += 1u;
     s_lay.page_top = page_top_of(s_lay.page);
@@ -7334,9 +7439,7 @@ static void page_ended(int recto, int floats)
         }
         if (!s_lay.page_fresh)
         {
-            s_lay.break_forced = 1;
-            page_next();
-            s_lay.break_forced = 0;
+            page_forced();
         }
         notes_flush(0);
     }
@@ -9447,7 +9550,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         para_end();
         if (!s_lay.page_fresh && !s_lay.no_pages)
         {
-            page_next();
+            page_forced();
             notes_flush(0);
         }
         int *const len = s_lay.scope.len;
@@ -9873,6 +9976,10 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_FRENCH:
         s_lay.scope.french = command->value;
         return after;
+    case T_PAGEFOOT:
+        // \raggedbottom has the value 1, and \flushbottom 0
+        s_lay.scope.ragged_bottom = command->value;
+        return after;
     case T_CASED: {
         // a case's place is below four
         const unsigned int past = arg_read(args_at, to, range);
@@ -10132,7 +10239,8 @@ static void pass_run(void)
     // the face's space at a size of a thousand, in thousandths of an em
     s_space = text_advance(' ', 1000u, LATEX_FACE_SERIF, 0u) / 1000;
     // LaTeX sets a pretolerance of 100 and a tolerance of 200
-    s_lay.scope = (LayScope){.align = LAY_JUSTIFY, .stretch = 1000, .array_stretch = 1000, .tolerance = {100, 200}};
+    s_lay.scope = (LayScope){.align = LAY_JUSTIFY, .stretch = 1000, .array_stretch = 1000, .tolerance = {100, 200},
+                             .ragged_bottom = 1};
     sizes_read();
     s_lay.scope.font = (LayFont){.family = LAY_ROMAN, .size = s_sizes[LAY_NORMAL], .role = CLI_PREVIEW_ROLE_TEXT};
     s_lay.scope.baseline_size = s_sizes[LAY_NORMAL];
@@ -10201,7 +10309,7 @@ static void pass_run(void)
     }
     if (!s_lay.page_fresh && (s_lay.waits > 0u))
     {
-        page_next();
+        page_forced();
     }
     floats_cleared();
     const int waited = notes_waiting();
@@ -10219,7 +10327,9 @@ static void pass_run(void)
     }
     else
     {
+        s_lay.break_forced = 1;
         page_close(s_lay.laid->items);
+        s_lay.break_forced = 0;
     }
     versos_moved();
 }
@@ -10466,6 +10576,7 @@ static const LayAction s_command_actions[] = {
     {"numbering", T_NUMBERING, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"oldfont", T_OLD, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"package", T_PACKAGE, {V_NUMBER, V_NUMBER, V_NUMBER}},
+    {"pagefoot", T_PAGEFOOT, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"pagemark", T_PAGEMARK, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"pagestyle", T_PAGESTYLE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"par", T_PAR, {V_NUMBER, V_NUMBER, V_NUMBER}},

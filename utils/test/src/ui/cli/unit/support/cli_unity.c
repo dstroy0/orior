@@ -62,6 +62,66 @@ void cli_unity_file(const char *root, const char *name, const char *text)
                              name);
 }
 
+// the folders of one depth that a listing gathers, and how many
+#define PAPER_FOLDERS 64u
+#define PAPER_DEPTHS 4u
+typedef struct
+{
+    char name[PAPER_FOLDERS][128];
+    unsigned int count;
+} PaperFolders;
+
+// a folder of a listing kept, where it fits
+static void paper_folder_heard(void *context, const char *name, int folder)
+{
+    PaperFolders *const folders = (PaperFolders *)context;
+    const unsigned long long length = CLI_UNITY_LENGTH(name);
+    if (folder && (folders->count < PAPER_FOLDERS) && (length < sizeof(folders->name[0])))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = folders->name[folders->count], .src = name, .bytes = length + 1ULL});
+        folders->count += 1u;
+    }
+}
+
+// the papers in `folder`, itself `depth` folders deep, given to `heard`
+static void papers_walked(const char *folder, unsigned int depth, void (*heard)(void *context, const char *folder),
+                          void *context)
+{
+    static PaperFolders s_folders[PAPER_DEPTHS];
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, "/main.tex");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    unsigned long long size = 0ULL;
+    if (platform_file_size(path, &size))
+    {
+        heard(context, folder);
+        return;
+    }
+    if (depth >= PAPER_DEPTHS)
+    {
+        return;
+    }
+    PaperFolders *const folders = &s_folders[depth];
+    folders->count = 0u;
+    (void)platform_folder_listed(folder, paper_folder_heard, folders);
+    for (unsigned int at = 0u; at < folders->count; at += 1u)
+    {
+        VerbaLinea under = {path, sizeof(path), 0ULL};
+        mmgr_line_put(&under, folder);
+        mmgr_line_ch(&under, '/');
+        mmgr_line_put(&under, folders->name[at]);
+        TEST_ASSERT_TRUE(mmgr_line_finish(&under) != 0ULL);
+        papers_walked(path, depth + 1u, heard, context);
+    }
+}
+
+void cli_unity_papers(void (*heard)(void *context, const char *folder), void *context)
+{
+    papers_walked("../../theory", 0u, heard, context);
+}
+
 void cli_unity_git(const char *root, const char *const *words, unsigned int count)
 {
     const char *line[8] = {"git"};

@@ -211,3 +211,52 @@ void test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels(void)
     TEST_ASSERT_TRUE(page_holds(" l S\n"));
     TEST_ASSERT_TRUE(page_holds(" re f\n"));
 }
+
+// The paper in `folder` written as a PDF in the suite's folder. Its name is its folder under theory/, with each / as _
+static void paper_written(void *context, const char *folder)
+{
+    unsigned int *const papers = (unsigned int *)context;
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, "/main.tex");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    unsigned long long size = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_size(path, &size));
+    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
+    TEST_ASSERT_NOT_NULL(text);
+    unsigned long long got = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(path, text, size + 1ULL, &got));
+    char out[PATH_MAX_LEN];
+    VerbaLinea named = {out, sizeof(out), 0ULL};
+    mmgr_line_put(&named, s_folder);
+    mmgr_line_ch(&named, '/');
+    const unsigned long long from = named.at;
+    mmgr_line_put(&named, folder + sizeof("../../theory/") - 1u);
+    mmgr_line_put(&named, ".pdf");
+    const unsigned long long to = named.at;
+    TEST_ASSERT_TRUE(mmgr_line_finish(&named) != 0ULL);
+    for (const char *at = memor.chr(&(MemoriaCfg){.src = out + from, .val = '/', .bytes = to - from}); at != NULL;
+         at = memor.chr(&(MemoriaCfg){.src = at, .val = '/', .bytes = to - (unsigned long long)(at - out)}))
+    {
+        out[at - out] = '_';
+    }
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned int pages = 0u;
+    const int written =
+        EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = got, .path = out, .folder = folder,
+                   .title = folder, .plugin = "tex", .pages_out = &pages, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
+    TEST_ASSERT_TRUE_MESSAGE(pages > 0u, folder);
+    g_platform_guard->buf_release(text, g_preview_owner);
+    *papers += 1u;
+}
+
+void test_each_research_paper_of_the_tree_goes_out_as_a_pdf(void)
+{
+    unsigned int papers = 0u;
+    cli_unity_papers(paper_written, &papers);
+    TEST_ASSERT_TRUE(papers > 0u);
+}

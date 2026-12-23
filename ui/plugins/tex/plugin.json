@@ -408,6 +408,7 @@
       ["ensuremath", "ensuremath"],
       ["eqref", "ref", 1],
       ["fbox", "mbox", 1],
+      ["flushbottom", "pagefoot"],
       ["fontdimen", "fontdimen"],
       ["footnote", "footnote"],
       ["footnotemark", "nothing"],
@@ -482,6 +483,7 @@
       ["qedsymbol", "char", 9633],
       ["qquad", "hskip", 2000],
       ["quad", "hskip", 1000],
+      ["raggedbottom", "pagefoot", 1],
       ["raggedleft", "align", "right"],
       ["raggedright", "align", "left"],
       ["ref", "ref"],
@@ -860,7 +862,7 @@
         "\\defaultaddspace=.5em"
       ],
       "classicthesis": [
-        "\\fontdimen5\\font=.469em"
+        "\\setlength\\titleunit{.469em}"
       ],
       "longtable": [
         "\\LTleft=\\fill",

@@ -44,6 +44,9 @@ void cli_unity_output_char(int character);
 void cli_unity_folder(const char *name, char *full);
 // the file `name` under the folder `root` written with the string `text`
 void cli_unity_file(const char *root, const char *name, const char *text);
+// each research paper of the tree given to `heard`, by its folder. A paper is a folder with a main.tex, at max three
+// folders deep under theory/. The suite runs in build/cli_unit, two folders under the tree's top
+void cli_unity_papers(void (*heard)(void *context, const char *folder), void *context);
 // git run in `root` with `count` words, at max 6, the test failed unless it exits with 0
 void cli_unity_git(const char *root, const char *const *words, unsigned int count);
 // `size` bytes of JSON parsed into a tree the suite shares, in place of the last one. Returns the tree, its root in

@@ -622,27 +622,6 @@ void test_input_and_include_read_their_files_from_the_folder_at_the_line_of_thei
     released(&items);
 }
 
-// The research papers of the tree, each a folder two deep under theory/ with a main.tex. Then the folders of one depth
-// that a listing gathers, and how many
-#define PAPER_FOLDERS 64u
-typedef struct
-{
-    char name[PAPER_FOLDERS][128];
-    unsigned int count;
-} PaperFolders;
-
-// a folder of a listing kept, where it fits
-static void paper_folder_heard(void *context, const char *name, int folder)
-{
-    PaperFolders *const folders = (PaperFolders *)context;
-    const unsigned long long length = CLI_UNITY_LENGTH(name);
-    if (folder && (folders->count < PAPER_FOLDERS) && (length < sizeof(folders->name[0])))
-    {
-        memor.cpy(&(MemoriaCfg){.dst = folders->name[folders->count], .src = name, .bytes = length + 1ULL});
-        folders->count += 1u;
-    }
-}
-
 // The paper in `folder` set out: its signals each printed, and how many there are. The pages print after them
 static unsigned int paper_signals(const char *folder)
 {
@@ -702,38 +681,27 @@ static unsigned int paper_signals(const char *folder)
     return signals;
 }
 
+// the papers that a walk set out, and the signals in them all
+typedef struct
+{
+    unsigned int papers;
+    unsigned int signals;
+} PaperSignals;
+
+// one paper of the walk set out and counted
+static void paper_set_out(void *context, const char *folder)
+{
+    PaperSignals *const counted = (PaperSignals *)context;
+    counted->signals += paper_signals(folder);
+    counted->papers += 1u;
+}
+
 void test_each_research_paper_of_the_tree_sets_with_no_command_unknown(void)
 {
-    // the suite runs in build/cli_unit, two folders under the tree's top
-    static PaperFolders s_groups;
-    static PaperFolders s_papers;
-    s_groups.count = 0u;
-    TEST_ASSERT_TRUE(platform_folder_listed("../../theory", paper_folder_heard, &s_groups));
-    unsigned int signals = 0u;
-    unsigned int papers = 0u;
-    for (unsigned int group = 0u; group < s_groups.count; group += 1u)
-    {
-        char folder[PATH_MAX_LEN];
-        VerbaLinea line = {folder, sizeof(folder), 0ULL};
-        mmgr_line_put(&line, "../../theory/");
-        mmgr_line_put(&line, s_groups.name[group]);
-        TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
-        s_papers.count = 0u;
-        (void)platform_folder_listed(folder, paper_folder_heard, &s_papers);
-        for (unsigned int paper = 0u; paper < s_papers.count; paper += 1u)
-        {
-            char paper_folder[PATH_MAX_LEN];
-            VerbaLinea named = {paper_folder, sizeof(paper_folder), 0ULL};
-            mmgr_line_put(&named, folder);
-            mmgr_line_ch(&named, '/');
-            mmgr_line_put(&named, s_papers.name[paper]);
-            TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&named));
-            signals += paper_signals(paper_folder);
-            papers += 1u;
-        }
-    }
-    TEST_ASSERT_TRUE(papers > 0u);
-    TEST_ASSERT_EQUAL_UINT(0u, signals);
+    PaperSignals counted = {0};
+    cli_unity_papers(paper_set_out, &counted);
+    TEST_ASSERT_TRUE(counted.papers > 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, counted.signals);
 }
 
 // the distance between the baselines of the runs `upper` and `lower` that `items` sets
@@ -795,14 +763,15 @@ void test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_it
     positioned(s_text, &items);
     TEST_ASSERT_EQUAL_UINT(2u, items.pages);
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "2", NULL));
-    // The footnote ends at the foot of the first page's text block, under every line of the text on that page. The
-    // lines that the page cannot hold go to the second page, whose text block starts a page and a gap down
+    // The footnote ends less than a line above the foot of the first page's text block, under every line of the text
+    // on that page. The lines that the page cannot hold go to the second page, whose text block starts a page and a
+    // gap down
     const int foot = 1200 + 12527 + 55000;
     const int second_top = 1200 + 79497 + 1200 + 12527;
     CliPreviewItem note = {0};
     TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Footnoted", &note));
     TEST_ASSERT_TRUE(baseline_of(&note) <= foot);
-    TEST_ASSERT_TRUE(baseline_of(&note) > foot - 120);
+    TEST_ASSERT_TRUE(baseline_of(&note) > foot - 1200);
     unsigned int first_page = 0u;
     unsigned int second_page = 0u;
     for (unsigned int at = 0u; at < items.items; at += 1u)
@@ -812,7 +781,7 @@ void test_a_text_longer_than_a_page_breaks_onto_the_next_with_its_footnote_at_it
         {
             continue;
         }
-        TEST_ASSERT_TRUE((baseline_of(&item) < baseline_of(&note) - 70) || (baseline_of(&item) > second_top));
+        TEST_ASSERT_TRUE((baseline_of(&item) < baseline_of(&note) - 700) || (baseline_of(&item) > second_top));
         first_page += (baseline_of(&item) < second_top) ? 1u : 0u;
         second_page += (baseline_of(&item) > second_top) ? 1u : 0u;
     }
@@ -1395,4 +1364,99 @@ void test_the_options_of_a_class_and_a_package_run_their_code_from_the_plugin(vo
                         &size, &apart);
     TEST_ASSERT_EQUAL_UINT(1200u, size);
     TEST_ASSERT_INT_WITHIN(10, 1450, apart);
+}
+
+// The last baseline of the text on the first page of a class with the options `options`, and the baseline of its
+// footnote. The text block holds 505pt, no whole count of its lines, and `foot` is the command that sets its foot
+static void page_foot_measured(const char *options, const char *foot, int *text_out, int *note_out)
+{
+    char text[8192];
+    VerbaLinea line = {.out = text, .capacity = sizeof(text)};
+    mmgr_line_put(&line, "\\documentclass[");
+    mmgr_line_put(&line, options);
+    mmgr_line_put(&line, "]{article}\n\\setlength{\\textheight}{505pt}\n");
+    mmgr_line_put(&line, foot);
+    mmgr_line_put(&line, "\n\\begin{document}\nFirst\\footnote{Footnoted} paragraph.\n\n" PAGE_TEN PAGE_TEN PAGE_TEN
+                             PAGE_TEN PAGE_TEN PAGE_TEN "\\end{document}\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(text, &items);
+    TEST_ASSERT_EQUAL_UINT(2u, items.pages);
+    CliPreviewItem note = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Footnoted", &note));
+    *note_out = baseline_of(&note);
+    *text_out = 0;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        const int held = (item.type == CLI_PREVIEW_ITEM_TEXT) && (item.length >= 7u) &&
+                         text_reads(&items, item.text, 7u, "Another") && (baseline_of(&item) < PAGE_PITCH);
+        *text_out = (held && (baseline_of(&item) > *text_out)) ? baseline_of(&item) : *text_out;
+    }
+    released(&items);
+}
+
+void test_a_flush_page_ends_at_its_foot_and_a_ragged_page_keeps_its_footnote_under_its_text(void)
+{
+    const int foot = 1200 + 12527 + 50500;
+    int text = 0;
+    int note = 0;
+    // Two sides leave \flushbottom. The footnote's last baseline is at the foot, and the spaces between the paragraphs
+    // stretch to it with \skip\footins
+    page_foot_measured("twoside", "", &text, &note);
+    TEST_ASSERT_INT_WITHIN(10, foot, note);
+    // One side sets \raggedbottom. The footnote's baseline is \skip\footins of 9pt and \footnotesep of 6.65pt under the
+    // depth of the last line, less than 3pt. The page ends above its foot
+    int ragged_text = 0;
+    int ragged_note = 0;
+    page_foot_measured("oneside", "", &ragged_text, &ragged_note);
+    TEST_ASSERT_INT_WITHIN(150, 1565 + 150, ragged_note - ragged_text);
+    TEST_ASSERT_TRUE(ragged_note < foot - 10);
+    TEST_ASSERT_TRUE(ragged_text < text);
+    // each command sets its foot over the class's
+    int other_text = 0;
+    int other_note = 0;
+    page_foot_measured("twoside", "\\raggedbottom", &other_text, &other_note);
+    TEST_ASSERT_INT_WITHIN(1, ragged_text, other_text);
+    TEST_ASSERT_INT_WITHIN(1, ragged_note, other_note);
+    page_foot_measured("oneside", "\\flushbottom", &other_text, &other_note);
+    TEST_ASSERT_INT_WITHIN(1, text, other_text);
+    TEST_ASSERT_INT_WITHIN(1, note, other_note);
+}
+
+// the height of an x of the run Mono of `text`, in thousandths of the type's size of 10pt
+static int mono_x_height(const char *text)
+{
+    CliPreviewItems items;
+    positioned(text, &items);
+    CliPreviewItem mono = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Mono", &mono));
+    int top = 0;
+    int foot = 0;
+    latex_file_ink(latex_file_of(mono.face, 0u), 'x', 1000u, &top, &foot);
+    released(&items);
+    TEST_ASSERT_TRUE(top > 0);
+    // a height in millionths of an em, below a million, times a size of a thousand
+    return (int)(((long long)top * mono.size) / 1000000LL);
+}
+
+void test_matchlowercase_gives_a_family_the_ex_of_the_font_at_the_declaration(void)
+{
+    // LaTeX's own font has an ex of 0.430em. The package classicthesis loads titlesec in another font, and leaves the
+    // ex of the text as it was
+    TEST_ASSERT_INT_WITHIN(2, 430,
+                           mono_x_height("\\documentclass{article}\n"
+                                         "\\usepackage{fontspec}\n"
+                                         "\\setmonofont{DejaVuSansMono}[Scale=MatchLowercase]\n"
+                                         "\\begin{document}\n"
+                                         "Text \\texttt{Mono} text.\n"
+                                         "\\end{document}\n"));
+    TEST_ASSERT_INT_WITHIN(2, 430,
+                           mono_x_height("\\documentclass{article}\n"
+                                         "\\usepackage{fontspec}\n"
+                                         "\\usepackage{classicthesis}\n"
+                                         "\\setmonofont{DejaVuSansMono}[Scale=MatchLowercase]\n"
+                                         "\\begin{document}\n"
+                                         "Text \\texttt{Mono} text.\n"
+                                         "\\end{document}\n"));
 }
