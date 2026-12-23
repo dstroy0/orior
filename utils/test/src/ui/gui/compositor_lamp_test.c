@@ -236,6 +236,9 @@ static void masks_checked(void)
               "a region with no mask reads a white mask");
     cli_check(region_recorded(0u, 4u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff404040u),
               "a red mask gives the style its whole light");
+    // the red of the mask is 32 of 255 and its alpha is 128. An eighth of the gray 64 is 8
+    cli_check(region_recorded(0u, 5u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff080808u),
+              "a mask gives its red as the image has it, and its alpha does not change that share");
     cli_check(!EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor,
                           .surface = 0u, .layer = COMPOSITOR_CONTENT, .image = 0u, .width = 2u, .height = 2u,
                           .masked = 1, .mask = 9u),

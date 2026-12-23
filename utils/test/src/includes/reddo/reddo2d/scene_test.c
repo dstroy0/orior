@@ -284,7 +284,7 @@ static const char s_lit_text[] = "game lit\n"
                                  "view 32 24\n"
                                  "atlas a a.atlas\n"
                                  "map one maps/one.tmx\n"
-                                 "light sun global intensity 0.5\n"
+                                 "light sun global intensity 0.5 rendering_layers 3\n"
                                  "light torch spot outer_radius 10 direction 0 cookie a.coin shadow_color 102030 "
                                  "shadow_length 6 shadow_angle 90 shadow_side_softness 0.5 shadow_back_softness 1 "
                                  "shadow_alpha 0.5 rendering_layers 0,2\n"
@@ -607,8 +607,10 @@ static void lights_checked(void)
                   near(lamp[1].shadow_way_x, 0.0f) && near(lamp[1].shadow_way_y, 0.0f),
               "the shadow alpha scales the strength and the side softness the softness, the angle aims the shadow up, "
               "and the back band is the back softness times the softness");
-    cli_check((lamp[2].rendering == 5u) && (lamp[1].rendering == REDDO2D_RENDERING_DEFAULT),
+    cli_check((lamp[2].rendering == 5u) && (lamp[0].rendering == REDDO2D_RENDERING_DEFAULT),
               "a lamp takes the rendering layers of its light");
+    cli_check((lamp[1].kind == COMPOSITOR_LAMP_GLOBAL) && (lamp[1].rendering == 0u),
+              "a global light lights each rendering layer, whatever layers its line names");
     cli_check(
         (surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) && edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) &&
             edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),

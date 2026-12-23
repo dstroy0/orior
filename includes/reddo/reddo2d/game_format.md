@@ -522,9 +522,9 @@ four corners of its box, as Unity takes it at the vertices of the mesh of the li
 box with no new unit length. The box of a sprite light is its sprite.
 
 The `rendering_layers` of a light and of a sprite are the rendering layers of Unity. Layer 0 is the Default layer. A
-light lights a sprite only where the two share a rendering layer. A tile is on the Default layer. The light of a light
-in empty space lights every rendering layer. A layer from 32 on, or a layer that comes twice, stops the game at its
-line.
+light lights a sprite only where the two share a rendering layer. A tile is on the Default layer. A `global` light and
+the light of a light in empty space light every rendering layer. A layer from 32 on, or a layer that comes twice, stops
+the game at its line.
 
 A sprite with the `unlit` material takes no light and reads no normal map, as the Sprite-Unlit material of Unity draws
 it.
@@ -541,7 +541,8 @@ light of another kind is a refusal.
 `blend_style <index> <mode> [mask <channel> [inverted]]` gives the blend of a style. The light of the style multiplies
 the colors of the layers, adds to them, or takes from them, as the mode is `multiply`, `additive` or `subtractive`. A
 mask reads one channel of the mask page of each sprite, `r`, `g`, `b` or `a`, and it scales the light by that
-channel. `inverted` scales it by 1 less the channel. Each style comes once at most.
+channel. The alpha of a mask does not change its other channels. `inverted` scales the light by 1 less the channel.
+Each style comes once at most.
 
 A game that gives no style has the four styles of a new 2D renderer of Unity:
 

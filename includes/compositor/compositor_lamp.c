@@ -1937,28 +1937,19 @@ static void lamp_texels_spread(const LampTile *tile, embed_u32 used, float *ligh
 }
 
 // The share of the mask of `style` at a texel: 1 for a style with no channel, and white for a region with no mask.
-// An inverted style counts from 1 down
+// Each channel of a mask is a value of its own, as in the shader of Unity. The alpha of the texel scales no other
+// channel. An inverted style counts from 1 down
 static float lamp_mask(const CompositorStyle *style, int masked, embed_u32 texel)
 {
     if (style->channel == COMPOSITOR_MASK_NONE)
     {
         return 1.0f;
     }
-    float share = 1.0f;
-    const embed_u32 alpha = texel >> 24u;
-    if (masked)
-    {
-        if (style->channel == COMPOSITOR_MASK_ALPHA)
-        {
-            share = (float)alpha * LAMP_BYTE;
-        }
-        else
-        {
-            // the red, green and blue channels lie at the bits 16, 8 and 0. A texel holds its color times its alpha
-            const embed_u32 shift = 8u * (COMPOSITOR_MASK_BLUE - style->channel);
-            share = (alpha == 0u) ? 0.0f : ((float)((texel >> shift) & 0xffu) / (float)alpha);
-        }
-    }
+    // the red, green and blue channels start at the bits 16, 8 and 0, and the alpha starts at 24
+    const embed_u32 shift =
+        (style->channel == COMPOSITOR_MASK_ALPHA) ? 24u : (8u * (COMPOSITOR_MASK_BLUE - style->channel));
+    // a byte of a texel is a whole number that a float holds
+    const float share = masked ? ((float)((texel >> shift) & 0xffu) * LAMP_BYTE) : 1.0f;
     return style->inverted ? (1.0f - share) : share;
 }
 

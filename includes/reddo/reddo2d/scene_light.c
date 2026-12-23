@@ -245,6 +245,8 @@ static void light_put(LightGather *gather, unsigned int index, const embed_i32 *
     const float softness = light_float(value[REDDO2D_LIGHT_SHADOW_SOFTNESS]);
     const int aimed = value[REDDO2D_LIGHT_SHADOW_AIMED] != 0;
     const float aim = light_float(value[REDDO2D_LIGHT_SHADOW_ANGLE]) * LIGHT_RADIANS;
+    // a global light of Unity lights every rendering layer, and the 0 of a lamp is each layer
+    const embed_u32 rendering = (light->kind == REDDO2D_LIGHT_GLOBAL) ? 0u : light->rendering;
     CompositorLamp made = {.kind = light->kind,
                            .layers = light->layers,
                            .style = light_code(value[REDDO2D_LIGHT_BLEND_STYLE]),
@@ -276,7 +278,7 @@ static void light_put(LightGather *gather, unsigned int index, const embed_i32 *
                            .shadow_way_x = aimed ? (place[2] * arith_cos_f32(aim)) : 0.0f,
                            .shadow_way_y = aimed ? (-place[3] * arith_sin_f32(aim)) : 0.0f,
                            .shadow_back = softness * light_float(value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS]),
-                           .rendering = light->rendering};
+                           .rendering = rendering};
     CompositorLamp *const lamp = &made;
     float box[4] = {place[0] - lamp->outer_radius, place[1] - lamp->outer_radius, place[0] + lamp->outer_radius,
                     place[1] + lamp->outer_radius};
