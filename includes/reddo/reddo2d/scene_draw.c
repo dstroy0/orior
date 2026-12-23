@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// scene_draw.c: the draw of a world through the compositor. A layer of tiles records the tiles in the view alone, and
-// the parallax of the layer moves it by a share of the view. The instances draw in the order of their depth, the
-// deepest first, and in the order of their rows inside one depth. The draw sorts them only where that order changes.
+// scene_draw.c: the draw of a world through the compositor. A layer of tiles records the tiles in the view alone, line
+// after line of the grid of its map (map_grid.h). The parallax of the layer moves it by a share of the view. The
+// instances draw in the order of their depth, the deepest first, and in the order of their rows inside one depth. The
+// draw sorts them only where that order changes.
 //
 // Each place of the view goes to the pixels of the window times the drawn scale of the scene. Each frame is a drawn
 // frame at that scale. An instance with a turn, or with a scale other than 1 and -1, draws its frame through its
@@ -12,6 +13,7 @@
 //
 // The lamps of the game come first (scene_light.c). A region on a layer that a lamp lights reads the normal map and
 // the mask of its image, where the play read them
+#include "map_grid.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene_internal.h"
 
@@ -48,11 +50,13 @@ typedef struct
     const Reddo2dSceneHidden *hidden;
 } SceneDraw;
 
-// `value` over `size`, rounded down, with `size` above 0
-static embed_i32 draw_floored(embed_i32 value, embed_i32 size)
+// How many of `count` places lie at `last` or before it. The places start at 0, each `pitch` after the one before it,
+// with `pitch` above 0
+static embed_i32 draw_places(embed_i64 last, embed_i32 pitch, embed_i32 count)
 {
-    const embed_i32 quotient = value / size;
-    return quotient - (((value % size) != 0) && (value < 0));
+    const embed_i64 places = (last < 0) ? 0 : ((last / pitch) + 1);
+    // a count holds in 32 bits, and the answer is no more than the count
+    return (embed_i32)((places > count) ? count : places);
 }
 
 // `value` kept from `low` to `high`
@@ -88,9 +92,9 @@ static embed_u32 draw_tinted(embed_i32 opacity, embed_i32 blend)
 
 // The place `place` of the view in 16.16 as a place of the window: times the scale, then moved by `pixels` pixels of
 // the window. It stays inside DRAW_REACH pixels, as a place past it draws nothing that a window shows
-static embed_i32 draw_scaled(const SceneDraw *draw, embed_i32 place, embed_i32 pixels)
+static embed_i32 draw_scaled(const SceneDraw *draw, embed_i64 place, embed_i32 pixels)
 {
-    const embed_i64 scaled = ((embed_i64)place * draw->scale) + ((embed_i64)pixels * SCENE_WHOLE);
+    const embed_i64 scaled = (place * draw->scale) + ((embed_i64)pixels * SCENE_WHOLE);
     const embed_i64 reach = (embed_i64)DRAW_REACH * SCENE_WHOLE;
     const embed_i64 kept = (scaled < -reach) ? -reach : ((scaled > reach) ? reach : scaled);
     // a place inside DRAW_REACH pixels holds in 16.16
@@ -131,7 +135,7 @@ static DrawRole draw_role(const Reddo2dObject *object)
 // pixels of the window. On a layer that a lamp lights, the region reads the normal map and the mask of its image. It
 // reads each where the compositor holds its pixels. An unlit region reads neither. The region has the role `role` in
 // the shadows
-static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32 y, embed_i32 left, embed_i32 top,
+static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i64 x, embed_i64 y, embed_i32 left, embed_i32 top,
                         const Reddo2dSceneFrame *frame, embed_u32 light, embed_u32 flip, DrawRole role)
 {
     const unsigned int bases = draw->scene->bases;
@@ -200,8 +204,8 @@ static void draw_part(SceneDraw *draw, embed_i32 x, embed_i32 y, const float mat
 
 // The top left in 16.16 of the layer `at` of `map` in the view of the draw. The view of the world moves it by the share
 // that its parallax gives. Its speed moves it by a place between the two steps. A view of an editor then sees it from
-// its own place
-static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned int at, embed_i32 *x, embed_i32 *y)
+// its own place. An offset has no bound but its 32 bits, and thus the sums take 64
+static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned int at, embed_i64 *x, embed_i64 *y)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
     const Reddo2dWorld *const world = draw->world;
@@ -210,16 +214,16 @@ static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned i
     // each term has 32 bits, and thus their sum fits 64
     const embed_i64 place_x = (embed_i64)layer->offset_x + moved_x + draw->own_x;
     const embed_i64 place_y = (embed_i64)layer->offset_y + moved_y + draw->own_y;
-    *x = scene_seen(place_x - (((embed_i64)draw->own_x * layer->parallax_x) / SCENE_WHOLE), draw->view_x);
-    *y = scene_seen(place_y - (((embed_i64)draw->own_y * layer->parallax_y) / SCENE_WHOLE), draw->view_y);
+    *x = place_x - (((embed_i64)draw->own_x * layer->parallax_x) / SCENE_WHOLE) - draw->view_x;
+    *y = place_y - (((embed_i64)draw->own_y * layer->parallax_y) / SCENE_WHOLE) - draw->view_y;
 }
 
-// The tile of the gid `raw` of `map`, with its flips, at the top left of its cell `x`, `y` in 16.16. A tile taller
-// than the cell grows up from the bottom of the cell, as Tiled draws it. A tile that turns across its diagonal is as
-// high as it was wide, and its bottom stays on the bottom of the cell. A tile with the flag `shadow` is the renderer
-// of a caster with no self shadows, at the cutoff of Unity, on each layer
-static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, embed_u32 raw, embed_i32 x,
-                      embed_i32 y, embed_u32 layer, embed_u32 light)
+// The tile of the gid `raw` of `map`, with its flips. The bottom left of the box of its cell is at `x`, `bottom` in
+// 16.16. A tile taller than the cell grows up from the bottom of the cell, as Tiled draws it. A tile that turns across
+// its diagonal is as high as it was wide, and its bottom stays on the bottom of the cell. A tile with the flag `shadow`
+// is the renderer of a caster with no self shadows, at the cutoff of Unity, on each layer
+static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, embed_u32 raw, embed_i64 x,
+                      embed_i64 bottom, embed_u32 layer, embed_u32 light)
 {
     const unsigned int gid = raw & REDDO2D_MAP_GID;
     const embed_u32 bits = map->gid_bits[(gid < map->gid_end) ? gid : 0u];
@@ -246,41 +250,48 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
                            (diagonal ? COMPOSITOR_FLIP_DIAGONAL : 0u);
     // the tiles of a tileset are inside 32767 pixels
     const embed_i32 high = (embed_i32)(diagonal ? tileset->tile_width : tileset->tile_height);
-    draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_height) - REDDO2D_FIXED(high), 0, 0, &frame, light, flip,
-                role);
+    draw_region(draw, layer, x, bottom - REDDO2D_FIXED(high), 0, 0, &frame, light, flip, role);
 }
 
-// The tiles of the layer `at` of `map` that the view shows. The cells reach past the view by the tiles that the largest
-// tile of the map covers, to the left and down
+// The tiles of the layer `at` of `map` that the view shows, line after line of its grid. A cell outside the view counts
+// where the reach of the largest tile of the map can bring its tile into the view
 static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, unsigned int at)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
-    const embed_i32 wide = REDDO2D_FIXED(map->tile_width);
-    const embed_i32 high = REDDO2D_FIXED(map->tile_height);
-    // the columns and the rows of a map, and its reach, hold to 65535, which an int holds
-    const embed_i32 columns = (embed_i32)map->width;
-    const embed_i32 rows = (embed_i32)map->height;
-    const embed_i32 reach_across = (embed_i32)draw->scene->reach[file][0];
-    const embed_i32 reach_down = (embed_i32)draw->scene->reach[file][1];
-    embed_i32 origin_x = 0;
-    embed_i32 origin_y = 0;
+    const embed_i32 *const reach = draw->scene->reach[file];
+    Reddo2dGridForm form;
+    EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
+    embed_i64 origin_x = 0;
+    embed_i64 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
-    const embed_i32 left = draw_inside(draw_floored(-origin_x, wide) - reach_across, 0, columns);
-    const embed_i32 right = draw_inside(draw_floored(draw->width - 1 - origin_x, wide) + 1, 0, columns);
-    const embed_i32 top = draw_inside(draw_floored(-origin_y, high), 0, rows);
-    const embed_i32 bottom = draw_inside(draw_floored(draw->height - 1 - origin_y, high) + 1 + reach_down, 0, rows);
+    // The last place of a line whose tiles all end above the view, and of one whose tiles start inside it. A map has
+    // 2^20 cells at most, and thus an int holds the count of its lines
+    const embed_i64 above = -origin_y - form.cell_height - reach[REDDO2D_REACH_DOWN];
+    const embed_i64 below = ((embed_i64)draw->height - 1 - origin_y) + reach[REDDO2D_REACH_UP];
+    const embed_i32 first = draw_places(above, form.line_pitch, (embed_i32)form.lines);
+    const embed_i32 last = draw_places(below, form.line_pitch, (embed_i32)form.lines);
     const embed_u32 place = draw->scene->layer_place[file][at];
     const embed_u32 light = draw_light(layer->opacity);
-    for (embed_i32 row = top; row < bottom; row += 1)
+    for (embed_i32 line = first; line < last; line += 1)
     {
-        // a cell inside the map, which the clamps keep
-        const embed_u32 *const gids = &map->gids[layer->first + ((unsigned int)row * map->width)];
-        for (embed_i32 column = left; column < right; column += 1)
+        Reddo2dGridLine row;
+        // a line of the grid, as the count of the lines is the most of `last`
+        EMBED_CALL(reddo2d_grid.line, Reddo2dGridCfg, .map_read = map, .form_read = &form, .line = (unsigned int)line,
+                   .line_out = &row);
+        const embed_i64 left = origin_x + row.x;
+        const embed_i64 bottom = origin_y + row.y + form.cell_height;
+        const embed_i64 before = -left - form.cell_width - reach[REDDO2D_REACH_RIGHT];
+        const embed_i64 inside = ((embed_i64)draw->width - 1 - left) + reach[REDDO2D_REACH_LEFT];
+        // a line has 65535 cells at most, which an int holds
+        const embed_i32 from = draw_places(before, form.cell_pitch, (embed_i32)row.count);
+        const embed_i32 to = draw_places(inside, form.cell_pitch, (embed_i32)row.count);
+        for (embed_i32 cell = from; cell < to; cell += 1)
         {
-            if ((gids[column] & REDDO2D_MAP_GID) != 0u)
+            // a place inside the gids of the layer, which the grid gives
+            const embed_u32 raw = map->gids[layer->first + (unsigned int)((embed_i32)row.first + (cell * row.step))];
+            if ((raw & REDDO2D_MAP_GID) != 0u)
             {
-                draw_tile(draw, map, file, gids[column], origin_x + (column * wide), origin_y + (row * high), place,
-                          light);
+                draw_tile(draw, map, file, raw, left + ((embed_i64)cell * form.cell_pitch), bottom, place, light);
             }
         }
     }
@@ -293,8 +304,8 @@ static void draw_picture(SceneDraw *draw, const Reddo2dMap *map, unsigned int fi
     const unsigned int image = draw->scene->layer_image[file][at];
     const CompositorImage *const held = &draw->compositor->image[image];
     const Reddo2dSceneFrame frame = {image, 0u, 0u, held->width, held->height, 0, 0};
-    embed_i32 origin_x = 0;
-    embed_i32 origin_y = 0;
+    embed_i64 origin_x = 0;
+    embed_i64 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
     draw_region(draw, draw->scene->layer_place[file][at], origin_x, origin_y, 0, 0, &frame, draw_light(layer->opacity),
                 0u, (DrawRole){COMPOSITOR_SHADOW_TAKES, 0u, 0u, REDDO2D_RENDERING_DEFAULT, 0});

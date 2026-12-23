@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_room.c: the rooms of a world, each a map of its game. The begin checks each map once, and so the entry to a
-// room cannot fail. An entry takes the size and the solid tiles of the map, and the bit in the map of the flag of each
-// tile rule. Then each object of the map whose type names an object of the game comes, with its create event
+// room cannot fail. An entry takes the size that the grid of the map gives, and the solid tiles of the map. It takes
+// the bit in the map of the flag of each tile rule. Then each object of the map whose type names an object of the game
+// comes, with its create event
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "map_grid.h"
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
-// the most pixels across or down of a room, which 16.16 holds
-#define WORLD_ROOM_PIXELS 32767ULL
+// the most pixels across or down of a room in 16.16
+#define WORLD_ROOM_MOST ((embed_i64)32767 << REDDO2D_FIXED_SHIFT)
 
 // the object of the game that the type of `object` names, REDDO2D_NONE where the type is empty or names no object
 static unsigned int room_object(const Reddo2dGame *game, const Reddo2dMapObject *object)
@@ -27,8 +29,9 @@ unsigned int world_rooms_checked(const Reddo2dGame *game, const Reddo2dMap *cons
     for (unsigned int room = 0u; room < game->count.maps; room += 1u)
     {
         const Reddo2dMap *const map = maps[room];
-        if ((((unsigned long long)map->width * map->tile_width) > WORLD_ROOM_PIXELS) ||
-            (((unsigned long long)map->height * map->tile_height) > WORLD_ROOM_PIXELS))
+        Reddo2dGridForm form;
+        EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
+        if ((form.width > WORLD_ROOM_MOST) || (form.height > WORLD_ROOM_MOST))
         {
             return REDDO2D_RANGE;
         }
@@ -75,12 +78,14 @@ void world_room_entered(Reddo2dWorld *world, unsigned int room)
 {
     const Reddo2dGame *const game = world->game;
     const Reddo2dMap *const map = world->maps[room];
+    Reddo2dGridForm form;
+    EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
     world->room = room;
     world->room_next = REDDO2D_NONE;
     world->tiles = &map->tiles;
     // a room of 32767 pixels at most, as the begin checks
-    world->room_width = REDDO2D_FIXED(map->width * map->tile_width);
-    world->room_height = REDDO2D_FIXED(map->height * map->tile_height);
+    world->room_width = (embed_i32)form.width;
+    world->room_height = (embed_i32)form.height;
     room_layers_begun(world, map);
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {

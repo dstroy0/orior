@@ -25,6 +25,13 @@
 
 typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 
+// the sides of the reach of a map, each in 16.16: how far a tile draws past the box of its cell on that side
+#define REDDO2D_REACH_LEFT 0u
+#define REDDO2D_REACH_RIGHT 1u
+#define REDDO2D_REACH_UP 2u
+#define REDDO2D_REACH_DOWN 3u
+#define REDDO2D_REACH_SIDES 4u
+
 // The sprites of a scene at most, and the images that the compositor holds for it. Each image of a file has a normal
 // map and a mask after it. Thus the images of files are a third of those at most
 #define REDDO2D_SPRITES 4096u
@@ -132,7 +139,7 @@ typedef struct
 //
 // Then it holds the images with the handle of each page, tileset and image layer. It holds the filter of each image for
 // a sprite, a code of COMPOSITOR_FILTER_*. It holds the layer of the compositor for each layer of each map. It holds
-// the cells past the grid of each map that its largest tile covers, across and then down.
+// the reach of each map: how far its largest tile draws past the box of its cell on each side.
 //
 // It holds the count of the images of files. The normal map of the image `n` of those is the image `n + bases`, and its
 // mask is the image `n + 2 * bases`. It holds the sprite of each sprite light and the cookie of each light,
@@ -192,7 +199,7 @@ typedef struct
     unsigned int tileset_image[REDDO2D_MAPS][REDDO2D_MAP_TILESETS];
     unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned char layer_place[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
-    unsigned int reach[REDDO2D_MAPS][2];
+    embed_i32 reach[REDDO2D_MAPS][REDDO2D_REACH_SIDES];
     unsigned int bases;
     unsigned int light_sprite[REDDO2D_LIGHTS];
     unsigned int light_cookie[REDDO2D_LIGHTS];

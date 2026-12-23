@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_room_test.c: the check of the rooms of a world. The first map of a game is the first room, with its size and
 // the objects of its object layers. An instance over a tile with a flag runs its tile event, and one with a scale
-// of 0 runs none. A tile can be wider than high.
+// of 0 runs none. A tile can be wider than high. The size of a room goes by the grid of its map.
 //
 // A move to the next room ends each instance with no destroy event, and the next room comes with its own objects. A
 // layer moves by its speed in each step, and a new room puts each layer back. Last, the begin refuses a map with an
@@ -282,6 +282,28 @@ static void sides_checked(void)
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
 }
 
+// the read takes an orthogonal map alone, and thus the check sets the grid of a map after its read
+static void grids_checked(void)
+{
+    unsigned int line = 0u;
+    s_one.orientation = REDDO2D_MAP_ISOMETRIC;
+    cli_check((begun(&s_one, &s_two, &line) == REDDO2D_READ) && (s_world.room_width == REDDO2D_FIXED(56)) &&
+                  (s_world.room_height == REDDO2D_FIXED(56)),
+              "an isometric room of 4 by 3 tiles of 16 by 16 pixels is 56 by 56 pixels");
+    s_one.orientation = REDDO2D_MAP_HEXAGONAL;
+    s_one.hex_side = 8u;
+    cli_check((begun(&s_one, &s_two, &line) == REDDO2D_READ) && (s_world.room_width == REDDO2D_FIXED(72)) &&
+                  (s_world.room_height == REDDO2D_FIXED(40)),
+              "a hexagonal room of 4 by 3 tiles of 16 by 16 pixels and a side of 8 is 72 by 40 pixels");
+    s_one.orientation = REDDO2D_MAP_ORTHOGONAL;
+    s_one.hex_side = 0u;
+    const unsigned int read = map_of(&s_other, s_wide_text);
+    s_other.orientation = REDDO2D_MAP_ISOMETRIC;
+    cli_check((read == REDDO2D_READ) && (begun(&s_one, &s_other, &line) == REDDO2D_READ),
+              "an isometric map of 3000 by 1 tiles is 24008 pixels across, and it begins");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -316,6 +338,7 @@ int program_main(int word_count, char **words)
     flat_checked();
     solid_checked();
     sides_checked();
+    grids_checked();
     refusals_checked();
     return cli_on_check();
 }

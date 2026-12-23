@@ -5,6 +5,7 @@
 // once, and each run of one path is one image of the compositor
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "map.h"
+#include "map_grid.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene_internal.h"
 #include "statement.h"
@@ -426,8 +427,9 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
     return (answer == REDDO2D_READ) ? scene_companions_made(scene, args) : answer;
 }
 
-// The layer of the compositor of each layer of each map of `game`. Then the cells past the grid that the largest
-// tile of each map covers, across and down. Each tile counts by its greater side
+// The layer of the compositor of each layer of each map of `game`. Then the reach of the largest tile of each map past
+// the box of its cell. A tile stands on the bottom left of its cell. Thus it reaches to the right and up. Each tile
+// counts by its greater side, as a turn across the diagonal swaps its sides
 static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, const Reddo2dMap *const *maps)
 {
     for (unsigned int file = 0u; file < game->count.maps; file += 1u)
@@ -452,11 +454,15 @@ static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, co
                                           : map->tilesets[at].tile_height;
             largest = (side > largest) ? side : largest;
         }
-        // the read refuses a tile with no width or no height
-        scene->reach[file][0] =
-            (largest > map->tile_width) ? (((largest + map->tile_width) - 1u) / map->tile_width) - 1u : 0u;
-        scene->reach[file][1] =
-            (largest > map->tile_height) ? (((largest + map->tile_height) - 1u) / map->tile_height) - 1u : 0u;
+        // a side of a tile is 4096 pixels at most, which 16.16 holds
+        const embed_i32 side = REDDO2D_FIXED(largest);
+        Reddo2dGridForm form;
+        EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
+        embed_i32 *const reach = scene->reach[file];
+        reach[REDDO2D_REACH_LEFT] = 0;
+        reach[REDDO2D_REACH_RIGHT] = (side > form.cell_width) ? (side - form.cell_width) : 0;
+        reach[REDDO2D_REACH_UP] = (side > form.cell_height) ? (side - form.cell_height) : 0;
+        reach[REDDO2D_REACH_DOWN] = 0;
     }
 }
 

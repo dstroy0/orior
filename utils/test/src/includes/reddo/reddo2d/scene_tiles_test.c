@@ -5,7 +5,11 @@
 // its cell shows where its cell is outside the view. A tile with the flag `shadow` gives the edges of its cell.
 //
 // A tile that turns across its diagonal is as wide as it was high, and then it turns over across and down. The bit of
-// the turn of a hexagon changes nothing on an orthogonal map
+// the turn of a hexagon changes nothing on an orthogonal map.
+//
+// The read takes an orthogonal map alone. Thus the check of an isometric or a hexagonal map reads an orthogonal one and
+// then sets the grid of the map. The tiles of those maps stand at the bottom left of the box of their cells. A
+// lower line draws over the line above it
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -66,6 +70,14 @@ static const char s_atlas_text[] = "a.png\n"
     "</tileset>"                                                                                                       \
     "<layer name=\"ground\" width=\"" columns "\" height=\"" rows "\"><data encoding=\"csv\">" gids "</data></layer>"  \
     "</map>"
+
+// A map of 2 by 2 cells of `wide` by `high` pixels, with the gids `gids` in its one layer. Its two tiles are 8 by 8
+// pixels, the left half and the right half of the image of the tile of CHECK_MAP
+#define CHECK_HALVES(wide, high, gids)                                                                                 \
+    "<map width=\"2\" height=\"2\" tilewidth=\"" wide "\" tileheight=\"" high "\">"                                    \
+    "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">"               \
+    "<image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>"                                                \
+    "<layer name=\"ground\" width=\"2\" height=\"2\"><data encoding=\"csv\">" gids "</data></layer></map>"
 
 // the length of a terminated text of the check, a few thousand bytes at most
 static unsigned int length_of(const char *text)
@@ -145,22 +157,33 @@ static unsigned int drawn(void)
     return refused;
 }
 
-// The game `text` with the map `map` made, its world begun and drawn. The answer is 1, or 0 for a refusal of any of
-// them
-static int shown_of(const char *text, const char *map)
+// the game `text` and the map `map` read: 1, or 0 for a refusal of either
+static int texts_read(const char *text, const char *map)
+{
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    return (game_of(text) == REDDO2D_READ) && (atlas_read() == REDDO2D_READ) && (map_of(map) == REDDO2D_READ);
+}
+
+// the scene of the game and the map made, its world begun and drawn: 1, or 0 for a refusal of any of them
+static int scene_shown(void)
 {
     unsigned int line = 0u;
     s_atlases[0] = &s_atlas;
     s_maps[0] = &s_map;
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
-    return (game_of(text) == REDDO2D_READ) && (atlas_read() == REDDO2D_READ) && (map_of(map) == REDDO2D_READ) &&
-           (EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
+    return (EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
                        .atlases = s_atlases, .maps = s_maps, .owner = g_view_owner,
                        .line_out = &line) == REDDO2D_READ) &&
            (EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
                        .sprites = s_scene.sprites, .sprites_count = s_scene.sprites_count, .maps = s_maps,
                        .line_out = &line) == REDDO2D_READ) &&
            (drawn() == 0u);
+}
+
+// The game `text` with the map `map` made, its world begun and drawn. The answer is 1, or 0 for a refusal of any of
+// them
+static int shown_of(const char *text, const char *map)
+{
+    return texts_read(text, map) && scene_shown();
 }
 
 // whether the pixel at `x`, `y` of the last compose has the color `color`
@@ -178,8 +201,10 @@ static void cells_checked(void)
     cli_check(pixel_is(16u, 8u, CHECK_GRAY) && pixel_is(31u, 15u, CHECK_YELLOW) && pixel_is(15u, 8u, CHECK_BLACK) &&
                   pixel_is(16u, 7u, CHECK_BLACK) && pixel_is(16u, 16u, CHECK_BLACK),
               "the tile of the next row and the next column is 16 pixels across and 8 pixels down");
-    cli_check((s_scene.reach[0][0] == 0u) && (s_scene.reach[0][1] == 1u),
-              "the greater side of a tile gives the cells past the view, across and down");
+    cli_check(
+        (s_scene.reach[0][REDDO2D_REACH_LEFT] == 0) && (s_scene.reach[0][REDDO2D_REACH_RIGHT] == 0) &&
+            (s_scene.reach[0][REDDO2D_REACH_UP] == REDDO2D_FIXED(8)) && (s_scene.reach[0][REDDO2D_REACH_DOWN] == 0),
+        "a tile stands on the bottom left of its cell, and its greater side goes past the cell to the right and up");
 }
 
 // Cells of 8 by 4 pixels under a tile of 16 by 8. The tile of the row 6 has its cell below the view, and its top half
@@ -190,8 +215,10 @@ static void reach_checked(void)
     static const char map[] = CHECK_MAP("5", "8", "8", "4",
                                         "0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,"
                                         "0,0,1,0,0,0,0,0,0,0");
-    cli_check(shown_of(s_text, map) && (s_scene.reach[0][0] == 1u) && (s_scene.reach[0][1] == 3u),
-              "a tile of 16 by 8 over cells of 8 by 4 goes past them by 1 column, and by 3 rows for its greater side");
+    cli_check(shown_of(s_text, map) && (s_scene.reach[0][REDDO2D_REACH_RIGHT] == REDDO2D_FIXED(8)) &&
+                  (s_scene.reach[0][REDDO2D_REACH_UP] == REDDO2D_FIXED(12)),
+              "a tile of 16 by 8 over cells of 8 by 4 goes 8 pixels past them to the right, and 12 up for its greater "
+              "side");
     cli_check(pixel_is(16u, 20u, CHECK_GRAY) && pixel_is(31u, 23u, CHECK_YELLOW) && pixel_is(16u, 19u, CHECK_BLACK),
               "a tile whose cell is below the view shows its top in the view");
     s_world.view_x = REDDO2D_FIXED(8);
@@ -238,6 +265,44 @@ static void turns_checked(void)
               "a turned tile whose cell is 2 rows below the view shows its top in the view");
 }
 
+// The world drawn with its view at `x`, `y` in pixels: 1 where the compositor takes each command
+static int viewed_at(int x, int y)
+{
+    s_world.view_x = REDDO2D_FIXED(x);
+    s_world.view_y = REDDO2D_FIXED(y);
+    s_world.view_xprevious = s_world.view_x;
+    s_world.view_yprevious = s_world.view_y;
+    return drawn() == 0u;
+}
+
+// The cells of the isometric map are 16 by 8. The box of the cell 0, 0 starts at 8, 0, and that of the cell 1, 1 at
+// 8, 8. The cells of the hexagonal map are 8 by 8 with a side of 4. Its lines are 6 pixels apart, and the cell 0, 1
+// starts at 4, 6
+static void grids_checked(void)
+{
+    const int isometric = texts_read(s_text, CHECK_HALVES("16", "8", "1,0,0,2"));
+    s_map.orientation = REDDO2D_MAP_ISOMETRIC;
+    cli_check(isometric && scene_shown() && pixel_is(9u, 1u, CHECK_GRAY) && pixel_is(9u, 9u, CHECK_YELLOW) &&
+                  pixel_is(17u, 1u, CHECK_BLACK) && pixel_is(9u, 17u, CHECK_BLACK) && pixel_is(7u, 1u, CHECK_BLACK),
+              "the tiles of an isometric map stand at the bottom left of the box of their cells");
+    cli_check(viewed_at(15, 15) && pixel_is(0u, 0u, CHECK_YELLOW) && pixel_is(1u, 0u, CHECK_BLACK) &&
+                  pixel_is(0u, 1u, CHECK_BLACK),
+              "a view at the last pixel of a tile of an isometric map shows that pixel");
+    cli_check(viewed_at(-23, -15) && pixel_is(31u, 23u, CHECK_YELLOW) && pixel_is(31u, 15u, CHECK_GRAY) &&
+                  pixel_is(30u, 15u, CHECK_BLACK) && pixel_is(30u, 23u, CHECK_BLACK),
+              "a view that ends at the first column of a tile shows that column");
+    const int hexagonal = texts_read(s_text, CHECK_HALVES("8", "8", "1,1,2,0"));
+    s_map.orientation = REDDO2D_MAP_HEXAGONAL;
+    s_map.hex_side = 4u;
+    cli_check(hexagonal && scene_shown() && pixel_is(5u, 5u, CHECK_GRAY) && pixel_is(5u, 7u, CHECK_YELLOW) &&
+                  pixel_is(1u, 7u, CHECK_GRAY) && pixel_is(13u, 13u, CHECK_BLACK),
+              "a lower line of a hexagonal map draws over the line above it");
+    s_map.stagger_x = 1u;
+    cli_check(scene_shown() && pixel_is(0u, 0u, CHECK_GRAY) && pixel_is(6u, 5u, CHECK_GRAY) &&
+                  pixel_is(13u, 11u, CHECK_GRAY) && pixel_is(0u, 8u, CHECK_YELLOW) && pixel_is(13u, 12u, CHECK_BLACK),
+              "a hexagonal map that staggers on x puts its second column half a cell lower");
+}
+
 // whether an edge of the surface goes from x0, y0 to x1, y1
 static int edge_found(float x0, float y0, float x1, float y1)
 {
@@ -272,6 +337,7 @@ int program_main(int word_count, char **words)
     cells_checked();
     reach_checked();
     turns_checked();
+    grids_checked();
     shadows_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return cli_on_check();
