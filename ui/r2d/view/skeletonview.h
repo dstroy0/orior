@@ -235,6 +235,9 @@
 // the words of a new constraint from R2D_SKELETONVIEW_CHOOSE, in the order of REDDO2D_CONSTRAINT_*
 #define R2D_SKELETONVIEW_CHOOSE 0x2000000u
 #define R2D_SKELETONVIEW_CHOOSE_WORDS 4u
+// the annotations of the rows of the tree from R2D_SKELETONVIEW_NOTES, R2D_SKELETON_NOTES for each row. They are the
+// last parts of the view
+#define R2D_SKELETONVIEW_NOTES 0x2100000u
 // The properties of a `slot` in the Inspector from R2D_SKELETONVIEW_SLOT_KEYS. First come the check Alpha of Separate,
 // the button of the color with its alpha, and the key button beside it. With Separate on, the button of the color with
 // no alpha follows. Then come the button of the dark color, the key button of the color, Tint Black, and Blending

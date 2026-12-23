@@ -1741,7 +1741,8 @@ static Rect part_room(const WindowFrame *frame, unsigned int index)
         {R2D_SKELETONVIEW_EVENT, R2D_SKELETON_EVENT_FIELDS, R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_CONSTRAINT, R2D_SKELETON_CONSTRAINT_ROWS * R2D_SKELETONVIEW_CONSTRAINT_PARTS,
          R2D_PANEL_INSPECTOR},
-        {R2D_SKELETONVIEW_CHOOSE, R2D_SKELETONVIEW_CHOOSE_WORDS, R2D_PANEL_INSPECTOR}};
+        {R2D_SKELETONVIEW_CHOOSE, R2D_SKELETONVIEW_CHOOSE_WORDS, R2D_PANEL_INSPECTOR},
+        {R2D_SKELETONVIEW_NOTES, R2D_SKELETON_EDITOR_TREE_ROWS * R2D_SKELETON_NOTES, R2D_PANEL_HIERARCHY}};
     for (unsigned long long at = 0ULL; at < (sizeof(firsts) / sizeof(firsts[0])); at += 1ULL)
     {
         if ((index >= firsts[at][0]) && (index < (firsts[at][0] + firsts[at][1])))
@@ -6879,6 +6880,58 @@ static void bone_shape_checked(Raster *raster, Work *work, const WindowFrame *fr
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The annotations of the tree: a bone has a link for each constraint that moves it, and a target has a crosshair. A
+// press on one selects its constraint
+static void notes_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    static const char s_cleat[] = "skeleton cleat\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root\n"
+                                  "bone root.arm length 4\n"
+                                  "bone root.goal y 6 length 1\n"
+                                  "slot root.rail attachment rail\n"
+                                  "skin default\n"
+                                  "attachment root.rail.rail path\n"
+                                  "vertices 7 -7 7 -7 7 -4 7 0 7 4 7 4\n"
+                                  "end\n"
+                                  "end\n"
+                                  "ik reach bones root.arm target root.goal\n"
+                                  "path follow bones root.arm target root.rail\n";
+    file_written("skel/cleat.skeleton", s_cleat);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/cleat.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/cleat.skeleton", s_cleat, 1ULL);
+    (void)editor_stepped(key, "skel/cleat.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, glyphs, palette);
+    const unsigned int arm = tree_row_found(REDDO2D_TREE_BONE, "arm");
+    const unsigned int goal = tree_row_found(REDDO2D_TREE_BONE, "goal");
+    const unsigned int rail = tree_row_found(REDDO2D_TREE_SLOT, "rail");
+    const R2dSkeletonEditorShown shown = shown_read();
+    cli_check((shown.tree[arm].note_count == 2u) && ((shown.tree[arm].notes[0] & R2D_SKELETON_NOTE_TARGET) == 0u) &&
+                  (shown.tree[goal].note_count == 1u) &&
+                  ((shown.tree[goal].notes[0] & R2D_SKELETON_NOTE_TARGET) != 0u) &&
+                  (shown.tree[rail].note_count == 1u) &&
+                  (shown.tree[tree_row_found(REDDO2D_TREE_BONE, "root")].note_count == 0u),
+              "each bone and target has an annotation for each of its constraints");
+    int x = 0;
+    int y = 0;
+    const unsigned int second = R2D_SKELETONVIEW_NOTES + (arm * R2D_SKELETON_NOTES) + 1u;
+    cli_check(part_found(work, frame, glyphs, second, &x, &y) &&
+                  (pressed(work, frame, glyphs, second) == (int)WORK_CURSOR) && constraint_shows("Target", "rail"),
+              "a press on the second annotation of a bone selects the second constraint");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(
+        (pressed(work, frame, glyphs, R2D_SKELETONVIEW_NOTES + (goal * R2D_SKELETON_NOTES)) == (int)WORK_CURSOR) &&
+            constraint_shows("Target", "goal"),
+        "a press on the annotation of a target selects its constraint");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -7001,6 +7054,7 @@ int program_main(int word_count, char **words)
     choose_checked(&raster, &work, &frame, &glyphs, palette);
     settings_checked(&raster, &work, &frame, &glyphs, palette);
     bone_shape_checked(&raster, &work, &frame, &glyphs, palette);
+    notes_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

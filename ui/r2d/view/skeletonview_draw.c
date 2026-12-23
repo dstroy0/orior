@@ -490,6 +490,7 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_clip_draw, SkeletonviewCtx, .work = work,
                        .rect = EMBED_CALL(skeletonview_row_clip, SkeletonviewCtx, .rect = rect), .at = row->clip);
         }
+        EMBED_CALL(skeletonview_notes_draw, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .at = at);
         if (row->viewport != R2D_SKELETON_TREE_DOT_NONE)
         {
             EMBED_CALL(skeletonview_dot_draw, SkeletonviewCtx, .work = work,

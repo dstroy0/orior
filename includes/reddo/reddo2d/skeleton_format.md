@@ -743,7 +743,9 @@ its target or a bone over its bones. Both write the keys `order`.
 Ctrl+C copies the settings of the picked constraint, and Ctrl+V gives them to another one of the same kind. That one
 keeps its bones, its target and its order. In animate mode the pasted values are changes, which Auto Key or K keys.
 
-A bone that a constraint moves is hollow in the viewport, and each other bone with a length has a fill in its color.
+A bone that a constraint moves is hollow in the viewport, and each other bone with a length has a fill in its color. In
+the tree, a bone has a link for each constraint that moves it, and a target has a crosshair. A press on one of these
+annotations selects its constraint.
 
 The pencil next to a name chooses another bone or target with the next press. The pencil of the bones of a transform or of
 a path constraint takes each press. The order of the presses is the order along the path. A second press on a

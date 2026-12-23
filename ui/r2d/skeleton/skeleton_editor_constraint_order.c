@@ -133,6 +133,24 @@ int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args)
     return (ordered.moved != ordered.before) && ordered_put(args->key, &ordered);
 }
 
+unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int found = editor->rows;
+    if ((args->at >= editor->rows) || (args->to >= editor->tree[args->at].note_count))
+    {
+        return found;
+    }
+    const unsigned int place = editor->tree[args->at].notes[args->to] & ~R2D_SKELETON_NOTE_TARGET;
+    // the rows of a constraint under the skins come before the one under Constraints
+    for (unsigned int row = 0u; row < editor->rows; row += 1u)
+    {
+        const int own = (editor->tree[row].kind == REDDO2D_TREE_CONSTRAINT) && (editor->tree_places[row] == place);
+        found = own ? row : found;
+    }
+    return found;
+}
+
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args)
 {
     ConstraintOrdered ordered = {.moved = REDDO2D_NONE, .before = REDDO2D_NONE};

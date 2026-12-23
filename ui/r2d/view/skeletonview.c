@@ -149,6 +149,11 @@ static int skeletonview_hit(const WorkCfg *args)
             *args->index_out = R2D_SKELETONVIEW_ROW_ARROWS + row;
             return 1;
         }
+        if ((row < shown.rows) &&
+            EMBED_CALL(skeletonview_notes_hit, SkeletonviewCtx, .work = args, .shown = &shown, .rect = rect, .at = row))
+        {
+            return 1;
+        }
         const int clipped = (row < shown.rows) && ((shown.tree[row].clip != R2D_SKELETON_TREE_CLIP_NONE) ||
                                                    (shown.tree[row].viewport != R2D_SKELETON_TREE_DOT_NONE));
         if (clipped && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
@@ -317,6 +322,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (constrained != WORK_PASSED)
     {
         return constrained;
+    }
+    const unsigned int noted = EMBED_CALL(skeletonview_notes_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (noted != WORK_PASSED)
+    {
+        return noted;
     }
     const unsigned int chosen = EMBED_CALL(skeletonview_choose_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (chosen != WORK_PASSED)

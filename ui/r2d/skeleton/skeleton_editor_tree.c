@@ -116,6 +116,36 @@ static int tree_room_taken(unsigned int count)
     return 1;
 }
 
+// The annotations of the row `from` into `row`: one for each constraint that moves its bone, or that has its bone or
+// its `slot` as the target. A row under a skin has none
+static void tree_noted(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *from, int in_skin,
+                       R2dSkeletonTreeRow *row)
+{
+    row->note_count = 0u;
+    const int bone = from->kind == REDDO2D_TREE_BONE;
+    if (in_skin || (!bone && (from->kind != REDDO2D_TREE_SLOT)))
+    {
+        return;
+    }
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
+        const int pathed = constraint->kind == REDDO2D_CONSTRAINT_PATH;
+        const int targets = (constraint->kind != REDDO2D_CONSTRAINT_PHYSICS) && (pathed != bone) &&
+                            (REDDO2D_SKELETON_INDEX(constraint->target) == from->place);
+        int moves = 0;
+        for (unsigned int link = 0u; bone && (link < constraint->links); link += 1u)
+        {
+            moves |= REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]) == from->place;
+        }
+        if ((moves || targets) && (row->note_count < R2D_SKELETON_NOTES))
+        {
+            row->notes[row->note_count] = at | (moves ? 0u : R2D_SKELETON_NOTE_TARGET);
+            row->note_count += 1u;
+        }
+    }
+}
+
 // The rows of the tree of `skeleton` into a temporary cell at their count. The attachments of the active skin stand
 // under their placeholders, and its bones and constraints under it. Each row goes into the table of the editor with
 // the name that it shows, and the cell goes back
@@ -247,6 +277,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                    .src = tree_name_shown(skeleton, &rows[at], editor->skin_plain), .cap = REDDO2D_CHAIN_BYTES);
         row->hidden = tree_name_hidden(row->name, hidden_skin);
         skeleton_editor_link_found(at);
+        tree_noted(skeleton, &rows[at], in_skin, row);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     skeleton_editor_folds_put(&folds, &hidden_folds);

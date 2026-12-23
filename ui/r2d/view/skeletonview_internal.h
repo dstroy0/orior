@@ -764,6 +764,12 @@ unsigned int skeletonview_choose_row_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_choose_viewport_press(const SkeletonviewCtx *args);
 void skeletonview_choose_draw(const SkeletonviewCtx *args);
 
+// The annotations of the row `at` of the tree, whose place is `rect`, drawn (skeletonview_notes.c). The next calls
+// give the one under the pointer, and press it
+void skeletonview_notes_draw(const SkeletonviewCtx *args);
+int skeletonview_notes_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_notes_press(const SkeletonviewCtx *args);
+
 // The shape of the bone `at` in the color `color`, hollow with `lit` 1 (skeletonview_bone_shape.c)
 void skeletonview_bone_shape_draw(const SkeletonviewCtx *args);
 // the word `text` of a property that takes no change drawn in `rect`, on the idle selection where it is `lit`
