@@ -6,9 +6,10 @@
 // of the layer
 #include "map_internal.h"
 
-// the names of the keys, in the order of REDDO2D_MAP_KEYS
-static const char *const s_key_names[REDDO2D_MAP_KEYS] = {"offsetx",   "offsety", "parallaxx",
-                                                          "parallaxy", "opacity", "visible"};
+// the names of the keys, in the order of REDDO2D_MAP_KEYS, and the place of the tint, whose value in TMJ is a string
+static const char *const s_key_names[REDDO2D_MAP_KEYS] = {"offsetx", "offsety", "parallaxx", "parallaxy",
+                                                          "opacity", "visible", "tintcolor"};
+#define KEYS_TINT 6u
 
 // The key `name` of the element `node` of `xml` into `key`. A removal takes the attribute and the blank before it. A
 // write goes after the last attribute, or after the name of an element with none
@@ -43,15 +44,17 @@ static unsigned int keys_tmj_end(const MapSource *source, unsigned int value)
     return (unsigned int)source->tokens[value].end + quote;
 }
 
-// The key `name` of the object `node` of `source` into `key`. A removal of a member before the last takes it and its
-// comma, up to the name of the next member. A removal of the last member takes the comma before it. A write goes after
-// the open brace of the object, with a comma after it, since a layer always has members
-static void keys_tmj_place(const MapSource *source, unsigned int node, const char *name, Reddo2dMapKey *key)
+// The key at `place` of s_key_names of the object `node` of `source` into `key`. A removal of a member before the last
+// takes it and its comma, up to the name of the next member. A removal of the last member takes the comma before it. A
+// write goes after the open brace of the object, with a comma after it, since a layer always has members
+static void keys_tmj_place(const MapSource *source, unsigned int node, unsigned int place, Reddo2dMapKey *key)
 {
     const CfgJsonToken *const tokens = source->tokens;
+    const char *const name = s_key_names[place];
     // a token of a map file lies inside its text, whose length is an unsigned int
     const unsigned int open = (unsigned int)tokens[node].start + 1u;
-    *key = (Reddo2dMapKey){.key = name, .from = open, .to = open, .json = 1u};
+    const unsigned int quoted = (place == KEYS_TINT) ? 1u : 0u;
+    *key = (Reddo2dMapKey){.key = name, .from = open, .to = open, .json = 1u, .quoted = quoted};
     unsigned int name_token = node + 1u;
     unsigned int before = 0u;
     for (unsigned int member = 0u; member < tokens[node].count; member += 1u)
@@ -73,7 +76,8 @@ static void keys_tmj_place(const MapSource *source, unsigned int node, const cha
                                    .length = keys_tmj_end(source, value) - quote - at,
                                    .from = first,
                                    .to = last ? keys_tmj_end(source, value) : next_at,
-                                   .json = 1u};
+                                   .json = 1u,
+                                   .quoted = (quote == 0u) ? quoted : 0u};
         }
         before = value;
         name_token = next;
@@ -139,7 +143,7 @@ unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args)
             }
             else
             {
-                keys_tmj_place(&parse.source, node, s_key_names[key], &keys[key]);
+                keys_tmj_place(&parse.source, node, key, &keys[key]);
             }
         }
         layers += 1u;

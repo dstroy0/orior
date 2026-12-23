@@ -33,7 +33,7 @@ typedef struct
 } MapCounts;
 
 // What a group gives the layers inside it. That is the sum of the offsets, and the product of the parallaxes and
-// of the opacities. Last is whether each group is visible
+// of the opacities. Then it is whether each group is visible, and the product of the tints as 0xaarrggbb
 typedef struct
 {
     double offset_x;
@@ -42,7 +42,11 @@ typedef struct
     double parallax_y;
     double opacity;
     unsigned int visible;
+    embed_u32 tint;
 } MapGroup;
+
+// a color that keeps each color that it multiplies, white with its alpha whole
+#define MAP_TINT_NONE 0xffffffffu
 
 // A read of a file into a map: the source, the map, and the owner of the cells. Last is the node of the last fill,
 // for the line of a refusal

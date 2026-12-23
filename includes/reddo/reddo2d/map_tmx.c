@@ -95,7 +95,7 @@ static unsigned int tmx_groups(MapRead *read, unsigned int node, unsigned int ro
 {
     const Reddo2dXml *const xml = read->source->xml;
     unsigned int answer = REDDO2D_READ;
-    *group = (MapGroup){0.0, 0.0, 1.0, 1.0, 1.0, 1u};
+    *group = (MapGroup){0.0, 0.0, 1.0, 1.0, 1.0, 1u, MAP_TINT_NONE};
     for (unsigned int parent = xml->nodes[node].parent; (answer == REDDO2D_READ) && (parent != root);
          parent = xml->nodes[parent].parent)
     {

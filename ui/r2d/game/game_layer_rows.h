@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_layer_rows.h: the rows of the layers of the map of the room in the inspector of the game editor, which
-// game_inspector.c alone reaches (game_layer_rows.c). Each layer shows its offset, its parallax, its opacity and
-// whether it is visible, as the file of the map gives them. A write goes into the view of the map as one step of the
-// undo
+// game_inspector.c alone reaches (game_layer_rows.c). Each layer shows its offset, its parallax, its opacity, whether
+// it is visible, and its tint, as the file of the map gives them. A write goes into the view of the map as one step of
+// the undo
 #ifndef R2D_GAME_LAYER_ROWS_H
 #define R2D_GAME_LAYER_ROWS_H
 #include "../../../includes/reddo/reddo2d/play.h"

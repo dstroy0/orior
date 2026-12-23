@@ -14,18 +14,19 @@
 #define KEY_PARALLAX_X 2u
 #define KEY_OPACITY 4u
 #define KEY_VISIBLE 5u
+#define KEY_TINT 6u
 
 static const char s_tmx[] = "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n"
                             "<layer id=\"1\" name=\"back\"/>\n"
                             "<group name=\"g\" offsetx=\"4\">"
                             "<layer name=\"front\" offsetx=\"8\" opacity=\"0.5\"><data/></layer></group>\n"
-                            "<objectgroup name=\"o\" visible=\"0\"/>\n"
+                            "<objectgroup name=\"o\" visible=\"0\" tintcolor=\"#ff8040\"/>\n"
                             "<imagelayer/>\n"
                             "</map>\n";
 
 static const char s_tmj[] = "{\"layers\": [{\"type\": \"tilelayer\", \"name\": \"back\", \"opacity\": 0.5},\n"
-                            " {\"type\": \"group\", \"layers\": [{\"type\": \"objectgroup\", \"offsetx\": 8, \"name\": "
-                            "\"o\"}]},\n"
+                            " {\"type\": \"group\", \"layers\": [{\"type\": \"objectgroup\", \"offsetx\": 8, "
+                            "\"tintcolor\": \"#ff8040\", \"name\": \"o\"}]},\n"
                             " {\"type\": \"imagelayer\", \"visible\": false, \"name\": \"i\", \"parallaxx\": 0.25}]}\n";
 
 static Reddo2dMapKey s_keys[REDDO2D_MAP_LAYERS * REDDO2D_MAP_KEYS];
@@ -95,10 +96,13 @@ static void tmx_checked(void)
                   given(text, 1u, KEY_OPACITY, "0.5", " opacity=\"0.5\"") && absent(text, 1u, KEY_OFFSET_Y, '"', '>'),
               "a TMX layer inside a group gives its own keys, and a removal takes the blank before each");
     cli_check(given(text, 2u, KEY_VISIBLE, "0", " visible=\"0\""), "an object layer of TMX gives its keys");
+    cli_check(given(text, 2u, KEY_TINT, "#ff8040", " tintcolor=\"#ff8040\"") && (key_of(2u, KEY_TINT)->quoted == 0u) &&
+                  (key_of(0u, KEY_TINT)->quoted == 0u),
+              "a tint of TMX has its color with no quotes, and its write takes none");
     cli_check(absent(text, 3u, KEY_PARALLAX_X, 'r', '/'),
               "a TMX key of an element with no attributes goes after its name");
     cli_check(placed(text, 0u, "<layer id=\"1\" name=\"back\"/>", 0u) &&
-                  placed(text, 2u, "<objectgroup name=\"o\" visible=\"0\"/>", 1u) &&
+                  placed(text, 2u, "<objectgroup name=\"o\" visible=\"0\" tintcolor=\"#ff8040\"/>", 1u) &&
                   placed(text, 3u, "<imagelayer/>", 2u) && (s_places[0].parent == s_places[3].parent) &&
                   (s_places[0].before == REDDO2D_NONE) && (s_places[2].before == 0u) && (s_places[3].before == 2u),
               "a TMX layer has the bytes of its element and its place among the layers of its parent");
@@ -116,6 +120,12 @@ static void tmj_checked(void)
               "a TMJ removal of the last member takes the comma before it, and a write goes after the open brace");
     cli_check(given(text, 1u, KEY_OFFSET_X, "8", "\"offsetx\": 8, "),
               "a TMJ layer inside a group gives its own keys, and a removal takes the comma after a member");
+    cli_check(given(text, 1u, KEY_TINT, "#ff8040", "\"tintcolor\": \"#ff8040\", ") &&
+                  (key_of(1u, KEY_TINT)->quoted == 0u),
+              "a tint of TMJ has its color with no quotes, and a write of the color keeps those of the file");
+    cli_check((key_of(0u, KEY_TINT)->given == 0u) && (key_of(0u, KEY_TINT)->quoted == 1u) &&
+                  (key_of(0u, KEY_OFFSET_X)->quoted == 0u),
+              "a write of a tint that a layer of TMJ does not give puts it in quotes, and a number takes none");
     cli_check(given(text, 2u, KEY_VISIBLE, "false", "\"visible\": false, ") &&
                   given(text, 2u, KEY_PARALLAX_X, "0.25", ", \"parallaxx\": 0.25"),
               "an image layer of TMJ gives its keys");
@@ -124,7 +134,8 @@ static void tmj_checked(void)
                          "{\"type\": \"imagelayer\", \"visible\": false, \"name\": \"i\", \"parallaxx\": 0.25}", 1u) &&
                   (s_places[0].parent == s_places[2].parent) && (s_places[2].before == 0u),
               "a TMJ layer has the bytes of its object and its place among the layers of its array");
-    cli_check(placed(text, 1u, "{\"type\": \"objectgroup\", \"offsetx\": 8, \"name\": \"o\"}", 0u) &&
+    cli_check(placed(text, 1u,
+                     "{\"type\": \"objectgroup\", \"offsetx\": 8, \"tintcolor\": \"#ff8040\", \"name\": \"o\"}", 0u) &&
                   (s_places[1].parent != s_places[0].parent),
               "a TMJ layer inside a group counts its place in the array of the group");
     cli_check((keys_of("hello") == REDDO2D_MARKUP) && (s_layers == 0u),

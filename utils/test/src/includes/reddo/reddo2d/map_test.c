@@ -289,6 +289,27 @@ static void orientations_checked(void)
               "a map with no orientation is orthogonal, and its tile can be 1 pixel wide and high");
 }
 
+// A layer with a tint in a group with a tint, then a layer with none, in TMX and in TMJ. The tint of the first is
+// 128, 255, 128, 64 times 255, 128, 128, 128, each product over 255
+static void tints_checked(void)
+{
+    static const char *const texts[2] = {
+        "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"><group tintcolor=\"#808080\">"
+        "<layer tintcolor=\"#80ff8040\"/></group><imagelayer/></map>",
+        "{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"layers\": [\n"
+        " {\"type\": \"group\", \"tintcolor\": \"#808080\", \"layers\": [\n"
+        "  {\"type\": \"tilelayer\", \"tintcolor\": \"#80ff8040\", \"data\": [0]}]},\n"
+        " {\"type\": \"imagelayer\"}]}"};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        unsigned int line = 0u;
+        cli_check((read_of(&s_map, texts[at], &line) == REDDO2D_READ) && (s_map.layers[0].tint == 0x80804020u) &&
+                      (s_map.layers[1].tint == 0xffffffffu),
+                  "a layer multiplies its tint by the tint of its group, and a layer with no tint is white");
+        EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    }
+}
+
 // An isometric map of 1 by 1 with 2 layers. Its tile 1 is solid, and its second layer, at the line 4, holds `gid`
 #define CHECK_SOLID(gid)                                                                                               \
     "<map orientation=\"isometric\" width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"8\">\n"                     \
@@ -346,6 +367,16 @@ static void refusals_checked(void)
               "a tile with no height is past its bounds");
     cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"0\" tileheight=\"8\"/>", REDDO2D_RANGE, 1u),
               "a tile with no width is past its bounds");
+    cli_check(
+        refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<layer tintcolor=\"red\"/></map>",
+                REDDO2D_NUMBER, 2u) &&
+            refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n"
+                    "<layer tintcolor=\"#ff80\"/></map>",
+                    REDDO2D_NUMBER, 2u) &&
+            refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n"
+                    "<layer tintcolor=\"ffff8040\"/></map>",
+                    REDDO2D_NUMBER, 2u),
+        "a tint that is no color of 6 or 8 digits after a # is refused at its line");
     cli_check(refused("<map width=\"2\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<layer>\n"
                       "<data encoding=\"csv\">1</data></layer></map>",
                       REDDO2D_RANGE, 3u),
@@ -400,6 +431,7 @@ int program_main(int word_count, char **words)
     base64_checked();
     orientations_checked();
     solids_checked();
+    tints_checked();
     refusals_checked();
     return cli_on_check();
 }

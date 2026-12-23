@@ -214,7 +214,7 @@ int game_layer_rows_row(const GameLayerRowsCfg *args)
 
 // The span of the write and the text that goes there, in bytes of the text of the map. A value that the file gives
 // takes the field, and an empty field takes out the key. A value that the file does not give goes in as an attribute
-// of TMX or a member of TMJ
+// of TMX or a member of TMJ. A color of TMJ goes in between the quotes of a string
 static void layers_span(GameLayerRowsEntry *entry, unsigned int *from, unsigned int *to)
 {
     const Reddo2dMapKey *const key = entry->key;
@@ -230,7 +230,9 @@ static void layers_span(GameLayerRowsEntry *entry, unsigned int *from, unsigned 
     }
     if (!empty)
     {
+        mmgr_line_put(&put, key->quoted ? "\"" : "");
         mmgr_line_put(&put, entry->field);
+        mmgr_line_put(&put, key->quoted ? "\"" : "");
     }
     if (!key->given)
     {

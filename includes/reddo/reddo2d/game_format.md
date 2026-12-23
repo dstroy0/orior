@@ -115,10 +115,11 @@ Each layer of a map, and each group of layers, has these keys. Tiled gives them 
 | `offsetx`, `offsety` | the move of the layer across and down, in pixels | 0 |
 | `parallaxx`, `parallaxy` | the share of the moves of the view that the layer takes, 1 for a layer of the room | 1 |
 | `opacity` | the opacity of the layer, from 0 to 1 | 1 |
+| `tintcolor` | a color `#rrggbb` or `#aarrggbb` that multiplies each color of the layer, with its alpha in the opacity | `#ffffff` |
 | `visible` | 1 or `true`, else 0 or `false`: a layer with 0 does not draw | 1 |
 
-A layer in a group adds the offsets of the group to its own. It multiplies its parallax and its opacity by those of the
-group. It draws only where the group is visible too.
+A layer in a group adds the offsets of the group to its own. It multiplies its parallax, its opacity and its tint by
+those of the group. It draws only where the group is visible too.
 
 The object layers of a map put an instance of the object that the type of each object names. Tiled also calls the
 type the class. An object of no type puts no instance, and a type that names no object stops the game at its start.

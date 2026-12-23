@@ -213,7 +213,7 @@ unsigned int map_tmj_read(MapRead *read)
         map->flags_count += tileset->flags_count;
         node = source->tokens[node].next;
     }
-    const MapGroup top = {0.0, 0.0, 1.0, 1.0, 1.0, 1u};
+    const MapGroup top = {0.0, 0.0, 1.0, 1.0, 1.0, 1u, MAP_TINT_NONE};
     return (answer == REDDO2D_READ) ? tmj_layers_read(read, tmj_member(source, 0u, "layers"), &top) : answer;
 }
 

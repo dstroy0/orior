@@ -6,7 +6,7 @@
 //
 // With no selection, the rows of the layers come after the rows of the head. Enter on a row writes its key into the
 // view of the map, which opens behind the view of the game. Enter on the order of a layer moves its text among its
-// siblings. One undo in the view of the map takes each write back
+// siblings. One undo in the view of the map takes each write back. Last, a tint goes into a map in TMJ with its quotes
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
@@ -38,8 +38,9 @@ static char s_root[PATH_MAX_LEN];
 // the rows of the head of a game that gives no head statement: four blend styles and two scales
 #define LAYERS_HEAD_ROWS 6u
 
-// the rows of a layer: its order, then its six keys
-#define LAYERS_EACH 7u
+// the rows of a layer: its order, then its seven keys. The tint is the last of them
+#define LAYERS_EACH 8u
+#define LAYERS_TINT 7u
 
 // a room of 32 by 24 with the map one
 static const char s_game[] = "game layers\n"
@@ -59,6 +60,13 @@ static const char s_moved[] =
     " <layer name=\"ground\" offsetx=\"4\" width=\"2\" height=\"2\"><data encoding=\"csv\">0,0,0,0</data></layer>\n"
     "</map>\n";
 
+// a room of 32 by 24 with the map two, in TMJ with a tile layer that gives no tint
+static const char s_json_game[] = "game json\n"
+                                  "view 32 24\n"
+                                  "map two two.tmj\n";
+static const char s_json_map[] = "{\"width\": 1, \"height\": 1, \"tilewidth\": 16, \"tileheight\": 16, \"layers\": [\n"
+                                 " {\"type\": \"tilelayer\", \"name\": \"ground\", \"data\": [0]}]}\n";
+
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
 {
@@ -69,12 +77,18 @@ static void file_written(const char *relative, const char *text)
               relative);
 }
 
-// the editor of the view `key` stepped. 1 where the frame or the refusal changed
-static int editor_stepped(const char *key)
+// the editor of the view `key` on the file `relative` of the tree stepped. 1 where the frame or the refusal changed
+static int file_stepped(const char *key, const char *relative)
 {
     char path[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/layers.game", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
     return EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
+}
+
+// the editor of the view `key` of the game stepped, as file_stepped
+static int editor_stepped(const char *key)
+{
+    return file_stepped(key, "room/layers.game");
 }
 
 // the body of the panel `panel` of the game view
@@ -187,7 +201,8 @@ static void layers_checked(const WindowFrame *frame)
               "with no selection the rows of the layers come after the rows of the head");
     cli_check(row_holds(LAYERS_HEAD_ROWS, "order", "0", 1u) && row_holds(LAYERS_HEAD_ROWS + 1u, "offsetx", "4", 1u) &&
                   row_holds(LAYERS_HEAD_ROWS + 2u, "offsety", "", 0u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 6u, "visible", "", 0u),
+                  row_holds(LAYERS_HEAD_ROWS + 6u, "visible", "", 0u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_TINT, "tintcolor", "", 0u),
               "the tile layer shows its order, its keys, and the offset that the map gives");
     cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH, "order", "1", 1u) &&
                   row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 1u, "offsetx", "", 0u) &&
@@ -217,21 +232,59 @@ static void order_moved(Work *work, const WindowFrame *frame, Glyphs *glyphs, co
     layers_checked(frame);
 }
 
-// The view of the map: opened by the first write, behind the view of the game at `place`. Its key goes into `key_out`
-static void map_view_checked(int place, char *key_out)
+// The view of the map at `relative` in the tree: opened by the first write, behind the view of the game at `place`. Its
+// key goes into `key_out`
+static void map_view_checked(int place, const char *relative, char *key_out)
 {
     unsigned int found = 0u;
     for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
         char path[PATH_MAX_LEN];
         const int named = view_path_at(&(ViewAtCfg){.at = at, .path_out = path});
-        if (named && cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "room/one.tmx", .cap = sizeof(path)}))
+        if (named && cellul.eq(&(CatenaFinitaCfg){.src = path, .other = relative, .cap = sizeof(path)}))
         {
             (void)editor_view_key(&(ViewAtCfg){.at = at, .key_out = key_out});
             found = 1u;
         }
     }
     cli_check(found && (editor_view_displayed() == place), "the write opens the map behind the view of the game");
+}
+
+// The tint of the tile layer of a map in TMJ. Enter writes the member with the quotes of a string. A second write
+// takes the place of the color inside those quotes, and an empty field takes out the member
+static void json_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("room/json.game", s_json_game);
+    file_written("room/two.tmj", s_json_map);
+    char key[NAME_MAX_LEN];
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    const int place = view_file_open(s_root, "room/json.game", 40u, 120u, NULL, &why);
+    // the place of the view is not negative, as checked
+    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}) &&
+                  EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key) &&
+                  file_stepped(key, "room/json.game"),
+              "the editor opens and reads a game with a map in TMJ");
+    EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = &r2d_gameview_table, .frame = frame);
+    cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_TINT, "tintcolor", "", 0u),
+              "the tile layer of TMJ shows an empty row for its tint");
+    row_pressed(work, frame, glyphs, LAYERS_HEAD_ROWS + LAYERS_TINT);
+    (void)text_sent(work, frame, glyphs, "#ff8040");
+    cli_check(key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED, "Enter on the tint writes it into the map");
+    char map_key[NAME_MAX_LEN];
+    map_view_checked(place, "room/two.tmj", map_key);
+    cli_check(view_holds(map_key, "{\"tintcolor\":\"#ff8040\",\"type\": \"tilelayer\""),
+              "a tint that the layer of TMJ does not give goes in with the quotes of a string");
+    (void)file_stepped(key, "room/json.game");
+    cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_TINT, "tintcolor", "#ff8040", 1u),
+              "the step reads the map with its tint from its view");
+    row_pressed(work, frame, glyphs, LAYERS_HEAD_ROWS + LAYERS_TINT);
+    (void)text_sent(work, frame, glyphs, "00");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(map_key, "\"#ff804000\",\"type\"") && file_stepped(key, "room/json.game"),
+              "a write of a tint that the map gives keeps the quotes of the file");
+    (void)key_sent(work, frame, glyphs, "Escape");
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
 }
 
 int program_main(int word_count, char **words)
@@ -277,7 +330,7 @@ int program_main(int word_count, char **words)
     cli_check(key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_EDITED,
               "Enter on the row of a key that the map does not give writes the key");
     char map_key[NAME_MAX_LEN];
-    map_view_checked(place, map_key);
+    map_view_checked(place, "room/one.tmx", map_key);
     cli_check(view_holds(map_key, "<layer name=\"ground\" offsetx=\"4\" width=\"2\" height=\"2\" offsety=\"8\">"),
               "the key goes after the last attribute of the layer");
     R2dGameEditorShown shown;
@@ -308,5 +361,6 @@ int program_main(int word_count, char **words)
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
     shown_read(&frame, &shown);
     cli_check(shown.rows == 0u, "a close clears the rows of the layers");
+    json_checked(&work, &frame, &glyphs);
     return cli_on_check();
 }

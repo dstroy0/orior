@@ -232,6 +232,39 @@ unsigned int map_flag_filled(MapRead *read, unsigned int node, unsigned int tile
     return (*kept == 1u) ? map_text(source, node, "name", flag->name, REDDO2D_CHAIN_BYTES) : REDDO2D_READ;
 }
 
+// The color of the field into `value` as 0xaarrggbb: `#rrggbb`, whose alpha is whole, or `#aarrggbb`. It keeps its
+// value where the node has no such field, or an empty one. The answer is REDDO2D_READ or REDDO2D_NUMBER
+static unsigned int map_color(StatementWord word, embed_u32 *value)
+{
+    double number = 0.0;
+    if (word.length == 0u)
+    {
+        return REDDO2D_READ;
+    }
+    const int opaque = word.length == 7u;
+    const StatementWord digits = {word.text + 1, word.length - 1u};
+    if ((word.text[0] != '#') || (statement_color(digits, opaque ? 6u : 8u, &number) != REDDO2D_READ))
+    {
+        return REDDO2D_NUMBER;
+    }
+    // a number of 8 hex digits at most, which 32 bits hold
+    *value = (embed_u32)number | (opaque ? 0xff000000u : 0u);
+    return REDDO2D_READ;
+}
+
+// the byte at `shift` of two colors multiplied together
+static embed_u32 map_channel(embed_u32 one, embed_u32 other, unsigned int shift)
+{
+    return (((((one >> shift) & 0xffu) * ((other >> shift) & 0xffu)) + 127u) / 255u) << shift;
+}
+
+// two colors multiplied together on each channel
+static embed_u32 map_tinted(embed_u32 one, embed_u32 other)
+{
+    return map_channel(one, other, 0u) | map_channel(one, other, 8u) | map_channel(one, other, 16u) |
+           map_channel(one, other, 24u);
+}
+
 unsigned int map_group_filled(MapRead *read, unsigned int node, const MapGroup *outer, MapGroup *group)
 {
     const MapSource *const source = read->source;
@@ -241,6 +274,7 @@ unsigned int map_group_filled(MapRead *read, unsigned int node, const MapGroup *
     double parallax_y = 1.0;
     double opacity = 1.0;
     unsigned int visible = 1u;
+    embed_u32 tint = MAP_TINT_NONE;
     read->node = node;
     unsigned int answer = map_number(map_word(source, node, "offsetx"), &offset_x);
     answer = (answer == REDDO2D_READ) ? map_number(map_word(source, node, "offsety"), &offset_y) : answer;
@@ -248,8 +282,14 @@ unsigned int map_group_filled(MapRead *read, unsigned int node, const MapGroup *
     answer = (answer == REDDO2D_READ) ? map_number(map_word(source, node, "parallaxy"), &parallax_y) : answer;
     answer = (answer == REDDO2D_READ) ? map_number(map_word(source, node, "opacity"), &opacity) : answer;
     answer = (answer == REDDO2D_READ) ? map_truth(map_word(source, node, "visible"), &visible) : answer;
-    *group = (MapGroup){outer->offset_x + offset_x,     outer->offset_y + offset_y, outer->parallax_x * parallax_x,
-                        outer->parallax_y * parallax_y, outer->opacity * opacity,   outer->visible & visible};
+    answer = (answer == REDDO2D_READ) ? map_color(map_word(source, node, "tintcolor"), &tint) : answer;
+    *group = (MapGroup){.offset_x = outer->offset_x + offset_x,
+                        .offset_y = outer->offset_y + offset_y,
+                        .parallax_x = outer->parallax_x * parallax_x,
+                        .parallax_y = outer->parallax_y * parallax_y,
+                        .opacity = outer->opacity * opacity,
+                        .visible = outer->visible & visible,
+                        .tint = map_tinted(outer->tint, tint)};
     return ((answer == REDDO2D_READ) && ((opacity < 0.0) || (opacity > 1.0))) ? REDDO2D_RANGE : answer;
 }
 
@@ -279,6 +319,7 @@ unsigned int map_layer_put(MapRead *read, unsigned int node, unsigned int kind, 
     }
     layer->kind = kind;
     layer->visible = own.visible;
+    layer->tint = own.tint;
     layer->line = map_line(read->source, node);
     layer->first = (kind == REDDO2D_MAP_TILE_LAYER) ? map->gids_count : map->objects_count;
     layer->count = (kind == REDDO2D_MAP_TILE_LAYER) ? places : 0u;

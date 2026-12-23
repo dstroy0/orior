@@ -4,8 +4,8 @@
 // is orthogonal, isometric, staggered or hexagonal, and it is finite. Its tiles have a width and a height.
 //
 // The map holds its tilesets, its layers of tiles, of objects and of images, and the objects of its object layers. A
-// group passes its offset, its parallax, its opacity and its visibility to the layers inside it. The map keeps each
-// layer with what it takes.
+// group passes its offset, its parallax, its opacity, its tint and its visibility to the layers inside it. The map
+// keeps each layer with what it takes.
 //
 // The data of a layer of tiles is CSV, or base64 with no compression, zlib, gzip, or zstd. Each tile is its gid, with
 // the flips of Tiled in its top four bits. A tileset that a map names by its `source` reads from its own TSX or TSJ
@@ -57,9 +57,11 @@ typedef struct Reddo2dMapCfg Reddo2dMapCfg;
 #define REDDO2D_MAP_HEXAGONAL 3u
 
 // A layer in the order of the file. It holds what it is, its name, and its offset in 16.16 pixels. Its parallax is
-// 16.16, 1 for a layer that moves with the view. Its opacity is 16.16 from 0 to 1, and visible is 1 or 0. A layer of
-// tiles holds its first gid in the gids of the map, a layer of objects its first object, each with its count. A layer
-// of an image holds the path of its image
+// 16.16, 1 for a layer that moves with the view. Its opacity is 16.16 from 0 to 1. Its tint is 0xaarrggbb, its own
+// color times that of each group that holds it, and white where none has one. Then visible is 1 or 0.
+//
+// A layer of tiles holds its first gid in the gids of the map, a layer of objects its first object, each with its
+// count. A layer of an image holds the path of its image
 typedef struct
 {
     unsigned int kind;
@@ -69,6 +71,7 @@ typedef struct
     embed_i32 parallax_x;
     embed_i32 parallax_y;
     embed_i32 opacity;
+    embed_u32 tint;
     unsigned int visible;
     unsigned int first;
     unsigned int count;
@@ -173,16 +176,17 @@ typedef struct
     unsigned int persistent;
 } Reddo2dMap;
 
-// The keys of a layer that an editor writes, in this order: offsetx, offsety, parallaxx, parallaxy, opacity and
-// visible. Tiled gives them each the same name in TMX and in TMJ
-#define REDDO2D_MAP_KEYS 6u
+// The keys of a layer that an editor writes, in this order: offsetx, offsety, parallaxx, parallaxy, opacity, visible
+// and tintcolor. Tiled gives them each the same name in TMX and in TMJ
+#define REDDO2D_MAP_KEYS 7u
 
 // A key of a layer in the text of its file. It holds the name of the key, and whether the file gives it. A key that
 // the file gives holds the first byte of its value and its bytes, with no quotes. Then it holds the bytes that a
 // removal of the key takes out, from `from` to the byte before `to`.
 //
-// A key that the file does not give holds the byte where its write goes, in `from` and `to` alike. Last, the key holds
-// whether the file is TMJ. A write in TMX is an attribute, and a write in TMJ is a member
+// A key that the file does not give holds the byte where its write goes, in `from` and `to` alike. Then the key holds
+// whether the file is TMJ. A write in TMX is an attribute, and a write in TMJ is a member. Last, `quoted` is 1 where
+// the write puts its value in quotes of its own, as a color in TMJ is a string. It is 0 where the file has those quotes
 typedef struct
 {
     const char *key;
@@ -192,6 +196,7 @@ typedef struct
     unsigned int from;
     unsigned int to;
     unsigned int json;
+    unsigned int quoted;
 } Reddo2dMapKey;
 
 // A layer in the text of its file. It holds its bytes, from `from` to the byte before `to`: the element of TMX, or the

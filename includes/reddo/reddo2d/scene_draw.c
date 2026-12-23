@@ -90,6 +90,15 @@ static embed_u32 draw_tinted(embed_i32 opacity, embed_i32 blend)
     return (alpha << 24u) | (red << 16u) | (green << 8u) | blue;
 }
 
+// the light of a layer: its tint at its opacity, with the alpha of the tint in that opacity
+static embed_u32 draw_layer_light(const Reddo2dMapLayer *layer)
+{
+    // an opacity of 65536 at most times an alpha of 255, over 255, holds in 32 bits
+    const embed_i32 opacity = (embed_i32)(((embed_i64)layer->opacity * (layer->tint >> 24u)) / 255);
+    // the bits of a color go as they are
+    return draw_tinted(opacity, (embed_i32)(layer->tint & 0x00ffffffu));
+}
+
 // The place `place` of the view in 16.16 as a place of the window: times the scale, then moved by `pixels` pixels of
 // the window. It stays inside DRAW_REACH pixels, as a place past it draws nothing that a window shows
 static embed_i32 draw_scaled(const SceneDraw *draw, embed_i64 place, embed_i32 pixels)
@@ -271,7 +280,7 @@ static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file
     const embed_i32 first = draw_places(above, form.line_pitch, (embed_i32)form.lines);
     const embed_i32 last = draw_places(below, form.line_pitch, (embed_i32)form.lines);
     const embed_u32 place = draw->scene->layer_place[file][at];
-    const embed_u32 light = draw_light(layer->opacity);
+    const embed_u32 light = draw_layer_light(layer);
     for (embed_i32 line = first; line < last; line += 1)
     {
         Reddo2dGridLine row;
@@ -307,8 +316,8 @@ static void draw_picture(SceneDraw *draw, const Reddo2dMap *map, unsigned int fi
     embed_i64 origin_x = 0;
     embed_i64 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
-    draw_region(draw, draw->scene->layer_place[file][at], origin_x, origin_y, 0, 0, &frame, draw_light(layer->opacity),
-                0u, (DrawRole){COMPOSITOR_SHADOW_TAKES, 0u, 0u, REDDO2D_RENDERING_DEFAULT, 0});
+    draw_region(draw, draw->scene->layer_place[file][at], origin_x, origin_y, 0, 0, &frame, draw_layer_light(layer), 0u,
+                (DrawRole){COMPOSITOR_SHADOW_TAKES, 0u, 0u, REDDO2D_RENDERING_DEFAULT, 0});
 }
 
 // the order of two keys of the draw of the instances

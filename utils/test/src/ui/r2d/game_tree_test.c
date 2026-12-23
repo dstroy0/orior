@@ -55,9 +55,9 @@ typedef struct
 static TreeCheck s_check;
 static char s_root[PATH_MAX_LEN];
 
-// the rows of the whole tree of the game, and the rows of a layer in the inspector: its order, then its six keys
+// the rows of the whole tree of the game, and the rows of a layer in the inspector: its order, then its seven keys
 #define TREE_ROWS 9u
-#define TREE_LAYER_ROWS 7u
+#define TREE_LAYER_ROWS 8u
 
 // Two layers, one free light, and three instances of two objects. The hero carries a light
 static const char s_game[] = "game tree\n"

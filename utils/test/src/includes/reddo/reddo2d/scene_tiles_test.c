@@ -9,7 +9,8 @@
 // the turn of a hexagon changes nothing on an orthogonal map.
 //
 // The tiles of an isometric or a hexagonal map stand at the bottom left of the box of their cells. A lower line draws
-// over the line above it. The scene refuses a hexagonal map with a tile that turns
+// over the line above it. The scene refuses a hexagonal map with a tile that turns. A tint multiplies each color of a
+// layer of tiles or of an image
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -336,6 +337,34 @@ static void hexagon_turns_checked(void)
               "a tile of an isometric map turns across its diagonal");
 }
 
+// A map of 2 by 3 cells of 16 by 8 with the tile in its first cell, in a layer with the attributes `layer`. Then the
+// image of the tileset comes as an image layer 16 pixels down with those attributes
+#define CHECK_TINTED(layer)                                                                                            \
+    "<map width=\"2\" height=\"3\" tilewidth=\"16\" tileheight=\"8\">"                                                 \
+    "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">"              \
+    "<image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>"                                                \
+    "<layer name=\"ground\" width=\"2\" height=\"3\" " layer "><data encoding=\"csv\">1,0,0,0,0,0</data></layer>"      \
+    "<imagelayer name=\"sky\" offsety=\"16\" " layer "><image source=\"tiles.png\"/></imagelayer></map>"
+
+// The gray is 128 on each channel, and the yellow is 255, 255, 0
+static void tints_checked(void)
+{
+    cli_check(shown_of(s_text, CHECK_TINTED("tintcolor=\"#ff8040\"")) && pixel_is(0u, 0u, 0xff804020u) &&
+                  pixel_is(8u, 0u, 0xffff8000u),
+              "a layer of tiles multiplies each color of its tiles by its tint");
+    cli_check(pixel_is(0u, 16u, 0xff804020u) && pixel_is(8u, 16u, 0xffff8000u) && pixel_is(0u, 8u, CHECK_BLACK),
+              "a layer of an image multiplies each color of the image by its tint");
+    cli_check(shown_of(s_text, CHECK_TINTED("tintcolor=\"#80ffffff\"")) && pixel_is(0u, 0u, 0xff404040u) &&
+                  pixel_is(0u, 16u, 0xff404040u),
+              "the alpha of a tint is an opacity of the layer");
+    cli_check(shown_of(s_text, CHECK_TINTED("tintcolor=\"#80ffffff\" opacity=\"0.5\"")) &&
+                  pixel_is(0u, 0u, 0xff202020u),
+              "the alpha of a tint and the opacity of the layer multiply");
+    cli_check(shown_of(s_text, CHECK_TINTED("tintcolor=\"#ffffffff\"")) && pixel_is(0u, 0u, CHECK_GRAY) &&
+                  pixel_is(8u, 16u, CHECK_YELLOW),
+              "a white tint keeps each color");
+}
+
 // whether an edge of the surface goes from x0, y0 to x1, y1
 static int edge_found(float x0, float y0, float x1, float y1)
 {
@@ -398,6 +427,7 @@ int program_main(int word_count, char **words)
     turns_checked();
     grids_checked();
     hexagon_turns_checked();
+    tints_checked();
     shadows_checked();
     slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
