@@ -6843,6 +6843,42 @@ static void settings_checked(Raster *raster, Work *work, const WindowFrame *fram
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The shape of a bone in the viewport has a fill between its sides. A bone that a constraint moves has its lines alone
+static void bone_shape_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                               const Palette *palette)
+{
+    static const char s_shaft[] = "skeleton shaft\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root\n"
+                                  "bone root.free y 4 length 8\n"
+                                  "bone root.tied y -4 length 8\n"
+                                  "physics sway bone root.tied\n";
+    file_written("skel/shaft.skeleton", s_shaft);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/shaft.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/shaft.skeleton", s_shaft, 1ULL);
+    (void)editor_stepped(key, "skel/shaft.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    // 12 pixels along, the sides are 5 pixels from the middle line
+    const int x = arm_pixel(box, 0.0f) + 12;
+    const int free_y = arm_row(box, 4.0f);
+    const int tied_y = arm_row(box, -4.0f);
+    cli_check((pixel_at(raster, x, free_y) != palette->well) && (pixel_at(raster, x, free_y + 3) != palette->well) &&
+                  (pixel_at(raster, x, free_y - 3) != palette->well) &&
+                  (pixel_at(raster, x, free_y + 8) == palette->well),
+              "a bone has a fill between its sides");
+    cli_check((pixel_at(raster, x, tied_y) == palette->well) && (pixel_at(raster, x, tied_y + 3) == palette->well) &&
+                  (pixel_at(raster, x, tied_y + 5) != palette->well) &&
+                  (pixel_at(raster, x, tied_y - 5) != palette->well),
+              "a bone that a constraint moves is hollow");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -6964,6 +7000,7 @@ int program_main(int word_count, char **words)
     constraints_checked(&raster, &work, &frame, &glyphs, palette);
     choose_checked(&raster, &work, &frame, &glyphs, palette);
     settings_checked(&raster, &work, &frame, &glyphs, palette);
+    bone_shape_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

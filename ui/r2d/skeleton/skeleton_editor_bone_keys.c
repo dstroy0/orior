@@ -68,19 +68,21 @@ void skeleton_editor_bone_keys_read(const Reddo2dSkeleton *skeleton)
     {
         // a color of eight digits fits an unsigned int
         s_bone_looks[at].color = (unsigned int)skeleton->bones[at].value[REDDO2D_BONE_COLOR];
+        s_bone_looks[at].constrained = 0u;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_bone_looks[at].icon, .src = skeleton->bones[at].icon,
                    .cap = REDDO2D_CHAIN_BYTES);
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
         const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
-        const unsigned int links = (constraint->kind == REDDO2D_CONSTRAINT_IK) ? constraint->links : 0u;
-        for (unsigned int link = 0u; link < links; link += 1u)
+        const int chained = constraint->kind == REDDO2D_CONSTRAINT_IK;
+        for (unsigned int link = 0u; link < constraint->links; link += 1u)
         {
             const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]);
             if (bone < skeleton->count.bones)
             {
-                s_bone_keys[bone].bound = 1;
+                s_bone_keys[bone].bound |= chained;
+                s_bone_looks[bone].constrained = 1u;
             }
         }
     }

@@ -399,7 +399,7 @@ the middle, and with no selection it shows the whole frame.
 The button above the slider shows the rulers. They count in the units of the world, and a red line with its number
 shows the place of the pointer on each. The text keeps no trace of the zoom, the pan and the rulers.
 
-The editor draws each bone over the frame, as a line from its origin to its tip. The bake
+The editor draws each bone over the frame, as a shape from its origin to its tip. The bake
 gives the place of each bone in each frame (`bake.h`). The bone whose statement holds the cursor is lit. A press on a
 bone puts the cursor on its statement.
 
@@ -742,6 +742,8 @@ its target or a bone over its bones. Both write the keys `order`.
 
 Ctrl+C copies the settings of the picked constraint, and Ctrl+V gives them to another one of the same kind. That one
 keeps its bones, its target and its order. In animate mode the pasted values are changes, which Auto Key or K keys.
+
+A bone that a constraint moves is hollow in the viewport, and each other bone with a length has a fill in its color.
 
 The pencil next to a name chooses another bone or target with the next press. The pencil of the bones of a transform or of
 a path constraint takes each press. The order of the presses is the order along the path. A second press on a

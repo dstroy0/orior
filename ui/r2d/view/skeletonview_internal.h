@@ -763,6 +763,9 @@ unsigned int skeletonview_choose_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_choose_row_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_choose_viewport_press(const SkeletonviewCtx *args);
 void skeletonview_choose_draw(const SkeletonviewCtx *args);
+
+// The shape of the bone `at` in the color `color`, hollow with `lit` 1 (skeletonview_bone_shape.c)
+void skeletonview_bone_shape_draw(const SkeletonviewCtx *args);
 // the word `text` of a property that takes no change drawn in `rect`, on the idle selection where it is `lit`
 // (skeletonview_slot_keys.c)
 void skeletonview_word_locked_draw(const SkeletonviewCtx *args);

@@ -220,10 +220,11 @@ typedef struct
 #define R2D_SKELETON_SLOT_PARTS 2u
 #define R2D_SKELETON_SLOT_BLENDS 4u
 
-// the color 0xRRGGBBAA of a bone, and its icon, empty for the shape of a bone
+// the color 0xRRGGBBAA of a bone, 1 where a constraint moves it, and its icon, empty for the shape of a bone
 typedef struct
 {
     unsigned int color;
+    unsigned int constrained;
     char icon[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonBoneLook;
 

@@ -188,7 +188,6 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     const int hidden = ((shown->options >> option) & 1u) == 0u;
     for (unsigned int at = 0u; at < head->bones; at += 1u)
     {
-        const Reddo2dBakeBone *const bone = &shown->bones[at];
         if ((shown->bones_shown != NULL) && (((shown->bones_shown[at >> 6u] >> (at & 63u)) & 1ULL) == 0ULL))
         {
             continue;
@@ -207,17 +206,9 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
         const Color color = lit ? palette->signal : own;
         EMBED_CALL(skeletonview_bone_mark_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
                    .text = (look != NULL) ? look->icon : "", .color = color);
-        EMBED_CALL(
-            raster_color_x_0.line, RasterColorX0Cfg, .raster = work->raster,
-            .x0 =
-                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->x0, .start = laid->box.x),
-            .y0 =
-                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->y0, .start = laid->box.y),
-            .x1 =
-                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->x1, .start = laid->box.x),
-            .y1 =
-                EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->y1, .start = laid->box.y),
-            .color = color, .clip = laid->viewport);
+        // a bone that a constraint moves is hollow
+        EMBED_CALL(skeletonview_bone_shape_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
+                   .color = color, .lit = (look != NULL) ? look->constrained : 0ULL);
     }
 }
 
