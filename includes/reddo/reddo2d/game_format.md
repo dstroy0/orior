@@ -77,7 +77,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `speed <steps>` | the steps of each second, from 1 to 240 | 60 |
 | `crop_frame <mode>` | how the view fills the window (The camera) | `windowbox` |
 | `grid_snapping <mode>` | how the sprites align to the pixels of the view (The camera) | `none` |
-| `filter_mode <mode>` | how `stretch_fill` filters the view (The camera) | `retro_aa` |
+| `filter_mode <mode>` | how `stretch_fill` and a zoom filter the view (The camera) | `retro_aa` |
 | `atlas <name> <path>` | an atlas of reddo2d, or a skeleton that the game bakes at its start | none |
 | `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
 | `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
@@ -112,21 +112,30 @@ Reference Resolution. Each statement takes one word and comes once at most.
 | `pixel_snapping` | a sprite draws at the nearest whole pixel of the view, and its place in the world stays |
 | `upscale_render_texture` | the view draws at the scale 1, and its picture then takes the scale of the window |
 
-| `filter_mode` | How `stretch_fill` filters the view |
+| `filter_mode` | How `stretch_fill` and a zoom filter the view |
 |---|---|
 | `retro_aa` | bilinear: the edges of the pixels are softer, and the picture shimmers less |
 | `point` | the nearest pixel: the pixels stay sharp |
 
-An open side shows more of the room, up to the edge of the window. The view of the world stays the Reference
-Resolution. Thus `view.follow`, `outside_view` and each step are the same with each crop. The texts keep their places in
+An open side shows more of the room, up to the edge of the window. The crop does not change the size of the view of the
+world. Thus `view.follow`, `outside_view` and each step are the same with each crop. The texts keep their places in
 the view, and a text past its edge shows on an open side.
 
 The upscale puts each thing at a whole pixel of the view, and each pixel of the view is a square in the window. The texts
 draw at the pixels of the window.
 
 `stretch_fill` first draws the view at its largest whole scale, with its texts. That picture then stretches through the
-filter of `filter_mode`. No other crop reads that filter. A window smaller than the view shows it at the scale 1, made
-smaller.
+filter of `filter_mode`. A window smaller than the view shows it at the scale 1, made smaller.
+
+A zoom is a view of another size than the Reference Resolution, from `view.size.set` or `view.size.add`. The
+view then fills the same part of the window. Thus a smaller view shows larger pixels, and a larger view shows more of
+the room. The tiles, the instances, the lights and the shadows all follow the zoom. An open side shows the room at the
+size of the zoom. The texts and the bars of `draw_gui` keep their places and their size in the window.
+
+The view of a zoom draws at the same scale as before, or at the scale 1 with the upscale, and its picture then
+stretches. The filter of `filter_mode` applies with each crop while the view has another size than the Reference
+Resolution. `point` keeps the pixels of a zoom sharp. A frame between two steps shows a size between those of the two
+steps. Where the memory has no room for a large view, the window shows the part of it that fits, and the game goes on.
 
 The snap of `pixel_snapping` also moves the view and each layer of the map to a whole pixel. The lights stay at their
 places in the room. The Game view of the editor has no window of its own, and it shows each crop as `windowbox`.

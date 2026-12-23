@@ -173,8 +173,8 @@ static void camera_centered(const long long box[4])
 static int camera_fits(const long long box[4], int zoom)
 {
     const GameLens lens = camera_lens(zoom);
-    return ((2LL * game_lens_pixels(&lens, box[2] - box[0])) <= (long long)s_camera.width) &&
-           ((2LL * game_lens_pixels(&lens, box[3] - box[1])) <= (long long)s_camera.height);
+    return ((2LL * game_lens_pixels(&lens, box[2] - box[0], 0u)) <= (long long)s_camera.width) &&
+           ((2LL * game_lens_pixels(&lens, box[3] - box[1], 1u)) <= (long long)s_camera.height);
 }
 
 // the camera put on `box`, at the largest zoom that shows it in half of the Scene

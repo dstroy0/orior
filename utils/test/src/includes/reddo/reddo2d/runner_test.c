@@ -5,8 +5,12 @@
 //
 // The fit of each crop comes from its numbers alone. Then the check draws the frame of a window as the game compositor
 // does, and it reads the pixels. The view of a window box has the same pixels inside the open crops. A frame that takes
-// only the changed box has the pixels of a frame made whole. No crop changes a step. Last, Stretch Fill puts the
-// picture with its texts over the largest part of a window that has the shape of the view
+// only the changed box has the pixels of a frame made whole. No crop changes a step. Then Stretch Fill puts the
+// picture with its texts over the largest part of a window that has the shape of the view.
+//
+// Last, a view of another size fills the same picture. Its things, its tiles, its lights and its shadows have the
+// pixels of a game whose own view has that size. A larger view takes larger cells, and a view with no room in the pool
+// shows the part that fits
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
@@ -88,6 +92,9 @@ static void game_written(void)
                               "instance hero 10 10\ninstance mover 40 60\ninstance hero 96 50\n"
                               "create mover.hspeed.set(1.5)\n"
                               "draw_gui draw_healthbar(mover.x px 100 150 220 158)\n");
+    text_written("zoom.game", "game zoom\nview 32 18\natlas a a.atlas\nobject hero sprite_index a.hero\n"
+                              "instance hero 8 4\nkey.A.pressed view.size.set(px 16 9)\n"
+                              "key.B.pressed view.size.set(px 64 36)\nkey.C.pressed view.size.set(px 32 18)\n");
 }
 
 // the fit of the view of the check with the crop `crop` in a window of `width` by `height`
@@ -559,6 +566,248 @@ static void lights_checked(void)
     EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
 }
 
+// a press of the key `name`, then two steps, after which the view has its new size with no way left to it
+static void pressed(const char *name)
+{
+    EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &s_runner.world, .name = name, .down = 1u);
+    (void)EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = &s_runner);
+    EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &s_runner.world, .name = name, .down = 0u);
+    (void)EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = &s_runner);
+}
+
+// The view of the runner drawn into its picture as a caller with no texts does it. Where `whole` is 0, only the box
+// that the runner made changes, and the answer is 1 where there is such a box
+static int shown_drawn(unsigned int whole)
+{
+    const CompositorRect clip = {0, 0, (int)s_runner.shown->width, (int)s_runner.shown->height};
+    CompositorRect box = {0, 0, 0, 0};
+    CompositorRect made = {0, 0, 0, 0};
+    EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &s_runner, .clip = clip, .whole = whole,
+               .box_out = &box, .made_out = &made);
+    return (made.width > 0) && (made.height > 0);
+}
+
+// 1 where the red square of `side` pixels has its top left at `x`, `y` of the picture. The blend of the filter touches
+// one pixel at each side of an edge, and the reads keep off it
+static int square_stands(unsigned int x, unsigned int y, unsigned int side)
+{
+    return (shown_at(x + 1u, y + 1u) == FIT_RED) && (shown_at(x + side - 2u, y + side - 2u) == FIT_RED) &&
+           (shown_at(x - 2u, y + 1u) == FIT_CLEAR) && (shown_at(x + side + 1u, y + 1u) == FIT_CLEAR) &&
+           (shown_at(x + 1u, y - 2u) == FIT_CLEAR) && (shown_at(x + 1u, y + side + 1u) == FIT_CLEAR);
+}
+
+// The game of the zoom begun at the scale 2. 1, or 0 for a refusal, which fails the check
+static int zoom_begun(const char *path)
+{
+    const char *refused = "";
+    unsigned int line = 0u;
+    const int began =
+        EMBED_CALL(reddo2d_runner.begun, Reddo2dRunnerCfg, .runner = &s_runner, .path = path, .owner = g_view_owner,
+                   .width = 64u, .height = 36u, .window_width = 64u, .window_height = 36u, .width_max = FIT_WIDTH,
+                   .height_max = FIT_HEIGHT, .path_out = &refused, .line_out = &line) == REDDO2D_READ;
+    cli_check(began, "the game of the zoom begins");
+    if (began)
+    {
+        EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_runner);
+    }
+    return began;
+}
+
+// A game with a rule for the size of its view, at the scale 2. The instance of 4 by 4 pixels stands at 8, 4
+static void zoom_checked(const char *path)
+{
+    if (!zoom_begun(path))
+    {
+        return;
+    }
+    cli_check((s_runner.scale == 2u) && (s_runner.shown == &s_runner.picture) && (s_runner.shown->width == 64u) &&
+                  (s_runner.shown->height == 36u),
+              "a game with a rule for the size of its view shows a picture of its own");
+    (void)shown_drawn(1u);
+    cli_check((shown_at(16u, 8u) == FIT_RED) && (shown_at(23u, 15u) == FIT_RED) && (shown_at(15u, 8u) == FIT_CLEAR) &&
+                  (shown_at(24u, 8u) == FIT_CLEAR),
+              "the view at its own size has a pixel of the room as a square of 2");
+    pressed("A");
+    cli_check(shown_drawn(0u) && square_stands(32u, 16u, 16u),
+              "a view of half the size shows a pixel of the room as a square of 4");
+    cli_check((s_runner.view.width == 32u) && (s_runner.view.height == 18u), "it draws the smaller view alone");
+    cli_check(!shown_drawn(0u), "a view that stands still makes nothing again");
+    const Color *const cell = s_runner.view.pixels;
+    pressed("B");
+    cli_check(shown_drawn(0u) && square_stands(8u, 4u, 4u),
+              "a view of two times the size shows a pixel of the room as one pixel");
+    cli_check((s_runner.view.width == 128u) && (s_runner.view.height == 72u) && (s_runner.view.pixels != cell),
+              "and the view takes larger cells");
+    const Color *const grown = s_runner.view.pixels;
+    pressed("C");
+    (void)shown_drawn(0u);
+    cli_check((shown_at(16u, 8u) == FIT_RED) && (shown_at(23u, 15u) == FIT_RED) && (shown_at(15u, 8u) == FIT_CLEAR) &&
+                  (s_runner.view.pixels == grown),
+              "the first size has sharp pixels again in the cells that the view has");
+    pressed("B");
+    cli_check(shown_drawn(0u) && (s_runner.view.pixels == grown), "a size that the cells hold takes no new cell");
+    EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
+}
+
+// the bytes that the owner of the runner has in the pool
+static unsigned long long owned(void)
+{
+    return mmgr_owner_in_use(g_view_owner);
+}
+
+// the size of the view of the world put at `width` by `height` whole pixels, with no way to it
+static void size_put(int width, int height)
+{
+    s_runner.world.view_width = REDDO2D_FIXED(width);
+    s_runner.world.view_wprevious = REDDO2D_FIXED(width);
+    s_runner.world.view_height = REDDO2D_FIXED(height);
+    s_runner.world.view_hprevious = REDDO2D_FIXED(height);
+}
+
+// A frame made part by part has the pixels of a frame made whole. So it is while the view changes its size, and while
+// it has another size than its own. The bar moves in each step, and the frame has no pixel of its last place
+static void zoom_parts_checked(void)
+{
+    static const unsigned int crops[4] = {REDDO2D_CROP_WINDOWBOX, REDDO2D_CROP_NONE, REDDO2D_CROP_NONE,
+                                          REDDO2D_CROP_STRETCH_FILL};
+    static const unsigned int snaps[4] = {REDDO2D_SNAPPING_NONE, REDDO2D_SNAPPING_NONE, REDDO2D_SNAPPING_UPSCALE,
+                                          REDDO2D_SNAPPING_NONE};
+    static const unsigned int filters[4] = {REDDO2D_FILTER_RETRO_AA, REDDO2D_FILTER_POINT, REDDO2D_FILTER_RETRO_AA,
+                                            REDDO2D_FILTER_RETRO_AA};
+    static const int widths[3] = {200, 451, 320};
+    static const int heights[3] = {113, 250, 180};
+    unsigned int apart = 0u;
+    int began = 1;
+    view_put(20, 10);
+    s_runner.play.game.view_sized = 1u;
+    Reddo2dAction *const bar = bar_action();
+    bar->box[0] = REDDO2D_FIXED(30);
+    bar->box[2] = REDDO2D_FIXED(80);
+    for (unsigned int at = 0u; at < 12u; at += 1u)
+    {
+        const unsigned int crop = at / 3u;
+        s_runner.play.game.filter_mode = filters[crop];
+        size_put(widths[at % 3u], heights[at % 3u]);
+        began = began && windowed(crops[crop], snaps[crop], 1003u, 701u);
+        frame_drawn(1u);
+        for (unsigned int step = 0u; step < 6u; step += 1u)
+        {
+            (void)EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = &s_runner);
+            // the size changes by a part of a pixel in the first three steps
+            s_runner.world.view_width += (step < 3u) ? (REDDO2D_FIXED(3) / 2) : 0;
+            s_runner.world.view_height += (step < 3u) ? (REDDO2D_FIXED(5) / 4) : 0;
+            s_runner.clock.remaining = s_runner.clock.step * 0.25F;
+            bar->box[0] += REDDO2D_FIXED(1);
+            bar->box[2] += REDDO2D_FIXED(1);
+            frame_drawn(0u);
+        }
+        frame_kept();
+        began = began && windowed(crops[crop], snaps[crop], 1003u, 701u);
+        frame_drawn(1u);
+        apart += frames_apart();
+    }
+    const Color filled = frame_at(((1003u - 960u) / 2u) + (103u * 3u), ((701u - 540u) / 2u) + (104u * 3u));
+    s_runner.clock.remaining = 0.0F;
+    s_runner.play.game.filter_mode = REDDO2D_FILTER_RETRO_AA;
+    size_put(FIT_VIEW_WIDTH, FIT_VIEW_HEIGHT);
+    bar->box[0] = REDDO2D_FIXED(-200);
+    bar->box[2] = REDDO2D_FIXED(-100);
+    cli_check((filled != FIT_CLEAR) && (filled != FIT_RED), "the bar keeps its place in the window");
+    cli_check(began && (apart == 0u), "a frame of a zoom made part by part has the pixels of a frame made whole");
+}
+
+// The open sides of a crop show the room round a view of another size. The view of the game itself has the pixels that
+// it has in a window box
+static void zoom_margins_checked(void)
+{
+    const Rect view = {20, 80, 960, 540};
+    view_put(100, 40);
+    size_put(160, 90);
+    s_runner.play.game.filter_mode = REDDO2D_FILTER_POINT;
+    cli_check(windowed(REDDO2D_CROP_WINDOWBOX, REDDO2D_SNAPPING_NONE, 1000u, 700u), "the window box of a zoom begins");
+    frame_drawn(1u);
+    frame_kept();
+    cli_check(windowed(REDDO2D_CROP_NONE, REDDO2D_SNAPPING_NONE, 1000u, 700u), "the open crop of a zoom begins");
+    frame_drawn(1u);
+    cli_check(frame_apart(view, 1000u, 20, 80, 0) == 0u, "with no crop a zoom has the pixels of its window box");
+    // the instance at 96, 50 is 4 pixels of the room at the left of the view, and a pixel of the room is a square of 6
+    cli_check((shown_at(0u, 150u) == FIT_RED) && (shown_at(19u, 150u) == FIT_RED) &&
+                  (shown_at(20u, 150u) == FIT_CLEAR) && (shown_at(19u, 139u) == FIT_CLEAR) &&
+                  (shown_at(19u, 164u) == FIT_CLEAR),
+              "and the margin shows the room at the size of the zoom");
+    s_runner.play.game.filter_mode = REDDO2D_FILTER_RETRO_AA;
+}
+
+// A size whose drawn view the pool cannot hold shows the part that fits, and the game goes on
+static void zoom_most_checked(void)
+{
+    view_put(0, 0);
+    size_put(FIT_VIEW_WIDTH, FIT_VIEW_HEIGHT);
+    cli_check(windowed(REDDO2D_CROP_WINDOWBOX, REDDO2D_SNAPPING_NONE, 1000u, 700u), "the view at its own size begins");
+    frame_drawn(1u);
+    frame_kept();
+    size_put(REDDO2D_VIEW_MOST, REDDO2D_VIEW_MOST);
+    frame_drawn(0u);
+    cli_check((s_runner.view.width < (3u * REDDO2D_VIEW_MOST)) && (s_runner.view.pixels != NULL),
+              "the pool has no cell for the view at the most of its size");
+    cli_check(shown_at(959u, 539u) == FIT_CLEAR, "and the picture has no pixel of the frame before it past that view");
+    size_put(FIT_VIEW_WIDTH, FIT_VIEW_HEIGHT);
+    frame_drawn(0u);
+    cli_check(frames_apart() == 0u, "the view at its own size has the same pixels again");
+    s_runner.play.game.view_sized = 0u;
+}
+
+// The lights example with the view `width` by `height` as a size of the world, drawn at the scale `scale` into the view
+// of the runner. Then the same with a game whose own view has that size. The count of the pixels of the two that differ
+static unsigned int lights_apart(int width, int height, unsigned int scale)
+{
+    const Reddo2dGame *const game = &s_runner.play.game;
+    const unsigned int own_width = game->view_width;
+    const unsigned int own_height = game->view_height;
+    s_runner.play.game.view_sized = 1u;
+    size_put(width, height);
+    if (!windowed(REDDO2D_CROP_WINDOWBOX, REDDO2D_SNAPPING_NONE, own_width * scale, own_height * scale))
+    {
+        return ~0u;
+    }
+    (void)shown_drawn(1u);
+    const Raster *const view = &s_runner.view;
+    const unsigned int pixels = view->width * view->height;
+    if (((int)view->width != (width * (int)scale)) || (pixels > (FIT_WIDTH * FIT_HEIGHT)))
+    {
+        return ~0u;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = view->pixels, .bytes = (size_t)pixels * sizeof(Color));
+    s_runner.play.game.view_sized = 0u;
+    // the sizes of the check are above 0
+    s_runner.play.game.view_width = (unsigned int)width;
+    s_runner.play.game.view_height = (unsigned int)height;
+    const int plain = windowed(REDDO2D_CROP_WINDOWBOX, REDDO2D_SNAPPING_NONE, (unsigned int)width * scale,
+                               (unsigned int)height * scale);
+    (void)shown_drawn(1u);
+    unsigned int apart = 0u;
+    for (unsigned int at = 0u; at < pixels; at += 1u)
+    {
+        apart += (s_kept[at] != s_runner.view.pixels[at]) ? 1u : 0u;
+    }
+    s_runner.play.game.view_width = own_width;
+    s_runner.play.game.view_height = own_height;
+    return plain ? apart : ~0u;
+}
+
+// the lights, the shadows and the tiles of a zoom are those of a view of that size
+static void zoom_lights_checked(void)
+{
+    if (!begun("../../examples/reddo2d/lights.game"))
+    {
+        cli_check(0, "the lights example begins for the zoom");
+        return;
+    }
+    cli_check(lights_apart(160, 90, 2u) == 0u, "a smaller view has the lights and the shadows of its size");
+    cli_check(lights_apart(480, 270, 2u) == 0u, "a larger view has the lights and the shadows of its size");
+    EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -577,9 +826,17 @@ int program_main(int word_count, char **words)
         parts_checked();
         editor_checked();
         stretch_checked();
+        zoom_parts_checked();
+        zoom_margins_checked();
+        zoom_most_checked();
         EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
     }
     digests_checked(path);
     lights_checked();
+    zoom_lights_checked();
+    path_of("zoom.game", path);
+    const unsigned long long before = owned();
+    zoom_checked(path);
+    cli_check(owned() == before, "the end of the runner gives back each cell that the zoom took");
     return cli_on_check();
 }

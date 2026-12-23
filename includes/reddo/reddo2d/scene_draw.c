@@ -248,6 +248,14 @@ static embed_i64 draw_snapped(const Reddo2dGame *game, embed_i64 place)
     return ((place + (SCENE_WHOLE / 2)) >> REDDO2D_FIXED_SHIFT) * SCENE_WHOLE;
 }
 
+// the side in 16.16 of the view of the world between `before` a step and `after` it, up to a whole pixel
+static embed_i32 draw_side(embed_i32 before, embed_i32 after, embed_i32 alpha)
+{
+    // a side is 4096 pixels at most, and thus the sum holds in 32 bits
+    const embed_i32 side = scene_between(before, after, alpha) + (SCENE_WHOLE - 1);
+    return (side >> REDDO2D_FIXED_SHIFT) * SCENE_WHOLE;
+}
+
 // The top left in 16.16 of the layer `at` of `map` in the view of the draw. The view of the world moves it by the share
 // that its parallax gives. Its speed moves it by a place between the two steps. Its place in the room then snaps where
 // the game snaps. A view of an editor sees it from its own place. An offset has no bound but its 32 bits, and thus the
@@ -694,8 +702,9 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
     // The view of the world snaps as its sprites do. It lies inside 32767 pixels, and thus the snap holds in 32 bits.
     // The view of an editor stays at its place
     const Reddo2dSceneView own = {(embed_i32)draw_snapped(world->game, own_x),
-                                  (embed_i32)draw_snapped(world->game, own_y), world->view_width, world->view_height,
-                                  NULL};
+                                  (embed_i32)draw_snapped(world->game, own_y),
+                                  draw_side(world->view_wprevious, world->view_width, alpha),
+                                  draw_side(world->view_hprevious, world->view_height, alpha), NULL};
     // a margin is inside a window, far below 32768 pixels
     const embed_i32 margin_x = REDDO2D_FIXED((embed_i32)args->margin_x);
     const embed_i32 margin_y = REDDO2D_FIXED((embed_i32)args->margin_y);

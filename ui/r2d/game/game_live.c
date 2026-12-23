@@ -80,7 +80,7 @@ void game_live_lens(const GameLiveCfg *args)
 {
     if (s_live.runner == NULL)
     {
-        *args->lens_out = (GameLens){0, 0, 1u, 1u};
+        *args->lens_out = (GameLens){.scale = 1u, .shrink = 1u};
         return;
     }
     if (s_live.read == 0u)
@@ -88,8 +88,19 @@ void game_live_lens(const GameLiveCfg *args)
         live_read();
     }
     const Reddo2dWorld *const world = &s_live.runner->world;
-    *args->lens_out = (GameLens){live_between(world->view_xprevious, world->view_x),
-                                 live_between(world->view_yprevious, world->view_y), s_live.runner->scale, 1u};
+    const Reddo2dGame *const game = &s_live.runner->play.game;
+    GameLens lens = {.x = live_between(world->view_xprevious, world->view_x),
+                     .y = live_between(world->view_yprevious, world->view_y),
+                     .scale = s_live.runner->scale,
+                     .shrink = 1u};
+    if (game->view_sized != 0u)
+    {
+        lens.view[0] = game->view_width;
+        lens.view[1] = game->view_height;
+        lens.size[0] = live_between(world->view_wprevious, world->view_width);
+        lens.size[1] = live_between(world->view_hprevious, world->view_height);
+    }
+    *args->lens_out = lens;
 }
 
 // the value of the variable `variable` of the row `row` of the world

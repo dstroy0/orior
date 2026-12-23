@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_live_test.c: the Scene of r2d while the game plays, on a tree of its own. The handles, the gizmo, the bodies and
 // the Inspector follow the instances of the world. A drag of a gizmo and an edit of a row move the instance in the
-// world, and the text of the game stays. The end of the play puts each instance back
+// world, and the text of the game stays. The end of the play puts each instance back. In the Game, a handle also goes
+// with a view of another size
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
@@ -36,7 +37,8 @@ int r2d_refused(const R2dCfg *args)
 }
 
 // The room and its view. The bomb leaves the world at its second step, and thus the rows of the world after it move up.
-// The hero goes 2 pixels across at each step and has a mask. The crate stands still
+// The hero goes 2 pixels across at each step and has a mask. The crate stands still. The key B gives the view another
+// size, which is not in the shape of the first one
 static const char s_game[] = "game live\n"
                              "view 320 180\n"
                              "atlas dot dot.skeleton\n"
@@ -47,6 +49,7 @@ static const char s_game[] = "game live\n"
                              "object crate sprite_index dot.dot.move\n"
                              "step.bomb self.age.add(1)\n"
                              "step.bomb self.age.equal(2) self.destroy\n"
+                             "key.B.pressed view.size.set(px 240 120)\n"
                              "instance bomb 40 40\n"
                              "instance hero 100 90\n"
                              "instance crate 200 90 depth 3\n";
@@ -412,6 +415,28 @@ static void ended_checked(void)
               "and a drag writes the text again");
 }
 
+// The Game while a rule gives the view another size. The frame shows three quarters of the room across and two thirds
+// of it down, and each handle stands on its instance
+static void zoomed_checked(void)
+{
+    cli_check(EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "r2d-game") == 1, "the Game shows");
+    EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
+    stepped();
+    (void)shown_read();
+    cli_check((handle_read(CRATE).x == room_pixels(200)) && (handle_read(CRATE).y == room_pixels(90)),
+              "a handle of the Game is at its place in the view");
+    EMBED_CALL(r2d_game_play.given, R2dGameEditorCfg, .input = &(Input){.type = INPUT_KEY_PRESSED, .name = "B"});
+    cli_check(world_steps(3u), "the world takes three steps");
+    const R2dGameEditorHandle crate = handle_read(CRATE);
+    cli_check((crate.x == ((room_pixels(200) * 4) / 3)) && (crate.y == ((room_pixels(90) * 3) / 2)),
+              "a handle goes with the size of the view");
+    cli_check((pixel_read(crate.x + 6, crate.y + 6) == 0xffff0000u) &&
+                  (pixel_read(room_pixels(200), room_pixels(90)) != 0xffff0000u),
+              "and the frame shows its instance there");
+    EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
+    stepped();
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -454,6 +479,7 @@ int program_main(int word_count, char **words)
     written_checked();
     gone_checked();
     ended_checked();
+    zoomed_checked();
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     return cli_on_check();
 }

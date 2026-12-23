@@ -10,7 +10,12 @@
 //
 // A crop of the game that is open past the view, or an upscale, needs a second raster at the size that the window
 // shows. The runner makes this picture from its view in each draw. Stretch Fill has a picture too, at the whole scale
-// of the view. The caller draws the texts into it, and the picture then fills the window with them (runner.c)
+// of the view. The caller draws the texts into it, and the picture then fills the window with them (runner.c).
+//
+// A game with a rule for the size of its view has a picture too. The view of the world fills the same place of the
+// picture at each size, and thus a smaller view shows larger pixels. The texts keep their places and their size in the
+// picture. A view that needs more pixels than the runner has takes new cells in the draw. Where the pool has no such
+// cell, the draw shows the part of the view that fits, and the game goes on
 #ifndef REDDO2D_RUNNER_H
 #define REDDO2D_RUNNER_H
 #include "../../compositor/compositor.h"
@@ -113,6 +118,9 @@ typedef struct
 // picture, and `shown`, the one of the two that a window shows. Then come the fit of both, and the pixels that their
 // one cell holds. `scale` is the whole scale of the view in the window.
 //
+// `view_width`, `view_height` is the size of the view of the world in the last draw, in 16.16, 0 before the first one.
+// `texts_open` is 1 where the texts wait for a cell of the pool, and the next draw bakes them.
+//
 // Then it holds the clock of the steps, its last read, and the steps since the start. Then it holds the mixer of the
 // sounds of the play, the device that plays it, and the owner of the cells of the runner.
 //
@@ -131,6 +139,9 @@ typedef struct
     Reddo2dFit fit;
     unsigned long long cell_pixels;
     unsigned int scale;
+    embed_i32 view_width;
+    embed_i32 view_height;
+    unsigned int texts_open;
     PhysicsClock clock;
     unsigned long long clock_ns;
     unsigned long long steps;
@@ -203,7 +214,8 @@ unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args);
 // that box marks the view dirty.
 //
 // Then the dirty tiles of the view compose. Their box goes into the picture and into `made_out`, in the pixels of
-// `shown`. Where `whole` is 1 and the runner has a picture, that box is the whole picture.
+// `shown`. Where `whole` is 1 and the runner has a picture, that box is the whole picture. So it is after a change of
+// the size of the view of the world.
 //
 // The view of an editor draws without what `hidden` hides, NULL for nothing. The view of the game draws everything
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args);

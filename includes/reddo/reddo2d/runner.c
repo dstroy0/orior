@@ -6,8 +6,9 @@
 // The sounds of each step go into the ring of the mixer only where the device is open.
 //
 // The picture of an open crop or of an upscale is in the cell of the view. The draw stretches the changed box of the
-// view into it, where one pixel of the view is a square (raster_stretched.c)
-#include "runner.h"
+// view into it, where one pixel of the view is a square (raster_stretched.c).
+// A view of the world of another size goes into it the same way (runner_zoom.c)
+#include "runner_internal.h"
 
 // the nanoseconds of a second
 #define RUN_SECOND_NS 1000000000ULL
@@ -91,15 +92,15 @@ void reddo2d_runner_fitted(const Reddo2dRunnerCfg *args)
     const unsigned int margin_x = (((width - across + 1u) / 2u) + zoom - 1u) / zoom;
     const unsigned int margin_y = (((height - down + 1u) / 2u) + zoom - 1u) / zoom;
     const int upscaled = (game->grid_snapping == REDDO2D_SNAPPING_UPSCALE) && (zoom > 1u);
-    *args->fit_out =
-        (Reddo2dFit){.drawn = upscaled ? 1u : zoom,
-                     .margin_x = margin_x,
-                     .margin_y = margin_y,
-                     .width = width,
-                     .height = height,
-                     .left = (margin_x * zoom) - ((width - across) / 2u),
-                     .top = (margin_y * zoom) - ((height - down) / 2u),
-                     .pictured = (upscaled || wide || tall || (crop == REDDO2D_CROP_STRETCH_FILL)) ? 1u : 0u};
+    const int pictured = upscaled || wide || tall || (crop == REDDO2D_CROP_STRETCH_FILL) || (game->view_sized != 0u);
+    *args->fit_out = (Reddo2dFit){.drawn = upscaled ? 1u : zoom,
+                                  .margin_x = margin_x,
+                                  .margin_y = margin_y,
+                                  .width = width,
+                                  .height = height,
+                                  .left = (margin_x * zoom) - ((width - across) / 2u),
+                                  .top = (margin_y * zoom) - ((height - down) / 2u),
+                                  .pictured = pictured ? 1u : 0u};
 }
 
 Rect reddo2d_runner_filled(const Reddo2dRunnerCfg *args)
@@ -178,14 +179,39 @@ static RunSize run_sized(const Reddo2dRunner *runner, const Reddo2dRunnerCfg *ar
                      height, fit,    (fit.pictured != 0u) ? ((unsigned long long)fit.width * fit.height) : 0ULL};
 }
 
-// The surface of the view opened on the compositor of `runner` at the size `size`, with nothing on its layers. The view
-// of an editor gives it the color under them. 1, or 0 for a size that the compositor refuses
-static int run_surface_opened(Reddo2dRunner *runner, const RunSize *size)
+// The surface of the view opened on the compositor of `runner` at `width` by `height` pixels, with nothing on its
+// layers. The view of an editor gives it the color under them. 1, or 0 for a size that the compositor refuses
+int runner_surface_opened(Reddo2dRunner *runner, unsigned int width, unsigned int height)
 {
     const Color clear = (runner->seen.width != 0u) ? runner->seen.clear : REDDO2D_RUNNER_CLEAR;
     return EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &runner->compositor, .surface = 0u,
-                      .width = size->width, .height = size->height, .clear = clear,
+                      .width = width, .height = height, .clear = clear,
                       .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
+}
+
+// The limits of a compositor for a view of `width` by `height` pixels at most in `runner`. A game with lights takes
+// room for the light of each set of rendering layers
+CompositorLimitsCfg runner_limits(const Reddo2dRunner *runner, unsigned int width, unsigned int height)
+{
+    const int lit = runner->play.game.count.lights != 0u;
+    const unsigned int tiles = ((width + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE) *
+                               ((height + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE);
+    const unsigned int light_tiles = ((tiles * REDDO2D_RUNNER_LIGHT_TILES) < REDDO2D_RUNNER_LIGHT_TILES_MOST)
+                                         ? (tiles * REDDO2D_RUNNER_LIGHT_TILES)
+                                         : REDDO2D_RUNNER_LIGHT_TILES_MOST;
+    return (CompositorLimitsCfg){.width_max = width,
+                                 .height_max = height,
+                                 .commands_max = REDDO2D_RUNNER_COMMANDS,
+                                 .ring_max = REDDO2D_RUNNER_RING,
+                                 .tiles_max = tiles * REDDO2D_RUNNER_RETAINED,
+                                 .atlas_side = REDDO2D_RUNNER_ATLAS_SIDE,
+                                 .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
+                                 .glyphs_max = REDDO2D_RUNNER_GLYPHS,
+                                 .items_max = 1u,
+                                 .lit = lit ? run_light_sets(&runner->play.game) : 0u,
+                                 .light_tiles = lit ? light_tiles : 0u,
+                                 .workers = lit ? platform_processors() : 0u,
+                                 .surfaces = 1u};
 }
 
 // The compositor of the view of `runner` begun with its surface at `size`. It stays on the block that it has, or takes
@@ -193,34 +219,12 @@ static int run_surface_opened(Reddo2dRunner *runner, const RunSize *size)
 // `made` is 1, it has that set already. The compositor then takes its images, and the glyphs of its texts at the scale
 // of the window. No layer of the view records a text.
 //
-// A game with lights takes room for the lamps, their points and the caster edges of the scene. It takes room for
-// the light of each set of rendering layers too. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no
-// cell, or a refusal of the play
+// The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of the play
 static unsigned int run_compositor_begun(Reddo2dRunner *runner, const RunSize *size, int made)
 {
-    const int lit = runner->play.game.count.lights != 0u;
-    const unsigned int width = size->width_room;
-    const unsigned int height = size->height_room;
-    const unsigned int tiles = ((width + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE) *
-                               ((height + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE);
-    const unsigned int light_tiles = ((tiles * REDDO2D_RUNNER_LIGHT_TILES) < REDDO2D_RUNNER_LIGHT_TILES_MOST)
-                                         ? (tiles * REDDO2D_RUNNER_LIGHT_TILES)
-                                         : REDDO2D_RUNNER_LIGHT_TILES_MOST;
-    const CompositorLimitsCfg taken = {.width_max = width,
-                                       .height_max = height,
-                                       .commands_max = REDDO2D_RUNNER_COMMANDS,
-                                       .ring_max = REDDO2D_RUNNER_RING,
-                                       .tiles_max = tiles * REDDO2D_RUNNER_RETAINED,
-                                       .atlas_side = REDDO2D_RUNNER_ATLAS_SIDE,
-                                       .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
-                                       .glyphs_max = REDDO2D_RUNNER_GLYPHS,
-                                       .items_max = 1u,
-                                       .lit = lit ? run_light_sets(&runner->play.game) : 0u,
-                                       .light_tiles = lit ? light_tiles : 0u,
-                                       .workers = lit ? platform_processors() : 0u,
-                                       .surfaces = 1u};
     const int kept = runner->compositor_block != NULL;
-    const CompositorLimitsCfg limits = kept ? runner->compositor.limits : taken;
+    const CompositorLimitsCfg limits =
+        kept ? runner->compositor.limits : runner_limits(runner, size->width_room, size->height_room);
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     if (!kept && (bytes != 0u))
     {
@@ -230,7 +234,7 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, const RunSize *s
     const int begun = (runner->compositor_block != NULL) &&
                       EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &runner->compositor,
                                  .limits = limits, .block = runner->compositor_block, .bytes = bytes) &&
-                      run_surface_opened(runner, size);
+                      runner_surface_opened(runner, size->width, size->height);
     unsigned int answer = begun ? REDDO2D_READ : REDDO2D_NO_CELL;
     if (begun && !made)
     {
@@ -245,7 +249,7 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, const RunSize *s
 }
 
 // the cell of the view of `runner` with its picture, and the cell of its compositor given back
-static void run_view_given(Reddo2dRunner *runner)
+void runner_view_given(Reddo2dRunner *runner)
 {
     if (runner->view.pixels != NULL)
     {
@@ -275,6 +279,10 @@ static unsigned int run_view_begun(Reddo2dRunner *runner, const Reddo2dRunnerCfg
     runner->view.height = size->height;
     runner->fit = *fit;
     runner->scale = scale;
+    // the first draw makes the whole picture, and the texts bake below
+    runner->view_width = 0;
+    runner->view_height = 0;
+    runner->texts_open = 0u;
     const int fits = (args->width_max >= fit->width) && (args->height_max >= fit->height);
     if (fits && (runner->view.pixels == NULL))
     {
@@ -288,11 +296,12 @@ static unsigned int run_view_begun(Reddo2dRunner *runner, const Reddo2dRunnerCfg
     {
         return REDDO2D_NO_CELL;
     }
+    // the picture is the last part of the cell, and thus a view of another size keeps off it
     const int pictured = size->pictured != 0ULL;
     runner->picture =
         (Raster){.width = fit->width,
                  .height = fit->height,
-                 .pixels = pictured ? (runner->view.pixels + ((unsigned long long)size->width * size->height)) : NULL};
+                 .pixels = pictured ? (runner->view.pixels + (runner->cell_pixels - size->pictured)) : NULL};
     runner->shown = pictured ? &runner->picture : &runner->view;
     return run_compositor_begun(runner, size, made);
 }
@@ -328,7 +337,7 @@ int reddo2d_runner_moved(const Reddo2dRunnerCfg *args)
                       (seen->clear != runner->seen.clear);
     const Reddo2dRunnerSeen before = runner->seen;
     runner->seen = *seen;
-    if (sized && !run_surface_opened(runner, &size))
+    if (sized && !runner_surface_opened(runner, size.width, size.height))
     {
         runner->seen = before;
         return 0;
@@ -352,7 +361,7 @@ void reddo2d_runner_ended(const Reddo2dRunnerCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;
     EMBED_CALL(audio_device.closed, AudioDeviceCfg, .device = &runner->device);
-    run_view_given(runner);
+    runner_view_given(runner);
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &runner->play, .owner = runner->owner);
 }
 
@@ -367,6 +376,9 @@ unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args)
     runner->shown = &runner->view;
     runner->cell_pixels = 0ULL;
     runner->compositor_block = NULL;
+    runner->view_width = 0;
+    runner->view_height = 0;
+    runner->texts_open = 0u;
     unsigned int answer =
         EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path, .text = args->text,
                    .length = args->length, .open_texts = args->open_texts, .owner = args->owner);
@@ -413,7 +425,7 @@ unsigned int reddo2d_runner_rescaled(const Reddo2dRunnerCfg *args)
     // a view that fits the cells of the last one keeps them, as a free block between two others can be too small
     if (!run_fits(runner, &size))
     {
-        run_view_given(runner);
+        runner_view_given(runner);
     }
     const unsigned int answer = run_view_begun(runner, args, args->scale, &size, made);
     if (answer != REDDO2D_READ)
@@ -627,7 +639,7 @@ static void run_profiled(const Reddo2dRunner *runner, unsigned long long from, u
 static embed_i32 run_way(const Reddo2dRunner *runner, embed_i32 before, embed_i32 after, embed_i32 seen,
                          embed_i32 alpha)
 {
-    const embed_i64 own = before + ((((embed_i64)after - before) * alpha) / PHYSICS_ONE);
+    const embed_i64 own = runner_between(before, after, alpha);
     // the start of a view of an editor rounds down, and thus the way does too
     const embed_i64 pixels = ((own - seen) * runner->scale) >> REDDO2D_FIXED_SHIFT;
     const embed_i64 raised = (pixels < -RUN_FAR) ? -RUN_FAR : pixels;
@@ -650,55 +662,6 @@ embed_i32 reddo2d_runner_share(const Reddo2dRunnerCfg *args)
     return (embed_i32)((clock->remaining / clock->step) * (float)PHYSICS_ONE);
 }
 
-// `pixels` pixels of the window over the whole scale `times`, as pixels of the drawn view in 16.16
-static embed_i32 run_over(unsigned int pixels, embed_i32 times)
-{
-    // a side of a drawn view stays inside 32767 pixels, and the answer holds in 16.16
-    return (embed_i32)(((embed_i64)pixels * PHYSICS_ONE) / times);
-}
-
-// The box `made` of the drawn view put into the picture of `runner`, each pixel a square of the upscale. The answer is
-// the box in the picture, empty where the picture shows none of it
-static CompositorRect run_pictured(Reddo2dRunner *runner, CompositorRect made)
-{
-    const Reddo2dFit *const fit = &runner->fit;
-    // a zoom, a margin and the sides of a view are far inside an int
-    const embed_i32 times = (embed_i32)(runner->scale / fit->drawn);
-    const embed_i32 left = (made.x * times) - (embed_i32)fit->left;
-    const embed_i32 top = (made.y * times) - (embed_i32)fit->top;
-    const embed_i32 right = left + (made.width * times);
-    const embed_i32 bottom = top + (made.height * times);
-    const embed_i32 x = (left < 0) ? 0 : left;
-    const embed_i32 y = (top < 0) ? 0 : top;
-    const embed_i32 past_x = (right > (embed_i32)fit->width) ? (embed_i32)fit->width : right;
-    const embed_i32 past_y = (bottom > (embed_i32)fit->height) ? (embed_i32)fit->height : bottom;
-    if ((past_x <= x) || (past_y <= y))
-    {
-        return (CompositorRect){0, 0, 0, 0};
-    }
-    const Rect part = {x, y, past_x - x, past_y - y};
-    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = &runner->picture, .source = &runner->view,
-                     .from_x = run_over(fit->left, times), .from_y = run_over(fit->top, times),
-                     .from_width = run_over(fit->width, times), .from_height = run_over(fit->height, times),
-                     .place = (Rect){0, 0, (int)fit->width, (int)fit->height}, .part = &part);
-    return (CompositorRect){part.x, part.y, part.width, part.height};
-}
-
-// The box `texts` of the window marked dirty in the drawn view of `runner`, whose view of the game is at `left`, `top`
-// of the window. Each pixel of the drawn view under the box counts
-static void run_texts_damaged(Reddo2dRunner *runner, CompositorRect texts, embed_i32 left, embed_i32 top)
-{
-    // a zoom and a margin are far inside an int, and a text inside the picture is at or past the edge of the margins
-    const embed_i32 times = (embed_i32)(runner->scale / runner->fit.drawn);
-    const embed_i32 x = (texts.x - left) + (embed_i32)(runner->fit.margin_x * runner->scale);
-    const embed_i32 y = (texts.y - top) + (embed_i32)(runner->fit.margin_y * runner->scale);
-    const embed_i32 first_x = x / times;
-    const embed_i32 first_y = y / times;
-    EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &runner->compositor, .surface = 0u,
-               .rect = {first_x, first_y, ((x + texts.width + times - 1) / times) - first_x,
-                        ((y + texts.height + times - 1) / times) - first_y});
-}
-
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;
@@ -706,6 +669,17 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     const int profiled = runner->profile != NULL;
     const unsigned long long from = profiled ? platform_clock_ns() : 0ULL;
     const embed_i32 alpha = reddo2d_runner_share(&(Reddo2dRunnerCfg){.runner_read = runner});
+    if (runner->texts_open != 0u)
+    {
+        runner_texts_baked(runner);
+    }
+    const RunZoom zoom = runner_zoomed(runner, alpha);
+    const int resized = (runner->fit.pictured != 0u) && runner_view_resized(runner, &zoom);
+    // another size of the view moves each pixel of the picture, though the drawn view can keep its own size
+    const int whole =
+        (args->whole != 0u) || resized || (zoom.width != runner->view_width) || (zoom.height != runner->view_height);
+    runner->view_width = zoom.width;
+    runner->view_height = zoom.height;
     const Reddo2dWorld *const world = &runner->world;
     const Reddo2dRunnerSeen seen = runner->seen;
     const int edited = seen.width != 0u;
@@ -713,7 +687,7 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
                                    args->hidden};
     (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &runner->play.scene, .owner = runner->owner,
                      .world_read = world, .compositor = &runner->compositor, .surface = 0u, .alpha = alpha,
-                     .seen = edited ? &view : NULL, .margin_x = runner->fit.margin_x, .margin_y = runner->fit.margin_y);
+                     .seen = edited ? &view : NULL, .margin_x = zoom.across.margin, .margin_y = zoom.down.margin);
     const unsigned long long gathered = profiled ? platform_clock_ns() : 0ULL;
     CompositorRect texts = {0, 0, 0, 0};
     // the texts of the game stand in the view of the world, which a view of an editor shows at its place
@@ -725,7 +699,7 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     *args->box_out = texts;
     if ((args->whole == 0u) && (texts.width > 0) && (texts.height > 0))
     {
-        run_texts_damaged(runner, texts, args->left, args->top);
+        runner_texts_damaged(runner, &zoom, texts, args->left, args->top);
     }
     runner->compositor.profile = profiled ? &lit : NULL;
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &runner->compositor,
@@ -733,9 +707,7 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     runner->compositor.profile = NULL;
     if (runner->fit.pictured != 0u)
     {
-        // the sides of a view are far inside an int
-        const CompositorRect all = {0, 0, (embed_i32)runner->view.width, (embed_i32)runner->view.height};
-        *args->made_out = run_pictured(runner, (args->whole != 0u) ? all : *args->made_out);
+        *args->made_out = runner_pictured(runner, &zoom, *args->made_out, whole);
     }
     if (profiled)
     {
