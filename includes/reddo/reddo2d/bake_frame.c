@@ -13,7 +13,9 @@
 //
 // The trim then finds the covered box of the frame. The digest of the pixels of the box goes on the frame, and the pack
 // finds frames with the same pixels by it. The pack then draws the frame again onto its page. A live skeleton paints
-// no region. Its frame keeps the joints of its pose instead (bake_live.c)
+// no region. Its frame keeps the joints of its pose instead (bake_live.c).
+//
+// The normals and the masks of the art go into frames of their own, by the cover of each layer (bake_companion.c)
 #include "../../arith/arith.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -22,9 +24,7 @@ _Static_assert((REDDO2D_BLEND_NORMAL == COMPOSITOR_NORMAL) && (REDDO2D_BLEND_ADD
                    (REDDO2D_BLEND_MULTIPLY == COMPOSITOR_MULTIPLY) && (REDDO2D_BLEND_SCREEN == COMPOSITOR_SCREEN),
                "the blend codes of a slot must be the modes of the compositor");
 
-// The matrix of a bone as a transform into the pixels of the frame. A point of the bone goes to a x + b y + world x,
-// c x + d y + world y, times the scale of the bake
-static VectorTransform frame_bone(const Bake *bake, const Reddo2dPoseBone *bone)
+VectorTransform bake_bone(const Bake *bake, const Reddo2dPoseBone *bone)
 {
     const float scale = bake->scale;
     return (VectorTransform){.scale_x = bone->a * scale,
@@ -163,9 +163,7 @@ static void frame_point_added(BakeFrame *frame, unsigned int slot, const Reddo2d
     frame->points += 1u;
 }
 
-// The places from `low` to `high` of a side of `side` pixels, a pixel wider at each end, into `span`: the first and
-// the count
-static void frame_span(float low, float high, unsigned int side, unsigned int *span)
+void bake_span(float low, float high, unsigned int side, unsigned int *span)
 {
     span[0] = frame_kept(arith_floor_f32(low) - 1.0f, side);
     span[1] = frame_kept(arith_ceil_f32(high) + 1.0f, side) - span[0];
@@ -184,27 +182,42 @@ static void frame_reached(Bake *bake, const unsigned int *box)
     reach[3] = (bottom > reach[3]) ? bottom : reach[3];
 }
 
-// The box of the covered pixels of the frame, from its reach alone, as bake_covered gives it. The reach starts over
-static unsigned int frame_covered(Bake *bake, unsigned int *box)
+// the box of the covered pixels of the frame, from its reach alone, as bake_covered gives it
+static unsigned int frame_covered(const Bake *bake, unsigned int *box)
+{
+    const unsigned int *const reach = bake->reach;
+    const unsigned int within[4] = {reach[0], reach[1], reach[2] - reach[0], reach[3] - reach[1]};
+    return (reach[2] == 0u) ? 0u : bake_covered(&bake->frame, within, box);
+}
+
+// The reach of the frame started over. The frame of each companion of the pass goes back to the flat normal or to white
+// there
+static void frame_reach_ended(Bake *bake)
 {
     unsigned int *const reach = bake->reach;
     const unsigned int within[4] = {reach[0], reach[1], reach[2] - reach[0], reach[3] - reach[1]};
-    const unsigned int covered = (reach[2] == 0u) ? 0u : bake_covered(&bake->frame, within, box);
+    for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
+    {
+        if (((bake->companions >> kind) & 1u) != 0u)
+        {
+            bake_companion_filled(&bake->companion_frame[kind], within, kind);
+        }
+    }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = reach, .val = 0u, .bytes = sizeof(bake->reach));
-    return covered;
 }
 
 // The layer of the attachment `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. Only
 // the box `within` of the layer can have cover. The clip and the blend work in the covered box of the layer alone, and
-// the box goes clear after
-static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped,
-                                const unsigned int *within)
+// the box goes clear after. The companions of the attachment go into their frames by the same cover. The answer is
+// REDDO2D_READ, or the refusal of the paint of a companion
+static unsigned int frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped,
+                                        const unsigned int *within)
 {
     const Reddo2dPoseSlot *const posed = &bake->pose.slots[slot];
     unsigned int box[4];
     if ((within[2] == 0u) || (bake_covered(&bake->layer, within, box) == 0u))
     {
-        return;
+        return REDDO2D_READ;
     }
     frame_reached(bake, box);
     // the blend code of a `slot` is a whole number from 0 to 3
@@ -222,12 +235,16 @@ static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, 
         EMBED_CALL(compositor_blend.row, CompositorBlendCfg, .target = bake->frame.pixels + start,
                    .source = bake->layer.pixels + start, .count = box[2], .light = light, .dark = dark, .mode = mode);
     }
+    const unsigned int answer =
+        (bake->companions != 0u) ? bake_companions_blended(bake, slot, at, box, within) : REDDO2D_READ;
     bake_cleared(&bake->layer, box);
+    return answer;
 }
 
 // The mesh of the attachment `at` of the `slot` `slot` drawn into the layer on its triangles, from its image through
 // its UVs, and blended into the frame. A linked mesh takes the UVs and the triangles of its parent. The answer is
-// REDDO2D_READ, or REDDO2D_RANGE where the fill refuses a vertex, at the line of the attachment
+// REDDO2D_READ, REDDO2D_RANGE where the fill refuses a vertex, or the refusal of the paint of a companion. A refusal
+// comes at the line of the attachment
 static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
@@ -265,11 +282,10 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
     }
     unsigned int columns[2];
     unsigned int rows[2];
-    frame_span(low[0], high[0], bake->width, columns);
-    frame_span(low[1], high[1], bake->height, rows);
+    bake_span(low[0], high[0], bake->width, columns);
+    bake_span(low[1], high[1], bake->height, rows);
     const unsigned int within[4] = {columns[0], rows[0], columns[1], rows[1]};
-    frame_layer_blended(bake, slot, at, clipped, within);
-    return REDDO2D_READ;
+    return frame_layer_blended(bake, slot, at, clipped, within);
 }
 
 // The rectangle of the frame that a PNG part of the reach `reach` covers through `transform`, 2 pixels wider at each
@@ -294,7 +310,7 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     const BakeRegion *const region = &bake->regions[at];
     VectorTransform transform;
     EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg,
-               .first = frame_bone(bake, &bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
+               .first = bake_bone(bake, &bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
                .transform_out = &transform);
     unsigned int within[4] = {0u, 0u, bake->width, bake->height};
     if (region->kind == BAKE_PART)
@@ -324,8 +340,7 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
         *args->refused_out = bake->skeleton->attachments[at].line;
         return answer;
     }
-    frame_layer_blended(bake, slot, at, clipped, within);
-    return REDDO2D_READ;
+    return frame_layer_blended(bake, slot, at, clipped, within);
 }
 
 // The `slot` records of the pose drawn into the frame in the draw order, with the boxes of the boundingbox
@@ -377,8 +392,8 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
     return REDDO2D_READ;
 }
 
-// The covered box of the frame onto the record, and its pixels into the digest, row after row. The box then goes
-// clear. A frame with no covered pixel keeps one clear pixel
+// The covered box of the frame onto the record, and its pixels into the digest, row after row. The pixels of the box of
+// each companion follow. The box then goes clear. A frame with no covered pixel keeps one clear pixel
 static void frame_trimmed(Bake *bake, BakeFrame *frame)
 {
     unsigned int box[4u];
@@ -397,14 +412,20 @@ static void frame_trimmed(Bake *bake, BakeFrame *frame)
     const size_t row_bytes = (size_t)box[2u] * sizeof(Color);
     Blake3 digest;
     blake3_begun(&digest);
-    for (unsigned int line = 0u; line < box[3u]; line += 1u)
+    for (unsigned int raster = 0u; raster <= REDDO2D_COMPANIONS; raster += 1u)
     {
-        // a row inside a frame widens to a size
-        const Color *const row = bake->frame.pixels + ((size_t)(box[1u] + line) * bake->width) + box[0u];
-        blake3_taken(&digest, row, row_bytes);
+        // the frame of the colors comes first, and those of the companions of the pass follow
+        const int drawn = (raster == 0u) || (((bake->companions >> (raster - 1u)) & 1u) != 0u);
+        const Color *const pixels = (raster == 0u) ? bake->frame.pixels : bake->companion_frame[raster - 1u].pixels;
+        for (unsigned int line = 0u; drawn && (line < box[3u]); line += 1u)
+        {
+            // a row inside a frame widens to a size
+            blake3_taken(&digest, pixels + ((size_t)(box[1u] + line) * bake->width) + box[0u], row_bytes);
+        }
     }
     blake3_digest(&digest, frame->digest);
     bake_cleared(&bake->frame, box);
+    frame_reach_ended(bake);
     // The place of the root is the place of the pose in pixels less the box of the trim. A place inside a frame is a
     // whole number that a float holds exactly
     frame->pivot_x = (bake->pose.x * bake->scale) - (float)box[0u];
@@ -490,19 +511,24 @@ unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
     BakeFrame drawn;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &drawn, .val = 0u, .bytes = sizeof(BakeFrame));
     const unsigned int answer = frame_slots_drawn(bake, &drawn);
+    const Color *pixels = bake->frame.pixels;
+    for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
+    {
+        pixels = (((bake->companions >> kind) & 1u) != 0u) ? bake->companion_frame[kind].pixels : pixels;
+    }
     // a width and the rows inside a frame and a page widen to a size
     const size_t row_bytes = (size_t)frame->width * sizeof(Color);
     for (unsigned int line = 0u; (answer == REDDO2D_READ) && (line < frame->height); line += 1u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((size_t)(frame->y + line) * page->width) + frame->x,
-                   .src = bake->frame.pixels + ((size_t)(frame->top + line) * bake->width) + frame->left,
-                   .bytes = row_bytes);
+                   .src = pixels + ((size_t)(frame->top + line) * bake->width) + frame->left, .bytes = row_bytes);
     }
     unsigned int box[4u];
     if (frame_covered(bake, box) != 0u)
     {
         bake_cleared(&bake->frame, box);
     }
+    frame_reach_ended(bake);
     return answer;
 }
 
@@ -520,5 +546,6 @@ unsigned int bake_frame_posed(Bake *bake, unsigned int *box)
         box[2] = 0u;
         box[3] = 0u;
     }
+    frame_reach_ended(bake);
     return answer;
 }

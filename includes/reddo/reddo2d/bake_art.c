@@ -6,7 +6,8 @@
 //
 // A region of the SVG art is a group of the art. The image of the group is the box of its covered pixels, which one
 // paint of the group finds. Two regions of one group take its box from that one paint. The region puts the middle of
-// that box at its place, as Spine puts the middle of an image
+// that box at its place, as Spine puts the middle of an image. A group that is a companion goes with the middle of its
+// own box at that place too. It takes the size of the image that it serves
 #include "../../arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
@@ -261,8 +262,8 @@ void bake_cleared(const Raster *raster, const unsigned int *box)
 
 // The covered box of the group `group` of the art into `box`, through one paint of the group into `raster`, which
 // starts clear and ends clear. A box that `boxes` holds already comes from there, and a new box goes there. The pixels
-// of a group that a mesh takes go onto the text of the images of the meshes. The answer is REDDO2D_READ, or the refusal
-// of the paint at the line of `attachment`
+// of a group that a mesh takes go onto the text of the images of the meshes. A mesh that takes the group as a companion
+// takes them with an alpha of 255. The answer is REDDO2D_READ, or the refusal of the paint at the line of `attachment`
 static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachment, unsigned int group, Raster *raster,
                                   unsigned int *boxes)
 {
@@ -285,11 +286,49 @@ static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachmen
         return answer;
     }
     (void)bake_covered(raster, NULL, box);
-    const unsigned int answer_kept =
-        (kept[BAKE_GROUP_MESH] != 0u) ? bake_mesh_kept(bake, raster, box, &kept[BAKE_GROUP_KEPT]) : REDDO2D_READ;
+    unsigned int answer_kept = ((kept[BAKE_GROUP_MESH] & BAKE_KEPT_COLOR) != 0u)
+                                   ? bake_mesh_kept(bake, raster, box, &kept[BAKE_GROUP_KEPT])
+                                   : REDDO2D_READ;
+    // the ends of the two kinds differ, and a group thus is a companion of one kind at most
+    for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
+    {
+        if ((answer_kept == REDDO2D_READ) && ((kept[BAKE_GROUP_MESH] & (BAKE_KEPT_WHOLE << kind)) != 0u))
+        {
+            unsigned int place = 0u;
+            bake_companion_whole(raster, box, kind);
+            answer_kept = bake_mesh_kept(bake, raster, box, &place);
+            const int first = (kept[BAKE_GROUP_MESH] & BAKE_KEPT_COLOR) == 0u;
+            kept[BAKE_GROUP_KEPT] = first ? place : kept[BAKE_GROUP_KEPT];
+        }
+    }
     bake_cleared(raster, box);
     kept[0] = 1u;
     return answer_kept;
+}
+
+void bake_image_placed(const Reddo2dAttachment *attachment, const float *size, const float *box, VectorTransform *local)
+{
+    const double *const value = attachment->value;
+    // the keys of an attachment are far inside the range of a float
+    const VectorTransform placed = bake_placed((float)value[REDDO2D_ATTACHMENT_X], (float)value[REDDO2D_ATTACHMENT_Y],
+                                               (float)value[REDDO2D_ATTACHMENT_ROTATION],
+                                               (float)value[REDDO2D_ATTACHMENT_SCALE_X] * size[0] / box[2],
+                                               (float)value[REDDO2D_ATTACHMENT_SCALE_Y] * size[1] / box[3]);
+    const VectorTransform middle = {
+        .scale_x = 1.0f, .scale_y = 1.0f, .move_x = -(box[0] + (0.5f * box[2])), .move_y = -(box[1] + (0.5f * box[3]))};
+    EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg, .first = placed, .then = middle,
+               .transform_out = local);
+}
+
+// The box `box` of a group in floats, into `whole`. A box with no pixels takes a side of 1, as the scale of a region
+// divides by it
+static void art_box_whole(const unsigned int *box, float *whole)
+{
+    // the art is far inside the pixels that a float counts whole
+    whole[0] = (float)box[0];
+    whole[1] = (float)box[1];
+    whole[2] = (box[2] > 0u) ? (float)box[2] : 1.0f;
+    whole[3] = (box[3] > 0u) ? (float)box[3] : 1.0f;
 }
 
 // The region of the attachment `at` from the box of its group. The middle of the box goes at the place of the region,
@@ -299,38 +338,84 @@ static void art_group_placed(Bake *bake, unsigned int at, const unsigned int *bo
     const Reddo2dAttachment *const attachment = &bake->skeleton->attachments[at];
     BakeRegion *const region = &bake->regions[at];
     const Reddo2dSvgGroup *const group = &bake->args->art_read->groups[region->source];
-    // a box with no pixels takes a side of 1, and the scale of the region divides by it
-    const float width = (box[2] > 0u) ? (float)box[2] : 1.0f;
-    const float height = (box[3] > 0u) ? (float)box[3] : 1.0f;
     const Raster size = {.width = box[2], .height = box[3]};
     float image[2];
+    float whole[4];
     art_image_size(attachment, &size, image);
-    const double *const value = attachment->value;
-    // the keys of an attachment are far inside the range of a float
-    const VectorTransform placed = bake_placed((float)value[REDDO2D_ATTACHMENT_X], (float)value[REDDO2D_ATTACHMENT_Y],
-                                               (float)value[REDDO2D_ATTACHMENT_ROTATION],
-                                               (float)value[REDDO2D_ATTACHMENT_SCALE_X] * image[0] / width,
-                                               (float)value[REDDO2D_ATTACHMENT_SCALE_Y] * image[1] / height);
-    const VectorTransform middle = {.scale_x = 1.0f,
-                                    .scale_y = 1.0f,
-                                    .move_x = -((float)box[0] + (0.5f * width)),
-                                    .move_y = -((float)box[1] + (0.5f * height))};
+    art_box_whole(box, whole);
     region->document = bake->args->art_read;
     region->first_shape = group->first_shape;
     region->shapes = group->shapes;
-    EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg, .first = placed, .then = middle,
-               .transform_out = &region->local);
+    bake_image_placed(attachment, image, whole, &region->local);
+}
+
+// The companions of the attachment `at` placed over its image, whose size the region has. A group of the art takes its
+// box from its one paint into `raster`, with the boxes in `boxes`. The answer is REDDO2D_READ, or the refusal of a
+// paint
+static unsigned int art_companions_placed(Bake *bake, unsigned int at, Raster *raster, unsigned int *boxes)
+{
+    static const float s_part_box[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    const Reddo2dAttachment *const attachment = &bake->skeleton->attachments[at];
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int kind = 0u; (answer == REDDO2D_READ) && (kind < REDDO2D_COMPANIONS); kind += 1u)
+    {
+        BakeCompanion *const companion = bake_companion_of(bake, kind, at);
+        float box[4];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = box, .src = s_part_box, .bytes = sizeof(box));
+        if (companion->kind == BAKE_GROUP)
+        {
+            const unsigned int *const kept = &boxes[BAKE_GROUP_INTS * companion->source];
+            answer = art_group_box(bake, attachment, companion->source, raster, boxes);
+            art_box_whole(&kept[1], box);
+            companion->image = (Raster){.width = kept[3], .height = kept[4]};
+            // the pixels of the image of a mesh come before those of a companion
+            const unsigned int before = ((kept[BAKE_GROUP_MESH] & BAKE_KEPT_COLOR) != 0u) ? (kept[3] * kept[4]) : 0u;
+            companion->image_place = kept[BAKE_GROUP_KEPT] + before;
+        }
+        if ((companion->kind != BAKE_NONE) && (attachment->type == REDDO2D_ATTACHMENT_REGION))
+        {
+            float size[2];
+            art_image_size(attachment, &bake->regions[at].image, size);
+            bake_image_placed(attachment, size, box, &companion->local);
+        }
+    }
+    return answer;
+}
+
+// The groups of the art that the attachment `at` takes for a mesh, marked in `boxes` before the first paint
+static void art_mesh_marked(const Bake *bake, unsigned int at, unsigned int *boxes)
+{
+    const BakeRegion *const region = &bake->regions[at];
+    if (region->kind == BAKE_MESH_GROUP)
+    {
+        boxes[(BAKE_GROUP_INTS * region->source) + BAKE_GROUP_MESH] |= BAKE_KEPT_COLOR;
+    }
+    const int mesh = bake_mesh_is(&bake->skeleton->attachments[at]);
+    for (unsigned int kind = 0u; mesh && (kind < REDDO2D_COMPANIONS) && (bake->companions != 0u); kind += 1u)
+    {
+        const BakeCompanion *const companion = bake_companion_of(bake, kind, at);
+        if (companion->kind == BAKE_GROUP)
+        {
+            boxes[(BAKE_GROUP_INTS * companion->source) + BAKE_GROUP_MESH] |= BAKE_KEPT_WHOLE << kind;
+        }
+    }
 }
 
 // The regions of the groups of the art placed. One cell holds a raster of the size of the art, clear once, and the box
-// of each group. A mesh of a group takes the size of the box for its image. The answer is REDDO2D_READ,
-// REDDO2D_NO_CELL, or the refusal of a paint
+// of each group. A mesh of a group takes the size of the box for its image. The companions of each region go after its
+// image. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or the refusal of a paint
 static unsigned int art_groups_placed(Bake *bake)
 {
     const Reddo2dBakeCfg *const args = bake->args;
     const Reddo2dSvgDocument *const art = args->art_read;
+    const unsigned int attachments = bake->skeleton->count.attachments;
     if (art == NULL)
     {
+        // each companion is a part, and a part takes no paint
+        for (unsigned int at = 0u; (bake->companions != 0u) && (at < attachments); at += 1u)
+        {
+            (void)art_companions_placed(bake, at, NULL, NULL);
+        }
         return REDDO2D_READ;
     }
     // the size of the art is far inside what an unsigned int counts, and a side of 0 takes 1
@@ -348,14 +433,9 @@ static unsigned int art_groups_placed(Bake *bake)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = pixels + boxes);
     raster.pixels = (Color *)(void *)cell;
     unsigned int *const box = (unsigned int *)(void *)(cell + pixels);
-    const unsigned int attachments = bake->skeleton->count.attachments;
     for (unsigned int at = 0u; at < attachments; at += 1u)
     {
-        const BakeRegion *const region = &bake->regions[at];
-        if (region->kind == BAKE_MESH_GROUP)
-        {
-            box[(BAKE_GROUP_INTS * region->source) + BAKE_GROUP_MESH] = 1u;
-        }
+        art_mesh_marked(bake, at, box);
     }
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < attachments); at += 1u)
@@ -377,6 +457,10 @@ static unsigned int art_groups_placed(Bake *bake)
             region->image = (Raster){.width = kept[3], .height = kept[4]};
             region->image_place = kept[BAKE_GROUP_KEPT];
         }
+    }
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (bake->companions != 0u) && (at < attachments); at += 1u)
+    {
+        answer = art_companions_placed(bake, at, &raster, box);
     }
     g_platform_guard->buf_release(cell, args->owner);
     return answer;

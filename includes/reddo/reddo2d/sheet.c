@@ -164,11 +164,11 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
                       .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
                       .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
                       .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
-                      .atlas = &sheet->atlas, .page_put = args->page_put, .stopped = args->stopped,
-                      .context = args->context, .owner = args->owner, .refused_out = args->line_out,
-                      .live = (sheet->live_cell != NULL) ? &sheet->live : NULL, .bones_out = sheet->bones,
-                      .outlines_out = sheet->outlines, .places_out = sheet->places, .images_out = sheet->images,
-                      .setup = args->setup);
+                      .atlas = &sheet->atlas, .page_put = args->page_put, .companion_put = args->companion_put,
+                      .stopped = args->stopped, .context = args->context, .owner = args->owner,
+                      .refused_out = args->line_out, .live = (sheet->live_cell != NULL) ? &sheet->live : NULL,
+                      .bones_out = sheet->bones, .outlines_out = sheet->outlines, .places_out = sheet->places,
+                      .images_out = sheet->images, .setup = args->setup);
 }
 
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)

@@ -9,7 +9,10 @@
 // on the page runs again from its start, as its physics comes to rest at the start.
 //
 // A pose bake measures one frame. Its cell and the cells of its art take the persistent tier, as they outlast the call.
-// Each pose then draws into the frame of the cell, with no trim and no pack
+// Each pose then draws into the frame of the cell, with no trim and no pack.
+//
+// The first draw also draws the normals and the masks of the art, as the digest of a frame takes them. The second draw
+// fills a page of each after the page of the colors
 #include "../../arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
@@ -101,6 +104,15 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     parts[9u] = bake_part_bytes(measure->frames, sizeof(BakeFrame));
     parts[10u] = bake_part_bytes(2ULL * measure->vertices, sizeof(float));
     parts[11u] = bake_part_bytes(measure->triangles, sizeof(embed_u32));
+    measure->companions = bake_companions_given(args);
+    parts[12u] = (measure->companions != 0u) ? parts[1u] : 0ULL;
+    for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
+    {
+        parts[13u + kind] = (((measure->companions >> kind) & 1u) != 0u) ? parts[1u] : 0ULL;
+    }
+    // the count of the attachments widens before the product
+    const unsigned long long records = (unsigned long long)REDDO2D_COMPANIONS * skeleton->count.attachments;
+    parts[15u] = (measure->companions != 0u) ? bake_part_bytes(records, sizeof(BakeCompanion)) : 0ULL;
     measure->cell = 0ULL;
     for (unsigned int at = 0u; at < BAKE_PARTS; at += 1u)
     {
@@ -140,8 +152,8 @@ static int bake_sized(const Reddo2dSkeleton *skeleton, unsigned int side, unsign
     return wide && tall && (skeleton->fps > 0.0) && (side <= 65535u);
 }
 
-// The bake laid out in the cell at `cell` by the measure `measure`. The frame, the layer and the cover start clear,
-// and the regions start with no kind
+// The bake laid out in the cell at `cell` by the measure `measure`. The frame, the layer and the cover start clear. The
+// regions and the companions start with no kind, and the frames of the companions start with no image
 static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, unsigned char *cell)
 {
     unsigned char *parts[BAKE_PARTS];
@@ -177,6 +189,16 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->frames = (BakeFrame *)(void *)parts[9];
     bake->positions = (float *)(void *)parts[10];
     bake->triangles = (embed_u32 *)(void *)parts[11];
+    bake->companions = measure->companions;
+    bake->companion = (Raster){.width = bake->width, .height = bake->height, .pixels = (Color *)(void *)parts[12]};
+    for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
+    {
+        bake->companion_frame[kind] =
+            (Raster){.width = bake->width, .height = bake->height, .pixels = (Color *)(void *)parts[13u + kind]};
+    }
+    bake->companion_art = (BakeCompanion *)(void *)parts[15];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->companion_art, .val = 0u, .bytes = (size_t)measure->parts[15]);
+    bake_companions_begun(bake);
     return bake;
 }
 
@@ -382,6 +404,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
                         PLATFORM_TIER_MOVABLE);
     unsigned int answer = bake_kinds_found(bake);
     answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;
+    bake_companions_found(bake);
     answer = (answer == REDDO2D_READ) ? bake_art_made(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
     if ((answer == REDDO2D_READ) && (args->images_out != NULL))
@@ -443,6 +466,7 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     bake->held_args.refused_out = &bake->refused;
     bake->held_args.atlas = NULL;
     bake->held_args.live = NULL;
+    bake->held_args.companion_put = NULL;
     bake->held_args.bones_out = NULL;
     bake->held_args.outlines_out = NULL;
     bake->held_args.pose_read = NULL;

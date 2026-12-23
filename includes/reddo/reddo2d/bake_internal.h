@@ -19,8 +19,11 @@
 
 // The parts of the cell of a bake. They are the bake, the frame, the layer and the cover. Then come the points of
 // the clip, its crossings and their scratch, and its counts. Then come the regions and the frames. Last come the
-// places of the vertices of a mesh, and the triangles of all the meshes
-#define BAKE_PARTS 12u
+// places of the vertices of a mesh, and the triangles of all the meshes.
+//
+// After them come the raster of a companion, the frame of the normals, the frame of the masks, and the records of the
+// companions. A bake whose art has no companion takes no byte for these four
+#define BAKE_PARTS 16u
 
 // The kinds of a region: none, inline shapes, a PNG part, and a group of the SVG art. Then come the image of a mesh
 // from a group of the SVG art, and from a PNG part
@@ -32,11 +35,14 @@
 #define BAKE_MESH_PART 5u
 
 // The ints that the paint of the art keeps for each group. The first is 1 after the paint of the group, and its box
-// follows. Then comes 1 where a mesh takes its pixels. Last is the place of its pixels in the text of the images of the
-// meshes, in pixels
+// follows. Then come the bits of the ways that a mesh takes its pixels. BAKE_KEPT_COLOR is for its image, and
+// BAKE_KEPT_WHOLE shifted by its kind is for a companion. Last is the place of its pixels in the text of the images of
+// the meshes, in pixels. The pixels of a companion follow those of an image
 #define BAKE_GROUP_INTS 7u
 #define BAKE_GROUP_MESH 5u
 #define BAKE_GROUP_KEPT 6u
+#define BAKE_KEPT_COLOR 1u
+#define BAKE_KEPT_WHOLE 2u
 
 // the lanes of a bake at most, half of the regions of the temporary tier
 #define BAKE_LANES 8u
@@ -49,6 +55,7 @@ unsigned int bake_scale(const Reddo2dBakeCfg *args);
 
 // The measure of a bake, which the bake takes once. It holds the side of a page, the size of a frame, the frames, and
 // the points of the largest clip. Then it holds the vertices of the largest mesh, and the triangles of all the meshes.
+// A bit for each kind of companion that the art gives follows.
 // Last it holds the bytes of each part of the cell, of the cell, of the text of the shapes, and of the whole bake
 typedef struct
 {
@@ -59,6 +66,7 @@ typedef struct
     unsigned int points;
     unsigned int vertices;
     unsigned int triangles;
+    unsigned int companions;
     unsigned long long parts[BAKE_PARTS];
     unsigned long long cell;
     unsigned long long text;
@@ -88,6 +96,21 @@ typedef struct
     unsigned int first_capsule;
     unsigned int capsules;
 } BakeRegion;
+
+// A companion of an attachment. It holds its kind: BAKE_NONE, BAKE_GROUP or BAKE_PART. It holds the place of its group
+// in the art or of its part among the parts. Then comes the transform from the units of its image to the units of the
+// bone, for a region. A group is in the units of the art, and a part is 1 across and 1 down.
+//
+// Last come its image and the place of the pixels of a group in the text of the images. A group has pixels where a mesh
+// takes it alone, and each of them has an alpha of 255
+typedef struct
+{
+    unsigned int kind;
+    unsigned int source;
+    VectorTransform local;
+    Raster image;
+    unsigned int image_place;
+} BakeCompanion;
 
 // A frame. It holds its animation and its index, and the box of its covered pixels in the frame. It holds the digest of
 // those pixels, and the place of the root in the frame. It holds the box of its boundingbox attachments where it has
@@ -161,6 +184,11 @@ typedef struct
 // where the paint takes its own cells. `reach` is the left, the top, the right and the bottom of what the blends of
 // the frame wrote, and a right of 0 is nothing.
 //
+// Then come the companions. `companions` has a bit for each kind that the pass at hand draws. `companion` is the clear
+// raster that the image of a companion draws into. Each frame of a companion starts at the flat normal or at white, and
+// each use puts its box back. `companion_art` holds a record for each attachment, those of the masks after those of the
+// normals.
+//
 // A pose bake outlasts the call that began it. Thus its bake holds a copy of that call and of its measure, and its call
 // and its measure point to them. The refusal of a paint of a pose bake goes into its own line
 typedef struct Bake Bake;
@@ -199,6 +227,10 @@ struct Bake
     unsigned int lanes_count;
     void *room;
     unsigned int reach[4];
+    unsigned int companions;
+    Raster companion;
+    Raster companion_frame[REDDO2D_COMPANIONS];
+    BakeCompanion *companion_art;
 };
 
 // The place of a lane among the `count` lanes of a pass. Then come the page that the pass fills and its raster, and the
@@ -242,6 +274,8 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args);
 // REDDO2D_NAME_UNKNOWN for a mesh whose image no group and no part has, with the line of its attachment in
 // `refused_out`
 unsigned int bake_mesh_kinds_found(Bake *bake);
+// whether the attachment is a mesh or a linked mesh
+int bake_mesh_is(const Reddo2dAttachment *attachment);
 // The box `box` of the group of the art in `raster` put on the text of the images of the meshes. Its place in pixels
 // goes into `place_out`. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the text cannot grow
 unsigned int bake_mesh_kept(Bake *bake, const Raster *raster, const unsigned int *box, unsigned int *place_out);
@@ -254,11 +288,19 @@ void bake_meshes_ended(Bake *bake);
 // track of the bake steps to that time, with its physics. The animation REDDO2D_NONE gives the setup pose with no
 // physics
 void bake_pose_stepped(Bake *bake, unsigned int animation, double time);
+// The matrix of a bone as a transform into the pixels of the frame (bake_frame.c). A point of the bone goes to
+// a x + b y + world x, c x + d y + world y, times the scale of the bake
+VectorTransform bake_bone(const Bake *bake, const Reddo2dPoseBone *bone);
+// The places from `low` to `high` of a side of `side` pixels, a pixel wider at each end, into `span`: the first and
+// the count (bake_frame.c)
+void bake_span(float low, float high, unsigned int side, unsigned int *span);
 // The frame `index` of the animation `animation` drawn at the time `time`, and trimmed into its record. The digest of
-// its pixels goes on the record, and the frame then goes clear. The answer is REDDO2D_READ, or a refusal of a paint
+// its pixels and of those of its companions goes on the record, and the frame then goes clear. The answer is
+// REDDO2D_READ, or a refusal of a paint
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time);
 // The pose of the bake drawn again for the record `frame`. The box of the record then goes onto `page` at the place of
-// the record, and the frame goes clear. The answer is REDDO2D_READ, or a refusal of a paint
+// the record, and the frame goes clear. A pass that draws a companion puts the frame of that companion onto the page.
+// The answer is REDDO2D_READ, or a refusal of a paint
 unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page);
 // The frames of the page `page` drawn again onto `page_raster` (bake.c). Each animation with a frame on the page runs
 // again from its start to its last frame on the page. The answer is REDDO2D_READ, or a refusal of a paint
@@ -280,6 +322,34 @@ unsigned int bake_frame_posed(Bake *bake, unsigned int *box);
 void *bake_cell_taken(const Reddo2dBakeCfg *args, size_t bytes);
 // The light color of the `slot` `slot` and its attachment, BGRA multiplied by its alpha (bake_frame.c)
 embed_u32 bake_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attachment);
+// The transform from the units of an image to the units of the bone of `attachment`, into `local` (bake_art.c). `size`
+// is the width and the height of the image there. `box` is the left, the top, the width and the height of the image in
+// its own units. The middle of the box goes at the place of the attachment
+void bake_image_placed(const Reddo2dAttachment *attachment, const float *size, const float *box,
+                       VectorTransform *local);
+// The kinds of companion that the art of `args` gives to the images of its skeleton, a bit for each. It is 0 for a call
+// that takes none, for a live skeleton and for a pose bake (bake_companion.c)
+unsigned int bake_companions_given(const Reddo2dBakeCfg *args);
+// the groups of the art that the meshes of `args` take as companions, one for each mesh and each kind
+unsigned int bake_companion_groups(const Reddo2dBakeCfg *args);
+// the raster of a companion made clear, and each frame of a companion put at the flat normal or at white
+void bake_companions_begun(Bake *bake);
+// The kind and the place of each companion of each attachment. A mesh takes the raster of a part here
+void bake_companions_found(Bake *bake);
+// the record of the companion `kind` of the attachment `at`
+BakeCompanion *bake_companion_of(const Bake *bake, unsigned int kind, unsigned int at);
+// the pixels of each group that a mesh takes as a companion, from the one copy of the images of the meshes
+void bake_companion_images_laid(Bake *bake);
+// The pixels of the box `box` of `raster` with the cover of the paint taken off, each with an alpha of 255. A pixel
+// with no cover takes the flat normal or white, by `kind`
+void bake_companion_whole(const Raster *raster, const unsigned int *box, unsigned int kind);
+// the box `box` of `raster` filled with the flat normal or with white, by `kind`
+void bake_companion_filled(Raster *raster, const unsigned int *box, unsigned int kind);
+// The companions of the attachment `at` of the `slot` `slot` blended into their frames, for each kind of the pass. The
+// layer holds the color of the attachment with its clip. `box` is its covered box, and `within` is the box that its
+// draw can reach. The answer is REDDO2D_READ, or the refusal of a paint at the line of the attachment
+unsigned int bake_companions_blended(Bake *bake, unsigned int slot, unsigned int at, const unsigned int *box,
+                                     const unsigned int *within);
 // The capsules of each attachment of a live skeleton, through the place of its keys (bake_live.c)
 void bake_live_made(Bake *bake);
 // The joint of each `slot` of the pose of a live skeleton, and the draw order, into the frame `frame` of its tables

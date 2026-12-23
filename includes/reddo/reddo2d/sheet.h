@@ -54,7 +54,8 @@ typedef struct
 // The `length` bytes at `text`, the text of a skeleton in the folder `folder`, made into `sheet`. The text stays in
 // place while the sheet lasts, as the skeleton holds its bytes. The bake gives each page of `page_side` to `page_put`
 // with `context`, at the whole scale `scale` (bake.h). It refuses a bake past `budget` bytes, 0 for no bound. Where
-// `stopped` is not NULL, the bake asks it before each frame whether to stop.
+// `stopped` is not NULL, the bake asks it before each frame whether to stop. Where `companion_put` is not NULL, it
+// takes the normals and the masks of each page after the page (bake.h).
 //
 // Where `live` is 1 and the skeleton is of strokes alone, the bake fills the live limbs of the sheet in place of
 // pixels. Where `bones` is 1, the bake fills the bones, the outlines and the images of the sheet. Where `setup` is 1,
@@ -102,6 +103,7 @@ struct Reddo2dSheetCfg
     unsigned int bones;
     unsigned int setup;
     Reddo2dBakePagePut page_put;
+    Reddo2dBakeCompanionPut companion_put;
     Reddo2dBakeStopped stopped;
     void *context;
     Reddo2dSheet *sheet;

@@ -8,7 +8,11 @@
 // A region of the art is a group of the SVG file, or a PNG part of the folder of the art. A region of inline shapes is
 // a group of a small SVG document that the bake writes once. The trim cuts each frame to its covered pixels. The pack
 // puts the frames on the skyline of the compositor, and gives each page to the caller. The atlas holds one region for
-// each frame: the name of its animation and its index (bake.c, bake_art.c, bake_frame.c, bake_pack.c)
+// each frame: the name of its animation and its index (bake.c, bake_art.c, bake_frame.c, bake_pack.c).
+//
+// An image of the art can have a companion: its normal map is the image `<path>_n`, and its mask is `<path>_m`. The
+// bake then gives a page of normals and a page of masks for each of its pages, with the same places
+// (bake_companion.c)
 #ifndef REDDO2D_BAKE_H
 #define REDDO2D_BAKE_H
 #include "atlas.h"
@@ -30,6 +34,14 @@ typedef struct Reddo2dBakeCfg Reddo2dBakeCfg;
 // The call that takes the page `page` of a bake. Each pixel holds its colors multiplied by its alpha. The raster lasts
 // until the call returns
 typedef void (*Reddo2dBakePagePut)(void *context, unsigned int page, const Raster *raster);
+// The kinds of a companion of a page: the normal map, then the mask
+#define REDDO2D_COMPANION_NORMALS 0u
+#define REDDO2D_COMPANION_MASK 1u
+#define REDDO2D_COMPANIONS 2u
+// The call that takes the companion `kind` of the page `page`, after the page itself. The bake multiplies no channel
+// by an alpha. A normal map has an alpha of 255, and the alpha of a mask is a channel of its own. A pixel with no image
+// has the flat normal, or white. The raster lasts until the call returns
+typedef void (*Reddo2dBakeCompanionPut)(void *context, unsigned int kind, unsigned int page, const Raster *raster);
 // The call that a bake makes before each frame, on the thread of the bake. 1 where the bake must stop there
 typedef int (*Reddo2dBakeStopped)(void *context);
 
@@ -71,14 +83,20 @@ typedef struct
 // `setup` is 1, one more frame holds the setup pose
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
 // The bytes of the cells that the bake of `skeleton_read` takes at most, for pages of `page_side`. They are the frame,
-// its layer, its clip, and the records of the frames. Then they are a page, the text of the document
-// of its shapes, the paint of the art, and the images of its meshes. The tables of that document, and the cells of
-// each paint, are not among them. The cells of the lanes are not among them too. A bake without
-// those cells draws the same frames (bake_lane.c)
+// its layer, its clip, and the records of the frames. Then they are a page, the text of the document of its shapes, the
+// paint of the art, and the images of its meshes. An art with companions adds their raster and their frames.
+//
+// The tables of that document, and the cells of each paint, are not among them. The cells of the lanes are not among
+// them too. A bake without those cells draws the same frames (bake_lane.c)
 unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // The bake of `skeleton_read` in the skin `skin`, REDDO2D_NONE for the default skin alone. The art is the SVG document
 // `art_read`, or the `parts_count` sorted PNG parts of `parts_read` with the raster of each file in `rasters`. Either
 // can be NULL. Each page goes to `page_put` with `context`, and `atlas` takes the pages and a region for each frame.
+//
+// Where `companion_put` is not NULL, it takes the companions of each page with `context`. They are one page for each
+// kind that an image of the skeleton has in the art. A normal turns with its image on the page. The cover of the image
+// and the alpha of its `slot` blend it, and the tint and the blend mode of the `slot` do not. A skeleton that plays
+// live and a pose bake give no companion.
 //
 // A frame draws at the whole scale `scale`, 1 where it is 0: each unit of the skeleton is that many pixels across and
 // down. The places, the boxes and the pivots of the regions are in those pixels.
@@ -169,6 +187,7 @@ struct Reddo2dBakeCfg
     unsigned long long budget;
     Reddo2dAtlas *atlas;
     Reddo2dBakePagePut page_put;
+    Reddo2dBakeCompanionPut companion_put;
     Reddo2dBakeStopped stopped;
     void *context;
     const CellOwner *owner;

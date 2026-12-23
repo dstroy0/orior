@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_lane.c: the lanes of a bake, which draw its frames at the same time, each on a thread of its own. A lane is a
-// copy of the bake with its own pose, physics, track, frame, layer, clip and vertices. The art, the regions and the
-// records of the frames are those of the bake.
+// copy of the bake with its own pose, physics, track, frame, layer, clip and vertices. It has the raster and the frames
+// of the companions of its own too. The art, the regions and the records of the frames are those of the bake.
 //
 // Each lane steps the pose of every frame, as the physics of a frame needs the frames before it. A lane draws only the
 // frames whose place modulo the count of the lanes is its own place. Thus no two lanes write one record or one place
@@ -12,9 +12,10 @@
 #include "memoria_operor/memoria_operor.h"
 
 // The parts of a lane in the cell of its pass. First come its bake, its frame, its layer and its cover. Then come the
-// four parts of its clip and its vertices, which are parts of the bake too. Last comes the room of its paint
-#define LANE_PARTS 10u
-#define LANE_PARTS_OWN 9u
+// four parts of its clip, its vertices, the raster of a companion and the frame of each kind of companion. Each of
+// these is a part of the bake too. Last comes the room of its paint
+#define LANE_PARTS 13u
+#define LANE_PARTS_OWN 12u
 
 // The lanes of one pass. It holds what a lane runs, the page that the pass fills, and the count of the lanes. Then
 // comes the word of the end of the pass: 0, or 1 more than the place of the first frame that no lane needs to draw
@@ -54,7 +55,7 @@ static unsigned long long lane_measured(const Bake *bake, unsigned long long *pa
 {
     const unsigned long long *const whole = bake->measure->parts;
     // the parts of the cell of the bake that a lane has of its own (bake.c)
-    static const unsigned int s_own[LANE_PARTS_OWN] = {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 10u};
+    static const unsigned int s_own[LANE_PARTS_OWN] = {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 10u, 12u, 13u, 14u};
     unsigned long long bytes = 0ULL;
     for (unsigned int at = 0u; at < LANE_PARTS_OWN; at += 1u)
     {
@@ -65,7 +66,8 @@ static unsigned long long lane_measured(const Bake *bake, unsigned long long *pa
     return bytes + parts[LANE_PARTS_OWN];
 }
 
-// the lane bake at `cell`: a copy of `bake`, with the parts of a lane in the cell, clear
+// The lane bake at `cell`: a copy of `bake`, with the parts of a lane in the cell, clear. The frames of its companions
+// start with no image
 static Bake *lane_laid(const Bake *bake, unsigned char *cell, const unsigned long long *parts)
 {
     unsigned char *place[LANE_PARTS];
@@ -91,6 +93,12 @@ static Bake *lane_laid(const Bake *bake, unsigned char *cell, const unsigned lon
     own->clip.scratch = (VectorCrossing *)(void *)place[6];
     own->clip.counts = place[7];
     own->positions = (float *)(void *)place[8];
+    own->companion.pixels = (Color *)(void *)place[9];
+    for (unsigned int kind = 0u; kind < REDDO2D_COMPANIONS; kind += 1u)
+    {
+        own->companion_frame[kind].pixels = (Color *)(void *)place[10u + kind];
+    }
+    bake_companions_begun(own);
     own->room = (void *)place[LANE_PARTS_OWN];
     return own;
 }
@@ -100,9 +108,8 @@ static Bake *lane_laid(const Bake *bake, unsigned char *cell, const unsigned lon
 static void lane_ends_at(embed_atomic_u32 *ends, unsigned int place)
 {
     embed_u32 had = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = ends);
-    while (((had == 0u) || (had > (place + 1u))) &&
-           !EMBED_CALL(embed_atomic_u32_table.swap_if, EmbedAtomicU32SwapIfCfg, .word = ends, .expected = &had,
-                       .value = place + 1u))
+    while (((had == 0u) || (had > (place + 1u))) && !EMBED_CALL(embed_atomic_u32_table.swap_if, EmbedAtomicU32SwapIfCfg,
+                                                                .word = ends, .expected = &had, .value = place + 1u))
     {
     }
 }
@@ -205,8 +212,8 @@ static unsigned int lanes_lent(Bake *bake, LanePass *pass)
     while ((cell == NULL) && (pass->count > 1u))
     {
         pass->count -= 1u;
-        cell = g_platform_guard->temporary_buf_alloc(
-            (size_t)(room + (bytes * (unsigned long long)(pass->count - 1u))), bake->args->owner);
+        cell = g_platform_guard->temporary_buf_alloc((size_t)(room + (bytes * (unsigned long long)(pass->count - 1u))),
+                                                     bake->args->owner);
     }
     if (cell == NULL)
     {
@@ -242,6 +249,7 @@ unsigned int bake_lanes_ran(Bake *bake, unsigned int (*run)(Bake *bake, const Ba
         // the cover of a clip is a part of the cell of the bake, which a size holds
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u, .bytes = (size_t)bake->measure->parts[3]);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->reach, .val = 0u, .bytes = sizeof(bake->reach));
+        bake_companions_begun(bake);
         *bake->args->refused_out = 0u;
         pass.count /= 2u;
         answer = lanes_lent(bake, &pass);

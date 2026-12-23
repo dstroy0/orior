@@ -124,6 +124,14 @@ _Static_assert((1u << COMPOSITOR_TILE_SHIFT) == COMPOSITOR_TILE, "the tile shift
 #define COMPOSITOR_LIGHT_NONE 0xffffffffu
 #define COMPOSITOR_DARK_NONE 0x00000000u
 
+// The ways that the triangles of a mesh read a texel of their image:
+//   - color: the color multiplied by the alpha, over the target.
+//   - whole: the color with an alpha of 255, whatever alpha the image has, over the target.
+//   - kept: the four channels as the image has them, in the place of the pixel of the target.
+#define COMPOSITOR_TEXELS_COLOR 0u
+#define COMPOSITOR_TEXELS_WHOLE 1u
+#define COMPOSITOR_TEXELS_KEPT 2u
+
 // The most lights over a surface. The widest box of a blur, in pixels: three boxes of it blur by a sigma near 127
 #define COMPOSITOR_LIGHTS 4u
 #define COMPOSITOR_BOX_WIDEST 255u
@@ -863,6 +871,7 @@ void compositor_covered_row(const CompositorCoverCfg *args);
 //
 // Where `linear` is 1, the color is the mix of the four nearest texels, else the nearest texel. A UV past an edge of
 // the image takes the texel at that edge. Where `premultiplied` is 0, the call multiplies each texel by its alpha.
+// `texels` is a way of COMPOSITOR_TEXELS_COLOR to COMPOSITOR_TEXELS_KEPT, and only the first reads `premultiplied`.
 //
 // The target has its colors multiplied by its alpha. The result is 1, or 0 with no pixel drawn. It is 0 where the
 // count is no multiple of 3, a place passes `vertices`, the image is empty, or a vertex lies past 65535 pixels
@@ -1210,6 +1219,7 @@ struct CompositorTrianglesCfg
     embed_u32 count;
     int linear;
     int premultiplied;
+    embed_u32 texels;
 };
 
 struct CompositorCoverCfg

@@ -9,7 +9,8 @@
 //
 // The image gives the nearest texel, or the mix of the four nearest texels. The mix goes across and then down, with
 // the four channels of a texel as lanes of 16 bits in one word. The result goes over the target. Each pixel of the
-// target has its colors multiplied by its alpha
+// target has its colors multiplied by its alpha. A normal map and a mask hold values and no colors. Thus a texel can
+// also go with an alpha of 255, or with its four channels in the place of the pixel of the target
 #include "../arith/arith.h"
 #include "compositor_internal.h"
 
@@ -51,11 +52,12 @@ EMBED_INLINE unsigned long long mesh_mixed(unsigned long long first, unsigned lo
 }
 
 // The texel `at` of the image as lanes, with its colors multiplied by its alpha. The four lanes take one multiply. The
-// alpha lane starts at 255, and its product rounds to the alpha itself. Each lane rounds as compositor_rounded rounds
-EMBED_INLINE unsigned long long mesh_texel(const Raster *source, size_t at, int premultiplied)
+// alpha lane starts at 255, and its product rounds to the alpha itself. Each lane rounds as compositor_rounded rounds.
+// A whole or a kept texel of `texels` takes no multiply
+EMBED_INLINE unsigned long long mesh_texel(const Raster *source, size_t at, int premultiplied, embed_u32 texels)
 {
-    const embed_u32 pixel = source->pixels[at];
-    if (premultiplied != 0)
+    const embed_u32 pixel = source->pixels[at] | ((texels == COMPOSITOR_TEXELS_WHOLE) ? 0xff000000u : 0u);
+    if ((premultiplied != 0) || (texels != COMPOSITOR_TEXELS_COLOR))
     {
         return mesh_spread(pixel);
     }
@@ -79,8 +81,9 @@ EMBED_INLINE size_t mesh_kept(embed_i32 whole, embed_i32 size)
 }
 
 // The color of the image at `u`, `v`, each 0 to 1 across the image: the nearest texel, or the mix of the four nearest.
-// The caller gives `linear` and `premultiplied` as constants, and the fill thus has no branch on them
-EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int linear, int premultiplied)
+// The caller gives `linear`, `premultiplied` and `texels` as constants, and the fill thus has no branch on them
+EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int linear, int premultiplied,
+                                    embed_u32 texels)
 {
     // the side of an image fits a signed word
     const embed_i32 width = (embed_i32)source->width;
@@ -90,7 +93,7 @@ EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int 
     if (linear == 0)
     {
         const size_t row = mesh_kept(mesh_floor(down), height) * source->width;
-        return mesh_pack(mesh_texel(source, row + mesh_kept(mesh_floor(across), width), premultiplied));
+        return mesh_pack(mesh_texel(source, row + mesh_kept(mesh_floor(across), width), premultiplied, texels));
     }
     const float left = across - 0.5f;
     const float top = down - 0.5f;
@@ -103,10 +106,10 @@ EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int 
     const size_t x1 = mesh_kept(column + 1, width);
     const size_t row0 = mesh_kept(line, height) * source->width;
     const size_t row1 = mesh_kept(line + 1, height) * source->width;
-    const unsigned long long upper = mesh_mixed(mesh_texel(source, row0 + x0, premultiplied),
-                                                mesh_texel(source, row0 + x1, premultiplied), share_x);
-    const unsigned long long lower = mesh_mixed(mesh_texel(source, row1 + x0, premultiplied),
-                                                mesh_texel(source, row1 + x1, premultiplied), share_x);
+    const unsigned long long upper = mesh_mixed(mesh_texel(source, row0 + x0, premultiplied, texels),
+                                                mesh_texel(source, row0 + x1, premultiplied, texels), share_x);
+    const unsigned long long lower = mesh_mixed(mesh_texel(source, row1 + x0, premultiplied, texels),
+                                                mesh_texel(source, row1 + x1, premultiplied, texels), share_x);
     return mesh_pack(mesh_mixed(upper, lower, share_y));
 }
 
@@ -203,11 +206,11 @@ EMBED_INLINE void mesh_edge_cut(const MeshEdge *edge, long long *span)
     span[1] = (last < span[1]) ? last : span[1];
 }
 
-// The pixels `span[0]` to `span[1]` of the row `row` of the triangle, whose edges are `edges`, each the edge across from
-// the vertex of the same place in `vertex`
+// The pixels `span[0]` to `span[1]` of the row `row` of the triangle, whose edges are `edges`, each the edge across
+// from the vertex of the same place in `vertex`
 EMBED_INLINE void mesh_row_filled(const CompositorTrianglesCfg *args, const MeshVertex *const *vertex,
                                   const MeshEdge *edges, const long long *span, float share, Color *row, int linear,
-                                  int premultiplied)
+                                  int premultiplied, embed_u32 texels)
 {
     const Raster source = *args->source;
     long long weight_a = edges[0].weight + (edges[0].step * span[0]);
@@ -220,7 +223,8 @@ EMBED_INLINE void mesh_row_filled(const CompositorTrianglesCfg *args, const Mesh
         const float part_c = (float)weight_c * share;
         const float u = (part_a * vertex[0]->u) + (part_b * vertex[1]->u) + (part_c * vertex[2]->u);
         const float v = (part_a * vertex[0]->v) + (part_b * vertex[1]->v) + (part_c * vertex[2]->v);
-        row[x] = mesh_over(row[x], mesh_sampled(&source, u, v, linear, premultiplied));
+        const embed_u32 made = mesh_sampled(&source, u, v, linear, premultiplied, texels);
+        row[x] = (texels == COMPOSITOR_TEXELS_KEPT) ? made : mesh_over(row[x], made);
         weight_a += edges[0].step;
         weight_b += edges[1].step;
         weight_c += edges[2].step;
@@ -251,17 +255,25 @@ static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshV
         mesh_edge_cut(&edges[1], span);
         mesh_edge_cut(&edges[2], span);
         Color *const row = target->pixels + ((size_t)y * target->width);
-        if (args->linear == 0)
+        if (args->texels == COMPOSITOR_TEXELS_WHOLE)
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, 0, args->premultiplied);
+            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_WHOLE);
+        }
+        else if (args->texels == COMPOSITOR_TEXELS_KEPT)
+        {
+            mesh_row_filled(args, vertex, edges, span, share, row, args->linear, 1, COMPOSITOR_TEXELS_KEPT);
+        }
+        else if (args->linear == 0)
+        {
+            mesh_row_filled(args, vertex, edges, span, share, row, 0, args->premultiplied, COMPOSITOR_TEXELS_COLOR);
         }
         else if (args->premultiplied != 0)
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, 1, 1);
+            mesh_row_filled(args, vertex, edges, span, share, row, 1, 1, COMPOSITOR_TEXELS_COLOR);
         }
         else
         {
-            mesh_row_filled(args, vertex, edges, span, share, row, 1, 0);
+            mesh_row_filled(args, vertex, edges, span, share, row, 1, 0, COMPOSITOR_TEXELS_COLOR);
         }
     }
 }

@@ -3,8 +3,11 @@
 // compositor_mesh_test.c: the check of the textured triangles of the compositor. Two triangles that share an edge
 // fill each pixel of their quad once, at any angle. A quad over the whole image at its size gives each texel at its
 // pixel, with the nearest texel and with the mix of four. The mix of a stretched image gives the shares of its two
-// texels. The call multiplies a texel by its alpha where the image does not. A count that is no multiple of 3, a place
-// past the vertices, or a vertex past 65535 pixels draws nothing
+// texels.
+//
+// The call multiplies a texel by its alpha where the image does not. A whole texel has an alpha of 255, and a
+// kept texel puts its four channels in the place of the pixel. A count that is no multiple of 3, a place past the
+// vertices, or a vertex past 65535 pixels draws nothing
 #include "../../../../../includes/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
@@ -98,6 +101,33 @@ static void straight_checked(void)
     cli_check(s_pixels[0] == 0x80800000u, "the call multiplies a texel by its alpha where the image does not");
 }
 
+// The quad drawn from `image` two times over a target of white, each texel read by `texels`. The first pixel
+static embed_u32 texel_read(const Raster *image, embed_u32 texels)
+{
+    const float corners[8] = {0.0f, 0.0f, 2.0f, 0.0f, 2.0f, 2.0f, 0.0f, 2.0f};
+    cleared();
+    s_pixels[0] = 0xffffffffu;
+    for (embed_u32 turn = 0u; turn < 2u; turn += 1u)
+    {
+        (void)EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target, .source = image,
+                         .positions = corners, .uvs = s_whole, .triangles = s_quad, .vertices = 4u, .count = 6u,
+                         .linear = 1, .texels = texels);
+    }
+    return s_pixels[0];
+}
+
+// A whole texel and a kept texel lose nothing by their alpha, over a pixel that is there and over themselves
+static void values_checked(void)
+{
+    static embed_u32 s_value[1] = {0x40c0e020u};
+    const Raster value = {1u, 1u, s_value, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    cli_check(texel_read(&value, COMPOSITOR_TEXELS_WHOLE) == 0xffc0e020u, "a whole texel has an alpha of 255");
+    cli_check(texel_read(&value, COMPOSITOR_TEXELS_KEPT) == 0x40c0e020u, "a kept texel has its four channels");
+    s_value[0] = 0x00c0e020u;
+    cli_check(texel_read(&value, COMPOSITOR_TEXELS_KEPT) == 0x00c0e020u,
+              "a kept texel with an alpha of 0 takes the place of the pixel");
+}
+
 // Each refusal draws nothing
 static void refusals_checked(void)
 {
@@ -127,6 +157,7 @@ int program_main(int word_count, char **words)
     texels_checked(1);
     mix_checked();
     straight_checked();
+    values_checked();
     refusals_checked();
     return cli_on_check();
 }

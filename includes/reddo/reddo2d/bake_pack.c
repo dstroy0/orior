@@ -9,7 +9,10 @@
 //
 // Each page is then as large as its frames reach. Each page fills as the bake draws its frames again (bake.c), and the
 // bake gives the page to the caller. The atlas takes the page and a region for each frame, sorted by name and index
-// once (atlas.c)
+// once (atlas.c).
+//
+// The colors alone make the pack. The normals and the masks of a page take the places of its colors, and their pages
+// fill the same raster one after the other
 #include "../../arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
@@ -216,8 +219,9 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
     return named;
 }
 
-// The page `page` filled into `raster` as the bake draws its frames again, and given to the caller. The answer is
-// REDDO2D_READ, or the refusal of a paint
+// The page `page` filled into `raster` as the bake draws its frames again, and given to the caller. Then the same for
+// each kind of companion of the art, over the flat normal or over white. The answer is REDDO2D_READ, or the refusal of
+// a paint
 static unsigned int pack_page_put(Bake *bake, const Pack *pack, unsigned int page, Raster *raster)
 {
     raster->width = pack->extent[page][0u];
@@ -225,10 +229,26 @@ static unsigned int pack_page_put(Bake *bake, const Pack *pack, unsigned int pag
     // the width of a page widens to a size, and the pixels of a page fit a size
     EMBED_CALL(memor.set, MemoriaCfg, .dst = raster->pixels, .val = 0u,
                .bytes = (size_t)raster->width * raster->height * sizeof(Color));
-    const unsigned int answer = bake_page_drawn(bake, page, raster);
+    bake->companions = 0u;
+    unsigned int answer = bake_page_drawn(bake, page, raster);
     if (answer == REDDO2D_READ)
     {
         bake->args->page_put(bake->args->context, page, raster);
+    }
+    const unsigned int whole[4] = {0u, 0u, raster->width, raster->height};
+    for (unsigned int kind = 0u; (answer == REDDO2D_READ) && (kind < REDDO2D_COMPANIONS); kind += 1u)
+    {
+        bake->companions = bake->measure->companions & (1u << kind);
+        if (bake->companions == 0u)
+        {
+            continue;
+        }
+        bake_companion_filled(raster, whole, kind);
+        answer = bake_page_drawn(bake, page, raster);
+        if (answer == REDDO2D_READ)
+        {
+            bake->args->companion_put(bake->args->context, kind, page, raster);
+        }
     }
     return answer;
 }

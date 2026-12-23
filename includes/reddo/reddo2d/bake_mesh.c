@@ -7,15 +7,15 @@
 //
 // The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable tier. The frames of
 // the bake grow on a text of that tier in the same way (bake_frame.c). After the paint, one cell of the temporary tier
-// takes the text whole. The triangles of each mesh become places of vertices once, in one part of the cell of the bake
+// takes the text whole. The triangles of each mesh become places of vertices once, in one part of the cell of the bake.
+// The groups that a mesh takes as its normal map and its mask go through the same text
 #include "../../arith/arith.h"
 #include "../../platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-// whether the attachment is a mesh or a linked mesh
-static int mesh_is(const Reddo2dAttachment *attachment)
+int bake_mesh_is(const Reddo2dAttachment *attachment)
 {
     return (attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH);
 }
@@ -46,11 +46,14 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
     unsigned long long meshes = 0ULL;
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
-        meshes += mesh_is(&skeleton->attachments[at]) ? 1ULL : 0ULL;
+        meshes += bake_mesh_is(&skeleton->attachments[at]) ? 1ULL : 0ULL;
     }
-    // a group of the art paints once, whatever the count of the meshes that take it
+    // A group of the art paints once, whatever the count of the meshes that take it. A group that is an image and a
+    // companion goes two times
     const unsigned long long groups = args->art_read->groups_count;
-    const unsigned long long taken = (meshes < groups) ? meshes : groups;
+    const unsigned long long companions = bake_companion_groups(args);
+    const unsigned long long taken =
+        ((meshes < groups) ? meshes : groups) + ((companions < groups) ? companions : groups);
     const unsigned long long area = (unsigned long long)arith_ceil_f32(args->art_read->width) *
                                     (unsigned long long)arith_ceil_f32(args->art_read->height);
     return 2ULL * taken * area * sizeof(Color);
@@ -64,7 +67,7 @@ unsigned int bake_mesh_kinds_found(Bake *bake)
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
         BakeRegion *const region = &bake->regions[at];
-        if (!mesh_is(attachment))
+        if (!bake_mesh_is(attachment))
         {
             continue;
         }
@@ -163,6 +166,7 @@ unsigned int bake_meshes_made(Bake *bake)
         region->image.pixels =
             (region->kind == BAKE_MESH_GROUP) ? (bake->mesh_pixels + region->image_place) : region->image.pixels;
     }
+    bake_companion_images_laid(bake);
     return REDDO2D_READ;
 }
 
@@ -171,7 +175,7 @@ void reddo2d_bake_image(const Reddo2dBakeCfg *args)
     const Bake *const bake = (const Bake *)args->pose_bake->cell;
     *args->image_out = (Raster){0};
     if ((bake != NULL) && (args->attachment < bake->skeleton->count.attachments) &&
-        mesh_is(&bake->skeleton->attachments[args->attachment]))
+        bake_mesh_is(&bake->skeleton->attachments[args->attachment]))
     {
         *args->image_out = bake->regions[args->attachment].image;
     }
