@@ -285,7 +285,9 @@ static int game_replay_ended(GameCompositor *game)
     {
         char text[128];
         VerbaLinea said = mmgr_line_over(text, sizeof(text));
-        mmgr_line_put(&said, (game->differs != 0u) ? "the digest differs at step " : "each digest is the same, steps ");
+        mmgr_line_put(&said, (game->differs != 0u)          ? "the digest differs at step "
+                             : (game->replay.digests == 0u) ? "the record has no digest, steps "
+                                                            : "each digest is the same, steps ");
         mmgr_line_decimal(&said, (game->differs != 0u) ? game->differs_step : game->runner.steps, 1u);
         mmgr_line_ch(&said, '\n');
         (void)mmgr_line_finish(&said);

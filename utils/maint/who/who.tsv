@@ -4020,3 +4020,10 @@ number	source
 0x0fb6	utils/test/src/ui/r2d/skeleton_mesh_test.c
 0x0fb7	utils/test/src/ui/r2d/skeleton_trace_test.c
 0x0fb8	utils/test/src/ui/r2d/skeleton_visible_test.c
+0x0fb9	includes/compositor/compositor_sprite.c
+0x0fba	includes/reddo/reddo2d/edit_bone.c
+0x0fbb	includes/reddo/reddo2d/edit_compensate.c
+0x0fbc	utils/test/src/includes/reddo/reddo2d/game_digest_test.c
+0x0fbd	utils/test/src/includes/reddo/reddo2d/scene_turn_test.c
+0x0fbe	utils/test/src/includes/reddo/reddo2d/world_turn_test.c
+0x0fbf	utils/test/src/ui/gui/compositor_sprite_test.c

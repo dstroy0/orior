@@ -6,7 +6,7 @@
     `harness.py reddo2d r2d [name...]`    each *_test.c under utils/test/src/ui/r2d, or those named.
     `harness.py reddo2d physics [name...]`  each *_test.c under utils/test/src/includes/reddo/physics, or those named.
 
-    `harness.py reddo2d demo`             the demo game played from its replay, its digests compared.
+    `harness.py reddo2d demo`             the demo game built, and played to its end from its replay.
     `harness.py reddo2d lights [--at S]`  the lights example played from its replay on the harness's display, and its
                                           window pictured after S seconds to build/harness/lights.png. `--game` plays
                                           another game named lights from the same replay.
@@ -41,7 +41,6 @@ PHYSICS_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo",
 GAME_BUILD = os.path.join(ROOT, "includes", "reddo", "reddo2d", "game_compositor", "build.sh")
 DEMO_GAME = os.path.join(ROOT, "examples", "reddo2d", "demo.game")
 DEMO_FOLDER = os.path.join(ROOT, "build", "demo_try")
-DEMO_SAME = "each digest is the same"
 DOCS_CHECK = os.path.join(ROOT, "utils", "maint", "prose", "docs_check")
 MACOS_SDK = os.path.join(ROOT, "build", "sdk", "MacOSX14.5.sdk")
 CROSS_TARGETS = ("x86_64-linux-gnu", "aarch64-linux-gnu", "arm64-apple-macos14")
@@ -123,8 +122,12 @@ def game_program(label):
 
 
 def cmd_demo(a):
-    """The demo game played in its window from its replay. The game compositor compares the digest of each tick with
-    the record, and the run passes where each digest is the same"""
+    """The game compositor built, and the demo game played in its window from its replay. The run passes where the game
+    plays each step of the replay to its end. The replay has the inputs alone, and the check `game_digest` compares the
+    digests of the steps"""
+    code = harness_cli.streamed([harness_cli.bash(), GAME_BUILD])
+    if code:
+        return code
     program = game_program("demo")
     if not program:
         return 1
@@ -132,11 +135,9 @@ def cmd_demo(a):
     replay = os.path.join(DEMO_FOLDER, "demo.replay")
     with open(replay, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(DEMO_REPLAY) + "\n")
-    seen = []
-    code = harness_cli.streamed([program, DEMO_GAME, "--replay", replay], seen=seen)
-    same = any(DEMO_SAME in line for line in seen)
-    print("demo: exit %d, %s" % (code, "the digests are the same" if same else "a digest differs"), flush=True)
-    return code or (0 if same else 1)
+    code = harness_cli.streamed([program, DEMO_GAME, "--replay", replay])
+    print("demo: exit %d, %s" % (code, "a step failed" if code else "each step played"), flush=True)
+    return code
 
 
 def window_kept(process, handle):
@@ -341,7 +342,7 @@ def register(sub):
     p = reddo2d.add_parser("physics", help="each *_test.c under utils/test/src/includes/reddo/physics, or those named")
     p.add_argument("names", nargs="*", help="checks by name")
     p.set_defaults(fn=cmd_physics)
-    p = reddo2d.add_parser("demo", help="the demo game played from its replay, each digest compared with the record")
+    p = reddo2d.add_parser("demo", help="the demo game built, and played to its end from its replay")
     p.set_defaults(fn=cmd_demo)
     p = reddo2d.add_parser("lights", help="the lights example played from its replay on the harness's display, and "
                            "its window pictured")

@@ -211,6 +211,7 @@ static unsigned int replay_lines_read(Reddo2dReplay *replay, const char *text, u
             return (answer != REDDO2D_READ) ? answer : REDDO2D_RANGE;
         }
         replay->last = made->step;
+        replay->digests += (made->kind == REDDO2D_REPLAY_DIGEST) ? 1u : 0u;
         replay->count += 1u;
     }
     return REDDO2D_READ;

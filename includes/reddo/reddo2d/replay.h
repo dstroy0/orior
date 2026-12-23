@@ -38,8 +38,8 @@ typedef struct
     unsigned char digest[REDDO2D_DIGEST_BYTES];
 } Reddo2dReplayLine;
 
-// A replay. A record holds its text. A play again holds its lines with their count, the line of its next step, and the
-// last step that it holds
+// A replay. A record holds its text. A play again holds its lines with their count, and the line of its next step. It
+// also holds its last step and the count of its digests
 typedef struct
 {
     PlatformText text;
@@ -47,6 +47,7 @@ typedef struct
     unsigned int count;
     unsigned int at;
     unsigned long long last;
+    unsigned int digests;
 } Reddo2dReplay;
 
 // The call that takes each input of a step with `context`
