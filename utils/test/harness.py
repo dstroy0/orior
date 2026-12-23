@@ -920,6 +920,8 @@ def main():
     path = os.path.join(LOG_DIR, "%s_%s.log" % (stamp, name))
     words = " ".join(sys.argv[1:])
     console_out, console_err = sys.stdout, sys.stderr
+    # the console shows the escape of a character that its code page has not, and the run goes on
+    console_out.reconfigure(errors="backslashreplace")
     code = 1
     with open(path, "w", encoding="utf-8", errors="replace") as retained:
         retained.write("$ harness.py %s\n" % words)
