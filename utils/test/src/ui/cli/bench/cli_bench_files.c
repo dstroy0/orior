@@ -1,28 +1,29 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_bench_files.c: the bench's passes over the tree's files as files: the corpus read by several threads at once,
-// through the cells or through the system's allocator alone; the view of the tree's files picked as a search picks it;
-// and the tree searched as the window's search does it
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/code/symbols.h"
+// cli_bench_files.c: the passes of the bench over the files of the tree. Several threads read the corpus at once,
+// through the cells or through the allocator of the system alone. One pass picks the view of the files as a search
+// does, and one searches the tree as the window does
 #include "../../../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../../../includes/code/symbols.h"
+#include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/files_internal.h"
 #include "bench.h"
 #include "embed_types.h"
 
-// The corpus read by several threads at once: the corpus, the next file to read, how many threads still run, their
-// wake, and whether the reads go through the system's allocator alone
+// The read of the corpus by several threads at once. It has the corpus, the next file, the count of the threads that
+// still run, and their wake. `plain` is 1 where the reads go through the allocator of the system alone. Each reader
+// changes the two counts, and thus they are atomic
 typedef struct
 {
     const BenchCorpus *corpus;
-    unsigned int next;
-    unsigned int running;
+    embed_atomic_u32 next;
+    embed_atomic_u32 running;
     int plain;
     Wake wake;
 } BenchReaders;
 
-static BenchReaders s_readers = {NULL, 0u, 0u, 0, WAKE_INIT};
+static BenchReaders s_readers = {NULL, EMBED_ATOMIC_INIT(0u), EMBED_ATOMIC_INIT(0u), 0, WAKE_INIT};
 
 // each file read in turn: through the cells, or through the system's allocator alone where the readers are plain
 static void readers_run(void *context)
@@ -31,8 +32,7 @@ static void readers_run(void *context)
     const BenchCorpus *const corpus = s_readers.corpus;
     for (;;)
     {
-        const unsigned int index = s_readers.next;
-        s_readers.next += (index < corpus->count) ? 1u : 0u;
+        const unsigned int index = EMBED_ATOMIC_ADD_32(&s_readers.next, 1u);
         if (index >= corpus->count)
         {
             break;
@@ -41,11 +41,11 @@ static void readers_run(void *context)
         if (s_readers.plain)
         {
             // capacity for the whole file from the system's allocator, outside the cells
-            unsigned char *capacity = EMBED_CALL(path_size_internal.file_size, PathSizeCtx,
-                                                 .path = corpus->paths[index], .size_pointer = &size)
-                                          ? platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner,
-                                                                PLATFORM_TIER_TEMPORARY)
-                                          : NULL;
+            unsigned char *capacity =
+                EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = corpus->paths[index],
+                           .size_pointer = &size)
+                    ? platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                    : NULL;
             if (capacity != NULL)
             {
                 (void)EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = corpus->paths[index],
@@ -59,7 +59,8 @@ static void readers_run(void *context)
                        .size_pointer = &size, .owner = g_checks_owner);
         g_platform_guard->buf_release((void *)(embed_word)bytes, (g_checks_owner));
     }
-    s_readers.running -= 1u;
+    // the add of the greatest number of 32 bits takes 1 off
+    (void)EMBED_ATOMIC_ADD_32(&s_readers.running, 0xffffffffu);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_readers.wake);
 }
 
@@ -72,8 +73,8 @@ BenchMeasure bench_files_read_by(const BenchCorpus *corpus, unsigned int threads
     s_readers.plain = plain;
     for (unsigned int round = 0u; round < corpus->repeat; round += 1u)
     {
-        s_readers.next = 0u;
-        s_readers.running = threads;
+        EMBED_ATOMIC_STORE(&s_readers.next, 0u);
+        EMBED_ATOMIC_STORE(&s_readers.running, threads);
         const unsigned long long began = clock_microseconds();
         for (unsigned int at = 0u; at < threads; at += 1u)
         {
@@ -83,9 +84,12 @@ BenchMeasure bench_files_read_by(const BenchCorpus *corpus, unsigned int threads
                 readers_run(NULL);
             }
         }
-        while (s_readers.running > 0u)
+        // the read of the wake comes before the test, and a reader that ends between the two wakes the wait
+        unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_readers.wake);
+        while (EMBED_ATOMIC_LOAD(&s_readers.running) > 0u)
         {
-            EMBED_CALL(wake_internal.wake_wait, WakeCtx, .wake = &s_readers.wake);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_readers.wake, .seen = seen);
+            seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_readers.wake);
         }
         const unsigned long long consumed = clock_microseconds() - began;
         measure.bytes = corpus->whole;
@@ -107,7 +111,7 @@ BenchMeasure bench_picked(const BenchCorpus *corpus)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = corpus->root, .relative = "ui/cli/src", .joined = under);
     for (unsigned int round = 0u; round < corpus->repeat; round += 1u)
     {
-        // the view is read once, as the window caches it between searches; the first repeat pays for it
+        // the window keeps the view between two searches, and thus the first repeat alone pays for its read
         if (round == 0u)
         {
             tree_forgotten();

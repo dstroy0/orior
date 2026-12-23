@@ -889,8 +889,6 @@ utils/test/src/cu/unit/engine/analysis/compression/compression_job_wrap.cu	1
 utils/test/src/cu/unit/engine/analysis/compression/compression_wrap.cu	1
 utils/test/src/cu/unit/engine/nbody/division/test_division/test_division.cu	1
 utils/test/src/ui/cli/bench/bench.h	3
-utils/test/src/ui/cli/bench/cli_bench.c	6
-utils/test/src/ui/cli/bench/cli_bench_files.c	3
 utils/test/src/ui/cli/bench/cli_bench_rules.c	5
 utils/test/src/ui/cli/cli_check.c	1
 utils/test/src/ui/cli/cli_check.h	2

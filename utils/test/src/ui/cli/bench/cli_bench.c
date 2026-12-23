@@ -1,20 +1,22 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_bench.c: the command line's common paths timed over a corpus, the tree's own C: each file read, read as UTF-8,
-// counted in UTF-16 units, decoded to characters, searched for a needle, sifted for it, its declarations read, its
-// lines colored with the C grammar; the corpus's paths sorted; the tree's
-// JSON read and written again; and the tree searched. Each is run `repeat` times and the best time recorded; a row is
-// written for each as `name<tab>bytes<tab>microseconds<tab>megabytes a second`, the corpus and the repeats first.
-// The corpus is a file of paths, one a line; the tree's top is the second argument
-#include "../../../../../../includes/error_frame/error_note.h"
-#include "../../../../../../includes/regexp/regexp.h"
-#include "../../../../../../includes/code/symbols.h"
+// cli_bench.c: the time of the common paths of the command line over a corpus, the C sources of the tree. A pass reads
+// each file, reads it as UTF-8, counts its UTF-16 units, or decodes its characters. Other passes search it for a
+// needle, sift it, read its declarations, and color its lines with the C grammar. Then come a sort of the paths, the
+// JSON of the tree, and a search of the tree.
+//
+// Each pass goes `repeat` times, and its row has the least time: `name<tab>bytes<tab>microseconds<tab>megabytes a
+// second`. The row of the corpus and the repeats comes first. The first argument is a file of paths, one on each line,
+// and the second one is the top of the tree
 #include "../../../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../../../includes/code/symbols.h"
+#include "../../../../../../includes/error_frame/error_note.h"
+#include "../../../../../../includes/json_tree/json_tree.h"
+#include "../../../../../../includes/regexp/regexp.h"
+#include "../../../../../../includes/text/text.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
-#include "../../../../../../includes/json_tree/json_tree.h"
 #include "../../../../../../ui/cli/src/text/sift.h"
-#include "../../../../../../includes/text/text.h"
 #include "bench.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
@@ -195,8 +197,8 @@ static void each_symbols(const BenchEachCfg *args)
     const char *path = args->path;
     unsigned long long size = args->size;
     void *context = args->context;
-    EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = path,
-               .text = (const char *)args->bytes, .size = size, .each_declared = declared, .context = context);
+    EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = path, .text = (const char *)args->bytes,
+               .size = size, .each_declared = declared, .context = context);
 }
 
 // A file's lines for the colorer: a copy of its text with each newline made a terminator, and a pointer to each line
@@ -209,41 +211,62 @@ typedef struct
     unsigned long long colored;
 } BenchColoring;
 
+// The lines of the `size` bytes of `text`. Where `lines` is not NULL, each line goes into it, and a zero ends the line.
+// The answer is the count of the lines
+static unsigned int lines_parted(char *text, unsigned long long size, const char **lines)
+{
+    unsigned int count = 0u;
+    char *line = text;
+    while (line != NULL)
+    {
+        const unsigned long long left = size - (unsigned long long)(line - text);
+        char *const end = (char *)memor.chr(&(MemoriaCfg){.src = line, .bytes = left, .val = '\n'});
+        if (lines != NULL)
+        {
+            lines[count] = line;
+        }
+        if ((lines != NULL) && (end != NULL))
+        {
+            *end = '\0';
+        }
+        count += 1u;
+        line = (end != NULL) ? (end + 1) : NULL;
+    }
+    return count;
+}
+
 static void each_color(const BenchEachCfg *args)
 {
     const unsigned char *bytes = args->bytes;
     BenchColoring *const coloring = args->context;
     memor.cpy(&(MemoriaCfg){.dst = coloring->copy, .src = bytes, .bytes = args->size});
     coloring->copy[args->size] = '\0';
-    unsigned int count = 0u;
-    coloring->lines[0] = coloring->copy;
-    for (unsigned long long at = 0ULL; (at < args->size) && (count + 1u < BENCH_LINES); at += 1ULL)
-    {
-        if (coloring->copy[at] == '\n')
-        {
-            coloring->copy[at] = '\0';
-            count += 1u;
-            coloring->lines[count] = coloring->copy + at + 1ULL;
-        }
-    }
+    const unsigned int count = lines_parted(coloring->copy, args->size, coloring->lines);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     coloring->out.at = 0ULL;
-    coloring->colored += (unsigned long long)EMBED_CALL(
-        cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = coloring->key, .state = "",
-        .lines = coloring->lines, .count = count + 1u, .out = &coloring->out, .err_msg = &err_msg);
+    coloring->colored += (unsigned long long)EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg,
+                                                        .key = coloring->key, .state = "", .lines = coloring->lines,
+                                                        .count = count, .out = &coloring->out, .err_msg = &err_msg);
 }
 
 BenchMeasure bench_colored(const char *key, const BenchFile *files, unsigned int count, unsigned int repeat,
                            unsigned long long largest)
 {
-    (void)files;
-    (void)count;
     (void)repeat;
+    // the cell of the lines takes the count of the file with the most lines
+    unsigned int most = 1u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // the count changes no byte of the text
+        char *const text = (char *)(embed_word)files[at].bytes;
+        const unsigned int lines = (text != NULL) ? lines_parted(text, files[at].size, NULL) : 0u;
+        most = (lines > most) ? lines : most;
+    }
     BenchColoring coloring = {
         key,
         g_platform_guard->persistent_buf_alloc(largest + 1ULL, g_checks_owner),
-        g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_LINES * sizeof(const char *), g_checks_owner),
+        g_platform_guard->persistent_buf_alloc((unsigned long long)most * sizeof(const char *), g_checks_owner),
         {NULL, 0ULL, 0ULL},
         0ULL};
     char *const out_cell = g_platform_guard->temporary_buf_alloc(1ULL << 22u, g_checks_owner);
@@ -274,8 +297,7 @@ static int bench_corpus(const char *list)
         }
         return 0;
     }
-    s_paths =
-        g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * PATH_MAX_LEN, g_checks_owner);
+    s_paths = g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * PATH_MAX_LEN, g_checks_owner);
     s_corpus =
         g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * sizeof(BenchFile), g_checks_owner);
     unsigned long long start = 0ULL;
@@ -323,23 +345,21 @@ static int bench_grammar_cached(void)
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
     const int cached = (root != JSON_NONE) &&
                        EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = "bench-c", .json = &json,
-                                  .def = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                    .json_read = &json, .object = root, .name = "grammar"),
+                                  .def = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                    .object = root, .name = "grammar"),
                                   .err_msg = &err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
     return cached;
 }
 
-// the tree's JSON, the C plugin and the toolchains, read into trees and written again, `s_repeat` times each
-// the tree's JSON read into trees and written again, 20 times a file: the read's measure, and the write's into `write`
-// the tree's JSON the JSON passes read
+// the JSON files of the tree that the passes over JSON read: the C plugin and the toolchains
 static const char *const s_json_files[2] = {"ui/plugins/c/plugin.json", "ui/cli/toolchains.json"};
 
-// the tree's JSON files' tokens counted, as a tree read from one is sized, each file 200 times a repeat, the counts
-// summed into `sum`: the measure
+// The tokens of the JSON files counted, as a read of a tree counts them for its cell. Each file goes 200 times in a
+// repeat, and the sum of the counts goes into `sum`. The answer is the measure
 static BenchMeasure bench_json_tokens(unsigned long long *sum)
 {
     BenchMeasure measure = {0ULL, ~0ULL};
@@ -415,8 +435,7 @@ static BenchMeasure bench_json(BenchMeasure *write)
                            .out = &out, .indent = 0u, .sorted = 0);
                 consumed_write += clock_microseconds() - read;
                 consumed += read - began;
-                g_platform_guard->buf_release(json.node,
-                                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
+                g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
                 EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                            .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
                 bytes += size;
@@ -451,8 +470,8 @@ static BenchMeasure bench_sorted(void)
     return measure;
 }
 
-// a cell of 4 KiB taken and given back `BENCH_CELL_TURNS` times while the corpus's cells are: the cost of one take
-// and one give with that many cells alive
+// The cost of one take and one give of a cell of 4 KiB with the cells of the corpus alive. A round has
+// `BENCH_CELL_TURNS` of them
 #define BENCH_CELL_TURNS 2000u
 static BenchMeasure bench_cells(void)
 {
