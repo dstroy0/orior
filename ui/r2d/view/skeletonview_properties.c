@@ -136,9 +136,11 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
         place += widths[at] + gap;
     }
     const int high = (row + 1) * bar;
-    const int room = ((count != 0u) && (laid->inspector.height >= (high + bar))) ? high : 0;
-    // the name of the selected row stands over the words
-    laid->properties_bar = (Rect){laid->inspector.x, laid->inspector.y + bar, laid->inspector.width, room};
+    // the name of the selected row and the properties of a bone stand over the words
+    const int over =
+        bar + skeletonview_bone_keys_height(&(SkeletonviewCtx){.work = work, .shown = args->shown, .laid = laid});
+    const int room = ((count != 0u) && (laid->inspector.height >= (high + over))) ? high : 0;
+    laid->properties_bar = (Rect){laid->inspector.x, laid->inspector.y + over, laid->inspector.width, room};
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
     {
         laid->properties[at] = (Rect){laid->inspector.x + places[at], laid->properties_bar.y + gap + (rows[at] * bar),

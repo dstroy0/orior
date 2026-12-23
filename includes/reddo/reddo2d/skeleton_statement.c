@@ -23,7 +23,9 @@ static const StatementKey s_bone_keys[] = {{"x", REDDO2D_BONE_X, STATEMENT_NUMBE
                                            {"skin", REDDO2D_BONE_SKIN, STATEMENT_TRUTH, 0u},
                                            {"color", REDDO2D_BONE_COLOR, STATEMENT_COLOR, 0u},
                                            {"icon", 0u, STATEMENT_NAME, 0u},
-                                           {"visible", REDDO2D_BONE_VISIBLE, STATEMENT_TRUTH, 0u}};
+                                           {"visible", REDDO2D_BONE_VISIBLE, STATEMENT_TRUTH, 0u},
+                                           {"name", REDDO2D_BONE_NAME, STATEMENT_TRUTH, 0u},
+                                           {"select", REDDO2D_BONE_SELECT, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_slot_keys[] = {{"attachment", 0u, STATEMENT_NAME, 0u},
                                            {"color", REDDO2D_SLOT_COLOR, STATEMENT_COLOR, 0u},
                                            {"dark", REDDO2D_SLOT_DARK, STATEMENT_DARK, 0u},

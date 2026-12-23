@@ -12,8 +12,8 @@
 static const char s_blanks[] = " \t\r\n";
 
 // the defaults of a bone, of a `slot` and of an attachment, where they leave a value out
-const double g_skeleton_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0,         0.0,
-                                                              0.0, 0.0, 0.0, 0.0, 0x989898ffu, 1.0};
+const double g_skeleton_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
+                                                              0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
 const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
 static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0,         0.0, 0.0, 1.0, 1.0, 0.0, 0.0,
                                                                0xffffffffu, 0.0, 1.0, 0.0, 1.0, 0.0};

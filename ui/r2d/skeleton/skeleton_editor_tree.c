@@ -136,6 +136,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         skinned = skinned || (skeleton->bones[at].value[REDDO2D_BONE_SKIN] != 0.0);
     }
     editor->bones_skinned = skinned;
+    skeleton_editor_bone_keys_read(skeleton);
     const unsigned int plain =
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
     const int defaulted = (plain != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(plain) == REDDO2D_SKELETON_SKIN);

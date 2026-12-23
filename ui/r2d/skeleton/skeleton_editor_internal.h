@@ -378,6 +378,18 @@ typedef struct
 SkeletonFolds skeleton_editor_folds_taken(unsigned int hidden);
 void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden);
 void skeleton_editor_folds_ended(const SkeletonFolds *folds);
+// the properties of each bone of `skeleton` read, as the text gives them (skeleton_editor_bone_keys.c)
+void skeleton_editor_bone_keys_read(const Reddo2dSkeleton *skeleton);
+// the properties of the bone of the cursor into `shown_out` (skeleton_editor_bone_keys.c)
+void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out);
+// 1 where Name or Select of the bone `bone` is on (skeleton_editor_bone_keys.c)
+int skeleton_editor_bone_named(unsigned int bone);
+int skeleton_editor_bone_selects(unsigned int bone);
+// The text of the length of the bone of the cursor, NULL where no field shows it. The next two put a typed text and
+// add `steps` to the length of each selected bone. 1 where the text changed (skeleton_editor_bone_keys.c)
+const char *skeleton_editor_bone_length_text(void);
+int skeleton_editor_bone_length_typed(const char *text, unsigned long long length);
+int skeleton_editor_bone_length_stepped(float steps);
 // the bones and the slots with a visibility dot in the state off, read from the rows of the tree
 // (skeleton_editor_hide.c)
 void skeleton_editor_hidden_read(void);
@@ -880,6 +892,14 @@ void skeleton_editor_handle_placed(float *x, float *y);
 void skeleton_editor_handle_released(void);
 // the text of each number field in the picked axes into `texts`, NULL for each where no bone is the selection
 void skeleton_editor_values_shown(const char **texts);
+// The number `number` into `text` with the places after the point that the factor `places` gives, 100 for two. `text`
+// has R2D_SKELETON_FIELD_BYTES bytes (skeleton_editor_values.c)
+void skeleton_editor_number_put(float number, double places, char *text);
+// The `length` bytes at `text`, which end in a 0, as an act and its number. The act is `+`, `*` or `/` where the text
+// begins with it, else `=`. 1, or 0 for a text that is no number (skeleton_editor_values.c)
+int skeleton_editor_number_read(const char *text, unsigned long long length, char *act, float *number);
+// the number `value` after the act `act` with the number `operand` (skeleton_editor_values.c)
+float skeleton_editor_number_acted(char act, float value, float operand);
 // the text of the number that a change of the field `at` works on, NULL where the toolbar does not show the field
 const char *skeleton_editor_value_text(unsigned int at);
 // The `length` bytes at `text`, which end in a 0, put as the value of the number field `at`. A `+`, `*` or `/` at the

@@ -5390,6 +5390,124 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
 }
 
+// The properties of the bones in the Inspector. The bone `reach` is of an IK constraint, and thus has a lock on its
+// Inherit. A change goes to each selected bone as one step of undo
+static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                              const Palette *palette)
+{
+    static const char s_knob[] = "skeleton knob\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root x -6 y -6 length 4\n"
+                                 "bone root.turn x 2 y 6 length 3\n"
+                                 "bone root.reach x 8 y 2 length 2\n"
+                                 "bone root.goal x 8 y 8\n"
+                                 "ik grab target root.goal bones root.reach\n"
+                                 "animation wave\n"
+                                 "time 0\n"
+                                 "root.rotate(deg 0)\n"
+                                 "end\n";
+    const unsigned int first = R2D_SKELETONVIEW_BONE_KEYS;
+    file_written("skel/knob.skeleton", s_knob);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/knob.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/knob.skeleton", s_knob, 1ULL);
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    int x = 0;
+    int y = 0;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "wave"));
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(!shown_read().bone.offered && !part_found(work, frame, glyphs, first, &x, &y),
+              "the row of an animation shows no properties of a bone");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    int every = 1;
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_BONE_PARTS; at += 1u)
+    {
+        every = every && part_found(work, frame, glyphs, first + at, &x, &y);
+    }
+    const R2dSkeletonBoneShown begun = shown_read().bone;
+    cli_check(every && begun.offered, "the row of a bone shows each property of the bone");
+    cli_check(
+        (begun.on == 0x17u) && (begun.locked == (1u << R2D_SKELETON_BONE_REFLECTION)) && !begun.length_locked &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = begun.length, .other = "3", .cap = R2D_SKELETON_FIELD_BYTES),
+        "a bone shows the defaults of Spine and its length, and Reflection is locked");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_REFLECTION) == (int)WORK_TAKEN) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 3\n"),
+              "a press on a locked property changes nothing");
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SCALE) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 3 inherit noScale\n") &&
+                  (shown_read().bone.on == 0x15u) && (shown_read().bone.locked == 0u),
+              "Scale off keeps the reflection, and opens Reflection");
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_REFLECTION) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 3 inherit noScaleOrReflection\n"),
+              "Reflection off gives its own word");
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SCALE) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 3\n"),
+              "a bone that inherits each part has no key");
+    // the first bone, the bone of the constraint, and the bone of the row
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_BONE, "turn", "reach");
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_NAME);
+    cli_check(
+        view_holds(key, "bone root.turn x 2 y 6 length 3 name true\nbone root.reach x 8 y 2 length 2 name true\n"),
+        "Name goes to each selected bone");
+    unsigned int tags = shown_read().tag_count;
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    tags = shown_read().tag_count;
+    cli_check(tags == 2u, "a bone with Name on has its tag while the names of the bones are off");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "bone root.turn x 2 y 6 length 3\nbone root.reach x 8 y 2 length 2\n"),
+              "one undo takes the property back from each bone");
+    rows_picked(work, frame, glyphs, REDDO2D_TREE_BONE, "reach", "turn");
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    const unsigned int length = first + R2D_SKELETONVIEW_BONE_LENGTH;
+    (void)pressed(work, frame, glyphs, length);
+    (void)field_typed(work, frame, glyphs, "+1.5");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 4.5\nbone root.reach x 8 y 2 length 3.5\n"),
+              "an amount typed into Length adds to the length of each selected bone");
+    (void)pressed(work, frame, glyphs, length);
+    cli_check((key_typed(work, frame, glyphs, "Up") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 5.5\nbone root.reach x 8 y 2 length 4.5\n"),
+              "the key up adds one to each length");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)pressed(work, frame, glyphs, length);
+    (void)field_typed(work, frame, glyphs, "0");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "bone root.turn x 2 y 6\nbone root.reach x 8 y 2\n"), "a length of 0 has no key");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "reach"));
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    cli_check((shown_read().bone.locked == 7u) &&
+                  (pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_ROTATION) == (int)WORK_TAKEN) &&
+                  view_holds(key, "bone root.reach x 8 y 2\n"),
+              "Inherit is locked for a bone of an IK constraint");
+    // Select of the root, whose line is from -6 to -2 at the height -6
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SELECT);
+    cli_check(view_holds(key, "bone root x -6 y -6 length 4 select false\n"), "Select off has its key");
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)arm_pressed(work, frame, glyphs, -4.0f, -6.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(arm_picks() == 0ULL, "with Select off, a press in the viewport passes over the bone");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    cli_check(arm_picks() == 1ULL, "with Select off, the tree still selects the bone");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SELECT);
+    cli_check(view_holds(key, "bone root x -6 y -6 length 4\n"), "Select on takes its key out");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    const R2dSkeletonBoneShown animated = shown_read().bone;
+    (void)pressed(work, frame, glyphs, length);
+    cli_check(animated.offered && (animated.locked == 7u) && animated.length_locked && !shown_read().field_open,
+              "animate mode locks Inherit and Length");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -5504,6 +5622,7 @@ int program_main(int word_count, char **words)
     unimaged_checked(&work, &frame, &glyphs);
     handles_checked(&work, &frame, &glyphs);
     camera_checked(&raster, &work, &frame, &glyphs, palette);
+    bone_keys_checked(&raster, &work, &frame, &glyphs, palette);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

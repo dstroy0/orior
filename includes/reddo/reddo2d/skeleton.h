@@ -45,7 +45,9 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_BONE_SKIN 9u
 #define REDDO2D_BONE_COLOR 10u
 #define REDDO2D_BONE_VISIBLE 11u
-#define REDDO2D_BONE_VALUES 12u
+#define REDDO2D_BONE_NAME 12u
+#define REDDO2D_BONE_SELECT 13u
+#define REDDO2D_BONE_VALUES 14u
 
 // the codes of `inherit`, in the order of their words in skeleton_format.md
 #define REDDO2D_INHERIT_NORMAL 0u

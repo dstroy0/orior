@@ -31,6 +31,10 @@ EMBED_INLINE void edit_text_put(const Reddo2dEditCfg *args, unsigned int from, u
 float edit_turn_sign(const Reddo2dEditDrag *drag);
 // 1 where the bits of `picks` name the bone `bone`, else 0 (edit_bone.c)
 int edit_bone_picked(const unsigned long long *picks, unsigned int bone);
+// The statement of a bone, the `length` bytes at `text`, onto `out` with `value_word` for the key `key_word`, NULL to
+// take the key out. A statement with the older key `transform` keeps it for `inherit`. 1, or 0 where the text is no
+// statement of a bone or `out` is full (edit_keyed.c)
+int edit_bone_keyed(const Reddo2dEditCfg *args);
 // the line after the last bone under the bone `parent`, the bone itself among them (edit_bone.c)
 unsigned int edit_bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent);
 

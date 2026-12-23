@@ -6,8 +6,8 @@
 //
 // A press on a field opens it with its number selected. A digit goes over the selection, or after the digits. Backspace
 // erases, Enter or Tab puts the number, and Escape closes the field with no change. An empty box clears its end.
-//
-// The number fields of the transform tools open and take text in the same way (skeleton_editor_values.c).
+// The number fields of the transform tools open and take text in the same way (skeleton_editor_values.c). So does the
+// field of Length of a bone (skeleton_editor_bone_keys.c).
 //
 // Loop Start and End set their end to the frame on show, and a second press clears it. While the range has both ends
 // and Repeat is on, a playback stays inside the range. The range is not part of the text
@@ -18,6 +18,8 @@
 // the bytes that a field of the bar takes, and those that a field of a transform tool takes
 #define FIELD_DIGITS "0123456789"
 #define FIELD_NUMBERS "0123456789+-*/."
+// the share of a step of Length while Shift is down
+#define FIELD_FINE 0.1f
 
 // the number that the field `field` shows, REDDO2D_NONE for an end that the loop range does not hold
 static unsigned int field_number(unsigned int field)
@@ -31,7 +33,9 @@ static unsigned int field_number(unsigned int field)
 static void field_value_opened(unsigned int field)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const char *const text = skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
+    const char *const text = (field == R2D_SKELETON_FIELD_LENGTH)
+                                 ? skeleton_editor_bone_length_text()
+                                 : skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
     editor->field_open = text != NULL;
     if (text != NULL)
     {
@@ -102,6 +106,10 @@ static int field_put(void)
     const unsigned int field = editor->field;
     editor->field_open = 0;
     editor->field_text[editor->field_length] = '\0';
+    if (field == R2D_SKELETON_FIELD_LENGTH)
+    {
+        return skeleton_editor_bone_length_typed(editor->field_text, editor->field_length);
+    }
     if (field >= R2D_SKELETON_FIELD_VALUES)
     {
         return skeleton_editor_value_typed(field - R2D_SKELETON_FIELD_VALUES, editor->field_text, editor->field_length);
@@ -135,8 +143,11 @@ static int field_stepped(const char *name)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at], .cap = 16ULL}))
         {
-            changed = skeleton_editor_value_stepped(field - R2D_SKELETON_FIELD_VALUES, ((at % 2u) == 0u) ? 1.0f : -1.0f,
-                                                    at >= 2u);
+            const float steps = ((at % 2u) == 0u) ? 1.0f : -1.0f;
+            const int fine = at >= 2u;
+            changed = (field == R2D_SKELETON_FIELD_LENGTH)
+                          ? skeleton_editor_bone_length_stepped(fine ? (steps * FIELD_FINE) : steps)
+                          : skeleton_editor_value_stepped(field - R2D_SKELETON_FIELD_VALUES, steps, fine);
             field_value_opened(field);
         }
     }

@@ -110,6 +110,8 @@ The first statement is `skeleton` and the name of the skeleton. These statements
 | `color` | the color of the bone in the editor | `989898ff` |
 | `icon` | the icon of the bone in the editor | none |
 | `visible` | a truth | `true` |
+| `name` | a truth: whether the viewport always shows the name of the bone | `false` |
+| `select` | a truth: whether a press in the viewport selects the bone | `true` |
 
 ## `slot` records
 
@@ -459,6 +461,14 @@ the first attachment. The attachments stay in their place, and one undo takes al
 With Rotate, Translate or Scale in setup mode, a mark shows on the tip of a selected bone while the pointer is on it.
 A drag from there changes the `length` of each selected bone, and with Alt each child bone goes with the tip. A press
 of the right button in the viewport picks the tool before.
+
+A bone shows its properties in the Inspector, as in Spine. A change goes to each selected bone. Inherit has the checks
+Rotation, Scale and Reflection, and their words are those of `inherit`. Reflection can be off only while Rotation is on
+and Scale is off. A bone of an IK constraint keeps its Inherit, and animate mode keeps Inherit and Length.
+
+Length takes a number, and a `+`, `*` or `/` before it works on the length of each bone. With Name on, the viewport
+always shows the name of the bone. With Select off, a press or a box in the viewport passes over the bone, and the tree
+still selects it.
 
 Pixels after Images and Bones is Pixels of Spine, for pixel art. While it is on, each tool, number field and paste puts
 a region at whole and half pixels alone. The bones and the other attachments keep each place.

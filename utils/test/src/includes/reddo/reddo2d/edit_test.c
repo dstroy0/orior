@@ -493,6 +493,68 @@ static void bone_checked(void)
     cli_check(near(values.rotation, 45.0f), "each selected bone takes the same turn round its own origin");
 }
 
+// one key of several bones in one run, and the checks of Inherit
+static void bone_keyed_checked(void)
+{
+    static const char s_bones[] = "skeleton keys\n"
+                                  "bone root icon color x 1\n"
+                                  "; between\n"
+                                  "bone root.arm transform noScale color ff0000ff\n"
+                                  "bone root.leg x 2";
+    Reddo2dBone bones[3] = {{.line = 2u}, {.line = 4u}, {.line = 5u}};
+    Reddo2dSkeleton skeleton = {.bones = bones};
+    skeleton.count.bones = 3u;
+    const unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS] = {7ULL};
+    const char *words[3] = {"00ff00ff", NULL, "00ff00ff"};
+    char put[256];
+    unsigned int places[2] = {0u, 0u};
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    cli_check(EMBED_CALL(reddo2d_edit_bone.keyed, Reddo2dEditCfg, .skeleton_read = &skeleton, .text = s_bones,
+                         .length = length_of(s_bones), .vertex_picks = picks, .key_word = "color", .words_read = words,
+                         .out = &out, .places_out = places) &&
+                  mmgr_line_ok(&out) && (places[0] == 2u) && (places[1] == 0u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put,
+                             .other = "bone root icon color x 1 color 00ff00ff\n; between\n"
+                                      "bone root.arm transform noScale\nbone root.leg x 2 color 00ff00ff",
+                             .cap = sizeof(put)),
+              "one run puts a key in several bones and takes it out of another, and a value is no key");
+    const unsigned long long arm[REDDO2D_EDIT_VERTEX_WORDS] = {2ULL};
+    words[1] = "onlyTranslation";
+    out = mmgr_line_over(put, sizeof(put));
+    cli_check(EMBED_CALL(reddo2d_edit_bone.keyed, Reddo2dEditCfg, .skeleton_read = &skeleton, .text = s_bones,
+                         .length = length_of(s_bones), .vertex_picks = arm, .key_word = "inherit", .words_read = words,
+                         .out = &out, .places_out = places) &&
+                  mmgr_line_ok(&out) && (places[0] == 4u) && (places[1] == 5u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put,
+                             .other = "bone root.arm transform onlyTranslation color ff0000ff\n", .cap = sizeof(put)),
+              "a bone with the older key of its inherit keeps that key");
+    const unsigned long long none[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
+    out = mmgr_line_over(put, sizeof(put));
+    cli_check(!EMBED_CALL(reddo2d_edit_bone.keyed, Reddo2dEditCfg, .skeleton_read = &skeleton, .text = s_bones,
+                          .length = length_of(s_bones), .vertex_picks = none, .key_word = "color", .words_read = words,
+                          .out = &out, .places_out = places),
+              "no bone named is no run");
+    static const char *const s_words[5] = {NULL, "onlyTranslation", "noRotationOrReflection", "noScale",
+                                           "noScaleOrReflection"};
+    int same = 1;
+    for (unsigned int code = 0u; code < 5u; code += 1u)
+    {
+        const unsigned int checks = EMBED_CALL(reddo2d_edit_bone.checks, Reddo2dEditCfg, .options = code);
+        const char *const word = EMBED_CALL(reddo2d_edit_bone.inherited, Reddo2dEditCfg, .options = checks);
+        same = same && ((word == NULL) == (s_words[code] == NULL)) &&
+               ((word == NULL) || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_words[code],
+                                             .cap = REDDO2D_CHAIN_BYTES));
+    }
+    cli_check(same, "each word of inherit has its own checks");
+    const char *const alone =
+        EMBED_CALL(reddo2d_edit_bone.inherited, Reddo2dEditCfg, .options = REDDO2D_EDIT_REFLECTION);
+    cli_check((EMBED_CALL(reddo2d_edit_bone.inherited, Reddo2dEditCfg,
+                          .options = REDDO2D_EDIT_ROTATION | REDDO2D_EDIT_SCALE) == NULL) &&
+                  (alone != NULL) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = alone, .other = s_words[1], .cap = REDDO2D_CHAIN_BYTES),
+              "rotation with scale brings the reflection, and no rotation takes it away");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -509,6 +571,7 @@ int program_main(int word_count, char **words)
     region_checked();
     pose_checked();
     bone_checked();
+    bone_keyed_checked();
     transform_checked();
     return cli_on_check();
 }

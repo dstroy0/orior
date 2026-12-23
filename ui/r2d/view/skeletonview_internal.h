@@ -145,6 +145,7 @@ typedef struct
     Rect paste_parts[R2D_SKELETONVIEW_PASTE_PARTS];
     Rect options[R2D_SKELETONVIEW_OPTION_PARTS];
     Rect camera[R2D_SKELETONVIEW_CAMERA_PARTS];
+    Rect bone_keys[R2D_SKELETONVIEW_BONE_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
 } SkeletonviewLaid;
@@ -698,6 +699,13 @@ void skeletonview_camera_draw(const SkeletonviewCtx *args);
 // the rulers laid out at the edges of the viewport, which gives them their room, and drawn (skeletonview_rulers.c)
 void skeletonview_rulers_laid(const SkeletonviewCtx *args);
 void skeletonview_rulers_draw(const SkeletonviewCtx *args);
+// The height of the rows of the properties of a bone in the Inspector, 0 where none shows (skeletonview_bone_keys.c).
+// The next four lay them out, find the part under the pointer, take a press, and draw them. They are in that file too
+int skeletonview_bone_keys_height(const SkeletonviewCtx *args);
+void skeletonview_bone_keys_laid(const SkeletonviewCtx *args);
+int skeletonview_bone_keys_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_bone_keys_press(const SkeletonviewCtx *args);
+void skeletonview_bone_keys_draw(const SkeletonviewCtx *args);
 // The panel of the viewport options laid out at the foot of the viewport (skeletonview_options.c). The next three are
 // in that file too
 void skeletonview_options_laid(const SkeletonviewCtx *args);

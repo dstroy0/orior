@@ -191,6 +191,11 @@
 #define R2D_SKELETONVIEW_OPTIONS 0x1700000u
 #define R2D_SKELETONVIEW_OPTION_GROUND 9u
 #define R2D_SKELETONVIEW_OPTION_PARTS 10u
+// The properties of a bone in the Inspector from R2D_SKELETONVIEW_BONE_KEYS: R2D_SKELETON_BONE_*, and then the field of
+// Length
+#define R2D_SKELETONVIEW_BONE_KEYS 0x1A00000u
+#define R2D_SKELETONVIEW_BONE_LENGTH 5u
+#define R2D_SKELETONVIEW_BONE_PARTS 6u
 // The zoom of the viewport from R2D_SKELETONVIEW_CAMERA: the button of the rulers, the slider, and the ground of their
 // panel
 #define R2D_SKELETONVIEW_CAMERA 0x1900000u

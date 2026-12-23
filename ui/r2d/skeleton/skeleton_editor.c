@@ -348,6 +348,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .pointed = skeleton_editor_bone_pointing(),
         .parenting = skeleton_editor_parenting() ? 1u : 0u};
     args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
+    skeleton_editor_bone_keys_shown(&args->shown_out->bone);
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_deform_shown(args->shown_out);
     skeleton_editor_paths_new_shown(args->shown_out);
@@ -380,7 +381,8 @@ unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];
-        const int shown = skeleton_editor_bone_viewed(at);
+        // a bone with Select off gives way to what is behind it
+        const int shown = skeleton_editor_bone_viewed(at) && skeleton_editor_bone_selects(at);
         // the place of the press along the bone, from 0 at its origin to 1 at its tip
         const float across = bone->x1 - bone->x0;
         const float down = bone->y1 - bone->y0;

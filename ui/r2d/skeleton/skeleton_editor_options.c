@@ -85,7 +85,7 @@ unsigned int skeleton_editor_tags_read(const R2dSkeletonTag **tags_out)
     const int boned = skeleton_editor_option_on(R2D_SKELETON_OPTION_BONES, R2D_SKELETON_OPTION_NAME);
     const int named = skeleton_editor_option_on(R2D_SKELETON_OPTION_IMAGES, R2D_SKELETON_OPTION_NAME) ||
                       skeleton_editor_option_on(R2D_SKELETON_OPTION_OTHERS, R2D_SKELETON_OPTION_NAME);
-    if ((!boned && !named) || !editor->framed)
+    if (!editor->framed)
     {
         return 0u;
     }
@@ -108,7 +108,9 @@ unsigned int skeleton_editor_tags_read(const R2dSkeletonTag **tags_out)
     {
         const unsigned int kind = editor->tree[row].kind;
         const unsigned int place = editor->tree_places[row];
-        if (boned && (kind == REDDO2D_TREE_BONE) && (place < editor->head.bones) && skeleton_editor_bone_viewed(place))
+        // a bone with its own Name on has its tag also while the option is off
+        if ((kind == REDDO2D_TREE_BONE) && (boned || skeleton_editor_bone_named(place)) &&
+            (place < editor->head.bones) && skeleton_editor_bone_viewed(place))
         {
             const Reddo2dBakeBone *const bone = &editor->bones[place];
             s_options_tags[count] =

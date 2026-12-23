@@ -29,6 +29,11 @@ typedef struct Reddo2dEditMesh Reddo2dEditMesh;
 // the settings of Trace (edit_mesh.h)
 typedef struct Reddo2dEditTrace Reddo2dEditTrace;
 
+// the checks of Inherit of Spine for a bone
+#define REDDO2D_EDIT_ROTATION 1u
+#define REDDO2D_EDIT_SCALE 2u
+#define REDDO2D_EDIT_REFLECTION 4u
+
 // The option of Set Parent of Spine for an attachment: a region takes the transform of the region that goes
 #define REDDO2D_PARENT_TRANSFORM 1u
 
@@ -393,6 +398,17 @@ unsigned int reddo2d_edit_bone_followed(const Reddo2dEditCfg *args);
 // The ways of X and Y that the tool of `drag_read` counts along in its axes, each of the length 1, as four numbers into
 // `transform_out`. 1, or 0 where an axis has no length (edit_bone.c)
 int reddo2d_edit_bone_axed(const Reddo2dEditCfg *args);
+// The statements of the bones of `skeleton_read` whose bits are in `vertex_picks` onto `out`, each with a new value for
+// the key `key_word`. The value of the bone at the place `n` is the word `n` of `words_read`, NULL to take the key
+// out. The run and `places_out` are those of `reddo2d_edit_bone_written`. 1, or 0 with no bone named or a full `out`
+// (edit_bone.c)
+int reddo2d_edit_bone_keyed(const Reddo2dEditCfg *args);
+// The checks of Inherit of Spine, bits of REDDO2D_EDIT_*, for the code `options` of `inherit` (edit_bone.c)
+unsigned int reddo2d_edit_bone_checks(const Reddo2dEditCfg *args);
+// The word of `inherit` for the checks `options`, NULL for its default. Reflection can be off only while Rotation
+// is on and Scale is off
+// (edit_bone.c)
+const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args);
 // The statements of the bones of `pose_read` that `changed_read` names onto `out`, each with its values of the pose. It
 // is one run of the `length` bytes at `text`, from the first of them to the last. The first line goes into
 // `places_out`, and then the line after the last, 0 for the end of the text. 1, or 0 with no bone named or a full `out`
@@ -438,6 +454,7 @@ struct Reddo2dEditCfg
     const Reddo2dEditVertexDrag *vertex_drag_read;
     const char *key_word;
     const char *value_word;
+    const char *const *words_read;
     unsigned int skin;
     unsigned int attachment;
     unsigned int options;
@@ -563,8 +580,12 @@ typedef struct
     unsigned int (*followed)(const Reddo2dEditCfg *args);
     int (*axed)(const Reddo2dEditCfg *args);
     int (*written)(const Reddo2dEditCfg *args);
+    int (*keyed)(const Reddo2dEditCfg *args);
+    unsigned int (*checks)(const Reddo2dEditCfg *args);
+    const char *(*inherited)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, drawn, stretched, followed, axed, written);
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, drawn, stretched, followed, axed, written, keyed, checks,
+                   inherited);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .slotted = reddo2d_edit_bone_slotted,
@@ -573,6 +594,9 @@ EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .followed = reddo2d_edit_bone_followed,
     .axed = reddo2d_edit_bone_axed,
     .written = reddo2d_edit_bone_written,
+    .keyed = reddo2d_edit_bone_keyed,
+    .checks = reddo2d_edit_bone_checks,
+    .inherited = reddo2d_edit_bone_inherited,
 };
 
 // the tools of the toolbar on a region

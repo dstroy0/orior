@@ -8,9 +8,10 @@
 // length, and with Alt each child bone moves along that axis by the same amount.
 // A tool on several selected bones follows the first of them. The way of the pointer goes from the axes of that bone
 // onto the axes of each other bone.
-//
-// The write puts the new values of some bones into their statements as one run of the text
+// The write puts the new values of some bones into their statements as one run of the text. Another write puts one key
+// of the properties into them
 #include "edit_internal.h"
+#include "skeleton_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -19,6 +20,9 @@
 // the names of a new bone: under a parent, and the first bone of a skeleton
 #define BONE_STEM "bone"
 #define BONE_ROOT "root"
+// the codes of `inherit`, and the sets of its three checks
+#define EDIT_INHERITS 5u
+#define EDIT_CHECK_SETS 8u
 
 unsigned int edit_bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent)
 {
@@ -288,4 +292,56 @@ int reddo2d_edit_bone_written(const Reddo2dEditCfg *args)
     }
     args->places_out[1] = (walk.at < args->length) ? walk.line : 0u;
     return written && begun && (mmgr_line_ok(args->out) != EMBED_FALSE);
+}
+
+int reddo2d_edit_bone_keyed(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    EditWalk walk = {.line = 1u};
+    int written = 1;
+    int begun = 0;
+    // the bones stand in the order of the text
+    for (unsigned int at = 0u; written && (at < skeleton->count.bones); at += 1u)
+    {
+        if (!edit_bone_picked(args->vertex_picks, at))
+        {
+            continue;
+        }
+        edit_walked(args, &walk, skeleton->bones[at].line, begun);
+        args->places_out[0] = begun ? args->places_out[0] : walk.line;
+        begun = 1;
+        const unsigned int from = walk.at;
+        edit_walked(args, &walk, walk.line + 1u, 0);
+        const int ended = (walk.at > from) && (args->text[walk.at - 1u] == '\n');
+        written = EMBED_CALL(edit_bone_keyed, Reddo2dEditCfg, .text = args->text + from,
+                             .length = walk.at - from - (ended ? 1u : 0u), .key_word = args->key_word,
+                             .value_word = args->words_read[at], .out = args->out);
+        if (ended)
+        {
+            mmgr_line_ch(args->out, '\n');
+        }
+    }
+    args->places_out[1] = (walk.at < args->length) ? walk.line : 0u;
+    return written && begun && (mmgr_line_ok(args->out) != EMBED_FALSE);
+}
+
+unsigned int reddo2d_edit_bone_checks(const Reddo2dEditCfg *args)
+{
+    static const unsigned int s_checks[EDIT_INHERITS] = {
+        REDDO2D_EDIT_ROTATION | REDDO2D_EDIT_SCALE | REDDO2D_EDIT_REFLECTION, 0u, REDDO2D_EDIT_SCALE,
+        REDDO2D_EDIT_ROTATION | REDDO2D_EDIT_REFLECTION, REDDO2D_EDIT_ROTATION};
+    return (args->options < EDIT_INHERITS) ? s_checks[args->options] : s_checks[REDDO2D_INHERIT_NORMAL];
+}
+
+const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args)
+{
+    // The code for each set of the bits. A bone with its rotation and its scale takes the reflection too, and one with
+    // no rotation takes none
+    static const unsigned int s_codes[EDIT_CHECK_SETS] = {
+        REDDO2D_INHERIT_ONLY_TRANSLATION,          REDDO2D_INHERIT_NO_SCALE_OR_REFLECTION,
+        REDDO2D_INHERIT_NO_ROTATION_OR_REFLECTION, REDDO2D_INHERIT_NORMAL,
+        REDDO2D_INHERIT_ONLY_TRANSLATION,          REDDO2D_INHERIT_NO_SCALE,
+        REDDO2D_INHERIT_NO_ROTATION_OR_REFLECTION, REDDO2D_INHERIT_NORMAL};
+    const unsigned int code = s_codes[args->options & (EDIT_CHECK_SETS - 1u)];
+    return (code != REDDO2D_INHERIT_NORMAL) ? g_skeleton_words[SKELETON_WORDS_INHERIT].words[code] : NULL;
 }

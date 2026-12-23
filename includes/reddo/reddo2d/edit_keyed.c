@@ -19,14 +19,16 @@
 static const char *const s_skin_keys[KEYED_SKIN_KEYS] = {"bones", "ik", "transform", "path", "physics"};
 
 // The statement of the `count` words at `words` onto `out`, with `value_word` for the key `key_word` from the word
-// `first` on. A `value_word` of NULL takes the key and its value out
-static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, unsigned int count, unsigned int first)
+// `first` on. A key can stand at each `step` words from there. A `value_word` of NULL takes the key and its value
+// out
+static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, unsigned int count, unsigned int first,
+                     unsigned int step)
 {
     VerbaLinea *const out = args->out;
     const char *const end = args->text + args->length;
     const char *put = args->text;
     int found = 0;
-    for (unsigned int at = first; !found && ((at + 1u) < count); at += 1u)
+    for (unsigned int at = first; !found && ((at + 1u) < count); at += step)
     {
         if (!statement_word_is(words[at], args->key_word))
         {
@@ -64,7 +66,7 @@ int reddo2d_edit_attachment_keyed(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    return keyed_put(args, words, count, 3u);
+    return keyed_put(args, words, count, 3u, 1u);
 }
 
 int reddo2d_edit_keyed(const Reddo2dEditCfg *args)
@@ -75,7 +77,29 @@ int reddo2d_edit_keyed(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    return keyed_put(args, words, count, 2u);
+    return keyed_put(args, words, count, 2u, 1u);
+}
+
+int edit_bone_keyed(const Reddo2dEditCfg *args)
+{
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    if ((statement_words_split(args->text, args->length, words, &count) != REDDO2D_READ) || (count < 2u) ||
+        !statement_word_is(words[0], "bone"))
+    {
+        return 0;
+    }
+    // each key of a bone has one word as its value. Thus the step passes over the values
+    int older = 0;
+    for (unsigned int at = 2u; (at + 1u) < count; at += 2u)
+    {
+        older = older || statement_word_is(words[at], "transform");
+    }
+    Reddo2dEditCfg own = *args;
+    const int inherits =
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->key_word, .other = "inherit", .cap = REDDO2D_CHAIN_BYTES);
+    own.key_word = (older && inherits) ? "transform" : args->key_word;
+    return keyed_put(&own, words, count, 2u, 2u);
 }
 
 // 1 where `word` is a key of a skin, else 0

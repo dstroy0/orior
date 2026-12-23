@@ -139,7 +139,8 @@ static void bones_checked(void)
     const Reddo2dBone *const hand = bone_of("hero.arm.left.hand");
     cli_check((hero->parent == REDDO2D_NONE) && near(hero->value[REDDO2D_BONE_SCALE_X], 1.0) &&
                   near(hero->value[REDDO2D_BONE_COLOR], (double)0xff0000ffu) &&
-                  near(hero->value[REDDO2D_BONE_VISIBLE], 1.0),
+                  near(hero->value[REDDO2D_BONE_VISIBLE], 1.0) && near(hero->value[REDDO2D_BONE_NAME], 0.0) &&
+                  near(hero->value[REDDO2D_BONE_SELECT], 1.0),
               "a root has no parent, and takes the values of Spine that it leaves out");
     cli_check((arm->parent == 0u) && near(arm->value[REDDO2D_BONE_X], 4.0) &&
                   near(arm->value[REDDO2D_BONE_INHERIT], (double)REDDO2D_INHERIT_NO_SCALE),

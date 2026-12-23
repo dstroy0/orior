@@ -192,6 +192,27 @@ typedef struct
     float y;
 } R2dSkeletonTag;
 
+// The properties of a bone that a press turns on or off: the checks of Inherit, then Name and Select, and their count
+#define R2D_SKELETON_BONE_ROTATION 0u
+#define R2D_SKELETON_BONE_SCALE 1u
+#define R2D_SKELETON_BONE_REFLECTION 2u
+#define R2D_SKELETON_BONE_CHECKS 3u
+#define R2D_SKELETON_BONE_NAME 3u
+#define R2D_SKELETON_BONE_SELECT 4u
+#define R2D_SKELETON_BONE_TURNS 5u
+
+// The properties of the bone of the cursor. `offered` is 0 where the selection has no bone. Then come a bit for each
+// property that is on, and one for each that takes no press. Last come the text of the length, and 1 where it takes no
+// press
+typedef struct
+{
+    int offered;
+    unsigned int on;
+    unsigned int locked;
+    const char *length;
+    int length_locked;
+} R2dSkeletonBoneShown;
+
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar:
 // one for Rotate, and two for each of Translate, Scale and Shear. Their count follows. Last come the digits of a field
@@ -202,6 +223,8 @@ typedef struct
 #define R2D_SKELETON_FIELDS 3u
 #define R2D_SKELETON_FIELD_VALUES 3u
 #define R2D_SKELETON_VALUES 7u
+// the field of Length of a bone in the Inspector, after the fields of the tools (skeleton_editor_bone_keys.c)
+#define R2D_SKELETON_FIELD_LENGTH (R2D_SKELETON_FIELD_VALUES + R2D_SKELETON_VALUES)
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
 
@@ -657,6 +680,7 @@ typedef struct
     int framed;
     // whether Pixels is on
     int pixels;
+    R2dSkeletonBoneShown bone;
     R2dSkeletonCamera camera;
     // the bit `at` of each viewport option that is on, and the name tags on show
     unsigned int options;
@@ -1393,6 +1417,19 @@ typedef struct
 EMBED_TABLE_LAYOUT(R2dSkeletonOptionsNs, turned);
 EMBED_TABLE_STORAGE R2dSkeletonOptionsNs r2d_skeleton_options EMBED_UNUSED = {
     .turned = r2d_skeleton_options_turned,
+};
+
+// The property `at` of each selected bone turned on or off, one of R2D_SKELETON_BONE_*, as the bone of the cursor
+// turns. 1 where the text changed (skeleton_editor_bone_keys.c)
+int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*turned)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonBoneKeysNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneKeysNs, turned);
+EMBED_TABLE_STORAGE R2dSkeletonBoneKeysNs r2d_skeleton_bone_keys EMBED_UNUSED = {
+    .turned = r2d_skeleton_bone_keys_turned,
 };
 
 // Pixels of Spine turned on or off. While it is on, a tool puts a region at whole and half pixels alone

@@ -130,23 +130,27 @@ static float values_shown(unsigned int at, float number)
 }
 
 // the number `value` after the act `act` with the number `operand`. The act `=` puts the operand in its place
-static float values_acted(char act, float value, float operand)
+float skeleton_editor_number_acted(char act, float value, float operand)
 {
     const float sum = (act == '+') ? (value + operand) : operand;
     const float product = (act == '*') ? (value * operand) : sum;
     return (act == '/') ? (value / operand) : product;
 }
 
-// The text of the number `number` of the field `at` into `text`. A scale has three places after the point at most, and
-// a place and a turn have two
-static void values_text_put(unsigned int at, float number, char *text)
+void skeleton_editor_number_put(float number, double places, char *text)
 {
-    const double places = (values_tool(at) == REDDO2D_TOOL_SCALE) ? 1000.0 : 100.0;
     // a rounded 0 below 0 adds 0 and loses its sign
     const double rounded = ((double)arith_round_f32((float)((double)number * places)) / places) + 0.0;
     VerbaLinea line = mmgr_line_over(text, R2D_SKELETON_FIELD_BYTES);
     mmgr_line_general(&line, rounded, 9u, 0u, EMBED_FALSE);
     (void)mmgr_line_finish(&line);
+}
+
+// The text of the number `number` of the field `at` into `text`. A scale has three places after the point at most, and
+// a place and a turn have two
+static void values_text_put(unsigned int at, float number, char *text)
+{
+    skeleton_editor_number_put(number, (values_tool(at) == REDDO2D_TOOL_SCALE) ? 1000.0 : 100.0, text);
 }
 
 // the numbers of the bone of `drag` in each of the axes, with their texts
@@ -176,7 +180,7 @@ static unsigned int values_one_put(const Reddo2dPose *pose, const ValuesRead *re
     float value[2];
     (void)EMBED_CALL(reddo2d_edit_values.read, Reddo2dEditCfg, .pose_read = pose, .drag = drag, .tool = tool,
                      .axes = values_axes(read->at), .transform_out = value);
-    const float number = values_acted(read->act, values_shown(read->at, value[second]), read->operand);
+    const float number = skeleton_editor_number_acted(read->act, values_shown(read->at, value[second]), read->operand);
     return EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = pose, .drag = drag, .tool = tool,
                       .axes = g_skeleton_editor.axes, .options = second, .x = values_shown(read->at, number),
                       .values_out = values);
@@ -401,7 +405,7 @@ static int values_put(unsigned int at, char act, float operand, float base, unsi
     ValuesRead read = {.line = s_values.line,
                        .puts = 1,
                        .at = at,
-                       .number = values_shown(at, values_acted(act, base, operand)),
+                       .number = values_shown(at, skeleton_editor_number_acted(act, base, operand)),
                        .act = act,
                        .operand = operand,
                        .continues = continues};
@@ -461,6 +465,15 @@ static int values_number_read(const char *text, unsigned long long length, float
     return ((after + part) == length) && ((whole + part) != 0ULL);
 }
 
+int skeleton_editor_number_read(const char *text, unsigned long long length, char *act, float *number)
+{
+    const char first = (length != 0ULL) ? text[0] : '\0';
+    const int relative = (first == '+') || (first == '*') || (first == '/');
+    const unsigned long long from = relative ? 1ULL : 0ULL;
+    *act = relative ? first : '=';
+    return values_number_read(text + from, length - from, number) && ((first != '/') || (*number != 0.0f));
+}
+
 const char *skeleton_editor_value_text(unsigned int at)
 {
     return values_showing(at) ? s_values.text[values_axes(at)][at] : NULL;
@@ -473,15 +486,10 @@ int skeleton_editor_value_typed(unsigned int at, const char *text, unsigned long
         return 0;
     }
     const float value = s_values.number[values_axes(at)][at];
-    const char first = (length != 0ULL) ? text[0] : '\0';
-    const int relative = (first == '+') || (first == '*') || (first == '/');
-    const unsigned long long from = relative ? 1ULL : 0ULL;
+    char act = '=';
     float number = 0.0f;
-    if (!values_number_read(text + from, length - from, &number) || ((first == '/') && (number == 0.0f)))
-    {
-        return 0;
-    }
-    return values_put(at, relative ? first : '=', number, value, VIEW_DRAG_NONE, 0);
+    return skeleton_editor_number_read(text, length, &act, &number) &&
+           values_put(at, act, number, value, VIEW_DRAG_NONE, 0);
 }
 
 int skeleton_editor_value_stepped(unsigned int at, float steps, int fine)
