@@ -9,6 +9,7 @@
 #include "../../codecs/zstd/zstd.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
+#include "map_grid.h"
 #include "map_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -19,6 +20,14 @@ static const char s_digits[] = "0123456789";
 // the most digits of a gid, and the top of a gid with its flips
 #define MAP_GID_DIGITS 10u
 #define MAP_GID_TOP 4294967295.0
+
+// The orientations of a map that the read takes, each at the place of its code. The word `oblique` of Tiled has no row
+static const char *const s_orientations[] = {"orthogonal", "isometric", "staggered", "hexagonal"};
+static const StatementWords s_orientation_words = {s_orientations,
+                                                   (unsigned int)(sizeof(s_orientations) / sizeof(s_orientations[0]))};
+
+_Static_assert((sizeof(s_orientations) / sizeof(s_orientations[0])) == (REDDO2D_MAP_HEXAGONAL + 1u),
+               "each orientation of map.h must have its word");
 
 StatementWord map_word(const MapSource *source, unsigned int node, const char *name)
 {
@@ -119,11 +128,36 @@ static unsigned int map_truth(StatementWord word, unsigned int *value)
     return ((word.text == NULL) || (truth == 1u) || (other == 1u)) ? REDDO2D_READ : REDDO2D_NUMBER;
 }
 
+// The grid of the map at the node `node` into `map`: its orientation, the side of its hexagon, and its stagger. A map
+// with no orientation is orthogonal. Each word of the axis but `x` is y, and each word of the index but `even` is odd,
+// as Tiled reads them. The answer is REDDO2D_READ, REDDO2D_NUMBER, REDDO2D_RANGE, or REDDO2D_UNKNOWN for a word of no
+// orientation
+static unsigned int map_grid_filled(const MapSource *source, unsigned int node, Reddo2dMap *map)
+{
+    const StatementWord orientation = map_word(source, node, "orientation");
+    map->orientation = REDDO2D_MAP_ORTHOGONAL;
+    map->stagger_x = statement_word_is(map_word(source, node, "staggeraxis"), "x") ? 1u : 0u;
+    map->stagger_even = statement_word_is(map_word(source, node, "staggerindex"), "even") ? 1u : 0u;
+    const unsigned int answer = (orientation.text != NULL)
+                                    ? statement_code(orientation, &s_orientation_words, &map->orientation)
+                                    : REDDO2D_READ;
+    return (answer == REDDO2D_READ) ? map_whole(map_word(source, node, "hexsidelength"), 4096.0, &map->hex_side)
+                                    : answer;
+}
+
+// Whether each cell of `map` has a width and a height, and each way from a cell to the next is above 0. A staggered
+// grid halves its tile in whole pixels, and thus a tile 1 pixel wide or high gives it a cell with no side
+static int map_grid_sided(const Reddo2dMap *map)
+{
+    Reddo2dGridForm form;
+    EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
+    return (form.cell_width > 0) && (form.cell_height > 0) && (form.cell_pitch > 0) && (form.line_pitch > 0);
+}
+
 unsigned int map_head_filled(MapRead *read, unsigned int node)
 {
     const MapSource *const source = read->source;
     Reddo2dMap *const map = read->map;
-    const StatementWord orientation = map_word(source, node, "orientation");
     unsigned int infinite = 0u;
     unsigned int tile_width = 0u;
     unsigned int tile_height = 0u;
@@ -133,13 +167,11 @@ unsigned int map_head_filled(MapRead *read, unsigned int node)
     answer = (answer == REDDO2D_READ) ? map_whole(map_word(source, node, "height"), 65535.0, &map->height) : answer;
     answer = (answer == REDDO2D_READ) ? map_whole(map_word(source, node, "tilewidth"), 4096.0, &tile_width) : answer;
     answer = (answer == REDDO2D_READ) ? map_whole(map_word(source, node, "tileheight"), 4096.0, &tile_height) : answer;
+    answer = (answer == REDDO2D_READ) ? map_grid_filled(source, node, map) : answer;
+    answer = ((answer == REDDO2D_READ) && (infinite == 1u)) ? REDDO2D_UNKNOWN : answer;
     if (answer != REDDO2D_READ)
     {
         return answer;
-    }
-    if (((orientation.text != NULL) && !statement_word_is(orientation, "orthogonal")) || (infinite == 1u))
-    {
-        return REDDO2D_UNKNOWN;
     }
     if ((map->width == 0u) || (map->height == 0u) || (tile_width == 0u) || (tile_height == 0u))
     {
@@ -147,6 +179,10 @@ unsigned int map_head_filled(MapRead *read, unsigned int node)
     }
     map->tile_width = tile_width;
     map->tile_height = tile_height;
+    if (!map_grid_sided(map))
+    {
+        return REDDO2D_RANGE;
+    }
     // a map of 65535 by 65535 tiles at most, whose product fits 64 bits
     return (((unsigned long long)map->width * map->height) > REDDO2D_MAP_PLACES) ? REDDO2D_TOO_LARGE : REDDO2D_READ;
 }

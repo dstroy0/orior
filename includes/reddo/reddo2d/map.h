@@ -1,16 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map.h: the read of a map of Tiled, in TMX through xml.h or in TMJ through cfg_json.h. The words are Tiled's. A map
-// is orthogonal and finite, and its tiles have a width and a height. It holds its tilesets, its layers of tiles, of
-// objects and of images, and the objects of its object layers. A group passes its offset, its parallax, its opacity and
-// its visibility to the layers inside it. The map keeps each layer with what it takes.
+// is orthogonal, isometric, staggered or hexagonal, and it is finite. Its tiles have a width and a height.
+//
+// The map holds its tilesets, its layers of tiles, of objects and of images, and the objects of its object layers. A
+// group passes its offset, its parallax, its opacity and its visibility to the layers inside it. The map keeps each
+// layer with what it takes.
 //
 // The data of a layer of tiles is CSV, or base64 with no compression, zlib, gzip, or zstd. Each tile is its gid, with
 // the flips of Tiled in its top four bits. A tileset that a map names by its `source` reads from its own TSX or TSJ
 // file, which the caller gives. A property of a tile that is a bool and true is a flag of the tile.
 //
 // Last, the finish gives each flag a bit, and each place of the map the bits of its tiles in all the layers. The flag
-// `solid` fills the grid of solid tiles of the physics, by rows and by columns (map.c)
+// `solid` fills the grid of solid tiles of the physics, by rows and by columns (map.c). That grid is a box for each
+// cell, and thus only an orthogonal map can hold a solid tile
 #ifndef REDDO2D_MAP_H
 #define REDDO2D_MAP_H
 #include "../../platform/platform_pool.h"
@@ -129,8 +132,7 @@ typedef struct
 //
 // Then it holds its orientation, a code of REDDO2D_MAP_ORTHOGONAL and those after it. A hexagonal map holds the side of
 // its hexagon in pixels. A staggered or hexagonal map holds 1 where it staggers on x, else 0 for y. Then it holds 1
-// where the first row or column moves, as the index `even` of Tiled has it. The read takes an orthogonal map alone, and
-// gives each of these four a 0.
+// where the first row or column moves, as the index `even` of Tiled has it.
 //
 // Then come its tables, each with its count. They are the layers, the tilesets, the objects, and the gids of its layers
 // of tiles, layer after layer. Last of them are the flags of the tilesets in the map file.
@@ -209,9 +211,10 @@ typedef struct
 // The `length` bytes at `text` read into `map` as TMX or TMJ, its cells taken for `owner` on the persistent tier where
 // `persistent` is 1, else the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_MARKUP for a file that does not read as XML or JSON, or that has no map.
-// - REDDO2D_UNKNOWN for a map that is not orthogonal, an infinite map, or data in a form that Tiled does not write.
+// - REDDO2D_UNKNOWN for an oblique map, an infinite map, or data in a form that Tiled does not write.
 // - REDDO2D_NUMBER for a number or data that does not read, and REDDO2D_RANGE for a number past its bounds. A map or a
-//   tile with no width or no height is past its bounds. So are data of another count of tiles than the map.
+//   tile with no width or no height is past its bounds. So is a staggered or a hexagonal map whose cells have none, as
+//   those of a tile 1 pixel wide. So are data of another count of tiles than the map.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES or a path past REDDO2D_MAP_PATH_BYTES.
 // - REDDO2D_TOO_LARGE for a table past its bound, and REDDO2D_NO_CELL.
 //
@@ -223,6 +226,7 @@ unsigned int reddo2d_map_tileset_read(const Reddo2dMapCfg *args);
 // The finish of `map` after the read of each tileset. It gives the bits of the flags, of each gid and of each place,
 // and the grid of solid tiles. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_NAME_UNKNOWN for a tileset that the caller did not read, or a gid of no tileset.
+// - REDDO2D_UNKNOWN for a map that is not orthogonal with a layer that holds a solid tile, at the line of that layer.
 // - REDDO2D_TABLE_FULL for more names of flags than REDDO2D_MAP_FLAGS, and REDDO2D_NO_CELL.
 unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args);
 // The bit of the flag `name` of `map_read` after its finish, REDDO2D_NONE where no tile has the flag

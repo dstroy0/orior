@@ -315,30 +315,35 @@ static void map_gid_bits(Reddo2dMap *map)
 }
 
 // The bits of each place of `map` from the gids of each layer of tiles at it. Then the grid of its solid tiles, by
-// rows and by columns. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line of a layer that holds a gid of
-// no tileset
+// rows and by columns. The answer is REDDO2D_READ, or a refusal with the line of a layer. It is REDDO2D_NAME_UNKNOWN
+// for a layer with a gid of no tileset. It is REDDO2D_UNKNOWN for a solid tile of a map that is not orthogonal. The box
+// of its cell is not the shape of the cell
 static unsigned int map_places(Reddo2dMap *map, unsigned int *line_out)
 {
     const unsigned int places = map->width * map->height;
     const unsigned int bit = map_name_bit(map, s_solid);
     const embed_u32 solid = (bit == REDDO2D_NONE) ? 0u : (1u << bit);
+    const embed_u32 refused = (map->orientation == REDDO2D_MAP_ORTHOGONAL) ? 0u : solid;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = map->bits, .val = 0, .bytes = (size_t)places * sizeof(embed_u32));
     map->flips = 0u;
     for (unsigned int at = 0u; at < map->layers_count; at += 1u)
     {
         const Reddo2dMapLayer *const layer = &map->layers[at];
         unsigned int outside = 0u;
+        embed_u32 bits = 0u;
         for (unsigned int place = 0u; (layer->kind == REDDO2D_MAP_TILE_LAYER) && (place < places); place += 1u)
         {
             map->flips |= map->gids[layer->first + place] & ~REDDO2D_MAP_GID;
             const embed_u32 gid = map->gids[layer->first + place] & REDDO2D_MAP_GID;
             outside |= (gid >= map->gid_end) ? 1u : 0u;
-            map->bits[place] |= map->gid_bits[(gid < map->gid_end) ? gid : 0u];
+            const embed_u32 held = map->gid_bits[(gid < map->gid_end) ? gid : 0u];
+            map->bits[place] |= held;
+            bits |= held;
         }
-        if (outside != 0u)
+        if ((outside != 0u) || ((bits & refused) != 0u))
         {
             *line_out = layer->line;
-            return REDDO2D_NAME_UNKNOWN;
+            return (outside != 0u) ? REDDO2D_NAME_UNKNOWN : REDDO2D_UNKNOWN;
         }
     }
     for (unsigned int row = 0u; row < map->height; row += 1u)

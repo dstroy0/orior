@@ -3,8 +3,10 @@
 // map_test.c: the check of the read of a map of Tiled. A TMX map reads with its tilesets, its layers, its groups and
 // its objects, and its tileset of a TSX file reads after it. The finish gives the flags their bits, each place the
 // bits of its tiles, and the grid of solid tiles. The same map in TMJ, with a tileset of a TSJ file, gives the same
-// tables. The data of a layer reads the same in base64 with no compression, zlib, gzip and zstd. Last, each refusal
-// comes with its line
+// tables.
+//
+// The data of a layer reads the same in base64 with no compression, zlib, gzip and zstd. An isometric, a staggered and
+// a hexagonal map each read with their grid. Last, each refusal comes with its line
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
@@ -244,6 +246,70 @@ static void base64_checked(void)
     cli_check(base64_read("zstd", "KLUv/SAwtQAAYAAAAwAAgAUABAAAAAMAOMMsjGAACw=="), "base64 data in zstd reads");
 }
 
+// Whether the map `text` reads and finishes with the orientation `orientation`, the side `side`, and the stagger on x
+// and the index `even` as `across` and `even`. The call gives back the map
+static int grid_reads(const char *text, unsigned int orientation, unsigned int side, unsigned int across,
+                      unsigned int even)
+{
+    unsigned int line = 0u;
+    const int read = (read_of(&s_map, text, &line) == REDDO2D_READ) &&
+                     (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner,
+                                 .line_out = &line) == REDDO2D_READ) &&
+                     (s_map.orientation == orientation) && (s_map.hex_side == side) && (s_map.stagger_x == across) &&
+                     (s_map.stagger_even == even);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    return read;
+}
+
+static void orientations_checked(void)
+{
+    static const char hexagonal[] = "<map orientation=\"hexagonal\" width=\"4\" height=\"3\" tilewidth=\"16\" "
+                                    "tileheight=\"16\" hexsidelength=\"8\" staggeraxis=\"x\" staggerindex=\"even\"/>";
+    static const char hexagonal_json[] =
+        "{\"orientation\": \"hexagonal\", \"width\": 4, \"height\": 3, \"tilewidth\": 16, \"tileheight\": 16,\n"
+        " \"hexsidelength\": 8, \"staggeraxis\": \"x\", \"staggerindex\": \"even\", \"layers\": []}";
+    cli_check(grid_reads(hexagonal, REDDO2D_MAP_HEXAGONAL, 8u, 1u, 1u),
+              "a hexagonal map reads with its side, its axis and its index");
+    cli_check(grid_reads(hexagonal_json, REDDO2D_MAP_HEXAGONAL, 8u, 1u, 1u),
+              "a hexagonal map in TMJ reads as the same map in TMX");
+    cli_check(grid_reads("<map orientation=\"isometric\" width=\"4\" height=\"3\" tilewidth=\"32\" tileheight=\"16\"/>",
+                         REDDO2D_MAP_ISOMETRIC, 0u, 0u, 0u),
+              "an isometric map reads");
+    cli_check(grid_reads("<map orientation=\"staggered\" width=\"4\" height=\"3\" tilewidth=\"32\" tileheight=\"16\"/>",
+                         REDDO2D_MAP_STAGGERED, 0u, 0u, 0u),
+              "a staggered map that gives no axis and no index staggers on y, and its odd rows move");
+    cli_check(grid_reads("<map orientation=\"staggered\" width=\"4\" height=\"3\" tilewidth=\"32\" tileheight=\"16\" "
+                         "staggeraxis=\"y\" staggerindex=\"odd\"/>",
+                         REDDO2D_MAP_STAGGERED, 0u, 0u, 0u),
+              "the axis y and the index odd are those of a map that gives none");
+    cli_check(grid_reads("<map orientation=\"orthogonal\" width=\"4\" height=\"3\" tilewidth=\"1\" tileheight=\"1\"/>",
+                         REDDO2D_MAP_ORTHOGONAL, 0u, 0u, 0u) &&
+                  grid_reads("<map width=\"4\" height=\"3\" tilewidth=\"1\" tileheight=\"1\"/>", REDDO2D_MAP_ORTHOGONAL,
+                             0u, 0u, 0u),
+              "a map with no orientation is orthogonal, and its tile can be 1 pixel wide and high");
+}
+
+// An isometric map of 1 by 1 with 2 layers. Its tile 1 is solid, and its second layer, at the line 4, holds `gid`
+#define CHECK_SOLID(gid)                                                                                               \
+    "<map orientation=\"isometric\" width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"8\">\n"                     \
+    "<tileset firstgid=\"1\" tilecount=\"2\"><tile id=\"1\"><properties>"                                              \
+    "<property name=\"solid\" type=\"bool\" value=\"true\"/></properties></tile></tileset>\n"                          \
+    "<layer><data encoding=\"csv\">1</data></layer>\n"                                                                 \
+    "<layer><data encoding=\"csv\">" gid "</data></layer></map>"
+
+static void solids_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((read_of(&s_map, CHECK_SOLID("2"), &line) == REDDO2D_READ) &&
+                  (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner,
+                              .line_out = &line) == REDDO2D_UNKNOWN) &&
+                  (line == 4u),
+              "an isometric map with a solid tile does not finish, at the line of the layer that holds the tile");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check(grid_reads(CHECK_SOLID("1"), REDDO2D_MAP_ISOMETRIC, 0u, 0u, 0u),
+              "an isometric map finishes where no layer holds the solid tile of its tileset");
+}
+
 // the answer of the read of `text`, and whether its line is `line`
 static int refused(const char *text, unsigned int answer, unsigned int line)
 {
@@ -259,9 +325,20 @@ static void refusals_checked(void)
     cli_check(refused("{\"layers\": [1, ]}", REDDO2D_MARKUP, 1u),
               "a JSON array with a comma before its close is no map");
     cli_check(refused("<tileset/>", REDDO2D_MARKUP, 0u), "a file with no map element is no map");
-    cli_check(refused("<map orientation=\"isometric\" width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"/>",
+    cli_check(refused("<map orientation=\"oblique\" width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"/>",
                       REDDO2D_UNKNOWN, 1u),
-              "a map that is not orthogonal is refused");
+              "an oblique map is refused");
+    cli_check(refused("<map orientation=\"staggered\" width=\"1\" height=\"1\" tilewidth=\"1\" tileheight=\"8\"/>",
+                      REDDO2D_RANGE, 1u),
+              "a staggered map whose tile is 1 pixel wide has a cell with no width, and it is refused");
+    cli_check(refused("<map orientation=\"hexagonal\" width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"\n"
+                      " hexsidelength=\"4097\"/>",
+                      REDDO2D_RANGE, 1u),
+              "a side of a hexagon past 4096 pixels is past its bounds");
+    cli_check(refused("<map orientation=\"hexagonal\" width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"\n"
+                      " hexsidelength=\"long\"/>",
+                      REDDO2D_NUMBER, 1u),
+              "a side of a hexagon that is no number is refused");
     cli_check(
         refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\" infinite=\"1\"/>", REDDO2D_UNKNOWN, 1u),
         "an infinite map is refused");
@@ -321,6 +398,8 @@ int program_main(int word_count, char **words)
     tmx_checked();
     tmj_checked();
     base64_checked();
+    orientations_checked();
+    solids_checked();
     refusals_checked();
     return cli_on_check();
 }

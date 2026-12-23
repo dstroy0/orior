@@ -8,9 +8,8 @@
 // A tile that turns across its diagonal is as wide as it was high, and then it turns over across and down. The bit of
 // the turn of a hexagon changes nothing on an orthogonal map.
 //
-// The read takes an orthogonal map alone. Thus the check of an isometric or a hexagonal map reads an orthogonal one and
-// then sets the grid of the map. The tiles of those maps stand at the bottom left of the box of their cells. A
-// lower line draws over the line above it
+// The tiles of an isometric or a hexagonal map stand at the bottom left of the box of their cells. A lower line draws
+// over the line above it. The scene refuses a hexagonal map with a tile that turns
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -61,10 +60,16 @@ static const char s_atlas_text[] = "a.png\n"
                                    "hero\n"
                                    "  bounds: 0, 0, 4, 4\n";
 
-// A map of `columns` by `rows` cells of `wide` by `high` pixels, with the gids `gids` in its one layer. Its one tile is
-// 16 by 8 pixels and has the flag `shadow`
-#define CHECK_MAP(columns, rows, wide, high, gids)                                                                     \
-    "<map width=\"" columns "\" height=\"" rows "\" tilewidth=\"" wide "\" tileheight=\"" high "\">"                   \
+// the attributes of the grid of each map of the check
+#define CHECK_ORTHOGONAL "orientation=\"orthogonal\""
+#define CHECK_ISOMETRIC "orientation=\"isometric\""
+#define CHECK_HEXAGONAL "orientation=\"hexagonal\" hexsidelength=\"4\""
+#define CHECK_HEXAGONAL_X CHECK_HEXAGONAL " staggeraxis=\"x\""
+
+// A map with the grid `grid` of `columns` by `rows` cells of `wide` by `high` pixels, with the gids `gids` in its one
+// layer. Its one tile is 16 by 8 pixels and has the flag `shadow`
+#define CHECK_GRID(grid, columns, rows, wide, high, gids)                                                              \
+    "<map " grid " width=\"" columns "\" height=\"" rows "\" tilewidth=\"" wide "\" tileheight=\"" high "\">"          \
     "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">"              \
     "<image source=\"tiles.png\" width=\"16\" height=\"8\"/>"                                                          \
     "<tile id=\"0\"><properties><property name=\"shadow\" type=\"bool\" value=\"true\"/></properties></tile>"          \
@@ -72,10 +77,13 @@ static const char s_atlas_text[] = "a.png\n"
     "<layer name=\"ground\" width=\"" columns "\" height=\"" rows "\"><data encoding=\"csv\">" gids "</data></layer>"  \
     "</map>"
 
-// A map of 2 by 2 cells of `wide` by `high` pixels, with the gids `gids` in its one layer. Its two tiles are 8 by 8
-// pixels, the left half and the right half of the image of the tile of CHECK_MAP
-#define CHECK_HALVES(wide, high, gids)                                                                                 \
-    "<map width=\"2\" height=\"2\" tilewidth=\"" wide "\" tileheight=\"" high "\">"                                    \
+// the orthogonal map of CHECK_GRID
+#define CHECK_MAP(columns, rows, wide, high, gids) CHECK_GRID(CHECK_ORTHOGONAL, columns, rows, wide, high, gids)
+
+// A map with the grid `grid` of 2 by 2 cells of `wide` by `high` pixels, with the gids `gids` in its one layer. Its two
+// tiles are 8 by 8 pixels, the left half and the right half of the image of the tile of CHECK_GRID
+#define CHECK_HALVES(grid, wide, high, gids)                                                                           \
+    "<map " grid " width=\"2\" height=\"2\" tilewidth=\"" wide "\" tileheight=\"" high "\">"                           \
     "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">"               \
     "<image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>"                                                \
     "<layer name=\"ground\" width=\"2\" height=\"2\"><data encoding=\"csv\">" gids "</data></layer></map>"
@@ -281,10 +289,9 @@ static int viewed_at(int x, int y)
 // starts at 4, 6
 static void grids_checked(void)
 {
-    const int isometric = texts_read(s_text, CHECK_HALVES("16", "8", "1,0,0,2"));
-    s_map.orientation = REDDO2D_MAP_ISOMETRIC;
-    cli_check(isometric && scene_shown() && pixel_is(9u, 1u, CHECK_GRAY) && pixel_is(9u, 9u, CHECK_YELLOW) &&
-                  pixel_is(17u, 1u, CHECK_BLACK) && pixel_is(9u, 17u, CHECK_BLACK) && pixel_is(7u, 1u, CHECK_BLACK),
+    cli_check(shown_of(s_text, CHECK_HALVES(CHECK_ISOMETRIC, "16", "8", "1,0,0,2")) && pixel_is(9u, 1u, CHECK_GRAY) &&
+                  pixel_is(9u, 9u, CHECK_YELLOW) && pixel_is(17u, 1u, CHECK_BLACK) && pixel_is(9u, 17u, CHECK_BLACK) &&
+                  pixel_is(7u, 1u, CHECK_BLACK),
               "the tiles of an isometric map stand at the bottom left of the box of their cells");
     cli_check(viewed_at(15, 15) && pixel_is(0u, 0u, CHECK_YELLOW) && pixel_is(1u, 0u, CHECK_BLACK) &&
                   pixel_is(0u, 1u, CHECK_BLACK),
@@ -292,16 +299,41 @@ static void grids_checked(void)
     cli_check(viewed_at(-23, -15) && pixel_is(31u, 23u, CHECK_YELLOW) && pixel_is(31u, 15u, CHECK_GRAY) &&
                   pixel_is(30u, 15u, CHECK_BLACK) && pixel_is(30u, 23u, CHECK_BLACK),
               "a view that ends at the first column of a tile shows that column");
-    const int hexagonal = texts_read(s_text, CHECK_HALVES("8", "8", "1,1,2,0"));
-    s_map.orientation = REDDO2D_MAP_HEXAGONAL;
-    s_map.hex_side = 4u;
-    cli_check(hexagonal && scene_shown() && pixel_is(5u, 5u, CHECK_GRAY) && pixel_is(5u, 7u, CHECK_YELLOW) &&
-                  pixel_is(1u, 7u, CHECK_GRAY) && pixel_is(13u, 13u, CHECK_BLACK),
+    cli_check(shown_of(s_text, CHECK_HALVES(CHECK_HEXAGONAL, "8", "8", "1,1,2,0")) && pixel_is(5u, 5u, CHECK_GRAY) &&
+                  pixel_is(5u, 7u, CHECK_YELLOW) && pixel_is(1u, 7u, CHECK_GRAY) && pixel_is(13u, 13u, CHECK_BLACK),
               "a lower line of a hexagonal map draws over the line above it");
-    s_map.stagger_x = 1u;
-    cli_check(scene_shown() && pixel_is(0u, 0u, CHECK_GRAY) && pixel_is(6u, 5u, CHECK_GRAY) &&
-                  pixel_is(13u, 11u, CHECK_GRAY) && pixel_is(0u, 8u, CHECK_YELLOW) && pixel_is(13u, 12u, CHECK_BLACK),
+    cli_check(shown_of(s_text, CHECK_HALVES(CHECK_HEXAGONAL_X, "8", "8", "1,1,2,0")) && pixel_is(0u, 0u, CHECK_GRAY) &&
+                  pixel_is(6u, 5u, CHECK_GRAY) && pixel_is(13u, 11u, CHECK_GRAY) && pixel_is(0u, 8u, CHECK_YELLOW) &&
+                  pixel_is(13u, 12u, CHECK_BLACK),
               "a hexagonal map that staggers on x puts its second column half a cell lower");
+}
+
+// Whether the scene refuses the map `map` with REDDO2D_RANGE at the line 4 of the game, which names the map
+static int turn_refused(const char *map)
+{
+    unsigned int line = 0u;
+    s_atlases[0] = &s_atlas;
+    s_maps[0] = &s_map;
+    return texts_read(s_text, map) &&
+           (EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
+                       .atlases = s_atlases, .maps = s_maps, .owner = g_view_owner,
+                       .line_out = &line) == REDDO2D_RANGE) &&
+           (line == 4u);
+}
+
+// The gid 536870914 has the turn of 60 degrees, and the gid 268435458 the turn of 120 degrees. The gid 3221225473
+// flips across and down
+static void hexagon_turns_checked(void)
+{
+    cli_check(turn_refused(CHECK_HALVES(CHECK_HEXAGONAL, "8", "8", "1,536870914,0,0")) &&
+                  turn_refused(CHECK_HALVES(CHECK_HEXAGONAL, "8", "8", "1,268435458,0,0")),
+              "a scene refuses a hexagonal map with a turned tile, at the line of the map");
+    cli_check(shown_of(s_text, CHECK_HALVES(CHECK_HEXAGONAL, "8", "8", "3221225473,0,0,0")) &&
+                  pixel_is(0u, 0u, CHECK_GRAY),
+              "a tile of a hexagonal map flips across and down");
+    cli_check(shown_of(s_text, CHECK_HALVES(CHECK_ISOMETRIC, "16", "8", "536870913,0,0,0")) &&
+                  pixel_is(9u, 1u, CHECK_GRAY),
+              "a tile of an isometric map turns across its diagonal");
 }
 
 // whether an edge of the surface goes from x0, y0 to x1, y1
@@ -329,31 +361,27 @@ static void shadows_checked(void)
               "the sides of a shadow tile are 16 pixels across and 8 pixels down");
 }
 
-// The lit game shown with the map `map`, whose grid takes the orientation `orientation` and a side of 4 for a
-// hexagon. The answer is the count of the edges, REDDO2D_NONE for a refusal
-static unsigned int edges_of(const char *map, unsigned int orientation)
+// the lit game shown with the map `map`: the count of the edges, REDDO2D_NONE for a refusal
+static unsigned int edges_of(const char *map)
 {
-    const int read = texts_read(s_lit_text, map);
-    s_map.orientation = orientation;
-    s_map.hex_side = 4u;
-    return (read && scene_shown()) ? s_compositor.surface[0].edges : REDDO2D_NONE;
+    return shown_of(s_lit_text, map) ? s_compositor.surface[0].edges : REDDO2D_NONE;
 }
 
 // The cells of the isometric map are 16 by 8, and the box of the cell 0, 0 starts at 8, 0. The cells of the hexagonal
 // map are 8 by 8, and its cell 0, 1 starts at 4, 6
 static void slants_checked(void)
 {
-    cli_check((edges_of(CHECK_MAP("2", "2", "16", "8", "1,0,0,0"), REDDO2D_MAP_ISOMETRIC) == 4u) &&
+    cli_check((edges_of(CHECK_GRID(CHECK_ISOMETRIC, "2", "2", "16", "8", "1,0,0,0")) == 4u) &&
                   edge_found(16.0f, 0.0f, 8.0f, 4.0f) && edge_found(8.0f, 4.0f, 16.0f, 8.0f) &&
                   edge_found(16.0f, 8.0f, 24.0f, 4.0f) && edge_found(24.0f, 4.0f, 16.0f, 0.0f),
               "a shadow tile of an isometric map gives the four sides of its diamond");
     const CompositorEdge *const first = &s_compositor.surface[0].edge[0];
     cli_check((first->x0 == 16.0f) && (first->y0 == 0.0f) && (first->x1 == 8.0f) && (first->y1 == 4.0f),
               "the upper left side of the diamond comes first");
-    cli_check((edges_of(CHECK_MAP("2", "2", "16", "8", "1,1,0,0"), REDDO2D_MAP_ISOMETRIC) == 6u) &&
+    cli_check((edges_of(CHECK_GRID(CHECK_ISOMETRIC, "2", "2", "16", "8", "1,1,0,0")) == 6u) &&
                   !edge_found(16.0f, 8.0f, 24.0f, 4.0f) && !edge_found(24.0f, 4.0f, 16.0f, 8.0f),
               "two shadow tiles beside each other on an isometric map cover one side each");
-    cli_check((edges_of(CHECK_MAP("2", "2", "8", "8", "1,0,1,0"), REDDO2D_MAP_HEXAGONAL) == 10u) &&
+    cli_check((edges_of(CHECK_GRID(CHECK_HEXAGONAL, "2", "2", "8", "8", "1,0,1,0")) == 10u) &&
                   edge_found(0.0f, 2.0f, 0.0f, 6.0f) && edge_found(0.0f, 6.0f, 4.0f, 8.0f) &&
                   !edge_found(4.0f, 8.0f, 8.0f, 6.0f) && edge_found(4.0f, 8.0f, 4.0f, 12.0f),
               "two shadow tiles on two lines of a hexagonal map give ten sides");
@@ -369,6 +397,7 @@ int program_main(int word_count, char **words)
     reach_checked();
     turns_checked();
     grids_checked();
+    hexagon_turns_checked();
     shadows_checked();
     slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);

@@ -272,7 +272,10 @@ static unsigned int scene_map_uses_put(const Reddo2dSceneCfg *args, Reddo2dScene
     for (unsigned int file = 0u; file < game->count.maps; file += 1u)
     {
         const Reddo2dMap *const map = args->maps[file];
-        unsigned int answer = REDDO2D_READ;
+        // the turns of a tile of a hexagonal map are 60 and 120 degrees, which no flip of a region gives
+        const embed_u32 turns = map->flips & (REDDO2D_MAP_FLIP_DIAGONAL | REDDO2D_MAP_TURN);
+        unsigned int answer =
+            ((map->orientation == REDDO2D_MAP_HEXAGONAL) && (turns != 0u)) ? REDDO2D_RANGE : REDDO2D_READ;
         for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < map->tilesets_count); at += 1u)
         {
             const Reddo2dMapTileset *const tileset = &map->tilesets[at];

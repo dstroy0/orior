@@ -61,15 +61,16 @@ static const char s_flat_text[] =
     " <objectgroup><object type=\"hero\" x=\"16\" y=\"16\"/></objectgroup>\n"
     "</map>\n";
 
-// a room of 2 by 2 tiles of 16 by 8 pixels, with a spike at the column 1 of the row 1, and the hero
-static const char s_diamond_text[] =
-    "<map orientation=\"orthogonal\" width=\"2\" height=\"2\" tilewidth=\"16\" tileheight=\"8\">\n"
-    " <tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">\n"
-    "  <tile id=\"1\"><properties><property name=\"spike\" type=\"bool\" value=\"true\"/></properties></tile>\n"
-    " </tileset>\n"
-    " <layer name=\"ground\" width=\"2\" height=\"2\"><data encoding=\"csv\">1,1,1,2</data></layer>\n"
-    " <objectgroup><object type=\"hero\" x=\"16\" y=\"4\"/></objectgroup>\n"
-    "</map>\n";
+// a room with the grid `grid` of 2 by 2 tiles of 16 by 8 pixels, with a spike at the column 1 of the row 1, and the
+// hero
+#define ROOM_SLANTED(grid)                                                                                             \
+    "<map " grid " width=\"2\" height=\"2\" tilewidth=\"16\" tileheight=\"8\">\n"                                      \
+    " <tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">\n"           \
+    "  <tile id=\"1\"><properties><property name=\"spike\" type=\"bool\" value=\"true\"/></properties></tile>\n"       \
+    " </tileset>\n"                                                                                                    \
+    " <layer name=\"ground\" width=\"2\" height=\"2\"><data encoding=\"csv\">1,1,1,2</data></layer>\n"                 \
+    " <objectgroup><object type=\"hero\" x=\"16\" y=\"4\"/></objectgroup>\n"                                           \
+    "</map>\n"
 
 // a room of 8 by 2 tiles with the hero alone
 static const char s_two_text[] =
@@ -293,26 +294,37 @@ static void sides_checked(void)
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
 }
 
-// the read takes an orthogonal map alone, and thus the check sets the grid of a map after its read
-static void grids_checked(void)
+// Whether the map `text` reads, and its room begins at `width` by `height` pixels. The call gives back the map
+static int room_sized(const char *text, int width, int height)
 {
     unsigned int line = 0u;
-    s_one.orientation = REDDO2D_MAP_ISOMETRIC;
-    cli_check((begun(&s_one, &s_two, &line) == REDDO2D_READ) && (s_world.room_width == REDDO2D_FIXED(56)) &&
-                  (s_world.room_height == REDDO2D_FIXED(56)),
-              "an isometric room of 4 by 3 tiles of 16 by 16 pixels is 56 by 56 pixels");
-    s_one.orientation = REDDO2D_MAP_HEXAGONAL;
-    s_one.hex_side = 8u;
-    cli_check((begun(&s_one, &s_two, &line) == REDDO2D_READ) && (s_world.room_width == REDDO2D_FIXED(72)) &&
-                  (s_world.room_height == REDDO2D_FIXED(40)),
-              "a hexagonal room of 4 by 3 tiles of 16 by 16 pixels and a side of 8 is 72 by 40 pixels");
-    s_one.orientation = REDDO2D_MAP_ORTHOGONAL;
-    s_one.hex_side = 0u;
-    const unsigned int read = map_of(&s_other, s_wide_text);
-    s_other.orientation = REDDO2D_MAP_ISOMETRIC;
-    cli_check((read == REDDO2D_READ) && (begun(&s_one, &s_other, &line) == REDDO2D_READ),
-              "an isometric map of 3000 by 1 tiles is 24008 pixels across, and it begins");
+    const int sized = (map_of(&s_other, text) == REDDO2D_READ) && (begun(&s_other, &s_two, &line) == REDDO2D_READ) &&
+                      (s_world.room_width == REDDO2D_FIXED(width)) && (s_world.room_height == REDDO2D_FIXED(height));
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+    return sized;
+}
+
+static void grids_checked(void)
+{
+    cli_check(room_sized("<map orientation=\"isometric\" width=\"4\" height=\"3\" tilewidth=\"16\" "
+                         "tileheight=\"16\"/>",
+                         56, 56),
+              "an isometric room of 4 by 3 tiles of 16 by 16 pixels is 56 by 56 pixels");
+    cli_check(room_sized("<map orientation=\"hexagonal\" hexsidelength=\"8\" width=\"4\" height=\"3\" "
+                         "tilewidth=\"16\" tileheight=\"16\"/>",
+                         72, 40),
+              "a hexagonal room of 4 by 3 tiles of 16 by 16 pixels and a side of 8 is 72 by 40 pixels");
+    cli_check(room_sized("<map orientation=\"hexagonal\" hexsidelength=\"8\" staggeraxis=\"x\" width=\"4\" "
+                         "height=\"3\" tilewidth=\"16\" tileheight=\"16\"/>",
+                         52, 56),
+              "a hexagonal room of the same tiles that staggers on x is 52 by 56 pixels");
+    cli_check(room_sized("<map orientation=\"staggered\" width=\"4\" height=\"3\" tilewidth=\"32\" tileheight=\"16\"/>",
+                         144, 32),
+              "a staggered room of 4 by 3 tiles of 32 by 16 pixels is 144 by 32 pixels");
+    cli_check(room_sized("<map orientation=\"isometric\" width=\"3000\" height=\"1\" tilewidth=\"16\" "
+                         "tileheight=\"16\"/>",
+                         24008, 24008),
+              "an isometric map of 3000 by 1 tiles is 24008 pixels across, and it begins");
 }
 
 // The hero stands at `x`, `y` in the room of `s_other` for one step, with the image scale `xscale`. The answer is its
@@ -340,8 +352,7 @@ static embed_i32 slant_spiked(int x, int y, embed_i32 xscale)
 static void slants_checked(void)
 {
     const embed_i32 whole = REDDO2D_FIXED(1);
-    const unsigned int read = map_of(&s_other, s_diamond_text);
-    s_other.orientation = REDDO2D_MAP_ISOMETRIC;
+    const unsigned int read = map_of(&s_other, ROOM_SLANTED("orientation=\"isometric\""));
     cli_check((read == REDDO2D_READ) && (slant_spiked(8, 6, whole) == REDDO2D_FIXED(3)),
               "an instance that meets the slanted edge of a spike alone runs no tile event");
     cli_check(slant_spiked(9, 6, whole) == REDDO2D_FIXED(2),
@@ -352,9 +363,10 @@ static void slants_checked(void)
     // a mask 12000 times as wide goes past the end of the places
     cli_check(slant_spiked(16, 12, REDDO2D_FIXED(12000)) == REDDO2D_FIXED(2),
               "a mask that goes past the end of the places runs the event of a spike under it");
-    s_other.orientation = REDDO2D_MAP_HEXAGONAL;
-    s_other.hex_side = 4u;
-    cli_check((slant_spiked(32, 10, whole) == REDDO2D_FIXED(2)) && (slant_spiked(21, 3, whole) == REDDO2D_FIXED(3)) &&
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
+    const unsigned int hexagonal = map_of(&s_other, ROOM_SLANTED("orientation=\"hexagonal\" hexsidelength=\"4\""));
+    cli_check((hexagonal == REDDO2D_READ) && (slant_spiked(32, 10, whole) == REDDO2D_FIXED(2)) &&
+                  (slant_spiked(21, 3, whole) == REDDO2D_FIXED(3)) &&
                   (slant_spiked(24, 10, whole) == REDDO2D_FIXED(2)) &&
                   (slant_spiked(20, 10, whole) == REDDO2D_FIXED(3)),
               "the tile event of a hexagonal room goes by the hexagon of the cell");

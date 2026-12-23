@@ -61,7 +61,8 @@ typedef struct
 typedef struct Reddo2dGridCfg Reddo2dGridCfg;
 
 // The form of the grid of `map_read` into `form_out`. The map has a cell, and a side of a tile is 1 to 4096 pixels. A
-// tile 1 pixel wide or high can give a staggered cell with no width or no height, and no other call takes that form
+// tile 1 pixel wide or high can give a staggered cell with no width or no height. No other call takes that form, and
+// the read of a map refuses it
 void reddo2d_grid_formed(const Reddo2dGridCfg *args);
 // The line `line` of the grid of `map_read` with the form `form_read`, into `line_out`. A line has a count of 0 where a
 // map of one column has no cell on it. The line is below the lines of the form

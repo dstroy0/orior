@@ -68,8 +68,8 @@ unsigned int map_whole(StatementWord word, double high, unsigned int *value);
 // the field read as a number into `value`, which keeps its value where the node has no such field
 unsigned int map_number(StatementWord word, double *value);
 
-// The head of the map at the node `node` into the map of `read`: its size, its tiles, and whether it is orthogonal
-// and finite. The answer is REDDO2D_READ or a refusal of reddo2d_map_read
+// The head of the map at the node `node` into the map of `read`: its size, its tiles and its grid. The answer is
+// REDDO2D_READ or a refusal of reddo2d_map_read
 unsigned int map_head_filled(MapRead *read, unsigned int node);
 // The tileset at the node `node` into `tileset`, without its image or its flags. The answer is as above
 unsigned int map_tileset_filled(MapRead *read, unsigned int node, Reddo2dMapTileset *tileset);
