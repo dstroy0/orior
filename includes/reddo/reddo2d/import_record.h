@@ -7,9 +7,14 @@
 //
 // A new import puts each file by three rules:
 // - A file that is not there goes to its path.
-// - A file with the digest of its line goes over itself, as no person changed it.
-// - A file with another digest, or with no line, stays, as a person changed it. The new bytes go beside it as
-//   `<stem>.new<end>`, over the file of that name, and the line keeps its digest. Thus the next import finds the same.
+// - A file with the digest of its line goes over itself, as no person changed it. A file that already has the new bytes
+//   stays as it is and gets their digest, with a line or with none.
+// - Another file stays, as a person changed it. The new bytes go beside it as `<stem>.new<end>`, over the file of that
+//   name, and the line keeps its digest. Thus the next import finds the same.
+//
+// Files that name each other, as an atlas and its pages, are one set. The import asks `changed` for each file of the
+// set before the first one goes. Where a person changed one of them, the whole set goes beside the files that stay.
+// Then each file takes its name from `renamed`, and each put has the file that stays in `against`.
 //
 // The line of a file that an import does not put stays in the record. A record that a person damaged reads as no
 // record, and the third rule then keeps each file that is there (import_record.c)
@@ -55,14 +60,18 @@ typedef struct
 // - REDDO2D_TEXT_LONG for a folder or a name past its bound, and REDDO2D_UNKNOWN for a line end in a word of the head.
 // - REDDO2D_UNREAD where the last record is there and does not read, and REDDO2D_NO_CELL.
 unsigned int reddo2d_import_record_begun(const Reddo2dImportRecordCfg *args);
-// 1 where the file `path` does not go over itself: a person changed it, or it does not read. Else 0. The call writes
-// nothing. An import of files that are one set, as an atlas and its pages, asks this for each of them before the first
-// one goes
+// 1 where the file `path` does not take the `size` bytes at `bytes`: a person changed it, or it does not read. Else 0.
+// The call writes nothing. With `bytes` of NULL, the digest of its line alone decides
 unsigned int reddo2d_import_record_changed(const Reddo2dImportRecordCfg *args);
+// The name that the file `path` gets beside itself, `<stem>.new<end>`, into `path_out` of REDDO2D_ART_PATH bytes. The
+// answer is REDDO2D_READ or REDDO2D_TEXT_LONG
+unsigned int reddo2d_import_record_renamed(const Reddo2dImportRecordCfg *args);
 // The `size` bytes at `bytes` written to the file `path` by the three rules, with its folders made. An import puts each
 // path once. The path of the written file, from the folder of the record, goes into `path_out` of REDDO2D_ART_PATH
-// bytes. It is not `path` where a person changed the file, and `kept` of the record then counts it. The answer is
-// REDDO2D_READ, or one of these:
+// bytes. It is not `path` where a person changed the file, and `kept` of the record then counts it.
+//
+// With `against`, the bytes go to `path` with no test, over the file of that name, and `kept` counts it. `against` is
+// the file of the set that stays, and its line keeps its digest. The answer is REDDO2D_READ, or one of these:
 // - REDDO2D_UNKNOWN for a path that leaves the folder of the record or holds a line end, and REDDO2D_TEXT_LONG.
 // - REDDO2D_UNREAD where the file that is there does not read, REDDO2D_UNWRITTEN, and REDDO2D_NO_CELL.
 unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args);
@@ -81,6 +90,7 @@ struct Reddo2dImportRecordCfg
     const void *bytes;
     unsigned long long size;
     const char *path;
+    const char *against;
     const CellOwner *owner;
     unsigned int text_place;
     char *path_out;
@@ -90,13 +100,15 @@ typedef struct
 {
     unsigned int (*begun)(const Reddo2dImportRecordCfg *args);
     unsigned int (*changed)(const Reddo2dImportRecordCfg *args);
+    unsigned int (*renamed)(const Reddo2dImportRecordCfg *args);
     unsigned int (*put)(const Reddo2dImportRecordCfg *args);
     unsigned int (*ended)(const Reddo2dImportRecordCfg *args);
 } Reddo2dImportRecordNs;
-EMBED_TABLE_LAYOUT(Reddo2dImportRecordNs, begun, changed, put, ended);
+EMBED_TABLE_LAYOUT(Reddo2dImportRecordNs, begun, changed, renamed, put, ended);
 EMBED_TABLE_STORAGE Reddo2dImportRecordNs reddo2d_import_record EMBED_UNUSED = {
     .begun = reddo2d_import_record_begun,
     .changed = reddo2d_import_record_changed,
+    .renamed = reddo2d_import_record_renamed,
     .put = reddo2d_import_record_put,
     .ended = reddo2d_import_record_ended,
 };

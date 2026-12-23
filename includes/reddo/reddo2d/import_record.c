@@ -154,8 +154,10 @@ static int record_files_read(const char *text, unsigned int length, Reddo2dImpor
 // the order of two files by their paths, each with zeros after its end
 static int record_file_order(const void *left, const void *right)
 {
+    // each pointer is a row of the table that the sort or the search has
     const Reddo2dImportFile *const one = (const Reddo2dImportFile *)left;
     const Reddo2dImportFile *const other = (const Reddo2dImportFile *)right;
+    // the difference of two bytes fits an int
     return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->path, .other = other->path, .bytes = REDDO2D_ART_PATH);
 }
 
@@ -289,11 +291,27 @@ static unsigned int record_file_digest(const char *path, unsigned char *digest, 
     return read ? REDDO2D_READ : REDDO2D_UNREAD;
 }
 
-// Whether a person changed the file of `args`, into `changed`, by the digest of `file`, its line in the last record or
-// NULL. The answer is REDDO2D_READ, or a refusal of the path or of the read of the file
-static unsigned int record_changed(const Reddo2dImportRecordCfg *args, const Reddo2dImportFile *file, int *changed)
+// what the file on the disk is to the new import: it takes the new bytes, it already has them, or a person changed it
+enum
 {
-    *changed = 0;
+    RECORD_FREE = 0,
+    RECORD_SAME = 1,
+    RECORD_CHANGED = 2
+};
+
+// 1 where the two digests are the same
+static int record_digest_same(const unsigned char *one, const unsigned char *other)
+{
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = BLAKE3_BYTES) == 0;
+}
+
+// The state of the file of `args` on the disk into `state`. `file` is its line in the last record, and `fresh` is the
+// digest of its new bytes. Each can be NULL. The answer is REDDO2D_READ, or a refusal of the path or of the read of the
+// file
+static unsigned int record_state(const Reddo2dImportRecordCfg *args, const Reddo2dImportFile *file,
+                                 const unsigned char *fresh, unsigned int *state)
+{
+    *state = RECORD_FREE;
     unsigned int answer = record_path_read(args->path);
     char path[REDDO2D_ART_PATH];
     answer = ((answer == REDDO2D_READ) && !record_joined(path, args->record->folder, args->path, ""))
@@ -306,17 +324,26 @@ static unsigned int record_changed(const Reddo2dImportRecordCfg *args, const Red
     }
     unsigned char digest[BLAKE3_BYTES];
     answer = record_file_digest(path, digest, args->owner);
-    *changed = (answer == REDDO2D_READ) &&
-               ((file == NULL) ||
-                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = digest, .other = file->digest, .bytes = BLAKE3_BYTES) != 0));
+    if (answer == REDDO2D_READ)
+    {
+        *state = ((fresh != NULL) && record_digest_same(digest, fresh))         ? RECORD_SAME
+                 : ((file != NULL) && record_digest_same(digest, file->digest)) ? RECORD_FREE
+                                                                                : RECORD_CHANGED;
+    }
     return answer;
 }
 
 unsigned int reddo2d_import_record_changed(const Reddo2dImportRecordCfg *args)
 {
-    int changed = 0;
-    const unsigned int answer = record_changed(args, record_file_found(args->record, args->path), &changed);
-    return ((answer != REDDO2D_READ) || changed) ? 1u : 0u;
+    unsigned char fresh[BLAKE3_BYTES];
+    if (args->bytes != NULL)
+    {
+        blake3(args->bytes, args->size, fresh);
+    }
+    unsigned int state = RECORD_FREE;
+    const unsigned int answer =
+        record_state(args, record_file_found(args->record, args->path), (args->bytes != NULL) ? fresh : NULL, &state);
+    return ((answer != REDDO2D_READ) || (state == RECORD_CHANGED)) ? 1u : 0u;
 }
 
 // The path `path` with `.new` before the end of its name into `out` of REDDO2D_ART_PATH bytes. The end of a name begins
@@ -356,32 +383,47 @@ static unsigned int record_bytes_written(const Reddo2dImportRecordCfg *args, con
     return (made && platform_file_written(whole, args->bytes, args->size)) ? REDDO2D_READ : REDDO2D_UNWRITTEN;
 }
 
+unsigned int reddo2d_import_record_renamed(const Reddo2dImportRecordCfg *args)
+{
+    return record_new_named(args->path_out, args->path) ? REDDO2D_READ : REDDO2D_TEXT_LONG;
+}
+
+// The bytes of `args` written beside a file that stays, to the path in `path_out`. The line of the file that stays
+// keeps its digest, and the end of the record puts it. The answer is that of the write
+static unsigned int record_beside(const Reddo2dImportRecordCfg *args)
+{
+    const unsigned int answer = record_bytes_written(args, args->path_out);
+    args->record->kept += (answer == REDDO2D_READ) ? 1u : 0u;
+    return answer;
+}
+
 unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args)
 {
     Reddo2dImportRecord *const record = args->record;
     Reddo2dImportFile *const file = record_file_found(record, args->path);
-    int changed = 0;
-    unsigned int answer = record_changed(args, file, &changed);
+    unsigned char digest[BLAKE3_BYTES];
+    blake3(args->bytes, args->size, digest);
+    unsigned int state = RECORD_FREE;
+    unsigned int answer =
+        (args->against != NULL) ? record_path_read(args->path) : record_state(args, file, digest, &state);
     if (answer != REDDO2D_READ)
     {
         return answer;
     }
-    if (changed)
+    if (state == RECORD_CHANGED)
     {
-        // the line of the file stays as it is, and the end of the record puts it
-        answer = record_new_named(args->path_out, args->path) ? record_bytes_written(args, args->path_out)
-                                                              : REDDO2D_TEXT_LONG;
-        record->kept += (answer == REDDO2D_READ) ? 1u : 0u;
-        return answer;
+        return record_new_named(args->path_out, args->path) ? record_beside(args) : REDDO2D_TEXT_LONG;
     }
     // the path is below REDDO2D_ART_PATH bytes, as the read of the path tests
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->path_out, .src = args->path,
                .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_ART_PATH) + 1u);
-    answer = record_bytes_written(args, args->path);
+    if (args->against != NULL)
+    {
+        return record_beside(args);
+    }
+    answer = (state == RECORD_SAME) ? REDDO2D_READ : record_bytes_written(args, args->path);
     if (answer == REDDO2D_READ)
     {
-        unsigned char digest[BLAKE3_BYTES];
-        blake3(args->bytes, args->size, digest);
         record_file_put(record, args->path, digest);
         if (file != NULL)
         {

@@ -6,7 +6,10 @@
 //
 // The record keeps the line of a file that an import does not put. A path with blanks and a file in a folder of its own
 // read back. A damaged record is no record, and an import that stopped leaves the last record. A path that leaves the
-// folder is a refusal, and each cell goes back
+// folder is a refusal, and each cell goes back.
+//
+// A file that already has the new bytes is no changed file, and it gets its line. The files of a set go out together
+// under their `.new` names, and the lines of the files that stay keep their digests
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/import_record.h"
 #include "../../../ui/cli/cli_check.h"
@@ -76,6 +79,21 @@ static unsigned int put(const char *path, const char *text)
 {
     return EMBED_CALL(reddo2d_import_record.put, Reddo2dImportRecordCfg, .record = &s_record, .path = path,
                       .bytes = text, .size = length_of(text), .owner = g_view_owner, .path_out = s_written);
+}
+
+// the terminated `text` put to the file `path` against the file `against` of the set that stays
+static unsigned int put_against(const char *path, const char *against, const char *text)
+{
+    return EMBED_CALL(reddo2d_import_record.put, Reddo2dImportRecordCfg, .record = &s_record, .path = path,
+                      .against = against, .bytes = text, .size = length_of(text), .owner = g_view_owner,
+                      .path_out = s_written);
+}
+
+// whether a person changed the file `path`, where the import has the terminated `text` for it
+static unsigned int changed_to(const char *path, const char *text)
+{
+    return EMBED_CALL(reddo2d_import_record.changed, Reddo2dImportRecordCfg, .record = &s_record, .path = path,
+                      .bytes = text, .size = length_of(text), .owner = g_view_owner);
 }
 
 // whether a person changed the file `path`
@@ -257,6 +275,54 @@ static void stopped_checked(void)
               "a record that does not write is a refusal");
 }
 
+// An import that stopped after its first file leaves that file with no line. The next import has the same bytes for it
+static void same_checked(void)
+{
+    cli_check((begun() == REDDO2D_READ) && (put("g.txt", "one") == REDDO2D_READ) && (ended(0) == REDDO2D_READ) &&
+                  imported("g.txt", "one") && (s_record.kept == 0u) && written_is("g.txt") && !read_of("g.new.txt"),
+              "a file that has the new bytes is no changed file after an import that stopped");
+    cli_check(imported("g.txt", "two") && file_is("g.txt", "two") && (s_record.kept == 0u),
+              "the file that had the new bytes has its line, and the next import writes over it");
+    cli_check(person_wrote("g.txt", "mine") && (begun() == REDDO2D_READ) && (changed_to("g.txt", "mine") == 0u) &&
+                  (changed_to("g.txt", "other") == 1u) && (changed_to("g.txt", "min") == 1u) &&
+                  (changed("g.txt") == 1u) && (ended(0) == REDDO2D_READ),
+              "the question of a changed file takes the new bytes too");
+}
+
+// A set of two files. A person changed one of them, and the import puts both beside the files that stay
+static void set_checked(void)
+{
+    cli_check((begun() == REDDO2D_READ) && (put("set/hero.atlas", "page") == REDDO2D_READ) &&
+                  (put("set/hero.png", "pixels") == REDDO2D_READ) && (ended(1) == REDDO2D_READ),
+              "an import puts a set of two files");
+    static char named[REDDO2D_ART_PATH];
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_import_record.renamed, Reddo2dImportRecordCfg, .path = "set/hero.png", .path_out = named);
+    cli_check((answer == REDDO2D_READ) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = named,
+                                                     .other = "set/hero.new.png", .cap = REDDO2D_ART_PATH),
+              "a file of a set has its new name before the import puts it");
+    int whole = 1;
+    for (unsigned int turn = 0u; turn < 2u; turn += 1u)
+    {
+        whole &= person_wrote("set/hero.atlas", "mine") && (begun() == REDDO2D_READ) &&
+                 (changed_to("set/hero.atlas", "page 2") == 1u) && (changed_to("set/hero.png", "pixels 2") == 0u) &&
+                 (put_against("set/hero.new.atlas", "set/hero.atlas", "page 2") == REDDO2D_READ) &&
+                 written_is("set/hero.new.atlas") &&
+                 (put_against("set/hero.new.png", "set/hero.png", "pixels 2") == REDDO2D_READ) &&
+                 (s_record.kept == 2u) && (ended(1) == REDDO2D_READ);
+    }
+    cli_check(whole && file_is("set/hero.atlas", "mine") && file_is("set/hero.png", "pixels") &&
+                  file_is("set/hero.new.atlas", "page 2") && file_is("set/hero.new.png", "pixels 2"),
+              "a set with one changed file goes beside it whole, on each import after that too");
+    cli_check(person_wrote("set/hero.atlas", "page") && (begun() == REDDO2D_READ) &&
+                  (changed_to("set/hero.atlas", "page 3") == 0u) && (changed_to("set/hero.png", "pixels 3") == 0u) &&
+                  (ended(0) == REDDO2D_READ),
+              "each file of a set that stays keeps its line");
+    cli_check((begun() == REDDO2D_READ) && (put_against("../out.png", "set/hero.png", "out") == REDDO2D_UNKNOWN) &&
+                  (s_record.kept == 0u) && (ended(0) == REDDO2D_READ),
+              "a file beside a set stays in the folder too");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -271,6 +337,8 @@ int program_main(int word_count, char **words)
     many_checked();
     damaged_checked();
     stopped_checked();
+    same_checked();
+    set_checked();
     cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of a record goes back, after a refusal too");
     return cli_on_check();
 }
