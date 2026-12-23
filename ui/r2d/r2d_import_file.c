@@ -225,6 +225,9 @@ static void r2d_import_errors_said(R2d *r2d, R2dImport *import, const char *path
 static unsigned int r2d_import_read(R2dImport *import)
 {
     unsigned long long size = 0ULL;
+    // a file that does not read has no line and no byte, and a binary before it can have one
+    import->line = 0u;
+    import->byte = 0u;
     unsigned int answer = !platform_file_size(import->whole, &size) ? REDDO2D_UNREAD
                           : (size >= REDDO2D_FILE_BYTES)            ? REDDO2D_TOO_LARGE
                                                                     : REDDO2D_READ;

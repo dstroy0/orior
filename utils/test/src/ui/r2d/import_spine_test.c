@@ -240,6 +240,16 @@ static void damaged_checked(void)
     cli_check((file_imported("bare/hero.skel") == 0) && text_has(s_said, "refused bare/hero.skel: byte 15: ") &&
                   !file_there("bare/hero.import"),
               "a binary that does not read names its byte, and an import that writes nothing leaves no record");
+    // a JSON at the bound of a file, which the system makes from its last byte alone
+    folder_made("large");
+    bytes_made("large/hero.skel", s_head, sizeof(s_head));
+    file_made("large/hero.json", "{");
+    char large[PATH_MAX_LEN];
+    path_whole("large/hero.json", large);
+    cli_check(platform_file_written_at(large, REDDO2D_FILE_BYTES - 1ULL, "}", 1ULL), "large/hero.json");
+    cli_check((file_imported("large/hero.skel") == 0) && text_has(s_said, "refused large/hero.json: ") &&
+                  !text_has(s_said, "refused large/hero.json: byte"),
+              "a JSON that takes the place of a binary and does not read names no byte of that binary");
     cli_check((file_imported("bare/gone.json") == 0) && text_has(s_said, "refused bare/gone.json: ") &&
                   !file_there("bare/images"),
               "a file that is not there is a refusal alone");
