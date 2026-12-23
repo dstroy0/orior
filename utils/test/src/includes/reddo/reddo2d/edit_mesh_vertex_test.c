@@ -99,6 +99,13 @@ static int written(void)
     return begun(s_whole) && (s_skeleton.attachments[0].line == line);
 }
 
+// 1 where the mesh of the text takes an image of `width` by `height` with the options `options`
+static int resized(float width, float height, unsigned int options)
+{
+    return EMBED_CALL(reddo2d_edit_mesh.resized, Reddo2dEditCfg, .mesh_read = &s_from, .image_width = width,
+                      .image_height = height, .options = options, .mesh_out = &s_to);
+}
+
 // 1 where the text of the check holds the terminated `part`
 static int said(const char *part)
 {
@@ -206,6 +213,22 @@ static void modify_checked(void)
               "Reset of the edit mode gives the four corners again");
 }
 
+// The image resize of Spine: a wider image, with the image contents at their size and without
+static void resize_checked(void)
+{
+    cli_check(begun(s_quad) && resized(16.0f, 4.0f, REDDO2D_MESH_CONTENTS) && written() &&
+                  said("mesh path face width 16 height 4 hull 4\nuvs 0.25 0 0.75 0 0.75 1 0.25 1\n") &&
+                  said("vertices -4 -2 4 -2 4 2 -4 2\n") && said("deform(m offset 2)\nvertices 1 2\n"),
+              "the UVs of a wider image go to its middle, and the vertices and their keys stay");
+    cli_check(resized(32.0f, 8.0f, 0u) && written() &&
+                  said("mesh path face width 32 height 8 hull 4\nuvs 0.25 0 0.75 0 0.75 1 0.25 1\n"),
+              "without the option the UVs stay, and the statement takes the new size in place of its size");
+    cli_check(resized(16.0f, 16.0f, REDDO2D_MESH_CONTENTS) && written() &&
+                  said("width 16 height 16 hull 4\nuvs 0.25 0.25 0.75 0.25 0.75 0.75 0.25 0.75\n"),
+              "a side that is smaller keeps its UVs");
+    cli_check(!resized(0.0f, 4.0f, 0u), "an image with no size is a refusal");
+}
+
 // Delete of a vertex of the hull that covers inner vertices, and the keys of the statement
 static void hull_checked(void)
 {
@@ -298,6 +321,7 @@ int program_main(int word_count, char **words)
     edges_checked();
     modify_checked();
     hull_checked();
+    resize_checked();
     weights_checked();
     generate_checked();
     return cli_on_check();

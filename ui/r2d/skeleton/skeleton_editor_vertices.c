@@ -114,6 +114,7 @@ void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton)
     SkeletonEditor *const editor = &g_skeleton_editor;
     skeleton_editor_deform_followed();
     skeleton_editor_mesh_followed(skeleton);
+    skeleton_editor_resize_followed(skeleton);
     if (editor->shape == 0u)
     {
         skeleton_editor_wires_read(skeleton, REDDO2D_NONE);

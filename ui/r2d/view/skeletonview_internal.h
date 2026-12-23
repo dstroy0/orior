@@ -32,6 +32,7 @@ _Static_assert((R2D_SKELETONVIEW_ROWS + R2D_SKELETON_EDITOR_TREE_ROWS < R2D_SKEL
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
 _Static_assert((R2D_SKELETONVIEW_PREVIEW + R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_ROW_BUTTONS) &&
                    (R2D_SKELETONVIEW_DUPLICATE + R2D_SKELETONVIEW_DUPLICATE_PARTS <= R2D_SKELETONVIEW_ROW_ARROWS) &&
+                   (R2D_SKELETONVIEW_ROW_CLIPS + 0x100000u <= R2D_SKELETONVIEW_RESIZE) &&
                    (R2D_SKELETON_EDITOR_TREE_ROWS < 0x100000u),
                "the key buttons of the tree stand past the Preview, and its arrows past the pane of Duplicate");
 _Static_assert((R2D_SKELETONVIEW_TABS == 2u) && (R2D_SKELETON_EDITOR_GRAPH == 1u),
@@ -134,6 +135,7 @@ typedef struct
     Rect mesh_tools[R2D_SKELETONVIEW_MESH_TOOL_WORDS];
     Rect mesh_traces[R2D_SKELETONVIEW_TRACE_PARTS];
     Rect duplicate_parts[R2D_SKELETONVIEW_DUPLICATE_PARTS];
+    Rect resize_parts[R2D_SKELETONVIEW_RESIZE_PARTS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -192,8 +194,8 @@ EMBED_INLINE unsigned int skeletonview_size(const SkeletonviewCtx *args)
                                     .pixels = (int)R2D_SKELETONVIEW_TEXT_SIZE);
 }
 
-// The most bytes of a word of the view. It holds the longest word of a button, New Skin Placeholder
-#define SKELETONVIEW_WORD_BYTES 32ULL
+// The most bytes of a word of the view, those of the longest name of a skeleton
+#define SKELETONVIEW_WORD_BYTES REDDO2D_CHAIN_BYTES
 
 // the bytes of the word `text`, SKELETONVIEW_WORD_BYTES at most
 EMBED_INLINE unsigned long long skeletonview_word_length(const SkeletonviewCtx *args)
@@ -591,6 +593,18 @@ unsigned int skeletonview_duplicate_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_duplicate_key(const SkeletonviewCtx *args);
 // the pane of Duplicate drawn over each other part of the view, where it is open (skeletonview_duplicate.c)
 void skeletonview_duplicate_draw(const SkeletonviewCtx *args);
+// the pane of the image resize laid out while it shows, in the middle of the viewport (skeletonview_resize.c)
+void skeletonview_resize_laid(const SkeletonviewCtx *args);
+// 1 where `work` is on the pane of the image resize, with its part put (skeletonview_resize.c)
+int skeletonview_resize_hit(const SkeletonviewCtx *args);
+// The press of `work` on the pane of the image resize: Yes or No. WORK_PASSED for another part
+// (skeletonview_resize.c)
+unsigned int skeletonview_resize_press(const SkeletonviewCtx *args);
+// The key of `work` while the pane of the image resize shows: Enter is Yes, and Escape is No. WORK_PASSED for another
+// key, and while no pane shows (skeletonview_resize.c)
+unsigned int skeletonview_resize_key(const SkeletonviewCtx *args);
+// the pane of the image resize drawn over each other part of the view while it shows (skeletonview_resize.c)
+void skeletonview_resize_draw(const SkeletonviewCtx *args);
 // The place of the pointer of `work` on the Favor slider of `laid`, -1 at its left end and 1 at its right end. A
 // place past an end goes past -1 or 1 (skeletonview_buttons.c)
 float skeletonview_favor_place(const SkeletonviewCtx *args);

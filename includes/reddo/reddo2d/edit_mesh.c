@@ -60,7 +60,7 @@ int reddo2d_edit_mesh_made(const Reddo2dEditCfg *args)
         return 0;
     }
     VerbaLinea *const out = args->out;
-    edit_mesh_statement_put(args, at, "mesh");
+    edit_mesh_statement_put(args, at, size);
     mmgr_line_put(out, " hull 4\nuvs 0 0 1 0 1 1 0 1\ntriangles 0 1 2 0 2 3\nvertices");
     const double *const value = region->value;
     const double turn = value[REDDO2D_ATTACHMENT_ROTATION] * (ARITH_PI / 180.0);
@@ -217,6 +217,29 @@ int reddo2d_edit_mesh_cornered(const Reddo2dEditCfg *args)
     corners.places_read = places;
     corners.count = MESH_CORNERS;
     return reddo2d_edit_mesh_drawn(&corners);
+}
+
+int reddo2d_edit_mesh_resized(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditMesh *const from = args->mesh_read;
+    Reddo2dEditMesh *const to = args->mesh_out;
+    const float size[2] = {args->image_width, args->image_height};
+    if ((size[0] <= 0.0f) || (size[1] <= 0.0f))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditMesh));
+    to->width = size[0];
+    to->height = size[1];
+    const int kept = (args->options & REDDO2D_MESH_CONTENTS) != 0u;
+    // a side that is no larger keeps its UVs, and so no UV leaves the image
+    const float share[2] = {kept ? arith_min_f32(from->width / size[0], 1.0f) : 1.0f,
+                            kept ? arith_min_f32(from->height / size[1], 1.0f) : 1.0f};
+    for (unsigned int number = 0u; number < (2u * from->set.vertices); number += 1u)
+    {
+        to->uv[number] = 0.5f + ((from->uv[number] - 0.5f) * share[number & 1u]);
+    }
+    return 1;
 }
 
 int reddo2d_edit_mesh_reset(const Reddo2dEditCfg *args)

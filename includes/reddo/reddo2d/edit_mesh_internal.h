@@ -42,9 +42,9 @@ int edit_mesh_image_size(const Reddo2dEditCfg *args, const Reddo2dAttachment *at
 // The move `world`, x and y, in the world as a move on the bone `bone` into `place`, through the inverse of its matrix.
 // A bone whose matrix has no inverse gives 0 (edit_mesh.c)
 void edit_mesh_turned_back(const Reddo2dPoseBone *bone, const double *world, float *place);
-// The statement at the byte `at` onto `out` with the type `type`, without `hull`. A statement that changes its type
-// also leaves out the keys of a transform and `wireframe` (edit_mesh_write.c)
-void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const char *type);
+// The statement at the byte `at` onto `out` as a mesh whose image has the width and the height `size`, without `hull`.
+// The statement of a region also leaves out the keys of its transform and `wireframe` (edit_mesh_write.c)
+void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const double *size);
 // the byte of the line `number` of the text, from 1 (edit_mesh_write.c)
 unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number);
 // The change of the text for the mesh `mesh_read`, or for the region of the transform `value` where it is not NULL. 1,

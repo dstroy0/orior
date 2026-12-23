@@ -256,6 +256,16 @@ static void mesh_change_read(const EachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = mesh_change_run, .context = read});
 }
 
+unsigned int skeleton_editor_mesh_line_changed(const char *key, unsigned int line,
+                                               int (*change)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args,
+                                               unsigned int drag)
+{
+    MeshEditRead read = {.line = line, .change = change, .args = args};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = mesh_change_read, .context = &read);
+    read.run.drag = drag;
+    return skeleton_editor_run_put(key, &read.run);
+}
+
 int skeleton_editor_mesh_changed(int (*change)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args,
                                  unsigned int drag)
 {
@@ -265,11 +275,7 @@ int skeleton_editor_mesh_changed(int (*change)(const Reddo2dEditCfg *args), cons
         return 0;
     }
     R2dSkeletonTreeRow *const row = &editor->tree[editor->attachment_row];
-    MeshEditRead read = {.line = row->line, .change = change, .args = args};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = mesh_change_read,
-                     .context = &read);
-    read.run.drag = drag;
-    const unsigned int line = skeleton_editor_run_put(editor->key, &read.run);
+    const unsigned int line = skeleton_editor_mesh_line_changed(editor->key, row->line, change, args, drag);
     if (line == 0u)
     {
         return 0;

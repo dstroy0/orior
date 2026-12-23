@@ -124,6 +124,10 @@ typedef struct
     int duplicate_open;
     unsigned int duplicate_offers;
     unsigned int duplicate_options;
+    // the line of the statement of the mesh whose image is larger now, 0 for none, the size of the image, and its name
+    unsigned int resize_line;
+    float resize_size[2];
+    char resize_name[REDDO2D_CHAIN_BYTES];
     // The bone or the constraint that the last press in the tree picked. First come its kind and place, REDDO2D_NONE
     // for none. Its row follows, and whether the row stands under a skin. Then comes whether Add to Skin is on. Last
     // comes whether a press on its skin icon picked it under each of its skins, and the skin of its row, REDDO2D_NONE
@@ -760,6 +764,12 @@ const char *skeleton_editor_lines_jumped(const SkeletonVertexRead *read, const c
 int skeleton_editor_parenting(void);
 // The options that the pane of Duplicate shows, the bits of REDDO2D_DUPLICATE_* (skeleton_editor_duplicate.c)
 unsigned int skeleton_editor_duplicate_offers(void);
+// The first mesh of `skeleton` whose image the last bake found larger than its statement gives it
+// (skeleton_editor_resize.c)
+void skeleton_editor_resize_followed(const Reddo2dSkeleton *skeleton);
+// The name of the mesh that the pane of the image resize asks for, NULL while it does not show
+// (skeleton_editor_resize.c)
+const char *skeleton_editor_resize_shown(void);
 // 1 where a skin is active, else 0 (skeleton_editor_skin.c)
 int skeleton_editor_skinned(void);
 // 1 where the picked bone or constraint is the selection, with the cursor on the line of its row

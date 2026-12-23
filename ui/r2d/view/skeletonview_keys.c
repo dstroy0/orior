@@ -57,6 +57,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return duplicated;
     }
+    const unsigned int resized = EMBED_CALL(skeletonview_resize_key, SkeletonviewCtx, .work = args);
+    if (resized != WORK_PASSED)
+    {
+        return resized;
+    }
     const int deselects = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Space", .cap = 16ULL}) ||
                           cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL});
     if (deselects)

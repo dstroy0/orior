@@ -3786,6 +3786,77 @@ static void parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The pane of the image resize of Spine. The statement of the mesh gives an image of 3 by 4, and the bake has one of
+// 6 by 4. The pane stands in the viewport with Yes and No. Yes writes the new texture coordinates, and one undo takes
+// them back. Escape is No, and it writes the new size alone
+static void resize_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_sheet[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\">"
+                                  "<g id=\"face\"><rect x=\"10\" y=\"12\" width=\"6\" height=\"4\" fill=\"#00ff00\"/>"
+                                  "</g></svg>";
+    static const char s_grown[] = "skeleton grown\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "images grown.svg\n"
+                                  "bone root\n"
+                                  "slot root.body attachment m\n"
+                                  "skin default\n"
+                                  "attachment root.body.m mesh path face width 3 height 4 hull 4\n"
+                                  "uvs 0 0 1 0 1 1 0 1\n"
+                                  "triangles 0 1 2 0 2 3\n"
+                                  "vertices -2 -2 4 -2 4 2 -2 2\n"
+                                  "end\n"
+                                  "end\n";
+    static const char s_kept[] = "skeleton grown\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "images grown.svg\n"
+                                 "bone root\n"
+                                 "slot root.body attachment m\n"
+                                 "skin default\n"
+                                 "attachment root.body.m mesh path face width 6 height 4 hull 4\n"
+                                 "uvs 0.25 0 0.75 0 0.75 1 0.25 1\n"
+                                 "triangles 0 1 2 0 2 3\n"
+                                 "vertices -2 -2 4 -2 4 2 -2 2\n"
+                                 "end\n"
+                                 "end\n";
+    file_written("skel/grown.svg", s_sheet);
+    file_written("skel/grown.skeleton", s_grown);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/grown.skeleton", key_text);
+    // the bake reads the art beside the file, and so the store has the file by its whole path
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/grown.skeleton", .joined = path);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_grown, 1ULL);
+    (void)editor_stepped(key, path);
+    const unsigned int yes = R2D_SKELETONVIEW_RESIZE + R2D_SKELETONVIEW_RESIZE_YES;
+    int x = 0;
+    int y = 0;
+    cli_check((shown_read().resize_name != NULL) && part_found(work, frame, glyphs, yes, &x, &y) &&
+                  part_found(work, frame, glyphs, yes + 1u, &x, &y),
+              "a larger image opens the pane with Yes and No");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_RESIZE) == (int)WORK_TAKEN) &&
+                  (shown_read().resize_name != NULL),
+              "a press on the ground of the pane leaves it open");
+    cli_check((pressed(work, frame, glyphs, yes) == (int)WORK_EDITED) && (shown_read().resize_name == NULL) &&
+                  view_holds(key, "face width 6 height 4 hull 4\nuvs 0.25 0 0.75 0 0.75 1 0.25 1\n"),
+              "Yes scales the texture coordinates, and the pane closes");
+    baked(path, s_kept, 2ULL);
+    (void)editor_stepped(key, path);
+    cli_check(shown_read().resize_name == NULL, "the bake of the new text asks no question");
+    arm_undone(work, frame, glyphs, key);
+    baked(path, s_grown, 3ULL);
+    (void)editor_stepped(key, path);
+    cli_check(view_holds(key, "face width 3 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n") &&
+                  (shown_read().resize_name != NULL),
+              "one undo takes the answer back, and the pane asks again");
+    cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_EDITED) && (shown_read().resize_name == NULL) &&
+                  view_holds(key, "face width 6 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"),
+              "Escape is No, and the texture coordinates stay");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
 // Duplicate of Spine for a skin. A press on the skin red shows Duplicate under the tree, and it opens a pane. The pane
 // shows the options that the skin has a use for. Inherit deform shows while Linked meshes is on. Cancel and Escape
 // close the pane with no change. OK puts the new skin and its keys into the text as one step of undo.
@@ -4059,6 +4130,7 @@ int program_main(int word_count, char **words)
     folds_checked(&raster, &work, &frame, &glyphs, palette);
     parent_checked(&work, &frame, &glyphs);
     duplicate_checked(&work, &frame, &glyphs);
+    resize_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

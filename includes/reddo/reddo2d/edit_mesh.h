@@ -20,6 +20,8 @@ _Static_assert(REDDO2D_MESH_VERTICES == REDDO2D_EDIT_VERTICES, "edit_mesh.h: a m
 #define REDDO2D_MESH_DEFORMED 1u
 // The option of edge_picked for the edge loop selection of Spine, for `options`
 #define REDDO2D_MESH_LOOP 2u
+// The option of resized, for `options`. With it, the contents of the image keep their size on the mesh
+#define REDDO2D_MESH_CONTENTS 4u
 
 // The settings of Trace of Spine. Detail gives the count of the vertices, from 0 to 100. Concavity gives the priority
 // of a concave area, from 0 to 100. Refinement gives the count of the tries for the least area, from 0 to 100. A pixel
@@ -112,6 +114,10 @@ int reddo2d_edit_mesh_edge_deleted(const Reddo2dEditCfg *args);
 // the UVs lie on one line (edit_mesh.c)
 int reddo2d_edit_mesh_cornered(const Reddo2dEditCfg *args);
 int reddo2d_edit_mesh_reset(const Reddo2dEditCfg *args);
+// The image resize of Spine: `mesh_read` into `mesh_out` with an image of `image_width` by `image_height`. With
+// REDDO2D_MESH_CONTENTS in `options`, the UVs of a larger side go nearer to the middle of the image. The vertices, the
+// weights and the deform keys stay. 1, or 0 for an image with no size (edit_mesh.c)
+int reddo2d_edit_mesh_resized(const Reddo2dEditCfg *args);
 // New of Spine: the `count` places at `places_read`, x and y of each on the image of `mesh_read`, as the hull of a mesh
 // with no weights into `mesh_out`. 1, or 0 where the places are no hull or are past the bound (edit_mesh_generate.c)
 int reddo2d_edit_mesh_drawn(const Reddo2dEditCfg *args);
@@ -153,10 +159,11 @@ typedef struct
     int (*transformed)(const Reddo2dEditCfg *args);
     int (*edge_picked)(const Reddo2dEditCfg *args);
     int (*traced)(const Reddo2dEditCfg *args);
+    int (*resized)(const Reddo2dEditCfg *args);
 } Reddo2dEditMeshNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditMeshNs, made, unmade, taken, vertex_found, edge_found, moved, vertex_made, edge_made,
                    vertices_deleted, edge_deleted, cornered, reset, drawn, generated, written, transformed, edge_picked,
-                   traced);
+                   traced, resized);
 EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .made = reddo2d_edit_mesh_made,
     .unmade = reddo2d_edit_mesh_unmade,
@@ -176,6 +183,7 @@ EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .transformed = reddo2d_edit_mesh_transformed,
     .edge_picked = reddo2d_edit_mesh_edge_picked,
     .traced = reddo2d_edit_mesh_traced,
+    .resized = reddo2d_edit_mesh_resized,
 };
 
 #endif

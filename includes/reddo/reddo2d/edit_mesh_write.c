@@ -26,10 +26,11 @@ typedef struct
     unsigned int key;
 } MeshChange;
 
-// the keys that a write of the statement leaves out: the transform, `hull` and `wireframe`
+// the keys that a write of the statement leaves out: the transform, `hull`, `wireframe`, and `width` with `height`
 #define MESH_CUT_TRANSFORM 1u
 #define MESH_CUT_HULL 2u
 #define MESH_CUT_WIRE 4u
+#define MESH_CUT_SIZE 8u
 
 // The statement at the byte `at` onto `out` with the type `type`, without the keys of `cut`. 1, or 0 where the words
 // are no statement of an attachment
@@ -54,6 +55,8 @@ static int mesh_words_put(const Reddo2dEditCfg *args, unsigned int at, const cha
     {
         unsigned int own = statement_word_is(words[word], "hull") ? MESH_CUT_HULL : 0u;
         own |= statement_word_is(words[word], "wireframe") ? MESH_CUT_WIRE : 0u;
+        own |= statement_word_is(words[word], "width") ? MESH_CUT_SIZE : 0u;
+        own |= statement_word_is(words[word], "height") ? MESH_CUT_SIZE : 0u;
         for (unsigned int key = 0u; key < EDIT_MESH_VALUES; key += 1u)
         {
             own |= statement_word_is(words[word], g_edit_mesh_transform[key]) ? MESH_CUT_TRANSFORM : 0u;
@@ -68,10 +71,33 @@ static int mesh_words_put(const Reddo2dEditCfg *args, unsigned int at, const cha
     return 1;
 }
 
-void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const char *type)
+// 1 where the statement of the attachment gives the width and the height `size`, as a write rounds them
+static int mesh_size_given(const Reddo2dEditCfg *args, const double *size)
 {
+    static const unsigned int s_sides[2] = {REDDO2D_ATTACHMENT_WIDTH, REDDO2D_ATTACHMENT_HEIGHT};
+    const Reddo2dAttachment *const attachment = &args->skeleton_read->attachments[args->attachment];
+    int given = 1;
+    for (unsigned int side = 0u; side < 2u; side += 1u)
+    {
+        const double off = (attachment->value[s_sides[side]] - size[side]) * EDIT_PLACE;
+        given = given && ((attachment->given & (1u << s_sides[side])) != 0u) && (off < 0.5) && (off > -0.5);
+    }
+    return given;
+}
+
+void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const double *size)
+{
+    const int given = mesh_size_given(args, size);
     // the read took each statement of the text, and so its words split
-    (void)mesh_words_put(args, at, type, MESH_CUT_HULL);
+    (void)mesh_words_put(args, at, "mesh", MESH_CUT_HULL | (given ? 0u : MESH_CUT_SIZE));
+    if (!given)
+    {
+        // the size of an image is far inside the range of a float
+        mmgr_line_put(args->out, " width");
+        edit_number_put(args->out, (float)size[0], EDIT_PLACE);
+        mmgr_line_put(args->out, " height");
+        edit_number_put(args->out, (float)size[1], EDIT_PLACE);
+    }
 }
 
 unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number)
@@ -115,10 +141,15 @@ int reddo2d_edit_mesh_transformed(const Reddo2dEditCfg *args)
     return mmgr_line_ok(args->out) ? 1 : 0;
 }
 
-// the statement of the region of the mesh at the byte `at` onto `out`
+// The statement of the region of the mesh at the byte `at` onto `out`. A region with no size takes that of its image,
+// and so the size of the image stays out
 static void mesh_region_put(const Reddo2dEditCfg *args, unsigned int at, const double *value)
 {
-    edit_mesh_statement_put(args, at, "region");
+    // a float widens to a double with no loss
+    const double image[2] = {(double)args->image_width, (double)args->image_height};
+    const unsigned int cut = MESH_CUT_HULL | (mesh_size_given(args, image) ? MESH_CUT_SIZE : 0u);
+    // the read took each statement of the text, and so its words split
+    (void)mesh_words_put(args, at, "region", cut);
     mesh_transform_put(args, value, 0u);
     mmgr_line_ch(args->out, '\n');
 }
@@ -149,7 +180,9 @@ static void mesh_block_put(const Reddo2dEditCfg *args, unsigned int at)
 {
     const Reddo2dEditMesh *const mesh = args->mesh_read;
     VerbaLinea *const out = args->out;
-    edit_mesh_statement_put(args, at, "mesh");
+    // a float widens to a double with no loss
+    const double size[2] = {(double)mesh->width, (double)mesh->height};
+    edit_mesh_statement_put(args, at, size);
     mmgr_line_put(out, " hull ");
     mmgr_line_decimal(out, mesh->hull, 1u);
     for (unsigned int number = 0u; number < (2u * mesh->set.vertices); number += 1u)

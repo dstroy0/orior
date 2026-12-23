@@ -104,8 +104,9 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     static const char s_plain[] = CHECK_HEAD "attachment root.arm.a.m region path face\nend\n";
-    static const char s_quad[] = CHECK_HEAD "attachment root.arm.a.m mesh path face hull 4\n" CHECK_QUAD
-                                            "vertices -4 -2 4 -2 4 2 -4 2\nend\nend\n";
+    static const char s_quad[] =
+        CHECK_HEAD "attachment root.arm.a.m mesh path face width 8 height 4 hull 4\n" CHECK_QUAD
+                   "vertices -4 -2 4 -2 4 2 -4 2\nend\nend\n";
     cli_check(turned(s_plain, "m", REDDO2D_ATTACHMENT_MESH, s_quad),
               "a region takes a vertex in each corner of its image");
     cli_check(turned(s_quad, "m", REDDO2D_ATTACHMENT_REGION, s_plain), "a mesh of four corners gives its region back");

@@ -465,6 +465,13 @@ region with no `width` and no `height` takes the size of its image from the last
 
 A region of shapes has no image, and thus no Mesh. A mesh that a linked mesh uses stays a mesh.
 
+The `width` and the `height` of a mesh are the size of its image. Mesh and each edit of Edit Mesh write them. Where the
+last bake finds an image larger than that, the viewport asks the question of Spine, in setup mode.
+
+Yes scales the texture coordinates from the middle of the image, and the image contents keep their size. No leaves the
+mesh as it is, and the image contents grow with the image. Each answer writes the new size, as one step of undo. Enter
+is Yes, and Escape is No.
+
 A mesh has Wireframe, Edit Mesh, Freeze and Reset after Mesh. Wireframe draws the edges and the vertices of the mesh also
 while it is not the selection. Freeze sets the rotation to 0 and the scale to 1, and the vertices stay. Reset puts each
 vertex where its UVs lie on the image. The weights and the deform keys of the mesh go.

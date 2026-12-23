@@ -176,6 +176,10 @@
 // number less R2D_SKELETONVIEW_ROW_CLIPS. That is the paperclip of an attachment, or the visibility dot of a bone or a
 // `slot`
 #define R2D_SKELETONVIEW_ROW_CLIPS 0x1000000u
+// the parts of the pane of the image resize from R2D_SKELETONVIEW_RESIZE: the ground, then Yes and No
+#define R2D_SKELETONVIEW_RESIZE 0x1100000u
+#define R2D_SKELETONVIEW_RESIZE_YES 1u
+#define R2D_SKELETONVIEW_RESIZE_PARTS 3u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
 // Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of

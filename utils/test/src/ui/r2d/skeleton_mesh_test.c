@@ -11,10 +11,13 @@ static void mesh_checked(const char *key)
               "the store gives the size of the covered pixels of a group of the art");
     cli_check(!EMBED_CALL(r2d_sheets.image, CliServersSheetsCfg, .path = s_path, .name = "nose", .image_out = &image),
               "the store has no image of an unknown name");
+    static const char s_sized[] =
+        CHECK_HEAD "attachment root.body.m mesh path face width 6 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"
+                   "triangles 0 1 2 0 2 3\nvertices -2 -2 4 -2 4 2 -2 2\nend\n" CHECK_TAIL;
     cli_check(row_pressed(key, "m") && (s_shown.properties == R2D_SKELETON_PROPERTIES_MESH) &&
                   (s_shown.mesh_offered == R2D_SKELETON_MESH_OFF),
               "a picked region of an image shows Mesh, and it is off");
-    cli_check((mesh_pressed(key) == 10u) && view_is(key, s_mesh),
+    cli_check((mesh_pressed(key) == 10u) && view_is(key, s_sized),
               "Mesh turns the region into a mesh at the size of its image");
     stepped(key);
     cli_check((s_shown.properties == R2D_SKELETON_PROPERTIES_MESH) && (s_shown.mesh_offered == R2D_SKELETON_MESH_ON),
@@ -252,6 +255,38 @@ static void border_checked(const char *key)
     EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The image resize of Spine. The statement gives an image of 3 by 4, and the bake has one of 6 by 4
+static void resize_checked(const char *key)
+{
+    static const char s_small[] =
+        CHECK_HEAD "attachment root.body.m mesh path face width 3 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"
+                   "triangles 0 1 2 0 2 3\nvertices -2 -2 4 -2 4 2 -2 2\nend\n" CHECK_TAIL;
+    text_put(key, s_small);
+    baked_again(key);
+    cli_check((s_shown.resize_name != NULL) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_shown.resize_name, .other = "m", .cap = 8ULL),
+              "a larger image asks the question of Spine for its mesh");
+    cli_check((EMBED_CALL(r2d_skeleton_resize.answered, R2dSkeletonEditorCfg, .key = key, .at = 1u) == 10u) &&
+                  view_holds(key, "mesh path face width 6 height 4 hull 4\nuvs 0.25 0 0.75 0 0.75 1 0.25 1\n") &&
+                  view_holds(key, "\nvertices -2 -2 4 -2 4 2 -2 2\n"),
+              "Yes scales the texture coordinates across, and the vertices stay");
+    stepped(key);
+    cli_check(s_shown.resize_name == NULL, "the question goes with its answer");
+    baked_again(key);
+    cli_check((s_shown.resize_name == NULL) &&
+                  (EMBED_CALL(r2d_skeleton_resize.answered, R2dSkeletonEditorCfg, .key = key, .at = 1u) == 0u),
+              "the next bake asks no question, and an answer without one changes nothing");
+    text_put(key, s_small);
+    baked_again(key);
+    cli_check((s_shown.resize_name != NULL) &&
+                  (EMBED_CALL(r2d_skeleton_resize.answered, R2dSkeletonEditorCfg, .key = key) == 10u) &&
+                  view_holds(key, "mesh path face width 6 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"),
+              "No leaves the mesh as it is, with the new size in its statement");
+    text_put(key, s_mesh);
+    baked_again(key);
+    cli_check(s_shown.resize_name == NULL, "a mesh with no size in its statement asks no question");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -268,5 +303,6 @@ int program_main(int word_count, char **words)
     origin_checked(key);
     shape_checked(key);
     border_checked(key);
+    resize_checked(key);
     return cli_on_check();
 }

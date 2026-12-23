@@ -78,6 +78,12 @@ float skeleton_editor_mesh_shares(const float *one, const float *two, const floa
 // The sides of the image near a vertex of the drag, while Deformed is on. The answer holds the two ends of each in the
 // frame, and their count goes into `count_out` (skeleton_editor_mesh_border.c)
 const float *skeleton_editor_mesh_borders(unsigned int *count_out);
+// The change `change` of the mesh whose statement is at the line `line` of the view `key`, put into its text. The rest
+// is as for skeleton_editor_mesh_changed, and the pick stays. The new line of the statement, or 0 where the change
+// refuses (skeleton_editor_mesh_edit.c)
+unsigned int skeleton_editor_mesh_line_changed(const char *key, unsigned int line,
+                                               int (*change)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args,
+                                               unsigned int drag);
 // The change `change` of the mesh written into the text of the view on show. `args` has the values that the change
 // takes. The change works on `mesh_read` of `args`, or on the mesh of the text where that is NULL. `drag` is the step
 // of undo of the write. The mesh of the edit mode is then the new mesh. 1, or 0 where the change refuses

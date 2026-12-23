@@ -599,6 +599,8 @@ typedef struct
     unsigned int duplicate_offers;
     unsigned int duplicate_options;
     const char *duplicate_skin;
+    // the name of the mesh that the pane of the image resize asks for, NULL while the pane does not show
+    const char *resize_name;
     // 1 while Set Parent takes the next press in the tree, else 0
     unsigned int parenting;
     unsigned int parent_offered;
@@ -1227,6 +1229,20 @@ EMBED_TABLE_STORAGE R2dSkeletonDuplicateNs r2d_skeleton_duplicate EMBED_UNUSED =
     .turned = r2d_skeleton_duplicate_turned,
     .put = r2d_skeleton_duplicate_put,
     .closed = r2d_skeleton_duplicate_closed,
+};
+
+// The answer on the pane of the image resize for the view `key`: Yes for `at` 1, and No for 0. Yes scales the texture
+// coordinates of the mesh. Its statement takes the new size of the image with each answer, as one step of undo. The
+// line of the statement from 1, or 0 where the pane does not show (skeleton_editor_resize.c)
+unsigned int r2d_skeleton_resize_answered(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned int (*answered)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonResizeNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonResizeNs, answered);
+EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
+    .answered = r2d_skeleton_resize_answered,
 };
 
 // Set Parent of Spine turned on or off for the picked attachment. It turns on only while a skin is active
