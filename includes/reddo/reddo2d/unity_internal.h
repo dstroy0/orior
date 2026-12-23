@@ -53,8 +53,8 @@ unsigned int unity_texture_counted(const UnityYaml *meta);
 // `<path from Assets with no ending>`, and a cut has `/<name of the sprite>` after it. A name past its bound keeps its
 // first bytes and the digits of its digest. The answer is REDDO2D_READ, or one of these:
 // - REDDO2D_MARKUP for a `.meta` that is not of a texture, or that has no guid.
-// - REDDO2D_RANGE for an image with a side of 0, for pixels to a unit of 0 or less, and for a filter that Unity does
-//   not have.
+// - REDDO2D_RANGE for an image with a side of 0, and for a filter that Unity does not have. It is also for pixels to a
+//   unit of 0 or less, or past a float.
 // - REDDO2D_TEXT_LONG for a page past REDDO2D_CHAIN_BYTES, and REDDO2D_TABLE_FULL where a table has no room.
 //
 // A sprite stays out alone for these reasons:

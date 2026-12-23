@@ -329,6 +329,10 @@ static void out_checked(void)
                               "Assets/a.png") == REDDO2D_MARKUP) &&
                   (texture_of("", "Assets/a.png") == REDDO2D_MARKUP),
               "a `.meta` that is not of a texture is a refusal");
+    cli_check(
+        (texture_of(CHECK_HEAD "  spriteMode: 1\n  spritePixelsToUnits: 1e39\n", "Assets/a.png") == REDDO2D_RANGE) &&
+            (s_sprites_count == 0u),
+        "pixels to a unit past a float are a refusal");
     cli_check((texture_of(CHECK_HEAD "  spriteMode: 1\n  spritePixelsToUnits: 0\n", "Assets/a.png") == REDDO2D_RANGE) &&
                   (texture_of(CHECK_HEAD "  spriteMode: 1\n  textureSettings:\n    filterMode: 3\n", "Assets/a.png") ==
                    REDDO2D_RANGE),

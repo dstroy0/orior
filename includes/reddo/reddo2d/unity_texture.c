@@ -433,7 +433,8 @@ unsigned int unity_texture_read(const UnityTextureCfg *args)
     double pixels = TEXTURE_PIXELS;
     (void)EMBED_CALL(unity_yaml_number, UnityYamlCfg, .yaml_read = meta,
                      .node = texture_member(meta, importer, "spritePixelsToUnits"), .number_out = &pixels);
-    sprite.pixels = (float)pixels;
+    // a number past the greatest float has no place in the record of a sprite
+    sprite.pixels = (pixels <= (double)ARITH_F32_MAX) ? (float)pixels : 0.0f;
     // the sides of a page are numbers of 32 bits with a sign
     if ((args->width == 0u) || (args->height == 0u) || (args->width > (unsigned int)INT32_MAX) ||
         (args->height > (unsigned int)INT32_MAX) || !(sprite.pixels > 0.0f))
