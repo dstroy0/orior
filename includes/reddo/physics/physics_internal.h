@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_internal.h: the integer math that the motion, the ragdoll and the body share. The whole root is
 // arith_root_whole. The inverse takes the quotient of the doubles as its first guess, and one correction down and one
-// up make it exact. The sine is a series in 2.30. Thus each target gives the same values
+// up make it exact. The sine is a series in 2.30. A wide product takes 128 bits, and the unit of a line keeps the bits
+// of a short line. Thus each target gives the same values
 #ifndef PHYSICS_INTERNAL_H
 #define PHYSICS_INTERNAL_H
 #include "../../arith/arith.h"
@@ -16,6 +17,8 @@
 #define PHYSICS_TURNS_OF_FINE 41722LL
 // 2 pi in 2.30
 #define PHYSICS_TURN_FINE 6746518852LL
+// the low 32 bits of a word of 64 bits
+#define PHYSICS_LOW_MASK 0xffffffffULL
 
 // The inverse of `value` in 16.16, in 8.24, rounded down. The quotient of the doubles is the first guess. One
 // correction down and one up make it exact. A value at or below 0 gives 0. A value below 1/128
@@ -75,6 +78,50 @@ static inline embed_i64 physics_cosine(embed_i64 angle)
 {
     // an angle below 2^33 in 2.30 fits 47 bits, and a quarter turn more stays inside 2^47
     return physics_sine_fine((angle * (1LL << (PHYSICS_FINE_SHIFT - 16))) + PHYSICS_HALF_PI_FINE);
+}
+
+// The product of `one` and `other` over 2 to the power `shift`, toward 0. The product takes 128 bits in four parts, and
+// thus no product of two values wraps. `shift` is from 1 to 63, and the answer must fit 63 bits
+static inline embed_i64 physics_scaled(embed_i64 one, embed_i64 other, unsigned int shift)
+{
+    const embed_u64 negative = (embed_u64)((one < 0) != (other < 0));
+    // a magnitude of a value of 64 bits fits a word without a sign
+    const embed_u64 left = (one < 0) ? (0ULL - (embed_u64)one) : (embed_u64)one;
+    const embed_u64 right = (other < 0) ? (0ULL - (embed_u64)other) : (embed_u64)other;
+    const embed_u64 low_part = (left & PHYSICS_LOW_MASK) * (right & PHYSICS_LOW_MASK);
+    // a product of two values of 32 bits plus a value of 32 bits fits 64 bits
+    const embed_u64 first = ((left >> 32u) * (right & PHYSICS_LOW_MASK)) + (low_part >> 32u);
+    const embed_u64 second = ((left & PHYSICS_LOW_MASK) * (right >> 32u)) + (first & PHYSICS_LOW_MASK);
+    const embed_u64 high = ((left >> 32u) * (right >> 32u)) + (first >> 32u) + (second >> 32u);
+    const embed_u64 low = (second << 32u) | (low_part & PHYSICS_LOW_MASK);
+    const embed_u64 whole = (high << (64u - shift)) | (low >> shift);
+    // the two forms of a word hold the same bits, and the sign goes back by the complement
+    return (embed_i64)((whole ^ (0ULL - negative)) + negative);
+}
+
+// The length in 16.16 of the line `across`, `down` in 16.16, and its unit in 2.30 into `unit`. The line first grows to
+// the most bits that its squares allow, and thus a short line keeps the bits of its unit. Each side is inside 2^31. A
+// line of no length gives 0 and a unit of 0
+static inline embed_i64 physics_unit(embed_i64 across, embed_i64 down, embed_i64 *unit)
+{
+    const embed_i64 side_x = (across < 0) ? -across : across;
+    const embed_i64 side_y = (down < 0) ? -down : down;
+    const embed_i64 most = (side_x > side_y) ? side_x : side_y;
+    unsigned int up = 0u;
+    // a side that grows is below 2^30, and thus its product with 2^16 more fits 47 bits
+    for (unsigned int part = 16u; part != 0u; part /= 2u)
+    {
+        up += ((most * (1LL << (up + part))) < (1LL << 30u)) ? part : 0u;
+    }
+    const embed_i64 wide_x = across * (1LL << up);
+    const embed_i64 wide_y = down * (1LL << up);
+    // each square is at most 2^62, their sum fits a word without a sign, and its root fits 32 bits
+    const embed_u64 squares = (embed_u64)(wide_x * wide_x) + (embed_u64)(wide_y * wide_y);
+    const embed_i64 length = (embed_i64)arith_root_whole(squares);
+    const embed_i64 divisor = length + (embed_i64)(length == 0);
+    unit[0] = (wide_x * (1LL << PHYSICS_FINE_SHIFT)) / divisor;
+    unit[1] = (wide_y * (1LL << PHYSICS_FINE_SHIFT)) / divisor;
+    return length / (1LL << up);
 }
 
 #endif

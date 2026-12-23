@@ -1,0 +1,57 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// physics_math_test.c: the check of the wide product and of the unit of a line, against numbers worked out by hand. The
+// product keeps each bit past 64 bits and goes toward 0. The unit of a line has the same bits for a short line and for
+// a long line
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/physics/physics_internal.h"
+#include "../../../ui/cli/cli_check.h"
+
+// 0.6 and 0.8 in 2.30, toward 0: 644245094.4 and 858993459.2
+#define CHECK_SIX_TENTHS 644245094LL
+#define CHECK_EIGHT_TENTHS 858993459LL
+// the most of a value of 64 bits with a sign
+#define CHECK_WIDE_MOST 9223372036854775807LL
+
+static void scaled_checked(void)
+{
+    cli_check(physics_scaled(3LL << 40u, 5LL << 40u, 60u) == 15728640LL,
+              "3 * 2^40 times 5 * 2^40 over 2^60 is 15 * 2^20");
+    cli_check((physics_scaled(-7LL, 1LL, 1u) == -3LL) && (physics_scaled(7LL, -1LL, 1u) == -3LL) &&
+                  (physics_scaled(-7LL, -1LL, 1u) == 3LL),
+              "a product below 0 goes toward 0");
+    cli_check((physics_scaled(0LL, -5LL, 1u) == 0LL) && (physics_scaled(-1LL, 1LL, 63u) == 0LL),
+              "a product of 0, and a product below the shift, give 0");
+    // each of the four parts has its most: (2^63 - 1)^2 over 2^63 is 2^63 - 2 and a rest
+    cli_check(physics_scaled(CHECK_WIDE_MOST, CHECK_WIDE_MOST, 63u) == (CHECK_WIDE_MOST - 1LL),
+              "the most of 64 bits times itself keeps each carry");
+}
+
+static void unit_checked(void)
+{
+    embed_i64 unit[2];
+    cli_check(physics_unit(3LL * PHYSICS_ONE, 4LL * PHYSICS_ONE, unit) == (5LL * PHYSICS_ONE), "3 and 4 give 5");
+    cli_check((unit[0] == CHECK_SIX_TENTHS) && (unit[1] == CHECK_EIGHT_TENTHS),
+              "the unit is 0.6 and 0.8 in 2.30, toward 0");
+    cli_check((physics_unit(-3LL * PHYSICS_ONE, 4LL * PHYSICS_ONE, unit) == (5LL * PHYSICS_ONE)) &&
+                  (unit[0] == -CHECK_SIX_TENTHS) && (unit[1] == CHECK_EIGHT_TENTHS),
+              "a line to the left has a unit to the left");
+    cli_check((physics_unit(0, 0, unit) == 0) && (unit[0] == 0) && (unit[1] == 0), "no line gives no unit");
+    // the shortest line of 3 and 4: the growth of the line keeps the bits of its unit
+    cli_check((physics_unit(3LL, 4LL, unit) == 5LL) && (unit[0] == CHECK_SIX_TENTHS) && (unit[1] == CHECK_EIGHT_TENTHS),
+              "a line of 5 parts of a pixel keeps its unit");
+    // 20000 across and 15000 down: a side past 2^30
+    cli_check((physics_unit(20000LL * PHYSICS_ONE, 15000LL * PHYSICS_ONE, unit) == (25000LL * PHYSICS_ONE)) &&
+                  (unit[0] == CHECK_EIGHT_TENTHS) && (unit[1] == CHECK_SIX_TENTHS),
+              "a long line keeps its length and its unit");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    scaled_checked();
+    unit_checked();
+    return cli_on_check();
+}
