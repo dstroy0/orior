@@ -49,27 +49,64 @@ int skeleton_editor_bone_picked(unsigned int bone)
            (((*picks_word(bone) >> (bone % 64u)) & 1ULL) != 0ULL);
 }
 
-void r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args)
+void skeleton_editor_picks_states(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const int held = skeleton_editor_picks_held();
+    for (unsigned int row = 0u; row < editor->rows; row += 1u)
+    {
+        const unsigned int bone = editor->tree_places[row];
+        const int own = held && (editor->tree[row].kind == REDDO2D_TREE_BONE) && (bone < REDDO2D_BONES);
+        editor->tree[row].selected = (own && (((*picks_word(bone) >> (bone % 64u)) & 1ULL) != 0ULL)) ? 1u : 0u;
+    }
+}
+
+// the bone whose statement is at the line `line` from 1, or REDDO2D_NONE
+static unsigned int picks_bone(unsigned long long line)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int bone = REDDO2D_NONE;
     for (unsigned int at = 0u; at < editor->head.bones; at += 1u)
     {
-        bone = ((unsigned long long)editor->head.bone_lines[at] == args->line) ? at : bone;
+        bone = ((unsigned long long)editor->head.bone_lines[at] == line) ? at : bone;
     }
+    return bone;
+}
+
+unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned int bone = picks_bone(args->line);
     if (bone == REDDO2D_NONE)
     {
-        return;
+        return 0ULL;
     }
-    if (!skeleton_editor_picks_held() || (!args->adds && !skeleton_editor_bone_picked(bone)))
+    if (!skeleton_editor_picks_held())
+    {
+        // the bone of the cursor is a selection too, and Ctrl adds to it
+        const unsigned int lit = args->adds ? picks_bone(picks_cursor() + 1ULL) : REDDO2D_NONE;
+        picks_emptied();
+        if (lit != REDDO2D_NONE)
+        {
+            *picks_word(lit) |= 1ULL << (lit % 64u);
+        }
+    }
+    else if (!args->adds && !skeleton_editor_bone_picked(bone))
     {
         picks_emptied();
     }
     const unsigned long long bit = 1ULL << (bone % 64u);
     unsigned long long *const word = picks_word(bone);
     *word = args->adds ? (*word ^ bit) : (*word | bit);
+    unsigned long long line = ((*word & bit) != 0ULL) ? args->line : 0ULL;
+    for (unsigned int at = 0u; (line == 0ULL) && (at < editor->head.bones); at += 1u)
+    {
+        const int picked = ((*picks_word(at) >> (at % 64u)) & 1ULL) != 0ULL;
+        line = picked ? editor->head.bone_lines[at] : line;
+    }
     // the view puts the cursor on the statement of the bone, at its line from 0
-    g_skeleton_editor.pick_cursor = args->line - 1ULL;
+    g_skeleton_editor.pick_cursor = (line != 0ULL) ? (line - 1ULL) : (unsigned long long)REDDO2D_NONE;
+    return line;
 }
 
 void r2d_skeleton_bones_cleared(const R2dSkeletonEditorCfg *args)

@@ -4242,6 +4242,130 @@ static void bone_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The tools on two selected bones. A Ctrl press on a row of the tree adds a bone, and the tree lights each selected
+// bone. A drag and a field change both, and one undo takes back both. A second Ctrl press takes a bone out, and the
+// other stays the selection
+static void bones_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_arms[] = "skeleton arms\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root\n"
+                                 "bone root.left x -2 length 3 rotation 180\n"
+                                 "bone root.left.hand x 3 length 1\n"
+                                 "bone root.right x 2 length 3\n"
+                                 "animation sway\n"
+                                 "time 0\n"
+                                 "root.left.rotate(deg 0)\n"
+                                 "time 1\n"
+                                 "end\n";
+    file_written("skel/arms.skeleton", s_arms);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/arms.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/arms.skeleton", s_arms, 1ULL);
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    const unsigned int left = tree_row_found(REDDO2D_TREE_BONE, "left");
+    const unsigned int right = tree_row_found(REDDO2D_TREE_BONE, "right");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + left);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + right, .mods = MOD_CONTROL);
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    cli_check((arm_picks() == 10ULL) && (shown_read().tree[left].selected != 0u) &&
+                  (shown_read().tree[right].selected != 0u),
+              "a Ctrl press on a row adds its bone to the selection, and the tree shows each selected bone");
+    (void)arm_pressed(work, frame, glyphs, -6.0f, 6.0f, 0u);
+    cli_check((arm_moved(work, frame, glyphs, -5.0f, 6.0f) == WORK_EDITED) &&
+                  view_holds(key,
+                             "bone root.left x -3 length 3 rotation 180 y 0\nbone root.left.hand x 3 length 1\nbone "
+                             "root.right x 3 length 3 y 0\n"),
+              "in the axes Local a drag moves each selected bone along its own axes");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_arms), "one undo takes back the drag of both");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES);
+    (void)field_typed(work, frame, glyphs, "+10");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "bone root.left x -2 length 3 rotation 190\n") &&
+                  view_holds(key, "bone root.right x 2 length 3 rotation 10\n"),
+              "a field with `+` adds to the number of each selected bone");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES);
+    (void)field_typed(work, frame, glyphs, "30");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "bone root.left x -2 length 3 rotation 30\n") &&
+                  view_holds(key, "bone root.right x 2 length 3 rotation 30\n"),
+              "a field with a plain number puts it on each selected bone");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg, .at = REDDO2D_COMPENSATE_BONES);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES);
+    (void)field_typed(work, frame, glyphs, "+90");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "bone root.left x -2 length 3 rotation 270\n") &&
+                  view_holds(key, "bone root.left.hand x 0 length 1 y -3 rotation -90\n") &&
+                  view_holds(key, "bone root.right x 2 length 3 rotation 90\n"),
+              "Bones keeps the child bone of each selected bone in its place");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_arms), "one undo takes back both with their Compensation");
+    EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg, .at = REDDO2D_COMPENSATE_BONES);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + right, .mods = MOD_CONTROL);
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    cli_check((arm_picks() == 2ULL) && (shown_read().tree[right].selected == 0u) && value_is(1u, "2"),
+              "a Ctrl press on a selected bone takes it out, and the other bone stays the selection");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + left, .mods = MOD_CONTROL);
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    cli_check((arm_picks() == 0ULL) && (shown_read().values[0] == NULL),
+              "a Ctrl press on the last selected bone ends the selection");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_WORLD);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + left);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "hand"), .mods = MOD_CONTROL);
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    (void)arm_pressed(work, frame, glyphs, -6.0f, 6.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -5.0f, 6.0f);
+    cli_check(view_holds(key, "bone root.left x -1 length 3 rotation 180 y 0\nbone root.left.hand x 3 length 1\n"),
+              "in the axes World a selected bone carries its selected child");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg, .at = REDDO2D_COMPENSATE_BONES);
+    (void)arm_pressed(work, frame, glyphs, -6.0f, 6.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -5.0f, 6.0f);
+    cli_check(view_holds(key, "bone root.left x -1 length 3 rotation 180 y 0\nbone root.left.hand x 3 length 1"),
+              "with Bones on, the selected child moves as far as its parent");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg, .at = REDDO2D_COMPENSATE_BONES);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES + 1u);
+    (void)field_typed(work, frame, glyphs, "5");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    cli_check(value_is(1u, "5") && view_holds(key, "bone root.left x 5 length 3 rotation 180") &&
+                  view_holds(key, "bone root.left.hand x 0 length 1"),
+              "a plain number puts a selected child at its place under the moved parent");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_arms), "one undo takes back the number of both");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "hand"));
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "right"), .mods = MOD_CONTROL);
+    (void)editor_stepped(key, "skel/arms.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES);
+    (void)field_typed(work, frame, glyphs, "+10");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    (void)EMBED_CALL(r2d_skeleton_key.set, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE);
+    cli_check(view_holds(key, "root.left.hand.rotate(deg 10)\n") && view_holds(key, "root.right.rotate(deg 10)\n"),
+              "in animate mode a field changes each selected bone, and the key button keys each");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The selection as Spine makes it. With no selection, a drag in empty space selects the bones in a box, and the middle
 // button does so over a selection too. With a bone as the selection, the drag from empty space moves it. Page Up and
 // Page Down go through the last selections. Ctrl and a digit keep a group, and the digit selects it
@@ -4654,6 +4778,7 @@ int program_main(int word_count, char **words)
     vertices_values_checked(&work, &frame, &glyphs);
     compensate_checked(&work, &frame, &glyphs);
     selects_checked(&work, &frame, &glyphs);
+    bones_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

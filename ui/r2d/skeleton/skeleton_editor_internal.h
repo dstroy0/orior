@@ -308,6 +308,18 @@ typedef struct
     unsigned int drag;
 } SkeletonEditorRun;
 
+// A change of some bones: their count, and the bone whose statement keeps the cursor. Then come the place of each
+// bone in the table, its values at the press and its new values. Last come the bits of the values that change
+typedef struct
+{
+    unsigned int count;
+    unsigned int lit;
+    unsigned int bones[REDDO2D_BONES];
+    Reddo2dPoseValues from[REDDO2D_BONES];
+    Reddo2dPoseValues values[REDDO2D_BONES];
+    unsigned int changed[REDDO2D_BONES];
+} SkeletonEditorBones;
+
 // The skeleton of the text read into tables of a temporary cell, given to the use, and given back. 1 where the text
 // reads, else 0 (skeleton_editor_tree.c)
 int skeleton_editor_read(const SkeletonEditorRead *args);
@@ -648,12 +660,11 @@ int skeleton_editor_offset_wrapped(double shift);
 // view then goes back to its line. Where it is after the body, it moves by the lines that the body gained or lost. 1
 // where the text changed (skeleton_editor_keys.c)
 int skeleton_editor_keys_placed_written(unsigned int drag);
-// Adjust of Spine for the move of a drag of the bone `bone` in animate mode, from the values `before` of the press to
-// `values`. The selected keys of the timeline of the tool on the bone take the change. The body goes into the text as
+// Adjust of Spine for the move `set` of a drag in animate mode. The selected keys of the timeline of the tool on each
+// bone take the change of that bone. The body goes into the text as
 // the step of undo `drag`. 1 where the text changed. 0 where Adjust is off, the tool is Shear, or no selected key
 // is on that timeline (skeleton_editor_adjust.c)
-int skeleton_editor_adjusted(unsigned int bone, const Reddo2dPoseValues *before, const Reddo2dPoseValues *values,
-                             unsigned int drag);
+int skeleton_editor_adjusted(const SkeletonEditorBones *set, unsigned int drag);
 // The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
 // is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
 // keys, and the Dopesheet and the Graph read again (skeleton_editor_keys.c)
@@ -870,16 +881,29 @@ void skeleton_editor_changes_cleared(void);
 void skeleton_editor_changes_followed(void);
 // the state of the key button of each tool into `states` (skeleton_editor_pose.c)
 void skeleton_editor_key_states(unsigned int *states);
-// A move of a drag in animate mode: the bone `bone` holds the local values at `values` as its change, with the bits
-// `changed` of edit.h. Auto Key keys the tools of those bits, and `drag` is the step of undo of the replace. Then the
-// bones on show come from the pose. 1 where the text changed (skeleton_editor_pose.c)
-int skeleton_editor_dragged_keyed(unsigned int bone, const Reddo2dPoseValues *values, unsigned int changed,
-                                  unsigned int drag);
-// A move of some bones in animate mode, for the Pose tool and for Compensation. Each of the `count` bones at `bones`
+// A move of some bones in animate mode. Each of the `count` bones at `bones`
 // keeps its values of `values` as its change, with its bits of `changed`. Auto Key keys them in one write, as one step
 // of undo `drag`. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, const Reddo2dPoseValues *values,
                                 const unsigned int *changed, unsigned int drag);
+// The selected bones beside the bone `bone` kept as they are in `pose`, for the drag `drag` of that bone. A `drag` of
+// NULL keeps none (skeleton_editor_bones.c). The next six are in that file too
+void skeleton_editor_bones_begun(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int bone,
+                                 const Reddo2dEditDrag *drag);
+// `set` with the bone `bone` alone, from the values `from` to `values`, with the bits `changed`
+void skeleton_editor_bones_one(SkeletonEditorBones *set, unsigned int bone, const Reddo2dPoseValues *from,
+                               const Reddo2dPoseValues *values, unsigned int changed);
+// the kept bones put into `set` after the bone of `drag`, each with the change of the last move of `drag`
+void skeleton_editor_bones_moved(SkeletonEditorBones *set, Reddo2dEditDrag *drag, float grip, unsigned int keep);
+// The change `set` given to the bones in the view `key` as the step of undo `drag`, with Compensation where it is on. 1
+// where the text changed
+int skeleton_editor_bones_changed(const char *key, const SkeletonEditorBones *set, unsigned int drag);
+// the same change with no Compensation, as the Pose tool gives it
+int skeleton_editor_bones_written(const char *key, const SkeletonEditorBones *set, unsigned int drag);
+// The drag at the press of the kept bone `at`, with its place in the table into `bone`. NULL after the last
+Reddo2dEditDrag *skeleton_editor_bones_kept(unsigned int at, unsigned int *bone);
+// 1 where another selected bone carries the bone of the press
+int skeleton_editor_bones_carried(void);
 // The options of Compensation that act in the mode, bits of REDDO2D_COMPENSATE_* (skeleton_editor_compensate.c). The
 // next three are in that file too
 unsigned int skeleton_editor_compensating(void);
@@ -887,11 +911,9 @@ unsigned int skeleton_editor_compensating(void);
 void skeleton_editor_compensate_forced(void);
 // the options that the drag on now applied at its last move, 0 for none
 unsigned int skeleton_editor_compensated(void);
-// A change of the bone `bone` in the view `key` with Compensation: the new values `values`, the bits `changed` of those
-// that change, and the step of undo `drag`. `changes` takes 1 where the text changed. 1, or 0 where Compensation is
-// off, and the caller then writes the bone alone
-int skeleton_editor_compensate_moved(const char *key, unsigned int bone, const Reddo2dPoseValues *values,
-                                     unsigned int changed, unsigned int drag, int *changes);
+// The change `set` in the view `key` with Compensation, as the step of undo `drag`. `changes` takes 1 where the text
+// changed. 1, or 0 where Compensation is off, and the caller then writes the bones alone
+int skeleton_editor_compensate_moved(const char *key, const SkeletonEditorBones *set, unsigned int drag, int *changes);
 // the change ended, with its kept text given back
 void skeleton_editor_compensate_released(void);
 // 1 where the selection of the bones holds. The bones of the text keep their count, and the cursor stays where the
@@ -915,6 +937,8 @@ const float *skeleton_editor_bone_tip(void);
 void skeleton_editor_selects_followed(void);
 // the history and the groups of the selection emptied (skeleton_editor_selects.c)
 void skeleton_editor_selects_cleared(void);
+// the rows of the selected bones marked in the tree (skeleton_editor_picks.c)
+void skeleton_editor_picks_states(void);
 // The box of the bones ended at the release, and the bones whose origin lies in it selected. The cursor of the text
 // goes to the first of them, where it is on none of them (skeleton_editor_picks.c)
 void skeleton_editor_picks_released(void);
@@ -926,10 +950,9 @@ int skeleton_editor_line_written(const char *key, unsigned long long line, const
 // The drag of the Pose tool begun on the bone `bone` of `skeleton`, from `pose`. The chain is each selected bone
 // above the bone, then the bone (skeleton_editor_chain.c)
 void skeleton_editor_chain_begun(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int bone);
-// A move of the drag of the Pose tool to `x`, `y` in the view `key`, as the step of undo `drag`. In setup mode the
-// statement of each bone of the chain takes its turn. In animate mode the turns are changes, and Auto Key keys them.
-// `written` takes 1 where the text changed. 1 where the bones on show changed (skeleton_editor_chain.c)
-int skeleton_editor_chain_dragged(const char *key, float x, float y, unsigned int drag, int *written);
+// a move of the drag of the Pose tool to `x`, `y`, with the turn of each bone of the chain into `set`
+// (skeleton_editor_chain.c)
+void skeleton_editor_chain_dragged(float x, float y, SkeletonEditorBones *set);
 // The rows of the Graph of the active animation of `skeleton` made, where the Graph is on show
 // (skeleton_editor_graph.c)
 void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton);

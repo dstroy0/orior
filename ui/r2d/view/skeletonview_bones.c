@@ -162,13 +162,18 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);
         return adds ? WORK_TAKEN : EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
     }
-    EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line, .adds = adds);
-    bones_row_picked(shown, REDDO2D_TREE_BONE, line);
+    const unsigned long long kept =
+        EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line, .adds = adds);
+    if (kept == 0ULL)
+    {
+        return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
+    }
+    bones_row_picked(shown, REDDO2D_TREE_BONE, kept);
     if (!adds)
     {
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
     }
-    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
     // Create moves no bone
     if (!adds && (shown->tool != R2D_SKELETON_TOOL_CREATE))
     {

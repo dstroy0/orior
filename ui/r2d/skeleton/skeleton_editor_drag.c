@@ -20,14 +20,13 @@
 // the bytes of a statement of a bone that a drag writes at most
 #define SKELETON_DRAG_LINE_BYTES 1024u
 
-// The drag that a press began: whether one holds, and whether it is a drag of the Pose tool on a chain. Then come the
-// line of the statement of its bone from 0, and the place of the bone. Then come whether a write of it went to the
+// The drag that a press began: whether one holds, and whether it is a drag of the Pose tool on a chain. Then comes the
+// place of its bone. Then come whether a write of it went to the
 // view, and the place of the press in the units of the pose. Last comes the drag of the edit
 typedef struct
 {
     int held;
     int chained;
-    unsigned long long line;
     unsigned int bone;
     int written;
     float x;
@@ -36,6 +35,8 @@ typedef struct
 } SkeletonDrag;
 
 static SkeletonDrag s_skeleton_drag;
+// the change of the last move, for each bone of the drag
+static SkeletonEditorBones s_skeleton_drag_set;
 
 // The read of a press: the place of the press in the units of the pose, and the reach of a press. Then the line of the
 // statement of the bone, from 0, the place of the bone, and whether the drag began. Last comes whether it is a drag of
@@ -97,6 +98,8 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int tool = posing ? REDDO2D_TOOL_TRANSLATE : editor->tool;
     EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = tool, .axes = editor->axes,
                .x = read->x, .y = read->y, .drag = &s_skeleton_drag.drag);
+    // the Pose tool translates the dragged bone alone
+    skeleton_editor_bones_begun(skeleton, pose, bone, posing ? NULL : &s_skeleton_drag.drag);
     read->bone = bone;
     read->begun = 1;
     g_platform_guard->buf_release(pose, g_skeleton_owner);
@@ -117,7 +120,7 @@ int r2d_skeleton_editor_grabbed(const R2dSkeletonEditorCfg *args)
                      .context = &read);
     s_skeleton_drag.held = read.begun;
     s_skeleton_drag.chained = read.chained;
-    s_skeleton_drag.line = args->line;
+
     s_skeleton_drag.bone = read.bone;
     s_skeleton_drag.written = 0;
     s_skeleton_drag.x = args->x;
@@ -196,37 +199,26 @@ int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
         EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &s_skeleton_drag.drag, .x = args->x, .y = args->y,
                    .grip = args->grip, .keep = args->keep, .values_out = &values);
     const unsigned int drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
-    if (s_skeleton_drag.chained)
+    SkeletonEditorBones *const set = &s_skeleton_drag_set;
+    const int chained = s_skeleton_drag.chained;
+    if (chained)
     {
-        int wrote = 0;
-        const int chained = skeleton_editor_chain_dragged(args->key, args->x, args->y, drag, &wrote);
-        s_skeleton_drag.written = s_skeleton_drag.written || wrote;
-        return chained;
+        skeleton_editor_chain_dragged(args->x, args->y, set);
     }
-    if ((g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE) &&
-        skeleton_editor_adjusted(s_skeleton_drag.bone, &s_skeleton_drag.drag.local, &values, drag))
+    else
     {
-        s_skeleton_drag.written = 1;
-        return 1;
+        skeleton_editor_bones_one(set, s_skeleton_drag.bone, &s_skeleton_drag.drag.local, &values, changed);
+        skeleton_editor_bones_moved(set, &s_skeleton_drag.drag, args->grip, args->keep);
     }
-    if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
-    {
-        int keyed = 0;
-        if (!skeleton_editor_compensate_moved(args->key, s_skeleton_drag.bone, &values, changed, drag, &keyed))
-        {
-            keyed = skeleton_editor_dragged_keyed(s_skeleton_drag.bone, &values, changed, drag);
-        }
-        s_skeleton_drag.written = s_skeleton_drag.written || keyed;
-        // the bones on show follow each move
-        return 1;
-    }
-    int taken = 0;
-    if (!skeleton_editor_compensate_moved(args->key, s_skeleton_drag.bone, &values, changed, drag, &taken))
-    {
-        taken = skeleton_editor_line_written(args->key, s_skeleton_drag.line, &values, changed, drag);
-    }
+    const int animate = g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE;
+    const int adjusted = animate && !chained && skeleton_editor_adjusted(set, drag);
+    // the turns of a chain reach the pointer with each bone under the one before it, and take no Compensation
+    int (*const change)(const char *, const SkeletonEditorBones *, unsigned int) =
+        chained ? skeleton_editor_bones_written : skeleton_editor_bones_changed;
+    const int taken = adjusted || change(args->key, set, drag);
     s_skeleton_drag.written = s_skeleton_drag.written || taken;
-    return taken;
+    // the bones on show follow each move of animate mode, also where no key takes it
+    return animate || taken;
 }
 
 int skeleton_editor_line_written(const char *key, unsigned long long line, const Reddo2dPoseValues *values,

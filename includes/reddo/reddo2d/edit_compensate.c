@@ -59,34 +59,45 @@ static unsigned int compensate_carried(PoseMatrix from, PoseMatrix to, PoseMatri
     return edit_values_rounded(values, local, keys);
 }
 
+// the matrix that the bone `at` has with the values `local` under its parent in `pose`, which stays as it is
+static PoseMatrix compensate_target(Reddo2dPose *pose, unsigned int at, const Reddo2dPoseValues *local)
+{
+    const Reddo2dPoseBone kept = pose->bones[at];
+    pose->bones[at].applied = *local;
+    pose_bone_world(pose, at);
+    const PoseMatrix world = compensate_matrix(&pose->bones[at]);
+    pose->bones[at] = kept;
+    return world;
+}
+
 unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args)
 {
     Reddo2dPose *const from = &args->poses[0];
     Reddo2dPose *const to = &args->poses[1];
     const Reddo2dSkeleton *const skeleton = from->skeleton;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dPose));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->changed_out, .val = 0,
-               .bytes = REDDO2D_BONES * sizeof(unsigned int));
-    to->bones[args->bone].local = *args->values_read;
     compensate_placed(from);
-    compensate_placed(to);
-    if (!compensate_whole(&from->bones[args->bone]) || !compensate_whole(&to->bones[args->bone]))
+    const int carries = (args->options & REDDO2D_COMPENSATE_BONES) != 0u;
+    int acts = 0;
+    // a parent stands before its children in the table, and thus each bone finds the new matrix of its parent
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
-        return 0u;
-    }
-    const unsigned int carried = ((args->options & REDDO2D_COMPENSATE_BONES) != 0u) ? skeleton->count.bones : 0u;
-    for (unsigned int at = 0u; at < carried; at += 1u)
-    {
-        if (skeleton->bones[at].parent == args->bone)
+        const unsigned int parent = skeleton->bones[at].parent;
+        const int picked = edit_bone_picked(args->vertex_picks, at);
+        const Reddo2dPoseValues local = picked ? args->values_read[at] : from->bones[at].local;
+        to->bones[at].local = local;
+        if (carries && edit_bone_picked(args->vertex_picks, parent) && compensate_whole(&from->bones[parent]) &&
+            compensate_whole(&to->bones[parent]))
         {
-            const PoseMatrix world = compensate_matrix(&from->bones[at]);
-            args->changed_out[at] = compensate_carried(pose_parent(from, at), pose_parent(to, at), world,
-                                                       &from->bones[at].local, COMPENSATE_BONE, &to->bones[at].local);
+            const PoseMatrix world = compensate_target(from, at, &local);
+            args->changed_out[at] |= compensate_carried(pose_parent(from, at), pose_parent(to, at), world, &local,
+                                                        COMPENSATE_BONE, &to->bones[at].local);
         }
+        to->bones[at].applied = to->bones[at].local;
+        pose_bone_world(to, at);
+        acts = acts || (picked && compensate_whole(&from->bones[at]) && compensate_whole(&to->bones[at]));
     }
-    // the vertices with weights take the places of the bones after their compensation
-    compensate_placed(to);
-    return args->options;
+    return acts ? args->options : 0u;
 }
 
 void edit_walked(const Reddo2dEditCfg *args, EditWalk *walk, unsigned int line, int copies)
@@ -154,6 +165,7 @@ static int compensate_vertices(const Reddo2dEditCfg *args, unsigned int at, int 
     }
     // the take reads the attachment that the `slot` shows, and the pose is a copy for this write
     const unsigned int shown = from->slots[attachment->slot].attachment;
+    const unsigned int own = from->skeleton->slots[attachment->slot].bone;
     Reddo2dEditVertices *const set = args->vertices_out;
     from->slots[attachment->slot].attachment = at;
     const int taken = EMBED_CALL(reddo2d_edit_vertices_taken, Reddo2dEditCfg, .pose_read = from,
@@ -169,7 +181,7 @@ static int compensate_vertices(const Reddo2dEditCfg *args, unsigned int at, int 
         const unsigned int bones = weighted ? ((size - 1u) / 3u) : 1u;
         for (unsigned int each = 0u; each < bones; each += 1u)
         {
-            const unsigned int bone = weighted ? set->bone[weight + each] : args->bone;
+            const unsigned int bone = weighted ? set->bone[weight + each] : own;
             compensate_place(&from->bones[bone], &to->bones[bone],
                              &set->number[number + (weighted ? (1u + (3u * each)) : 0u)]);
         }
@@ -179,28 +191,30 @@ static int compensate_vertices(const Reddo2dEditCfg *args, unsigned int at, int 
     return taken;
 }
 
-// The first bone from `at` on that the write takes: the bone, or a child bone with Bones on, also one that stays the
-// same. Thus each move of a drag writes the same statements. The count of the bones for none
+// The first bone from `at` on that the write takes: a changed bone, or a child bone of one with Bones on. A bone that
+// stays the same is among them. Thus each move of a drag writes the same statements. The count of the bones for none
 static unsigned int compensate_bone_next(const Reddo2dEditCfg *args, unsigned int at)
 {
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
     const unsigned int count = skeleton->count.bones;
     const int children = (args->options & REDDO2D_COMPENSATE_BONES) != 0u;
     unsigned int next = at;
-    while ((next < count) && (next != args->bone) && !(children && (skeleton->bones[next].parent == args->bone)))
+    while ((next < count) && !edit_bone_picked(args->vertex_picks, next) &&
+           !(children && edit_bone_picked(args->vertex_picks, skeleton->bones[next].parent)))
     {
         next += 1u;
     }
     return next;
 }
 
-// the first attachment from `at` on that the bone of the write carries, or the count of the attachments
+// the first attachment from `at` on that a changed bone carries, or the count of the attachments
 static unsigned int compensate_attachment_next(const Reddo2dEditCfg *args, unsigned int at)
 {
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
     const unsigned int count = skeleton->count.attachments;
     unsigned int next = ((args->options & REDDO2D_COMPENSATE_IMAGES) != 0u) ? at : count;
-    while ((next < count) && (skeleton->slots[skeleton->attachments[next].slot].bone != args->bone))
+    while ((next < count) &&
+           !edit_bone_picked(args->vertex_picks, skeleton->slots[skeleton->attachments[next].slot].bone))
     {
         next += 1u;
     }
@@ -212,7 +226,8 @@ static int compensate_attachment(const Reddo2dEditCfg *args, EditWalk *walk, uns
 {
     const Reddo2dPose *const from = &args->poses[0];
     const Reddo2dPose *const to = &args->poses[1];
-    const int carries = compensate_whole(&from->bones[args->bone]) && compensate_whole(&to->bones[args->bone]);
+    const unsigned int bone = from->skeleton->slots[from->skeleton->attachments[at].slot].bone;
+    const int carries = compensate_whole(&from->bones[bone]) && compensate_whole(&to->bones[bone]);
     Reddo2dEditDrag drag;
     if (EMBED_CALL(reddo2d_edit_region_begun, Reddo2dEditCfg, .pose_read = from, .attachment = at, .drag = &drag))
     {
@@ -223,10 +238,10 @@ static int compensate_attachment(const Reddo2dEditCfg *args, EditWalk *walk, uns
                                   .x = drag.world.x,
                                   .y = drag.world.y};
         Reddo2dPoseValues values = drag.local;
-        const unsigned int changed = carries ? compensate_carried(compensate_matrix(&from->bones[args->bone]),
-                                                                  compensate_matrix(&to->bones[args->bone]), world,
-                                                                  &drag.local, COMPENSATE_REGION, &values)
-                                             : 0u;
+        const unsigned int changed =
+            carries ? compensate_carried(compensate_matrix(&from->bones[bone]), compensate_matrix(&to->bones[bone]),
+                                         world, &drag.local, COMPENSATE_REGION, &values)
+                    : 0u;
         return edit_walk_statement(args, walk, &values, changed);
     }
     if (!compensate_vertices(args, at, carries))
@@ -264,8 +279,7 @@ int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
         begun = 1;
         if (bones)
         {
-            const unsigned int changed = (bone == args->bone) ? args->changed : args->changed_read[bone];
-            written = edit_walk_statement(args, &walk, &args->poses[1].bones[bone].local, changed);
+            written = edit_walk_statement(args, &walk, &args->poses[1].bones[bone].local, args->changed_read[bone]);
             bone = compensate_bone_next(args, bone + 1u);
         }
         else

@@ -47,6 +47,8 @@ typedef struct
 } SkeletonBone;
 
 static SkeletonBone s_bone;
+// the change of the last move of the Create tool, a set of one bone
+static SkeletonEditorBones s_bone_set;
 
 // The read of a press or of a move: the arguments of the call, and the run of its write. Then come the place of the
 // bone in the table, its new values and the bits of those that change
@@ -349,8 +351,9 @@ int skeleton_editor_bone_dragged(const R2dSkeletonEditorCfg *args)
         if (again)
         {
             skeleton_editor_compensate_forced();
+            skeleton_editor_bones_one(&s_bone_set, read.bone, &s_bone.local[read.bone], &read.values, read.changed);
         }
-        if (!again || !skeleton_editor_compensate_moved(args->key, read.bone, &read.values, read.changed, drag, &taken))
+        if (!again || !skeleton_editor_compensate_moved(args->key, &s_bone_set, drag, &taken))
         {
             taken = skeleton_editor_line_written(args->key, s_bone.line - 1ULL, &read.values, read.changed, drag);
         }

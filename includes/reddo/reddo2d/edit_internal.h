@@ -26,6 +26,12 @@ EMBED_INLINE void edit_text_put(const Reddo2dEditCfg *args, unsigned int from, u
     }
 }
 
+// The sign of a turn of the world on the values of the bone of `drag`. It is -1 where the parent reflects and the bone
+// takes the reflection of its parent, else 1 (edit.c)
+float edit_turn_sign(const Reddo2dEditDrag *drag);
+// 1 where the bits of `picks` name the bone `bone`, else 0 (edit_bone.c)
+int edit_bone_picked(const unsigned long long *picks, unsigned int bone);
+
 // The walk of the text of a write: the byte that begins the next line, and the number of that line from 1
 typedef struct
 {

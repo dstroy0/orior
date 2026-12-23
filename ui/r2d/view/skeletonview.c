@@ -407,7 +407,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     }
     if ((args->index >= R2D_SKELETONVIEW_ROWS) && (args->index < R2D_SKELETONVIEW_SHEET))
     {
-        return EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .shown = &shown,
+        return EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .at = args->index - R2D_SKELETONVIEW_ROWS);
     }
     // Edit Path and Edit Mesh take each press in the viewport, a double press too

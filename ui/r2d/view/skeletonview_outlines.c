@@ -15,6 +15,8 @@
 // again, its knots draw in place of the outline of the path
 #include "skeletonview_internal.h"
 
+#include "../../../includes/window/input_event.h"
+
 // the straight lines of each curve of a path, enough for a smooth curve at the zoom of the viewport
 #define OUTLINES_STEPS 16u
 // the pixels of the crosshair of the origin of Rotate and Scale, across and down, at the scale 100
@@ -309,6 +311,28 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     if ((row >= shown->rows) || (shown->tree[row].line == 0u))
     {
         return WORK_TAKEN;
+    }
+    if (shown->tree[row].kind == REDDO2D_TREE_BONE)
+    {
+        // Ctrl puts the bone into the selection or out of it, and a press alone selects the bone alone
+        const int adds = (args->work->mods & MOD_CONTROL) != 0u;
+        if (!adds)
+        {
+            EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+        }
+        const unsigned long long kept =
+            EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line, .adds = adds);
+        if (adds && (kept != shown->tree[row].line))
+        {
+            // the bone went out, and the cursor goes to a bone in the selection
+            EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = shown->rows);
+            if (kept == 0ULL)
+            {
+                return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);
+            }
+            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
+            return WORK_CURSOR;
+        }
     }
     (void)EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);
     EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = shown->tree[row].line);

@@ -32,9 +32,7 @@ static float edit_angle(const Reddo2dEditDrag *drag, float x, float y)
     return arith_atan2_f32(y - drag->world.y, x - drag->world.x) * POSE_DEGREES;
 }
 
-// The sign of a turn of the world on the values of the bone. It is -1 where the parent reflects and the bone takes the
-// reflection of its parent, else 1
-static float edit_turn_sign(const Reddo2dEditDrag *drag)
+float edit_turn_sign(const Reddo2dEditDrag *drag)
 {
     const Reddo2dEditMatrix *const parent = &drag->parent;
     const int reflected = ((parent->a * parent->d) - (parent->b * parent->c)) < 0.0f;

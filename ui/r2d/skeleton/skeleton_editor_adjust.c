@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_adjust.c: Adjust of Spine in a drag of a bone in animate mode. While Adjust is on, a drag with
-// Rotate, Translate or Scale changes the selected keys of the timeline of its tool on that bone. Each key takes the
-// change of the drag, and so the keys keep their distances (dopesheet_key.c).
+// Rotate, Translate or Scale changes selected keys. They are those of the timeline of its tool on each bone of the
+// drag. Each key takes the change of the drag, and so the keys keep their distances (dopesheet_key.c).
 //
 // The first move takes the body of the active animation and keeps its keys. Each move starts from the kept keys
 // again, and writes the body as one step of undo. A drag with no selected key on that timeline is a change that no key
@@ -23,13 +23,11 @@ typedef struct
 
 static SkeletonAdjustKept s_adjust_kept;
 
-// A move of Adjust: the bone, and its values at the press and now. Then whether the move is the first of the drag, and
-// whether a key took the change
+// A move of Adjust: the change of the bones. Then whether the move is the first of the drag, and whether a key took the
+// change
 typedef struct
 {
-    unsigned int bone;
-    const Reddo2dPoseValues *before;
-    const Reddo2dPoseValues *values;
+    const SkeletonEditorBones *set;
     int begun;
     int adjusted;
 } SkeletonAdjustMove;
@@ -55,12 +53,17 @@ static void adjust_skeleton_used(const Reddo2dSkeleton *skeleton, void *context)
     take->count = kept->count;
     take->length = kept->length;
     const unsigned int animation = skeleton_editor_animation_found(skeleton);
-    move->adjusted = (take->fps > 0.0) && (animation != REDDO2D_NONE) &&
-                     EMBED_CALL(reddo2d_dopesheet.adjusted, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
-                                .animation = animation, .bone = move->bone, .tool = g_skeleton_editor.tool,
-                                .values_read = move->values, .values_before = move->before, .entries = take->entries,
-                                .entries_count = take->count, .text_out = take->text, .length = take->length,
-                                .text_room = SKELETON_KEYS_BODY, .length_out = &take->length);
+    const unsigned int count = ((take->fps > 0.0) && (animation != REDDO2D_NONE)) ? move->set->count : 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const int adjusted =
+            EMBED_CALL(reddo2d_dopesheet.adjusted, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                       .animation = animation, .bone = move->set->bones[at], .tool = g_skeleton_editor.tool,
+                       .values_read = &move->set->values[at], .values_before = &move->set->from[at],
+                       .entries = take->entries, .entries_count = take->count, .text_out = take->text,
+                       .length = take->length, .text_room = SKELETON_KEYS_BODY, .length_out = &take->length);
+        move->adjusted = move->adjusted || adjusted;
+    }
 }
 
 // the skeleton of the text of the view read, and the keys of Adjust changed. The read gives the text on to the use,
@@ -72,12 +75,11 @@ static void adjust_text_read(const EachTextLengthCfg *args)
         .text = args->text, .length = args->length, .use = adjust_skeleton_used, .context = (void *)args});
 }
 
-int skeleton_editor_adjusted(unsigned int bone, const Reddo2dPoseValues *before, const Reddo2dPoseValues *values,
-                             unsigned int drag)
+int skeleton_editor_adjusted(const SkeletonEditorBones *set, unsigned int drag)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     SkeletonKeysTake *const take = skeleton_editor_keys_take();
-    SkeletonAdjustMove move = {bone, before, values, drag == VIEW_DRAG_BEGUN, 0};
+    SkeletonAdjustMove move = {set, drag == VIEW_DRAG_BEGUN, 0};
     if ((editor->sheet_adjust == 0) || (editor->tool >= REDDO2D_TOOL_SHEAR) ||
         (editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u) || (editor->selections == 0u) ||
         (!move.begun && (s_adjust_kept.count == 0u)))

@@ -41,13 +41,11 @@ static SkeletonCompensate s_compensate;
 // the vertices of an attachment after the move, kept here until the write has them in its text
 static Reddo2dEditVertices s_compensate_made;
 
-// The read of a move: the bone, its new values and the bits of those that change. Then come the run of the write, and
-// whether the read of the text gave the move
+// The read of a move: the change of the bones, and the step of undo. Then come the run of the write, and whether the
+// read of the text gave the move
 typedef struct
 {
-    unsigned int bone;
-    const Reddo2dPoseValues *values;
-    unsigned int changed;
+    const SkeletonEditorBones *set;
     unsigned int drag;
     SkeletonEditorRun run;
     int made;
@@ -133,22 +131,19 @@ static void compensate_text_kept(const EachTextLengthCfg *args)
     }
 }
 
-// The bone and each child bone with a change given to the pose on show in animate mode
+// Each changed bone and each child bone with a change given to the pose on show in animate mode
 static void compensate_keyed(CompensateRead *read, const Reddo2dSkeleton *skeleton, const Reddo2dPose *to,
                              const unsigned int *changed)
 {
     unsigned int bones[REDDO2D_BONES];
     unsigned int bits[REDDO2D_BONES];
     Reddo2dPoseValues values[REDDO2D_BONES];
-    bones[0] = read->bone;
-    bits[0] = read->changed;
-    values[0] = *read->values;
-    unsigned int count = 1u;
+    unsigned int count = 0u;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         // a value that a move before this one changed goes with it, also where it is back at the press
         s_compensate.touched[at] |= changed[at];
-        if ((s_compensate.touched[at] != 0u) && (at != read->bone))
+        if (s_compensate.touched[at] != 0u)
         {
             bones[count] = at;
             bits[count] = s_compensate.touched[at];
@@ -162,7 +157,7 @@ static void compensate_keyed(CompensateRead *read, const Reddo2dSkeleton *skelet
 // The run of the write in setup mode into a cell of the temporary tier. The text, with the most that each statement and
 // each number adds, bounds it
 static void compensate_run_made(CompensateRead *read, const Reddo2dSkeleton *skeleton, Reddo2dPose *poses,
-                                const unsigned int *changed)
+                                const unsigned long long *picks, const unsigned int *changed)
 {
     const size_t statements = (size_t)skeleton->count.bones + skeleton->count.attachments;
     const size_t numbers = (size_t)skeleton->count.numbers + skeleton->count.links;
@@ -176,10 +171,10 @@ static void compensate_run_made(CompensateRead *read, const Reddo2dSkeleton *ske
     unsigned int places[2] = {0u, 0u};
     const int made = EMBED_CALL(reddo2d_edit_compensation.written, Reddo2dEditCfg, .text = read->run.text,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .length = (unsigned int)read->run.length, .poses = poses, .bone = read->bone,
-                                .changed = read->changed, .changed_read = changed, .options = compensate_options(),
+                                .length = (unsigned int)read->run.length, .poses = poses, .vertex_picks = picks,
+                                .changed_read = changed, .options = compensate_options(),
                                 .vertices_out = &s_compensate_made, .out = &out, .places_out = places);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? skeleton->bones[read->bone].line : 0u);
+    skeleton_editor_run_made(&read->run, places, out.at, made ? skeleton->bones[read->set->lit].line : 0u);
 }
 
 // the move of the read worked out from the press, in the skeleton of the text of the press
@@ -196,10 +191,20 @@ static void compensate_moved(const Reddo2dSkeleton *skeleton, void *context)
     {
         poses[0].bones[at].local = s_compensate.local[at];
     }
-    unsigned int changed[REDDO2D_BONES];
+    const SkeletonEditorBones *const set = read->set;
+    unsigned int changed[REDDO2D_BONES] = {0u};
+    unsigned long long picks[R2D_SKELETON_PICK_WORDS] = {0ULL};
+    Reddo2dPoseValues values[REDDO2D_BONES];
+    for (unsigned int at = 0u; at < set->count; at += 1u)
+    {
+        const unsigned int bone = set->bones[at] % REDDO2D_BONES;
+        values[bone] = set->values[at];
+        changed[bone] = set->changed[at];
+        picks[bone / 64u] |= 1ULL << (bone % 64u);
+    }
     const unsigned int options =
-        EMBED_CALL(reddo2d_edit_compensation.posed, Reddo2dEditCfg, .poses = poses, .bone = read->bone,
-                   .values_read = read->values, .options = compensate_options(), .changed_out = changed);
+        EMBED_CALL(reddo2d_edit_compensation.posed, Reddo2dEditCfg, .poses = poses, .vertex_picks = picks,
+                   .values_read = values, .options = compensate_options(), .changed_out = changed);
     s_compensate.applied = options;
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
@@ -207,7 +212,7 @@ static void compensate_moved(const Reddo2dSkeleton *skeleton, void *context)
     }
     else
     {
-        compensate_run_made(read, skeleton, poses, changed);
+        compensate_run_made(read, skeleton, poses, picks, changed);
     }
     read->made = 1;
     g_platform_guard->buf_release(poses, g_skeleton_owner);
@@ -238,10 +243,9 @@ static int compensate_run_put(const char *key, CompensateRead *read)
     return put;
 }
 
-int skeleton_editor_compensate_moved(const char *key, unsigned int bone, const Reddo2dPoseValues *values,
-                                     unsigned int changed, unsigned int drag, int *changes)
+int skeleton_editor_compensate_moved(const char *key, const SkeletonEditorBones *set, unsigned int drag, int *changes)
 {
-    if ((compensate_options() == 0u) || (bone >= REDDO2D_BONES))
+    if ((compensate_options() == 0u) || (set->lit >= REDDO2D_BONES))
     {
         return 0;
     }
@@ -260,7 +264,7 @@ int skeleton_editor_compensate_moved(const char *key, unsigned int bone, const R
     {
         return 0;
     }
-    CompensateRead read = {.bone = bone, .values = values, .changed = changed, .drag = drag};
+    CompensateRead read = {.set = set, .drag = drag};
     read.run.text = text;
     read.run.length = s_compensate.length;
     read.run.drag = drag;

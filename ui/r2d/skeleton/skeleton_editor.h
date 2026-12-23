@@ -421,9 +421,8 @@ typedef struct
 //
 // A bone and a `slot` of the hierarchy have a visibility dot for the viewport, R2D_SKELETON_TREE_DOT_ON or
 // R2D_SKELETON_TREE_DOT_OFF. It is R2D_SKELETON_TREE_DOT_NONE for each other row.
-//
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
-// where its arrow hides them (skeleton_editor_fold.c)
+// where its arrow hides them (skeleton_editor_fold.c). `selected` is 1 for the row of a selected bone
 typedef struct
 {
     unsigned long long id;
@@ -440,6 +439,7 @@ typedef struct
     unsigned int viewport;
     unsigned int dot;
     unsigned int picked;
+    unsigned int selected;
     unsigned int hidden;
     char name[REDDO2D_CHAIN_BYTES];
     char skin[REDDO2D_CHAIN_BYTES];
@@ -1408,8 +1408,10 @@ EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
 
 // The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as
 // Ctrl gives, the bone goes into the selection or out of it. Else a bone outside the selection becomes the whole
-// selection, and a selected bone keeps the selection
-void r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args);
+// selection, and a selected bone keeps the selection.
+// The answer is the line from 1 that the cursor of the text takes, and that is the line of the bone. Where the bone
+// went out, it is the line of the first bone in the selection, or 0 where the selection is empty
+unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args);
 // the selection of the bones ended
 void r2d_skeleton_bones_cleared(const R2dSkeletonEditorCfg *args);
 // A box of the bones begun at `x`, `y` in the units of the pose. Where `adds` is 1, the bones in the box join the
@@ -1420,7 +1422,7 @@ int r2d_skeleton_bones_swept(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
-    void (*picked)(const R2dSkeletonEditorCfg *args);
+    unsigned long long (*picked)(const R2dSkeletonEditorCfg *args);
     void (*cleared)(const R2dSkeletonEditorCfg *args);
     void (*boxed)(const R2dSkeletonEditorCfg *args);
     int (*swept)(const R2dSkeletonEditorCfg *args);

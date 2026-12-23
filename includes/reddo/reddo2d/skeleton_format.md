@@ -462,6 +462,11 @@ selection. The middle button draws a box over a selection too. With a bone or an
 space works on it. Page Up and Page Down go back and forward through the last selections. Ctrl and a digit keep the
 selection as a group, and the digit alone selects the group again.
 
+Rotate, Translate, Scale and Shear work on each selected bone together. In the axes Local or Parent each bone takes the
+same amount along its own axes. In World each goes the same way in the world. Each turns round its own origin. In
+the number fields, a plain number goes onto each bone, and `+`, `*` and `/` work on the number of each. The tree lights
+each selected bone, and a press on its row with Ctrl puts a bone into the selection or out of it.
+
 With Rotate, Translate or Scale, a press on the image of a region or a mesh selects it, the one in front first. A drag
 from there works on it at once. A region changes its `x` and `y`, its `rotation`, or its `scaleX` and `scaleY`, and
 goes round its middle. Its number fields stand in the toolbar, with none for Shear. Lines round its image show the

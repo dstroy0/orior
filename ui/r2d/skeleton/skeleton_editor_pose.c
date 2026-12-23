@@ -332,12 +332,6 @@ int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, c
     return written;
 }
 
-int skeleton_editor_dragged_keyed(unsigned int bone, const Reddo2dPoseValues *values, unsigned int changed,
-                                  unsigned int drag)
-{
-    return skeleton_editor_chain_keyed(&bone, 1u, values, &changed, drag);
-}
-
 void r2d_skeleton_key_automatic(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
@@ -352,7 +346,11 @@ int r2d_skeleton_key_set(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     unsigned int tools[REDDO2D_BONES] = {0u};
-    tools[bone] = 1u << args->tool;
+    // each selected bone takes a key, and the bone of the cursor does
+    for (unsigned int at = 0u; at < g_skeleton_editor.head.bones; at += 1u)
+    {
+        tools[at] = ((at == bone) || skeleton_editor_bone_picked(at)) ? (1u << args->tool) : 0u;
+    }
     return pose_keyed(tools, NULL, 0u, 0, VIEW_DRAG_NONE);
 }
 

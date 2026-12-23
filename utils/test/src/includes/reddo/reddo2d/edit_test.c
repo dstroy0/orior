@@ -401,6 +401,34 @@ static void bone_checked(void)
                              .other = "bone root.arm x 5 rotation 90 length 13\nbone root.arm.hand x 13 length 2\n",
                              .cap = sizeof(put)),
               "with Alt each child bone goes with the tip, and one run writes the bones");
+    (void)posed();
+    Reddo2dEditDrag lead = begun("root", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_LOCAL, 0.0f, 0.0f);
+    Reddo2dEditDrag own = begun("root.arm", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_LOCAL, 0.0f, 0.0f);
+    (void)moved(&lead, 3.0f, 0.0f, &values);
+    (void)EMBED_CALL(reddo2d_edit_bone.followed, Reddo2dEditCfg, .drag = &lead, .drag_read = &own, .grip = 1.0f,
+                     .values_out = &values);
+    cli_check(near(values.x, 5.0f) && near(values.y, 3.0f),
+              "in the axes Local each selected bone translates by the same amount along its own axes");
+    lead = begun("root", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_WORLD, 0.0f, 0.0f);
+    own = begun("root.arm.hand", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_WORLD, 0.0f, 0.0f);
+    (void)moved(&lead, 3.0f, 0.0f, &values);
+    (void)EMBED_CALL(reddo2d_edit_bone.followed, Reddo2dEditCfg, .drag = &lead, .drag_read = &own, .grip = 1.0f,
+                     .values_out = &values);
+    cli_check(near(values.x, 10.0f) && near(values.y, -3.0f),
+              "in the axes World each selected bone translates the same way in the world");
+    lead = begun("root", REDDO2D_TOOL_SCALE, REDDO2D_AXES_LOCAL, 14.0f, 20.0f);
+    own = begun("root.arm", REDDO2D_TOOL_SCALE, REDDO2D_AXES_LOCAL, 14.0f, 20.0f);
+    (void)moved(&lead, 18.0f, 20.0f, &values);
+    (void)EMBED_CALL(reddo2d_edit_bone.followed, Reddo2dEditCfg, .drag = &lead, .drag_read = &own, .grip = 1.0f,
+                     .values_out = &values);
+    cli_check(near(values.scale_x, 2.0f) && near(values.scale_y, 1.0f),
+              "each selected bone takes the same scale along its own axes");
+    lead = begun("root.arm", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_LOCAL, 25.0f, 20.0f);
+    own = begun("root.arm.hand", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_LOCAL, 25.0f, 20.0f);
+    (void)moved(&lead, 25.0f, 30.0f, &values);
+    (void)EMBED_CALL(reddo2d_edit_bone.followed, Reddo2dEditCfg, .drag = &lead, .drag_read = &own, .grip = 1.0f,
+                     .values_out = &values);
+    cli_check(near(values.rotation, 45.0f), "each selected bone takes the same turn round its own origin");
 }
 
 int program_main(int word_count, char **words)

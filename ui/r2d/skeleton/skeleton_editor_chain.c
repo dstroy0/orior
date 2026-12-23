@@ -12,20 +12,11 @@
 #include "../../../includes/editor/view.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 
-// The drag of the Pose tool. It keeps the chain of the edit and the line of the statement of each bone, from 0. It
-// keeps the new values of each bone at the last move too
-typedef struct
-{
-    Reddo2dEditChain chain;
-    unsigned long long lines[REDDO2D_BONES];
-    Reddo2dPoseValues values[REDDO2D_BONES];
-} SkeletonChain;
-
-static SkeletonChain s_skeleton_chain;
+// the chain of the drag of the Pose tool
+static Reddo2dEditChain s_skeleton_chain;
 
 void skeleton_editor_chain_begun(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int bone)
 {
-    SkeletonChain *const held = &s_skeleton_chain;
     unsigned int above[REDDO2D_BONES];
     unsigned int count = 0u;
     // The walk goes up from the parent of the bone to its root. Each bone takes the next place, and a selected bone
@@ -44,40 +35,21 @@ void skeleton_editor_chain_begun(const Reddo2dSkeleton *skeleton, const Reddo2dP
     }
     bones[count] = bone;
     EMBED_CALL(reddo2d_edit.chain_begun, Reddo2dEditCfg, .pose_read = pose, .bones = bones, .count = count + 1u,
-               .chain = &held->chain);
-    for (unsigned int place = 0u; place <= count; place += 1u)
-    {
-        // the lines of a skeleton count from 1, and the lines of the view from 0
-        held->lines[place] = (unsigned long long)skeleton->bones[bones[place]].line - 1ULL;
-    }
+               .chain = &s_skeleton_chain);
 }
 
-int skeleton_editor_chain_dragged(const char *key, float x, float y, unsigned int drag, int *written)
+void skeleton_editor_chain_dragged(float x, float y, SkeletonEditorBones *set)
 {
-    SkeletonChain *const held = &s_skeleton_chain;
-    const unsigned int count = held->chain.count;
-    const unsigned int changed = EMBED_CALL(reddo2d_edit.chain_moved, Reddo2dEditCfg, .chain_read = &held->chain,
-                                            .x = x, .y = y, .values_out = held->values);
-    if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
+    const Reddo2dEditChain *const chain = &s_skeleton_chain;
+    const unsigned int changed = EMBED_CALL(reddo2d_edit.chain_moved, Reddo2dEditCfg, .chain_read = chain, .x = x,
+                                            .y = y, .values_out = set->values);
+    set->count = chain->count;
+    // the last bone of the chain is the bone of the press
+    set->lit = chain->bones[chain->count - 1u];
+    for (unsigned int at = 0u; at < chain->count; at += 1u)
     {
-        unsigned int bits[REDDO2D_BONES];
-        for (unsigned int at = 0u; at < count; at += 1u)
-        {
-            bits[at] = changed;
-        }
-        *written = skeleton_editor_chain_keyed(held->chain.bones, count, held->values, bits, drag);
-        // the bones on show follow each move
-        return 1;
+        set->bones[at] = chain->bones[at];
+        set->from[at] = chain->local[at];
+        set->changed[at] = changed;
     }
-    // the first write begins the step of undo, where the drag has none, and each later write joins it
-    unsigned int step = drag;
-    int any = 0;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        const int taken = skeleton_editor_line_written(key, held->lines[at], &held->values[at], changed, step);
-        any = any || taken;
-        step = taken ? VIEW_DRAG_MOVED : step;
-    }
-    *written = any;
-    return any;
 }

@@ -302,17 +302,19 @@ int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args);
 // past its table, no name is free, a chain is too long or `out` is full (edit_attachment.c)
 int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args);
 
-// Compensation of Spine for the bone `bone` with the new values `values_read`, by the bits `options`. `poses` has two
-// poses, and the first holds the skeleton with its old values. The second takes the new values, and those of each child
-// bone with Bones. `changed_out` takes the bits of the values that change for each bone of REDDO2D_BONES, 0 for the
-// bone itself. The answer is `options`, or 0 where a matrix of the bone has no inverse (edit_compensate.c)
+// Compensation of Spine for the bones whose bits are in `vertex_picks`, by the bits `options`. Each has its new values
+// at its place in `values_read`, which has room for REDDO2D_BONES. `poses` has two poses, and the first holds the
+// skeleton with its old values. The second takes the new values, and those of each child bone with Bones.
+//
+// `changed_out` has the bits of the values of each of REDDO2D_BONES that change, and takes those of the child bones
+// too. The answer is `options`, or 0 where no changed bone has a matrix with an inverse (edit_compensate.c)
 unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
-// The text of that Compensation onto `out`, from the first statement that it takes to the last. `poses` and
-// `changed_read` are those of the call before. `changed` has the bits of the bone, and `options` those of the user.
-// `vertices_out` is room for the vertices of an attachment.
+// The text of that Compensation onto `out`, from the first statement that it takes to the last. `poses`, `vertex_picks`
+// and `changed_read` are those of the call before, and `options` has the bits of the user. `vertices_out` is room for
+// the vertices of an attachment.
 //
 // The first line goes into `places_out`, and then the line after the last, 0 for the end of the text. They stay the
-// same for each value of the bone. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
+// same for each value of the bones. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args);
 
 // The statement of a new bone of the Create tool onto `out`, with its origin at the place `x`, `y` in `pose_read`. Its
@@ -337,6 +339,13 @@ unsigned int reddo2d_edit_bone_drawn(const Reddo2dEditCfg *args);
 // The bits of the values that change go into `changed_out`, for each of REDDO2D_BONES. 1, or 0 where the matrix of the
 // bone has no inverse (edit_bone.c)
 int reddo2d_edit_bone_stretched(const Reddo2dEditCfg *args);
+// The move of the drag `drag` given to another bone, whose own drag at the same press is `drag_read`. In the axes Local
+// or Parent each bone takes the same amount along its own axes, and in World the same way in the world. Rotate and
+// Shear turn each round its own origin, and an axis that Scale keeps on the first bone keeps on each.
+//
+// `grip` and `keep` are those of the move. The new values go into `values_out`, and the answer has the bits of those
+// that the move changes (edit_bone.c)
+unsigned int reddo2d_edit_bone_followed(const Reddo2dEditCfg *args);
 // The statements of the bones of `pose_read` that `changed_read` names onto `out`, each with its values of the pose. It
 // is one run of the `length` bytes at `text`, from the first of them to the last. The first line goes into
 // `places_out`, and then the line after the last, 0 for the end of the text. 1, or 0 with no bone named or a full `out`
@@ -353,6 +362,7 @@ struct Reddo2dEditCfg
     float y;
     float grip;
     Reddo2dEditDrag *drag;
+    const Reddo2dEditDrag *drag_read;
     const unsigned int *bones;
     unsigned int count;
     Reddo2dEditChain *chain;
@@ -488,13 +498,15 @@ typedef struct
     int (*made)(const Reddo2dEditCfg *args);
     unsigned int (*drawn)(const Reddo2dEditCfg *args);
     int (*stretched)(const Reddo2dEditCfg *args);
+    unsigned int (*followed)(const Reddo2dEditCfg *args);
     int (*written)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, drawn, stretched, written);
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, drawn, stretched, followed, written);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .drawn = reddo2d_edit_bone_drawn,
     .stretched = reddo2d_edit_bone_stretched,
+    .followed = reddo2d_edit_bone_followed,
     .written = reddo2d_edit_bone_written,
 };
 

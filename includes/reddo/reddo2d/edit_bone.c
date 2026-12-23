@@ -6,6 +6,8 @@
 //
 // The length tool takes the tip of a bone along the axis x of the bone. Each selected bone takes the same change of its
 // length, and with Alt each child bone moves along that axis by the same amount.
+// A tool on several selected bones follows the first of them. The way of the pointer goes from the axes of that bone
+// onto the axes of each other bone.
 //
 // The write puts the new values of some bones into their statements as one run of the text
 #include "edit_internal.h"
@@ -132,8 +134,84 @@ unsigned int reddo2d_edit_bone_drawn(const Reddo2dEditCfg *args)
     return place | REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_LENGTH);
 }
 
+// the axes that the tool of `drag` counts a way along: those of the bone, of its parent, or of the world. Translate
+// counts along the turn of the bone in the units of its parent. Axes with no inverse give way to those of the world
+static PoseMatrix bone_axes(const Reddo2dEditDrag *drag)
+{
+    const PoseMatrix plain = {.a = 1.0f, .d = 1.0f};
+    const int local = drag->axes == REDDO2D_AXES_LOCAL;
+    const int translates = drag->tool == REDDO2D_TOOL_TRANSLATE;
+    const Reddo2dEditMatrix *const from = (local && !translates) ? &drag->world : &drag->parent;
+    const float cosine = (local && translates) ? pose_cos(drag->local.rotation) : 1.0f;
+    const float sine = (local && translates) ? pose_sin(drag->local.rotation) : 0.0f;
+    const PoseMatrix axes = {.a = (from->a * cosine) + (from->b * sine),
+                             .b = (from->b * cosine) - (from->a * sine),
+                             .c = (from->c * cosine) + (from->d * sine),
+                             .d = (from->d * cosine) - (from->c * sine)};
+    const int whole = arith_abs_f32((axes.a * axes.d) - (axes.b * axes.c)) > BONE_SMALL;
+    return (whole && (drag->axes != REDDO2D_AXES_WORLD)) ? axes : plain;
+}
+
+// the way `across`, `down` in the world as two numbers along `axes`, into `way`
+static void bone_way(PoseMatrix axes, float across, float down, float *way)
+{
+    const float inverse = 1.0f / ((axes.a * axes.d) - (axes.b * axes.c));
+    way[0] = ((across * axes.d) - (down * axes.b)) * inverse;
+    way[1] = ((down * axes.a) - (across * axes.c)) * inverse;
+}
+
+unsigned int reddo2d_edit_bone_followed(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditDrag *const lead = args->drag;
+    Reddo2dEditDrag own = *args->drag_read;
+    const PoseMatrix from_axes = bone_axes(lead);
+    const PoseMatrix to_axes = bone_axes(&own);
+    float x = own.from_x;
+    float y = own.from_y;
+    float grip = args->grip;
+    if (lead->tool == REDDO2D_TOOL_TRANSLATE)
+    {
+        float way[2];
+        bone_way(from_axes, lead->last_x - lead->from_x, lead->last_y - lead->from_y, way);
+        x += (to_axes.a * way[0]) + (to_axes.b * way[1]);
+        y += (to_axes.c * way[0]) + (to_axes.d * way[1]);
+    }
+    else if (lead->tool == REDDO2D_TOOL_SCALE)
+    {
+        float from[2];
+        float to[2];
+        bone_way(from_axes, lead->from_x - lead->world.x, lead->from_y - lead->world.y, from);
+        bone_way(from_axes, lead->last_x - lead->world.x, lead->last_y - lead->world.y, to);
+        const float lengths[2] = {arith_hypot_f32(from_axes.a, from_axes.c), arith_hypot_f32(from_axes.b, from_axes.d)};
+        for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+        {
+            // an axis that keeps its scale on the first bone keeps it on each
+            const int keeps = (arith_abs_f32(from[axis]) * lengths[axis]) <= args->grip;
+            from[axis] = keeps ? 1.0f : from[axis];
+            to[axis] = keeps ? 1.0f : to[axis];
+        }
+        own.from_x = own.world.x + (to_axes.a * from[0]) + (to_axes.b * from[1]);
+        own.from_y = own.world.y + (to_axes.c * from[0]) + (to_axes.d * from[1]);
+        x = own.world.x + (to_axes.a * to[0]) + (to_axes.b * to[1]);
+        y = own.world.y + (to_axes.c * to[0]) + (to_axes.d * to[1]);
+        grip = 0.0f;
+    }
+    else
+    {
+        // the turn is that of the first bone on its own axes, or in the world
+        const int world = lead->axes == REDDO2D_AXES_WORLD;
+        const float flips = (edit_turn_sign(lead) == edit_turn_sign(&own)) ? 1.0f : -1.0f;
+        own.turned = lead->turned * (world ? 1.0f : flips);
+        own.shear_x = lead->shear_x;
+    }
+    own.last_x = x;
+    own.last_y = y;
+    return EMBED_CALL(reddo2d_edit_moved, Reddo2dEditCfg, .drag = &own, .x = x, .y = y, .grip = grip,
+                      .keep = args->keep, .values_out = args->values_out);
+}
+
 // 1 where the bits of `picks` name the bone `bone`
-static int bone_picked(const unsigned long long *picks, unsigned int bone)
+int edit_bone_picked(const unsigned long long *picks, unsigned int bone)
 {
     return (bone < REDDO2D_BONES) && (((picks[bone / 64u] >> (bone % 64u)) & 1ULL) != 0ULL);
 }
@@ -158,7 +236,7 @@ int reddo2d_edit_bone_stretched(const Reddo2dEditCfg *args)
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         Reddo2dPoseValues *const local = &pose->bones[at].local;
-        const int picked = bone_picked(args->vertex_picks, at);
+        const int picked = edit_bone_picked(args->vertex_picks, at);
         // a length is 0 at least
         const float length =
             picked ? edit_rounded(arith_max_f32(local->length + along, 0.0f), EDIT_DRAG) : local->length;
@@ -167,7 +245,7 @@ int reddo2d_edit_bone_stretched(const Reddo2dEditCfg *args)
         args->changed_out[at] = picked ? REDDO2D_EDIT_BIT(REDDO2D_BONE_LENGTH) : 0u;
         const unsigned int parent = skeleton->bones[at].parent;
         // a parent stands before its children in the table, and its change comes first
-        const int carried = ((args->keep & REDDO2D_EDIT_ALONE) != 0u) && bone_picked(args->vertex_picks, parent);
+        const int carried = ((args->keep & REDDO2D_EDIT_ALONE) != 0u) && edit_bone_picked(args->vertex_picks, parent);
         local->x = carried ? edit_rounded(local->x + grown[parent], EDIT_DRAG) : local->x;
         args->changed_out[at] |= carried ? REDDO2D_EDIT_BIT(REDDO2D_BONE_X) : 0u;
     }
