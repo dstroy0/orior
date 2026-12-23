@@ -541,9 +541,18 @@ static void eyes_checked(void)
               "with the room as the selection no isolation begins");
 }
 
-// A view so low that the rows pass the foot of the Hierarchy. It is so wide that the room stands clear of the overlays
+// The milliseconds after which the pool closed the gaps between its cells. The mover of the pool reads it each 100 ms,
+// and it moves cells after three quiet reads
+#define TREE_QUIET_MS 500u
+
+// A view so low that the rows pass the foot of the Hierarchy. It is so wide that the room stands clear of the overlays.
+//
+// The pool of the check has no gap for the larger cells of that view after its mover ran. The editor then begins the
+// game again in its next step, and the window of r2d takes a step for each frame. The wait gives the same pool to each
+// run of the check
 static void scroll_checked(void)
 {
+    platform_paused(TREE_QUIET_MS);
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &s_check.frame, .width = 2200u, .height = 260u,
                .scale = 100);
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
@@ -561,6 +570,10 @@ static void scroll_checked(void)
     cli_check(EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = 0u) &&
                   EMBED_CALL(r2d_game_camera.commanded, R2dGameEditorCfg, .name = "frame-selected"),
               "Frame Selected shows the room");
+    (void)shown_read();
+    (void)editor_stepped();
+    cli_check((shown_read().framed != 0u) && (shown_read().refusal_length == 0u),
+              "the game shows in the low view after a step");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
                      .glyphs = &s_check.glyphs, .x = body.x + 4, .y = body.y + 4, .rows = -100);
     handle_pressed(16, 4);
