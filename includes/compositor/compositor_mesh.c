@@ -65,7 +65,8 @@ EMBED_INLINE unsigned long long mesh_texel(const Raster *source, size_t at, int 
     return ((lifted + ((lifted >> 8u) & MESH_LANES)) >> 8u) & MESH_LANES;
 }
 
-// The whole part of `place`, rounded down. The place is past -1 and below the side of the image plus 1. Thus it fits
+// The whole part of `place`, rounded down. A UV can lie past an edge of its image. A place up to 4096 images past an
+// edge fits an embed_i32, as a side of an image has 65536 pixels at most
 EMBED_INLINE embed_i32 mesh_floor(float place)
 {
     const embed_i32 whole = (embed_i32)place;
@@ -81,7 +82,8 @@ EMBED_INLINE size_t mesh_kept(embed_i32 whole, embed_i32 size)
 }
 
 // The color of the image at `u`, `v`, each 0 to 1 across the image: the nearest texel, or the mix of the four nearest.
-// The caller gives `linear`, `premultiplied` and `texels` as constants, and the fill thus has no branch on them
+// The caller gives `texels` as a constant, and the fill thus has no branch on it. The mix of four texels of a color
+// also has `linear` and `premultiplied` as constants
 EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int linear, int premultiplied,
                                     embed_u32 texels)
 {
