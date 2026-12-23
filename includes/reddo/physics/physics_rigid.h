@@ -262,9 +262,11 @@ void physics_rigid_begun(const PhysicsRigidCfg *args);
 // stays, and thus `turn` goes to the new reach. The place does not change, and a caller whose center moves puts the row
 // again.
 //
-// The answer is 1. It is 0 for a dynamic row with no mass, or with a hull past the span of physics_hull_massed. The
-// row then stays as it is. Such a hull of another row has no mass. A mass of the call is from 1/65536 kilogram up. Each
-// place of a piece is less than 16384 pixels from the center on each axis
+// The answer is 1. It is 0 for a dynamic row with no mass, or with a hull past the span of physics_hull_massed. It is 0
+// too for an inertia of 2^37 kilograms times square pixels or more. The row then stays as it is.
+//
+// A hull past that span in another row has no mass. A mass of the call is from 1/65536 kilogram up. Each place of a
+// piece is less than 16384 pixels from the center on each axis
 unsigned int physics_rigid_massed(const PhysicsRigidCfg *args);
 // The part of a speed that one substep keeps, in 2.30, at the damping `damping` in 16.16 for each second and `speed`
 // steps a second. The damping is 0 or more, and `speed` is from 1 to 16384

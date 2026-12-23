@@ -15,6 +15,10 @@
 #define RIGID_ANGLE_MOST (1LL << 44u)
 // the bits of a mass that a moment of its center takes. A place of 31 bits times such a mass fits 62 bits
 #define RIGID_MOMENT_MOST (1LL << 31u)
+// the most that a half of an inverse in 31.32 is, and the bound of an inertia in 39.24, 2^37 kilograms times square
+// pixels
+#define RIGID_HALF_INVERSE_MOST (1ULL << 59u)
+#define RIGID_INERTIA_MOST (1LL << 61u)
 // the columns of a row with 32 bits, and those with 64
 #define RIGID_COLUMNS 13u
 #define RIGID_LONG_COLUMNS 15u
@@ -44,11 +48,33 @@ void physics_rigid_begun(const PhysicsRigidCfg *args)
     rigid->island[PHYSICS_RIGID_GROUND] = PHYSICS_RIGID_GROUND;
 }
 
-// The inverse in 31.32 of `mass` in 31.32, 0 for a mass of 0. A mass is from 2^16 up, and thus the inverse fits 48 bits
+// The inverse in 31.32 of `mass` in 31.32, 0 for a mass of 0. A mass below 2^-29 kilogram has the inverse of that one,
+// and thus the inverses of a contact sum inside 63 bits
 static embed_i64 rigid_inverted(embed_i64 mass)
 {
-    // twice the quotient of 2^63 is the inverse in 31.32, within 1
-    return (mass > 0) ? (embed_i64)(((1ULL << 63u) / (embed_u64)mass) * 2ULL) : 0;
+    if (mass <= 0)
+    {
+        return 0;
+    }
+    // twice the quotient of 2^63 is the inverse in 31.32, within 1. It is 2^60 at most
+    const embed_u64 half = (1ULL << 63u) / (embed_u64)mass;
+    return (embed_i64)(((half < RIGID_HALF_INVERSE_MOST) ? half : RIGID_HALF_INVERSE_MOST) * 2ULL);
+}
+
+// The product of `one` and `other` over 2 to the power `shift`, RIGID_INERTIA_MOST at most. Each is 0 or more, and
+// `shift` is from 3 to 63
+static embed_i64 rigid_product(embed_i64 one, embed_i64 other, unsigned int shift)
+{
+    // the product over 2^63 tells whether the answer is below 2^61
+    const int fits = physics_scaled(one, other, 63u) < (1LL << (shift - 2u));
+    return fits ? physics_scaled(one, other, shift) : RIGID_INERTIA_MOST;
+}
+
+// the sum of two inertias, RIGID_INERTIA_MOST at most
+static embed_i64 rigid_inertia_sum(embed_i64 one, embed_i64 other)
+{
+    const embed_i64 sum = one + other;
+    return (sum < RIGID_INERTIA_MOST) ? sum : RIGID_INERTIA_MOST;
 }
 
 // the mass of the piece `at` of the row `row` into `mass`. The answer is 0 where its hull passes the span of a mass
@@ -105,7 +131,9 @@ static unsigned int rigid_summed(const PhysicsRigidCfg *args, PhysicsHullMass *s
         const embed_i64 down = (embed_i64)mass.y - (embed_i64)sum->y;
         // each side is inside 2^30, and the two squares sum below 2^61. A mass in 31.32 times them over 2^40 is
         // in 39.24
-        sum->inertia += mass.inertia + physics_scaled(mass.mass, (across * across) + (down * down), 40u);
+        sum->inertia = rigid_inertia_sum(sum->inertia, mass.inertia);
+        sum->inertia =
+            rigid_inertia_sum(sum->inertia, rigid_product(mass.mass, (across * across) + (down * down), 40u));
     }
     return whole;
 }
@@ -143,14 +171,14 @@ unsigned int physics_rigid_massed(const PhysicsRigidCfg *args)
     PhysicsHullMass sum;
     const unsigned int whole = rigid_summed(args, &sum);
     const embed_i64 mass = ((args->given & PHYSICS_RIGID_GIVEN_MASS) != 0u) ? args->mass : sum.mass;
-    if (dynamic && ((whole == 0u) || (mass <= 0)))
+    // the square pixels in 31.32 that a kilogram of the pieces has in the inertia, and the inertia of the mass there
+    const embed_i64 square = rigid_product(sum.inertia, rigid_inverted(sum.mass), 24u);
+    const embed_i64 scaled = (mass != sum.mass) ? rigid_product(mass, square, 40u) : sum.inertia;
+    const embed_i64 inertia = ((args->given & PHYSICS_RIGID_GIVEN_INERTIA) != 0u) ? args->inertia : scaled;
+    if (dynamic && ((whole == 0u) || (mass <= 0) || (inertia >= RIGID_INERTIA_MOST)))
     {
         return 0u;
     }
-    // a mass of the call over the mass of the pieces, in 31.32
-    const embed_i64 factor = physics_scaled(mass, rigid_inverted(sum.mass), 32u);
-    const embed_i64 scaled = (mass != sum.mass) ? physics_scaled(sum.inertia, factor, 32u) : sum.inertia;
-    const embed_i64 inertia = ((args->given & PHYSICS_RIGID_GIVEN_INERTIA) != 0u) ? args->inertia : scaled;
     const unsigned int reach = rigid_reached(rigid, row, sum.x, sum.y);
     // the inertia over the square of the reach stays above 2^10, as a reach is near the size of the body
     const embed_i64 round = inertia / (1LL << (2u * reach));

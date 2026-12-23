@@ -182,6 +182,32 @@ static void turns_checked(void)
     cli_check((s_rigid.reach[box] == 7u) && (s_rigid.turn[box] == PHYSICS_ONE), "and so does one whose pieces shrink");
 }
 
+static void extremes_checked(void)
+{
+    // A circle of 20430 parts of a pixel at the least density has a mass of 2 parts of 2^32. Twice 2^62 passes the most
+    // of 64 bits with a sign
+    static const PhysicsSurface light[1] = {{.density = 1}};
+    world_begun(0);
+    s_rigid.surfaces = light;
+    s_pieces[0] = (PhysicsPiece){.hull = {.count = 1u, .radius = 20430}};
+    const unsigned int speck = row_made(PHYSICS_RIGID_DYNAMIC, 0u, 1u);
+    cli_check((row_massed(speck, 0) == 1u) && (s_rigid.mass[speck] == 2) && (s_rigid.inverse_x[speck] > 0),
+              "the least mass has an inverse above 0");
+    // a box of 1000 pixels at the most density has 409600 kilograms. At 12000 pixels from the center of the call, its
+    // inertia is 5.9 * 10^13, past the 2^39 of 39.24
+    static const PhysicsSurface heavy[1] = {{.density = 4096 * PHYSICS_ONE}};
+    world_begun(0);
+    s_rigid.surfaces = heavy;
+    s_pieces[0] = box_of(-500, -500, 500, 500);
+    const unsigned int block = row_made(PHYSICS_RIGID_DYNAMIC, 0u, 1u);
+    cli_check((row_massed(block, 0) == 1u) && (s_rigid.inverse_turn[block] > 0), "a heavy box turns about its center");
+    s_rigid.mass[block] = 77;
+    cli_check((EMBED_CALL(physics_rigid.massed, PhysicsRigidCfg, .rigid = &s_rigid, .row = block,
+                          .center_x = CHECK_PIXELS(12000), .given = PHYSICS_RIGID_GIVEN_CENTER) == 0u) &&
+                  (s_rigid.mass[block] == 77),
+              "an inertia past its bits gives 0, and the row stays as it is");
+}
+
 static void forces_checked(void)
 {
     world_begun(0);
@@ -356,6 +382,7 @@ int program_main(int word_count, char **words)
     falls_checked();
     masses_checked();
     turns_checked();
+    extremes_checked();
     forces_checked();
     kinds_checked();
     compaction_checked();
