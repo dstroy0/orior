@@ -295,6 +295,20 @@ EMBED_INLINE int skeletonview_placed(const SkeletonviewCtx *args)
     return args->start + (int)arith_round_f32(args->place * args->laid->units);
 }
 
+// The key button `rect` of the state `at`, R2D_SKELETON_EDITOR_KEY_*: a square of half its side in its middle. It is
+// green for no key, red for a key, and yellow for a change that no key holds. A button with no lit bone stands in the
+// line color
+EMBED_INLINE void skeletonview_key_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Color colors[4] = {palette->line, palette->dot_up, palette->dot_failed, palette->dot_stopping};
+    const int side = args->rect.width / 2;
+    const int inset = (args->rect.width - side) / 2;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (Rect){args->rect.x + inset, args->rect.y + inset, side, side}, .color = colors[args->at & 3u]);
+}
+
 // The box of a number `rect` on the well's ground, with the `length` bytes at `text`. A box that is open, for `lit` 1,
 // has a caret after its text. The text of an open box stands on the ground of the selection while it is whole as the
 // selection

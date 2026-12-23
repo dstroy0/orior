@@ -464,7 +464,11 @@ of the right button in the viewport picks the tool before.
 
 A bone shows its properties in the Inspector, as in Spine. A change goes to each selected bone. Inherit has the checks
 Rotation, Scale and Reflection, and their words are those of `inherit`. Reflection can be off only while Rotation is on
-and Scale is off. A bone of an IK constraint keeps its Inherit, and animate mode keeps Inherit and Length.
+and Scale is off. A bone of an IK constraint keeps its Inherit, and animate mode keeps Length.
+
+In animate mode, a press on a check of Inherit is a change that no key holds, as a drag of a bone is. The row of Inherit
+has a key button there, which writes an `inherit` key for each selected bone. `K` and Auto Key key it too
+(`dopesheet_inherit.c`). The bone inherits by that key up to the next one.
 
 Length takes a number, and a `+`, `*` or `/` before it works on the length of each bone. With Name on, the viewport
 always shows the name of the bone. With Select off, a press or a box in the viewport passes over the bone, and the tree

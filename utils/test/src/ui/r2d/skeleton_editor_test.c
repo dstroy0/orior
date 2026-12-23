@@ -5612,6 +5612,50 @@ static void bone_split_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Inherit of the bone `turn` in animate mode, at the frame 0 of the animation `wave`. A press on a check waits for a
+// key, and its key button, K and Auto Key each write one
+static void bone_inherit_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const unsigned int first = R2D_SKELETONVIEW_BONE_KEYS;
+    const unsigned int keying = first + R2D_SKELETONVIEW_BONE_KEYING;
+    int x = 0;
+    int y = 0;
+    cli_check(part_found(work, frame, glyphs, keying, &x, &y) &&
+                  (shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_NONE),
+              "in animate mode Inherit has its key button, with no key");
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SCALE) == (int)WORK_TAKEN) &&
+                  (shown_read().bone.on == 0x15u) &&
+                  (shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_CHANGED) &&
+                  view_holds(key, "root.rotate(deg 0)\nend\n"),
+              "a press on Scale is a change that no key holds");
+    cli_check((pressed(work, frame, glyphs, keying) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\nroot.turn.inherit(noScale)\nend\n") &&
+                  view_holds(key, "bone root.turn x 2 y 6\n") &&
+                  (shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_KEYED) && (shown_read().bone.on == 0x15u),
+              "the key button writes the key, and the setup pose stays");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_ROTATION);
+    cli_check((shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_CHANGED) &&
+                  EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+                  view_holds(key, "root.rotate(deg 0)\nroot.turn.inherit(onlyTranslation)\nend\n"),
+              "K puts the next change into the same key");
+    arm_undone(work, frame, glyphs, key);
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    cli_check(view_holds(key, "root.turn.inherit(noScale)\n") && (shown_read().bone.on == 0x15u) &&
+                  (shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_KEYED),
+              "after an undo the checks follow the key of the text");
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SCALE) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.turn.inherit(normal)\n"),
+              "with Auto Key the press writes the key");
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SCALE);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check((shown_read().bone.on == 0x17u) && (shown_read().bone.inherit_state == R2D_SKELETON_EDITOR_KEY_OFF) &&
+                  !part_found(work, frame, glyphs, keying, &x, &y),
+              "setup mode loses the change, shows the setup pose and has no key button");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+}
+
 // The properties of the bones in the Inspector. The bone `reach` is of an IK constraint, and thus has a lock on its
 // Inherit. A change goes to each selected bone as one step of undo
 static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
@@ -5647,7 +5691,7 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
     (void)editor_stepped(key, "skel/knob.skeleton");
     int every = 1;
-    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_BONE_PARTS; at += 1u)
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_BONE_KEYING; at += 1u)
     {
         every = every && part_found(work, frame, glyphs, first + at, &x, &y);
     }
@@ -5795,8 +5839,10 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
     const R2dSkeletonBoneShown animated = shown_read().bone;
     (void)pressed(work, frame, glyphs, length);
-    cli_check(animated.offered && (animated.locked == 7u) && animated.length_locked && !shown_read().field_open,
-              "animate mode locks Inherit and Length");
+    cli_check(animated.offered && (animated.locked == (1u << R2D_SKELETON_BONE_REFLECTION)) && animated.length_locked &&
+                  !shown_read().field_open,
+              "animate mode locks Length and keeps Inherit open");
+    bone_inherit_checked(work, frame, glyphs, key);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
 }
 

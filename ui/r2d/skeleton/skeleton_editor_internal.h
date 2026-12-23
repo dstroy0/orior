@@ -794,8 +794,8 @@ int skeleton_editor_deform_automatic(unsigned int drag);
 // the deform that the editor holds keyed at the frame on show, as one step of undo. 1 where the text changed
 // (skeleton_editor_pose.c)
 int skeleton_editor_deform_key(void);
-// the attachments of the slots that wait for a key keyed at the frame on show, as one step of undo. 1 where the text
-// changed (skeleton_editor_pose.c)
+// The attachments of the slots and the inherits of the bones that wait for a key take it at the frame on show. This is
+// one step of undo. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_visible_key(void);
 // the `slot` of each attachment of `skeleton` read, and the attachment of each `slot` in its setup pose
 // (skeleton_editor_visible.c)
@@ -819,6 +819,29 @@ int skeleton_editor_visible_put(const Reddo2dSkeleton *skeleton, unsigned int an
                                 unsigned int *any);
 // The put of keys ended. The changes that it keyed go where `written` is 1 (skeleton_editor_visible.c)
 void skeleton_editor_visible_keyed(int written);
+// The `inherit` keys of the animation `animation` of `skeleton` read (skeleton_editor_inherit.c). The next calls are in
+// that file too
+void skeleton_editor_inherit_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);
+// 1 in animate mode with an animation on show
+int skeleton_editor_inherit_animates(void);
+// The code of `inherit` of the bone `bone` at the frame on show, with its change. `setup` is the code of its setup pose
+unsigned int skeleton_editor_inherit_shown(unsigned int bone, unsigned int setup);
+// the state of the key button of Inherit for the bone `bone`, one of R2D_SKELETON_EDITOR_KEY_*
+unsigned int skeleton_editor_inherit_state(unsigned int bone);
+// 1 where the inherit of a bone has a change that no key holds, and each such change lost
+int skeleton_editor_inherit_held(void);
+void skeleton_editor_inherit_cleared(void);
+// the changes of the inherits put into the bones of `pose`
+void skeleton_editor_inherit_posed(Reddo2dPose *pose);
+// Each change of an inherit then takes a key at the next put of keys. The next two put those keys and end the put, as
+// the calls for the attachments do
+void skeleton_editor_inherit_keying(void);
+int skeleton_editor_inherit_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
+                                unsigned int *any);
+void skeleton_editor_inherit_keyed(int written);
+// The code of `codes` as the inherit of each bone whose bit is in `picks`, at the frame on show. With `keys` at 1 or
+// Auto Key on, it takes a key. 1 where the text changed
+int skeleton_editor_inherit_changed(const unsigned long long *picks, const unsigned int *codes, int keys);
 // 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_sheet.c)
 int skeleton_editor_mark_held(unsigned long long mark);
 // the state of the key button of the deform of each row of the tree that is a path (skeleton_editor_deform.c)

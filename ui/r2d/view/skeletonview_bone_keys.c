@@ -3,10 +3,10 @@
 // skeletonview_bone_keys.c: the properties of a bone in the Inspector, under the name of the bone, as Spine lays them
 // out. A row has Rotation, Scale and Reflection of Inherit. The next row has the field of Length, and the one after it
 // has the icon, Name and Select. The last row has the color. The icon and the color open their panes
-// (skeletonview_bone_pane.c).
+// (skeletonview_bone_pane.c). In animate mode the row of Inherit has its key button at the right.
 //
-// A property that is on stands on the ground of the selection. A property with a lock
-// stands in the second text color, and a press on it changes nothing
+// A property that is on stands on the ground of the selection. A property with a lock stands in the second text color,
+// and a press on it changes nothing
 #include "skeletonview_internal.h"
 
 #define BONE_KEYS_ROWS 4
@@ -72,6 +72,9 @@ void skeletonview_bone_keys_laid(const SkeletonviewCtx *args)
         (height != 0) ? (Rect){left, top + (2 * bar) + gap, high, high} : none;
     laid->bone_keys[R2D_SKELETONVIEW_BONE_COLOR] =
         (height != 0) ? (Rect){left, top + (3 * bar) + gap, field, high} : none;
+    const int keying = (height != 0) && (args->shown->bone.inherit_state != R2D_SKELETON_EDITOR_KEY_OFF);
+    laid->bone_keys[R2D_SKELETONVIEW_BONE_KEYING] =
+        keying ? (Rect){laid->inspector.x + laid->inspector.width - pad - high, top + gap, high, high} : none;
 }
 
 int skeletonview_bone_keys_hit(const SkeletonviewCtx *args)
@@ -101,6 +104,10 @@ unsigned int skeletonview_bone_keys_press(const SkeletonviewCtx *args)
     {
         EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_LENGTH);
         return WORK_TAKEN;
+    }
+    if (at == R2D_SKELETONVIEW_BONE_KEYING)
+    {
+        return EMBED_CALL(r2d_skeleton_bone_keys.keyed, R2dSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if ((at == R2D_SKELETONVIEW_BONE_ICON) || (at == R2D_SKELETONVIEW_BONE_COLOR))
     {
@@ -155,6 +162,11 @@ void skeletonview_bone_keys_draw(const SkeletonviewCtx *args)
             skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x + pad, .text = s_bone_words[at],
             .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_bone_words[at], .cap = REDDO2D_CHAIN_BYTES),
             .color = palette->text_3);
+    }
+    if (shown->bone.inherit_state != R2D_SKELETON_EDITOR_KEY_OFF)
+    {
+        EMBED_CALL(skeletonview_key_draw, SkeletonviewCtx, .work = work,
+                   .rect = laid->bone_keys[R2D_SKELETONVIEW_BONE_KEYING], .at = shown->bone.inherit_state);
     }
     // the button of the open pane is lit
     const Rect icon = laid->bone_keys[R2D_SKELETONVIEW_BONE_ICON];

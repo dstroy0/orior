@@ -333,7 +333,7 @@ unsigned int reddo2d_edit_bone_checks(const Reddo2dEditCfg *args)
     return (args->options < EDIT_INHERITS) ? s_checks[args->options] : s_checks[REDDO2D_INHERIT_NORMAL];
 }
 
-const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args)
+unsigned int reddo2d_edit_bone_coded(const Reddo2dEditCfg *args)
 {
     // The code for each set of the bits. A bone with its rotation and its scale takes the reflection too, and one with
     // no rotation takes none
@@ -342,6 +342,11 @@ const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args)
         REDDO2D_INHERIT_NO_ROTATION_OR_REFLECTION, REDDO2D_INHERIT_NORMAL,
         REDDO2D_INHERIT_ONLY_TRANSLATION,          REDDO2D_INHERIT_NO_SCALE,
         REDDO2D_INHERIT_NO_ROTATION_OR_REFLECTION, REDDO2D_INHERIT_NORMAL};
-    const unsigned int code = s_codes[args->options & (EDIT_CHECK_SETS - 1u)];
+    return s_codes[args->options & (EDIT_CHECK_SETS - 1u)];
+}
+
+const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args)
+{
+    const unsigned int code = reddo2d_edit_bone_coded(args);
     return (code != REDDO2D_INHERIT_NORMAL) ? g_skeleton_words[SKELETON_WORDS_INHERIT].words[code] : NULL;
 }

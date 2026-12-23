@@ -8,8 +8,8 @@
 // the scale of their parents, and thus Inherit takes no press for them.
 //
 // With Name on, the viewport always shows the name of the bone. With Select off, a press or a box in the viewport
-// passes over the bone, and the tree still selects it. Inherit and Length are values of the setup pose, and so animate
-// mode locks them
+// passes over the bone, and the tree still selects it. Length is a value of the setup pose, and so animate mode locks
+// it. Inherit takes keys there (skeleton_editor_inherit.c)
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -226,14 +226,36 @@ int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args)
     BoneKeysWrite write = {.key_word = "inherit"};
     bone_keys_picked(&write, lead, inherits);
     const unsigned int check = s_checks[args->at];
+    unsigned int codes[REDDO2D_BONES] = {0u};
     for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
     {
-        const unsigned int own =
-            EMBED_CALL(reddo2d_edit_bone.checks, Reddo2dEditCfg, .options = s_bone_keys[at].inherit);
-        write.words[at] =
-            EMBED_CALL(reddo2d_edit_bone.inherited, Reddo2dEditCfg, .options = on ? (own | check) : (own & ~check));
+        const unsigned int own = EMBED_CALL(reddo2d_edit_bone.checks, Reddo2dEditCfg,
+                                            .options = skeleton_editor_inherit_shown(at, s_bone_keys[at].inherit));
+        const unsigned int next = on ? (own | check) : (own & ~check);
+        write.words[at] = EMBED_CALL(reddo2d_edit_bone.inherited, Reddo2dEditCfg, .options = next);
+        codes[at] = EMBED_CALL(reddo2d_edit_bone.coded, Reddo2dEditCfg, .options = next);
     }
-    return bone_keys_put(&write);
+    return (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
+               ? skeleton_editor_inherit_changed(write.picks, codes, 0)
+               : bone_keys_put(&write);
+}
+
+int r2d_skeleton_bone_keys_keyed(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    const unsigned int lead = skeleton_editor_bone_lead();
+    if (lead == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    BoneKeysWrite write = {.key_word = NULL};
+    bone_keys_picked(&write, lead, 1);
+    unsigned int codes[REDDO2D_BONES] = {0u};
+    for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
+    {
+        codes[at] = skeleton_editor_inherit_shown(at, s_bone_keys[at].inherit);
+    }
+    return skeleton_editor_inherit_changed(write.picks, codes, 1);
 }
 
 const char *skeleton_editor_bone_length_text(void)
@@ -290,15 +312,18 @@ void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
         return;
     }
     const BoneKeysRead *const read = &s_bone_keys[lead];
-    const unsigned int checks = EMBED_CALL(reddo2d_edit_bone.checks, Reddo2dEditCfg, .options = read->inherit);
+    const unsigned int checks = EMBED_CALL(reddo2d_edit_bone.checks, Reddo2dEditCfg,
+                                           .options = skeleton_editor_inherit_shown(lead, read->inherit));
     const int setup = g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP;
+    const int inherited = (setup || skeleton_editor_inherit_animates()) && !read->bound;
     const unsigned int inherits = (1u << R2D_SKELETON_BONE_CHECKS) - 1u;
     const int reflects = (checks & (REDDO2D_EDIT_ROTATION | REDDO2D_EDIT_SCALE)) == REDDO2D_EDIT_ROTATION;
     shown_out->offered = 1;
     // the bits of the checks of Inherit are the first bits of the properties, in the same order
     shown_out->on = checks | (read->named ? (1u << R2D_SKELETON_BONE_NAME) : 0u) |
                     (read->selects ? (1u << R2D_SKELETON_BONE_SELECT) : 0u);
-    shown_out->locked = (setup && !read->bound) ? (reflects ? 0u : (1u << R2D_SKELETON_BONE_REFLECTION)) : inherits;
+    shown_out->inherit_state = read->bound ? R2D_SKELETON_EDITOR_KEY_OFF : skeleton_editor_inherit_state(lead);
+    shown_out->locked = inherited ? (reflects ? 0u : (1u << R2D_SKELETON_BONE_REFLECTION)) : inherits;
     skeleton_editor_number_put(read->length, BONE_KEYS_PLACES, s_bone_length);
     shown_out->length = s_bone_length;
     shown_out->length_locked = !setup;

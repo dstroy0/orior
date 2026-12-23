@@ -435,9 +435,10 @@ int reddo2d_edit_bone_axed(const Reddo2dEditCfg *args);
 int reddo2d_edit_bone_keyed(const Reddo2dEditCfg *args);
 // The checks of Inherit of Spine, bits of REDDO2D_EDIT_*, for the code `options` of `inherit` (edit_bone.c)
 unsigned int reddo2d_edit_bone_checks(const Reddo2dEditCfg *args);
-// The word of `inherit` for the checks `options`, NULL for its default. Reflection can be off only while Rotation
-// is on and Scale is off
+// The code of `inherit` for the checks `options`. Reflection can be off only while Rotation is on and Scale is off
 // (edit_bone.c)
+unsigned int reddo2d_edit_bone_coded(const Reddo2dEditCfg *args);
+// the word of `inherit` for the checks `options`, NULL for its default (edit_bone.c)
 const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args);
 // The statements of the bones of `pose_read` that `changed_read` names onto `out`, each with its values of the pose. It
 // is one run of the `length` bytes at `text`, from the first of them to the last. The first line goes into
@@ -616,10 +617,11 @@ typedef struct
     int (*written)(const Reddo2dEditCfg *args);
     int (*keyed)(const Reddo2dEditCfg *args);
     unsigned int (*checks)(const Reddo2dEditCfg *args);
+    unsigned int (*coded)(const Reddo2dEditCfg *args);
     const char *(*inherited)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, parented, split, splits, drawn, stretched, followed, axed, written,
-                   keyed, checks, inherited);
+                   keyed, checks, coded, inherited);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .slotted = reddo2d_edit_bone_slotted,
@@ -633,6 +635,7 @@ EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .written = reddo2d_edit_bone_written,
     .keyed = reddo2d_edit_bone_keyed,
     .checks = reddo2d_edit_bone_checks,
+    .coded = reddo2d_edit_bone_coded,
     .inherited = reddo2d_edit_bone_inherited,
 };
 

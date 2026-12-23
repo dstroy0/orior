@@ -192,6 +192,10 @@ int reddo2d_dopesheet_deformed(const Reddo2dDopesheetCfg *args);
 // `slot` shows the attachment `attachment` from that key on, or none for REDDO2D_NONE. The key goes among the keys of a
 // take as a deform key goes. The answer is 1, or 0 where the keys or the text have no room (dopesheet_attachment.c)
 int reddo2d_dopesheet_attached(const Reddo2dDopesheetCfg *args);
+// The `inherit` key of the bone `bone` of `skeleton_read`, at the frame `frame` of the animation `animation`. The bone
+// inherits by the code `inherit` of REDDO2D_INHERIT_* from that key on. The key goes among the keys of a take as an
+// attachment key goes. The answer is 1, or 0 where the keys or the text have no room (dopesheet_inherit.c)
+int reddo2d_dopesheet_inherited(const Reddo2dDopesheetCfg *args);
 // The curve `value` of the key `entry` of the `entries_count` keys at `entries` of a take set to `number`, in the unit
 // of the curve. The `length` bytes at `text_out` are the bytes of the take. The lines of the key go after them, with
 // the new value in its statement, inside `text_room` bytes. The new length goes into `length_out`.
@@ -322,6 +326,7 @@ struct Reddo2dDopesheetCfg
     const Reddo2dPoseValues *values_before;
     unsigned int slot;
     unsigned int attachment;
+    unsigned int inherit;
     const float *numbers_read;
 };
 
@@ -343,9 +348,10 @@ typedef struct
     int (*adjusted)(const Reddo2dDopesheetCfg *args);
     int (*deformed)(const Reddo2dDopesheetCfg *args);
     int (*attached)(const Reddo2dDopesheetCfg *args);
+    int (*inherited)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset, adjusted, deformed, attached);
+                   pasted, offset, adjusted, deformed, attached, inherited);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -363,6 +369,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .adjusted = reddo2d_dopesheet_adjusted,
     .deformed = reddo2d_dopesheet_deformed,
     .attached = reddo2d_dopesheet_attached,
+    .inherited = reddo2d_dopesheet_inherited,
 };
 
 #endif
