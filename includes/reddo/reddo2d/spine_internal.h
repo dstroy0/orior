@@ -10,6 +10,7 @@
 #ifndef REDDO2D_SPINE_INTERNAL_H
 #define REDDO2D_SPINE_INTERNAL_H
 #include "../../formats/cfg_json/cfg_json.h"
+#include "png_art.h"
 #include "skeleton.h"
 #include "spine.h"
 #include "statement.h"
@@ -93,7 +94,8 @@ typedef struct
 // Then come the keys of one animation with their count, and the owner of the cells. Then comes the node of the last
 // read, for the line of a refusal. Last are the text of the notes, NULL for none, and the table of the unknown members
 // with their count. The walk of the members counts them where the table is NULL. `boxed` gets whether the head has its
-// place and its size, NULL where the caller does not close the head
+// place and its size, NULL where the caller does not close the head. `parts` takes the images of the attachments, NULL
+// where the caller takes none
 typedef struct
 {
     const char *text;
@@ -113,6 +115,7 @@ typedef struct
     SpineUnknown *unknown;
     unsigned int unknown_count;
     unsigned int *boxed;
+    PlatformText *parts;
 } SpineImport;
 
 // The kinds of a value of a row. They are a number, a truth, a word, and a text in double quotes where it holds a
@@ -221,6 +224,10 @@ void spine_animations_members(SpineImport *import);
 unsigned int spine_records_written(SpineImport *import, const char *name);
 // The skins and their attachments, as above
 unsigned int spine_skins_written(SpineImport *import);
+// The file `file` of the folder of the art, terminated and with no `.png`, as its part into `part_out`. The answer is
+// that of reddo2d_png_part_named. A file is below REDDO2D_CHAIN_BYTES bytes, as reddo2d_spine_image_named gives it
+// (spine_cut.c)
+unsigned int spine_file_part(const char *file, Reddo2dPngPart *part_out);
 // The most keys of one animation of the import into `most_keys`, for the room of its keys. The answer is
 // REDDO2D_READ, or a refusal of the walk of the timelines
 unsigned int spine_keys_counted(SpineImport *import, unsigned int *most_keys);

@@ -142,14 +142,17 @@ with r2d open, and the path of the file from the project root. The import:
    names. The atlas is the `.atlas` file with the base name of the export, else the one `.atlas` file
    in its folder. Rotated regions turn back, stripped whitespace comes back as transparent pixels,
    and pages with premultiplied alpha convert to straight alpha. A PNG that is already there stays.
+
+   With more `.atlas` files, each gives the regions that the skeleton uses. A page with straight
+   alpha goes before one with premultiplied alpha. Where the export names no images folder, the PNGs
+   go into `images/` beside it, and the skeleton names that folder.
 3. Opens the new skeleton in r2d.
 
 Spine is y-up, and a positive rotation is counterclockwise. reddo2d is y-down, and a positive
 rotation is clockwise. Thus the import negates each y, each rotation and each shear, and it flips the
 bend direction of each IK constraint. It drops data that only the Spine editor uses, such as the
 edges of a mesh. A value that the skeleton format cannot hold stops the import, with the file and the
-reason, and with the line for a JSON export. A binary export names its images folder only where Spine
-exported it with nonessential data. Without that data the atlas does not unpack.
+reason, and with the line for a JSON export.
 
 ```sh
 ui/cli/build.sh library                          # the library that each program links

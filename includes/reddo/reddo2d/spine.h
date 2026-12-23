@@ -30,11 +30,12 @@ typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 // - REDDO2D_NO_CELL.
 //
 // The line of a refusal in the JSON goes into `line_out`, 0 where it names no line and for a binary. A refusal cuts
-// `text_out` back to its size at the call.
+// `text_out` back to its size at the call, and `parts` too.
 //
 // Where `images_out` is not NULL, the import puts the `images` of the head into it, REDDO2D_CHAIN_BYTES bytes, empty
 // where Spine gives none. Where `late_out` is not NULL, it gets 1 for a version after 4.3 or of a form that does not
-// read, else 0.
+// read, else 0. Where `parts` is not NULL, the import puts the image of each attachment on it, one on each line, as the
+// part of its file (png_art.h).
 //
 // Where `notes_out` is not NULL, the import puts its notes on it, one on each line as `<line>: <text>`. A note names a
 // thing that the import takes with a change, or a member of the file that it does not know. The line is 0 for a binary.
@@ -57,16 +58,30 @@ unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args);
 // that file, and the cut writes each region into that file. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG for a
 // name past REDDO2D_CHAIN_BYTES
 unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
-// The atlas of Spine beside the JSON at `path` cut into the folder of the art. That folder is the folder that `images`
-// names from the folder of the JSON, as the art of the skeleton reads it (art.h). The atlas is the file of the name of
-// the JSON with `.atlas` at its end, else the one atlas of its folder. The cut does nothing where it finds no atlas,
-// or where `images` is empty, as the skeleton then names no art.
+// The atlases of Spine beside the JSON at `path` cut into the folder of the art. That folder is the folder that
+// `images` names from the folder of the JSON, as the art of the skeleton reads it (art.h). The cut takes its atlases by
+// the first of these rules that fits:
+// - the file of the name of the JSON with `.atlas` at its end, each region of it.
+// - the one atlas of the folder, each region of it.
+// - each atlas of the folder in the order of the names, where `parts` is not NULL. The pages with no `pma` go first.
+//   Each atlas then gives only the images of `parts`, which reddo2d_spine_imported put there. A refusal of one atlas
+//   does not stop the next, and the answer is the first refusal.
+//
+// Where no rule fits, the cut does nothing. A folder with no atlas gives a note on `notes_out`, as a line of the
+// import, where that is not NULL.
+//
+// Where `images` is empty and `text_out` is NULL, the cut does nothing, as the skeleton then names no art. With a
+// `text_out`, an empty `images` is the folder `./images/`. The cut puts the line `images ./images/` at the end of that
+// text of the skeleton, where the folder has an image of the atlas.
 //
 // Each region goes into the file that reddo2d_spine_image_named gives its name. The file has the whole size of the
 // frame of the region, with the pixels at their offsets in the frame. A region that its page turns 90, 180 or 270
 // degrees turns back, and the colors of a page with `pma` lose their alpha. A name with frames of an index cuts its
-// first frame alone. A file that is there stays, as the images of the project of Spine are the art itself. The cells
-// come from `owner` on the temporary tier, and go back before the call returns.
+// first frame alone.
+//
+// A file that is there stays, as the images of the project of Spine are the art itself. A page whose regions all have
+// their files does not read. The cells come from `owner` on the temporary tier, and go back before the call returns
+// (spine_cut_find.c).
 //
 // The answer is REDDO2D_READ or one of these refusals:
 // - a refusal of the read of the atlas or of a page, or of reddo2d_png_written.
@@ -87,6 +102,7 @@ struct Reddo2dSpineCfg
     const CellOwner *owner;
     unsigned int *line_out;
     PlatformText *notes_out;
+    PlatformText *parts;
     unsigned int *late_out;
     unsigned int *boxed_out;
     char *images_out;

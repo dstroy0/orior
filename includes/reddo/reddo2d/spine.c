@@ -330,6 +330,7 @@ static void spine_cells_ended(SpineCells *cells, const CellOwner *owner)
 static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool binary)
 {
     const unsigned long long size = platform_text_size(args->text_out);
+    const unsigned long long parts_size = (args->parts != NULL) ? platform_text_size(args->parts) : 0ULL;
     *args->line_out = 0u;
     SpineCells cells = {NULL, NULL, NULL};
     const unsigned int bound = cfg_json_tokens_counted(args->text, args->length);
@@ -355,6 +356,7 @@ static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool 
     import.binary = binary;
     import.notes = args->notes_out;
     import.boxed = args->boxed_out;
+    import.parts = args->parts;
     import.out = &args->text_out->line;
     import.owner = args->owner;
     unsigned int counts[SPINE_TABLES] = {0u, 0u, 0u};
@@ -379,6 +381,10 @@ static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool 
     {
         *args->line_out = (answer == REDDO2D_NO_CELL) ? 0u : spine_line(&import, import.node);
         platform_text_cut(args->text_out, size);
+        if (args->parts != NULL)
+        {
+            platform_text_cut(args->parts, parts_size);
+        }
     }
     spine_cells_ended(&cells, args->owner);
     return answer;

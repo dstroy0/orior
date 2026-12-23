@@ -1,0 +1,244 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// spine_cut_test.c: the check of the find of the atlases beside a file of Spine, and of the regions that their cut
+// takes. An atlas with the name of the file gives each of its regions, and so does the one atlas of a folder. More
+// atlases give the images that the skeleton names, and a page with straight alpha goes before one with `pma`.
+//
+// A file with no `images` takes the folder `./images/`. A folder with no atlas gives a note
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/art.h"
+#include "../../../../../../includes/reddo/reddo2d/png_write.h"
+#include "../../../../../../includes/reddo/reddo2d/spine.h"
+#include "../../../ui/cli/cli_check.h"
+
+// the bytes of a text and of a PNG of the check at most
+#define CHECK_TEXT 16384u
+static char s_text[CHECK_TEXT];
+static char s_notes[CHECK_TEXT];
+static unsigned char s_png[CHECK_TEXT];
+static char s_root[PATH_MAX_LEN];
+// the file and the line of the refusal of the last cut
+static char s_refused[REDDO2D_ART_PATH];
+static unsigned int s_line;
+
+// the sides of each page of the check
+#define CHECK_PAGE_WIDTH 4u
+#define CHECK_PAGE_HEIGHT 1u
+
+// The skeleton of the check. It names the images `arm` and `leg`
+#define CHECK_BODY                                                                                                     \
+    "\"bones\":[{\"name\":\"root\"}],\"slots\":[{\"name\":\"a\",\"bone\":\"root\"}],"                                  \
+    "\"skins\":[{\"name\":\"default\",\"attachments\":{\"a\":{\"arm\":{\"width\":2,\"height\":1},"                     \
+    "\"shin\":{\"path\":\"leg\",\"width\":1,\"height\":1}}}}]}"
+static const char s_json[] = "{\"skeleton\":{\"spine\":\"4.2.11\",\"images\":\"./images/\"}," CHECK_BODY;
+static const char s_no_images[] = "{\"skeleton\":{\"spine\":\"4.2.11\"}," CHECK_BODY;
+
+// the path `folder`, a slash and `name` under the root of the check into `path`
+static void path_joined(const char *folder, const char *name, char *path)
+{
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
+    mmgr_line_put(&line, s_root);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    (void)mmgr_line_finish(&line);
+}
+
+// the terminated `text` written to the file `name` of `folder`
+static void file_made(const char *folder, const char *name, const char *text)
+{
+    char path[PATH_MAX_LEN];
+    path_joined(folder, name, path);
+    cli_check(
+        platform_file_written(path, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT)),
+        name);
+}
+
+// a page of one color written to the file `name` of `folder`
+static void page_made(const char *folder, const char *name, Color color)
+{
+    Color pixels[CHECK_PAGE_WIDTH * CHECK_PAGE_HEIGHT];
+    for (unsigned int at = 0u; at < (CHECK_PAGE_WIDTH * CHECK_PAGE_HEIGHT); at += 1u)
+    {
+        pixels[at] = color;
+    }
+    const Raster page = {.width = CHECK_PAGE_WIDTH, .height = CHECK_PAGE_HEIGHT, .pixels = pixels};
+    unsigned long long size = 0ULL;
+    (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = CHECK_PAGE_WIDTH, .height = CHECK_PAGE_HEIGHT,
+                     .raster = &page, .out = s_png, .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+    char path[PATH_MAX_LEN];
+    path_joined(folder, name, path);
+    cli_check((size != 0ULL) && platform_file_written(path, s_png, size), name);
+}
+
+// the folder `name` made under the root of the check
+static void folder_made(const char *name)
+{
+    char path[PATH_MAX_LEN];
+    path_joined(name, "", path);
+    cli_check(platform_folders_made(path, 0755u), name);
+}
+
+// The first pixel of the image `name` of `folder`, 0 where the file is not there or does not read
+static Color image_color(const char *folder, const char *name)
+{
+    char path[PATH_MAX_LEN];
+    path_joined(folder, name, path);
+    unsigned long long size = 0ULL;
+    Raster raster = {.pixels = NULL};
+    Color color = 0u;
+    if (platform_file_read(path, s_png, sizeof(s_png), &size) &&
+        (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_png, .size = size, .raster_out = &raster,
+                    .owner = g_view_owner) == REDDO2D_READ))
+    {
+        color = raster.pixels[0];
+    }
+    if (raster.pixels != NULL)
+    {
+        g_platform_guard->buf_release(raster.pixels, g_view_owner);
+    }
+    return color;
+}
+
+// The text `text` copied into `out` of CHECK_TEXT bytes, terminated, and then ended. A text past those bytes gives an
+// empty one, and each check of it fails
+static void text_kept(PlatformText *text, char *out)
+{
+    const unsigned long long size = platform_text_size(text);
+    const unsigned long long kept = (size < CHECK_TEXT) ? size : 0ULL;
+    const int whole = platform_text_read(text, 0ULL, out, kept);
+    out[whole ? kept : 0ULL] = '\0';
+    platform_text_ended(text);
+}
+
+// The JSON `json`, the file `name` of `folder`, imported and its atlases cut, as r2d does it. The text goes into
+// s_text, and the notes of both calls into s_notes. The answer is that of the cut
+static unsigned int json_cut(const char *folder, const char *name, const char *json)
+{
+    char path[PATH_MAX_LEN];
+    char images[REDDO2D_CHAIN_BYTES];
+    path_joined(folder, name, path);
+    PlatformText text;
+    PlatformText notes;
+    PlatformText parts;
+    platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&notes, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&parts, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    // a JSON of the check is a few hundred bytes
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = CHECK_TEXT);
+    const unsigned int imported = EMBED_CALL(
+        reddo2d_spine.imported, Reddo2dSpineCfg, .text = json, .length = length, .name = "hero", .text_out = &text,
+        .owner = g_view_owner, .line_out = &s_line, .images_out = images, .notes_out = &notes, .parts = &parts);
+    cli_check(imported == REDDO2D_READ, "the JSON of the check imports");
+    const unsigned int answer = EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = images,
+                                           .text_out = &text, .notes_out = &notes, .parts = &parts,
+                                           .owner = g_view_owner, .line_out = &s_line, .path_out = s_refused);
+    text_kept(&parts, s_text);
+    text_kept(&notes, s_notes);
+    text_kept(&text, s_text);
+    return answer;
+}
+
+// whether the terminated `text` ends in the terminated `end`
+static int text_ends(const char *text, const char *end)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
+    const size_t tail = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = CHECK_TEXT);
+    return (length >= tail) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text + (length - tail), .other = end, .cap = CHECK_TEXT);
+}
+
+// whether the terminated texts are the same
+static int same(const char *one, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = CHECK_TEXT);
+}
+
+// Two atlases with one region of the same name, the one with `pma` first in the order of the names
+static void atlases_checked(void)
+{
+    folder_made("two");
+    page_made("two", "hero.png", 0xffff0000u);
+    page_made("two", "hero-pma.png", 0xff0000ffu);
+    file_made("two", "hero.atlas", "hero.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\nother\nbounds: 2, 0, 1, 1\n");
+    file_made("two", "hero-pma.atlas",
+              "hero-pma.png\nsize: 4, 1\npma: true\narm\nbounds: 0, 0, 2, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    cli_check(json_cut("two", "hero-ess.json", s_json) == REDDO2D_READ, "two atlases beside a JSON cut");
+    cli_check(image_color("two", "images/arm.png") == 0xffff0000u,
+              "an image of two atlases comes from the page with straight alpha");
+    cli_check(image_color("two", "images/leg.png") == 0xff0000ffu,
+              "an image that the page with `pma` has alone comes from there");
+    cli_check(image_color("two", "images/other.png") == 0u,
+              "a region that no attachment names makes no file, where the folder has more atlases");
+    cli_check((s_notes[0] == '\0') && !text_ends(s_text, "images ./images/\n"),
+              "a cut that takes each image gives no note, and the text names its folder once");
+    file_made("two", "hero-ess.atlas", "hero.png\nsize: 4, 1\nother\nbounds: 2, 0, 1, 1\n");
+    cli_check((json_cut("two", "hero-ess.json", s_json) == REDDO2D_READ) &&
+                  (image_color("two", "images/other.png") == 0xffff0000u),
+              "the atlas with the name of the JSON gives each of its regions");
+}
+
+// A page whose image is not there stops the cut only where an image comes from that page
+static void missing_checked(void)
+{
+    folder_made("missing");
+    page_made("missing", "b.png", 0xffff0000u);
+    file_made("missing", "a.atlas", "a.png\nsize: 4, 1\npma: true\narm\nbounds: 0, 0, 2, 1\n");
+    file_made("missing", "b.atlas", "b.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    cli_check((json_cut("missing", "hero.json", s_json) == REDDO2D_READ) &&
+                  (image_color("missing", "images/arm.png") == 0xffff0000u),
+              "a page that gives no image does not read");
+    file_made("missing", "b.atlas", "b.png\nsize: 4, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    file_made("missing", "hero.atlas", "c.png\nsize: 4, 1\nhand\nbounds: 0, 0, 1, 1\n");
+    cli_check((json_cut("missing", "hero.json", s_json) == REDDO2D_NAME_UNKNOWN) &&
+                  text_ends(s_refused, "missing/c.png"),
+              "a page that gives an image and is not there is a refusal at its file");
+}
+
+// An atlas that does not read, before the atlas of the images in the order of the names
+static void damaged_checked(void)
+{
+    folder_made("damaged");
+    page_made("damaged", "b.png", 0xffff0000u);
+    file_made("damaged", "a.atlas", "a.png\nsize: 4\n");
+    file_made("damaged", "b.atlas", "b.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\nleg\nbounds: 2, 0, 1, 1\n");
+    cli_check((json_cut("damaged", "hero.json", s_json) == REDDO2D_WORD_COUNT) && (s_line == 2u) &&
+                  text_ends(s_refused, "damaged/a.atlas"),
+              "an atlas that does not read is a refusal at its line");
+    cli_check((image_color("damaged", "images/arm.png") == 0xffff0000u) &&
+                  (image_color("damaged", "images/leg.png") == 0xffff0000u),
+              "an atlas that does not read does not stop the next one");
+}
+
+// a JSON with no `images`, and a folder with no atlas
+static void images_checked(void)
+{
+    folder_made("plain");
+    page_made("plain", "page.png", 0xff00ff00u);
+    file_made("plain", "page.atlas", "page.png\nsize: 4, 1\narm\nbounds: 0, 0, 2, 1\n");
+    cli_check((json_cut("plain", "hero.json", s_no_images) == REDDO2D_READ) &&
+                  (image_color("plain", "images/arm.png") == 0xff00ff00u) && text_ends(s_text, "images ./images/\n"),
+              "a JSON with no `images` cuts into ./images/, and the text names that folder at its end");
+    folder_made("none");
+    cli_check((json_cut("none", "hero.json", s_no_images) == REDDO2D_READ) && text_ends(s_text, "\nend\n") &&
+                  same(s_notes, "0: no atlas is beside the export\n") && (s_line == 0u),
+              "a folder with no atlas gives a note, and the text stays as it is");
+    folder_made("strange");
+    file_made("strange", "page.atlas", "page.png\nsize: 4, 1\n");
+    cli_check((json_cut("strange", "hero.json", s_no_images) == REDDO2D_READ) && text_ends(s_text, "\nend\n"),
+              "an atlas with no region names no folder in the text");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    cli_check_folder("spine_cut_tree", s_root);
+    atlases_checked();
+    missing_checked();
+    damaged_checked();
+    images_checked();
+    return cli_on_check();
+}

@@ -225,37 +225,32 @@ static unsigned int spine_type_read(SpineImport *import, unsigned int node, cons
 
 // The image of the attachment `node` of the name `name`. Spine gives it as the `path` of the attachment, else its
 // `name`, else the name of the attachment. Its chain is the part of the file that reddo2d_spine_image_named gives it
-// (png_art.h). The key `path` goes on the line where that chain is not the name of the attachment. The answer is
-// REDDO2D_READ, a refusal of spine_text, or a refusal of the name of the file
+// (png_art.h). The key `path` goes on the line where that chain is not the name of the attachment. The chain also goes
+// on the images of the import. The answer is REDDO2D_READ, a refusal of spine_text, or a refusal of the name of the
+// file
 static unsigned int spine_image_put(SpineImport *import, unsigned int node, const char *name)
 {
-    static const char s_png[] = ".png";
     char image[REDDO2D_CHAIN_BYTES];
     unsigned int answer = spine_text(import, node, "path", SPINE_NAME, image, REDDO2D_CHAIN_BYTES);
     answer = ((answer == REDDO2D_READ) && (image[0] == '\0'))
                  ? spine_text(import, node, "name", SPINE_NAME, image, REDDO2D_CHAIN_BYTES)
                  : answer;
-    char file[REDDO2D_CHAIN_BYTES + sizeof(s_png)];
+    char file[REDDO2D_CHAIN_BYTES];
     answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg,
                                                    .name = (image[0] != '\0') ? image : name, .file_out = file)
                                       : answer;
-    if (answer != REDDO2D_READ)
-    {
-        return answer;
-    }
-    // The name of the file is below REDDO2D_CHAIN_BYTES bytes, and the end of a PNG is 5 bytes with its zero. Each fits
-    // an unsigned int, and the room after the name holds that end
-    const unsigned int length =
-        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = file, .cap = REDDO2D_CHAIN_BYTES);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = file + length, .src = s_png, .bytes = sizeof(s_png));
     Reddo2dPngPart part;
-    answer = EMBED_CALL(reddo2d_png_art.named, Reddo2dPngArtCfg, .path = file,
-                        .length = length + (unsigned int)sizeof(s_png) - 1u, .part_out = &part);
+    answer = (answer == REDDO2D_READ) ? spine_file_part(file, &part) : answer;
     if ((answer == REDDO2D_READ) &&
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = part.name, .other = name, .cap = REDDO2D_CHAIN_BYTES))
     {
         mmgr_line_put(import->out, " path");
         spine_word_put(import->out, part.name);
+    }
+    if ((answer == REDDO2D_READ) && (import->parts != NULL))
+    {
+        mmgr_line_put(&import->parts->line, part.name);
+        mmgr_line_ch(&import->parts->line, '\n');
     }
     return answer;
 }

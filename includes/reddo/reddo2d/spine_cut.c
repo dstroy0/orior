@@ -1,45 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_cut.c: the names of the images of an import of Spine, and the cut of its atlas into the PNG files of the art.
+// spine_cut.c: the names of the images of an import of Spine, and the cut of one atlas into the PNG files of the art.
 // The cut reads the atlas into one cell at its size, and its regions into one cell at their count (atlas.h). Each page
-// then reads once into a raster (png_art.h). Each region of the page goes into a raster of its frame. That raster goes
-// to its file as a PNG, as a page of a sheet does (sheet_write.c). Each cell goes back in the reverse order of its take
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
-#include "art.h"
-#include "atlas.h"
+// that gives an image then reads once into a raster (png_art.h). Each region of the page goes into a raster of its
+// frame. That raster goes to its file as a PNG, as a page of a sheet does (sheet_write.c). Each cell goes back in the
+// reverse order of its take
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "png_art.h"
 #include "png_write.h"
-#include "spine.h"
+#include "spine_cut_internal.h"
 
-// the digits that can follow the last `_` of a name, the end of the name of an atlas, and the end of a PNG
+// the digits that can follow the last `_` of a name, and the end of a PNG
 static const char s_decimal[] = "0123456789";
-static const char s_atlas_end[] = ".atlas";
 static const char s_png_end[] = ".png";
-#define SPINE_CUT_ATLAS_END_BYTES 6u
-_Static_assert((sizeof(s_atlas_end) - 1u) == SPINE_CUT_ATLAS_END_BYTES,
-               "SPINE_CUT_ATLAS_END_BYTES must be the bytes of s_atlas_end without its zero");
 
 // the permission bits of each folder that the cut makes
 #define SPINE_CUT_FOLDER_MODE 0755u
-
-// A cut: its call, the folder of the JSON and the folder of the art, each terminated, and the atlas
-typedef struct
-{
-    const Reddo2dSpineCfg *args;
-    char folder[REDDO2D_ART_PATH];
-    char images[REDDO2D_ART_PATH];
-    Reddo2dAtlas atlas;
-} SpineCut;
-
-// A find of the atlases of a folder: their count, and the name of the last
-typedef struct
-{
-    unsigned int count;
-    char name[REDDO2D_ART_PATH];
-} SpineAtlasFind;
 
 unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args)
 {
@@ -54,18 +30,27 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args)
     // the mark lies inside the name
     const size_t mark_at = (mark != NULL) ? (size_t)(mark - file) : length;
     const size_t digits = (mark != NULL) ? (length - mark_at - 1u) : 0u;
-    if ((digits != 0u) &&
-        (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = file + mark_at + 1u, .cap = digits, .other = s_decimal) ==
-         digits))
+    if ((digits != 0u) && (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = file + mark_at + 1u, .cap = digits,
+                                      .other = s_decimal) == digits))
     {
         file[mark_at] = '-';
     }
     return REDDO2D_READ;
 }
 
-// `folder`, a slash where `folder` holds bytes and ends in none, `name` and `end` put into `path` of REDDO2D_ART_PATH
-// bytes. 1, or 0 where the path does not fit
-static int spine_cut_joined(char *path, const char *folder, const char *name, const char *end)
+unsigned int spine_file_part(const char *file, Reddo2dPngPart *part_out)
+{
+    // the name of the file is below REDDO2D_CHAIN_BYTES bytes, and the room after it holds the end of a PNG
+    char path[REDDO2D_CHAIN_BYTES + sizeof(s_png_end)];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, file);
+    mmgr_line_put(&line, s_png_end);
+    // the length of the path is far inside an unsigned int
+    const unsigned int length = (unsigned int)mmgr_line_finish(&line);
+    return EMBED_CALL(reddo2d_png_art.named, Reddo2dPngArtCfg, .path = path, .length = length, .part_out = part_out);
+}
+
+int spine_cut_joined(char *path, const char *folder, const char *name, const char *end)
 {
     VerbaLinea line = {path, REDDO2D_ART_PATH, 0ULL};
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = folder, .cap = REDDO2D_ART_PATH);
@@ -77,71 +62,13 @@ static int spine_cut_joined(char *path, const char *folder, const char *name, co
     return mmgr_line_finish(&line) ? 1 : 0;
 }
 
-// The place of the last slash of either kind among the `length` bytes at `path`, or `length` where it holds none
-static size_t spine_cut_slash(const char *path, size_t length)
+size_t spine_cut_slash(const char *path, size_t length)
 {
     const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/');
     const char *const back = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\');
     const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
     // the slash lies inside the path
     return (last != NULL) ? (size_t)(last - path) : length;
-}
-
-// An entry of the folder of the JSON, counted and kept where it is an atlas
-static void spine_atlas_entry(void *context, const char *name, int folder)
-{
-    SpineAtlasFind *const find = (SpineAtlasFind *)context;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_ART_PATH);
-    const embed_bool atlas = !folder && (length > SPINE_CUT_ATLAS_END_BYTES) && (length < REDDO2D_ART_PATH) &&
-                             EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name + length - SPINE_CUT_ATLAS_END_BYTES,
-                                        .cap = SPINE_CUT_ATLAS_END_BYTES, .other = s_atlas_end, .ci = 1);
-    if (atlas)
-    {
-        find->count += 1u;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = find->name, .src = name, .bytes = length + 1u);
-    }
-}
-
-// The folder of the JSON into the cut, and the path of its atlas into `path_out`. The atlas is the file of the name of
-// the JSON with `.atlas` in place of its end, else the one atlas of the folder. The answer is REDDO2D_READ,
-// REDDO2D_NONE where the folder holds no such atlas, or REDDO2D_TEXT_LONG
-static unsigned int spine_atlas_found(SpineCut *cut)
-{
-    const Reddo2dSpineCfg *const args = cut->args;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path, .cap = REDDO2D_ART_PATH);
-    const size_t slash = spine_cut_slash(args->path, length);
-    const size_t start = (slash == length) ? 0u : (slash + 1u);
-    const char *const dot =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->path + start, .cap = length - start, .byte = '.');
-    // the dot lies inside the name of the JSON
-    const size_t stem = (dot != NULL) ? (size_t)(dot - args->path - start) : (length - start);
-    // the stem is at most the length, and so this one test bounds both
-    if (length >= REDDO2D_ART_PATH)
-    {
-        return REDDO2D_TEXT_LONG;
-    }
-    const size_t folder_bytes = (slash == length) ? 0u : slash;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->folder, .src = args->path, .bytes = folder_bytes);
-    cut->folder[folder_bytes] = '\0';
-    char name[REDDO2D_ART_PATH];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = args->path + start, .bytes = stem);
-    name[stem] = '\0';
-    if (!spine_cut_joined(args->path_out, cut->folder, name, s_atlas_end))
-    {
-        return REDDO2D_TEXT_LONG;
-    }
-    unsigned long long size = 0ULL;
-    if (platform_file_size(args->path_out, &size))
-    {
-        return REDDO2D_READ;
-    }
-    SpineAtlasFind find = {0u, {'\0'}};
-    const int listed = platform_folder_listed((folder_bytes != 0u) ? cut->folder : ".", spine_atlas_entry, &find);
-    if (!listed || (find.count != 1u))
-    {
-        return REDDO2D_NONE;
-    }
-    return spine_cut_joined(args->path_out, cut->folder, find.name, "") ? REDDO2D_READ : REDDO2D_TEXT_LONG;
 }
 
 // The answer for the region `region` of the raster `page`. It is REDDO2D_READ where the region fits its page and its
@@ -165,8 +92,8 @@ static unsigned int spine_cut_fits(const Reddo2dAtlasRegion *region, const Raste
     // the top of the region in its frame, from the bottom that the atlas measures its offset from
     const embed_i64 top = height - region->offset_y - region_height;
     const embed_bool on_page = ((region->x + across) <= page->width) && ((region->y + down) <= page->height);
-    const embed_bool in_frame = (left >= 0LL) && (top >= 0LL) && ((left + region_width) <= width) &&
-                                ((top + region_height) <= height);
+    const embed_bool in_frame =
+        (left >= 0LL) && (top >= 0LL) && ((left + region_width) <= width) && ((top + region_height) <= height);
     const embed_bool sized = (width != 0LL) && (height != 0LL) && (width <= REDDO2D_PNG_SIDE) &&
                              (height <= REDDO2D_PNG_SIDE) && ((width * height) <= REDDO2D_PNG_PIXELS);
     return (on_page && in_frame && sized) ? REDDO2D_READ : REDDO2D_RANGE;
@@ -257,23 +184,60 @@ static unsigned int spine_cut_written(const Reddo2dSpineCfg *args, const Raster 
     return answer;
 }
 
-// The region `region` of the raster `page` cut into its file in the folder of the art, its folders made first. A file
-// that is there stays. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
-static unsigned int spine_cut_region(const SpineCut *cut, const Reddo2dAtlasRegion *region, const Raster *page)
+// Whether the cut takes the file `file` of the folder of the art. A cut of named images takes a file only where its
+// part is one of them
+static int spine_cut_named(const SpineCut *cut, const char *file)
+{
+    if (cut->named == 0u)
+    {
+        return 1;
+    }
+    Reddo2dPngPart part;
+    return (spine_file_part(file, &part) == REDDO2D_READ) &&
+           (EMBED_CALL(reddo2d_chain.found, Reddo2dChainCfg, .names = cut->parts, .names_count = cut->parts_count,
+                       .name = part.name) != REDDO2D_NONE);
+}
+
+// The path of the file of the region at the place `at`, into `path_out` of the call, where the page `page` cuts it. A
+// name with frames of an index has the file of its first frame alone, the first in the order of the sort. The answer is
+// REDDO2D_READ, REDDO2D_NONE where the page has nothing to cut there, or REDDO2D_TEXT_LONG
+static unsigned int spine_cut_region_named(SpineCut *cut, unsigned int page, unsigned int at)
 {
     const Reddo2dSpineCfg *const args = cut->args;
+    const Reddo2dAtlasRegion *const region = &cut->atlas.regions[at];
+    const embed_bool later = (at != 0u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = cut->atlas.regions[at - 1u].name,
+                                                       .other = region->name, .bytes = REDDO2D_CHAIN_BYTES) == 0);
+    if (later || (region->page != page))
+    {
+        return REDDO2D_NONE;
+    }
     char file[REDDO2D_CHAIN_BYTES];
-    unsigned int answer =
+    const unsigned int answer =
         EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg, .name = region->name, .file_out = file);
-    answer = ((answer == REDDO2D_READ) && !spine_cut_joined(args->path_out, cut->images, file, s_png_end))
-                 ? REDDO2D_TEXT_LONG
-                 : answer;
-    unsigned long long size = 0ULL;
-    if ((answer != REDDO2D_READ) || platform_file_size(args->path_out, &size))
+    if (answer != REDDO2D_READ)
     {
         return answer;
     }
-    answer = spine_cut_fits(region, page);
+    if (!spine_cut_named(cut, file))
+    {
+        return REDDO2D_NONE;
+    }
+    if (!spine_cut_joined(args->path_out, cut->images, file, s_png_end))
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    unsigned long long size = 0ULL;
+    const int filed = platform_file_size(args->path_out, &size);
+    cut->filed = filed ? 1u : cut->filed;
+    return filed ? REDDO2D_NONE : REDDO2D_READ;
+}
+
+// The region `region` of the raster `page` cut into the file at `path_out` of the call, its folders made first. The
+// answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+static unsigned int spine_cut_region(SpineCut *cut, const Reddo2dAtlasRegion *region, const Raster *page)
+{
+    const Reddo2dSpineCfg *const args = cut->args;
+    unsigned int answer = spine_cut_fits(region, page);
     char folder[REDDO2D_ART_PATH];
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->path_out, .cap = REDDO2D_ART_PATH);
     const size_t slash = spine_cut_slash(args->path_out, length);
@@ -298,15 +262,27 @@ static unsigned int spine_cut_region(const SpineCut *cut, const Reddo2dAtlasRegi
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame.pixels, .val = 0u, .bytes = bytes);
     spine_cut_copied(region, page, cut->atlas.pages[region->page].pma, &frame);
     answer = spine_cut_written(args, &frame);
+    cut->filed = (answer == REDDO2D_READ) ? 1u : cut->filed;
     g_platform_guard->buf_release(frame.pixels, args->owner);
     return answer;
 }
 
-// The page `page` of the atlas read into a raster, and each region of it cut. A name with frames of an index cuts its
-// first frame alone, the first in the order of the sort. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
-static unsigned int spine_cut_page(const SpineCut *cut, unsigned int page)
+// The page `page` of the atlas read into a raster, and each region of it cut that has no file yet. A page with no such
+// region does not read. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+static unsigned int spine_cut_page(SpineCut *cut, unsigned int page)
 {
     const Reddo2dSpineCfg *const args = cut->args;
+    unsigned int first = 0u;
+    unsigned int named = REDDO2D_NONE;
+    for (unsigned int at = 0u; (named == REDDO2D_NONE) && (at < cut->atlas.regions_count); at += 1u)
+    {
+        named = spine_cut_region_named(cut, page, at);
+        first = at;
+    }
+    if (named == REDDO2D_NONE)
+    {
+        return REDDO2D_READ;
+    }
     if (!spine_cut_joined(args->path_out, cut->folder, cut->atlas.pages[page].name, ""))
     {
         return REDDO2D_TEXT_LONG;
@@ -329,12 +305,11 @@ static unsigned int spine_cut_page(const SpineCut *cut, unsigned int page)
                               ? EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = bytes, .size = got,
                                            .raster_out = &raster, .owner = args->owner, .persistent = 0u)
                               : REDDO2D_NAME_UNKNOWN;
-    const Reddo2dAtlasRegion *const regions = cut->atlas.regions;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < cut->atlas.regions_count); at += 1u)
+    for (unsigned int at = first; (answer == REDDO2D_READ) && (at < cut->atlas.regions_count); at += 1u)
     {
-        const embed_bool later = (at != 0u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = regions[at - 1u].name,
-                                                           .other = regions[at].name, .bytes = REDDO2D_CHAIN_BYTES) == 0);
-        answer = ((regions[at].page == page) && !later) ? spine_cut_region(cut, &regions[at], &raster) : answer;
+        answer = spine_cut_region_named(cut, page, at);
+        answer = (answer == REDDO2D_READ) ? spine_cut_region(cut, &cut->atlas.regions[at], &raster) : answer;
+        answer = (answer == REDDO2D_NONE) ? REDDO2D_READ : answer;
     }
     if (raster.pixels != NULL)
     {
@@ -344,18 +319,19 @@ static unsigned int spine_cut_page(const SpineCut *cut, unsigned int page)
     return answer;
 }
 
-// The `length` bytes at `text`, the atlas, read into the cut at the count of its names, and each page cut. The answer
-// is REDDO2D_READ, or a refusal of reddo2d_spine_cut
-static unsigned int spine_cut_atlas(SpineCut *cut, const char *text, unsigned int length)
+// The `length` bytes at `text`, the atlas, read into the cut at the count of its names, and each page that the cut
+// takes cut. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+static unsigned int spine_cut_pages(SpineCut *cut, const char *text, unsigned int length)
 {
     const Reddo2dSpineCfg *const args = cut->args;
     unsigned int names = 0u;
     unsigned int answer =
         EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = text, .length = length, .regions_out = &names);
     // the names are below REDDO2D_REGIONS and REDDO2D_PAGES together, as the count checks, and their bytes fit a size
-    void *const cell = (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc(
-                                                      ((size_t)names * sizeof(Reddo2dAtlasRegion)) + 8u, args->owner)
-                                                : NULL;
+    void *const cell =
+        (answer == REDDO2D_READ)
+            ? g_platform_guard->temporary_buf_alloc(((size_t)names * sizeof(Reddo2dAtlasRegion)) + 8u, args->owner)
+            : NULL;
     if (cell == NULL)
     {
         return (answer == REDDO2D_READ) ? REDDO2D_NO_CELL : answer;
@@ -366,26 +342,17 @@ static unsigned int spine_cut_atlas(SpineCut *cut, const char *text, unsigned in
                         .line_out = args->line_out, .owner = args->owner);
     for (unsigned int page = 0u; (answer == REDDO2D_READ) && (page < cut->atlas.pages_count); page += 1u)
     {
-        answer = spine_cut_page(cut, page);
+        const embed_bool taken = (cut->pages == SPINE_CUT_PAGES) ||
+                                 ((cut->pages == SPINE_CUT_PAGES_PMA) == (cut->atlas.pages[page].pma != 0u));
+        answer = taken ? spine_cut_page(cut, page) : REDDO2D_READ;
     }
     g_platform_guard->buf_release(cell, args->owner);
     return answer;
 }
 
-// The atlas beside the JSON of the cut `cut` found, read, and cut into the folder of the art. The answer is as
-// reddo2d_spine_cut gives it
-static unsigned int spine_cut_read(SpineCut *cut)
+unsigned int spine_cut_atlas(SpineCut *cut)
 {
     const Reddo2dSpineCfg *const args = cut->args;
-    const unsigned int found = spine_atlas_found(cut);
-    if (found != REDDO2D_READ)
-    {
-        return (found == REDDO2D_NONE) ? REDDO2D_READ : found;
-    }
-    if (!spine_cut_joined(cut->images, cut->folder, args->images, ""))
-    {
-        return REDDO2D_TEXT_LONG;
-    }
     unsigned long long size = 0ULL;
     const int sized = platform_file_size(args->path_out, &size);
     if (!sized || (size >= REDDO2D_FILE_BYTES))
@@ -402,28 +369,7 @@ static unsigned int spine_cut_read(SpineCut *cut)
     const int filled = platform_file_read(args->path_out, text, size, &got);
     text[filled ? got : 0ULL] = '\0';
     // the atlas is below REDDO2D_FILE_BYTES, which an unsigned int holds
-    const unsigned int answer = filled ? spine_cut_atlas(cut, text, (unsigned int)got) : REDDO2D_NAME_UNKNOWN;
+    const unsigned int answer = filled ? spine_cut_pages(cut, text, (unsigned int)got) : REDDO2D_NAME_UNKNOWN;
     g_platform_guard->buf_release(text, args->owner);
-    return answer;
-}
-
-unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args)
-{
-    *args->line_out = 0u;
-    args->path_out[0u] = '\0';
-    if (args->images[0u] == '\0')
-    {
-        return REDDO2D_READ;
-    }
-    // the atlas of a cut holds REDDO2D_PAGES pages inline, too large for the stack, and the cut gives it back
-    SpineCut *const cut = g_platform_guard->temporary_buf_alloc(sizeof(SpineCut), args->owner);
-    if (cut == NULL)
-    {
-        return REDDO2D_NO_CELL;
-    }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cut, .val = 0u, .bytes = sizeof(SpineCut));
-    cut->args = args;
-    const unsigned int answer = spine_cut_read(cut);
-    g_platform_guard->buf_release(cut, args->owner);
     return answer;
 }

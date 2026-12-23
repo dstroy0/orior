@@ -4,7 +4,11 @@
 // A note of the import goes to the standard error and to the Console, with its file and its line. A binary of a version
 // after 4.3 that does not read gives its place to the JSON beside it.
 //
+// An export with two atlases beside it and no folder of images gets its images from both, in ./images/. An export with
+// no atlas gives a note of that.
+//
 // The import starts its own program on the new skeleton. That program is this check, and with a word it ends at once
+#include "../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../cli/cli_check.h"
@@ -92,6 +96,51 @@ static const char s_early[] =
     "\"slots\":[{\"name\":\"body\",\"bone\":\"root\",\"attachment\":\"art\"}],"
     "\"skins\":{\"default\":{\"body\":{\"art\":{\"y\":50,\"width\":40,\"height\":100}}}}}";
 
+// a page of 2 by 1 pixels of the color `color`, written to the file `name` of the tree
+static void page_made(const char *name, Color color)
+{
+    static unsigned char s_png[CHECK_FILE_BYTES];
+    Color pixels[2] = {color, color};
+    const Raster page = {.width = 2u, .height = 1u, .pixels = pixels};
+    unsigned long long size = 0ULL;
+    (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 2u, .height = 1u, .raster = &page, .out = s_png,
+                     .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+    file_made(name, s_png, size);
+}
+
+// a JSON of version 4.2 with no folder of images, whose two attachments name two images
+static const char s_hero[] =
+    "{\"skeleton\":{\"spine\":\"4.2.11\",\"x\":0,\"y\":0,\"width\":4,\"height\":4},"
+    "\"bones\":[{\"name\":\"root\"}],\"slots\":[{\"name\":\"a\",\"bone\":\"root\"}],"
+    "\"skins\":[{\"name\":\"default\",\"attachments\":{\"a\":{\"arm\":{\"width\":1,\"height\":1},"
+    "\"leg\":{\"width\":1,\"height\":1}}}}]}";
+static const char s_straight[] = "hero.png\nsize: 2, 1\narm\nbounds: 0, 0, 1, 1\n";
+static const char s_pma[] = "hero-pma.png\nsize: 2, 1\npma: true\narm\nbounds: 0, 0, 1, 1\nleg\nbounds: 1, 0, 1, 1\n";
+
+// an export with two atlases beside it, and none with its name
+static void atlases_checked(void)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero", .joined = path);
+    cli_check(platform_folder_made(path), "the folder of the atlases");
+    file_made("hero/hero-ess.json", s_hero, sizeof(s_hero) - 1u);
+    file_made("hero/hero.atlas", s_straight, sizeof(s_straight) - 1u);
+    file_made("hero/hero-pma.atlas", s_pma, sizeof(s_pma) - 1u);
+    page_made("hero/hero.png", 0xffff0000u);
+    page_made("hero/hero-pma.png", 0xff0000ffu);
+    cli_check((imported("hero/hero-ess.json") == 1) && (s_said[0] == '\0'),
+              "an export with two atlases beside it imports with no note");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero/images/arm.png",
+               .joined = path);
+    const int arm = platform_file_size(path, &size);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_r2d.root, .relative = "hero/images/leg.png",
+               .joined = path);
+    cli_check(arm && platform_file_size(path, &size), "each image that the skeleton names is in the folder");
+    file_read("hero/hero-ess.skeleton");
+    cli_check(text_has(s_file, "end\nimages ./images/\n"), "the skeleton names the folder of its images");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)words;
@@ -114,7 +163,9 @@ int program_main(int word_count, char **words)
                   !text_has(s_said, "refused"),
               "a member that the import does not know gives one note, in the order of the file");
     const R2dConsoleRow *row = NULL;
-    cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 3u) &&
+    cli_check(text_has(s_said, "late.json: note: no atlas is beside the export\n"),
+              "an export with no atlas beside it gives a note");
+    cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 4u) &&
                   EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
                   (row->type == R2D_CONSOLE_LOG) && text_has(row->text, "late.json:1: note: "),
               "each note is a log of the Console");
@@ -140,5 +191,6 @@ int program_main(int word_count, char **words)
     file_read("early.skeleton");
     cli_check(text_has(s_file, "skeleton early\nsize 4 4\n") && text_has(s_file, "\nx -10\ny -100\nsize 40 100\n"),
               "the box of the setup pose gives the place and the size of a head with no place");
+    atlases_checked();
     return cli_on_check();
 }
