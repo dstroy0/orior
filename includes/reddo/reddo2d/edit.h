@@ -169,6 +169,9 @@ unsigned int reddo2d_edit_values_put(const Reddo2dEditCfg *args);
 // parent of the region is the bone of its `slot`. The moves, the numbers of the toolbar and the write are those of a
 // bone, and a region has no shear. 1, or 0 for an attachment that is no region (edit_region.c)
 int reddo2d_edit_region_begun(const Reddo2dEditCfg *args);
+// The same drag for the transform `values_read` on the bone `bone` of `pose_read`, as an attachment with vertices has
+// one in the editor (edit_region.c)
+void reddo2d_edit_region_placed(const Reddo2dEditCfg *args);
 // The drag of the Pose tool on the `count` bones at `bones` of `pose_read` begun into `chain`, the first bone first.
 // Each bone is an ancestor of the next, and a count past REDDO2D_BONES takes the first REDDO2D_BONES. The tip of the
 // last bone lies at its length along its axis x, or one unit along it where it has no length (edit_chain.c)
@@ -422,10 +425,12 @@ EMBED_TABLE_STORAGE Reddo2dEditValuesNs reddo2d_edit_values EMBED_UNUSED = {
 typedef struct
 {
     int (*begun)(const Reddo2dEditCfg *args);
+    void (*placed)(const Reddo2dEditCfg *args);
 } Reddo2dEditRegionNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditRegionNs, begun);
+EMBED_TABLE_LAYOUT(Reddo2dEditRegionNs, begun, placed);
 EMBED_TABLE_STORAGE Reddo2dEditRegionNs reddo2d_edit_region EMBED_UNUSED = {
     .begun = reddo2d_edit_region_begun,
+    .placed = reddo2d_edit_region_placed,
 };
 
 // the tools of the toolbar on the vertices of an attachment

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_values.c: the number fields of the transform tools in the toolbar, as in Spine. They show the values
-// of the selected bone or region in the picked axes. Rotate has one, and Translate, Scale and Shear have two each
+// of the selected bone or attachment in the picked axes. Rotate has one, and Translate, Scale and Shear have two each
 // (edit.h).
 //
 // A press opens a field with its number selected. Enter or Tab puts the text. A `+` before a number adds it to the
@@ -24,7 +24,11 @@
 
 // the axes of the toolbar, and the marks of what the last read saw
 #define VALUES_AXES 3u
-#define VALUES_MARKS 7u
+#define VALUES_MARKS 8u
+// the kinds of a selection with numbers: a bone, a region, and an attachment with vertices
+#define VALUES_BONE 0u
+#define VALUES_REGION 1u
+#define VALUES_VERTICES 2u
 // the pixels of a drag for one step of the value
 #define VALUES_PIXELS 4.0f
 // the share of a step with Shift
@@ -35,29 +39,32 @@ _Static_assert((REDDO2D_AXES_LOCAL == 0u) && (REDDO2D_AXES_WORLD + 1u == VALUES_
 _Static_assert((REDDO2D_TOOL_ROTATE == 0u) && ((2u * REDDO2D_TOOLS) - 1u == R2D_SKELETON_VALUES),
                "skeleton_editor_values.c: Rotate has one field, and each tool after it has two");
 
-// First come the marks of the last read, whether a bone or a region is the selection, and whether it is a region. The
-// line of its statement from 0 and its numbers in each of the axes follow, with their texts. Then comes the drag of a
-// field: the field from 1, 0 for none, and the place of the press in pixels. Last come the value at the press, the
-// steps that the drag made, and whether it wrote
+// First come the marks of the last read, whether the selection has numbers, and its kind of VALUES_*. The line of its
+// statement from 0 and the selected vertices follow, then its numbers in each of the axes, with their texts. Then comes
+// the drag of a field: the field from 1, 0 for none, and the place of the press in pixels. Last come the value at the
+// press, the steps that the drag made, whether it moved, and whether it wrote
 typedef struct
 {
     unsigned long long marks[VALUES_MARKS];
     int present;
-    int region;
+    unsigned int kind;
     unsigned long long line;
+    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS];
     float number[VALUES_AXES][R2D_SKELETON_VALUES];
     char text[VALUES_AXES][R2D_SKELETON_VALUES][R2D_SKELETON_FIELD_BYTES];
     unsigned int held;
     float from;
     float base;
     float steps;
+    int moved;
     int written;
 } SkeletonValues;
 
 static SkeletonValues s_values;
 
 // The read of the text for a bone: the line of its statement from 0. For a put, 1, the field and its number. Then come
-// whether the text has the bone, whether it is a region, its place, its new values, and the bits of those that change
+// whether the text has the bone, its kind of VALUES_*, and its drag at the begin. Last come its place, its new values,
+// and the bits of those that change
 typedef struct
 {
     unsigned long long line;
@@ -65,7 +72,8 @@ typedef struct
     unsigned int at;
     float number;
     int found;
-    int region;
+    unsigned int kind;
+    Reddo2dEditDrag drag;
     unsigned int bone;
     Reddo2dPoseValues values;
     unsigned int changed;
@@ -134,7 +142,8 @@ static void values_kept(const Reddo2dPose *pose, Reddo2dEditDrag *drag)
     }
 }
 
-// The bone whose statement is at the line of the read, posed as the editor shows it, or in setup mode the region there.
+// The bone whose statement is at the line of the read, posed as the editor shows it. Else it is the region there in
+// setup mode, or else the selected attachment with vertices.
 // A put takes its new values, and else the fields take its numbers
 static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
 {
@@ -155,36 +164,43 @@ static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
                         (attachment->type == REDDO2D_ATTACHMENT_REGION);
         region = own ? at : region;
     }
+    const int owned = (bone != REDDO2D_NONE) || (region != REDDO2D_NONE);
     Reddo2dPose *const pose =
-        ((bone != REDDO2D_NONE) || (region != REDDO2D_NONE)) ? skeleton_editor_vertices_posed(skeleton) : NULL;
+        (owned || (g_skeleton_editor.shape != 0u)) ? skeleton_editor_vertices_posed(skeleton) : NULL;
     if (pose == NULL)
     {
         return;
     }
-    Reddo2dEditDrag drag;
+    Reddo2dEditDrag *const drag = &read->drag;
+    int found = 1;
     if (bone != REDDO2D_NONE)
     {
         EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = values_tool(read->at),
-                   .axes = g_skeleton_editor.axes, .drag = &drag);
+                   .axes = g_skeleton_editor.axes, .drag = drag);
+    }
+    else if (region != REDDO2D_NONE)
+    {
+        found = EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = pose, .attachment = region,
+                           .tool = values_tool(read->at), .axes = g_skeleton_editor.axes, .drag = drag);
     }
     else
     {
-        (void)EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = pose, .attachment = region,
-                         .tool = values_tool(read->at), .axes = g_skeleton_editor.axes, .drag = &drag);
+        found = skeleton_editor_vertices_numbered(skeleton, pose, drag);
     }
-    if (read->puts)
+    if (found && read->puts)
     {
-        read->changed = EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = pose, .drag = &drag,
+        read->changed = EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = pose, .drag = drag,
                                    .tool = values_tool(read->at), .axes = g_skeleton_editor.axes,
                                    .options = values_second(read->at), .x = read->number, .values_out = &read->values);
     }
-    else
+    else if (found)
     {
-        values_kept(pose, &drag);
+        values_kept(pose, drag);
     }
     read->bone = bone;
-    read->region = bone == REDDO2D_NONE;
-    read->found = 1;
+    const unsigned int attached = (region != REDDO2D_NONE) ? VALUES_REGION : VALUES_VERTICES;
+    read->kind = (bone != REDDO2D_NONE) ? VALUES_BONE : attached;
+    read->found = found;
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
@@ -212,12 +228,17 @@ int skeleton_editor_values_followed(void)
                                                    editor->at,
                                                    editor->skin,
                                                    editor->change_serial,
-                                                   editor->count};
-    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = s_values.marks, .bytes = sizeof(seen)) == 0)
+                                                   editor->count,
+                                                   editor->shape};
+    if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = seen, .other = s_values.marks, .bytes = sizeof(seen)) == 0) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = editor->vertex_picks, .other = s_values.picks,
+                    .bytes = sizeof(s_values.picks)) == 0))
     {
         return 0;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_values.marks, .src = seen, .bytes = sizeof(seen));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_values.picks, .src = editor->vertex_picks,
+               .bytes = sizeof(s_values.picks));
     ValuesRead read = {.line = cursor.line};
     if (placed)
     {
@@ -226,16 +247,16 @@ int skeleton_editor_values_followed(void)
     }
     const int changes = read.found || s_values.present;
     s_values.present = read.found;
-    s_values.region = read.region;
+    s_values.kind = read.kind;
     s_values.line = cursor.line;
     return changes;
 }
 
-// 1 where the toolbar shows the field `at`. A region has no shear
+// 1 where the toolbar shows the field `at`. An attachment has no shear
 static int values_showing(unsigned int at)
 {
     return s_values.present && (at < R2D_SKELETON_VALUES) && (g_skeleton_editor.axes < VALUES_AXES) &&
-           !(s_values.region && (values_tool(at) == REDDO2D_TOOL_SHEAR));
+           ((s_values.kind == VALUES_BONE) || (values_tool(at) != REDDO2D_TOOL_SHEAR));
 }
 
 void skeleton_editor_values_shown(const char **texts)
@@ -250,8 +271,9 @@ void skeleton_editor_values_shown(const char **texts)
     }
 }
 
-// The number `number` put on the field `at` as the step of undo `drag`. 1 where the bone changed
-static int values_put(unsigned int at, float number, unsigned int drag)
+// The number `number` put on the field `at` as the step of undo `drag`. With `continues` at 1, the put is a further
+// move of a drag of the field. 1 where the selection changed
+static int values_put(unsigned int at, float number, unsigned int drag, int continues)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
@@ -267,7 +289,17 @@ static int values_put(unsigned int at, float number, unsigned int drag)
         return 0;
     }
     int changed = 1;
-    if (setup)
+    if (read.kind == VALUES_VERTICES)
+    {
+        changed =
+            skeleton_editor_vertices_number_put(editor->key, values_tool(at), &read.drag, &read.values, continues);
+        // the drag of a field keeps its press until the release
+        if (s_values.held == 0u)
+        {
+            skeleton_editor_vertices_released();
+        }
+    }
+    else if (setup)
     {
         changed = skeleton_editor_line_written(editor->key, read.line, &read.values, read.changed, drag);
     }
@@ -320,7 +352,7 @@ int skeleton_editor_value_typed(unsigned int at, const char *text, unsigned long
     number = (first == '+') ? (value + number) : number;
     number = (first == '*') ? (value * number) : number;
     number = (first == '/') ? (value / number) : number;
-    return values_put(at, number, VIEW_DRAG_NONE);
+    return values_put(at, number, VIEW_DRAG_NONE, 0);
 }
 
 int skeleton_editor_value_stepped(unsigned int at, float steps, int fine)
@@ -330,7 +362,7 @@ int skeleton_editor_value_stepped(unsigned int at, float steps, int fine)
         return 0;
     }
     const float step = values_step(at) * (fine ? VALUES_FINE : 1.0f);
-    return values_put(at, s_values.number[values_axes(at)][at] + (steps * step), VIEW_DRAG_NONE);
+    return values_put(at, s_values.number[values_axes(at)][at] + (steps * step), VIEW_DRAG_NONE, 0);
 }
 
 void r2d_skeleton_value_pressed(const R2dSkeletonEditorCfg *args)
@@ -345,6 +377,7 @@ void r2d_skeleton_value_pressed(const R2dSkeletonEditorCfg *args)
     s_values.from = args->y;
     s_values.base = s_values.number[values_axes(args->at)][args->at];
     s_values.steps = 0.0f;
+    s_values.moved = 0;
     s_values.written = 0;
 }
 
@@ -371,8 +404,9 @@ int r2d_skeleton_value_dragged(const R2dSkeletonEditorCfg *args)
     // the drag shows its value in place of the open field
     EMBED_CALL(r2d_skeleton_field.closed, R2dSkeletonEditorCfg, .key = NULL);
     s_values.steps = steps;
-    const int changed =
-        values_put(at, s_values.base + (steps * values_step(at)), s_values.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+    const int changed = values_put(at, s_values.base + (steps * values_step(at)),
+                                   s_values.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN, s_values.moved);
+    s_values.moved = 1;
     s_values.written = s_values.written || changed;
     return changed;
 }

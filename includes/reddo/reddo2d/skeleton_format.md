@@ -452,6 +452,11 @@ Rotate, Translate and Scale take the selected attachment too. A drag from empty 
 each vertex where the selection has none. With Shift, Rotate turns by steps of 15 degrees. A press in empty space with
 no drag deselects the vertices.
 
+The number fields of the toolbar show the numbers of the selected attachment too. Translate shows the centroid of
+the vertices of the hull of a mesh, or of all the vertices of another attachment. With selected vertices it shows
+their centroid. A whole mesh shows its rotation and its scale. Else Rotate shows 0 and Scale shows 1, and a new number turns
+or stretches the vertices by it.
+
 Rotate and Scale go round an origin, and a crosshair shows it, as in Spine. The origin is the centroid of the vertices
 that the tool takes. A circle shows round the crosshair while the pointer is on it, and a drag then moves the origin. The
 drag snaps to the vertices of the selection. Another selection or a move of the vertices puts the origin back at the

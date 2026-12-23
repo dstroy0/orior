@@ -35,6 +35,7 @@ void skeleton_editor_deform_moved(const Reddo2dEditVertices *made)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_deform.made, .src = made, .bytes = sizeof(s_deform.made));
     s_deform.held = 1;
     s_deform.shown = 1;
+    g_skeleton_editor.change_serial += 1ULL;
 }
 
 void skeleton_editor_deform_pressed(Reddo2dEditVertexDrag *drag)

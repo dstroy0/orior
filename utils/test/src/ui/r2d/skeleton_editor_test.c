@@ -3991,6 +3991,68 @@ static void region_checked(Raster *raster, Work *work, const WindowFrame *frame,
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The number fields on a clip. Translate shows the centroid of its vertices on the bone of its `slot`, and Rotate and
+// Scale work on the vertices by a new number. A selected vertex has its own place
+static void vertices_values_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_gate[] = "skeleton gate\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root\n"
+                                 "slot root.cut attachment cut\n"
+                                 "skin default\n"
+                                 "attachment root.cut.cut clipping\n"
+                                 "vertices 0 0 4 0 4 4 0 4\n"
+                                 "end\n"
+                                 "end\n";
+    file_written("skel/gate.skeleton", s_gate);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/gate.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/gate.skeleton", s_gate, 1ULL);
+    (void)editor_stepped(key, "skel/gate.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_PARENT);
+    const unsigned int part = R2D_SKELETONVIEW_VALUES;
+    (void)arm_pressed(work, frame, glyphs, 0.0f, 4.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/gate.skeleton");
+    cli_check(value_is(1u, "0") && value_is(2u, "4") && value_is(0u, "0") && value_is(3u, "1") &&
+                  (shown_read().values[6] == NULL),
+              "a selected vertex shows its place on the bone, a rotation of 0 and a scale of 1");
+    (void)pressed(work, frame, glyphs, part + 2u);
+    (void)field_typed(work, frame, glyphs, "5.5");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "vertices 0 0 4 0 4 4 0 5.5\n") && value_is(2u, "5.5"),
+              "a typed place moves the vertex");
+    arm_undone(work, frame, glyphs, key);
+    (void)arm_pressed(work, frame, glyphs, -6.0f, -6.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/gate.skeleton");
+    cli_check((shown_read().shape_slot == 0u) && value_is(1u, "2") && value_is(2u, "2"),
+              "with no vertex selected, the place is the centroid of the vertices");
+    (void)pressed(work, frame, glyphs, part + 3u);
+    (void)field_typed(work, frame, glyphs, "2");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "vertices -2 0 6 0 6 4 -2 4\n") && value_is(3u, "1"),
+              "a typed scale stretches the vertices round their centroid");
+    arm_undone(work, frame, glyphs, key);
+    int x = 0;
+    int y = 0;
+    (void)part_found(work, frame, glyphs, part, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = part, .x = x,
+                     .y = y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 120);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 360);
+    cli_check(view_holds(key, "vertices 4 0 4 4 0 4 0 0\n"),
+              "a drag of the rotation turns the vertices from the press");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "vertices 0 0 4 0 4 4 0 4\n"), "one undo takes back the drag");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The pane of the image resize of Spine. The statement of the mesh gives an image of 3 by 4, and the bake has one of
 // 6 by 4. The pane stands in the viewport with Yes and No. Yes writes the new texture coordinates, and one undo takes
 // them back. Escape is No, and it writes the new size alone
@@ -4338,6 +4400,7 @@ int program_main(int word_count, char **words)
     resize_checked(&work, &frame, &glyphs);
     values_checked(&work, &frame, &glyphs);
     region_checked(&raster, &work, &frame, &glyphs, palette);
+    vertices_values_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

@@ -439,8 +439,21 @@ int skeleton_editor_vertices_held(void);
 // The drag of vertices moved to `x`, `y` in the units of the pose, with the keys `keep` of edit.h. The block of the
 // attachment takes the new vertices. 1 where the text changed
 int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned int keep);
+// The tool `tool` on the vertices of the selected attachment, as a drag from `press` to `place`. Both count from
+// the origin of the tool, along x and y of the pose. With `continues` at 1, the drag goes on from its first press. 1
+// where the attachment changed
+int skeleton_editor_vertices_tool_moved(const char *key, unsigned int tool, const float *press, const float *place,
+                                        int continues);
 // the drag of vertices ended
 void skeleton_editor_vertices_released(void);
+// The numbers of the selected attachment with vertices into `drag`, as those of a bone on the bone of its `slot`. 1, or
+// 0 where no such attachment is the selection, or where the mode moves none
+// (skeleton_editor_vertices_values.c)
+int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, Reddo2dEditDrag *drag);
+// The new numbers `to` of `tool` put on that attachment, whose numbers are in `from`. With `continues` at 1, the change
+// is from the numbers of the first call of a drag. 1 where the attachment changed (skeleton_editor_vertices_values.c)
+int skeleton_editor_vertices_number_put(const char *key, unsigned int tool, const Reddo2dEditDrag *from,
+                                        const Reddo2dPoseValues *to, int continues);
 // The place of the origin of Rotate and Scale on the vertices of the selection, two numbers in the units of the pose.
 // NULL with another tool, with no attachment as the selection, or in Edit Path and Edit Mesh (skeleton_editor_origin.c)
 const float *skeleton_editor_origin(void);

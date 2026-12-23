@@ -22,7 +22,8 @@
 // linked mesh comes next, else 0. Then comes the place of the press.
 //
 // Then come whether the drag is of a tool on
-// the whole selection, whether it left the press, and the reach of the press. The rotation and the scale of a mesh at
+// the whole selection, whether it left the press, and the reach of the press. The tool, the axes, and the origin of a
+// tool that a number moves come after it. The rotation and the scale of a mesh at
 // the press follow. The drag of the edit and the vertices of a move end the record
 typedef struct
 {
@@ -35,6 +36,9 @@ typedef struct
     int tooled;
     int moved;
     float grip;
+    unsigned int tool;
+    unsigned int axes;
+    float center[2];
     float transform[3];
     Reddo2dEditVertexDrag drag;
     Reddo2dEditVertices made;
@@ -334,6 +338,8 @@ static void vertices_drag_put(float x, float y, int written)
     s_vertex_drag.tooled = 0;
     s_vertex_drag.moved = 0;
     s_vertex_drag.written = written;
+    s_vertex_drag.tool = g_skeleton_editor.tool;
+    s_vertex_drag.axes = g_skeleton_editor.axes;
     s_vertex_drag.x = x;
     s_vertex_drag.y = y;
 }
@@ -464,7 +470,7 @@ static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
     void (*const change)(const Reddo2dEditCfg *) =
         s_vertex_drag.tooled ? reddo2d_edit_vertices.transformed : reddo2d_edit.vertices_moved;
     EMBED_CALL(change, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag, .pose_read = pose, .x = read->x,
-               .y = read->y, .keep = read->keep, .tool = g_skeleton_editor.tool, .axes = g_skeleton_editor.axes,
+               .y = read->y, .keep = read->keep, .tool = s_vertex_drag.tool, .axes = s_vertex_drag.axes,
                .grip = s_vertex_drag.grip, .vertices_out = &s_vertex_drag.made, .transform_out = turn);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
@@ -500,7 +506,7 @@ int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned
         return 0;
     }
     s_vertex_drag.moved = 1;
-    if (!s_vertex_drag.tooled || (g_skeleton_editor.tool == REDDO2D_TOOL_TRANSLATE))
+    if (!s_vertex_drag.tooled || (s_vertex_drag.tool == REDDO2D_TOOL_TRANSLATE))
     {
         skeleton_editor_origin_dropped();
     }
@@ -513,6 +519,38 @@ int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned
     const int taken = animate ? skeleton_editor_deform_automatic(drag) : skeleton_editor_vertices_replaced(key, drag);
     s_vertex_drag.written = s_vertex_drag.written || taken;
     return animate || taken;
+}
+
+int skeleton_editor_vertices_tool_moved(const char *key, unsigned int tool, const float *press, const float *place,
+                                        int continues)
+{
+    if (!continues || !s_vertex_drag.held)
+    {
+        (void)vertices_grabbed(key, 0.0f, 0.0f, 1, 0);
+        if (!s_vertex_drag.held)
+        {
+            return 0;
+        }
+        const Reddo2dEditVertexDrag *const drag = &s_vertex_drag.drag;
+        float *const center = s_vertex_drag.center;
+        (void)EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = drag->press.world,
+                         .count = drag->press.vertices, .options = drag->press.type, .vertex_picks = drag->picks,
+                         .transform_out = center);
+        center[0] = (drag->origin_given != 0u) ? drag->origin[0] : center[0];
+        center[1] = (drag->origin_given != 0u) ? drag->origin[1] : center[1];
+    }
+    const float *const center = s_vertex_drag.center;
+    s_vertex_drag.tooled = 1;
+    // a number moves the vertices also where it is the number at the press, and the release keeps the selection
+    s_vertex_drag.moved = 1;
+    s_vertex_drag.tool = tool;
+    s_vertex_drag.axes = REDDO2D_AXES_LOCAL;
+    s_vertex_drag.grip = 0.0f;
+    s_vertex_drag.drag.from_x = center[0] + press[0];
+    s_vertex_drag.drag.from_y = center[1] + press[1];
+    s_vertex_drag.x = s_vertex_drag.drag.from_x;
+    s_vertex_drag.y = s_vertex_drag.drag.from_y;
+    return skeleton_editor_vertices_dragged(key, center[0] + place[0], center[1] + place[1], 0u);
 }
 
 void skeleton_editor_vertices_released(void)
