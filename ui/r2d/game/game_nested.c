@@ -66,16 +66,22 @@ int game_nested_frame(const GameNestedCfg *args)
     return 1;
 }
 
-int game_nested_local(const GameNestedCfg *args)
+int game_nested_inside(const GameNestedCfg *args)
 {
-    const unsigned int up = nested_found(args->index) ? s_nested.game->placements[args->index].parent : REDDO2D_NONE;
-    if (up == REDDO2D_NONE)
+    if (!nested_found(args->index))
     {
         *args->local_out = *args->frame;
         return 1;
     }
-    return EMBED_CALL(reddo2d_transform.in, Reddo2dTransformCfg, .parent = &s_nested.frame[up], .world = args->frame,
-                      .out = args->local_out);
+    return EMBED_CALL(reddo2d_transform.in, Reddo2dTransformCfg, .parent = &s_nested.frame[args->index],
+                      .world = args->frame, .out = args->local_out);
+}
+
+int game_nested_local(const GameNestedCfg *args)
+{
+    GameNestedCfg up = *args;
+    up.index = nested_found(args->index) ? s_nested.game->placements[args->index].parent : REDDO2D_NONE;
+    return game_nested_inside(&up);
 }
 
 int game_nested_active(const GameNestedCfg *args)

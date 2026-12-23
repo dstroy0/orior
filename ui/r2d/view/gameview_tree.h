@@ -33,6 +33,11 @@ void gameview_tree_pointed(const WorkCfg *args, Rect body);
 // The wheel over `body` moves the rows, no further than the last row at the foot. 1, or 0 where the place of the work
 // is not in `body`
 int gameview_tree_wheel(const WorkCfg *args, Rect body);
+// A move of the pointer while a press holds the row of an instance. Past a few pixels, the drag shows where it puts the
+// row. 1, or 0 where no press holds a row
+int gameview_tree_moved(const WorkCfg *args, Rect body);
+// The press let go. A drag puts the row at the place that it shows. 1, or 0 where no press holds a row
+int gameview_tree_released(void);
 // the rows moved as far as the selection needs to show in `body`
 void gameview_tree_followed(const WorkCfg *args, Rect body);
 

@@ -5,10 +5,13 @@
 // It stays from one read of the game to the next.
 //
 // The arrows copy those of the tree of a skeleton (ui/r2d/skeleton/skeleton_editor_fold.c). The identity of a row is a
-// digest of its kind, its name and the identity of its parent. That of an instance with no name has its turn among such
-// instances of its object too, as they show one name. A read puts the identities of the closed rows into one
-// temporary cell at their count and sorts it once. A binary search then finds each new row in it. The rows in each
-// other state go into a cell of the same shape.
+// digest of its kind, its name and the identity of the row over it. That of an instance leaves out the row over it, and
+// thus its states stay with a new parent. The name of an instance is the name of no other one. An instance with no name
+// has its turn among such instances of its object in its identity, as they show one name.
+//
+// A read puts the identities of the closed rows into one temporary cell at their count and sorts it once. A binary
+// search then finds each new row in it. The rows in each other state go into a cell of the same shape. After a write of
+// the editor that moves instances, the places of that write give the states in place of the identities.
 //
 // An instance with a parent has its row under that of its parent. The instances have the order of the text, and the
 // rows have that of the tree. One temporary cell gives the first child and the next sibling of each instance for the
@@ -79,6 +82,12 @@ typedef struct
 
 static GameTree s_tree;
 
+// The states of the instances by their places in the new text, and the count of those places. They last from a write of
+// the editor to its read. The first four bits are the states of the instance, and the others are those of the light
+// that it carries
+static unsigned char s_moved[REDDO2D_INSTANCES];
+static unsigned int s_moved_count;
+
 // 0 or less where the identity `left` comes at or before `right`
 static int tree_order(const void *left, const void *right)
 {
@@ -140,6 +149,50 @@ static unsigned int tree_fold_held(const GameTreeFolds *folds, unsigned long lon
     return ((low < folds->count) && (folds->ids[low] == id)) ? 1u : 0u;
 }
 
+// the states of the row `at` as bits, and 0 where the tree has no such row
+static unsigned int tree_bits(unsigned int at)
+{
+    unsigned int bits = 0u;
+    for (unsigned int state = 0u; (at < s_tree.count) && (state < GAME_TREE_STATES); state += 1u)
+    {
+        bits |= tree_stated(&s_tree.rows[at], state) << state;
+    }
+    return bits;
+}
+
+void r2d_game_tree_moved(const R2dGameTreeCfg *args)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_moved, .val = 0, .bytes = sizeof(s_moved));
+    s_moved_count = args->count;
+    for (unsigned int at = 0u; at < s_tree.instances; at += 1u)
+    {
+        const unsigned int row = s_tree.placed[at];
+        const unsigned int light = row + 1u;
+        const int carries = (light < s_tree.count) && (s_tree.rows[light].kind == R2D_GAME_TREE_CARRIED);
+        // two times four bits are a byte
+        s_moved[args->places[at]] =
+            (unsigned char)(tree_bits(row) | ((carries ? tree_bits(light) : 0u) << GAME_TREE_STATES));
+    }
+}
+
+// the states of the instances that a write of the editor moved put on their rows, in place of those by the identities
+static void tree_moved_put(void)
+{
+    for (unsigned int at = 0u; at < s_tree.count; at += 1u)
+    {
+        R2dGameTreeRow *const row = &s_tree.rows[at];
+        const int carried = row->kind == R2D_GAME_TREE_CARRIED;
+        if (carried || (row->kind == R2D_GAME_TREE_INSTANCE))
+        {
+            const unsigned int bits = (unsigned int)s_moved[row->index] >> (carried ? GAME_TREE_STATES : 0u);
+            row->closed = row->parent & (bits >> GAME_TREE_CLOSED);
+            row->off = (bits >> GAME_TREE_OFF) & 1u;
+            row->hidden = (bits >> GAME_TREE_HIDDEN) & 1u;
+            row->before = (bits >> GAME_TREE_BEFORE) & 1u;
+        }
+    }
+}
+
 // The rows on show listed again. A row under a closed row is not on show
 static void tree_seen_listed(void)
 {
@@ -160,14 +213,16 @@ static void tree_seen_listed(void)
 }
 
 // The identity of each row, whether rows stand under it, and its states from the sorted rows `folds` of each state.
-// Until here the identity of an instance with no name is its turn among those of its object, and 0 for each other row
+// Until here the identity of an instance with no name is its turn among those of its object, from 1. It is 0 for each
+// other row
 static void tree_folds_put(const GameTreeFolds *folds)
 {
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
         R2dGameTreeRow *const row = &s_tree.rows[at];
         // the row over a row comes before it, and thus it has its identity
-        const unsigned long long over = (row->over != REDDO2D_NONE) ? s_tree.rows[row->over].id : 0ULL;
+        const int alone = (row->over == REDDO2D_NONE) || (row->kind == R2D_GAME_TREE_INSTANCE);
+        const unsigned long long over = alone ? 0ULL : s_tree.rows[row->over].id;
         row->id = EMBED_CALL(
             compositor_kept_digest, CompositorDigestCfg, .seed = over + row->kind + (row->id << 8u), .bytes = row->name,
             .count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES));
@@ -177,6 +232,11 @@ static void tree_folds_put(const GameTreeFolds *folds)
         row->hidden = tree_fold_held(&folds[GAME_TREE_HIDDEN], row->id);
         row->before = tree_fold_held(&folds[GAME_TREE_BEFORE], row->id);
     }
+    if ((s_moved_count != 0u) && (s_moved_count == s_tree.instances))
+    {
+        tree_moved_put();
+    }
+    s_moved_count = 0u;
     tree_seen_listed();
 }
 
@@ -271,8 +331,8 @@ static void tree_instance_added(const Reddo2dGame *game, unsigned int at, unsign
     const Reddo2dPlacement *const placement = &game->placements[at];
     const Reddo2dObject *const object = &game->objects[placement->object];
     const int named = placement->name[0] != '\0';
-    const unsigned int turn = named ? 0u : turns[placement->object];
     turns[placement->object] += named ? 0u : 1u;
+    const unsigned int turn = named ? 0u : turns[placement->object];
     const unsigned int over = (placement->parent == REDDO2D_NONE) ? 0u : s_tree.placed[placement->parent];
     const unsigned int row = s_tree.count;
     s_tree.placed[at] = row;

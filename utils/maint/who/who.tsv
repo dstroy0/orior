@@ -4131,3 +4131,8 @@ number	source
 0x1025	includes/reddo/reddo2d/map_data.h
 0x1026	utils/test/src/includes/reddo/reddo2d/dopesheet_separate_test.c
 0x1027	utils/test/src/includes/reddo/reddo2d/map_data_test.c
+0x1028	includes/reddo/reddo2d/dopesheet_color.c
+0x1029	includes/reddo/reddo2d/dopesheet_tint.c
+0x102a	utils/test/src/cu/transpiler/lstar/protocol/table/concept_product_test.cu
+0x102b	utils/test/src/includes/reddo/reddo2d/dopesheet_color_test.c
+0x102c	utils/test/src/ui/r2d/game_nest_test.c

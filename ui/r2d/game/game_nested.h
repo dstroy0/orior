@@ -19,6 +19,9 @@ int game_nested_frame(const GameNestedCfg *args);
 // The Transform `frame` of the room as the values of the line of the instance `index`, into `local_out`. 1, or 0 where
 // the parent of the instance has no area and gives no way back
 int game_nested_local(const GameNestedCfg *args);
+// The Transform `frame` of the room inside the instance `index` into `local_out`. An index of REDDO2D_NONE is the room.
+// 1, or 0 where that instance has no area
+int game_nested_inside(const GameNestedCfg *args);
 // 1 where the instance `index` and each instance above it are active, else 0
 int game_nested_active(const GameNestedCfg *args);
 

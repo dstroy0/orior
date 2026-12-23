@@ -55,6 +55,8 @@
       "title": "menu.gameobject",
       "items": [
         { "label": "menu.gameobject.create-empty", "command": "create-empty", "keys": "Ctrl+Shift+N" },
+        { "label": "menu.gameobject.create-empty-child", "command": "create-empty-child", "keys": "Alt+Shift+N" },
+        { "label": "menu.gameobject.create-empty-parent", "command": "create-empty-parent", "keys": "Ctrl+Shift+G" },
         "-",
         { "label": "menu.gameobject.light", "items": [
             { "label": "menu.gameobject.light.freeform", "command": "freeform-light-2d" },
@@ -62,7 +64,11 @@
             { "label": "menu.gameobject.light.spot", "command": "spot-light-2d" },
             { "label": "menu.gameobject.light.global", "command": "global-light-2d" }
           ]
-        }
+        },
+        "-",
+        { "label": "menu.gameobject.clear-parent", "command": "clear-parent" },
+        { "label": "menu.gameobject.first-sibling", "command": "set-as-first-sibling", "keys": "Ctrl+=" },
+        { "label": "menu.gameobject.last-sibling", "command": "set-as-last-sibling", "keys": "Ctrl+-" }
       ]
     },
     {

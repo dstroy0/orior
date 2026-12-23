@@ -15,6 +15,7 @@
 #include "game_handle.h"
 #include "game_inspector.h"
 #include "game_live.h"
+#include "game_nest.h"
 #include "game_nested.h"
 #include "game_options.h"
 #include "game_play.h"
@@ -866,8 +867,39 @@ int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
                                                   .index = row.index});
 }
 
+// The parent and the siblings of the selected instance, for the command `name`. While the game plays, they have no game
+// and thus no use. The rows are then those of the text and not those of the world
+static GameNestCfg editor_nest(const char *name)
+{
+    const int still = (s_editor.running != 0u) && !game_live_plays(&(GameLiveCfg){.runner = NULL});
+    return (GameNestCfg){.game = still ? &s_editor.runner.play.game : NULL,
+                         .key = s_editor.key,
+                         .name = name,
+                         .index = s_editor.selected,
+                         .index_out = &s_editor.made_index};
+}
+
+int r2d_game_nest_takes(const R2dGameNestCfg *args)
+{
+    GameNestCfg nest = editor_nest(NULL);
+    return game_nest_rowed(&nest, args) && game_nest_placeable(&nest);
+}
+
+int r2d_game_nest_dropped(const R2dGameNestCfg *args)
+{
+    GameNestCfg nest = editor_nest(NULL);
+    const int written = game_nest_rowed(&nest, args) && game_nest_written(&nest);
+    s_editor.made_kind = written ? R2D_GAME_TREE_INSTANCE : s_editor.made_kind;
+    return written;
+}
+
 int r2d_game_editor_barred(const R2dGameEditorCfg *args)
 {
+    const GameNestCfg nest = editor_nest(args->name);
+    if (game_nest_named(&nest))
+    {
+        return !game_nest_offered(&nest);
+    }
     const GameCreateCfg create = editor_create(args->name);
     const int camera = game_camera_named(&(GameCameraCfg){.name = args->name});
     const unsigned int snap = game_snap_command(&(GameSnapCfg){.name = args->name});
@@ -880,6 +912,13 @@ int r2d_game_editor_barred(const R2dGameEditorCfg *args)
 
 int r2d_game_editor_created(const R2dGameEditorCfg *args)
 {
+    const GameNestCfg nest = editor_nest(args->name);
+    if (game_nest_named(&nest))
+    {
+        const int nested = game_nest_commanded(&nest);
+        s_editor.made_kind = nested ? R2D_GAME_TREE_INSTANCE : s_editor.made_kind;
+        return nested ? R2D_GAME_EDITOR_WRITTEN : R2D_GAME_EDITOR_TAKEN;
+    }
     GameCreateCfg create = editor_create(args->name);
     if (!game_create_named(&create))
     {

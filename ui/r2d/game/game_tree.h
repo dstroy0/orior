@@ -64,6 +64,9 @@ typedef struct
 // - where the count of the rows of its kind stays, it stays at its place among them. An edit can change its name.
 // - else it goes to the row with its name, and the room is the selection where no row has that name
 void r2d_game_tree_read(const R2dGameTreeCfg *args);
+// A write of the editor gives each instance a new place among the instances. The next read keeps the states of the rows
+// by those places. The instance `at` goes to the place `places[at]` of the `count` instances of the new text
+void r2d_game_tree_moved(const R2dGameTreeCfg *args);
 // The cell of the rows put on the temporary tier, before the runner of the editor takes its block again. A persistent
 // cell over that block would hold the pool apart, and a larger block would find no room. `placed` puts the cell back in
 // the same call of the editor. A pool with no temporary cell leaves the rows where they are
@@ -150,12 +153,14 @@ struct R2dGameTreeCfg
     R2dGameTreeEyes *eyes_out;
     R2dGameTreeState *state_out;
     R2dGameTreeState *states;
+    const unsigned int *places;
     unsigned int count;
 };
 
 typedef struct
 {
     void (*read)(const R2dGameTreeCfg *args);
+    void (*moved)(const R2dGameTreeCfg *args);
     void (*lifted)(const R2dGameTreeCfg *args);
     void (*placed)(const R2dGameTreeCfg *args);
     void (*hidden)(const R2dGameTreeCfg *args);
@@ -177,10 +182,11 @@ typedef struct
     int (*state)(const R2dGameTreeCfg *args);
     void (*stated)(const R2dGameTreeCfg *args);
 } R2dGameTreeNs;
-EMBED_TABLE_LAYOUT(R2dGameTreeNs, read, lifted, placed, hidden, cleared, seen, row, turned, handed, barred, chosen,
-                   picked, eyed, unseen, hides, isolated, opened, eyes, states, state, stated);
+EMBED_TABLE_LAYOUT(R2dGameTreeNs, read, moved, lifted, placed, hidden, cleared, seen, row, turned, handed, barred,
+                   chosen, picked, eyed, unseen, hides, isolated, opened, eyes, states, state, stated);
 EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
     .read = r2d_game_tree_read,
+    .moved = r2d_game_tree_moved,
     .lifted = r2d_game_tree_lifted,
     .placed = r2d_game_tree_placed,
     .hidden = r2d_game_tree_hidden,

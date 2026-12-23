@@ -419,6 +419,38 @@ void r2d_game_editor_isolated(const R2dGameEditorCfg *args);
 // the switch of all eyes of the Scene, off or on
 void r2d_game_editor_eyes_opened(const R2dGameEditorCfg *args);
 
+// A drag of the row `from` of the Hierarchy to the row `to`. A `to` past the last row is the top of the tree. `side` is
+// a place of R2D_GAME_NEST_* on that row. The drag gives the instance of the row a parent and a place among the
+// siblings. The instance stays where it is in the room (game_nest.c). While the game plays, no drag has a use.
+//
+// `takes` gives 1 where the drag has a use. `dropped` writes it into the view of the editor, and it gives 1 where the
+// text changed
+typedef struct
+{
+    unsigned int from;
+    unsigned int to;
+    unsigned int side;
+} R2dGameNestCfg;
+
+// where a drag ends on a row: on the row itself, on its top or on its foot
+#define R2D_GAME_NEST_ONTO 0u
+#define R2D_GAME_NEST_BEFORE 1u
+#define R2D_GAME_NEST_PAST 2u
+
+int r2d_game_nest_takes(const R2dGameNestCfg *args);
+int r2d_game_nest_dropped(const R2dGameNestCfg *args);
+
+typedef struct
+{
+    int (*takes)(const R2dGameNestCfg *args);
+    int (*dropped)(const R2dGameNestCfg *args);
+} R2dGameNestNs;
+EMBED_TABLE_LAYOUT(R2dGameNestNs, takes, dropped);
+EMBED_TABLE_STORAGE R2dGameNestNs r2d_game_nest EMBED_UNUSED = {
+    .takes = r2d_game_nest_takes,
+    .dropped = r2d_game_nest_dropped,
+};
+
 // what the Scene shows of the rows of the Hierarchy
 typedef struct
 {

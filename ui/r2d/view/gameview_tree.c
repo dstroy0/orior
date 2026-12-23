@@ -20,8 +20,27 @@
 #define GAMEVIEW_TREE_ICON 14
 #define GAMEVIEW_TREE_MIXED 4
 
+// Two lengths in unscaled pixels. The first is the way of the pointer that makes a press on a row a drag. The second is
+// the height of the line that shows a place between two rows
+#define GAMEVIEW_TREE_DRAG 4
+#define GAMEVIEW_TREE_PLACE 2
+
 // The line of the body under the pointer, from 1, or 0 where the pointer is off the body
 static unsigned int s_pointed;
+
+// The press on the row of an instance: its place in the window, and 1 in `held` while it lasts. `drags` is 1 after the
+// pointer went the way of a drag. `nest` is the drag for the editor, and `shows` is 1 where it has a use
+typedef struct
+{
+    unsigned int held;
+    unsigned int drags;
+    unsigned int shows;
+    int x;
+    int y;
+    R2dGameNestCfg nest;
+} GameviewTreeDrag;
+
+static GameviewTreeDrag s_drag;
 
 // the height of a row, 1 at least
 static int tree_row_height(const WorkCfg *args)
@@ -129,6 +148,28 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
                        (row->dim != 0u) ? args->palette->text_2 : args->palette->text, args->rect);
 }
 
+// The place of the drag on the row at `line`: a line round the row that becomes the parent, or a line between two rows
+static void tree_drag_draw(const WorkCfg *args, Rect line)
+{
+    const int thick = gameview_scaled(args, GAMEVIEW_TREE_PLACE);
+    const Color color = args->palette->signal;
+    const Rect top = {line.x, line.y, line.width, thick};
+    const Rect foot = {line.x, line.y + line.height - thick, line.width, thick};
+    if (s_drag.nest.side != R2D_GAME_NEST_PAST)
+    {
+        tree_fill(args, top, color);
+    }
+    if (s_drag.nest.side != R2D_GAME_NEST_BEFORE)
+    {
+        tree_fill(args, foot, color);
+    }
+    if (s_drag.nest.side == R2D_GAME_NEST_ONTO)
+    {
+        tree_fill(args, (Rect){line.x, line.y, thick, line.height}, color);
+        tree_fill(args, (Rect){line.x + line.width - thick, line.y, thick, line.height}, color);
+    }
+}
+
 void gameview_tree_draw(const WorkCfg *args, Rect body)
 {
     WorkCfg inside = *args;
@@ -143,6 +184,10 @@ void gameview_tree_draw(const WorkCfg *args, Rect body)
     {
         down += 1u;
         tree_row_draw(&inside, line, &row, down == s_pointed);
+        if ((s_drag.shows != 0u) && (s_drag.nest.to == at))
+        {
+            tree_drag_draw(&inside, line);
+        }
         line.y += height;
     }
 }
@@ -206,8 +251,50 @@ int gameview_tree_pressed(const WorkCfg *args)
                    .every = (args->mods & MOD_ALT) != 0u);
         return 1;
     }
-    (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = args->index - R2D_GAMEVIEW_TREE_ROWS);
+    const unsigned int at = args->index - R2D_GAMEVIEW_TREE_ROWS;
+    (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = at);
+    s_drag = (GameviewTreeDrag){.held = 1u, .x = args->x, .y = args->y, .nest = {.from = at, .to = at}};
     return 1;
+}
+
+int gameview_tree_moved(const WorkCfg *args, Rect body)
+{
+    if (s_drag.held == 0u)
+    {
+        return 0;
+    }
+    const int way = gameview_scaled(args, GAMEVIEW_TREE_DRAG);
+    const int far = (args->x > (s_drag.x + way)) || (args->x < (s_drag.x - way)) || (args->y > (s_drag.y + way)) ||
+                    (args->y < (s_drag.y - way));
+    s_drag.drags = (far || (s_drag.drags != 0u)) ? 1u : 0u;
+    const int inside =
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = body, .x = args->x, .y = args->y);
+    if ((s_drag.drags == 0u) || !inside)
+    {
+        s_drag.shows = 0u;
+        return 1;
+    }
+    const int height = tree_row_height(args);
+    const int down = args->y - body.y;
+    const int part = down % height;
+    const int third = height / 3;
+    // a place in the body is at or below its top
+    s_drag.nest.to = tree_first(args, body) + (unsigned int)(down / height);
+    s_drag.nest.side =
+        (part < third) ? R2D_GAME_NEST_BEFORE : ((part >= (height - third)) ? R2D_GAME_NEST_PAST : R2D_GAME_NEST_ONTO);
+    s_drag.shows = r2d_game_nest.takes(&s_drag.nest) ? 1u : 0u;
+    return 1;
+}
+
+int gameview_tree_released(void)
+{
+    const GameviewTreeDrag drag = s_drag;
+    s_drag = (GameviewTreeDrag){.held = 0u};
+    if (drag.shows != 0u)
+    {
+        (void)r2d_game_nest.dropped(&drag.nest);
+    }
+    return drag.held != 0u;
 }
 
 int gameview_tree_wheel(const WorkCfg *args, Rect body)

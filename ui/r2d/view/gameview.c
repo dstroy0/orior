@@ -456,6 +456,7 @@ static unsigned int gameview_moved(const WorkCfg *args)
 {
     const R2dViewPanels panels = gameview_panels(args);
     if (EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &panels) ||
+        gameview_tree_moved(args, panels.body[R2D_PANEL_HIERARCHY]) ||
         EMBED_CALL(gameview_bar.moved, GameviewBarCfg, .work = args) ||
         EMBED_CALL(gameview_camera.moved, GameviewCameraCfg, .work = args))
     {
@@ -481,7 +482,7 @@ static void gameview_released(const WorkCfg *args)
 {
     EMBED_CALL(gameview_bar.released, GameviewBarCfg, .work = args);
     EMBED_CALL(gameview_camera.released, GameviewCameraCfg, .work = args);
-    if (EMBED_CALL(r2d_view_panels.released, R2dViewPanelsCfg, .work = args))
+    if (EMBED_CALL(r2d_view_panels.released, R2dViewPanelsCfg, .work = args) || gameview_tree_released())
     {
         return;
     }

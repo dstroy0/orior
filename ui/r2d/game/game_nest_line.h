@@ -1,0 +1,51 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// game_nest_line.h: the line of an instance with a new parent, a new name or new values, inside the game editor alone
+// (game_editor.h). Each other word of the line stays as it is, with the blanks between the words (game_nest_line.c)
+#ifndef R2D_GAME_NEST_LINE_H
+#define R2D_GAME_NEST_LINE_H
+#include "../../../includes/reddo/reddo2d/game.h"
+#include "game_tool.h"
+#include "verba_scribo/verba_scribo.h"
+
+typedef struct GameNestLineCfg GameNestLineCfg;
+
+// The bytes that a line gets at most past its own: two names in quotes, five values, and their keys
+#define GAME_NEST_LINE_ADDED ((2u * REDDO2D_CHAIN_BYTES) + 512u)
+
+// The changes of a line. `parented` is 1 where the line gets the parent `parent`, and a parent of NULL takes that key
+// out of the line. `name` is the new name of a line that has none, or NULL. `value` has the values of GAME_TOOL_*, and
+// `written` has the bit of each one that goes in
+typedef struct
+{
+    unsigned int parented;
+    const char *parent;
+    const char *name;
+    unsigned int written;
+    double value[GAME_TOOL_VALUES];
+} GameNestEdit;
+
+// The line of the instance `index` of `game` in the `length` bytes at `text` put onto `out` with the changes `edit`,
+// with no line end. 1, or 0 where the text has another line there
+int game_nest_line_put(const GameNestLineCfg *args);
+// The place past the last byte of the line that begins at `at`, before its line end
+unsigned int game_nest_line_end(const GameNestLineCfg *args);
+// A name for an instance of the object `base` that has none, into `name_out` of REDDO2D_CHAIN_BYTES. It is the last
+// link of the object, with a number after it where another instance has that name. 1, or 0 where the name goes past its
+// bound
+int game_nest_line_named(const GameNestLineCfg *args);
+
+struct GameNestLineCfg
+{
+    const Reddo2dGame *game;
+    const char *text;
+    unsigned int length;
+    unsigned int index;
+    unsigned int at;
+    const char *base;
+    const GameNestEdit *edit;
+    VerbaLinea *out;
+    char *name_out;
+};
+
+#endif
