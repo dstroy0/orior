@@ -548,16 +548,16 @@ struct PairAnswers
     int alike;
 };
 
-// one put of `pair` read into its product and its answers
+// one put of a pair read into the pair's product and its answers
 static void put_answered(const Decoding *decoding, const LoggedPut *put, const ConceptCased *qualified,
-                         const char *engine, DecoderPair *pair, PairAnswers *answers)
+                         const char *engine, ConceptProduct *product, PairAnswers *answers)
 {
     static PutView s_view;
     put_viewed(put, &s_view);
     // a put past the pair's first case apart requires nothing of its verdict, and records its product alone
     const unsigned long long count =
         (s_view.write_count[0] < s_view.write_count[1]) ? s_view.write_count[0] : s_view.write_count[1];
-    concept_product_made(&s_view.reads, s_view.writes[0], s_view.writes[1], count, qualified, &pair->product);
+    concept_product_made(&s_view.reads, s_view.writes[0], s_view.writes[1], count, qualified, product);
     const CarrierPiece came = put->came_back;
     if (decoder_is(came, "recorded") || decoder_is(came, "refused") || (came.length == 0u) ||
         (decoding->case_set_count == 0ULL))
@@ -607,22 +607,20 @@ static void pair_read_into(const PairAnswers *answers, DecoderPair *pair)
 // The pair's product read for its concept and its metas. A whole product names the pair's concept. Something outside
 // the values the form reads decides a row both alike and apart: noise. An answered product the cycle left
 // short of whole is one the cases could not make whole: the data's quality
-static void pair_product_read(const ConceptCased *qualified, DecoderPair *pair)
+static void pair_product_read(const ConceptCased *qualified, const ConceptProduct *product, DecoderPair *pair)
 {
-    const int whole = concept_identity(&pair->product, qualified, pair->identity);
+    const int whole = concept_identity(product, qualified, pair->identity);
     pair->identity_held = whole;
     const unsigned int unknown = decoder_set_bit("unknown_coherence");
     if (whole && pair->decoded_held && (pair->decoded == unknown) && pair->qualifiers_held &&
-        concept_qualified(&pair->product, &pair->qualifiers))
+        concept_qualified(product, &pair->qualifiers))
     {
         pair->decoded = decoder_set_bit("qualifier_coherence");
     }
-    int both = 0;
-    for (unsigned long long row = 0ULL; row < pair->product.rows.count; row += 1ULL)
-    {
-        both |= (concept_row_at(&pair->product, row)->value == (CONCEPT_ALIKE | CONCEPT_APART)) ? 1 : 0;
-    }
-    const int rows = pair->product.rows.count != 0ULL;
+    pair->signal_rows = concept_signal(product);
+    pair->noise_rows = product->rows.count - pair->signal_rows;
+    const int both = pair->noise_rows != 0ULL;
+    const int rows = product->rows.count != 0ULL;
     if (both)
     {
         pair->metas |= decoder_name_bit(carrier_piece_of("noise_coherence"));
@@ -662,19 +660,21 @@ void Decoding::products_decoded(const char *engine)
     // the puts by pair, each pair's in the order of the log, so that each pair decodes whole in its turn
     (void)decoder_sorted(order, put_count, sizeof(PutOrder), put_order);
     static ConceptCased s_qualified;
+    // one product for every pair in its turn, with the room of its rows kept from pair to pair
+    ConceptProduct product;
+    concept_product_begun(&product);
     unsigned long long run = 0ULL;
     while (run < put_count)
     {
         DecoderPair *const pair = &pairs[order[run].pair];
         concept_cased_ended(&s_qualified);
         concept_values_qualified(&s_cased, &pair->qualifiers, &s_qualified);
-        concept_product_begun(&pair->product, PLATFORM_TIER_PERSISTENT);
-        pair->product_held = 1;
+        concept_product_reset(&product);
         PairAnswers answers = {0u, 0, 0};
         unsigned long long next = run;
         while ((next < put_count) && (order[next].pair == order[run].pair))
         {
-            put_answered(this, &puts[order[next].put], &s_qualified, engine, pair, &answers);
+            put_answered(this, &puts[order[next].put], &s_qualified, engine, &product, &answers);
             next += 1ULL;
         }
         pair_read_into(&answers, pair);
@@ -685,9 +685,10 @@ void Decoding::products_decoded(const char *engine)
             pair->decoded = decoder_set_bit("witness_coherence");
             pair->decoded_held = 1;
         }
-        pair_product_read(&s_qualified, pair);
+        pair_product_read(&s_qualified, &product, pair);
         run = next;
     }
+    concept_product_ended(&product);
     for (unsigned long long at = 0ULL; at < pair_count; at += 1ULL)
     {
         DecoderPair *const pair = &pairs[at];
@@ -702,13 +703,6 @@ void Decoding::products_decoded(const char *engine)
 
 void Decoding::ended()
 {
-    for (unsigned long long at = 0ULL; (pairs != NULL) && (at < pair_count); at += 1ULL)
-    {
-        if (pairs[at].product_held)
-        {
-            concept_product_ended(&pairs[at].product);
-        }
-    }
     platform_cell_released(pairs, platform_place_g_program_owner);
     platform_cell_released(case_sets, platform_place_g_program_owner);
     platform_cell_released(puts, platform_place_g_program_owner);

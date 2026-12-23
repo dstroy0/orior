@@ -138,8 +138,8 @@ static inline DecoderKey decoder_key(CarrierPiece first, CarrierPiece second)
 // where the lower witness answered it.
 //
 // Then how many of its links carried each flag of the trace, a bit for each flag counted. Then the values its forms
-// write of their own, its product and its concept where the product is whole. Last comes its concept as the bridge
-// folds it
+// write of their own. Then the rows of its product that came back one way and both ways, and its concept where the
+// product is whole. Last comes its concept as the bridge folds it
 struct DecoderPair
 {
     DecoderKey key;
@@ -153,8 +153,8 @@ struct DecoderPair
     unsigned long long choice_held;
     CarrierNumbers qualifiers;
     int qualifiers_held;
-    ConceptProduct product;
-    int product_held;
+    unsigned long long signal_rows;
+    unsigned long long noise_rows;
     char identity[CONCEPT_IDENTITY_BYTES];
     int identity_held;
     CarrierPiece concept_text;

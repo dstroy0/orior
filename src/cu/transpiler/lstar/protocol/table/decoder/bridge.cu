@@ -214,8 +214,8 @@ void Decoding::pair_closed()
         const int read_down = ((lit & ~category_bits & ~unknown) != 0u) || (foreign_lit.foreign_count != 0u);
         // each set's signal and noise. Its pairs, those a whole product names, and the rows of their products that
         // came back one way and both ways
-        const unsigned long long signal_rows = pair->product_held ? concept_signal(&pair->product) : 0ULL;
-        const unsigned long long noise_rows = pair->product_held ? (pair->product.rows.count - signal_rows) : 0ULL;
+        const unsigned long long signal_rows = pair->signal_rows;
+        const unsigned long long noise_rows = pair->noise_rows;
         // the sets in the tree's order, then the rest of `lit` in the order of their names before unknown_coherence.
         // Then unknown_coherence goes last where the pair is a member of it
         for (unsigned int set_at = 0u; set_at < (unsigned int)DECODER_COUNT(s_sets); set_at += 1u)

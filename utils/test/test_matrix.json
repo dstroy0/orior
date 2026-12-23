@@ -163,6 +163,17 @@
         "src/cu/engine/rmc"
       ]
     },
+    "concept_product": {
+      "desc": "The product of a pair and the record of the queries, which grow through a run, against plain tables.",
+      "script": "utils/test/src/cu/transpiler/lstar/protocol/table/concept_product_test.sh",
+      "src": [
+        "+<cu/transpiler/lstar/protocol/table/concept_product.h>",
+        "+<cu/transpiler/lstar/protocol/table/identity/identity_internal.h>"
+      ],
+      "tests": [
+        "src/cu/transpiler/lstar/protocol/table"
+      ]
+    },
     "tessera_crossing": {
       "desc": "One job through the job interface of tessera: the values and an empty answer cross in, one cooperative launch takes its cells on the device, squares the values, syncs the grid and sums and counts them, decides on the device whether it takes a second cell, and the answer crosses out the host's.",
       "script": "utils/test/includes/tessera/tessera_crossing_test.sh",

@@ -180,7 +180,7 @@ int PairWork::put(const char *from, const char *to, PairVerdict *verdict)
     unsigned int alike_cases = 0u;
     int answered = 0;
     ConceptProduct product;
-    concept_product_begun(&product, PLATFORM_TIER_TEMPORARY);
+    concept_product_begun(&product);
     PlatformText shapes;
     identity_text_begun(&shapes);
     char closed[CARRIER_TEXT_MAX];

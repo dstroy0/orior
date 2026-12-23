@@ -42,22 +42,27 @@ static void query_log_said(unsigned long long queries, const char *word)
 static void record_stored(const char *key, const char *answer, unsigned int word, const char *refusal)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    QueryRecorded *retained = query_recorded(&s_identity_record, key, length);
-    if (retained == NULL)
+    QueryRecorded held;
+    unsigned long long place = 0ULL;
+    const int recorded = query_recorded(&s_identity_record, key, length, &held, &place);
+    QueryRecorded added;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &added, .bytes = sizeof(added), .val = 0);
+    (void)identity_name_set(added.key, sizeof(added.key), key, length);
+    (void)identity_name_set(added.answer, sizeof(added.answer), answer, PLATFORM_TEXT_TO_TERMINATOR);
+    added.word = word;
+    (void)identity_name_set(added.refusal, sizeof(added.refusal), refusal, PLATFORM_TEXT_TO_TERMINATOR);
+    if (!recorded)
     {
-        QueryRecorded added;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &added, .bytes = sizeof(added), .val = 0);
-        (void)identity_name_set(added.key, sizeof(added.key), key, length);
-        if (!platform_array_appended(&s_identity_record.records, &added))
-        {
-            return;
-        }
-        retained =
-            (QueryRecorded *)platform_array_at(&s_identity_record.records, s_identity_record.records.count - 1ULL);
+        (void)platform_array_appended(&s_identity_record.stored, &added);
     }
-    (void)identity_name_set(retained->answer, sizeof(retained->answer), answer, PLATFORM_TEXT_TO_TERMINATOR);
-    retained->word = word;
-    (void)identity_name_set(retained->refusal, sizeof(retained->refusal), refusal, PLATFORM_TEXT_TO_TERMINATOR);
+    else if (place < s_identity_record.sorted)
+    {
+        s_identity_record.records[place] = added;
+    }
+    else
+    {
+        (void)platform_array_written(&s_identity_record.stored, place - s_identity_record.sorted, &added);
+    }
 }
 
 int question_alike(const IdentityCode *code, const HostCases *host, const unsigned int *places, RunQuestion *question,
@@ -100,11 +105,11 @@ int question_alike(const IdentityCode *code, const HostCases *host, const unsign
     // case. Where the run keeps the log, the query record answers a query or the run puts it to the part. The run
     // writes R as ever
     const int recordable = (s_record_ksc[0] != '\0') && (question->launches == 0u);
-    const QueryRecorded *const recorded =
-        (recordable && (s_query_log == NULL)) ? query_recorded(&s_identity_record, keyed, key_length) : NULL;
-    if (recorded != NULL)
+    QueryRecorded stored;
+    unsigned long long stored_place = 0ULL;
+    if (recordable && (s_query_log == NULL) &&
+        query_recorded(&s_identity_record, keyed, key_length, &stored, &stored_place))
     {
-        const QueryRecorded stored = *recorded;
         const int answers = identity_same(stored.answer, "answers");
         // the record censors a query the part answered illegal, its answer stored in R as the part gave it
         question->outcome = answers ? RUN_ANSWERED : identity_same(stored.answer, "illegal") ? RUN_GATED : RUN_NOTHING;

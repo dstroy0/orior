@@ -324,12 +324,11 @@ struct RecordRow
     char text[RECORD_ROW_BYTES];
 };
 
-// The record's queries ordered by key, each once, as the .ksc writes them. 1, or 0 where the pool cannot meet the
-// sort
-static int records_settled(QueryRecords *record)
+// The `*count` queries at `records` ordered by key, each once, as the .ksc writes them. The count kept goes into
+// `*count`. 1, or 0 where the pool cannot meet the sort
+static int records_settled(QueryRecorded *records, unsigned long long *count)
 {
-    QueryRecorded *const records = (QueryRecorded *)record->records.cell;
-    if (!identity_sorted(records, record->records.count, [](const QueryRecorded &one, const QueryRecorded &other) {
+    if (!identity_sorted(records, *count, [](const QueryRecorded &one, const QueryRecorded &other) {
             return identity_order_text(one.key, other.key) < 0;
         }))
     {
@@ -337,7 +336,7 @@ static int records_settled(QueryRecords *record)
     }
     // a key given twice keeps its last
     unsigned long long retained = 0ULL;
-    for (unsigned long long at = 0ULL; at < record->records.count; at += 1ULL)
+    for (unsigned long long at = 0ULL; at < *count; at += 1ULL)
     {
         if ((retained != 0ULL) && identity_same(records[retained - 1ULL].key, records[at].key))
         {
@@ -347,9 +346,17 @@ static int records_settled(QueryRecords *record)
         records[retained] = records[at];
         retained += 1ULL;
     }
-    (void)platform_array_counted(&record->records, retained);
-    record->sorted = retained;
+    *count = retained;
     return 1;
+}
+
+// the cells of `record` given back, and the record empty
+static void query_records_ended(QueryRecords *record)
+{
+    platform_array_ended(&record->stored);
+    platform_cell_released(record->records, platform_place_g_program_owner);
+    record->records = NULL;
+    record->sorted = 0ULL;
 }
 
 void record_close(void)
@@ -358,8 +365,23 @@ void record_close(void)
     {
         return;
     }
-    const int settled = records_settled(&s_identity_record);
-    const unsigned long long count = s_identity_record.records.count;
+    // the rows of the .ksc and the queries stored after them, in one cell that ends with this call
+    const unsigned long long sorted = s_identity_record.sorted;
+    const unsigned long long stored = s_identity_record.stored.count;
+    unsigned long long count = sorted + stored;
+    QueryRecorded *const records =
+        (QueryRecorded *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(QueryRecorded),
+                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((records != NULL) && (sorted != 0ULL))
+    {
+        // the rows are at max the pool's bytes, which a size_t counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = records, .src = s_identity_record.records,
+                   .bytes = (size_t)(sorted * sizeof(QueryRecorded)));
+    }
+    const int settled = (records != NULL) &&
+                        ((stored == 0ULL) || platform_movable_read(s_identity_record.stored.movable, 0ULL,
+                                                                   &records[sorted], stored * sizeof(QueryRecorded))) &&
+                        records_settled(records, &count);
     RecordRow *const rows =
         settled ? (RecordRow *)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(RecordRow),
                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
@@ -368,7 +390,6 @@ void record_close(void)
         (rows != NULL) ? (const char **)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(const char *),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                        : NULL;
-    const QueryRecorded *const records = (const QueryRecorded *)s_identity_record.records.cell;
     for (unsigned long long at = 0ULL; (texts != NULL) && (at < count); at += 1ULL)
     {
         const QueryRecorded *const recorded = &records[at];
@@ -398,6 +419,8 @@ void record_close(void)
     }
     platform_cell_released(texts, platform_place_g_program_owner);
     platform_cell_released(rows, platform_place_g_program_owner);
+    platform_cell_released(records, platform_place_g_program_owner);
+    query_records_ended(&s_identity_record);
     s_record_ksc[0] = '\0';
     if ((s_query_record_path[0] != '\0') && !kqr_write(&s_query_record, s_query_record_path))
     {
@@ -425,25 +448,25 @@ static size_t record_spaces_past(const char *text, size_t at)
 // keeps its last row
 static void records_read(const char *ksc)
 {
-    if (s_identity_record.records.element == 0ULL)
-    {
-        platform_array_begun(&s_identity_record.records, sizeof(QueryRecorded), platform_place_g_program_owner,
-                             PLATFORM_TIER_PERSISTENT);
-    }
-    (void)platform_array_counted(&s_identity_record.records, 0ULL);
-    s_identity_record.sorted = 0ULL;
+    query_records_ended(&s_identity_record);
+    platform_array_begun(&s_identity_record.stored, sizeof(QueryRecorded), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
     KscFile ksc_file = {};
     static KscRow s_row;
     ksc_read(&ksc_file, ksc);
-    // the cell taken once at the count of the .ksc's lines, each row a query at max
-    if (!platform_array_counted(&s_identity_record.records, ksc_file.lines))
+    // The cell taken once at the count of the .ksc's lines, each row a query at max. It lasts until the close of the
+    // record, past this call: the persistent tier
+    QueryRecorded *const records = (QueryRecorded *)platform_cell_cleared(
+        (ksc_file.lines != 0u) ? ksc_file.lines : 1u, sizeof(QueryRecorded), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
+    s_identity_record.records = records;
+    if (records == NULL)
     {
         ksc_free(&ksc_file);
         identity_path_said(ksc, ": the pool cannot meet its record");
         return;
     }
     unsigned long long count = 0ULL;
-    QueryRecorded *const records = (QueryRecorded *)s_identity_record.records.cell;
     KfileLinesWalk walk = {};
     for (unsigned int at = 0u; at < ksc_file.lines; at += 1u)
     {
@@ -494,12 +517,12 @@ static void records_read(const char *ksc)
     }
     kfile_lines_walk_end(&walk);
     ksc_free(&ksc_file);
-    (void)platform_array_counted(&s_identity_record.records, count);
-    if (!records_settled(&s_identity_record))
+    if (!records_settled(records, &count))
     {
-        (void)platform_array_counted(&s_identity_record.records, 0ULL);
+        count = 0ULL;
         identity_path_said(ksc, ": the pool cannot meet the order of its record");
     }
+    s_identity_record.sorted = count;
 }
 
 void record_open(const char *ksc, const char *mode)

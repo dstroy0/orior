@@ -12,16 +12,16 @@ static const TablePattern *special_pattern(void)
     return table_once(&s_special, "[.^$|()\\[\\]*+?\\\\]", 0);
 }
 
-// a form's place among the forms, added after the last: NULL where the pool cannot meet the room
-static IdentityForm *form_added(IdentityForms *forms)
+// `form` put after the last of the forms at `gathered`. 1, or 0 where the pool cannot meet the room, and the call then
+// gives the form back
+static int form_added(PlatformArray *gathered, const IdentityForm *form)
 {
-    IdentityForm form;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
-    if (!platform_array_appended(&forms->forms, &form))
+    if (!platform_array_appended(gathered, form))
     {
-        return NULL;
+        identity_form_ended(form);
+        return 0;
     }
-    return (IdentityForm *)platform_array_at(&forms->forms, forms->forms.count - 1ULL);
+    return 1;
 }
 
 // The form's text as the links it writes, each parameter a pattern any operand matches, into the form's cell of
@@ -102,7 +102,7 @@ static void literal_escaped(CarrierPiece text, PlatformText *out)
 
 // The pipe rows of a ruleset's file, each a form of one pattern: the operation or its writing on the other pipe.
 // 1, or 0 where the pool cannot meet a form
-static int pipe_forms_read(CarrierPiece file, IdentityForms *forms)
+static int pipe_forms_read(CarrierPiece file, PlatformArray *gathered)
 {
     size_t cut = 0u;
     CarrierPiece line;
@@ -117,15 +117,12 @@ static int pipe_forms_read(CarrierPiece file, IdentityForms *forms)
         {
             continue;
         }
-        IdentityForm *const form = form_added(forms);
-        if (form == NULL)
-        {
-            return 0;
-        }
+        IdentityForm form;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
         // The link lasts as long as its form, past this call: the persistent tier
-        form->links = (TablePattern *)platform_cell_cleared(1ULL, sizeof(TablePattern), platform_place_g_program_owner,
+        form.links = (TablePattern *)platform_cell_cleared(1ULL, sizeof(TablePattern), platform_place_g_program_owner,
                                                             PLATFORM_TIER_PERSISTENT);
-        if (form->links == NULL)
+        if (form.links == NULL)
         {
             return 0;
         }
@@ -136,23 +133,27 @@ static int pipe_forms_read(CarrierPiece file, IdentityForms *forms)
         mmgr_line_ch(&source.line, '|');
         literal_escaped(writing, &source);
         mmgr_line_put(&source.line, ")( .*)?$");
-        VerbaLinea name_line = mmgr_line_over(form->name.text, sizeof(form->name.text));
+        VerbaLinea name_line = mmgr_line_over(form.name.text, sizeof(form.name.text));
         mmgr_line_put(&name_line, "pipe:");
         (void)mmgr_line_put_n(&name_line, operation.text, operation.length);
         mmgr_line_ch(&name_line, ':');
         (void)mmgr_line_put_n(&name_line, writing.text, writing.length);
         (void)mmgr_line_finish(&name_line);
-        (void)table_pattern_whole(&form->links[0], platform_text_bytes(&source), PLATFORM_TIER_PERSISTENT);
-        form->link_count = 1u;
+        (void)table_pattern_whole(&form.links[0], platform_text_bytes(&source), PLATFORM_TIER_PERSISTENT);
+        form.link_count = 1u;
         platform_text_ended(&source);
+        if (!form_added(gathered, &form))
+        {
+            return 0;
+        }
     }
     return 1;
 }
 
-int forms_read(int count, char **files, IdentityForms *forms)
+// The forms of the `count` files at `files`, put after the last of the forms at `gathered`. 1, or 0 with the reason
+// said
+static int forms_gathered(int count, char **files, PlatformArray *gathered)
 {
-    // the run reads the forms by their addresses to its end, past this call: the persistent tier
-    platform_array_begun(&forms->forms, sizeof(IdentityForm), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     static char s_paths[RULESET_PATHS_MAX][PLATFORM_PATH_BYTES];
     for (int given = 0; given < count; given += 1)
     {
@@ -195,15 +196,7 @@ int forms_read(int count, char **files, IdentityForms *forms)
             platform_line_out_ended();
             return 0;
         }
-        // the forms of the file counted first, so that the forms take their room once, before the links of any form
-        const unsigned long long held = forms->forms.count;
-        unsigned long long entries = 0ULL;
-        for (unsigned int at = 0u; at < set.relations.entry_count; at += 1u)
-        {
-            entries += (set.relations.entries[at].type == RULESET_CORE_ENTRY_FORM) ? 1ULL : 0ULL;
-        }
-        int whole =
-            platform_array_counted(&forms->forms, held + entries) && platform_array_counted(&forms->forms, held);
+        int whole = 1;
         for (unsigned int at = 0u; whole && (at < set.relations.entry_count); at += 1u)
         {
             const RulesetCoreEntry *const entry = &set.relations.entries[at];
@@ -211,19 +204,16 @@ int forms_read(int count, char **files, IdentityForms *forms)
             {
                 continue;
             }
-            IdentityForm *const form = form_added(forms);
-            if (form == NULL)
-            {
-                whole = 0;
-                break;
-            }
+            IdentityForm form;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
             // Explicit casts read the relations' bytes as the text that they are
-            (void)IDENTITY_SET(form->name, (const char *)&set.relations.text[entry->name.first], entry->name.length);
+            (void)IDENTITY_SET(form.name, (const char *)&set.relations.text[entry->name.first], entry->name.length);
             PlatformText text;
             identity_text_begun(&text);
             (void)mmgr_line_put_n(&text.line, (const char *)&set.relations.text[entry->text.first], entry->text.length);
-            whole = form_links(platform_text_bytes(&text), form);
+            whole = form_links(platform_text_bytes(&text), &form);
             platform_text_ended(&text);
+            whole = form_added(gathered, &form) && whole;
         }
         ruleset_relation_memory_ended(&set.memory);
         // a pipe row chooses between an operation and its writing on the other pipe. The row's choice placed a link of
@@ -237,7 +227,7 @@ int forms_read(int count, char **files, IdentityForms *forms)
             const unsigned long long file_size = platform_text_size(&file_text);
             const char *const file_bytes = platform_text_bytes(&file_text);
             const CarrierPiece file = {(file_bytes != NULL) ? file_bytes : "", (size_t)file_size};
-            whole = pipe_forms_read(file, forms);
+            whole = pipe_forms_read(file, gathered);
             platform_text_ended(&file_text);
         }
         if (!whole)
@@ -247,6 +237,38 @@ int forms_read(int count, char **files, IdentityForms *forms)
         }
     }
     return 1;
+}
+
+int forms_read(int count, char **files, IdentityForms *forms)
+{
+    // the forms grow from file to file, and the last file gives their count: the movable tier
+    PlatformArray gathered;
+    platform_array_begun(&gathered, sizeof(IdentityForm), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    int whole = forms_gathered(count, files, &gathered);
+    // the run reads the forms by their addresses to its end, past this call: the persistent tier
+    forms->count = 0ULL;
+    forms->form = (IdentityForm *)platform_cell_cleared((gathered.count != 0ULL) ? gathered.count : 1ULL,
+                                                        sizeof(IdentityForm), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT);
+    whole = whole && (forms->form != NULL);
+    for (unsigned long long at = 0ULL; at < gathered.count; at += 1ULL)
+    {
+        IdentityForm form;
+        if (!platform_array_read(&gathered, at, &form))
+        {
+            whole = 0;
+            break;
+        }
+        if (forms->form == NULL)
+        {
+            identity_form_ended(&form);
+            continue;
+        }
+        forms->form[at] = form;
+        forms->count = at + 1ULL;
+    }
+    platform_array_ended(&gathered);
+    return whole;
 }
 
 // 1 where some link of `form` matches the terminated `type` whole
@@ -267,7 +289,7 @@ static int form_writes(const IdentityForm *form, const char *type)
 void forms_writing(const IdentityForms *forms, const char *type, PlatformText *out)
 {
     const unsigned long long before = platform_text_size(out);
-    for (unsigned long long at = 0ULL; at < forms->forms.count; at += 1ULL)
+    for (unsigned long long at = 0ULL; at < forms->count; at += 1ULL)
     {
         const IdentityForm *const form = identity_form(forms, at);
         if (form_writes(form, type))
@@ -715,7 +737,7 @@ static void identity_sides(RunWritten *file, const SliceRow *rows, const Address
     }
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        for (unsigned long long form_at = 0ULL; form_at < forms->forms.count; form_at += 1ULL)
+        for (unsigned long long form_at = 0ULL; form_at < forms->count; form_at += 1ULL)
         {
             const IdentityForm *const form = identity_form(forms, form_at);
             if (form_writes(form, sides[at].text))

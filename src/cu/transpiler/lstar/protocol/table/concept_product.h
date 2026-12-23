@@ -72,7 +72,7 @@ struct ConceptRow
 };
 
 // A pair's product. The type of each value its form reads, and what came back at each combination of them. Its rows
-// are a PlatformArray of ConceptRow ordered by key, each key once
+// are a PlatformArray of ConceptRow ordered by key, each key once. They grow from put to put: the movable tier
 struct ConceptProduct
 {
     int types[CONCEPT_READS_MAX];
@@ -82,18 +82,32 @@ struct ConceptProduct
     int mixed;
 };
 
-// the product begun empty, its rows on the temporary tier where `ephemeral` is 1
-static inline void concept_product_begun(ConceptProduct *product, int ephemeral)
+// the product begun empty
+static inline void concept_product_begun(ConceptProduct *product)
 {
     product->type_count = 0u;
-    platform_array_begun(&product->rows, sizeof(ConceptRow), platform_place_g_program_owner, ephemeral);
+    platform_array_begun(&product->rows, sizeof(ConceptRow), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     product->mixed = 0;
 }
 
-// the row at `at` [BORROWS]
-static inline const ConceptRow *concept_row_at(const ConceptProduct *product, unsigned long long at)
+// the product empty again for the next pair, with the room of its rows kept
+static inline void concept_product_reset(ConceptProduct *product)
 {
-    return (const ConceptRow *)platform_array_at(&product->rows, at);
+    product->type_count = 0u;
+    (void)platform_array_counted(&product->rows, 0ULL);
+    product->mixed = 0;
+}
+
+// The row at `at`. A row that the pool cannot read has an empty key and no mark
+static inline ConceptRow concept_row_at(const ConceptProduct *product, unsigned long long at)
+{
+    ConceptRow row;
+    if (!platform_array_read(&product->rows, at, &row))
+    {
+        row.key[0] = '\0';
+        row.value = 0u;
+    }
+    return row;
 }
 
 static inline void concept_product_ended(ConceptProduct *product)
@@ -208,13 +222,13 @@ static inline int concept_qualified(const ConceptProduct *product, const Carrier
     int qualified = 1;
     for (unsigned long long at = 0ULL; at < product->rows.count; at += 1ULL)
     {
-        const ConceptRow *const row = concept_row_at(product, at);
-        const int row_alike = ((row->value & CONCEPT_ALIKE) != 0u) ? 1 : 0;
+        const ConceptRow row = concept_row_at(product, at);
+        const int row_alike = ((row.value & CONCEPT_ALIKE) != 0u) ? 1 : 0;
         alike |= row_alike;
-        apart |= ((row->value & CONCEPT_APART) != 0u) ? 1 : 0;
+        apart |= ((row.value & CONCEPT_APART) != 0u) ? 1 : 0;
         int reads_qualifier = 0;
         // each value of the row ends at its comma, and a value read as hex stops at it
-        for (const char *value = row->key; *value != '\0';)
+        for (const char *value = row.key; *value != '\0';)
         {
             const char *const comma =
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = value, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ',');
@@ -244,26 +258,20 @@ static inline int concept_key_order(const char *left, const char *right)
     return (bytes != 0) ? bytes : ((left_length < right_length) ? -1 : ((left_length > right_length) ? 1 : 0));
 }
 
-// The rows of `product` ordered by key, each key once, its marks joined. The rows from `sorted` on are this put's,
-// after the rows ordered already. 1, or 0 where the pool cannot meet the merge
-static inline int concept_rows_settled(ConceptProduct *product, unsigned long long sorted)
+// The `added` rows of a put at `work` joined to the rows of `product`, ordered by key, each key once with its marks
+// joined. `work` has the room of `count` rows, of a spare as large, and then of the rows of the product twice and of
+// `count` more. 1, or 0 where the pool cannot meet the rows
+static inline int concept_rows_settled(ConceptProduct *product, ConceptRow *work, unsigned long long count,
+                                       unsigned long long added)
 {
-    ConceptRow *const rows = (ConceptRow *)product->rows.cell;
-    const unsigned long long count = product->rows.count;
-    if (count == sorted)
+    const unsigned long long sorted = product->rows.count;
+    if (added == 0ULL)
     {
         return 1;
     }
-    ConceptRow *const merged = (ConceptRow *)platform_cell_taken(
-        count * sizeof(ConceptRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if (merged == NULL)
-    {
-        return 0;
-    }
-    // this put's rows ordered by key, a merge of runs that doubles each pass, with the merged cell as its spare
-    ConceptRow *from = &rows[sorted];
-    ConceptRow *to = merged;
-    const unsigned long long added = count - sorted;
+    // this put's rows ordered by key, a merge of runs that doubles each pass
+    ConceptRow *from = work;
+    ConceptRow *to = &work[count];
     for (unsigned long long width = 1ULL; width < added; width *= 2ULL)
     {
         for (unsigned long long left = 0ULL; left < added; left += 2ULL * width)
@@ -286,20 +294,20 @@ static inline int concept_rows_settled(ConceptProduct *product, unsigned long lo
         to = from;
         from = swapped;
     }
-    if (from != &rows[sorted])
+    ConceptRow *const rows = &work[2ULL * count];
+    ConceptRow *const merged = &rows[sorted];
+    if ((sorted != 0ULL) && !platform_movable_read(product->rows.movable, 0ULL, rows, sorted * sizeof(ConceptRow)))
     {
-        // the rows are at max the pool's bytes, which a size_t counts
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &rows[sorted], .src = from,
-                   .bytes = (size_t)(added * sizeof(ConceptRow)));
+        return 0;
     }
     unsigned long long retained = 0ULL;
     unsigned long long one = 0ULL;
-    unsigned long long other = sorted;
-    while ((one < sorted) || (other < count))
+    unsigned long long other = 0ULL;
+    while ((one < sorted) || (other < added))
     {
         const int take_other =
-            (other < count) && ((one >= sorted) || (concept_key_order(rows[other].key, rows[one].key) < 0));
-        const ConceptRow *const next = take_other ? &rows[other] : &rows[one];
+            (other < added) && ((one >= sorted) || (concept_key_order(from[other].key, rows[one].key) < 0));
+        const ConceptRow *const next = take_other ? &from[other] : &rows[one];
         if ((retained != 0ULL) && (concept_key_order(merged[retained - 1ULL].key, next->key) == 0))
         {
             merged[retained - 1ULL].value |= next->value;
@@ -312,10 +320,8 @@ static inline int concept_rows_settled(ConceptProduct *product, unsigned long lo
         other += take_other ? 1ULL : 0ULL;
         one += take_other ? 0ULL : 1ULL;
     }
-    // the elements are at max the pool's bytes, which a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = merged, .bytes = (size_t)(retained * sizeof(ConceptRow)));
-    platform_cell_released(merged, platform_place_g_program_owner);
-    return platform_array_counted(&product->rows, retained);
+    return platform_array_counted(&product->rows, retained) &&
+           platform_movable_written(product->rows.movable, 0ULL, merged, retained * sizeof(ConceptRow));
 }
 
 // A put's product, recorded into `product`. What came back of each case, the `count` values of `writes_from` and of
@@ -387,8 +393,21 @@ static inline void concept_product_made(const ConceptReads *reads, const unsigne
     {
         product->mixed = 1;
     }
-    const unsigned long long sorted = product->rows.count;
-    for (unsigned long long place = 0ULL; same_types && (place < count); place += 1ULL)
+    if (!same_types || (count == 0ULL))
+    {
+        return;
+    }
+    // the rows of the put, their spare and their merge in one cell, which ends with this call: the temporary tier
+    ConceptRow *const work =
+        (ConceptRow *)platform_cell_taken(((3ULL * count) + (2ULL * product->rows.count)) * sizeof(ConceptRow),
+                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (work == NULL)
+    {
+        product->mixed = 1;
+        return;
+    }
+    unsigned long long added = 0ULL;
+    for (unsigned long long place = 0ULL; place < count; place += 1ULL)
     {
         int every_read = 1;
         for (unsigned int each = 0u; each < reads->count; each += 1u)
@@ -422,13 +441,15 @@ static inline void concept_product_made(const ConceptReads *reads, const unsigne
         product->mixed |= fits ? 0 : 1;
         if (cased_all && fits)
         {
-            (void)platform_array_appended(&product->rows, &row);
+            work[added] = row;
+            added += 1ULL;
         }
     }
-    if (!concept_rows_settled(product, sorted))
+    if (!concept_rows_settled(product, work, count, added))
     {
         product->mixed = 1;
     }
+    platform_cell_released(work, platform_place_g_program_owner);
 }
 
 // the rows of `product` that came back one way, alike or apart: its signal, the rest its noise
@@ -437,7 +458,7 @@ static inline unsigned long long concept_signal(const ConceptProduct *product)
     unsigned long long signal = 0ULL;
     for (unsigned long long at = 0ULL; at < product->rows.count; at += 1ULL)
     {
-        signal += (concept_row_at(product, at)->value != (CONCEPT_ALIKE | CONCEPT_APART)) ? 1ULL : 0ULL;
+        signal += (concept_row_at(product, at).value != (CONCEPT_ALIKE | CONCEPT_APART)) ? 1ULL : 0ULL;
     }
     return signal;
 }
@@ -469,13 +490,13 @@ static inline int concept_identity(const ConceptProduct *product, const ConceptC
     unsigned long long hashed = 0xcbf29ce484222325ULL;
     for (unsigned long long at = 0ULL; at < product->rows.count; at += 1ULL)
     {
-        const ConceptRow *const row = concept_row_at(product, at);
-        for (const char *character = row->key; *character != '\0'; character += 1)
+        const ConceptRow row = concept_row_at(product, at);
+        for (const char *character = row.key; *character != '\0'; character += 1)
         {
             hashed = (hashed ^ (unsigned char)*character) * 0x100000001b3ULL;
         }
-        const char mark = (row->value == (CONCEPT_ALIKE | CONCEPT_APART)) ? '?'
-                          : (row->value == CONCEPT_ALIKE)                 ? '='
+        const char mark = (row.value == (CONCEPT_ALIKE | CONCEPT_APART)) ? '?'
+                          : (row.value == CONCEPT_ALIKE)                 ? '='
                                                                           : 'x';
         hashed = (hashed ^ (unsigned char)mark) * 0x100000001b3ULL;
         hashed = (hashed ^ (unsigned char)';') * 0x100000001b3ULL;

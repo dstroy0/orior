@@ -792,19 +792,22 @@ struct QueryRecorded
     char refusal[RECORD_REFUSAL_BYTES];
 };
 
-// The record: every query by its key, a PlatformArray of QueryRecorded on the persistent tier. The first `sorted` are
-// the rows the .ksc gave, ordered by key, and the rest the queries the run stored after, in the order stored
+// The record: every query by its key. The `sorted` rows at `records` are those that the .ksc gave, ordered by key. The
+// open of the record counts them and takes their one cell, which lasts until its close: the persistent tier. The
+// queries that the run stores after are in `stored`, in the order stored. They grow through the run: the movable tier
 struct QueryRecords
 {
-    PlatformArray records;
+    QueryRecorded *records;
     unsigned long long sorted;
+    PlatformArray stored;
 };
 
-// The query whose key is the `length` bytes of `key` in the record, or NULL where it holds none [BORROWS]. A later
-// store can move it
-static inline QueryRecorded *query_recorded(QueryRecords *record, const char *key, size_t length)
+// The query whose key is the terminated `key` of `length` bytes, read into `into`, with its place into `place`. A place
+// from `sorted` on is a place in `stored`. 1, or 0 where the record holds none
+static inline int query_recorded(const QueryRecords *record, const char *key, size_t length, QueryRecorded *into,
+                                 unsigned long long *place)
 {
-    QueryRecorded *const records = (QueryRecorded *)record->records.cell;
+    const QueryRecorded *const records = record->records;
     const unsigned long long at = identity_lower(records, record->sorted, [key, length](const QueryRecorded &one) {
         const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one.key, .cap = sizeof(one.key));
         const size_t shorter = (own < length) ? own : length;
@@ -815,18 +818,20 @@ static inline QueryRecorded *query_recorded(QueryRecords *record, const char *ke
         (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = records[at].key, .cap = sizeof(records[at].key)) == length) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = records[at].key, .other = key, .bytes = length) == 0))
     {
-        return &records[at];
+        *into = records[at];
+        *place = at;
+        return 1;
     }
-    for (unsigned long long each = record->records.count; each > record->sorted; each -= 1ULL)
+    // the key is the first member of a row, and the call compares its terminator with it
+    for (unsigned long long each = record->stored.count; (length < sizeof(into->key)) && (each > 0ULL); each -= 1ULL)
     {
-        QueryRecorded *const one = &records[each - 1ULL];
-        if ((EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = one->key, .cap = sizeof(one->key)) == length) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->key, .other = key, .bytes = length) == 0))
+        if (platform_movable_same(record->stored.movable, (each - 1ULL) * sizeof(QueryRecorded), key, length + 1ULL))
         {
-            return one;
+            *place = record->sorted + (each - 1ULL);
+            return platform_array_read(&record->stored, each - 1ULL, into);
         }
     }
-    return NULL;
+    return 0;
 }
 
 // ksc_answers_written, the who the code that calls it
@@ -1312,30 +1317,38 @@ struct IdentityForm
     unsigned int link_count;
 };
 
-// the forms of the rulesets read, a PlatformArray of IdentityForm on the persistent tier that forms_ended gives back
+// the forms of the rulesets read, in one cell of the persistent tier at their count, which forms_ended gives back
 struct IdentityForms
 {
-    PlatformArray forms;
+    IdentityForm *form;
+    unsigned long long count;
 };
 
 // the form at `at` [BORROWS]
 static inline const IdentityForm *identity_form(const IdentityForms *forms, unsigned long long at)
 {
-    return (const IdentityForm *)platform_array_at(&forms->forms, at);
+    return &forms->form[at];
+}
+
+// the patterns of `form` and their cell given back
+static inline void identity_form_ended(const IdentityForm *form)
+{
+    for (unsigned int link = 0u; link < form->link_count; link += 1u)
+    {
+        table_pattern_ended(&form->links[link]);
+    }
+    platform_cell_released(form->links, platform_place_g_program_owner);
 }
 
 static inline void forms_ended(IdentityForms *forms)
 {
-    for (unsigned long long at = 0ULL; at < forms->forms.count; at += 1ULL)
+    for (unsigned long long at = 0ULL; at < forms->count; at += 1ULL)
     {
-        const IdentityForm *const form = identity_form(forms, at);
-        for (unsigned int link = 0u; link < form->link_count; link += 1u)
-        {
-            table_pattern_ended(&form->links[link]);
-        }
-        platform_cell_released(form->links, platform_place_g_program_owner);
+        identity_form_ended(identity_form(forms, at));
     }
-    platform_array_ended(&forms->forms);
+    platform_cell_released(forms->form, platform_place_g_program_owner);
+    forms->form = NULL;
+    forms->count = 0ULL;
 }
 
 // a language's files read and checked against each other and its schema
