@@ -177,9 +177,19 @@ void reddo2d_runner_started(const Reddo2dRunnerCfg *args)
     runner->clock = (PhysicsClock){.step = 1.0F / (float)speed, .remaining = 0.0F, .cap = REDDO2D_RUNNER_STEPS_CAP};
     runner->clock_ns = platform_clock_ns();
     runner->steps = 0u;
+    EMBED_CALL(reddo2d_runner.sounded, Reddo2dRunnerCfg, .runner = runner, .sound = AUDIO_SOUNDING);
+}
+
+void reddo2d_runner_sounded(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
     EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &runner->mixer, .sounds = runner->play.sounds,
                .sounds_count = runner->play.sounds_read);
-    (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &runner->device, .mixer = &runner->mixer);
+    EMBED_CALL(audio.stated, AudioCfg, .mixer = &runner->mixer, .state = args->sound);
+    if (runner->play.sounds_read != 0u)
+    {
+        (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &runner->device, .mixer = &runner->mixer);
+    }
 }
 
 void reddo2d_runner_held(const Reddo2dRunnerCfg *args)
@@ -189,6 +199,7 @@ void reddo2d_runner_held(const Reddo2dRunnerCfg *args)
         .step = 1.0F / (float)runner->play.game.speed, .remaining = 0.0F, .cap = REDDO2D_RUNNER_STEPS_CAP};
     runner->clock_ns = platform_clock_ns();
     runner->steps = 0u;
+    EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &runner->mixer, .sounds = NULL, .sounds_count = 0u);
 }
 
 unsigned int reddo2d_runner_due(const Reddo2dRunnerCfg *args)

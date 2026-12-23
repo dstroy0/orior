@@ -68,6 +68,9 @@ typedef struct
 // no handle
 #define R2D_GAME_EDITOR_NONE 0xFFFFFFFFu
 
+// the state of the sounds where the game does not play, or has no sound
+#define R2D_GAME_EDITOR_SILENT 0xFFFFFFFFu
+
 // the bytes of the place that a drag writes into an `instance` line: two numbers and the gap between them
 #define R2D_GAME_EDITOR_LINE_BYTES 64u
 
@@ -255,6 +258,12 @@ void r2d_game_editor_given(const R2dGameEditorCfg *args);
 int r2d_game_editor_playing(const R2dGameEditorCfg *args);
 // 1 where the pause is on, else 0
 int r2d_game_editor_pausing(const R2dGameEditorCfg *args);
+// Mute Audio put on where `on` is 1, and else taken off. It stays through each play and through each game
+void r2d_game_editor_muted(const R2dGameEditorCfg *args);
+// 1 where Mute Audio is on, else 0
+int r2d_game_editor_muting(const R2dGameEditorCfg *args);
+// The state of the sounds of the play, as audio.h names the states. R2D_GAME_EDITOR_SILENT where no sound can play
+unsigned int r2d_game_editor_sound(const R2dGameEditorCfg *args);
 // The value of the frame `index` in the chart of the 2D profiler into `sample_out`, where 0 is the oldest frame. A time
 // is in nanoseconds. 1, or 0 where the profiler keeps no such frame
 int r2d_game_editor_sample(const R2dGameEditorCfg *args);
@@ -279,6 +288,7 @@ struct R2dGameEditorCfg
     R2dGameEditorBody *body_out;
     unsigned long long *sample_out;
     const Input *input;
+    int on;
 };
 
 typedef struct
@@ -359,8 +369,11 @@ typedef struct
     int (*playing)(const R2dGameEditorCfg *args);
     int (*pausing)(const R2dGameEditorCfg *args);
     void (*given)(const R2dGameEditorCfg *args);
+    void (*muted)(const R2dGameEditorCfg *args);
+    int (*muting)(const R2dGameEditorCfg *args);
+    unsigned int (*sound)(const R2dGameEditorCfg *args);
 } R2dGamePlayNs;
-EMBED_TABLE_LAYOUT(R2dGamePlayNs, played, paused, stepped, playing, pausing, given);
+EMBED_TABLE_LAYOUT(R2dGamePlayNs, played, paused, stepped, playing, pausing, given, muted, muting, sound);
 EMBED_TABLE_STORAGE R2dGamePlayNs r2d_game_play EMBED_UNUSED = {
     .played = r2d_game_editor_played,
     .paused = r2d_game_editor_paused,
@@ -368,6 +381,9 @@ EMBED_TABLE_STORAGE R2dGamePlayNs r2d_game_play EMBED_UNUSED = {
     .playing = r2d_game_editor_playing,
     .pausing = r2d_game_editor_pausing,
     .given = r2d_game_editor_given,
+    .muted = r2d_game_editor_muted,
+    .muting = r2d_game_editor_muting,
+    .sound = r2d_game_editor_sound,
 };
 
 #endif

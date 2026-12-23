@@ -5,8 +5,12 @@
 //
 // The Scene is on show first, and its handle stands on the hero. The Game shows the frame with no handle. Play puts the
 // Game on show, and a key then moves the hero. The key is no key of the editor. A press on the Hierarchy takes the
-// keys back, and the hero stops. The end of the play puts the Scene on show again
+// keys back, and the hero stops. The end of the play puts the Scene on show again.
+//
+// The game has one sound of silence. Its device is open through the play alone. A pause stops the sounds, and Mute
+// Audio gives silence through the plays after it too
 #include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/reddo/audio/audio.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview_play.h"
@@ -46,8 +50,16 @@ static const char s_game[] = "game play\n"
                              "view 320 180\n"
                              "atlas dot dot.skeleton\n"
                              "object hero sprite_index dot.dot.move\n"
+                             "sound tick tick.wav\n"
                              "instance hero 100 90\n"
-                             "key.Right.down hero.x.add(px 2)\n";
+                             "key.Right.down hero.x.add(px 2)\n"
+                             "key.Right.pressed audio_play_sound(tick)\n";
+
+// a WAV file of PCM in 16 bits, one channel at 48000 frames a second, with three samples of silence
+static const unsigned char s_wave[] = {'R', 'I', 'F', 'F',  42u, 0u, 0u, 0u, 'W', 'A', 'V', 'E',  'f',
+                                       'm', 't', ' ', 16u,  0u,  0u, 0u, 1u, 0u,  1u,  0u,  0x80, 0xbb,
+                                       0u,  0u,  0u,  0x77, 1u,  0u, 2u, 0u, 16u, 0u,  'd', 'a',  't',
+                                       'a', 6u,  0u,  0u,   0u,  0u, 0u, 0u, 0u,  0u,  0u};
 
 // the skeleton of the hero: a red square of eight units round its root, and an animation that holds it still
 static const char s_skeleton[] = "skeleton dot\n"
@@ -246,6 +258,33 @@ static void play_checked(void)
               "a play that began on the Game ends on the Game");
 }
 
+// the state of the sounds of the play after one step of the editor
+static unsigned int sound_stated(void)
+{
+    (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path);
+    return EMBED_CALL(r2d_game_play.sound, R2dGameEditorCfg, .key = NULL);
+}
+
+// The sounds through a play, a pause, Mute Audio, and a second play
+static void sounds_checked(void)
+{
+    cli_check(sound_stated() == R2D_GAME_EDITOR_SILENT, "the sounds of a game that does not play are off");
+    cli_check((command_run("r2d-play") == 1) && (sound_stated() == AUDIO_SOUNDING), "Play puts the sounds on");
+    cli_check((command_run("r2d-pause") == 1) && (sound_stated() == AUDIO_PAUSED) && (command_run("r2d-pause") == 1) &&
+                  (sound_stated() == AUDIO_SOUNDING),
+              "a pause stops the sounds, and they go on after it");
+    EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = 1);
+    cli_check((sound_stated() == AUDIO_MUTED) && EMBED_CALL(r2d_game_play.muting, R2dGameEditorCfg, .key = NULL),
+              "Mute Audio takes the sounds out");
+    cli_check((command_run("r2d-play") == 1) && (sound_stated() == R2D_GAME_EDITOR_SILENT) &&
+                  (command_run("r2d-play") == 1) && (sound_stated() == AUDIO_MUTED),
+              "the next play is muted too");
+    EMBED_CALL(r2d_game_play.muted, R2dGameEditorCfg, .on = 0);
+    cli_check((sound_stated() == AUDIO_SOUNDING) && (command_run("r2d-play") == 1) &&
+                  (sound_stated() == R2D_GAME_EDITOR_SILENT),
+              "Mute Audio off puts the sounds on again, and the end of the play takes them out");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -275,6 +314,9 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
     file_written("room/play.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
+    char wave[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/tick.wav", .joined = wave);
+    (void)platform_file_written(wave, s_wave, sizeof(s_wave));
     const int place = view_file_open(s_root, "room/play.game", 40u, 120u, NULL, &why);
     // the place of the view is not negative, as checked
     cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}),
@@ -291,6 +333,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_CONSOLE);
     tabs_checked();
     play_checked();
+    sounds_checked();
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     return cli_on_check();
 }

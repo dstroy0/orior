@@ -191,7 +191,7 @@ static void editor_made(void)
 }
 
 // The whole text of the view made into the game, inside the call that reads the text. The game that ran before ends
-// first. The runner holds the world as it begins
+// first. The runner holds the world as it begins, and the sounds go on where the game plays
 static void editor_text_read(const EachTextLengthCfg *args)
 {
     (void)args->context;
@@ -215,6 +215,11 @@ static void editor_text_read(const EachTextLengthCfg *args)
         s_editor.running = 1u;
         s_editor.owed = 1u;
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
+        if (EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL))
+        {
+            EMBED_CALL(reddo2d_runner.sounded, Reddo2dRunnerCfg, .runner = &s_editor.runner,
+                       .sound = game_play_sound(&(GamePlayCfg){.runner = NULL}));
+        }
         game_body_read(&(GameBodyCfg){.world = &s_editor.runner.world});
         editor_tree_read();
         editor_made();
@@ -324,6 +329,8 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     if (!again && (s_editor.read != 0u) && (marks.serial == s_editor.serial) &&
         !game_texts_changed(&(GameTextsCfg){.play_read = &s_editor.runner.play}))
     {
+        EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_editor.runner.mixer,
+                   .state = game_play_sound(&(GamePlayCfg){.runner = NULL}));
         return editor_moved();
     }
     s_editor.serial = marks.serial;
@@ -457,6 +464,14 @@ int r2d_game_editor_moving(const R2dGameEditorCfg *args)
 {
     (void)args;
     return (s_editor.running != 0u) && game_play_moving(&(GamePlayCfg){.runner = NULL});
+}
+
+unsigned int r2d_game_editor_sound(const R2dGameEditorCfg *args)
+{
+    (void)args;
+    const AudioMixer *const mixer = &s_editor.runner.mixer;
+    const int sounds = (s_editor.running != 0u) && (mixer->sounds_count != 0u);
+    return sounds ? EMBED_ATOMIC_LOAD(&mixer->state) : R2D_GAME_EDITOR_SILENT;
 }
 
 void r2d_game_editor_given(const R2dGameEditorCfg *args)

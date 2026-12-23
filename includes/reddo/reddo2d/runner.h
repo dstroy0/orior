@@ -105,9 +105,12 @@ unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args);
 // The clock of `runner` begun at `speed` steps a second, else at the speed of its game, with no step yet. Then the
 // mixer begins on the sounds of the play and the device of the system opens. A system with no device gives no sound
 void reddo2d_runner_started(const Reddo2dRunnerCfg *args);
-// The clock of `runner` begun at the speed of its game, with no step and no rest. No sound begins. An editor holds the
-// world of the runner as it began, and draws it
+// The clock of `runner` begun at the speed of its game, with no step and no rest. The mixer begins with no sound. An
+// editor holds the world of the runner as it began, and draws it
 void reddo2d_runner_held(const Reddo2dRunnerCfg *args);
+// The mixer of `runner` begun on the sounds of the play, in the state `sound` of audio.h. The device of the system then
+// opens where the play has a sound. A system with no device gives no sound
+void reddo2d_runner_sounded(const Reddo2dRunnerCfg *args);
 // the whole steps of the time since the last read of the clock of `runner`, at most REDDO2D_RUNNER_STEPS_CAP
 unsigned int reddo2d_runner_due(const Reddo2dRunnerCfg *args);
 // The input `input` given to the world of `runner`, as a key or a pad. A key that repeats gives nothing. A blur lets go
@@ -139,6 +142,7 @@ struct Reddo2dRunnerCfg
     unsigned int height_max;
     unsigned int scale;
     unsigned int speed;
+    unsigned int sound;
     const Input *input;
     embed_i32 left;
     embed_i32 top;
@@ -162,8 +166,9 @@ typedef struct
     unsigned int (*stepped)(const Reddo2dRunnerCfg *args);
     void (*drawn)(const Reddo2dRunnerCfg *args);
     void (*ended)(const Reddo2dRunnerCfg *args);
+    void (*sounded)(const Reddo2dRunnerCfg *args);
 } Reddo2dRunnerNs;
-EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended);
+EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended, sounded);
 EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .begun = reddo2d_runner_begun,
     .rescaled = reddo2d_runner_rescaled,
@@ -175,6 +180,7 @@ EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .stepped = reddo2d_runner_stepped,
     .drawn = reddo2d_runner_drawn,
     .ended = reddo2d_runner_ended,
+    .sounded = reddo2d_runner_sounded,
 };
 
 #endif

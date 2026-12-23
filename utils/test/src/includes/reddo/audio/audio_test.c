@@ -6,9 +6,11 @@
 // a chunk past the end each refuse.
 //
 // The mixer adds each voice at its gain and clamps the sum to 16 bits. A sound that ends gives back its voice. Where
-// all voices play, an order takes the voice furthest into its sound. A full ring refuses an order. The lanes give the
-// same bits as the scalar form over many orders and many counts of frames. Last, the device of the system plays a
-// sound of silence where the system has an output, and its close stops its thread
+// all voices play, an order takes the voice furthest into its sound. A full ring refuses an order. A muted mixer gives
+// silence, and its voices go on. A paused mixer gives silence, and its voices stay where they are.
+//
+// The lanes give the same bits as the scalar form over many orders and many counts of frames. Last, the device of the
+// system plays a sound of silence where the system has an output, and its close stops its thread
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/audio/audio_device.h"
 #include "../../../ui/cli/cli_check.h"
@@ -186,6 +188,46 @@ static void mixes_checked(void)
     cli_check(fresh == 1u, "where all voices play, an order takes a voice");
 }
 
+// 1 where each of the `count` samples at `samples` is `sample`
+static int samples_are(const embed_i16 *samples, unsigned int count, embed_i16 sample)
+{
+    int same = 1;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        same = same && (samples[at] == sample);
+    }
+    return same;
+}
+
+// The states of a mixer over one sound of 8 frames, two frames at a time. The muted state passes over two frames, and
+// the paused state passes over none and leaves its order in the ring
+static void states_checked(void)
+{
+    static embed_i16 s_sound[16];
+    static embed_i16 s_out[4];
+    static AudioMixer s_mixer;
+    sound_filled(s_sound, 8u, 1000);
+    const AudioSound sounds[1] = {{s_sound, 8u}};
+    EMBED_CALL(audio.mixer_begun, AudioCfg, .mixer = &s_mixer, .sounds = sounds, .sounds_count = 1u);
+    (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_mixer, .sound = 0u, .gain = AUDIO_GAIN_ONE);
+    EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 2u);
+    cli_check(samples_are(s_out, 4u, 1000) && (s_mixer.voice_at[0] == 2u), "a mixer begins with its sound on");
+    EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_mixer, .state = AUDIO_MUTED);
+    EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 2u);
+    cli_check(samples_are(s_out, 4u, 0) && (s_mixer.voice_at[0] == 4u),
+              "a muted mixer gives silence, and its voice goes on");
+    EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_mixer, .state = AUDIO_PAUSED);
+    (void)EMBED_CALL(audio.played, AudioCfg, .mixer = &s_mixer, .sound = 0u, .gain = AUDIO_GAIN_ONE);
+    sound_filled(s_out, 2u, 77);
+    EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 2u);
+    cli_check(samples_are(s_out, 4u, 0) && (s_mixer.voice_at[0] == 4u) && (s_mixer.voices == 1u),
+              "a paused mixer gives silence, its voice stays, and its order waits");
+    EMBED_CALL(audio.stated, AudioCfg, .mixer = &s_mixer, .state = AUDIO_SOUNDING);
+    EMBED_CALL(audio.mixed, AudioCfg, .mixer = &s_mixer, .out = s_out, .count = 2u);
+    cli_check(samples_are(s_out, 4u, 2000) && (s_mixer.voice_at[0] == 6u) && (s_mixer.voices == 2u),
+              "after the pause the voice goes on, and the order starts its own");
+}
+
 // the next number of a generator of the same numbers on each run
 static unsigned int mix_next(unsigned int *seed)
 {
@@ -278,6 +320,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     waves_checked();
     mixes_checked();
+    states_checked();
     lanes_checked();
     device_checked();
     return cli_on_check();

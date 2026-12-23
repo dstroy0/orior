@@ -52,6 +52,11 @@ void audio_mixer_begun(const AudioCfg *args)
                                        .segment_count = AUDIO_ORDERS});
 }
 
+void audio_stated(const AudioCfg *args)
+{
+    EMBED_ATOMIC_STORE(&args->mixer->state, args->state);
+}
+
 unsigned int audio_played(const AudioCfg *args)
 {
     AudioMixer *const mixer = args->mixer;
@@ -187,15 +192,27 @@ static void mix_pass(AudioMixer *mixer, embed_i16 *out, unsigned int frames, int
     mix_clamped(out, mixer->sum, samples, lanes);
 }
 
-// The `count` frames at `out` mixed from `mixer` in passes of AUDIO_BLOCK, after the orders start their voices
+// The `count` frames at `out` mixed from `mixer` in passes of AUDIO_BLOCK, after the orders start their voices. A
+// paused mixer makes no pass. The frames of a muted mixer and of a paused one are silence
 static void mix_all(const AudioCfg *args, int lanes)
 {
     AudioMixer *const mixer = args->mixer;
-    mix_orders_taken(mixer);
-    for (unsigned int at = 0u; at < args->count; at += AUDIO_BLOCK)
+    // one read holds for the whole call, as the other thread can write the state at any time
+    const unsigned int state = EMBED_ATOMIC_LOAD(&mixer->state);
+    if (state != AUDIO_PAUSED)
     {
-        const unsigned int frames = ((args->count - at) < AUDIO_BLOCK) ? args->count - at : AUDIO_BLOCK;
-        mix_pass(mixer, &args->out[at * AUDIO_CHANNELS], frames, lanes);
+        mix_orders_taken(mixer);
+        for (unsigned int at = 0u; at < args->count; at += AUDIO_BLOCK)
+        {
+            const unsigned int frames = ((args->count - at) < AUDIO_BLOCK) ? args->count - at : AUDIO_BLOCK;
+            mix_pass(mixer, &args->out[at * AUDIO_CHANNELS], frames, lanes);
+        }
+    }
+    if (state != AUDIO_SOUNDING)
+    {
+        // the count of the frames widens to a size before the product
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = args->out, .val = 0,
+                   .bytes = (size_t)args->count * AUDIO_CHANNELS * sizeof(embed_i16));
     }
 }
 

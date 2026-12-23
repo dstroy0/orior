@@ -7,7 +7,7 @@
 
 // The play: whether the game plays, and whether the open of the 2D profiler started that play. Then whether the pause
 // is on, and whether the world owes one step. Then whether the next read of the clock drops its time, as after a pause.
-// Last, whether the world must begin again
+// Then whether the world must begin again. Last, whether Mute Audio is on
 typedef struct
 {
     unsigned int playing;
@@ -16,6 +16,7 @@ typedef struct
     unsigned int owed;
     unsigned int dropped;
     unsigned int again;
+    unsigned int muted;
 } GamePlay;
 
 static GamePlay s_play;
@@ -52,6 +53,17 @@ void r2d_game_editor_stepped(const R2dGameEditorCfg *args)
         s_play.paused = 1u;
         s_play.owed = 1u;
     }
+}
+
+void r2d_game_editor_muted(const R2dGameEditorCfg *args)
+{
+    s_play.muted = args->on ? 1u : 0u;
+}
+
+int r2d_game_editor_muting(const R2dGameEditorCfg *args)
+{
+    (void)args;
+    return s_play.muted != 0u;
 }
 
 int r2d_game_editor_playing(const R2dGameEditorCfg *args)
@@ -101,6 +113,12 @@ unsigned int game_play_due(const GamePlayCfg *args)
     const unsigned int steps = (s_play.dropped != 0u) ? 0u : due;
     s_play.dropped = 0u;
     return steps;
+}
+
+unsigned int game_play_sound(const GamePlayCfg *args)
+{
+    (void)args;
+    return (s_play.paused != 0u) ? AUDIO_PAUSED : ((s_play.muted != 0u) ? AUDIO_MUTED : AUDIO_SOUNDING);
 }
 
 int game_play_again(const GamePlayCfg *args)

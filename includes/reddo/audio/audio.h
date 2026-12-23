@@ -9,9 +9,13 @@
 // cells of the sounds.
 //
 // The mix adds AUDIO_LANES samples at a time where the compiler has vectors, and its scalar form gives the same bits
-// (audio_wave.c, audio_mix.c). The device of each system is a body of its own (audio_device.h)
+// (audio_wave.c, audio_mix.c). The device of each system is a body of its own (audio_device.h).
+//
+// The mixer has a state, one word that the thread of the game writes and the thread of the device reads. It puts the
+// sounds on, mutes them, or pauses them
 #ifndef AUDIO_H
 #define AUDIO_H
+#include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
 #include "memoria_anularis/memoria_anularis.h"
@@ -43,6 +47,12 @@ typedef struct AudioCfg AudioCfg;
 #define AUDIO_FULL 4u
 #define AUDIO_NO_DEVICE 5u
 
+// The states of a mixer. A muted mixer gives silence while its voices go on. A paused mixer gives silence too, but its
+// voices stay where they are and its orders wait in the ring
+#define AUDIO_SOUNDING 0u
+#define AUDIO_MUTED 1u
+#define AUDIO_PAUSED 2u
+
 // A sound: its frames, each a sample of the left and then of the right, and the count of its frames
 typedef struct
 {
@@ -58,7 +68,8 @@ typedef struct
 } AudioOrder;
 
 // The mixer: the sounds that its voices play. Then each voice with its sound, its next frame and its gain, and the
-// count of the voices that play. The sum of one pass comes next, then the ring of the orders and its bytes
+// count of the voices that play. The sum of one pass comes next, then the ring of the orders and its bytes. Last is the
+// state, an AUDIO_SOUNDING, AUDIO_MUTED or AUDIO_PAUSED
 typedef struct
 {
     const AudioSound *sounds;
@@ -70,6 +81,7 @@ typedef struct
     _Alignas(32) embed_i32 sum[AUDIO_BLOCK * AUDIO_CHANNELS];
     mmgr_ring orders;
     _Alignas(16) unsigned char order_bytes[AUDIO_ORDERS * sizeof(AudioOrder)];
+    embed_atomic_u32 state;
 } AudioMixer;
 
 // The frames of the sound that the `length` bytes at `text` hold, at AUDIO_RATE, into `frames_out`. The answer is
@@ -79,8 +91,10 @@ unsigned int audio_wave_counted(const AudioCfg *args);
 // audio_wave_counted gives. Each frame comes at AUDIO_RATE in two channels, between the two frames of the file on each
 // side of it. One channel goes to both. The answer is that of audio_wave_counted
 unsigned int audio_wave_read(const AudioCfg *args);
-// The mixer `mixer` begun with the `sounds_count` sounds at `sounds`, with no voice and no order
+// The mixer `mixer` begun with the `sounds_count` sounds at `sounds`, with no voice and no order, and its sounds on
 void audio_mixer_begun(const AudioCfg *args);
+// the state of `mixer` set to `state`. The next mix of the device takes it
+void audio_stated(const AudioCfg *args);
 // An order to play the sound `sound` of `mixer` at the gain `gain`, put in the ring. Only the thread of the game calls
 // this. The answer is AUDIO_READ, or AUDIO_FULL where the ring has no room
 unsigned int audio_played(const AudioCfg *args);
@@ -105,6 +119,7 @@ struct AudioCfg
     embed_i32 gain;
     embed_i16 *out;
     unsigned int count;
+    unsigned int state;
 };
 
 typedef struct
@@ -115,8 +130,9 @@ typedef struct
     unsigned int (*played)(const AudioCfg *args);
     void (*mixed)(const AudioCfg *args);
     void (*mixed_scalar)(const AudioCfg *args);
+    void (*stated)(const AudioCfg *args);
 } AudioNs;
-EMBED_TABLE_LAYOUT(AudioNs, wave_counted, wave_read, mixer_begun, played, mixed, mixed_scalar);
+EMBED_TABLE_LAYOUT(AudioNs, wave_counted, wave_read, mixer_begun, played, mixed, mixed_scalar, stated);
 EMBED_TABLE_STORAGE AudioNs audio EMBED_UNUSED = {
     .wave_counted = audio_wave_counted,
     .wave_read = audio_wave_read,
@@ -124,6 +140,7 @@ EMBED_TABLE_STORAGE AudioNs audio EMBED_UNUSED = {
     .played = audio_played,
     .mixed = audio_mixed,
     .mixed_scalar = audio_mixed_scalar,
+    .stated = audio_stated,
 };
 
 #endif
