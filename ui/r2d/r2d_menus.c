@@ -10,6 +10,7 @@
 #include "../gui/src/thread.h"
 #include "game/game_camera.h"
 #include "r2d.h"
+#include "view/skeletonview.h"
 
 // the open menus placed under their titles or beside their rows, and a frame owed
 static void menus_placed(R2d *r2d)
@@ -55,7 +56,7 @@ int r2d_command_named(const R2dCfg *args)
 int r2d_item_disabled(const CommandLineItem *item)
 {
     // a skeleton takes Frame Selected too (r2d_chrome.c)
-    if (!g_r2d.game &&
+    if ((g_r2d.work.open == &r2d_skeletonview_table) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
     {
         return 0;

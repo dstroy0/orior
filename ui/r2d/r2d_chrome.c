@@ -18,6 +18,7 @@
 #include "game/game_camera.h"
 #include "r2d.h"
 #include "view/gameview_play.h"
+#include "view/skeletonview.h"
 #include "view/viewpanels.h"
 
 // The items of the status bar, from the right: the frame on show, then the active animation
@@ -385,7 +386,7 @@ int r2d_command_run(const R2dCfg *args)
         return r2d_view_saved(r2d);
     }
     // the skeleton view frames its selection with its key F (ui/r2d/view/skeletonview_keys.c)
-    if (!r2d->game &&
+    if ((r2d->work.open == &r2d_skeletonview_table) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
     {
         return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
