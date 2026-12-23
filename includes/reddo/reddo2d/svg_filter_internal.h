@@ -7,7 +7,7 @@
 #ifndef REDDO2D_SVG_FILTER_INTERNAL_H
 #define REDDO2D_SVG_FILTER_INTERNAL_H
 
-#include "svg_internal.h"
+#include "svg_paint_internal.h"
 
 // the places of the results of the inputs that SVG names, before the results of the primitives
 #define SVG_FILTER_SOURCE 0u

@@ -12,7 +12,7 @@
 #include "../../arith/arith.h"
 #include "../../compositor/compositor.h"
 #include "../../platform/platform_pool.h"
-#include "svg_internal.h"
+#include "svg_paint_internal.h"
 
 // a mask has a box of -10%, -10%, 120% and 120% of what it applies to, where it gives none
 #define LAYER_MASK_EDGE -0.1f

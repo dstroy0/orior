@@ -8,7 +8,7 @@
 // radial gradient is the cone of circles from the focus circle fx, fy, fr to the circle cx, cy, r, as SVG 2 gives it.
 // A pixel takes the largest place along the cone whose circle holds it
 #include "../../arith/arith.h"
-#include "svg_internal.h"
+#include "svg_paint_internal.h"
 
 // A chain of gradients: each element, the first the one that the url names, and how many
 typedef struct

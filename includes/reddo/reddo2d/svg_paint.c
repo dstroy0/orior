@@ -12,7 +12,7 @@
 #include "../../arith/arith.h"
 #include "../../compositor/compositor.h"
 #include "../../platform/platform_pool.h"
-#include "svg_internal.h"
+#include "svg_paint_internal.h"
 
 // a source of the tile of a pattern, past the kinds of a gradient
 #define PAINT_PATTERN 4u

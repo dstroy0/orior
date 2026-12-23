@@ -9,7 +9,7 @@
 #include "../../codecs/base64/base64.h"
 #include "../../platform/platform_pool.h"
 #include "png_art.h"
-#include "svg_internal.h"
+#include "svg_paint_internal.h"
 
 // the head of a data url, and the head of a data url of a PNG in base64
 static const char s_data_head[] = "data:";

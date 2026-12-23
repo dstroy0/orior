@@ -189,4 +189,23 @@ void deflate_lengths(const unsigned long long *frequency, unsigned int count, un
 
 void deflate_codes(const unsigned char *lengths, unsigned int count, unsigned int *codes);
 
+// The tokens of the block at `start` with no match shorter than DEFLATE_LEAST_LONG, put after the DEFLATE_BLOCK_TOKENS
+// places of `tokens` (deflate_blocks.c)
+DeflateTokens deflate_rejoined(const DeflateMatcher *matcher, unsigned long long start, DeflateToken *tokens,
+                               unsigned long long count);
+
+// the fixed codes of the format
+void deflate_fixed_trees(DeflateTrees *fixed);
+
+// The block of the bytes of `part`, from the one of its two parses that takes fewer bits. `last` is 1 for the last block
+void deflate_block_written(DeflateWriter *writer, const DeflateTokens *parses, const EngineBytesRequest *part,
+                           const DeflateCodes *codes, DeflateRoom *room, unsigned int last);
+
+// The `in_bytes` bytes at `in` as stored blocks. No bytes give one empty block. `last` is 1 for the last block
+void deflate_write_stored(DeflateWriter *writer, const unsigned char *in, unsigned long long in_bytes,
+                          unsigned int last);
+
+// zeros up to the next whole byte
+void deflate_align(DeflateWriter *writer);
+
 #endif

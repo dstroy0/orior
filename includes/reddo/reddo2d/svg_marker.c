@@ -9,7 +9,7 @@
 // units. Its viewBox maps into markerWidth by markerHeight, and refX and refY lie on the vertex. Its children paint
 // apart, clip to its viewport where its overflow hides, and go over the layer of the shape
 #include "../../platform/platform_pool.h"
-#include "svg_internal.h"
+#include "svg_paint_internal.h"
 
 // a half turn in radians
 #define MARKER_PI 3.14159265358979f
