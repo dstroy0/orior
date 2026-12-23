@@ -4925,3 +4925,41 @@ room that it gets. The TIFF chunks go back into the holes that the table names. 
 zarr have no model yet.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The grid is scratch code.
+
+## The open chunks of a zarr writer without a limit of 64 (host)
+
+A zarr writer kept a table of 64 open chunks, and it refused a good store that needs more. The table is now a cell that
+the writer takes at its start. Its size is the most chunks that a grid of the set keeps open at one time.
+
+The count comes from the record of each chunk. Up to the first axis where a tile cuts a chunk, a tile meets whole chunks.
+A row of tiles on that axis meets the chunks across it, and every chunk on each later axis. The count stops at the
+members of the set. A damaged set thus names no larger table, and a set with more chunks than its grid gives an error.
+
+The choice of the tiles is as it was, and a shard of 64 chunks has the same bytes as before.
+
+| store | budget | open chunks | bytes that they hold | bytes that the run needs | peak of the process, KiB | result |
+|---|---:|---:|---:|---:|---:|---|
+| 64 raw chunks | 2,000,000 | 64 | 16,777,280 | 17,846,485 | 19,984 | back byte for byte |
+| 65 raw chunks | 2,000,000 | 65 | 17,039,425 | 18,108,937 | 20,496 | back byte for byte |
+| 81 raw chunks | 2,000,000 | 81 | 21,233,745 | 22,307,931 | 24,080 | back byte for byte |
+| 48 raw chunks of 2 MiB | 10,000,000 | 48 | 100,663,344 | 109,067,892 | 67,808 | the pool refuses it |
+| the same | 120,000,000 | none past a tile | | | 119,168 | back byte for byte |
+
+The old writer refused the stores of 65 and 81 chunks. Now arto prints a note where the open chunks, the set and a tile
+pass the budget. The note gives the bytes that the run needs, and it comes before the first crystal.
+
+The pool has 67,108,864 bytes at least, whatever the budget. Open chunks past the budget thus fit where the budget is
+small. Past the pool the run ends with an error. The store of 48 chunks got there after 25 seconds. A larger budget
+codes that store.
+
+| check | result |
+|---|---|
+| each grid of three axes with sizes, chunks and tiles of 1 to 4 | 64,000 grids go through to their end |
+| the same with the count of a misaligned tile one too small | fails |
+| the same with a tile of many whole chunks counted as one | fails |
+| damaged sets on ten pairs of writer and store, 20,000 each | 200,000 sets, 0 faults |
+| the organoid store from its older shard | back byte for byte |
+
+This settles the limit that the entry on damaged construction sets left open.
+
+Status: in the code, with the note in docs/arto.md.

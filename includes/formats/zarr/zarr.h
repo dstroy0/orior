@@ -158,8 +158,20 @@ extern "C"
     // of those chunks thus streams at one time. 0 where no chunk of the side streams
     unsigned long long zarr_shard_working(const EngineSideBytes *side);
 
-    // The chunks that a writer fills from tiles at one time at most
-#define ZARR_SHARD_OPEN_MAX 64u
+    // The chunks that the tiles of one image keep open at one time: their count, and the bytes of their elements or of
+    // their streams. Of all the images, it takes that whose open chunks hold the most bytes. `tile_elements` and
+    // `element_bytes` are of a tile of that image
+    typedef struct
+    {
+        unsigned long long chunks;
+        unsigned long long bytes;
+        unsigned long long tile_elements;
+        unsigned long long element_bytes;
+    } ZarrShardHeld;
+
+    // The most that the open chunks of a tiled image hold. Each count is 0 where every image goes whole. A chunk that
+    // streams holds what zarr_shard_working counts, and each other chunk its elements
+    ZarrShardHeld zarr_shard_open_held(const EngineSideBytes *side);
 
     // A chunk that the writer fills from the tiles of its image: its member, and the count of its elements that the
     // tiles gave. A chunk whose tiles come as runs of its bytes in order goes to its coder as they come, and `frame`
@@ -191,7 +203,8 @@ extern "C"
 
     // A writer of a store from its construction set and its images in order. `chunks` counts the chunk members it
     // gave, and `bytes` the bytes of every member it gave. `tile` is the next tile of a tiled image, and `open` holds
-    // the `opened` chunks that its tiles fill
+    // the `opened` chunks that its tiles fill. The table has room for `open_most`, the most that the grids of the side
+    // keep open at one time. It is a cell of the writer's own, which zarr_shard_released gives back
     typedef struct
     {
         const EngineSideBytes *side;
@@ -202,8 +215,9 @@ extern "C"
         unsigned long long bytes;
         ZarrShardGrid grid;
         unsigned long long tile;
-        ZarrShardOpen open[ZARR_SHARD_OPEN_MAX];
-        unsigned int opened;
+        ZarrShardOpen *open;
+        unsigned long long open_most;
+        unsigned long long opened;
     } ZarrShardWriter;
 
     // The writer begun over `side` with `sink` and its `context`, or NULL where the writer only checks. 0, or -1 with
@@ -248,7 +262,7 @@ extern "C"
     // -1 with the error set
     long long zarr_shard_ended(ZarrShardWriter *writer, EngineError *error);
 
-    // Each chunk that the writer still fills goes back to its pool, ended or not
+    // Each chunk that the writer still fills goes back to its pool, and then the writer's table, ended or not
     void zarr_shard_released(ZarrShardWriter *writer);
 
 #ifdef __cplusplus

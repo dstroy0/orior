@@ -1856,6 +1856,40 @@ static int entry_zarr_root(const char *source, const ZarrShardArray *array, char
     return ENGINE_CHECK(ok, root, error, ENGINE_ERROR_REQUEST);
 }
 
+// A note where the open chunks of a tiled image, its construction set and one of its tiles pass the budget of
+// `lanes_most` lanes. The writer holds a chunk that several tiles fill until the last of them comes. The note gives the
+// bytes that the run needs. `path` names the store or its shard
+static void entry_zarr_open_noted(const char *path, const EngineSideBytes *side, unsigned long long lanes_most)
+{
+    const ZarrShardHeld held = zarr_shard_open_held(side);
+    const unsigned long long budget = lanes_most * ENTRY_TILE_LANE_BYTES;
+    if ((lanes_most == 0ULL) || (held.chunks == 0ULL))
+    {
+        return;
+    }
+    const unsigned long long tile_lanes =
+        held.tile_elements * entry_parent_planes(KREP_PARENT_ELEMENT(held.element_bytes, 0u));
+    const unsigned long long rest = krep_construction_held(side) + (tile_lanes * ENTRY_TILE_LANE_BYTES);
+    if ((rest <= budget) && (held.bytes <= (budget - rest)))
+    {
+        return;
+    }
+    EngineNote engine_note;
+    engine_note_begun(&engine_note);
+    mmgr_line_put(&engine_note.line, "  ");
+    mmgr_line_put(&engine_note.line, path);
+    mmgr_line_put(&engine_note.line, ": the tiles keep up to ");
+    mmgr_line_decimal(&engine_note.line, held.chunks, 1u);
+    mmgr_line_put(&engine_note.line, " chunks of ");
+    mmgr_line_decimal(&engine_note.line, held.bytes, 1u);
+    mmgr_line_put(&engine_note.line, " bytes open at one time. The run needs about ");
+    mmgr_line_decimal(&engine_note.line, rest + held.bytes, 1u);
+    mmgr_line_put(&engine_note.line, " bytes, past its budget of ");
+    mmgr_line_decimal(&engine_note.line, budget, 1u);
+    mmgr_line_put(&engine_note.line, "\n");
+    engine_note_written(&engine_note);
+}
+
 // A zarr store's shard: a crystal for each image, an array at one channel, in the order of the arrays' paths. An
 // image past the budget goes as the crystals of its tiles. The writer codes each chunk again from its image or its
 // tiles as the crystals check. The store's files then come back whole
@@ -1889,6 +1923,10 @@ static int entry_zarr_shard_ingest(const EntryCrystalIngest *ingest)
             entry_zarr_tiles(&store, (working_lanes < left) ? (left - working_lanes) : 1ULL);
             ok = zarr_shard_tiled(&side, store.arrays, store.count, error) == 0L;
         }
+    }
+    if (ok)
+    {
+        entry_zarr_open_noted(ingest->source, &side, ingest->lanes_most);
     }
     entry_phase_timed(ENTRY_PHASE_SIDE, side_begun);
     record->source_read = ok ? 1ULL : 0ULL;
@@ -2511,6 +2549,10 @@ static int entry_zarr_shard_filed(const char *shard, const KrepShardPart *parts,
     writer.parent = KREP_PARENT_ZARR;
     int ok = ENGINE_CHECK(!to_file || (store.written != NULL), &store, error, ENGINE_ERROR_RESOURCE) &&
              (zarr_shard_begun(&writer.zarr, side, to_file ? entry_zarr_member_filed : NULL, &store, error) == 0L);
+    if (ok)
+    {
+        entry_zarr_open_noted(shard, side, lanes_most);
+    }
     if (ok && (entry_compression_slots() != NULL))
     {
         ok = entry_load_images(shard, parts, images, side, &writer, lanes_most, roots, record, error);

@@ -50,6 +50,8 @@ An image whose crystal does not fit `-M` goes into a shard, `.ksh`, as a grid of
 
 A FITS image cuts into square tiles. A zarr image cuts into slabs along its first axis: the largest run of planes that fits the budget. A slab reads its zstd chunk as a stream, and so it does not hold the whole chunk. The [compression workbook](https://github.com/dstroy0/orior/tree/main/theory/workbooks/compression) gives the three tile shapes that the zarr tiles tried, and their sizes and times.
 
+Slabs that cut a chunk of any other codec hold it until its last slab. Where those chunks pass `-M`, a note gives the bytes that the run needs. The pool then refuses a run that does not fit, and a larger `-M` codes it.
+
 ## The device
 
 The device build keeps the staging region of the device in the host pool. Its tiles thus fit `-M` less that region, and the pool of the device takes the same bytes. A decode or a check on the device takes the `-M` of the compress. The device codes the tiles of a batch in one launch, and it reads and writes through the platform's asynchronous calls.

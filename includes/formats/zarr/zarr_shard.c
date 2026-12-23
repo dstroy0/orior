@@ -440,21 +440,6 @@ long zarr_shard_side(const ZarrShardRequest *request)
     return ok ? 0L : (long)ZARR_ERROR;
 }
 
-long zarr_shard_begun(ZarrShardWriter *writer, const EngineSideBytes *side, ZarrShardSink sink, void *context,
-                      EngineError *error)
-{
-    if ((writer == NULL) || (error == NULL))
-    {
-        return (long)ZARR_ERROR;
-    }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer, .bytes = sizeof(*writer), .val = 0);
-    writer->side = side;
-    writer->sink = sink;
-    writer->context = context;
-    return ZARR_CHECK((side != NULL) && (side->leaves != 0ULL), writer, error, ENGINE_ERROR_REQUEST) ? 0L
-                                                                                                     : (long)ZARR_ERROR;
-}
-
 // A chunk's record as the writer reads it
 typedef struct
 {
@@ -722,6 +707,16 @@ long zarr_shard_tiled(EngineSideBytes *side, const ZarrShardArray *arrays, unsig
     return ok ? 0L : (long)ZARR_ERROR;
 }
 
+// The bytes that a chunk holds while it streams: its frame, its coder's stream and the stream of its read
+static unsigned long long zarr_shard_stream_bytes(const EngineSideBytes *side, unsigned long long member,
+                                                  const ZarrShardChunk *chunk)
+{
+    const unsigned long long raw_bytes = side->pixel_stored[member] * chunk->element_bytes;
+    const int level = (int)chunk->level;
+    return side->member_bytes[member] + 1ULL + zstd_libzstd_stream_held(raw_bytes, level) +
+           zstd_stream_held(zstd_libzstd_window(raw_bytes, level));
+}
+
 unsigned long long zarr_shard_working(const EngineSideBytes *side)
 {
     unsigned long long most = 0ULL;
@@ -752,13 +747,116 @@ unsigned long long zarr_shard_working(const EngineSideBytes *side)
         {
             continue;
         }
-        const unsigned long long raw_bytes = side->pixel_stored[member] * chunk.element_bytes;
-        const int level = (int)chunk.level;
-        const unsigned long long one = side->member_bytes[member] + 1ULL + zstd_libzstd_stream_held(raw_bytes, level) +
-                                       zstd_stream_held(zstd_libzstd_window(raw_bytes, level));
+        const unsigned long long one = zarr_shard_stream_bytes(side, member, &chunk);
         most = ((open * one) > most) ? (open * one) : most;
     }
     return most;
+}
+
+// The chunks of the grid of `chunk` that its tiles keep open at one time, `leaves` at most. 0 where the image goes
+// whole. The tiles go in the array's order. Up to the first axis where a tile cuts a chunk, a tile meets whole chunks
+// alone. A row of tiles on that axis meets the chunks across it, and every chunk on each axis after it. Those stay open
+// from one tile to the next, and with no such axis a chunk ends in the tile that opens it
+static unsigned long long zarr_shard_open_count(const ZarrShardChunk *chunk, unsigned long long leaves)
+{
+    unsigned long long open = 1ULL;
+    int cut = 0;
+    for (unsigned int axis = 0u; axis < chunk->rank; axis += 1u)
+    {
+        if (axis == chunk->channel_axis)
+        {
+            continue;
+        }
+        const unsigned long long tile = chunk->tile[axis];
+        const unsigned long long width = chunk->chunk[axis];
+        if (tile == 0ULL)
+        {
+            return 0ULL;
+        }
+        unsigned long long across = (chunk->size[axis] / width) + (((chunk->size[axis] % width) != 0ULL) ? 1ULL : 0ULL);
+        if ((cut == 0) && (tile != chunk->size[axis]))
+        {
+            cut = (tile % width) != 0ULL;
+            // a tile that divides the chunk meets one, and any other may start and end inside a chunk
+            across = (cut == 0) ? (tile / width) : (((width % tile) == 0ULL) ? 1ULL : ((tile / width) + 2ULL));
+        }
+        // a count past the side's own chunks stops there, and so no product wraps
+        open = (across > (leaves / open)) ? leaves : (open * across);
+    }
+    return (cut != 0) ? open : 1ULL;
+}
+
+ZarrShardHeld zarr_shard_open_held(const EngineSideBytes *side)
+{
+    ZarrShardHeld held = {0ULL, 0ULL, 0ULL, 0ULL};
+    ZarrShardChunk chunk;
+    for (unsigned long long member = 0ULL; (side != NULL) && (member < side->leaves); member += 1ULL)
+    {
+        const int read = (side->pixel_stored[member] != 0ULL) && zarr_shard_chunk_read(side, member, &chunk);
+        const unsigned long long open = read ? zarr_shard_open_count(&chunk, side->leaves) : 0ULL;
+        if (open == 0ULL)
+        {
+            continue;
+        }
+        // A chunk streams where a tile cuts it and it lies whole inside its array, as zarr_shard_working takes it
+        int streamed = (chunk.kind == ZARR_SHARD_ZSTD) && (chunk.checksum == 0ULL) && (chunk.big_endian == 0ULL);
+        int cut = 0;
+        unsigned long long tile_elements = 1ULL;
+        for (unsigned int axis = 0u; axis < chunk.rank; axis += 1u)
+        {
+            const int channel = axis == chunk.channel_axis;
+            streamed = streamed && (channel || (chunk.chunk[axis] <= (chunk.size[axis] - chunk.start[axis])));
+            cut = cut || (!channel && (chunk.tile[axis] < chunk.chunk[axis]));
+            tile_elements *= channel ? 1ULL : chunk.tile[axis];
+        }
+        const unsigned long long one = (streamed && cut) ? zarr_shard_stream_bytes(side, member, &chunk)
+                                                         : ((side->pixel_stored[member] * chunk.element_bytes) + 1ULL);
+        const unsigned long long bytes = (one > (~0ULL / open)) ? ~0ULL : (open * one);
+        if (bytes > held.bytes)
+        {
+            held = (ZarrShardHeld){open, bytes, tile_elements, chunk.element_bytes};
+        }
+    }
+    return held;
+}
+
+// The table of the open chunks, with room for the most that a grid of the side keeps open. It lasts as long as its
+// chunks do, and so it lies on their tier, under them. 1, or 0 with the error set
+static int zarr_shard_open_tabled(ZarrShardWriter *writer, EngineError *error)
+{
+    const EngineSideBytes *const side = writer->side;
+    ZarrShardChunk chunk;
+    for (unsigned long long member = 0ULL; member < side->leaves; member += 1ULL)
+    {
+        const int read = (side->pixel_stored[member] != 0ULL) && zarr_shard_chunk_read(side, member, &chunk);
+        const unsigned long long open = read ? zarr_shard_open_count(&chunk, side->leaves) : 0ULL;
+        writer->open_most = (open > writer->open_most) ? open : writer->open_most;
+    }
+    if (writer->open_most != 0ULL)
+    {
+        writer->open = (ZarrShardOpen *)platform_cell_cleared(writer->open_most, sizeof(ZarrShardOpen),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    }
+    return ZARR_CHECK((writer->open_most == 0ULL) || (writer->open != NULL), &writer->open, error,
+                      ENGINE_ERROR_RESOURCE);
+}
+
+long zarr_shard_begun(ZarrShardWriter *writer, const EngineSideBytes *side, ZarrShardSink sink, void *context,
+                      EngineError *error)
+{
+    if ((writer == NULL) || (error == NULL))
+    {
+        return (long)ZARR_ERROR;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer, .bytes = sizeof(*writer), .val = 0);
+    writer->side = side;
+    writer->sink = sink;
+    writer->context = context;
+    if (!ZARR_CHECK((side != NULL) && (side->leaves != 0ULL), writer, error, ENGINE_ERROR_REQUEST))
+    {
+        return (long)ZARR_ERROR;
+    }
+    return zarr_shard_open_tabled(writer, error) ? 0L : (long)ZARR_ERROR;
 }
 
 // The grid of the image `image` from the record of its first chunk into `grid`. 1 where the side holds a chunk of the
@@ -910,7 +1008,7 @@ static void zarr_shard_box_copied(const ZarrShardChunk *chunk, const unsigned lo
 static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long long member,
                                         const ZarrShardChunk *chunk, int streamed, EngineError *error)
 {
-    for (unsigned int at = 0u; at < writer->opened; at += 1u)
+    for (unsigned long long at = 0ULL; at < writer->opened; at += 1ULL)
     {
         if (writer->open[at].member == member)
         {
@@ -919,8 +1017,8 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
     }
     const unsigned long long elements = writer->side->pixel_stored[member];
     const unsigned long long bytes = chunk->element_bytes;
-    // the place past the table is the count itself, and so the test comes before the first write
-    if (!ZARR_CHECK(writer->opened < ZARR_SHARD_OPEN_MAX, &writer->opened, error, ENGINE_ERROR_RESOURCE))
+    // the table has room for each chunk of a grid, and only a damaged side opens more than its grid has
+    if (!ZARR_CHECK(writer->opened < writer->open_most, &writer->opened, error, ENGINE_ERROR_LOGIC))
     {
         return NULL;
     }
@@ -942,7 +1040,7 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
             platform_cell_released(open->frame, platform_place_g_program_owner);
             return NULL;
         }
-        writer->opened += 1u;
+        writer->opened += 1ULL;
         return open;
     }
     unsigned char *const raw =
@@ -966,7 +1064,7 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &raw[element * bytes], .src = fill, .bytes = (size_t)bytes);
     }
     open->raw = raw;
-    writer->opened += 1u;
+    writer->opened += 1ULL;
     return open;
 }
 
@@ -1208,14 +1306,14 @@ long zarr_shard_tile(ZarrShardWriter *writer, const unsigned char *elements, uns
                  ? zarr_shard_frame_given(writer, member, open->frame, zstd_libzstd_stream_ended(&open->stream), error)
                  : zarr_shard_chunk_given(writer, member, &chunk, open->raw, error);
         zarr_shard_open_released(open);
-        writer->opened -= 1u;
+        writer->opened -= 1ULL;
         *open = writer->open[writer->opened];
     }
     writer->tile += 1ULL;
     // the image ends with its last tile, and each of its chunks is then whole
     if (ok && (writer->tile == grid->tiles))
     {
-        ok = ZARR_CHECK(writer->opened == 0u, &writer->opened, error, ENGINE_ERROR_LOGIC);
+        ok = ZARR_CHECK(writer->opened == 0ULL, &writer->opened, error, ENGINE_ERROR_LOGIC);
         writer->image += 1ULL;
         writer->tile = 0ULL;
     }
@@ -1224,13 +1322,16 @@ long zarr_shard_tile(ZarrShardWriter *writer, const unsigned char *elements, uns
 
 void zarr_shard_released(ZarrShardWriter *writer)
 {
-    for (unsigned int at = 0u; (writer != NULL) && (at < writer->opened); at += 1u)
+    for (unsigned long long at = 0ULL; (writer != NULL) && (at < writer->opened); at += 1ULL)
     {
         zarr_shard_open_released(&writer->open[at]);
     }
     if (writer != NULL)
     {
-        writer->opened = 0u;
+        platform_cell_released(writer->open, platform_place_g_program_owner);
+        writer->open = NULL;
+        writer->open_most = 0ULL;
+        writer->opened = 0ULL;
     }
 }
 
