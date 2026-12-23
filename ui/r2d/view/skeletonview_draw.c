@@ -36,9 +36,14 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
     // a pick is 1 or 0
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->posing,
                .text = r2d_skeletonview_pose, .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_POSE));
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->creating,
+               .text = r2d_skeletonview_create,
+               .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_CREATE));
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
     {
-        const int picked = (at == args->shown->tool) || (at == R2D_SKELETONVIEW_TOOLS + args->shown->axes);
+        // Pose and Create have numbers past the tools of this row, and light no word of it
+        const int picked = ((at < R2D_SKELETONVIEW_TOOLS) && (at == args->shown->tool)) ||
+                           (at == R2D_SKELETONVIEW_TOOLS + args->shown->axes);
         // a pick is 1 or 0
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->words[at],
                    .text = r2d_skeletonview_words[at], .lit = (unsigned long long)picked);

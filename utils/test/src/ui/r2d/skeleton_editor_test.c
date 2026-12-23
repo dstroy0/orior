@@ -4151,6 +4151,97 @@ static void compensate_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The Create tool and the bone length tool of Spine. A press with Create makes a bone under the selected bone, and its
+// drag gives the turn and the length. With Shift the parent stays the selection. With Alt the selected bone takes a new
+// place, and its child bone stays. A drag of the tip changes the length, and with Alt the child bone goes with it. A
+// press of the right button goes back to the tool before
+static void bone_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    static const char s_limb[] = "skeleton limb\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root length 4\n"
+                                 "bone root.hand x 4 y 4 length 3\n";
+    file_written("skel/limb.skeleton", s_limb);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/limb.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/limb.skeleton", s_limb, 1ULL);
+    (void)editor_stepped(key, "skel/limb.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    (void)arm_pressed(work, frame, glyphs, 2.0f, 0.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_CREATING) == (int)WORK_TAKEN) &&
+                  (shown_read().tool == R2D_SKELETON_TOOL_CREATE),
+              "the toolbar picks Create");
+    int parent_x = 0;
+    int parent_y = 0;
+    const int found =
+        part_found(work, frame, glyphs, R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_TOOLS + 1u, &parent_x, &parent_y);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(found && (pixel_at(raster, parent_x, parent_y) == palette->surface), "Create lights no word of the axes");
+    const Rect box = arm_box(frame);
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_VIEWPORT, .x = arm_pixel(box, -6.0f), .y = arm_row(box, 6.0f));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().tool == REDDO2D_TOOL_ROTATE, "a press of the right button goes back to the tool before");
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "n",
+                     .length = 1ULL);
+    cli_check((arm_pressed(work, frame, glyphs, -4.0f, -4.0f, 0u) == WORK_EDITED) &&
+                  view_holds(key, "bone root.hand x 4 y 4 length 3\nbone root.bone x -4 y -4\n"),
+              "a press with Create makes a bone under the selected bone");
+    cli_check((arm_moved(work, frame, glyphs, -4.0f, 0.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root.bone x -4 y -4 rotation 90 length 4\n"),
+              "the drag points the new bone and gives its length");
+    Position cursor = {0ULL, 0ULL};
+    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 7ULL),
+              "the new bone is the selection");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, "bone root.bone") && view_holds(key, "bone root length 4\n"),
+              "one undo takes back the new bone and its drag");
+    (void)arm_pressed(work, frame, glyphs, -4.0f, -4.0f, MOD_SHIFT);
+    cli_check(view_holds(key, "bone root.bone x -4 y -4\n") &&
+                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 5ULL),
+              "with Shift the parent stays the selection");
+    arm_undone(work, frame, glyphs, key);
+    (void)arm_pressed(work, frame, glyphs, 1.0f, 0.0f, MOD_ALT);
+    cli_check((arm_moved(work, frame, glyphs, 1.0f, 3.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 3 x 1 y 0 rotation 90\nbone root.hand x 4 y -3 length 3 rotation "
+                                  "-90\n"),
+              "with Alt the selected bone takes a new place, and its child bone stays");
+    arm_undone(work, frame, glyphs, key);
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "c",
+                     .length = 1ULL);
+    cli_check((arm_pressed(work, frame, glyphs, 4.0f, 0.0f, 0u) == WORK_TAKEN) &&
+                  (arm_moved(work, frame, glyphs, 6.0f, 1.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 6\nbone root.hand x 4 y 4 length 3\n"),
+              "a drag of the tip of the selected bone changes its length");
+    cli_check((moved_to(work, frame, glyphs, arm_pixel(box, 7.0f), arm_row(box, 0.0f), MOD_ALT) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 7\nbone root.hand x 7 y 4 length 3\n"),
+              "with Alt the child bone goes with the tip");
+    cli_check((arm_moved(work, frame, glyphs, 5.0f, 0.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 5\nbone root.hand x 4 y 4 length 3\n"),
+              "with Alt let go the child bone goes back");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "bone root length 4\nbone root.hand x 4 y 4 length 3\n"),
+              "one undo takes back the drag of the tip");
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = arm_pixel(box, 4.0f),
+               .y = arm_row(box, 0.0f));
+    const float *const tip = shown_read().bone_tip;
+    const int marked =
+        (tip != NULL) && near(tip[0], shown_read().bones[0].x1) && near(tip[1], shown_read().bones[0].y1);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = R2D_SKELETON_TOOL_CREATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    cli_check(marked && (shown_read().bone_tip == NULL),
+              "a mark shows on the tip under the pointer, and goes out with the tool");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The selection as Spine makes it. With no selection, a drag in empty space selects the bones in a box, and the middle
 // button does so over a selection too. With a bone as the selection, the drag from empty space moves it. Page Up and
 // Page Down go through the last selections. Ctrl and a digit keep a group, and the digit selects it
@@ -4563,6 +4654,7 @@ int program_main(int word_count, char **words)
     vertices_values_checked(&work, &frame, &glyphs);
     compensate_checked(&work, &frame, &glyphs);
     selects_checked(&work, &frame, &glyphs);
+    bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

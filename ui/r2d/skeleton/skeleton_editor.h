@@ -593,6 +593,10 @@ typedef struct
     // the origin of Rotate and Scale on the vertices, NULL for none, and whether a circle shows round it
     const float *origin;
     int origin_circled;
+    // the tip of a selected bone under the pointer, which a press takes for its length, and NULL for none
+    const float *bone_tip;
+    // the tool before the one on now, which a press of the right button in the viewport picks
+    unsigned int tool_last;
     unsigned int path_editing;
     unsigned int path_tool;
     const float *shape_places;
@@ -752,6 +756,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args);
 // The Pose tool of Spine, after Rotate, Translate, Scale and Shear of edit.h. It keys the timelines of the tools that
 // its drag changes, and has no key button of its own
 #define R2D_SKELETON_TOOL_POSE REDDO2D_TOOLS
+// The Create tool of Spine. It makes bones in setup mode alone
+#define R2D_SKELETON_TOOL_CREATE (R2D_SKELETON_TOOL_POSE + 1u)
 // the most vertices of the outlines of a frame that the editor shows: a frame with more shows no outline
 #define R2D_SKELETON_OUTLINE_VERTICES 16384u
 // the words of the bits of the selected bones, one bit for each bone in the order of the skeleton
@@ -1537,6 +1543,35 @@ EMBED_TABLE_LAYOUT(R2dSkeletonOriginNs, pressed, pointed);
 EMBED_TABLE_STORAGE R2dSkeletonOriginNs r2d_skeleton_origin EMBED_UNUSED = {
     .pressed = r2d_skeleton_origin_pressed,
     .pointed = r2d_skeleton_origin_pointed,
+};
+
+// The keys of a press of the Create tool. Alt of Spine puts the selected bone in a new place, and Shift keeps the
+// parent as the selection
+#define R2D_SKELETON_CREATE_AGAIN 1u
+#define R2D_SKELETON_CREATE_KEEPS 2u
+
+// A press of the Create tool at `x`, `y` in the view `key`, with the keys `keep`. It makes a bone under the selected
+// bone, and the moves of the drag point the bone and give its length. The answer is the line from 1 of the selection.
+// It is 0 in animate mode, or where the selection is no bone (skeleton_editor_bone.c). The next two are in that file
+// too
+unsigned long long r2d_skeleton_bone_created(const R2dSkeletonEditorCfg *args);
+// A press at `x`, `y` on the tip of a selected bone, inside `grip` of it, in setup mode with Rotate, Translate or
+// Scale. The drag then changes the length of each selected bone. 1, or 0 where the press is on none
+int r2d_skeleton_bone_tipped(const R2dSkeletonEditorCfg *args);
+// the pointer moved to `x`, `y` with no press, and `at` is 1 where it is on the viewport
+void r2d_skeleton_bone_pointed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned long long (*created)(const R2dSkeletonEditorCfg *args);
+    int (*tipped)(const R2dSkeletonEditorCfg *args);
+    void (*pointed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonBoneNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneNs, created, tipped, pointed);
+EMBED_TABLE_STORAGE R2dSkeletonBoneNs r2d_skeleton_bone EMBED_UNUSED = {
+    .created = r2d_skeleton_bone_created,
+    .tipped = r2d_skeleton_bone_tipped,
+    .pointed = r2d_skeleton_bone_pointed,
 };
 
 // The tools of Edit Path of Spine. New makes the path again from new knots. Create puts a knot on a curve, and Delete

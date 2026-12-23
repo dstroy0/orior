@@ -25,7 +25,7 @@ typedef struct Reddo2dPoseCfg Reddo2dPoseCfg;
 #define REDDO2D_POSE_BONE_WORDS (REDDO2D_BONES / 64u)
 #define REDDO2D_POSE_CONSTRAINT_WORDS ((REDDO2D_CONSTRAINTS + 63u) / 64u)
 
-// the values of a bone that its matrix comes from, and its inherit
+// the values of a bone that its matrix comes from, its length along its axis x, and its inherit
 typedef struct
 {
     float x;
@@ -35,6 +35,7 @@ typedef struct
     float scale_y;
     float shear_x;
     float shear_y;
+    float length;
     unsigned int inherit;
 } Reddo2dPoseValues;
 

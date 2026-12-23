@@ -52,6 +52,7 @@ extern const char *const r2d_skeletonview_modes[R2D_SKELETONVIEW_MODES];
 extern const char *const r2d_skeletonview_icons[R2D_SKELETONVIEW_CONTROLS];
 extern const char r2d_skeletonview_auto[];
 extern const char r2d_skeletonview_pose[];
+extern const char r2d_skeletonview_create[];
 extern const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS];
 extern const char *const r2d_skeletonview_tabs[R2D_SKELETONVIEW_TABS];
 extern const char *const r2d_skeletonview_plot_words[R2D_SKELETONVIEW_PLOT_WORDS];
@@ -110,6 +111,7 @@ typedef struct
     Rect automatic;
     Rect compensating[R2D_SKELETONVIEW_COMPENSATE_WORDS];
     Rect posing;
+    Rect creating;
     Rect tabs[R2D_SKELETONVIEW_TABS];
     Rect plotting[R2D_SKELETONVIEW_PLOT_WORDS];
     Rect foot;

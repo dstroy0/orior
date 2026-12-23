@@ -201,9 +201,10 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
         // a digit less the digit 0 is from 0 to 9
         return keys_selected(args, (unsigned int)(args->text[0] - '0'));
     }
-    // The keys of Spine for its tools, in the order of the tools: C Rotate, V Translate, X Scale, Z Shear, then B Pose.
-    // The bit 0x20 folds a capital letter to its small letter, and the fold of a byte stays inside a byte
-    static const char s_tool_keys[R2D_SKELETON_TOOL_POSE + 1u] = {'c', 'v', 'x', 'z', 'b'};
+    // The keys of Spine for its tools, in the order of the tools. They are C Rotate, V Translate, X Scale, Z Shear,
+    // then B Pose and N Create. The bit 0x20 folds a capital letter to its small letter, and the fold of a byte stays
+    // inside a byte
+    static const char s_tool_keys[R2D_SKELETON_TOOL_CREATE + 1u] = {'c', 'v', 'x', 'z', 'b', 'n'};
     const char *const tool =
         (args->length == 1ULL)
             ? cellul.chr(&(CatenaFinitaCfg){
@@ -213,7 +214,7 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
     {
         R2dSkeletonEditorShown shown;
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-        // the place of the key in the table is the tool, at most 4
+        // the place of the key in the table is the tool, at most 5
         EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = (unsigned int)(tool - s_tool_keys),
                    .axes = shown.axes);
         return WORK_TAKEN;

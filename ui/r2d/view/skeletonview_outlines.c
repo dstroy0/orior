@@ -201,6 +201,11 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     }
     skeletonview_mesh_edges_draw(args);
     outlines_origin(args);
+    if (shown->bone_tip != NULL)
+    {
+        const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
+        skeletonview_frame_mark(args, shown->bone_tip, 0u, half, args->work->palette->signal);
+    }
 }
 
 // The paperclip icon `at` of R2D_SKELETON_TREE_CLIP_* in `rect`. It stands in the text color for the attachment that

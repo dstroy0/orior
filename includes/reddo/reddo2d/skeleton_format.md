@@ -440,6 +440,15 @@ In setup mode, a drag moves the selected vertices, and the block of the attachme
 knot by the same angle. With Alt, the handle moves alone, and with Shift, it keeps its angle. A weighted vertex moves
 the place of the vertex on each of its bones. The writes of one drag undo as one step.
 
+Create makes bones in setup mode, with the key N. A press makes a bone under the selected bone, with its origin there,
+and the drag from there points the bone and gives its `length`. The new bone becomes the selection, and with Shift the
+parent stays it. With Alt, the press and its drag put the selected bone there again, and its child bones and its
+attachments stay in their place. In a skeleton with no bone, the press makes the bone `root`.
+
+With Rotate, Translate or Scale in setup mode, a mark shows on the tip of a selected bone while the pointer is on it.
+A drag from there changes the `length` of each selected bone, and with Alt each child bone goes with the tip. A press
+of the right button in the viewport picks the tool before.
+
 Images and Bones under the axes are Compensation of Spine. With Images on, a change of a bone leaves its attachments in
 their place, and with Bones on it leaves its child bones there. Each takes the opposite transform in its statement or
 its block, and one undo takes back all of them. In animate mode Bones gives each child bone a change, and Images does

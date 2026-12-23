@@ -83,6 +83,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
                                                     .scale_y = (float)value[REDDO2D_BONE_SCALE_Y],
                                                     .shear_x = (float)value[REDDO2D_BONE_SHEAR_X],
                                                     .shear_y = (float)value[REDDO2D_BONE_SHEAR_Y],
+                                                    .length = (float)value[REDDO2D_BONE_LENGTH],
                                                     .inherit = (unsigned int)value[REDDO2D_BONE_INHERIT]};
     }
     for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)

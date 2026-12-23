@@ -182,6 +182,8 @@
 // from here on, Images and Bones of Compensation, under the axes
 #define R2D_SKELETONVIEW_COMPENSATE 0x1300000u
 #define R2D_SKELETONVIEW_COMPENSATE_WORDS 2u
+// the Create tool, under the Pose tool
+#define R2D_SKELETONVIEW_CREATING 0x1400000u
 // the parts of the pane of the image resize from R2D_SKELETONVIEW_RESIZE: the ground, then Yes and No
 #define R2D_SKELETONVIEW_RESIZE 0x1100000u
 #define R2D_SKELETONVIEW_RESIZE_YES 1u

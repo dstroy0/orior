@@ -308,6 +308,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .vertex_picks = editor->vertex_picks,
         .origin = skeleton_editor_origin(),
         .origin_circled = skeleton_editor_origin_circled(),
+        .bone_tip = skeleton_editor_bone_tip(),
+        .tool_last = editor->tool_last,
         // Edit Path shows only in setup mode, with a path, a `boundingbox` or a clip as the selection
         .path_editing =
             (editor->path_editing && (editor->shape != 0u) && (editor->mode == R2D_SKELETON_EDITOR_SETUP)) ? 1u : 0u,
@@ -341,8 +343,13 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_editor_picked(const R2dSkeletonEditorCfg *args)
 {
-    g_skeleton_editor.tool = args->tool;
-    g_skeleton_editor.axes = args->axes;
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    // animate mode makes no bone
+    const int refused = (args->tool == R2D_SKELETON_TOOL_CREATE) && (editor->mode == R2D_SKELETON_EDITOR_ANIMATE);
+    const unsigned int tool = refused ? editor->tool : args->tool;
+    editor->tool_last = (tool != editor->tool) ? editor->tool : editor->tool_last;
+    editor->tool = tool;
+    editor->axes = args->axes;
 }
 
 unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)

@@ -113,6 +113,8 @@ void r2d_skeleton_editor_moded(const R2dSkeletonEditorCfg *args)
     const int animate = args->mode == R2D_SKELETON_EDITOR_ANIMATE;
     editor->mode = animate ? R2D_SKELETON_EDITOR_ANIMATE : R2D_SKELETON_EDITOR_SETUP;
     editor->playing = animate ? editor->playing : 0;
+    // animate mode makes no bone, and the tool before Create takes over
+    editor->tool = (animate && (editor->tool == R2D_SKELETON_TOOL_CREATE)) ? editor->tool_last : editor->tool;
     if (animate && (editor->span.frames == 0u))
     {
         play_span_read((editor->head.spans != 0u) ? 0u : REDDO2D_NONE);

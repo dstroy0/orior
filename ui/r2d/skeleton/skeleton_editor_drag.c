@@ -160,6 +160,10 @@ static void drag_line_written(const EachTextLengthCfg *args)
 
 int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
 {
+    if (skeleton_editor_bone_held())
+    {
+        return skeleton_editor_bone_dragged(args);
+    }
     if (skeleton_editor_mesh_held())
     {
         return skeleton_editor_mesh_dragged(args->x, args->y, args->grip, args->keep);
@@ -252,6 +256,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     s_skeleton_drag.written = 0;
     skeleton_editor_values_released();
     skeleton_editor_compensate_released();
+    skeleton_editor_bone_released();
     skeleton_editor_picks_released();
     skeleton_editor_vertices_released();
     skeleton_editor_region_released();

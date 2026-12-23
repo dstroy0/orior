@@ -10,14 +10,15 @@
 
 // the least length of an axis, a determinant or a scale that a tool divides by
 #define EDIT_SMALL 0.0001f
-// the values of a bone that a tool changes: the place, the turn, the scale and the shear
-#define EDIT_KEYS (REDDO2D_BONE_SHEAR_Y + 1u)
+// the values of a bone that a tool changes: the place, the turn, the scale, the shear and the length
+#define EDIT_KEYS (REDDO2D_BONE_LENGTH + 1u)
 
 // the degrees of a step of Rotate with Shift
 #define EDIT_ROTATION_STEP 15.0f
 
 // the words of the keys that a tool changes, in the order of the values of a bone (skeleton.h)
-static const char *const s_edit_keys[EDIT_KEYS] = {"x", "y", "rotation", "scaleX", "scaleY", "shearX", "shearY"};
+static const char *const s_edit_keys[EDIT_KEYS] = {"x",      "y",      "rotation", "scaleX",
+                                                   "scaleY", "shearX", "shearY",   "length"};
 
 // a matrix of the drag as the pose holds one
 static PoseMatrix edit_matrix(Reddo2dEditMatrix matrix)
@@ -193,10 +194,10 @@ float edit_rounded(float value, float round)
 unsigned int edit_values_rounded(Reddo2dPoseValues *values, const Reddo2dPoseValues *from, unsigned int keys)
 {
     const float before[EDIT_KEYS] = {from->x,       from->y,       from->rotation, from->scale_x,
-                                     from->scale_y, from->shear_x, from->shear_y};
+                                     from->scale_y, from->shear_x, from->shear_y,  from->length};
     unsigned int differs = 0u;
     float *const value[EDIT_KEYS] = {&values->x,       &values->y,       &values->rotation, &values->scale_x,
-                                     &values->scale_y, &values->shear_x, &values->shear_y};
+                                     &values->scale_y, &values->shear_x, &values->shear_y,  &values->length};
     for (unsigned int key = 0u; key < EDIT_KEYS; key += 1u)
     {
         const int scale = (key == REDDO2D_BONE_SCALE_X) || (key == REDDO2D_BONE_SCALE_Y);
@@ -343,7 +344,7 @@ static unsigned int edit_key_of(StatementWord word)
 static void edit_key_put(VerbaLinea *out, const Reddo2dPoseValues *values, unsigned int key)
 {
     const float numbers[EDIT_KEYS] = {values->x,       values->y,       values->rotation, values->scale_x,
-                                      values->scale_y, values->shear_x, values->shear_y};
+                                      values->scale_y, values->shear_x, values->shear_y,  values->length};
     statement_value_put(out, (double)numbers[key]);
 }
 

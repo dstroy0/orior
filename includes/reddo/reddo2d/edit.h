@@ -5,6 +5,7 @@
 // of the statement of the bone. Each move of the pointer then gives the new values of the bone.
 //
 // The Pose tool of Spine turns a chain of bones until the tip of its last bone reaches the pointer (edit_chain.c).
+// The Create tool makes a bone, and the length tool drags the tip of one (edit_bone.c).
 //
 // The vertices of a path, a `boundingbox` and a clip move as the editor of Spine moves them. A path also takes a new
 // knot between two knots, and gives one up. The lines of `vertices` of the attachment then take the new vertices
@@ -314,6 +315,34 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
 // same for each value of the bone. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args);
 
+// The statement of a new bone of the Create tool onto `out`, with its origin at the place `x`, `y` in `pose_read`. Its
+// parent is the bone `bone` of `skeleton_read`, or REDDO2D_NONE for the first bone of a skeleton. The statement goes
+// after the last bone under the parent. The `length` bytes at `text` are the text of the read.
+//
+// The line that it goes before goes into both of `places_out`, 0 for the end of the text. Its own line goes into
+// `lines_out`. 1, or 0 where the bones are at their bound, no name is free, the matrix of the parent has no inverse or
+// `out` is full (edit_bone.c)
+int reddo2d_edit_bone_made(const Reddo2dEditCfg *args);
+// The drag of the Create tool on the bone `bone` of `poses`, one pose that takes the values. The origin goes to the
+// place `places_read`, and the axis x points at the place `x`, `y`, with the length up to it. The bone has the values
+// `values_read` at the press, and its new values go into `values_out`.
+//
+// A place inside `grip` of the press gives a length of 0 and keeps the rotation. The answer has the bits of the values
+// (edit_bone.c)
+unsigned int reddo2d_edit_bone_drawn(const Reddo2dEditCfg *args);
+// The drag of the tip of the bone `bone` of `poses` from the place `places_read` to `x`, `y`. The pose has the values
+// at the press and takes the new ones. Each bone whose bit is in `vertex_picks` takes the same change of its length.
+// With REDDO2D_EDIT_ALONE in `keep`, each child bone of them moves along the axis x by the change of its parent.
+//
+// The bits of the values that change go into `changed_out`, for each of REDDO2D_BONES. 1, or 0 where the matrix of the
+// bone has no inverse (edit_bone.c)
+int reddo2d_edit_bone_stretched(const Reddo2dEditCfg *args);
+// The statements of the bones of `pose_read` that `changed_read` names onto `out`, each with its values of the pose. It
+// is one run of the `length` bytes at `text`, from the first of them to the last. The first line goes into
+// `places_out`, and then the line after the last, 0 for the end of the text. 1, or 0 with no bone named or a full `out`
+// (edit_bone.c)
+int reddo2d_edit_bone_written(const Reddo2dEditCfg *args);
+
 struct Reddo2dEditCfg
 {
     const Reddo2dPose *pose_read;
@@ -451,6 +480,22 @@ EMBED_TABLE_LAYOUT(Reddo2dEditCompensationNs, posed, written);
 EMBED_TABLE_STORAGE Reddo2dEditCompensationNs reddo2d_edit_compensation EMBED_UNUSED = {
     .posed = reddo2d_edit_compensation_posed,
     .written = reddo2d_edit_compensation_written,
+};
+
+// the Create tool and the length tool on the bones
+typedef struct
+{
+    int (*made)(const Reddo2dEditCfg *args);
+    unsigned int (*drawn)(const Reddo2dEditCfg *args);
+    int (*stretched)(const Reddo2dEditCfg *args);
+    int (*written)(const Reddo2dEditCfg *args);
+} Reddo2dEditBoneNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, drawn, stretched, written);
+EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
+    .made = reddo2d_edit_bone_made,
+    .drawn = reddo2d_edit_bone_drawn,
+    .stretched = reddo2d_edit_bone_stretched,
+    .written = reddo2d_edit_bone_written,
 };
 
 // the tools of the toolbar on a region

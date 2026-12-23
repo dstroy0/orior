@@ -23,7 +23,7 @@
 
 // The press of a change. It holds whether one is kept, the cell of its text and the length, and the values of each
 // bone. Then come the bits of the child values that a move changed. Whether a write went to the view and its end
-// there follow, and then the options that the last move applied
+// there follow, and then the options that the last move applied. Last come the options that the change forces
 typedef struct
 {
     int held;
@@ -34,6 +34,7 @@ typedef struct
     int put;
     Position end;
     unsigned int applied;
+    unsigned int forced;
 } SkeletonCompensate;
 
 static SkeletonCompensate s_compensate;
@@ -60,9 +61,21 @@ unsigned int skeleton_editor_compensating(void)
     return editor->compensate & (kept | REDDO2D_COMPENSATE_BONES);
 }
 
+// the options that the change on now takes: those that are on, and those that it forces
+static unsigned int compensate_options(void)
+{
+    return skeleton_editor_compensating() | s_compensate.forced;
+}
+
 unsigned int skeleton_editor_compensated(void)
 {
-    return s_compensate.applied;
+    // a word lights only where its option is on
+    return s_compensate.applied & skeleton_editor_compensating();
+}
+
+void skeleton_editor_compensate_forced(void)
+{
+    s_compensate.forced = REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES;
 }
 
 void r2d_skeleton_compensate_turned(const R2dSkeletonEditorCfg *args)
@@ -70,7 +83,8 @@ void r2d_skeleton_compensate_turned(const R2dSkeletonEditorCfg *args)
     g_skeleton_editor.compensate ^= args->at & (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
 }
 
-void skeleton_editor_compensate_released(void)
+// the kept text given back, and nothing kept of the press
+static void compensate_dropped(void)
 {
     if (s_compensate.cell != NULL)
     {
@@ -79,6 +93,12 @@ void skeleton_editor_compensate_released(void)
     }
     s_compensate.held = 0;
     s_compensate.applied = 0u;
+}
+
+void skeleton_editor_compensate_released(void)
+{
+    compensate_dropped();
+    s_compensate.forced = 0u;
 }
 
 // the values of each bone in the pose on show kept as those of the press
@@ -154,12 +174,11 @@ static void compensate_run_made(CompensateRead *read, const Reddo2dSkeleton *ske
     }
     VerbaLinea out = mmgr_line_over(read->run.cell, room);
     unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_compensation.written, Reddo2dEditCfg, .text = read->run.text,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .length = (unsigned int)read->run.length, .poses = poses, .bone = read->bone,
-                   .changed = read->changed, .changed_read = changed, .options = skeleton_editor_compensating(),
-                   .vertices_out = &s_compensate_made, .out = &out, .places_out = places);
+    const int made = EMBED_CALL(reddo2d_edit_compensation.written, Reddo2dEditCfg, .text = read->run.text,
+                                // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                                .length = (unsigned int)read->run.length, .poses = poses, .bone = read->bone,
+                                .changed = read->changed, .changed_read = changed, .options = compensate_options(),
+                                .vertices_out = &s_compensate_made, .out = &out, .places_out = places);
     skeleton_editor_run_made(&read->run, places, out.at, made ? skeleton->bones[read->bone].line : 0u);
 }
 
@@ -180,7 +199,7 @@ static void compensate_moved(const Reddo2dSkeleton *skeleton, void *context)
     unsigned int changed[REDDO2D_BONES];
     const unsigned int options =
         EMBED_CALL(reddo2d_edit_compensation.posed, Reddo2dEditCfg, .poses = poses, .bone = read->bone,
-                   .values_read = read->values, .options = skeleton_editor_compensating(), .changed_out = changed);
+                   .values_read = read->values, .options = compensate_options(), .changed_out = changed);
     s_compensate.applied = options;
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
@@ -214,10 +233,7 @@ static int compensate_run_put(const char *key, CompensateRead *read)
     if (put)
     {
         // the cursor goes back to the statement of the bone, and the bone stays the selection
-        const ViewInput placed = {.type = VIEW_POSITION, .row = (unsigned long long)run->line - 1ULL, .column = 0ULL};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &placed, .err_msg = &err_msg);
+        skeleton_editor_cursor_placed(key, run->line);
     }
     return put;
 }
@@ -225,13 +241,13 @@ static int compensate_run_put(const char *key, CompensateRead *read)
 int skeleton_editor_compensate_moved(const char *key, unsigned int bone, const Reddo2dPoseValues *values,
                                      unsigned int changed, unsigned int drag, int *changes)
 {
-    if ((skeleton_editor_compensating() == 0u) || (bone >= REDDO2D_BONES))
+    if ((compensate_options() == 0u) || (bone >= REDDO2D_BONES))
     {
         return 0;
     }
     if (!s_compensate.held)
     {
-        skeleton_editor_compensate_released();
+        compensate_dropped();
         s_compensate.put = 0;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = s_compensate.touched, .val = 0, .bytes = sizeof(s_compensate.touched));
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = compensate_text_kept,

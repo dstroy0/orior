@@ -55,7 +55,11 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
     const int posing =
         EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_pose);
     laid->posing = (Rect){x, laid->bar.y + gap, posing, high};
-    x += posing + gap + (2 * pad);
+    // Create stands under it in setup mode, and the column keeps its width in animate mode
+    const int creating =
+        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_create);
+    laid->creating = (Rect){x, laid->bar.y + high + (2 * gap), animate ? 0 : creating, animate ? 0 : high};
+    x += ((creating > posing) ? creating : posing) + gap + (2 * pad);
     const int automatic =
         animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_auto) : 0;
     // the words take their widths first, and the number fields then share the rest of the toolbar

@@ -19,6 +19,8 @@ const char *const r2d_skeletonview_modes[R2D_SKELETONVIEW_MODES] = {"Setup", "An
 const char r2d_skeletonview_auto[] = "Auto Key";
 // the word of the Pose tool, as Spine names it
 const char r2d_skeletonview_pose[] = "Pose";
+// the word of the Create tool, as Spine names it
+const char r2d_skeletonview_create[] = "Create";
 // the words of Compensation, as Spine names them, in the order of the bits of REDDO2D_COMPENSATE_*
 const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS] = {"Images", "Bones"};
 // the icons of the controls of the playback, in the order of R2D_SKELETON_EDITOR_FIRST and on
@@ -183,11 +185,12 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[27] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+    } parts[28] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
                    {laid.mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
                    {laid.mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
                    {laid.words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
                    {&laid.posing, 1u, R2D_SKELETONVIEW_POSING},
+                   {&laid.creating, 1u, R2D_SKELETONVIEW_CREATING},
                    {laid.modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
                    {laid.keying, R2D_SKELETONVIEW_TOOLS, R2D_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, R2D_SKELETONVIEW_AUTO},
@@ -289,10 +292,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return valued;
     }
-    if (args->index == R2D_SKELETONVIEW_POSING)
+    if ((args->index == R2D_SKELETONVIEW_POSING) || (args->index == R2D_SKELETONVIEW_CREATING))
     {
-        EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = R2D_SKELETON_TOOL_POSE,
-                   .axes = shown.axes);
+        const int posing = args->index == R2D_SKELETONVIEW_POSING;
+        EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg,
+                   .tool = posing ? R2D_SKELETON_TOOL_POSE : R2D_SKELETON_TOOL_CREATE, .axes = shown.axes);
         return WORK_TAKEN;
     }
     if ((args->index >= R2D_SKELETONVIEW_WORD) && (args->index < R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS))
@@ -503,8 +507,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
 // Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. On the
-// visibility dot of a bone it takes each dot under it too. In Edit Path, it changes the tool. Elsewhere the view
-// passes it
+// visibility dot of a bone it takes each dot under it too. In the viewport it picks the tool before, as in Spine, and
+// in Edit Path it changes the tool of the path. Elsewhere the view passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     if (args->index == R2D_SKELETONVIEW_FILTERING)
@@ -537,6 +541,11 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
         EMBED_CALL(switched, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
+    if (args->index == R2D_SKELETONVIEW_VIEWPORT)
+    {
+        EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = shown.tool_last, .axes = shown.axes);
+        return WORK_TAKEN;
+    }
     return (shown.tab == R2D_SKELETON_EDITOR_GRAPH)
                ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = args, .laid = &laid)
                : EMBED_CALL(skeletonview_sheet_right_press, SkeletonviewCtx, .work = args, .laid = &laid);
@@ -551,7 +560,8 @@ static void skeletonview_released(const WorkCfg *args)
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 
-// The pointer moved with no press. A circle shows round the crosshair of Rotate and Scale while the pointer is on it
+// The pointer moved with no press. A circle shows round the crosshair of Rotate and Scale while the pointer is on it. A
+// mark shows on the tip of a selected bone in the same way
 static void skeletonview_pointed(const WorkCfg *args)
 {
     R2dSkeletonEditorShown shown;
@@ -564,6 +574,8 @@ static void skeletonview_pointed(const WorkCfg *args)
                        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box);
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
     EMBED_CALL(r2d_skeleton_origin.pointed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip,
+               .at = inside ? 1u : 0u);
+    EMBED_CALL(r2d_skeleton_bone.pointed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip,
                .at = inside ? 1u : 0u);
 }
 

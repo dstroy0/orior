@@ -11,6 +11,9 @@
 // Another press in empty space begins a drag of the tool on the selected attachment or bone. With no selection, or with
 // Ctrl, it begins a box. The middle button always begins one.
 //
+// With Create, each press makes a bone under the selected bone (skeleton_editor_bone.c). With no bone selected, a press
+// selects one. With Rotate, Translate or Scale, a press on the tip of a selected bone takes its length first.
+//
 // The press picks the row of the bone in the tree too, and so Add to Skin shows while a skin is active. While the mode
 // of Add to Skin is on, a press on a bone puts it in the active skin alone.
 // With the Pose tool, a press in empty space ends the selection and begins a box, as Spine does. A box follows the
@@ -84,9 +87,26 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
                                                                                                     : WORK_TAKEN;
     }
     const int adds = (work->mods & MOD_CONTROL) != 0u;
+    if (!adds && (shown->tool == R2D_SKELETON_TOOL_CREATE))
+    {
+        const unsigned int keep = (((work->mods & MOD_ALT) != 0u) ? R2D_SKELETON_CREATE_AGAIN : 0u) |
+                                  (((work->mods & MOD_SHIFT) != 0u) ? R2D_SKELETON_CREATE_KEEPS : 0u);
+        if (EMBED_CALL(r2d_skeleton_bone.created, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x, .y = place.y,
+                       .grip = place.grip, .keep = keep) != 0ULL)
+        {
+            // the tree has no row of the new bone until its next read
+            EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = shown->rows);
+            return WORK_EDITED;
+        }
+    }
     // the crosshair of Rotate and Scale stands over the vertices
     if (!adds &&
         EMBED_CALL(r2d_skeleton_origin.pressed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip))
+    {
+        return WORK_TAKEN;
+    }
+    if (!adds &&
+        EMBED_CALL(r2d_skeleton_bone.tipped, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip))
     {
         return WORK_TAKEN;
     }
@@ -109,7 +129,7 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shape);
             return WORK_CURSOR;
         }
-        if (shown->tool != R2D_SKELETON_TOOL_POSE)
+        if (shown->tool < R2D_SKELETON_TOOL_POSE)
         {
             const unsigned long long image =
                 adds ? 0ULL
@@ -149,7 +169,8 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
     }
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
-    if (!adds)
+    // Create moves no bone
+    if (!adds && (shown->tool != R2D_SKELETON_TOOL_CREATE))
     {
         (void)EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = shown->key, .line = line - 1ULL,
                          .x = place.x, .y = place.y, .grip = place.grip);

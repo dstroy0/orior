@@ -88,6 +88,7 @@ typedef struct
     unsigned int outline_count;
     float outline_places[2u * R2D_SKELETON_OUTLINE_VERTICES];
     unsigned int tool;
+    unsigned int tool_last;
     unsigned int axes;
     // The rows of the tree and their count, in a cell of the persistent tier. The draw reads the rows between two
     // reads of the text, and a cell of the movable tier gives it no fixed place. The cell has room for `tree_room`
@@ -882,6 +883,8 @@ int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, c
 // The options of Compensation that act in the mode, bits of REDDO2D_COMPENSATE_* (skeleton_editor_compensate.c). The
 // next three are in that file too
 unsigned int skeleton_editor_compensating(void);
+// Images and Bones on until the change ends, for the Create tool on a bone that the skeleton has
+void skeleton_editor_compensate_forced(void);
 // the options that the drag on now applied at its last move, 0 for none
 unsigned int skeleton_editor_compensated(void);
 // A change of the bone `bone` in the view `key` with Compensation: the new values `values`, the bits `changed` of those
@@ -896,6 +899,18 @@ void skeleton_editor_compensate_released(void);
 int skeleton_editor_picks_held(void);
 // 1 where the bone `bone` is in the selection of the bones (skeleton_editor_picks.c)
 int skeleton_editor_bone_picked(unsigned int bone);
+// the cursor of the view `key` put on the line `line` from 1, and the bone there stays the selection
+// (skeleton_editor_picks.c)
+void skeleton_editor_cursor_placed(const char *key, unsigned long long line);
+// 1 while a press of the Create tool or of the length tool holds a bone (skeleton_editor_bone.c). The next three are in
+// that file too
+int skeleton_editor_bone_held(void);
+// the bone that the press holds dragged to `x`, `y` of `args`, with the keys `keep`. 1 where the text changed
+int skeleton_editor_bone_dragged(const R2dSkeletonEditorCfg *args);
+// the press ended
+void skeleton_editor_bone_released(void);
+// the place of the tip under the pointer, two numbers in the units of the pose, or NULL for none
+const float *skeleton_editor_bone_tip(void);
 // a new selection put on the history of the selection (skeleton_editor_selects.c)
 void skeleton_editor_selects_followed(void);
 // the history and the groups of the selection emptied (skeleton_editor_selects.c)

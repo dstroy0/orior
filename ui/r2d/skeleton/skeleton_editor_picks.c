@@ -102,6 +102,15 @@ int r2d_skeleton_bones_swept(const R2dSkeletonEditorCfg *args)
     return 1;
 }
 
+void skeleton_editor_cursor_placed(const char *key, unsigned long long line)
+{
+    // the lines of a skeleton count from 1, and the lines of the view from 0
+    const ViewInput placed = {.type = VIEW_POSITION, .row = line - 1ULL, .column = 0ULL};
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &placed, .err_msg = &err_msg);
+}
+
 void skeleton_editor_picks_released(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
@@ -147,9 +156,6 @@ void skeleton_editor_picks_released(void)
     }
     // the lines of a skeleton count from 1, and the lines of the view from 0
     const unsigned long long line = (unsigned long long)editor->head.bone_lines[first] - 1ULL;
-    const ViewInput placed = {.type = VIEW_POSITION, .row = line, .column = 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed, .err_msg = &err_msg);
+    skeleton_editor_cursor_placed(editor->key, line + 1ULL);
     editor->pick_cursor = line;
 }

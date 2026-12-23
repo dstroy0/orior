@@ -184,8 +184,8 @@ unsigned int r2d_skeleton_paths_pressed(const R2dSkeletonEditorCfg *args)
 int skeleton_editor_paths_boxed(const float *box, int adds)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    // a selected mesh takes a box with each tool but the Pose tool, whose box selects bones
-    const int meshed = skeleton_editor_mesh_shaped() && (editor->tool != R2D_SKELETON_TOOL_POSE) &&
+    // a selected mesh takes a box with each tool but the Pose tool and Create, whose box selects bones
+    const int meshed = skeleton_editor_mesh_shaped() && (editor->tool < R2D_SKELETON_TOOL_POSE) &&
                        (skeleton_editor_mesh_editing() == 0u);
     if ((!editor->path_editing && !meshed) || (editor->shape == 0u))
     {

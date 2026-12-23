@@ -26,6 +26,19 @@ EMBED_INLINE void edit_text_put(const Reddo2dEditCfg *args, unsigned int from, u
     }
 }
 
+// The walk of the text of a write: the byte that begins the next line, and the number of that line from 1
+typedef struct
+{
+    unsigned int at;
+    unsigned int line;
+} EditWalk;
+// the text of `args` from the walk to the line `line`, onto `out` where `copies` is 1 (edit_compensate.c)
+void edit_walked(const Reddo2dEditCfg *args, EditWalk *walk, unsigned int line, int copies);
+// The statement at the walk onto `out`, with the values of `values` that the bits of `changed` name. 1, or 0 for a
+// statement of another thing (edit_compensate.c)
+int edit_walk_statement(const Reddo2dEditCfg *args, EditWalk *walk, const Reddo2dPoseValues *values,
+                        unsigned int changed);
+
 // The line before which the block of a new skin goes, from 1, and 0 for the end of the text (edit_skin.c)
 unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
 // The name `stem` with the first number from `first` that no thing of `skeleton` has, into `name`. The number 1 puts

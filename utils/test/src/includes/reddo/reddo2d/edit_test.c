@@ -345,6 +345,64 @@ static void region_checked(void)
     cli_check(near(value[0], 180.0f), "Rotate gives the angle of the region in the world");
 }
 
+// 1 where the Create tool puts a bone under the bone `name` at `x`, `y` as the text `expected`, at the line `line`
+static int made_as(const char *name, float x, float y, const char *expected, unsigned int line)
+{
+    char put[256];
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    unsigned int places[2] = {0u, 0u};
+    unsigned int own = 0u;
+    const int made = EMBED_CALL(reddo2d_edit_bone.made, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
+                                .pose_read = &s_pose, .bone = bone_of(name), .x = x, .y = y, .text = s_arm,
+                                .length = length_of(s_arm), .out = &out, .places_out = places, .lines_out = &own);
+    return made && mmgr_line_ok(&out) && (own == line) && (places[0] == line) && (places[1] == line) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = expected, .cap = sizeof(put));
+}
+
+static void bone_checked(void)
+{
+    cli_check(posed() && made_as("root.arm", 12.0f, 25.0f, "bone root.arm.bone x 5 y 3\n", 5u),
+              "Create puts a bone under its parent, after the bones under the parent");
+    Reddo2dPoseValues values;
+    const float press[2] = {12.0f, 25.0f};
+    const unsigned int hand = bone_of("root.arm.hand");
+    const Reddo2dPoseValues before = s_pose.bones[hand].local;
+    const unsigned int drawn =
+        EMBED_CALL(reddo2d_edit_bone.drawn, Reddo2dEditCfg, .poses = &s_pose, .bone = hand, .values_read = &before,
+                   .places_read = press, .x = 22.0f, .y = 25.0f, .grip = 1.0f, .values_out = &values);
+    cli_check(((drawn & REDDO2D_EDIT_BIT(REDDO2D_BONE_LENGTH)) != 0u) && near(values.x, 5.0f) && near(values.y, 3.0f) &&
+                  near(values.rotation, -90.0f) && near(values.length, 10.0f),
+              "a drag of Create puts the bone at the press, points it at the pointer and gives its length");
+    (void)EMBED_CALL(reddo2d_edit_bone.drawn, Reddo2dEditCfg, .poses = &s_pose, .bone = hand, .values_read = &before,
+                     .places_read = press, .x = 12.5f, .y = 25.0f, .grip = 1.0f, .values_out = &values);
+    cli_check(near(values.rotation, before.rotation) && near(values.length, 0.0f),
+              "a press with no drag gives a length of 0 and keeps the rotation");
+    unsigned int changed[REDDO2D_BONES];
+    const unsigned int arm = bone_of("root.arm");
+    const unsigned long long picks[REDDO2D_BONES / 64u] = {1ULL << arm};
+    const float tip[2] = {15.0f, 30.0f};
+    cli_check(posed() &&
+                  EMBED_CALL(reddo2d_edit_bone.stretched, Reddo2dEditCfg, .poses = &s_pose, .bone = arm,
+                             .places_read = tip, .x = 17.0f, .y = 33.0f, .vertex_picks = picks,
+                             .changed_out = changed) &&
+                  near(s_pose.bones[arm].local.length, 13.0f) && near(s_pose.bones[hand].local.x, 10.0f) &&
+                  (changed[hand] == 0u),
+              "a drag of the tip changes the length along the bone alone");
+    (void)posed();
+    (void)EMBED_CALL(reddo2d_edit_bone.stretched, Reddo2dEditCfg, .poses = &s_pose, .bone = arm, .places_read = tip,
+                     .x = 15.0f, .y = 33.0f, .keep = REDDO2D_EDIT_ALONE, .vertex_picks = picks, .changed_out = changed);
+    char put[256];
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    unsigned int places[2] = {0u, 0u};
+    cli_check(EMBED_CALL(reddo2d_edit_bone.written, Reddo2dEditCfg, .text = s_arm, .length = length_of(s_arm),
+                         .pose_read = &s_pose, .changed_read = changed, .out = &out, .places_out = places) &&
+                  mmgr_line_ok(&out) && (places[0] == 3u) && (places[1] == 5u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put,
+                             .other = "bone root.arm x 5 rotation 90 length 13\nbone root.arm.hand x 13 length 2\n",
+                             .cap = sizeof(put)),
+              "with Alt each child bone goes with the tip, and one run writes the bones");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -359,5 +417,6 @@ int program_main(int word_count, char **words)
     written_checked();
     region_checked();
     pose_checked();
+    bone_checked();
     return cli_on_check();
 }

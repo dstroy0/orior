@@ -20,13 +20,6 @@
      REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y))
 #define COMPENSATE_BONE (COMPENSATE_REGION | REDDO2D_EDIT_BIT(REDDO2D_BONE_SHEAR_Y))
 
-// The walk of the text of a write: the byte that begins the next line, and the number of that line from 1
-typedef struct
-{
-    unsigned int at;
-    unsigned int line;
-} CompensateWalk;
-
 // the matrix of the posed bone `bone` with its place
 static PoseMatrix compensate_matrix(const Reddo2dPoseBone *bone)
 {
@@ -96,8 +89,7 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args)
     return args->options;
 }
 
-// the text of `args` from the walk to the line `line`, onto `out` where `copies` is 1
-static void compensate_walked(const Reddo2dEditCfg *args, CompensateWalk *walk, unsigned int line, int copies)
+void edit_walked(const Reddo2dEditCfg *args, EditWalk *walk, unsigned int line, int copies)
 {
     const unsigned int from = walk->at;
     while ((walk->line < line) && (walk->at < args->length))
@@ -113,7 +105,7 @@ static void compensate_walked(const Reddo2dEditCfg *args, CompensateWalk *walk, 
 }
 
 // the line end that the walk passed last onto `out`, where the text has one there
-static void compensate_ended(const Reddo2dEditCfg *args, const CompensateWalk *walk)
+static void compensate_ended(const Reddo2dEditCfg *args, const EditWalk *walk)
 {
     if ((walk->at != 0u) && (args->text[walk->at - 1u] == '\n'))
     {
@@ -121,13 +113,11 @@ static void compensate_ended(const Reddo2dEditCfg *args, const CompensateWalk *w
     }
 }
 
-// The statement at the walk onto `out`, with the values of `values` that the bits of `changed` name. 1, or 0 for a
-// statement of another thing
-static int compensate_statement(const Reddo2dEditCfg *args, CompensateWalk *walk, const Reddo2dPoseValues *values,
-                                unsigned int changed)
+int edit_walk_statement(const Reddo2dEditCfg *args, EditWalk *walk, const Reddo2dPoseValues *values,
+                        unsigned int changed)
 {
     const unsigned int from = walk->at;
-    compensate_walked(args, walk, walk->line + 1u, 0);
+    edit_walked(args, walk, walk->line + 1u, 0);
     const int ended = (walk->at > from) && (args->text[walk->at - 1u] == '\n');
     const int written = EMBED_CALL(reddo2d_edit_written, Reddo2dEditCfg, .text = args->text + from,
                                    .length = walk->at - from - (ended ? 1u : 0u), .values_read = values,
@@ -218,7 +208,7 @@ static unsigned int compensate_attachment_next(const Reddo2dEditCfg *args, unsig
 }
 
 // The attachment `at` onto `out` from its statement at the walk on. An attachment that stays the same keeps its text
-static int compensate_attachment(const Reddo2dEditCfg *args, CompensateWalk *walk, unsigned int at)
+static int compensate_attachment(const Reddo2dEditCfg *args, EditWalk *walk, unsigned int at)
 {
     const Reddo2dPose *const from = &args->poses[0];
     const Reddo2dPose *const to = &args->poses[1];
@@ -237,18 +227,18 @@ static int compensate_attachment(const Reddo2dEditCfg *args, CompensateWalk *wal
                                                                   compensate_matrix(&to->bones[args->bone]), world,
                                                                   &drag.local, COMPENSATE_REGION, &values)
                                              : 0u;
-        return compensate_statement(args, walk, &values, changed);
+        return edit_walk_statement(args, walk, &values, changed);
     }
     if (!compensate_vertices(args, at, carries))
     {
-        compensate_walked(args, walk, walk->line + 1u, 1);
+        edit_walked(args, walk, walk->line + 1u, 1);
         return 1;
     }
     unsigned int lines = 0u;
     const int written = EMBED_CALL(reddo2d_edit_vertices_written, Reddo2dEditCfg, .text = args->text,
                                    .length = args->length, .line = walk->line, .skeleton_read = from->skeleton,
                                    .vertices_read = args->vertices_out, .out = args->out, .lines_out = &lines);
-    compensate_walked(args, walk, walk->line + lines, 0);
+    edit_walked(args, walk, walk->line + lines, 0);
     compensate_ended(args, walk);
     return written;
 }
@@ -256,7 +246,7 @@ static int compensate_attachment(const Reddo2dEditCfg *args, CompensateWalk *wal
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
-    CompensateWalk walk = {.line = 1u};
+    EditWalk walk = {.line = 1u};
     unsigned int bone = compensate_bone_next(args, 0u);
     unsigned int attachment = compensate_attachment_next(args, 0u);
     int written = 1;
@@ -269,13 +259,13 @@ int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
             (attachment < skeleton->count.attachments) ? skeleton->attachments[attachment].line : REDDO2D_NONE;
         const int bones = bone_line < attachment_line;
         const unsigned int line = bones ? bone_line : attachment_line;
-        compensate_walked(args, &walk, line, begun);
+        edit_walked(args, &walk, line, begun);
         args->places_out[0] = begun ? args->places_out[0] : line;
         begun = 1;
         if (bones)
         {
             const unsigned int changed = (bone == args->bone) ? args->changed : args->changed_read[bone];
-            written = compensate_statement(args, &walk, &args->poses[1].bones[bone].local, changed);
+            written = edit_walk_statement(args, &walk, &args->poses[1].bones[bone].local, changed);
             bone = compensate_bone_next(args, bone + 1u);
         }
         else
