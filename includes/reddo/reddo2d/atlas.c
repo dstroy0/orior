@@ -7,12 +7,15 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_atlas_internal.h"
+#include "statement.h"
 
 // the blanks at the ends of a line
 static const char s_blanks[] = " \t\r";
 
 // the significant digits of the scale of a page that the write gives, which a float reads back whole
 #define ATLAS_SCALE_DIGITS 9u
+// the decimals of a pivot that the write gives, which a number of 16.16 reads back whole
+#define ATLAS_PIVOT_DECIMALS 6u
 
 // the words that the write gives for the formats, the filters and the repeats, in the order of their codes
 static const char *const s_format_words[] = {"Alpha",  "Intensity", "LuminanceAlpha", "RGB565",
@@ -32,24 +35,20 @@ static int atlas_region_order(const void *left, const void *right)
     return (names != 0) ? names : ((one->index < other->index) ? -1 : ((one->index > other->index) ? 1 : 0));
 }
 
-// The lines of the `length` bytes at `text` that hold a byte and no `:`, each line end found by a jump to it. Each
-// names a page or a region
+// The lines of the `length` bytes at `text` that hold a byte and no `:`, and those in double quotes. A jump finds each
+// line end. Each of those lines names a page or a region
 static unsigned int atlas_names_counted(const char *text, unsigned int length)
 {
     unsigned int count = 0u;
     unsigned int at = 0u;
     while (at < length)
     {
-        const char *const end =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = length - at, .byte = '\n');
-        // the line end lies inside the text
-        const unsigned int stop = (end != NULL) ? (unsigned int)(end - text) : length;
-        const int filled = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = stop - at,
-                                      .other = s_blanks) != (size_t)(stop - at);
+        const StatementLine line = statement_line(text, length, at);
         const int keyed =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + at, .cap = stop - at, .byte = ':') != NULL;
-        count += (filled && !keyed) ? 1u : 0u;
-        at = stop + 1u;
+            !atlas_quoted(line.text, line.length) &&
+            (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':') != NULL);
+        count += ((line.length != 0u) && !keyed) ? 1u : 0u;
+        at = line.next;
     }
     return count;
 }
@@ -229,11 +228,46 @@ static void atlas_numbers_put(VerbaLinea *line, int region, const char *key, con
     mmgr_line_ch(line, '\n');
 }
 
+// The line of the name `name`. It goes in double quotes where the read takes another name without them. That is a name
+// with a `:`, with no byte, with a blank at one of its ends, or in double quotes itself
+static void atlas_name_line_put(VerbaLinea *line, const char *name)
+{
+    // a name is below REDDO2D_CHAIN_BYTES
+    const unsigned int length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const StatementLine read = statement_line(name, length, 0u);
+    const int quoted = (read.length != length) || (length == 0u) || atlas_quoted(name, length) ||
+                       (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = length, .byte = ':') != NULL);
+    mmgr_line_put(line, quoted ? "\"" : "");
+    mmgr_line_put_n(line, name, length);
+    mmgr_line_put(line, quoted ? "\"\n" : "\n");
+}
+
+// The line of the pivot of the region. A number with a fraction goes as a decimal, and each other goes whole
+static void atlas_pivot_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
+{
+    const embed_i32 whole[2] = {region->pivot_x, region->pivot_y};
+    mmgr_line_put(line, "  pivot: ");
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        mmgr_line_put(line, (at == 0u) ? "" : ", ");
+        if ((region->pivot_fixed[at] % REDDO2D_FIXED(1)) != 0)
+        {
+            // a double holds each number of 16.16 whole
+            mmgr_line_fixed(line, (double)region->pivot_fixed[at] / 65536.0, ATLAS_PIVOT_DECIMALS, 0u, EMBED_FALSE);
+        }
+        else
+        {
+            mmgr_line_decimal_signed(line, whole[at]);
+        }
+    }
+    mmgr_line_ch(line, '\n');
+}
+
 // the lines of the region on the line, each key with a value other than the one the read takes without it
 static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
 {
-    mmgr_line_put(line, region->name);
-    mmgr_line_ch(line, '\n');
+    atlas_name_line_put(line, region->name);
     // a side of a page is far below 2^31
     const embed_i32 bounds[4] = {(embed_i32)region->x, (embed_i32)region->y, (embed_i32)region->width,
                                  (embed_i32)region->height};
@@ -243,7 +277,6 @@ static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
     const int trimmed = (region->offset_x != 0) || (region->offset_y != 0) ||
                         (region->original_width != region->width) || (region->original_height != region->height);
     const embed_i32 rotate = (embed_i32)region->rotate;
-    const embed_i32 pivot[2] = {region->pivot_x, region->pivot_y};
     const embed_i32 duration = (embed_i32)region->duration;
     if (trimmed)
     {
@@ -267,7 +300,7 @@ static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
     }
     if (region->has_pivot)
     {
-        atlas_numbers_put(line, 1, "pivot", pivot, 2u);
+        atlas_pivot_put(line, region);
     }
     if (region->duration != 0u)
     {
@@ -286,8 +319,7 @@ static void atlas_region_put(VerbaLinea *line, const Reddo2dAtlasRegion *region)
 // the lines of the page on the line, each key with a value other than the one the read takes without it
 static void atlas_page_put(VerbaLinea *line, const Reddo2dAtlasPage *page)
 {
-    mmgr_line_put(line, page->name);
-    mmgr_line_ch(line, '\n');
+    atlas_name_line_put(line, page->name);
     // a side of a page is far below 2^31
     const embed_i32 size[2] = {(embed_i32)page->width, (embed_i32)page->height};
     atlas_numbers_put(line, 0, "size", size, 2u);

@@ -4,6 +4,8 @@
 // keys of libGDX, and the three keys of reddo2d. A region with no offsets has its own size as its frame. The regions
 // sort by name and index. A find gives a region at its index, and the frames of an animation in order.
 //
+// A pivot keeps its fraction in 16.16, and a name in double quotes holds a `:`. Each reads back from the write.
+//
 // The write gives a text that reads back to the same tables. An unknown key or word and a key before a page are
 // refusals at their line. So are a wrong count of values, a name that is too long, and a name and index that come twice
 #include "../../../../../../includes/platform/platform.h"
@@ -155,6 +157,53 @@ static void written_checked(void)
               "the text of the write reads back to the same tables");
 }
 
+// a name with a `:`, a pivot with a fraction, a whole pivot past the range of 16.16, and the names that need quotes
+static const char s_decimal[] = "a.png\nsize: 8, 8\n\"run:fast\"\nbounds: 0, 0, 8, 8\npivot: 3.5, -1.25\n"
+                                "far\nbounds: 0, 0, 8, 8\npivot: 40000, 0.5\n"
+                                "  \"\"  \nbounds: 0, 0, 8, 8\n"
+                                "\" blank \"\nbounds: 0, 0, 8, 8\n"
+                                "\"\"quoted\"\"\nbounds: 0, 0, 8, 8\n";
+
+static void decimal_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int names = 0u;
+    // an atlas holds REDDO2D_PAGES pages inline, too large for the stack
+    static Reddo2dAtlas atlas;
+    static Reddo2dAtlas again;
+    Reddo2dAtlasRegion regions[CHECK_REGIONS];
+    cli_check((EMBED_CALL(reddo2d_atlas.counted, Reddo2dAtlasCfg, .text = s_decimal, .length = length_of(s_decimal),
+                          .regions_out = &names) == REDDO2D_READ) &&
+                  (names == 6u),
+              "the first pass counts a name in quotes, with a `:` or with no byte");
+    cli_check(read_of(s_decimal, &atlas, s_again_regions, &line) == REDDO2D_READ, "a quoted name and a decimal read");
+    const Reddo2dAtlasRegion *const fast = &atlas.regions[4];
+    cli_check((atlas.regions_count == 5u) && same(atlas.regions[0].name, "") &&
+                  same(atlas.regions[1].name, " blank ") && same(atlas.regions[2].name, "\"quoted\"") &&
+                  same(atlas.regions[3].name, "far") && same(fast->name, "run:fast"),
+              "a name in quotes keeps each byte between them");
+    cli_check((fast->pivot_x == 3) && (fast->pivot_y == -2) && (fast->pivot_fixed[0] == 229376) &&
+                  (fast->pivot_fixed[1] == -81920),
+              "a pivot keeps its fraction in 16.16 and its whole part");
+    cli_check((atlas.regions[3].pivot_x == 40000) && (atlas.regions[3].pivot_fixed[0] == 0) &&
+                  (atlas.regions[3].pivot_y == 0) && (atlas.regions[3].pivot_fixed[1] == 32768),
+              "a whole pivot past the range of 16.16 keeps its whole part alone");
+    PlatformText text;
+    platform_text_begun(&text, 1ULL << 20u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    EMBED_CALL(reddo2d_atlas.written, Reddo2dAtlasCfg, .atlas_read = &atlas, .text_out = &text);
+    const char *const bytes = platform_text_bytes(&text);
+    const unsigned int answer = (bytes != NULL) ? read_of(bytes, &again, regions, &line) : REDDO2D_NO_CELL;
+    platform_text_ended(&text);
+    cli_check((answer == REDDO2D_READ) && (again.regions_count == atlas.regions_count) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = regions, .other = s_again_regions,
+                              .bytes = sizeof(Reddo2dAtlasRegion) * atlas.regions_count) == 0),
+              "each quoted name and each fraction of a pivot reads back from the write");
+    cli_check((read_of("a.png\nr\npivot: 1.5, x\n", &atlas, regions, &line) == REDDO2D_NUMBER) && (line == 3u) &&
+                  (read_of("a.png\nr\npivot: 40000.5, 1\n", &atlas, regions, &line) == REDDO2D_RANGE) &&
+                  (read_of("a.png\nr\npivot: 3000000000, 1\n", &atlas, regions, &line) == REDDO2D_RANGE),
+              "a pivot that is no decimal, or past its range, is a refusal at its line");
+}
+
 static void refusals_checked(void)
 {
     Reddo2dAtlasRegion regions[CHECK_REGIONS];
@@ -195,6 +244,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     read_checked();
     written_checked();
+    decimal_checked();
     refusals_checked();
     return cli_on_check();
 }

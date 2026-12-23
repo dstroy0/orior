@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas.h: the atlas of Spine, which builds on the atlas of libGDX. It is a text of pages, each with its regions. A
 // page begins at the first line and after each blank line. Its first line is the name of its PNG file, and its keys
-// follow. Each other line with no `:` begins a region, and the keys after it are the region's.
+// follow. Each other line with no `:` begins a region, and the keys after it are the region's. A line in double quotes
+// is a name too, and its name is each byte between the quotes, a `:` among them.
 //
-// A page holds `size`, `format`, `filter`, `repeat`, `pma` and `scale`. A region holds `bounds`, `offsets`, `rotate`, `index`,
-// `split` and `pad`. The older keys `xy`, `size`, `orig` and `offset` give the same facts. A region also holds the
-// four keys of reddo2d:
-// - `pivot` is the place of the root in the region, as a slice of Aseprite gives it.
+// A page holds `size`, `format`, `filter`, `repeat`, `pma` and `scale`. A region holds `bounds`, `offsets`, `rotate`,
+// `index`, `split` and `pad`. The older keys `xy`, `size`, `orig` and `offset` give the same facts. A region also holds
+// the four keys of reddo2d:
+// - `pivot` is the place of the root in the region, as a slice of Aseprite gives it. It is a decimal.
 // - `duration` is the time of the frame in milliseconds, as Aseprite gives it.
 // - `boundingbox` is the box of the hits, as the attachment of Spine gives it.
 // - `root` is the place across of the root in the frame, and in the next frame, in 16.16. It is the root motion of
@@ -95,6 +96,9 @@ typedef struct
     unsigned int has_pivot;
     embed_i32 pivot_x;
     embed_i32 pivot_y;
+    // The pivot in 16.16, whose whole part is `pivot_x` and `pivot_y`. It is 0 where `pivot_x` or `pivot_y` is past the
+    // range of 16.16
+    embed_i32 pivot_fixed[2];
     unsigned int duration;
     unsigned int has_box;
     embed_i32 box[4];
@@ -114,8 +118,9 @@ typedef struct
     unsigned int regions_room;
 } Reddo2dAtlas;
 
-// The most regions that the `length` bytes at `text` can hold, into `regions_out`: its lines with no `:`. The answer
-// is REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE where the count passes the bounds
+// The most regions that the `length` bytes at `text` can hold, into `regions_out`: its lines with no `:` or in double
+// quotes. The answer is REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE where the count
+// passes the bounds
 unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args);
 // The `length` bytes at `text` read into `atlas`, whose table the caller takes at the count of the first pass. The
 // regions go in the order of their names and indexes, through a cell from `owner` that the call gives back. The answer
@@ -123,6 +128,7 @@ unsigned int reddo2d_atlas_counted(const Reddo2dAtlasCfg *args);
 // - REDDO2D_NO_HEAD for a key before the first page, or a region key before the first region.
 // - REDDO2D_UNKNOWN for a key or a word that the format does not hold.
 // - REDDO2D_WORD_COUNT for a key with too many or too few values, and REDDO2D_NUMBER for a value that is no number.
+// - REDDO2D_RANGE for a number past the range of its key.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES, and REDDO2D_TWICE for a name and index that come twice.
 // - REDDO2D_TABLE_FULL where a table has no room, and REDDO2D_NO_CELL where the pool has no cell for the sort.
 unsigned int reddo2d_atlas_read(const Reddo2dAtlasCfg *args);

@@ -154,6 +154,12 @@ static unsigned int pack_page_named(const Bake *bake, unsigned int page, char *n
     return (mmgr_line_finish(&line) > 0u) ? 1u : 0u;
 }
 
+// the whole number `whole` in 16.16, or 0 where it is past the range of 16.16
+static embed_i32 pack_fixed(embed_i32 whole)
+{
+    return ((whole >= -32768) && (whole <= 32767)) ? REDDO2D_FIXED(whole) : 0;
+}
+
 // The region of the frame `frame` on the atlas: its name is the name of the skeleton, a dot, and the name of its
 // animation. The frame of the setup pose has the name of the skeleton alone. 1, or 0 for a name past
 // REDDO2D_CHAIN_BYTES
@@ -183,6 +189,8 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
     // a pivot and a box are inside the range of a frame, far inside an embed_i32
     region->pivot_x = (embed_i32)arith_round_whole_f32(frame->pivot_x);
     region->pivot_y = (embed_i32)arith_round_whole_f32(frame->pivot_y);
+    region->pivot_fixed[0] = pack_fixed(region->pivot_x);
+    region->pivot_fixed[1] = pack_fixed(region->pivot_y);
     region->duration = (unsigned int)arith_round_whole_f32((float)(1000.0 / bake->skeleton->fps));
     region->has_box = 1u;
     const float left = (frame->has_box != 0u) ? arith_floor_f32(frame->box[0]) : 0.0f;

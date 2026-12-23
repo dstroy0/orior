@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas_read.c: the read of an atlas. The read jumps from one line end to the next, and cuts the blanks off each line.
-// A line with no `:` names a page or a region. A line with a `:` is a key and its values, split at each comma. The key
-// finds its row in the table of the page or of the region.
+// A line with no `:`, or in double quotes, names a page or a region. Each other line is a key and its values, split at
+// each comma. The key finds its row in the table of the page or of the region.
 //
 // The tables of keys and words are short, and a find walks them as the decoder walks its names (decoder_internal.h).
 // The regions are whole before a find, and the read sorts them once by name and index (chain.c)
+#include "../../arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_atlas_internal.h"
+#include "statement.h"
 
 // the blanks that the read cuts off a line and a value, and the bytes of a whole number
 static const char s_blanks[] = " \t\r";
@@ -65,6 +67,8 @@ static const unsigned int s_page_values[ATLAS_PAGE_KEYS] = {2u, 1u, 2u, 1u, 1u, 
 
 // the most scale of a page, past which a scale is out of range
 #define ATLAS_SCALE_MOST 1024.0
+// the most whole pivot on each side of 0, past which a pivot is out of range
+#define ATLAS_PIVOT_MOST 2147483647.0
 
 #define ATLAS_BOUNDS 0u
 #define ATLAS_XY 1u
@@ -205,11 +209,9 @@ static unsigned int atlas_name_set(char *name, AtlasPiece piece)
     return REDDO2D_READ;
 }
 
-// The value of the context read as the scale of `page`, a decimal above 0. The answer is REDDO2D_READ, REDDO2D_NUMBER
-// for a value that is no decimal, or REDDO2D_RANGE for a scale at 0 or below, or past ATLAS_SCALE_MOST
-static unsigned int atlas_scale_read(const AtlasCtx *read, Reddo2dAtlasPage *page)
+// the piece read as a decimal into `number`: REDDO2D_READ, or REDDO2D_NUMBER for a value that is no decimal
+static unsigned int atlas_decimal_read(AtlasPiece value, double *number)
 {
-    const AtlasPiece value = read->value[0];
     char digits[ATLAS_NUMBER_BYTES];
     if (value.length >= ATLAS_NUMBER_BYTES)
     {
@@ -218,10 +220,19 @@ static unsigned int atlas_scale_read(const AtlasCtx *read, Reddo2dAtlasPage *pag
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = value.text, .bytes = value.length);
     digits[value.length] = '\0';
     const char *end = NULL;
-    const double scale = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
-    if (end != (digits + value.length))
+    *number = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
+    return (end == (digits + value.length)) ? REDDO2D_READ : REDDO2D_NUMBER;
+}
+
+// The value of the context read as the scale of `page`, a decimal above 0. The answer is REDDO2D_READ, REDDO2D_NUMBER
+// for a value that is no decimal, or REDDO2D_RANGE for a scale at 0 or below, or past ATLAS_SCALE_MOST
+static unsigned int atlas_scale_read(const AtlasCtx *read, Reddo2dAtlasPage *page)
+{
+    double scale = 0.0;
+    const unsigned int answer = atlas_decimal_read(read->value[0], &scale);
+    if (answer != REDDO2D_READ)
     {
-        return REDDO2D_NUMBER;
+        return answer;
     }
     if (!(scale > 0.0) || (scale > ATLAS_SCALE_MOST))
     {
@@ -339,11 +350,6 @@ static unsigned int atlas_region_numbers(const AtlasCtx *read, Reddo2dAtlasRegio
         region->has_pad = 1u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->pad, .src = number, .bytes = sizeof(region->pad));
         break;
-    case ATLAS_PIVOT:
-        region->has_pivot = 1u;
-        region->pivot_x = number[0];
-        region->pivot_y = number[1];
-        break;
     case ATLAS_DURATION:
         if (number[0] < 0)
         {
@@ -361,6 +367,40 @@ static unsigned int atlas_region_numbers(const AtlasCtx *read, Reddo2dAtlasRegio
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = region->box, .src = number, .bytes = sizeof(region->box));
         break;
     }
+    return REDDO2D_READ;
+}
+
+// The two decimals of the context read as the pivot of `region`. A whole number past the range of 16.16 keeps its whole
+// part alone. The answer is REDDO2D_READ, REDDO2D_NUMBER for a value that is no decimal, or REDDO2D_RANGE for any other
+// value past the range of 16.16, or past ATLAS_PIVOT_MOST
+static unsigned int atlas_pivot_read(const AtlasCtx *read, Reddo2dAtlasRegion *region)
+{
+    embed_i32 whole[2] = {0, 0};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        double number = 0.0;
+        const unsigned int answer = atlas_decimal_read(read->value[at], &number);
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+        if (statement_fixed(number, &region->pivot_fixed[at]) == REDDO2D_READ)
+        {
+            // the shift of a number of 16.16 takes its whole part, down for a number below 0
+            whole[at] = region->pivot_fixed[at] >> REDDO2D_FIXED_SHIFT;
+            continue;
+        }
+        if ((arith_abs(number) > ATLAS_PIVOT_MOST) || (arith_whole(number) != number))
+        {
+            return REDDO2D_RANGE;
+        }
+        region->pivot_fixed[at] = 0;
+        // the number is whole and at ATLAS_PIVOT_MOST or below on each side of 0, which 32 bits hold
+        whole[at] = (embed_i32)number;
+    }
+    region->has_pivot = 1u;
+    region->pivot_x = whole[0];
+    region->pivot_y = whole[1];
     return REDDO2D_READ;
 }
 
@@ -385,6 +425,10 @@ static unsigned int atlas_region_key(AtlasCtx *read)
         region->rotate = (truth == 1u) ? 90u : 0u;
         return REDDO2D_READ;
     }
+    if (key == ATLAS_PIVOT)
+    {
+        return atlas_pivot_read(read, region);
+    }
     const unsigned int answer = atlas_numbers_read(read);
     if (answer != REDDO2D_READ)
     {
@@ -403,7 +447,7 @@ static unsigned int atlas_region_key(AtlasCtx *read)
     return atlas_region_numbers(read, region, key);
 }
 
-// A line with no `:` put as a new page where `page` is 1, else as a new region of the last page. The answer is
+// The name `line` put as a new page where `page` is 1, else as a new region of the last page. The answer is
 // REDDO2D_READ, REDDO2D_TEXT_LONG, or REDDO2D_TABLE_FULL
 static unsigned int atlas_name_put(AtlasCtx *read, AtlasPiece line, int page)
 {
@@ -440,12 +484,15 @@ unsigned int atlas_line_read(const AtlasLineCfg *args)
 {
     AtlasCtx read = {.atlas = args->atlas, .in = *args->in};
     const AtlasPiece line = {.text = args->text, .length = args->length};
+    const int quoted = atlas_quoted(line.text, line.length);
     const char *const colon =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':');
+        quoted ? NULL : EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line.text, .cap = line.length, .byte = ':');
     unsigned int answer = REDDO2D_READ;
     if (colon == NULL)
     {
-        answer = atlas_name_put(&read, line, args->blank || (read.in == ATLAS_IN_NONE));
+        // a quoted line holds its two quotes at the least
+        const AtlasPiece name = quoted ? (AtlasPiece){.text = line.text + 1, .length = line.length - 2u} : line;
+        answer = atlas_name_put(&read, name, args->blank || (read.in == ATLAS_IN_NONE));
     }
     else if (read.in == ATLAS_IN_NONE)
     {
