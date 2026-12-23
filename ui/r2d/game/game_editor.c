@@ -760,16 +760,13 @@ static GameCreateCfg editor_create(const char *name)
 {
     const Reddo2dGame *const game = (s_editor.running != 0u) ? &s_editor.runner.play.game : NULL;
     const Reddo2dWorld *const world = &s_editor.runner.world;
-    // the size of a view is far inside a long long
-    const long long across = (game != NULL) ? ((long long)game->view_width / 2) : 0LL;
-    const long long down = (game != NULL) ? ((long long)game->view_height / 2) : 0LL;
     GameCreateCfg create = {.game = game,
                             .key = s_editor.key,
                             .name = name,
                             .selected = s_editor.selected,
                             .adopter = EMBED_CALL(r2d_game_tree.adopter, R2dGameTreeCfg, .at = 0u),
-                            .place_x = ((long long)world->view_x >> REDDO2D_FIXED_SHIFT) + across,
-                            .place_y = ((long long)world->view_y >> REDDO2D_FIXED_SHIFT) + down};
+                            .place_x = ((long long)world->view_x + (world->view_width / 2)) >> REDDO2D_FIXED_SHIFT,
+                            .place_y = ((long long)world->view_y + (world->view_height / 2)) >> REDDO2D_FIXED_SHIFT};
     (void)game_camera_middle(&(GameCameraCfg){.x_out = &create.place_x, .y_out = &create.place_y});
     return create;
 }

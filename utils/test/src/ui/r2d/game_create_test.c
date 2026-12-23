@@ -61,6 +61,13 @@ static const char s_map[] =
     " <layer name=\"ground\" offsetx=\"4\" width=\"2\" height=\"2\"><data encoding=\"csv\">0,0,0,0</data></layer>\n"
     "</map>\n";
 
+// a game whose view gets half of its size as the world begins
+static const char s_sized[] = "game sized\n"
+                              "view 32 24\n"
+                              "object marker\n"
+                              "create view.size.set(px 16 12)\n"
+                              "instance marker 4 4\n";
+
 // a red square of eight units round its root, and an animation that holds it still
 static const char s_skeleton[] = "skeleton dot\n"
                                  "x -8\n"
@@ -248,6 +255,27 @@ static void components_checked(void)
               "a caster with no sprite takes the corners of a square, and one undo takes them back");
 }
 
+// A new instance goes to the middle of the view of the world while the Scene has no camera. The view of this game is
+// smaller than the one that its head names
+static void sized_checked(void)
+{
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    file_written("room/sized.game", s_sized);
+    const int place = view_file_open(s_root, "room/sized.game", 40u, 120u, NULL, &why);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/sized.game", .joined = path);
+    // the place of the view is not negative, as checked
+    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}) &&
+                  EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) &&
+                  EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = path),
+              "the game with the smaller view opens");
+    cli_check((EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = "create-empty") == 1) &&
+                  view_holds(s_check.key, "instance game_object 8 6\n"),
+              "with no camera, a new instance goes to the middle of the view that the world has");
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -293,6 +321,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(r2d_game_selection.created, R2dGameEditorCfg, .name = "undo") == R2D_GAME_EDITOR_PASSED,
               "another command passes on");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
+    sized_checked();
     cli_check(!offered("create-empty"), "with no game, no command has a use");
     cli_check(mmgr_owner_in_use(g_game_editor_owner) == 0u, "a close gives each cell back");
     return cli_on_check();
