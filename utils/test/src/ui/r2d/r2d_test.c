@@ -399,7 +399,7 @@ static int r2d_row_found(const R2d *r2d, const char *command, Input *place)
 // view, and the press of a row runs its command and closes the menu. A row of the other kind of file does nothing
 static void r2d_menus_checked(R2d *r2d)
 {
-    static const char *const s_titles[] = {"File", "Edit", "Assets", "Window"};
+    static const char *const s_titles[] = {"File", "Edit", "Assets", "GameObject", "Component", "Window"};
     const unsigned int count = (unsigned int)(sizeof(s_titles) / sizeof(s_titles[0]));
     int named = (menu_titles() == count) && (r2d->menubar.titles == count);
     for (unsigned int at = 0u; named && (at < count); at += 1u)
@@ -409,7 +409,7 @@ static void r2d_menus_checked(R2d *r2d)
                                s_titles[at]) &&
                 (r2d_hit_at(r2d, middle.x, middle.y) == HIT_CLIENT);
     }
-    cli_check(named, "the bar shows File, Edit, Assets and Window, and each title is the client's");
+    cli_check(named, "the bar shows the titles of the Unity editor, and each title is the client's");
     Input row;
     cli_check(r2d_title_pressed(r2d, "Window") && (menus_levels() == 1u) && r2d_row_found(r2d, "r2d-graph", &row) &&
                   (r2d_hit_at(r2d, row.x, row.y) == HIT_CLIENT),
@@ -423,6 +423,9 @@ static void r2d_menus_checked(R2d *r2d)
     cli_check(r2d_title_pressed(r2d, "Window") && r2d_row_found(r2d, "r2d-profiler", &row) &&
                   EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = r2d, .input = &row) && (menus_levels() == 1u),
               "for a skeleton, the row of the 2D Profiler cannot be chosen");
+    cli_check(EMBED_CALL(r2d_game_selection.barred, R2dGameEditorCfg, .name = "create-empty") &&
+                  (EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = "create-empty") == 0),
+              "for a skeleton, Create Empty has no use");
     const Input off = {.type = INPUT_DOWN, .x = R2D_TEST_MIDDLE_X, .y = R2D_TEST_MIDDLE_Y};
     (void)EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = r2d, .input = &off);
     cli_check(menus_levels() == 0u, "a press off the menus closes them");

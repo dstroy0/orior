@@ -8,6 +8,7 @@
 #include "game_editor.h"
 #include "game_batch.h"
 #include "game_body.h"
+#include "game_create.h"
 #include "game_frame.h"
 #include "game_handle.h"
 #include "game_inspector.h"
@@ -28,8 +29,9 @@
 // Then it holds the runner, and whether the runner holds a game. Then it holds the room of the last view in the pixels
 // of the window, and whether the next view draws the frame. Then it holds the refusal and its bytes.
 //
-// The Hierarchy holds the selection (game_tree.h), and `selected` is the instance of that selection. Last, it holds
-// the room of the world whose rows the Hierarchy holds
+// The Hierarchy holds the selection (game_tree.h), and `selected` is the instance of that selection. Then it holds
+// the room of the world whose rows the Hierarchy holds. Last, it holds the kind and the index of the row that the next
+// read of the text selects. The kind is R2D_GAME_EDITOR_NONE for none
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -45,9 +47,11 @@ typedef struct
     unsigned int refusal_length;
     unsigned int selected;
     unsigned int room;
+    unsigned int made_kind;
+    unsigned int made_index;
 } GameEditor;
 
-static GameEditor s_editor;
+static GameEditor s_editor = {.made_kind = R2D_GAME_EDITOR_NONE};
 
 // the shapes of the selection as the game and the frame of the editor give them, for the view `key`
 static GameShapeCfg editor_shape(const char *key)
@@ -174,6 +178,16 @@ static void editor_tree_read(void)
     editor_followed();
 }
 
+// The row that a command of the menus made, selected after the read of its text
+static void editor_made(void)
+{
+    if (s_editor.made_kind != R2D_GAME_EDITOR_NONE)
+    {
+        editor_chosen(s_editor.made_kind, s_editor.made_index);
+        s_editor.made_kind = R2D_GAME_EDITOR_NONE;
+    }
+}
+
 // The whole text of the view made into the game, inside the call that reads the text. The game that ran before ends
 // first. The runner holds the world as it begins
 static void editor_text_read(const EachTextLengthCfg *args)
@@ -201,6 +215,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
         game_body_read(&(GameBodyCfg){.world = &s_editor.runner.world});
         editor_tree_read();
+        editor_made();
         const GameShapeCfg shape = editor_shape(s_editor.key);
         game_shape_read(&shape);
         editor_inspected(args->text, args->length);
@@ -210,6 +225,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
         game_shape_cleared(&(GameShapeCfg){.game = NULL});
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_refused(refused, line, answer);
+        s_editor.made_kind = R2D_GAME_EDITOR_NONE;
     }
     EMBED_CALL(r2d_game_tree.placed, R2dGameTreeCfg, .at = 0u);
 }
@@ -510,6 +526,46 @@ int r2d_game_editor_chosen(const R2dGameEditorCfg *args)
     editor_chosen(row.kind, row.index);
     editor_rows_again();
     return 1;
+}
+
+// a command of the menus GameObject and Component for the game and its selection. A new instance goes to the middle of
+// the view of the world
+static GameCreateCfg editor_create(const char *name)
+{
+    const Reddo2dGame *const game = (s_editor.running != 0u) ? &s_editor.runner.play.game : NULL;
+    const Reddo2dWorld *const world = &s_editor.runner.world;
+    // the size of a view is far inside a long long
+    const long long across = (game != NULL) ? ((long long)game->view_width / 2) : 0LL;
+    const long long down = (game != NULL) ? ((long long)game->view_height / 2) : 0LL;
+    return (GameCreateCfg){.game = game,
+                           .key = s_editor.key,
+                           .name = name,
+                           .selected = s_editor.selected,
+                           .place_x = ((long long)world->view_x >> REDDO2D_FIXED_SHIFT) + across,
+                           .place_y = ((long long)world->view_y >> REDDO2D_FIXED_SHIFT) + down};
+}
+
+int r2d_game_editor_barred(const R2dGameEditorCfg *args)
+{
+    const GameCreateCfg create = editor_create(args->name);
+    return game_create_named(&create) && !game_create_offered(&create);
+}
+
+int r2d_game_editor_created(const R2dGameEditorCfg *args)
+{
+    GameCreateCfg create = editor_create(args->name);
+    if (!game_create_named(&create))
+    {
+        return R2D_GAME_EDITOR_PASSED;
+    }
+    create.kind_out = &s_editor.made_kind;
+    create.index_out = &s_editor.made_index;
+    if (!game_create_written(&create))
+    {
+        s_editor.made_kind = R2D_GAME_EDITOR_NONE;
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    return R2D_GAME_EDITOR_WRITTEN;
 }
 
 int r2d_game_editor_moved(const R2dGameEditorCfg *args)

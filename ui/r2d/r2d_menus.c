@@ -54,7 +54,8 @@ int r2d_command_named(const R2dCfg *args)
 int r2d_item_disabled(const CommandLineItem *item)
 {
     return !EMBED_CALL(r2d_command_named, R2dCfg, .text = item->command) ||
-           EMBED_CALL(r2d_toolbar_off, R2dCfg, .r2d = &g_r2d, .text = item->command);
+           EMBED_CALL(r2d_toolbar_off, R2dCfg, .r2d = &g_r2d, .text = item->command) ||
+           EMBED_CALL(r2d_game_selection.barred, R2dGameEditorCfg, .name = item->command);
 }
 
 void r2d_menus_laid(const R2dCfg *args)

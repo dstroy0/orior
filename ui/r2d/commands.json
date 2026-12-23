@@ -29,6 +29,31 @@
       ]
     },
     {
+      "title": "menu.gameobject",
+      "items": [
+        { "label": "menu.gameobject.create-empty", "command": "create-empty", "keys": "Ctrl+Shift+N" },
+        "-",
+        { "label": "menu.gameobject.light", "items": [
+            { "label": "menu.gameobject.light.freeform", "command": "freeform-light-2d" },
+            { "label": "menu.gameobject.light.sprite", "command": "sprite-light-2d" },
+            { "label": "menu.gameobject.light.spot", "command": "spot-light-2d" },
+            { "label": "menu.gameobject.light.global", "command": "global-light-2d" }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "menu.component",
+      "items": [
+        { "label": "menu.component.rendering", "items": [
+            { "label": "menu.component.rendering.light-2d", "command": "light-2d" },
+            { "label": "menu.component.rendering.shadow-caster-2d", "command": "shadow-caster-2d" },
+            { "label": "menu.component.rendering.composite-shadow-caster-2d", "command": "composite-shadow-caster-2d" }
+          ]
+        }
+      ]
+    },
+    {
       "title": "menu.window",
       "items": [
         { "label": "menu.window.r2d-setup", "command": "r2d-setup" },

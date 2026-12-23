@@ -208,8 +208,8 @@ int r2d_baked(const R2dWordsCfg *args);
 
 // 1 where a menu of the bar has a row whose command is `text`, and else 0 (r2d_menus.c)
 int r2d_command_named(const R2dCfg *args);
-// Whether the reader cannot choose `item` in r2d: no menu of the bar has it, or it works on the other kind of file
-// (r2d_menus.c)
+// 1 where the reader cannot choose `item` in r2d. No menu of the bar has it, or it works on the other kind of file.
+// Else the selection of the game gives it no use (r2d_menus.c)
 int r2d_item_disabled(const CommandLineItem *item);
 // the count of the titles that the bar shows given to the menus, after the titles took their places (r2d_menus.c)
 void r2d_menus_laid(const R2dCfg *args);

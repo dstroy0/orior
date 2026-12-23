@@ -195,6 +195,12 @@ int r2d_game_editor_chosen(const R2dGameEditorCfg *args);
 // The section `index` of the inspector (game_sections.h) closed or opened, with each section where `every` is not 0. An
 // open edit of a row that no longer shows ends with nothing written
 void r2d_game_editor_folded(const R2dGameEditorCfg *args);
+// The command `name` of the menus GameObject and Component (game_create.h). A new instance goes to the middle of the
+// view, and the next step selects it. Another command answers R2D_GAME_EDITOR_PASSED. A command that
+// changed the text answers R2D_GAME_EDITOR_WRITTEN, and one with no change answers R2D_GAME_EDITOR_TAKEN
+int r2d_game_editor_created(const R2dGameEditorCfg *args);
+// 1 where the command `name` of those menus has no use now, as where no game runs. 0 for each other command
+int r2d_game_editor_barred(const R2dGameEditorCfg *args);
 // A move of the pointer to `x`, `y` on the frame while a press holds a handle or a point. It moves by the whole pixels
 // of the game that the pointer moved. The view `key` takes the new place as a replace of its statement. The first
 // replace of a drag begins a step of the undo, and each later one joins it. 1 where the text changed
@@ -329,11 +335,15 @@ typedef struct
 {
     int (*chosen)(const R2dGameEditorCfg *args);
     void (*folded)(const R2dGameEditorCfg *args);
+    int (*created)(const R2dGameEditorCfg *args);
+    int (*barred)(const R2dGameEditorCfg *args);
 } R2dGameSelectionNs;
-EMBED_TABLE_LAYOUT(R2dGameSelectionNs, chosen, folded);
+EMBED_TABLE_LAYOUT(R2dGameSelectionNs, chosen, folded, created, barred);
 EMBED_TABLE_STORAGE R2dGameSelectionNs r2d_game_selection EMBED_UNUSED = {
     .chosen = r2d_game_editor_chosen,
     .folded = r2d_game_editor_folded,
+    .created = r2d_game_editor_created,
+    .barred = r2d_game_editor_barred,
 };
 
 // the play of the editor (game_play.c)

@@ -311,6 +311,11 @@ int r2d_command_run(const R2dCfg *args)
     {
         return 1;
     }
+    const int created = EMBED_CALL(r2d_game_selection.created, R2dGameEditorCfg, .name = name);
+    if (created != R2D_GAME_EDITOR_PASSED)
+    {
+        return created == R2D_GAME_EDITOR_WRITTEN;
+    }
     const unsigned int at = r2d_tool_of(args);
     if (at == r2d_tool_set(args)->count)
     {
