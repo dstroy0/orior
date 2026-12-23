@@ -612,6 +612,9 @@ int skeleton_editor_sheet_followed(void);
 int skeleton_editor_line_named(unsigned int line);
 // the line of the cursor of the view on show, from 1, and 0 where it has none (skeleton_editor_graph.c)
 unsigned long long skeleton_editor_cursor_line(void);
+// The call with `held` 1 reads that line once, and each caller takes it until the call with `held` 0. Each other read of
+// the line waits for the ring of the texts (skeleton_editor_graph.c)
+void skeleton_editor_cursor_hold(int held);
 // The place of the bone, `slot` or constraint of `skeleton` whose statement is at `line`. REDDO2D_NONE where no
 // record has its statement there (skeleton_editor_sheet_rows.c)
 unsigned int skeleton_editor_statement_found(const Reddo2dSkeleton *skeleton, unsigned long long line);

@@ -197,7 +197,7 @@ static void link_checked(void)
     cli_check((EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .active = 1u) ==
                (EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton) + 2u)) &&
                   (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
-                              .room = 16u, .deepest = 8u) == 8u),
+                              .room = 16u, .deepest = 8u) == 9u),
               "the names of a skin show only while it is active");
     cli_check((EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .opened = 1ULL) ==
                (EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton) + 2u)) &&

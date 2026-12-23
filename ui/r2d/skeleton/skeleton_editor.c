@@ -220,6 +220,7 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
 {
+    skeleton_editor_cursor_hold(1);
     skeleton_editor_sync_viewed();
     skeleton_editor_deform_states();
     // the rows of the draw order go to their places before the slots get their states
@@ -367,6 +368,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_wires_shown(args->shown_out);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
     skeleton_editor_values_shown(args->shown_out->values);
+    skeleton_editor_cursor_hold(0);
 }
 
 void r2d_skeleton_editor_picked(const R2dSkeletonEditorCfg *args)

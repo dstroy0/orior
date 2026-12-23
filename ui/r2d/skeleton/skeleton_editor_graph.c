@@ -23,8 +23,23 @@
 // the mark of the curve `value_` of the timeline `timeline_`
 #define GRAPH_MARK(timeline_, value_) (((timeline_) << 8u) | (value_))
 
+// the line that the read of the view under way holds, and whether one is under way
+static unsigned long long s_cursor_line;
+static int s_cursor_held;
+
+void skeleton_editor_cursor_hold(int held)
+{
+    s_cursor_held = 0;
+    s_cursor_line = held ? skeleton_editor_cursor_line() : 0ULL;
+    s_cursor_held = held;
+}
+
 unsigned long long skeleton_editor_cursor_line(void)
 {
+    if (s_cursor_held)
+    {
+        return s_cursor_line;
+    }
     Position cursor = {0ULL, 0ULL};
     return EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor)
                ? (cursor.line + 1ULL)

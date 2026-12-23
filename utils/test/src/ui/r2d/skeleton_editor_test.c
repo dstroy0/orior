@@ -1726,12 +1726,34 @@ static int part_at(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigne
            index;
 }
 
-// The first place of the part `index` of the view, in steps of 2 pixels from the top left. 1 where a place holds it.
-// Steps of 16 pixels find a wide part soon, and the walk goes back from there to its first row and its first column.
-// Then steps of 2 pixels find a small one
+// The room that can hold the part `index` of the view: the Hierarchy for a part of a row of the tree, the Inspector for
+// a property, or the whole editor
+static Rect part_room(const WindowFrame *frame, unsigned int index)
+{
+    static const unsigned int firsts[][3] = {
+        {R2D_SKELETONVIEW_ROWS, R2D_SKELETON_EDITOR_TREE_ROWS, R2D_PANEL_HIERARCHY},
+        {R2D_SKELETONVIEW_ROW_BUTTONS, R2D_SKELETON_EDITOR_TREE_ROWS, R2D_PANEL_HIERARCHY},
+        {R2D_SKELETONVIEW_ROW_ARROWS, R2D_SKELETON_EDITOR_TREE_ROWS, R2D_PANEL_HIERARCHY},
+        {R2D_SKELETONVIEW_ROW_CLIPS, R2D_SKELETON_EDITOR_TREE_ROWS, R2D_PANEL_HIERARCHY},
+        {R2D_SKELETONVIEW_PROPERTIES, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_PANEL_INSPECTOR},
+        {R2D_SKELETONVIEW_BONE_KEYS, R2D_SKELETONVIEW_BONE_PARTS, R2D_PANEL_INSPECTOR},
+        {R2D_SKELETONVIEW_SLOT_KEYS, R2D_SKELETONVIEW_SLOT_PARTS, R2D_PANEL_INSPECTOR}};
+    for (unsigned long long at = 0ULL; at < (sizeof(firsts) / sizeof(firsts[0])); at += 1ULL)
+    {
+        if ((index >= firsts[at][0]) && (index < (firsts[at][0] + firsts[at][1])))
+        {
+            return panel_body(frame, firsts[at][2]);
+        }
+    }
+    return frame->editor;
+}
+
+// The first place of the part `index` of the view, in steps of 2 pixels from the top left of its room. 1 where a place
+// holds it. Steps of 16 pixels find a wide part soon, and the walk goes back from there to its first row and its first
+// column. Then steps of 2 pixels find a small one
 static int part_found(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index, int *x_out, int *y_out)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = part_room(frame, index);
     int found = 0;
     for (int step = 16; !found && (step >= 2); step -= 14)
     {

@@ -288,15 +288,13 @@ void skeleton_editor_changes_followed(void)
 static unsigned int pose_lit_bone(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    Position cursor = {0ULL, 0ULL};
-    const int placed = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u) &&
-                       EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
+    const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
+    const unsigned long long line = animated ? skeleton_editor_cursor_line() : 0ULL;
     unsigned int found = REDDO2D_NONE;
-    const unsigned int bones = placed ? editor->head.bones : 0u;
+    const unsigned int bones = (line != 0ULL) ? editor->head.bones : 0u;
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
-        // the lines of a skeleton count from 1, and the line of the cursor from 0
-        found = ((unsigned long long)editor->head.bone_lines[at] == (cursor.line + 1ULL)) ? at : found;
+        found = ((unsigned long long)editor->head.bone_lines[at] == line) ? at : found;
     }
     return found;
 }

@@ -25,10 +25,8 @@ static unsigned long long *picks_word(unsigned int bone)
 // the line of the cursor of the text from 0, or REDDO2D_NONE where the view has no cursor
 static unsigned long long picks_cursor(void)
 {
-    Position cursor = {0ULL, 0ULL};
-    const int placed =
-        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor);
-    return placed ? cursor.line : (unsigned long long)REDDO2D_NONE;
+    const unsigned long long line = skeleton_editor_cursor_line();
+    return (line != 0ULL) ? (line - 1ULL) : (unsigned long long)REDDO2D_NONE;
 }
 
 int skeleton_editor_picks_held(void)
