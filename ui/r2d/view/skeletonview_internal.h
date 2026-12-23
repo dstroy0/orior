@@ -6,6 +6,7 @@
 // skeletonview_plot.c
 #ifndef GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #define GUI_WINDOW_SKELETONVIEW_INTERNAL_H
+#include "consoleview.h"
 #include "skeletonview.h"
 #include "viewpanels.h"
 

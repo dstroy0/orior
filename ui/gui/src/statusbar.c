@@ -432,9 +432,11 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
     const float notice_gap =
         (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STATUS_NOTICE_GAP, .scale = scale);
     const float silence =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD, .size = size,
-                   .text = STATUSBAR_SILENCE,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = LABEL_MAX_LEN}));
+        args->status->notice_alone
+            ? 0.0f
+            : EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD,
+                         .size = size, .text = STATUSBAR_SILENCE,
+                         .length = cellul.len(&(CatenaFinitaCfg){.src = STATUSBAR_SILENCE, .cap = LABEL_MAX_LEN}));
     const float share = ((float)args->frame->width * (float)GUI_STATUS_NOTICE_SHARE) / 100.0f;
     const float space = (float)capacity.x + (float)capacity.width - x - notice_gap - silence;
     const float max = (share < space) ? share : space;
@@ -457,6 +459,10 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
                        .color = notice_color, .clip = capacity);
     }
     places->notice = (Rect){(int)start, bar.y, (int)(x - start + 0.5f), bar.height};
+    if (args->status->notice_alone)
+    {
+        return;
+    }
     x += notice_gap;
     // Silence in the bar's quiet text
     const Color quiet = args->palette->status_quiet;

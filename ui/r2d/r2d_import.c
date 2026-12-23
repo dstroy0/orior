@@ -14,6 +14,7 @@
 #include "../../includes/reddo/reddo2d/art.h"
 #include "../../includes/reddo/reddo2d/spine.h"
 #include "../../includes/servers/servers_internal.h"
+#include "../cli/src/editor/files.h"
 #include "r2d.h"
 
 // the command of Import Spine Skeleton in the menus
@@ -92,7 +93,7 @@ static unsigned int r2d_import_read(const char *json, const char *name, Platform
     return answer;
 }
 
-// R2d started on the skeleton `relative` of the tree `root`, beside this r2d, and let go. 1, or 0 where it does not
+// R2d started on the file `relative` of the tree `root`, beside this r2d, and let go. 1, or 0 where it does not
 // start
 static int r2d_import_started(const char *root, const char *relative)
 {
@@ -105,6 +106,42 @@ static int r2d_import_started(const char *root, const char *relative)
                       .capacity_bytes = PATH_MAX_LEN) &&
            EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id, .settings = settings,
                       .count = 1u);
+}
+
+// 1 where the path `path` ends in `end`, after a name of its own
+static int r2d_path_ends(const char *path, const char *end)
+{
+    const unsigned long long length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
+    const unsigned long long tail = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = LABEL_MAX_LEN);
+    return (length > tail) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path + (length - tail), .other = end, .cap = LABEL_MAX_LEN);
+}
+
+int r2d_file_opened(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    if (r2d_path_ends(args->text, ".game") || r2d_path_ends(args->text, ".skeleton"))
+    {
+        return r2d_import_started(r2d->root, args->text) ||
+               (EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
+                           .text = command_line_message("window-notice.cannot-open-file")) == 0);
+    }
+    // the door of r2d has no such command, and so it passes the command on to the window of tab
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    ReachAnswer answer = {0, {'\0'}};
+    const char *const words[1u] = {args->text};
+    const int asked = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = r2d->root, .err_msg = &why, .menu = "file",
+                                 .command = "open-file", .request = words, .count = 1u, .answer = &answer);
+    (void)mmgr_line_finish(&why);
+    if ((asked == 1) && (answer.done != 0))
+    {
+        return 1;
+    }
+    const char *const cause = (answer.text[0] != '\0') ? answer.text : reason;
+    (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
+                     .text = (cause[0] != '\0') ? cause : command_line_message("window-notice.cannot-open-file"));
+    return 0;
 }
 
 // The picker on its own thread, which wakes the window at its end. No wake comes where r2d ends first
@@ -264,6 +301,7 @@ int r2d_import_run(const R2dCfg *args)
         mmgr_line_put(&why_line, cut ? "" : " ");
         mmgr_line_put(&why_line, command_line_message("window-notice.cannot-open-file"));
     }
+    cli_files_explorer_refresh();
     if (!cut || !started)
     {
         (void)mmgr_line_finish(&why_line);

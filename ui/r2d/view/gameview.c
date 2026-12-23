@@ -5,6 +5,7 @@
 // one pixel of the frame to one pixel of the window. The shape of the draw copies the viewport of the skeleton view
 // (skeletonview_draw.c)
 #include "gameview.h"
+#include "consoleview.h"
 #include "gameview_batch.h"
 #include "gameview_inspector.h"
 #include "gameview_profile.h"
@@ -168,6 +169,7 @@ static void gameview_drawn(const WorkCfg *args)
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
     gameview_tree_draw(args, panels.body[R2D_PANEL_HIERARCHY]);
+    r2d_consoleview_draw(args, &panels);
     gameview_inspector_draw(args, panels.body[R2D_PANEL_INSPECTOR], &shown);
     if (shown.refusal_length != 0u)
     {
@@ -213,7 +215,7 @@ static int gameview_hit(const WorkCfg *args)
         *args->index_out = R2D_PANEL_SPACES + space;
         return 1;
     }
-    if (gameview_tree_hit(args, panels.body[R2D_PANEL_HIERARCHY]))
+    if (r2d_consoleview_hit(args, &panels) || gameview_tree_hit(args, panels.body[R2D_PANEL_HIERARCHY]))
     {
         return 1;
     }
@@ -241,7 +243,7 @@ static unsigned int gameview_press(const WorkCfg *args)
                    .at = args->index - R2D_PANEL_SPACES);
         return WORK_TAKEN;
     }
-    if (gameview_tree_pressed(args))
+    if (r2d_consoleview_pressed(args) || gameview_tree_pressed(args))
     {
         return WORK_TAKEN;
     }
@@ -282,10 +284,11 @@ static void gameview_released(const WorkCfg *args)
     EMBED_CALL(r2d_game_editor.released, R2dGameEditorCfg, .key = NULL);
 }
 
-// The wheel over the Hierarchy moves its rows. Elsewhere it moves the lines of the inspector
+// The wheel over the Hierarchy or the Console moves its rows. Elsewhere it moves the lines of the inspector
 static unsigned int gameview_wheel(const WorkCfg *args)
 {
-    if (gameview_tree_wheel(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]))
+    const R2dViewPanels panels = gameview_panels(args);
+    if (r2d_consoleview_wheel(args, &panels) || gameview_tree_wheel(args, panels.body[R2D_PANEL_HIERARCHY]))
     {
         return WORK_TAKEN;
     }

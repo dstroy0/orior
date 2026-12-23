@@ -46,7 +46,7 @@ static unsigned int r2d_spine_setting(const char *key)
 static const char *const s_panel_keys[R2D_PANEL_SIZED] = {"r2d.hierarchy-width", "r2d.inspector-width",
                                                           "r2d.animation-height"};
 static int s_panel_sizes[R2D_PANEL_SIZED] = {R2D_PANEL_HIERARCHY_WIDTH, R2D_PANEL_INSPECTOR_WIDTH,
-                                             R2D_PANEL_ANIMATION_HEIGHT};
+                                             R2D_PANEL_FOOT_HEIGHT};
 
 // the size of a panel taken from the setting `key`. 1 where the key names a panel, or 0
 static int r2d_panel_applied(const char *key, const char *value)

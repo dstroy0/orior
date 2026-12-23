@@ -9,6 +9,7 @@
 // and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's parts over
 // them, in the order of tab (ui/gui/src/window_step.c). Then the window of Preferences follows (r2d_preferences.c).
 // Last it tells the pacer the next wake
+#include "../cli/src/editor/files.h"
 #include "r2d.h"
 
 // the time and the distance of a double press, those of the main window of tab
@@ -343,6 +344,8 @@ static void r2d_input(const EachInputCfg *args)
     {
         // the focus is on the main window, and not on Preferences
         r2d->preferences_view.preferences.focused = 0;
+        // another program can change the files, and so the Project lists its folders again, as the Unity editor does
+        cli_files_explorer_refresh();
         r2d->preferences_view.pending = 1;
     }
     else

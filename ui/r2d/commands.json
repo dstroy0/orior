@@ -64,7 +64,10 @@
         { "label": "menu.window.r2d-preview", "command": "r2d-preview" },
         "-",
         { "label": "menu.window.r2d-batching", "command": "r2d-batching" },
-        { "label": "menu.window.r2d-profiler", "command": "r2d-profiler" }
+        { "label": "menu.window.r2d-profiler", "command": "r2d-profiler" },
+        "-",
+        { "label": "menu.window.r2d-project", "command": "r2d-project", "keys": "Ctrl+5" },
+        { "label": "menu.window.r2d-console", "command": "r2d-console", "keys": "Ctrl+Shift+C" }
       ]
     },
     {

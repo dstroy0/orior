@@ -6,6 +6,7 @@
 // The shape copies the game of the preview (ui/cli/src/preview/preview_game.c): the refusal, the scale and the draw.
 // The read of the text copies the bake of r2d (ui/r2d/r2d_frame.c): the serial of the text tells a change
 #include "game_editor.h"
+#include "../console.h"
 #include "game_batch.h"
 #include "game_body.h"
 #include "game_create.h"
@@ -142,6 +143,7 @@ static void editor_refused(const char *path, unsigned int line, unsigned int ans
     const size_t length = mmgr_line_finish(&text);
     // a refusal is at most R2D_GAME_EDITOR_REFUSAL_BYTES, which an unsigned int holds
     s_editor.refusal_length = (unsigned int)length;
+    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_editor.refusal, .length = length);
 }
 
 // the marks of a game that no longer runs taken back, with the cell of its frame

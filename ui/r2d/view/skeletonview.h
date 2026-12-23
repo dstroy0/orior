@@ -52,6 +52,7 @@
 #ifndef R2D_SKELETONVIEW_H
 #define R2D_SKELETONVIEW_H
 #include "../../../includes/window/work.h"
+#include "viewpanels.h"
 
 // The sizes in unscaled pixels: the toolbar's height, the padding, and the gap between two words. Then the reach of a
 // press round a bone, and the largest zoom of the frame. Then the text size of the toolbar and the tree. Then the
@@ -235,5 +236,12 @@ _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVI
 
 // the skeleton editor's table of the work host
 extern const WorkTable r2d_skeletonview_table;
+
+// The panels of the skeleton view beside the Scene in the mode `mode_`. The foot holds the Project and the Console
+// (consoleview.h), and the Animation panel in animate mode
+#define R2D_SKELETONVIEW_PANELS(mode_)                                                                                 \
+    (R2D_PANEL_BIT(R2D_PANEL_HIERARCHY) | R2D_PANEL_BIT(R2D_PANEL_INSPECTOR) | R2D_FOOT_BIT(R2D_FOOT_PROJECT) |        \
+     R2D_FOOT_BIT(R2D_FOOT_CONSOLE) |                                                                                  \
+     (((mode_) == R2D_SKELETON_EDITOR_ANIMATE) ? R2D_FOOT_BIT(R2D_FOOT_ANIMATION) : 0u))
 
 #endif

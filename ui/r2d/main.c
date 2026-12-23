@@ -12,7 +12,9 @@
 #include "../../includes/reddo/reddo2d/reddo_icon.h"
 #include "../gui/src/faces.h"
 #include "../gui/src/pages.h"
+#include "console.h"
 #include "r2d.h"
+#include "view/projectview.h"
 
 // The pool of r2d, the regions of the temporary tier among them. The editor keeps each page of the bake of its
 // skeleton, and a large skeleton of Spine gives 1 GiB of pages. A bake after an edit makes its pages before the store
@@ -47,8 +49,10 @@ int r2d_refused(const R2dCfg *args)
                       .values = (const char *const[]){(r2d->relative != NULL) ? r2d->relative : "", args->text},
                       .count = 2u});
     mmgr_line_ch(&said, '\n');
-    (void)mmgr_line_finish(&said);
+    const size_t length = mmgr_line_finish(&said);
     EMBED_CALL(r2d_said, R2dCfg, .text = text);
+    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = text, .length = length);
+    args->r2d->owed = 1;
     return 1;
 }
 
@@ -169,6 +173,7 @@ static int r2d_view_opened(R2d *r2d)
     {
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.editor-not-open")) == 0;
     }
+    EMBED_CALL(r2d_projectview_begun, WorkCfg, .root = r2d->root, .text = r2d->relative);
     return 1;
 }
 
@@ -292,6 +297,7 @@ static void r2d_given(R2d *r2d)
         EMBED_CALL(window_system_pointer.close, SystemPointerCfg, .shown = 0);
         EMBED_CALL(system_table.free, SystemCfg, .system = r2d->system);
     }
+    r2d_projectview_ended();
     if (r2d->view_place >= 0)
     {
         if (r2d->game)

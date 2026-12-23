@@ -9,9 +9,12 @@
 // or the door runs it.
 //
 // A rest on a tool shows the label of its command in a tip at the right of the tool. A rest on a control or on the eye
-// shows its name in a tip over it. The status bar shows the active animation and its frame
+// shows its name in a tip over it. The status bar shows the active animation and its frame.
+// The last row of the Console shows at its left, and a press on it shows the Console
 #include "../../includes/window/controls.h"
 #include "../../includes/window/lights.h"
+#include "../gui/src/statusbar.h"
+#include "console.h"
 #include "r2d.h"
 #include "view/viewpanels.h"
 
@@ -168,6 +171,31 @@ unsigned int r2d_chrome_hit(const R2dCfg *args)
     return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
+// What the status bar shows: the name of the file, the last row of the Console and the items of r2d
+static GuiStatus r2d_status(const R2d *r2d)
+{
+    const R2dConsoleRow *row = NULL;
+    const unsigned int last = EMBED_CALL(r2d_console.last, R2dConsoleCfg, .at = 0u);
+    const int filled = EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = last, .row_out = &row);
+    return (GuiStatus){.path = r2d->relative,
+                       .indent_tabs = -1,
+                       .notice = filled ? row->text : NULL,
+                       .notice_failed = 1,
+                       .notice_alone = 1,
+                       .items = s_r2d_items,
+                       .items_count = R2D_ITEMS,
+                       .item_text = r2d_item_text};
+}
+
+// 1 where the place of `input` is on the row of the Console in the status bar
+static int r2d_status_noticed(R2d *r2d, const Input *input)
+{
+    const GuiStatus status = r2d_status(r2d);
+    return EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .glyphs = &r2d->glyphs,
+                      .icons = &r2d->icons, .frame = &r2d->frame, .x = input->x,
+                      .y = input->y) == CLI_HIT_STATUS_NOTICE;
+}
+
 // The shape of the pointer over the view: a resize shape on a space between two panels and through its drag. A pane of
 // the view that covers the space keeps the arrow
 static unsigned int r2d_panel_shape(R2d *r2d, const Input *input)
@@ -207,7 +235,8 @@ int r2d_chrome_pointed(const R2dCfg *args)
     if (shape == POINTER_SHAPES)
     {
         shape = EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
-                           .frame = &r2d->frame, .x = input->x, .y = input->y, .at_pointer = &at)
+                           .frame = &r2d->frame, .x = input->x, .y = input->y, .at_pointer = &at) ||
+                        r2d_status_noticed(r2d, input)
                     ? POINTER_HAND
                     : r2d_panel_shape(r2d, input);
     }
@@ -240,6 +269,11 @@ int r2d_chrome_pressed(const R2dCfg *args)
     {
         r2d->owed = 1;
         return 1;
+    }
+    // a press on the row of the Console shows the Console, as in the Unity editor
+    if ((input->button == BUTTON_LEFT) && r2d_status_noticed(r2d, input))
+    {
+        return EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = R2D_COMMAND_CONSOLE);
     }
     unsigned int at = 0u;
     if ((input->button != BUTTON_LEFT) ||
@@ -306,6 +340,16 @@ int r2d_command_run(const R2dCfg *args)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_SAVE, .cap = LABEL_MAX_LEN))
     {
         return r2d_view_saved(r2d);
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_CONSOLE, .cap = LABEL_MAX_LEN))
+    {
+        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_CONSOLE);
+        return 1;
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_PROJECT, .cap = LABEL_MAX_LEN))
+    {
+        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_PROJECT);
+        return 1;
     }
     if (r2d_toolbar_run(args))
     {
@@ -464,11 +508,7 @@ void r2d_chrome_parts(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     r2d_tools_lit(args);
-    const GuiStatus status = {.path = r2d->relative,
-                              .indent_tabs = -1,
-                              .items = s_r2d_items,
-                              .items_count = R2D_ITEMS,
-                              .item_text = r2d_item_text};
+    const GuiStatus status = r2d_status(r2d);
     const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
                .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,

@@ -70,8 +70,9 @@ static void tools_skeleton_used(unsigned int at)
     }
     else if ((at == R2D_TOOL_DOPESHEET) || (at == R2D_TOOL_GRAPH))
     {
-        // the foot shows in animate mode alone
+        // the Animation panel shows in animate mode alone
         EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_ANIMATION);
         EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
                    .at = (at == R2D_TOOL_DOPESHEET) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH);
     }

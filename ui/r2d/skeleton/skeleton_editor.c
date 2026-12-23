@@ -3,6 +3,7 @@
 // skeleton_editor.c: the tabs open as a skeleton, and the reads of the store for the editor on show. Each step loads
 // the count of every put. A change of the count reads the head again. A new sheet of the file reads the rows of the
 // tree and the Dopesheet from the text of the view. It also reads the frame on show and its bones once
+#include "../console.h"
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -187,6 +188,7 @@ static int skeleton_sheet_read(void)
     {
         return 0;
     }
+    EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = editor->head.refusal, .length = editor->head.refusal_length);
     skeleton_editor_tree_read();
     skeleton_editor_span_found();
     skeleton_editor_sheet_read();

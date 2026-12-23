@@ -56,6 +56,8 @@
 
 // the command of that menu that opens and closes Preferences
 #define R2D_COMMAND_PREFERENCES "r2d-preferences"
+#define R2D_COMMAND_CONSOLE "r2d-console"
+#define R2D_COMMAND_PROJECT "r2d-project"
 
 // The word of the pacer: 0 while nothing is due, and else the milliseconds until the next deadline plus 1. The
 // greatest value ends the pacer as r2d ends
@@ -282,6 +284,9 @@ void r2d_tools_lit(const R2dCfg *args);
 // the skeleton. 1 where the skeleton went, 0 with the reason said, and REACH_NONE where `text` is another command
 // (r2d_import.c)
 int r2d_import_run(const R2dCfg *args);
+// The file `text`, a path from the top of the tree, opened. A game or a skeleton opens in an r2d of its own, and
+// another file opens in the window of tab. 1, or 0 with the reason said (r2d_import.c)
+int r2d_file_opened(const R2dCfg *args);
 // The end of the system's picker of Import Spine Skeleton, which runs the import on the file that the person chose. The
 // path of the file goes from the top of the tree, and a file outside the tree is a refusal (r2d_import.c)
 void r2d_import_ticked(const R2dCfg *args);

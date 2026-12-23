@@ -59,12 +59,12 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
-    const unsigned int animation =
-        (args->shown->mode == R2D_SKELETON_EDITOR_ANIMATE) ? R2D_PANEL_BIT(R2D_PANEL_ANIMATION) : 0u;
     EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = work, .laid_out = &laid->panels,
-               .shows = R2D_PANEL_BIT(R2D_PANEL_HIERARCHY) | R2D_PANEL_BIT(R2D_PANEL_INSPECTOR) | animation);
+               .shows = R2D_SKELETONVIEW_PANELS(args->shown->mode));
     const Rect scene = laid->panels.body[R2D_PANEL_SCENE];
-    const Rect foot = laid->panels.body[R2D_PANEL_ANIMATION];
+    // the Dopesheet and the Graph have no room while the Console is on show
+    const Rect foot =
+        (laid->panels.foot_on == R2D_FOOT_ANIMATION) ? laid->panels.body[R2D_PANEL_FOOT] : (Rect){0, 0, 0, 0};
     laid->tree = laid->panels.body[R2D_PANEL_HIERARCHY];
     laid->inspector = laid->panels.body[R2D_PANEL_INSPECTOR];
     laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_ROW);
@@ -128,6 +128,10 @@ static int skeletonview_hit(const WorkCfg *args)
     if (EMBED_CALL(r2d_view_panels.hit, R2dViewPanelsCfg, .work = args, .laid = &laid.panels, .at_out = &space))
     {
         *args->index_out = R2D_PANEL_SPACES + space;
+        return 1;
+    }
+    if (r2d_consoleview_hit(args, &laid.panels))
+    {
         return 1;
     }
     // a press on the tree is on the row under it, or past the last row where none is
@@ -244,6 +248,10 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         EMBED_CALL(r2d_view_panels.held, R2dViewPanelsCfg, .work = args, .laid = &laid.panels,
                    .at = args->index - R2D_PANEL_SPACES);
+        return WORK_TAKEN;
+    }
+    if (r2d_consoleview_pressed(args))
+    {
         return WORK_TAKEN;
     }
     const unsigned int duplicated =
@@ -407,6 +415,7 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     const int graph = shown.tab == R2D_SKELETON_EDITOR_GRAPH;
     if (EMBED_CALL(skeletonview_preview_wheel, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        r2d_consoleview_wheel(args, &laid.panels) ||
         (graph ? EMBED_CALL(skeletonview_graph_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
                : EMBED_CALL(skeletonview_sheet_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)) ||
         !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))

@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // viewpanels.h: the panels of the views of r2d, in the layout that the Unity editor starts with. The Hierarchy stands
-// at the left and the Scene in the middle. The Animation panel stands at the foot of both. The Inspector stands at the
-// right, as tall as the view.
+// at the left and the Scene in the middle. The foot stands under both. The Inspector stands at the right, as tall as
+// the view.
 //
-// Each panel has a tab with its name at its head. A drag of the space between two panels sizes the panel that the space
-// belongs to. The sizes stay until the program ends, and the program can read and set them (viewpanels.c)
+// The foot holds the Project and the Console, and the Animation panel for a skeleton in animate mode, each with its
+// tab. One of them is
+// on show. Each other panel has a tab with its name at its head. A drag of the space between two panels sizes the panel
+// that the space belongs to. The sizes stay until the program ends, and the program can read and set them
+// (viewpanels.c)
 #ifndef R2D_VIEWPANELS_H
 #define R2D_VIEWPANELS_H
 #include "../../../includes/window/work.h"
@@ -13,13 +16,21 @@
 // The panels, and the bit of each in a set of panels
 #define R2D_PANEL_HIERARCHY 0u
 #define R2D_PANEL_INSPECTOR 1u
-#define R2D_PANEL_ANIMATION 2u
+#define R2D_PANEL_FOOT 2u
 #define R2D_PANEL_SCENE 3u
 #define R2D_PANELS 4u
 #define R2D_PANEL_BIT(panel_) (1u << (panel_))
 // The panels that a drag sizes come first: the width of the Hierarchy and of the Inspector, and the height of the
-// Animation panel
+// foot
 #define R2D_PANEL_SIZED 3u
+
+// The panels that the foot can hold, in the order of their tabs, and the bit of each in a set of panels. The foot shows
+// where the set has one of them
+#define R2D_FOOT_PROJECT 0u
+#define R2D_FOOT_CONSOLE 1u
+#define R2D_FOOT_ANIMATION 2u
+#define R2D_FOOTS 3u
+#define R2D_FOOT_BIT(foot_) (1u << (R2D_PANELS + (foot_)))
 
 // The sizes in unscaled pixels: the height of the row of a tab, the padding of its name, and the space between two
 // panels. Then how far past that space a drag reaches, and the least side of a panel and of the Scene. Then the sizes
@@ -32,20 +43,23 @@
 #define R2D_PANEL_SCENE_LEAST 160
 #define R2D_PANEL_HIERARCHY_WIDTH 240
 #define R2D_PANEL_INSPECTOR_WIDTH 304
-#define R2D_PANEL_ANIMATION_HEIGHT 224
+#define R2D_PANEL_FOOT_HEIGHT 224
 #define R2D_PANEL_TEXT_SIZE 12u
 
 // What a hit of a view answers on a space, with the panel that it sizes added. It is past each other number of a view
 #define R2D_PANEL_SPACES 0x7F000000u
 
 // The panels laid out: the row at the head of each, its tab, and the room under that row. Then the space that sizes
-// each panel. All of them are empty for a panel that does not show
+// each panel. All of them are empty for a panel that does not show. Last come the tabs of the foot, and the panel that
+// is on show there, R2D_FOOTS for none
 typedef struct
 {
     Rect head[R2D_PANELS];
     Rect tab[R2D_PANELS];
     Rect body[R2D_PANELS];
     Rect space[R2D_PANEL_SIZED];
+    Rect foot[R2D_FOOTS];
+    unsigned int foot_on;
 } R2dViewPanels;
 
 typedef struct R2dViewPanelsCfg R2dViewPanelsCfg;
@@ -68,6 +82,8 @@ unsigned int r2d_view_panels_pointed(const R2dViewPanelsCfg *args);
 // The size of the panel `at` in unscaled pixels, and that size set. A set takes no size under the least side
 int r2d_view_panels_size(const R2dViewPanelsCfg *args);
 void r2d_view_panels_size_set(const R2dViewPanelsCfg *args);
+// The panel `at` of the foot put on show. While a set of panels does not have it, the foot shows the first that it has
+void r2d_view_panels_footed(const R2dViewPanelsCfg *args);
 
 struct R2dViewPanelsCfg
 {
@@ -93,8 +109,9 @@ typedef struct
     unsigned int (*pointed)(const R2dViewPanelsCfg *args);
     int (*size)(const R2dViewPanelsCfg *args);
     void (*size_set)(const R2dViewPanelsCfg *args);
+    void (*footed)(const R2dViewPanelsCfg *args);
 } R2dViewPanelsNs;
-EMBED_TABLE_LAYOUT(R2dViewPanelsNs, laid, draw, hit, held, moved, released, pointed, size, size_set);
+EMBED_TABLE_LAYOUT(R2dViewPanelsNs, laid, draw, hit, held, moved, released, pointed, size, size_set, footed);
 EMBED_TABLE_STORAGE R2dViewPanelsNs r2d_view_panels EMBED_UNUSED = {
     .laid = r2d_view_panels_laid,
     .draw = r2d_view_panels_draw,
@@ -105,5 +122,6 @@ EMBED_TABLE_STORAGE R2dViewPanelsNs r2d_view_panels EMBED_UNUSED = {
     .pointed = r2d_view_panels_pointed,
     .size = r2d_view_panels_size,
     .size_set = r2d_view_panels_size_set,
+    .footed = r2d_view_panels_footed,
 };
 #endif

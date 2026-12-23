@@ -8,11 +8,16 @@
 // begins the game again. A text that the read refuses shows its refusal with its path and its line, and no frame
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/icons.h"
+#include "../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../ui/gui/src/pane.h"
+#include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_sections.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/gameview.h"
+#include "../../../../../ui/r2d/view/projectview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
@@ -110,13 +115,16 @@ static int editor_stepped(const char *key, const char *relative)
     return EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
 }
 
+// the icons of the rows of the Project
+static Icons s_icons;
+
 // the raster cleared and the view drawn over it
 static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
 {
     memor.set(&(MemoriaCfg){
         .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
-               .palette = palette);
+               .icons = &s_icons, .palette = palette);
 }
 
 // the pixel at x, y of the raster, both inside it
@@ -473,6 +481,95 @@ static void shapes_checked(Raster *raster, Work *work, const WindowFrame *frame,
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
 }
 
+// the row `at` of the Project pressed one time
+static void project_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int at)
+{
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_PROJECTVIEW_ROWS + at, .clicks = 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// The Project at the foot shows the tree with the folder of the open file open. Its rows are the folder and the four
+// files in it. The file is the selected row. A press on the folder closes it and opens it again
+static void project_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                            const Palette *palette)
+{
+    EMBED_CALL(r2d_projectview_begun, WorkCfg, .root = s_root, .text = "room/lit.game");
+    EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_PROJECT);
+    drawn(raster, work, frame, glyphs, palette);
+    CliExplorerRow row = {0};
+    unsigned int chosen = 0u;
+    while (cli_files_explorer_row(&(CliFilesExplorerCfg){.at = chosen, .row = &row}) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row.path, .other = "room/lit.game", .cap = PATH_MAX_LEN))
+    {
+        chosen += 1u;
+    }
+    const unsigned int rows = cli_files_explorer_rows();
+    cli_check((rows == 5u) && (chosen < rows), "the Project shows the folder of the open file open");
+    // a rectangle of three rows shows the open file last, with two rows over it
+    const Rect three = {0, 0, 200, 3 * GUI_PANE_ROW};
+    unsigned int last = 0u;
+    const int found = EMBED_CALL(r2d_projectview_hit, WorkCfg, .frame = frame, .rect = three, .x = 8,
+                                 .y = (2 * GUI_PANE_ROW) + 2, .index_out = &last);
+    cli_check(found && (last == R2D_PROJECTVIEW_ROWS + chosen), "the Project begins at the open file");
+    const Rect foot = panel_body(frame, R2D_PANEL_FOOT);
+    // the row stands in the foot, inside an int
+    const int y = foot.y + ((int)chosen * GUI_PANE_ROW) + 2;
+    cli_check(pixel_at(raster, foot.x + foot.width - 4, y) == palette->selection_idle,
+              "the open file is the selected row of the Project");
+    const unsigned int hit = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                                        .x = foot.x + 40, .y = y);
+    cli_check(hit == R2D_PROJECTVIEW_ROWS + chosen, "a place on the row gives its number");
+    project_pressed(work, frame, glyphs, 0u);
+    cli_check(cli_files_explorer_rows() == 1u, "a press on the folder closes it");
+    project_pressed(work, frame, glyphs, 0u);
+    cli_check(cli_files_explorer_rows() == rows, "a second press on the folder opens it");
+    r2d_projectview_ended();
+}
+
+// the count of the pixels of the first row of the Console that are not its ground
+static unsigned int console_pixels(const Raster *raster, const WindowFrame *frame)
+{
+    const Rect foot = panel_body(frame, R2D_PANEL_FOOT);
+    const Color ground = pixel_at(raster, foot.x + 1, foot.y + 1);
+    unsigned int inked = 0u;
+    for (int y = foot.y; y < foot.y + 20; y += 1)
+    {
+        for (int x = foot.x; x < foot.x + (foot.width / 2); x += 1)
+        {
+            inked += (pixel_at(raster, x, y) != ground) ? 1u : 0u;
+        }
+    }
+    return inked;
+}
+
+// The Console at the foot has the refusal of the game as its one row, with its file and its line. A press on Clear
+// takes the row out
+static void console_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                            const Palette *palette)
+{
+    const R2dConsoleRow *row = NULL;
+    cli_check(
+        (EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 1u) &&
+            EMBED_CALL(r2d_console.row, R2dConsoleCfg, .at = 0u, .row_out = &row) &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = row->text, .cap = row->length, .other = "bad.game:3: ", .other_cap = 13u, .other_len = 12u}),
+        "the Console has the refusal of the game with its file and its line");
+    cli_check(console_pixels(raster, frame) != 0u, "the row of the refusal shows at the foot");
+    const Rect foot = panel_body(frame, R2D_PANEL_FOOT);
+    const int x = foot.x + foot.width - 10;
+    const int y = foot.y - 5;
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(index == R2D_CONSOLEVIEW_CLEAR, "Clear stands at the right of the tabs of the foot");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index, .x = x,
+                     .y = y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((EMBED_CALL(r2d_console.rows, R2dConsoleCfg, .at = 0u) == 0u) && (console_pixels(raster, frame) == 0u),
+              "a press on Clear takes out each row");
+}
+
 // a text that the read refuses shows its refusal, with the path and the line, in place of the frame
 static void refusal_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
                             const Palette *palette)
@@ -480,6 +577,8 @@ static void refusal_checked(Raster *raster, Work *work, const WindowFrame *frame
     char key_text[NAME_MAX_LEN];
     const char *const key = view_opened("room/bad.game", key_text);
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key), "the editor opens on the bad game");
+    EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
+    EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_CONSOLE);
     cli_check(editor_stepped(key, "room/bad.game"), "the step reads the bad game");
     drawn(raster, work, frame, glyphs, palette);
     R2dGameEditorShown shown;
@@ -491,6 +590,7 @@ static void refusal_checked(Raster *raster, Work *work, const WindowFrame *frame
                                             .other_cap = 13u,
                                             .other_len = 12u}),
               "the refusal names the file and the line");
+    console_checked(raster, work, frame, glyphs, palette);
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
     shown_read(frame, &shown);
     cli_check((shown.key[0] == '\0') && (shown.refusal_length == 0u), "a close leaves no editor and no refusal");
@@ -514,6 +614,7 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_icons);
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     Raster raster;
@@ -544,5 +645,6 @@ int program_main(int word_count, char **words)
     fields_checked(&work, &frame, &glyphs, key);
     shapes_checked(&raster, &work, &frame, &glyphs, palette);
     refusal_checked(&raster, &work, &frame, &glyphs, palette);
+    project_checked(&raster, &work, &frame, &glyphs, palette);
     return cli_on_check();
 }

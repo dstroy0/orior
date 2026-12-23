@@ -28,8 +28,10 @@
 #define R2D_GAMEVIEW_PAD 8
 #define R2D_GAMEVIEW_TEXT_SIZE 12u
 
-// the panels of the game view beside the Scene
-#define R2D_GAMEVIEW_PANELS (R2D_PANEL_BIT(R2D_PANEL_HIERARCHY) | R2D_PANEL_BIT(R2D_PANEL_INSPECTOR))
+// the panels of the game view beside the Scene, with the Project and the Console at the foot (consoleview.h)
+#define R2D_GAMEVIEW_PANELS                                                                                            \
+    (R2D_PANEL_BIT(R2D_PANEL_HIERARCHY) | R2D_PANEL_BIT(R2D_PANEL_INSPECTOR) | R2D_FOOT_BIT(R2D_FOOT_PROJECT) |        \
+     R2D_FOOT_BIT(R2D_FOOT_CONSOLE))
 
 // the table of the game view
 extern const WorkTable r2d_gameview_table;

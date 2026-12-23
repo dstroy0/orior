@@ -83,9 +83,9 @@ typedef struct
 // notices, and how many wait on it. Then where the items go, NULL for the bar as it starts. Then the plugins' badges,
 // empty or NULL for none.
 //
-// Last, the program's items and how many, NULL or 0 for none. The bar shows at most GUI_STATUS_ITEMS of them. Then the
+// Then the program's items and how many, NULL or 0 for none. The bar shows at most GUI_STATUS_ITEMS of them. Then the
 // call that writes the text of an item of the host's kind, NULL where no item is of that kind. An empty text takes no
-// room
+// room. Last, whether the notice stands alone, with no Silence beside it
 typedef struct
 {
     const char *path;
@@ -107,6 +107,7 @@ typedef struct
     const GuiStatusItem *items;
     unsigned int items_count;
     void (*item_text)(const GuiStatusbarCfg *args);
+    int notice_alone;
 } GuiStatus;
 
 // Where the bar's pressable items are: the notice, its Silence and Do Not Disturb, each an empty rectangle where it

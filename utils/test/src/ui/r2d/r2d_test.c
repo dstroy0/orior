@@ -23,6 +23,7 @@
 #include "../../../../../ui/gui/src/faces.h"
 #include "../../../../../ui/gui/src/pages.h"
 #include "../../../../../ui/gui/src/thread.h"
+#include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../cli/cli_check.h"
 #include "../gui/test_clock.h"
@@ -163,7 +164,7 @@ static int r2d_status_same(const R2d *r2d, int keep)
 }
 
 // the file of the skeleton written into the tree, its view opened, and the editor opened on the view
-static int r2d_file_opened(R2d *r2d)
+static int r2d_skeleton_opened(R2d *r2d)
 {
     cli_check_folder("r2d_tree", s_root);
     char skel[PATH_MAX_LEN];
@@ -282,6 +283,39 @@ static void r2d_tips_checked(R2d *r2d)
     cli_check(r2d_tip_shows(r2d, "orior", eye), "a rest on the eye shows the name of the program over it");
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
     cli_check(!r2d->tip.displayed, "off the bar, the tip goes");
+}
+
+// The last row of the Console shows in the status bar, where the pointer is a hand. A press on it shows the Console at
+// the foot. With no row, no place of the bar is a hand
+static void r2d_console_checked(R2d *r2d)
+{
+    static const char s_row[] = "room/bad.game:3: a check row";
+    const Rect bar = r2d->frame.status;
+    const int y = bar.y + (bar.height / 2);
+    int found[2] = {0, 0};
+    for (unsigned int filled = 0u; filled < 2u; filled += 1u)
+    {
+        EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
+        EMBED_CALL(r2d_console.put, R2dConsoleCfg, .text = s_row, .length = (filled != 0u) ? sizeof(s_row) - 1u : 0u);
+        r2d_drawn_here(r2d);
+        for (int x = bar.x; (x < bar.x + bar.width) && (found[filled] == 0); x += 8)
+        {
+            (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(x, y));
+            found[filled] = (r2d->pointer.shape == POINTER_HAND) ? x : 0;
+        }
+    }
+    cli_check((found[0] == 0) && (found[1] != 0), "the last row of the Console shows in the status bar");
+    EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_ANIMATION);
+    const Input press = {.type = INPUT_DOWN, .x = found[1], .y = y};
+    const int taken = EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = &press);
+    EMBED_CALL(r2d_chrome_released, R2dCfg, .r2d = r2d, .input = UP_INPUT(press.x, press.y));
+    const WorkCfg work = {.frame = &r2d->frame, .rect = r2d->frame.editor};
+    R2dViewPanels laid;
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid,
+               .shows = R2D_SKELETONVIEW_PANELS(R2D_SKELETON_EDITOR_ANIMATE));
+    cli_check(taken && (laid.foot_on == R2D_FOOT_CONSOLE), "a press on the row shows the Console at the foot");
+    EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_ANIMATION);
+    EMBED_CALL(r2d_console.cleared, R2dConsoleCfg, .at = 0u);
 }
 
 // the strip brought at the left edge, and each of its tools pressed
@@ -605,7 +639,7 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("window.close"), .other = "Close",
                              .cap = LABEL_MAX_LEN),
               "the messages of r2d and of the library read from one catalog");
-    if (!r2d_file_opened(r2d))
+    if (!r2d_skeleton_opened(r2d))
     {
         return cli_on_check();
     }
@@ -638,6 +672,7 @@ int program_main(int word_count, char **words)
     r2d_menus_checked(r2d);
     r2d_toolbar_checked(r2d);
     r2d_strip_checked(r2d);
+    r2d_console_checked(r2d);
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);

@@ -102,6 +102,14 @@ and a press on a row selects it. An arrow opens or closes a row, and with Alt ea
 The Inspector at the right shows a section for each statement of the selection, with its keys. A press on
 the head of a section closes or opens it. Enter writes a key into the text.
 
+The Project stands at the foot, as in the Unity editor, with the folders and the files of the tree. A
+double press on a `.game` or a `.skeleton` opens it in a window of r2d, and another file opens in tabvla.
+**Window > Project** (Ctrl+5) shows it.
+
+The Console stands beside it. Each file that r2d cannot read adds a row with the
+file, the line and the reason. The same row again raises its count, and Clear takes all rows out. For a
+skeleton in animate mode, the foot has the tab Animation too. **Window > Console** (Ctrl+Shift+C) shows it.
+
 The menus GameObject and Component are those of the Unity editor. GameObject puts a new instance at the
 middle of the view: an empty one, or one with a freeform, a sprite or a spot light. Its Global Light 2D adds
 a global light. Component adds a Light 2D, a Shadow Caster 2D or a Composite Shadow Caster 2D to the object
