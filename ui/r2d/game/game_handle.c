@@ -33,6 +33,7 @@ int game_handle_of(const GameHandleCfg *args)
         .light_x = game_lens_across(&args->lens, placement->x + light[0]),
         .light_y = game_lens_down(&args->lens, placement->y + light[1]),
         .lit = lit ? 1u : 0u,
+        .hidden = EMBED_CALL(r2d_game_tree.unseen, R2dGameTreeCfg, .index = args->index) ? 1u : 0u,
     };
     return 1;
 }
@@ -49,7 +50,8 @@ unsigned int game_handle_nearest(const GameHandleCfg *args)
         const long long across = (long long)handle.x - args->x;
         const long long down = (long long)handle.y - args->y;
         const long long distance = (across * across) + (down * down);
-        if ((distance <= least) && !EMBED_CALL(r2d_game_tree.barred, R2dGameTreeCfg, .index = each.index))
+        if ((distance <= least) && (handle.hidden == 0u) &&
+            !EMBED_CALL(r2d_game_tree.barred, R2dGameTreeCfg, .index = each.index))
         {
             least = distance;
             nearest = each.index;

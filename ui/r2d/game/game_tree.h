@@ -8,7 +8,10 @@
 //
 // The tree holds the selection of the editor, one row at each time. The room is the selection where nothing else is
 // (game_tree.c). It also holds the hand of each row, as the Hierarchy of the Unity editor does. A press in the Scene
-// selects no row whose hand is off
+// selects no row whose hand is off.
+//
+// Then it holds the eye of each row. The Scene draws no row whose eye is off, and the game keeps it. An isolation of
+// the selection turns each other eye off until it ends. Each eye then has the state from before it
 #ifndef R2D_GAME_TREE_H
 #define R2D_GAME_TREE_H
 #include "../../../includes/reddo/reddo2d/play.h"
@@ -28,7 +31,10 @@ typedef struct R2dGameTreeCfg R2dGameTreeCfg;
 //
 // `depth` counts the rows over it. `parent` is 1 where rows stand under it, and `closed` is 1 where they do not show.
 // `lit` is 1 for the selection. `off` is 1 where its hand is off, and `mixed` is 1 where a row under it has the other
-// state. `id` is the identity that keeps the state of its arrow and of its hand over a read
+// state.
+//
+// `hidden` is 1 where its eye is off, and `hidden_mixed` is 1 where a row under it has the other state of that.
+// `before` is the state of its eye from before an isolation. `id` is the identity that keeps each state over a read
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -41,6 +47,9 @@ typedef struct
     unsigned int lit;
     unsigned int off;
     unsigned int mixed;
+    unsigned int hidden;
+    unsigned int hidden_mixed;
+    unsigned int before;
     unsigned long long id;
 } R2dGameTreeRow;
 
@@ -72,11 +81,35 @@ void r2d_game_tree_turned(const R2dGameTreeCfg *args);
 void r2d_game_tree_handed(const R2dGameTreeCfg *args);
 // 1 where the hand of the instance `index` is off, or 0. An instance that has no row gives 0
 int r2d_game_tree_barred(const R2dGameTreeCfg *args);
+// The eye of the row at the place `at` turned off or on, as the hand is with `handed`
+void r2d_game_tree_eyed(const R2dGameTreeCfg *args);
+// 1 where the Scene does not show the instance `index`, or 0
+int r2d_game_tree_unseen(const R2dGameTreeCfg *args);
+// The rows that the Scene does not show into `hidden_out`, whose tables stay until the next call of the tree. 1, or 0
+// where it shows each row
+int r2d_game_tree_hides(const R2dGameTreeCfg *args);
+// An isolation of the selection and the rows under it, or the end of one. With the room as the selection, none begins.
+// 1 where the states changed, or 0
+int r2d_game_tree_isolated(const R2dGameTreeCfg *args);
+// The eyes of all rows switched off or on together. While they are off, the Scene shows each row, and each eye keeps
+// its state
+void r2d_game_tree_opened(const R2dGameTreeCfg *args);
+// the state of the eyes into `eyes_out`
+void r2d_game_tree_eyes(const R2dGameTreeCfg *args);
 // The row of the kind `kind` and the index `index` selected, and each closed row over it opened. The room
 // becomes the selection where the tree has no such row
 void r2d_game_tree_chosen(const R2dGameTreeCfg *args);
 // the row of the selection into `row_out`, on show or not. With no rows, it is a room with no name
 void r2d_game_tree_picked(const R2dGameTreeCfg *args);
+
+// The state of the eyes: 1 in `isolating` while an isolation runs, and 1 in `opened` while the switch shows each row.
+// `hidden` counts the rows whose eye is off
+typedef struct
+{
+    unsigned int isolating;
+    unsigned int opened;
+    unsigned int hidden;
+} R2dGameTreeEyes;
 
 struct R2dGameTreeCfg
 {
@@ -87,6 +120,8 @@ struct R2dGameTreeCfg
     unsigned int kind;
     unsigned int index;
     R2dGameTreeRow *row_out;
+    Reddo2dSceneHidden *hidden_out;
+    R2dGameTreeEyes *eyes_out;
 };
 
 typedef struct
@@ -103,9 +138,15 @@ typedef struct
     int (*barred)(const R2dGameTreeCfg *args);
     void (*chosen)(const R2dGameTreeCfg *args);
     void (*picked)(const R2dGameTreeCfg *args);
+    void (*eyed)(const R2dGameTreeCfg *args);
+    int (*unseen)(const R2dGameTreeCfg *args);
+    int (*hides)(const R2dGameTreeCfg *args);
+    int (*isolated)(const R2dGameTreeCfg *args);
+    void (*opened)(const R2dGameTreeCfg *args);
+    void (*eyes)(const R2dGameTreeCfg *args);
 } R2dGameTreeNs;
 EMBED_TABLE_LAYOUT(R2dGameTreeNs, read, lifted, placed, hidden, cleared, seen, row, turned, handed, barred, chosen,
-                   picked);
+                   picked, eyed, unseen, hides, isolated, opened, eyes);
 EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
     .read = r2d_game_tree_read,
     .lifted = r2d_game_tree_lifted,
@@ -119,6 +160,12 @@ EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
     .barred = r2d_game_tree_barred,
     .chosen = r2d_game_tree_chosen,
     .picked = r2d_game_tree_picked,
+    .eyed = r2d_game_tree_eyed,
+    .unseen = r2d_game_tree_unseen,
+    .hides = r2d_game_tree_hides,
+    .isolated = r2d_game_tree_isolated,
+    .opened = r2d_game_tree_opened,
+    .eyes = r2d_game_tree_eyes,
 };
 
 #endif

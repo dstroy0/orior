@@ -501,7 +501,10 @@ static void editor_rescaled(const R2dGameEditorCfg *args)
 static void editor_drawn(void)
 {
     s_editor.owed = 0u;
-    if (!game_frame_drawn(&(GameFrameCfg){.runner = &s_editor.runner, .shrink = editor_lens().shrink}))
+    Reddo2dSceneHidden hidden = {.room = s_editor.room};
+    const int hides = EMBED_CALL(r2d_game_tree.hides, R2dGameTreeCfg, .hidden_out = &hidden);
+    if (!game_frame_drawn(&(GameFrameCfg){
+            .runner = &s_editor.runner, .shrink = editor_lens().shrink, .hidden = hides ? &hidden : NULL}))
     {
         editor_ended();
         editor_refused(s_editor.path, 0u, REDDO2D_NO_CELL);
@@ -895,6 +898,32 @@ void r2d_game_editor_released(const R2dGameEditorCfg *args)
     game_shape_released(&(GameShapeCfg){.game = NULL});
 }
 
+void r2d_game_editor_eyed(const R2dGameEditorCfg *args)
+{
+    EMBED_CALL(r2d_game_tree.eyed, R2dGameTreeCfg, .at = args->index, .every = args->every);
+    s_editor.owed = 1u;
+}
+
+void r2d_game_editor_isolated(const R2dGameEditorCfg *args)
+{
+    (void)args;
+    (void)EMBED_CALL(r2d_game_tree.isolated, R2dGameTreeCfg, .at = 0u);
+    s_editor.owed = 1u;
+}
+
+void r2d_game_editor_eyes_opened(const R2dGameEditorCfg *args)
+{
+    (void)args;
+    EMBED_CALL(r2d_game_tree.opened, R2dGameTreeCfg, .at = 0u);
+    s_editor.owed = 1u;
+}
+
+// 1 where `name` is the key `key`
+static int editor_key_is(const char *name, const char *key)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = key, .cap = 16u) != 0;
+}
+
 int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
 {
     const int inspected = game_inspector_keyed(
@@ -903,9 +932,19 @@ int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
     {
         return inspected;
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "L", .cap = 16u))
+    if (editor_key_is(args->name, "L"))
     {
         EMBED_CALL(r2d_game_tree.handed, R2dGameTreeCfg, .at = REDDO2D_NONE, .every = 1);
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    if (editor_key_is(args->name, "H"))
+    {
+        EMBED_CALL(r2d_scene_visibility.eyed, R2dGameEditorCfg, .index = R2D_GAME_EDITOR_NONE, .every = 1);
+        return R2D_GAME_EDITOR_TAKEN;
+    }
+    if (editor_key_is(args->name, "Shift+H"))
+    {
+        r2d_game_editor_isolated(args);
         return R2D_GAME_EDITOR_TAKEN;
     }
     GameShapeCfg shape = editor_shape(args->key);

@@ -5,11 +5,13 @@
 // for each point with a parent, and two limits for each joint with a range. The table holds each body that the room can
 // have, at a bound that the build knows
 #include "game_body.h"
+#include "game_tree.h"
 
 // the most bodies: a box for each instance, then a bone and two limits for each point of each ragdoll
 #define GAME_BODY_MOST (REDDO2D_INSTANCES + (REDDO2D_RAGDOLLS * PHYSICS_POINTS * 3u))
 
-// A body in 16.16 of the room: its two ends or its corners, and its kind, a R2D_GAME_EDITOR_* kind
+// A body in 16.16 of the room: its two ends or its corners, and its kind, a R2D_GAME_EDITOR_* kind. Then the placement
+// of its instance
 typedef struct
 {
     embed_i32 x0;
@@ -17,6 +19,7 @@ typedef struct
     embed_i32 x1;
     embed_i32 y1;
     unsigned int kind;
+    unsigned int placement;
 } GameBody;
 
 // the bodies of the last read and their count
@@ -47,6 +50,7 @@ static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row)
         return;
     }
     PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
+    const unsigned int placement = world->placement[row];
     embed_i32 spans[PHYSICS_POINTS * 4u];
     const int mirrored = (world->image_xscale[row] < 0) != (world->image_yscale[row] < 0);
     EMBED_CALL(physics_ragdoll.spanned, PhysicsCfg, .ragdoll = ragdoll, .mirrored = mirrored, .spans_out = spans);
@@ -60,12 +64,12 @@ static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row)
         }
         const embed_i32 joint_x = ragdoll->x[parent];
         const embed_i32 joint_y = ragdoll->y[parent];
-        body_kept(&(GameBody){joint_x, joint_y, ragdoll->x[point], ragdoll->y[point], R2D_GAME_EDITOR_BONE});
+        body_kept(&(GameBody){joint_x, joint_y, ragdoll->x[point], ragdoll->y[point], R2D_GAME_EDITOR_BONE, placement});
         if (((ragdoll->limited >> point) & 1u) != 0u)
         {
             const embed_i32 *const span = &spans[4u * point];
-            body_kept(&(GameBody){joint_x, joint_y, span[0], span[1], R2D_GAME_EDITOR_LIMIT});
-            body_kept(&(GameBody){joint_x, joint_y, span[2], span[3], R2D_GAME_EDITOR_LIMIT});
+            body_kept(&(GameBody){joint_x, joint_y, span[0], span[1], R2D_GAME_EDITOR_LIMIT, placement});
+            body_kept(&(GameBody){joint_x, joint_y, span[2], span[3], R2D_GAME_EDITOR_LIMIT, placement});
         }
     }
 }
@@ -92,7 +96,8 @@ void game_body_read(const GameBodyCfg *args)
                    .y = world->y[row], .box_out = &box);
         if ((box.right > box.left) && (box.bottom > box.top))
         {
-            body_kept(&(GameBody){box.left, box.top, box.right, box.bottom, R2D_GAME_EDITOR_BOX});
+            body_kept(
+                &(GameBody){box.left, box.top, box.right, box.bottom, R2D_GAME_EDITOR_BOX, world->placement[row]});
         }
         body_ragdoll_kept(world, row);
     }
@@ -105,11 +110,13 @@ int game_body_body(const GameBodyCfg *args)
         return 0;
     }
     const GameBody *const body = &s_bodies.body[args->index];
-    *args->body_out = (R2dGameEditorBody){.x0 = game_lens_across(&args->lens, body->x0),
-                                          .y0 = game_lens_down(&args->lens, body->y0),
-                                          .x1 = game_lens_across(&args->lens, body->x1),
-                                          .y1 = game_lens_down(&args->lens, body->y1),
-                                          .kind = body->kind};
+    *args->body_out = (R2dGameEditorBody){
+        .x0 = game_lens_across(&args->lens, body->x0),
+        .y0 = game_lens_down(&args->lens, body->y0),
+        .x1 = game_lens_across(&args->lens, body->x1),
+        .y1 = game_lens_down(&args->lens, body->y1),
+        .kind = body->kind,
+        .hidden = EMBED_CALL(r2d_game_tree.unseen, R2dGameTreeCfg, .index = body->placement) ? 1u : 0u};
     return 1;
 }
 

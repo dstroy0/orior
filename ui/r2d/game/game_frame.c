@@ -128,7 +128,7 @@ int game_frame_drawn(const GameFrameCfg *args)
     CompositorRect texts = {0, 0, 0, 0};
     CompositorRect made = {0, 0, 0, 0};
     EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = runner, .left = 0, .top = 0, .clip = clip, .whole = 0u,
-               .box_out = &texts, .made_out = &made);
+               .box_out = &texts, .made_out = &made, .hidden = args->hidden);
     made = resized ? clip : made;
     if ((made.width <= 0) || (made.height <= 0))
     {

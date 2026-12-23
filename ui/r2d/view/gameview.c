@@ -117,7 +117,8 @@ static void gameview_bodies_draw(const WorkCfg *args, Rect place, const R2dGameE
     for (unsigned int index = 0u; index < shown->bodies; index += 1u)
     {
         R2dGameEditorBody body;
-        if (EMBED_CALL(r2d_game_editor.body, R2dGameEditorCfg, .index = index, .body_out = &body) == 0)
+        if ((EMBED_CALL(r2d_game_editor.body, R2dGameEditorCfg, .index = index, .body_out = &body) == 0) ||
+            (body.hidden != 0u))
         {
             continue;
         }
@@ -156,6 +157,10 @@ static void gameview_handles_draw(const WorkCfg *args, Rect place, const R2dGame
          EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = index, .handle_out = &handle) != 0; index += 1u)
     {
         const Color color = (index == shown->selected) ? args->palette->signal : args->palette->link;
+        if (handle.hidden != 0u)
+        {
+            continue;
+        }
         gameview_square_draw(args, place.x + handle.x, place.y + handle.y, side, color);
         if (handle.lit != 0u)
         {

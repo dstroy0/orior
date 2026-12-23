@@ -152,7 +152,8 @@ typedef struct
 #define R2D_GAME_EDITOR_EDGE 3u
 
 // A body of the physics of the room, on the frame in the pixels of the window. A box goes from `x0`, `y0` at its top
-// left up to `x1`, `y1`, which it does not hold. A bone or a limit goes from `x0`, `y0` at its joint to `x1`, `y1`
+// left up to `x1`, `y1`, which it does not hold. A bone or a limit goes from `x0`, `y0` at its joint to `x1`, `y1`.
+// `hidden` is 1 where the Scene does not show its instance
 typedef struct
 {
     int x0;
@@ -160,10 +161,12 @@ typedef struct
     int x1;
     int y1;
     unsigned int kind;
+    unsigned int hidden;
 } R2dGameEditorBody;
 
 // A handle: an instance at the start of the game. It holds its place on the frame in the pixels of the window, and
-// the line of its statement, from 1. Last, the place of its light on the frame, and whether its object has a light
+// the line of its statement, from 1. Then the place of its light on the frame, and whether its object has a light.
+// Last, whether the Scene does not show it
 typedef struct
 {
     int x;
@@ -172,6 +175,7 @@ typedef struct
     int light_x;
     int light_y;
     unsigned int lit;
+    unsigned int hidden;
 } R2dGameEditorHandle;
 
 // The editor opened over the view `key`, after the editor that was open closes. The game begins at the next step. 1,
@@ -402,6 +406,28 @@ EMBED_TABLE_STORAGE R2dGameSelectionNs r2d_game_selection EMBED_UNUSED = {
     .folded = r2d_game_editor_folded,
     .created = r2d_game_editor_created,
     .barred = r2d_game_editor_barred,
+};
+
+// The eye of the row at the place `index` of those on show turned off or on, with each row under it where `every` is 1.
+// A place of R2D_GAME_EDITOR_NONE is the selection (game_tree.h)
+void r2d_game_editor_eyed(const R2dGameEditorCfg *args);
+// an isolation of the selection in the Scene, or the end of one
+void r2d_game_editor_isolated(const R2dGameEditorCfg *args);
+// the switch of all eyes of the Scene, off or on
+void r2d_game_editor_eyes_opened(const R2dGameEditorCfg *args);
+
+// what the Scene shows of the rows of the Hierarchy
+typedef struct
+{
+    void (*eyed)(const R2dGameEditorCfg *args);
+    void (*isolated)(const R2dGameEditorCfg *args);
+    void (*opened)(const R2dGameEditorCfg *args);
+} R2dSceneVisibilityNs;
+EMBED_TABLE_LAYOUT(R2dSceneVisibilityNs, eyed, isolated, opened);
+EMBED_TABLE_STORAGE R2dSceneVisibilityNs r2d_scene_visibility EMBED_UNUSED = {
+    .eyed = r2d_game_editor_eyed,
+    .isolated = r2d_game_editor_isolated,
+    .opened = r2d_game_editor_eyes_opened,
 };
 
 // the camera of the Scene (game_camera.c)

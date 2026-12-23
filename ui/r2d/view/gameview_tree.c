@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_tree.c: the Hierarchy of the game view (gameview_tree.h). The rows, the lines and the arrows copy those of
 // the skeleton view (skeletonview_draw.c), with the sizes of the panes of tabvla (ui/gui/src/pane.h). The scroll of the
-// host moves the rows, as it moves those of the skeleton view. The column of the hands stands at the left, as in the
-// Unity editor. Its icons copy those of a record of the Dopesheet (skeletonview_sheet.c)
+// host moves the rows, as it moves those of the skeleton view. The columns of the eyes and the hands stand at the left,
+// as in the Unity editor. Its icons copy those of a record of the Dopesheet (skeletonview_sheet.c)
 #include "gameview_tree.h"
 #include "../../../includes/window/icons.h"
 #include "../../gui/src/pane.h"
@@ -57,8 +57,8 @@ static unsigned int tree_first(const WorkCfg *args, Rect body)
 static Rect tree_arrow(const WorkCfg *args, Rect line, unsigned int depth)
 {
     // the depth of a row is 2 at most
-    return (Rect){line.x + gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND) + gameview_scaled(args, GUI_PANE_PAD_LEFT) +
-                      ((int)depth * gameview_scaled(args, GUI_PANE_GUIDE)),
+    return (Rect){line.x + (2 * gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND)) +
+                      gameview_scaled(args, GUI_PANE_PAD_LEFT) + ((int)depth * gameview_scaled(args, GUI_PANE_GUIDE)),
                   line.y, gameview_scaled(args, GAMEVIEW_TREE_TWISTY), line.height};
 }
 
@@ -70,28 +70,26 @@ static void tree_fill(const WorkCfg *args, Rect rect, Color color)
                .color = color);
 }
 
-// The hand of `row` in its column of `line`. A hand that is on shows under the pointer alone, or where a row under it
-// has the other state. A mark at its foot then shows both states
-static void tree_hand_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *row, int pointed)
+// The icon `icon` in the column of `line` that starts at `left`. One that is on shows under the pointer alone, or where
+// a row under it has the other state, as `mixed` gives it. A mark at its foot then shows both states
+static void tree_icon_draw(const WorkCfg *args, Rect line, int left, const char *icon, int shows, int mixed)
 {
     const int side = gameview_scaled(args, GAMEVIEW_TREE_ICON);
-    const int shows = (row->off != 0u) || (row->mixed != 0u) || pointed;
     // the side of an icon is far inside an int and stays positive at any scale
-    const RasterMask *const hand =
+    const RasterMask *const mask_bits =
         (shows && (args->icons != NULL))
-            ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = args->icons,
-                         .name = (row->off != 0u) ? "hand_off" : "hand", .size = (unsigned int)side,
+            ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = args->icons, .name = icon, .size = (unsigned int)side,
                          .stroke = ICON_STROKE * (float)side / ICON_UNITS)
             : NULL;
-    if (hand == NULL)
+    if (mask_bits == NULL)
     {
         return;
     }
-    const int x = line.x + ((gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND) - side) / 2);
+    const int x = left + ((gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND) - side) / 2);
     const int y = line.y + ((line.height - side) / 2);
-    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .mask_bits = hand, .x = x, .y = y,
-               .color = args->palette->text_2, .clip = args->rect);
-    if (row->mixed != 0u)
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .mask_bits = mask_bits, .x = x,
+               .y = y, .color = args->palette->text_2, .clip = args->rect);
+    if (mixed)
     {
         const int mark = gameview_scaled(args, GAMEVIEW_TREE_MIXED);
         tree_fill(args, (Rect){x + side - mark, y + side - mark, mark, mark}, args->palette->signal);
@@ -107,7 +105,11 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
     {
         tree_fill(args, line, args->palette->selection_idle);
     }
-    tree_hand_draw(args, line, row, pointed);
+    tree_icon_draw(args, line, line.x, (row->hidden != 0u) ? "view_off" : "view",
+                   (row->hidden != 0u) || (row->hidden_mixed != 0u) || pointed, row->hidden_mixed != 0u);
+    tree_icon_draw(args, line, line.x + gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND),
+                   (row->off != 0u) ? "hand_off" : "hand", (row->off != 0u) || (row->mixed != 0u) || pointed,
+                   row->mixed != 0u);
     for (unsigned int level = 0u; level < row->depth; level += 1u)
     {
         const Rect over = tree_arrow(args, line, level);
@@ -164,9 +166,10 @@ int gameview_tree_hit(const WorkCfg *args, Rect body)
     const int turns =
         (row.parent != 0u) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                                          .rect = tree_arrow(args, line, row.depth), .x = args->x, .y = args->y);
-    const int hand = args->x < line.x + gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND);
+    const int column = (args->x - line.x) / gameview_scaled(args, R2D_GAMEVIEW_TREE_HAND);
+    const unsigned int named = turns ? R2D_GAMEVIEW_TREE_ARROWS : R2D_GAMEVIEW_TREE_ROWS;
     *args->index_out =
-        (hand ? R2D_GAMEVIEW_TREE_HANDS : (turns ? R2D_GAMEVIEW_TREE_ARROWS : R2D_GAMEVIEW_TREE_ROWS)) + at;
+        ((column == 0) ? R2D_GAMEVIEW_TREE_EYES : ((column == 1) ? R2D_GAMEVIEW_TREE_HANDS : named)) + at;
     return 1;
 }
 
@@ -183,6 +186,12 @@ int gameview_tree_pressed(const WorkCfg *args)
     if ((args->index < R2D_GAMEVIEW_TREE_ROWS) || (args->index >= R2D_PANEL_SPACES))
     {
         return 0;
+    }
+    if (args->index >= R2D_GAMEVIEW_TREE_EYES)
+    {
+        EMBED_CALL(r2d_scene_visibility.eyed, R2dGameEditorCfg, .index = args->index - R2D_GAMEVIEW_TREE_EYES,
+                   .every = (args->mods & MOD_ALT) == 0u);
+        return 1;
     }
     if (args->index >= R2D_GAMEVIEW_TREE_HANDS)
     {

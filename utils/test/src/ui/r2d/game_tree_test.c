@@ -8,7 +8,10 @@
 // text. A refusal takes the rows off show, and a close gives their cell back.
 //
 // A press on the hand of a row turns it off or on, with each row under it. Alt changes the row alone. The key L does it
-// for the selection. The Scene selects no row whose hand is off
+// for the selection. The Scene selects no row whose hand is off.
+//
+// The eye goes off and on as the hand does, and the key H does it for the selection. The Scene draws no row whose eye
+// is off. Shift and H isolate the selection until they end that
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/pane.h"
@@ -193,7 +196,7 @@ static void arrow_pressed(unsigned int at, unsigned int depth, unsigned int mods
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // a row and a depth of the check are far inside an int
     const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
-    const int x = body.x + R2D_GAMEVIEW_TREE_HAND + GUI_PANE_PAD_LEFT + ((int)depth * GUI_PANE_GUIDE) + 8;
+    const int x = body.x + (2 * R2D_GAMEVIEW_TREE_HAND) + GUI_PANE_PAD_LEFT + ((int)depth * GUI_PANE_GUIDE) + 8;
     cli_check(pressed(x, y, mods) == R2D_GAMEVIEW_TREE_ARROWS + at, "an arrow takes a press");
 }
 
@@ -203,7 +206,7 @@ static void hand_pressed(unsigned int at, unsigned int mods)
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // a row of the check is far inside an int
     const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
-    cli_check(pressed(body.x + (R2D_GAMEVIEW_TREE_HAND / 2), y, mods) == R2D_GAMEVIEW_TREE_HANDS + at,
+    cli_check(pressed(body.x + ((3 * R2D_GAMEVIEW_TREE_HAND) / 2), y, mods) == R2D_GAMEVIEW_TREE_HANDS + at,
               "a hand takes a press");
 }
 
@@ -214,6 +217,47 @@ static int hand_is(unsigned int at, unsigned int off, unsigned int mixed)
     R2dGameTreeRow row;
     return EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = at, .row_out = &row) && (row.off == off) &&
            (row.mixed == mixed);
+}
+
+// a press on the eye of the row at the place `at`, with the keys `mods` down
+static void eye_pressed(unsigned int at, unsigned int mods)
+{
+    const Rect body = panel_body(R2D_PANEL_HIERARCHY);
+    // a row of the check is far inside an int
+    const int y = body.y + ((int)at * GUI_PANE_ROW) + (GUI_PANE_ROW / 2);
+    cli_check(pressed(body.x + (R2D_GAMEVIEW_TREE_HAND / 2), y, mods) == R2D_GAMEVIEW_TREE_EYES + at,
+              "an eye takes a press");
+    (void)editor_stepped();
+}
+
+// whether the eye of the row at the place `at` is off, for `hidden` of 1. `mixed` is 1 where a row under it has the
+// other state
+static int eye_is(unsigned int at, unsigned int hidden, unsigned int mixed)
+{
+    R2dGameTreeRow row;
+    return EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = at, .row_out = &row) && (row.hidden == hidden) &&
+           (row.hidden_mixed == mixed);
+}
+
+// the state of the eyes
+static R2dGameTreeEyes eyes_read(void)
+{
+    R2dGameTreeEyes eyes;
+    EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
+    return eyes;
+}
+
+// whether the frame of the Scene has the red of the sprites at `x`, `y` of the room
+static int red_at(int x, int y)
+{
+    const R2dGameEditorShown shown = shown_read();
+    // the scale of the frame is far inside an int, and a place of the check is inside the frame
+    const int across = shown.view.x + (x * (int)shown.scale);
+    const int down = shown.view.y + (y * (int)shown.scale);
+    Color color = 0u;
+    const int read = r2d_game_editor_row(
+        &(WindowImageRowCfg){.x = (unsigned int)across, .y = (unsigned int)down, .width = 1u, .out = &color});
+    return read && ((color >> 16u) & 0xffu) > (((color >> 8u) & 0xffu) + 64u);
 }
 
 // a press on the handle at `x`, `y` of the room
@@ -447,6 +491,56 @@ static void play_checked(void)
     (void)editor_stepped();
 }
 
+// The eyes of the same rows. The Scene draws no hidden instance and has no handle for it
+static void eyes_checked(void)
+{
+    cli_check(eye_is(0u, 0u, 0u) && eye_is(6u, 0u, 0u) && red_at(26, 12) && red_at(10, 12),
+              "the Scene shows each row at first");
+    eye_pressed(6u, 0u);
+    cli_check(eye_is(6u, 1u, 0u) && eye_is(0u, 0u, 1u) && !red_at(26, 12) && red_at(10, 12),
+              "a press on an eye takes its instance out of the Scene");
+    row_pressed(0u);
+    handle_pressed(24, 12);
+    cli_check(shown_read().selected == R2D_GAME_EDITOR_NONE, "a hidden instance has no handle");
+    lines_replaced(9ULL, 9ULL, "instance hero 2 2\n");
+    cli_check(eye_is(8u, 1u, 0u) && eye_is(6u, 0u, 0u) && !red_at(26, 12), "an edit of the game keeps the eyes");
+    lines_replaced(9ULL, 10ULL, "");
+    cli_check(eye_is(6u, 1u, 0u) && !red_at(26, 12), "and the eye stays off after the next one");
+    EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = NULL);
+    (void)editor_stepped();
+    cli_check(eye_is(6u, 1u, 0u) && red_at(26, 12) && (eyes_read().opened == 1u) && (eyes_read().hidden == 1u),
+              "the switch of the eyes shows each row, and the eyes keep their states");
+    EMBED_CALL(r2d_scene_visibility.opened, R2dGameEditorCfg, .key = NULL);
+    (void)editor_stepped();
+    cli_check(!red_at(26, 12), "the switch hides it again");
+    eye_pressed(4u, MOD_ALT);
+    cli_check(eye_is(4u, 1u, 1u) && eye_is(5u, 0u, 0u), "Alt on an eye changes its row alone");
+    eye_pressed(4u, MOD_ALT);
+    eye_pressed(0u, 0u);
+    cli_check(eye_is(0u, 1u, 0u) && !red_at(10, 12) && !red_at(26, 12), "the eye of the room takes each row under it");
+    eye_pressed(0u, 0u);
+    cli_check(eye_is(6u, 0u, 0u) && red_at(26, 12) && (eyes_read().hidden == 0u), "and gives each one back");
+    row_pressed(6u);
+    cli_check((key_pressed("H") != 0) && (editor_stepped() >= 0) && eye_is(6u, 1u, 0u) && !red_at(26, 12),
+              "the key H turns the eye of the selection off");
+    row_pressed(4u);
+    cli_check((key_pressed("Shift+H") != 0) && (editor_stepped() >= 0) && eye_is(4u, 0u, 0u) && eye_is(5u, 0u, 0u) &&
+                  eye_is(1u, 1u, 0u) && eye_is(7u, 1u, 0u) && red_at(10, 12) && (eyes_read().isolating == 1u),
+              "Shift and H show the selection and the rows under it alone");
+    lines_replaced(9ULL, 9ULL, "\n");
+    cli_check(eye_is(7u, 1u, 0u) && (eyes_read().isolating == 1u), "an edit keeps the isolation");
+    eye_pressed(7u, 0u);
+    cli_check((key_pressed("Shift+H") != 0) && (editor_stepped() >= 0) && eye_is(1u, 0u, 0u) && eye_is(6u, 1u, 0u) &&
+                  eye_is(7u, 0u, 0u) && (eyes_read().isolating == 0u),
+              "they end it too, and each eye has its state from before");
+    lines_replaced(9ULL, 10ULL, "");
+    row_pressed(6u);
+    (void)key_pressed("H");
+    row_pressed(0u);
+    cli_check((key_pressed("Shift+H") != 0) && (eyes_read().isolating == 0u) && (eyes_read().hidden == 0u),
+              "with the room as the selection no isolation begins");
+}
+
 // A view so low that the rows pass the foot of the Hierarchy. It is so wide that the room stands clear of the overlays
 static void scroll_checked(void)
 {
@@ -516,6 +610,7 @@ int program_main(int word_count, char **words)
     layer_checked();
     folds_checked();
     hands_checked();
+    eyes_checked();
     edits_checked();
     play_checked();
     scroll_checked();
