@@ -84,9 +84,11 @@ static unsigned int skeleton_links_found(Reddo2dSkeleton *skeleton, unsigned int
     for (unsigned int at = first; at < (first + count); at += 1u)
     {
         const char *const word = skeleton->text + skeleton->links[at];
+        // A word of a list is never the first of the text. One in quotes starts after its quote and ends at the next
+        const char *const ends = (word[-1] == '"') ? "\"" : s_blanks;
         // a word lies in its line, which is below REDDO2D_STATEMENT bytes
         const unsigned int length = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word,
-                                                             .cap = REDDO2D_STATEMENT, .other = s_blanks);
+                                                             .cap = REDDO2D_STATEMENT, .other = ends);
         char name[REDDO2D_CHAIN_BYTES];
         if (statement_name_set(name, (StatementWord){.text = word, .length = length}) != REDDO2D_READ)
         {
