@@ -55,6 +55,7 @@ typedef struct CompositorGlyphFindCfg CompositorGlyphFindCfg;
 typedef struct CompositorTrianglesCfg CompositorTrianglesCfg;
 typedef struct CompositorCapsuleCfg CompositorCapsuleCfg;
 typedef struct CompositorCapsuleRowCfg CompositorCapsuleRowCfg;
+typedef struct CompositorSpriteCfg CompositorSpriteCfg;
 
 // The layers of a surface, bottom to top: the backdrop, the glass over it, the content, the glyphs, and the effects and
 // overlays. The top layer is the cursor, with the drawings at the rate of the pointer
@@ -83,12 +84,13 @@ _Static_assert((1u << COMPOSITOR_TILE_SHIFT) == COMPOSITOR_TILE, "the tile shift
 // What a command draws. A fill is a rectangle in a color, with each edge pixel covered by the share that the
 // rectangle covers. An image goes with its top left at the place of the command. A region is a rectangle of an image,
 // tinted, turned over where its flip says, and blended by its mode. A capsule is a line with round ends in a color, as
-// the round pen draws one
+// the round pen draws one. A sprite is a rectangle of an image through a matrix, tinted and blended as a region
 #define COMPOSITOR_FILL 1u
 #define COMPOSITOR_IMAGE 2u
 #define COMPOSITOR_GLYPH_RUN 3u
 #define COMPOSITOR_REGION 4u
 #define COMPOSITOR_CAPSULE 5u
+#define COMPOSITOR_SPRITE 6u
 
 // The blend modes of a region, as the runtimes of Spine blend an image. Each works on pixels multiplied by their alpha.
 // With s the source, d the target, and sa the alpha of the source, each of 255:
@@ -105,6 +107,10 @@ _Static_assert((1u << COMPOSITOR_TILE_SHIFT) == COMPOSITOR_TILE, "the tile shift
 // the bits of the flip of a region: the region turned over across, and turned over down
 #define COMPOSITOR_FLIP_ACROSS 1u
 #define COMPOSITOR_FLIP_DOWN 2u
+
+// the filters of a sprite: the nearest texel, or the four texels about the place by their shares
+#define COMPOSITOR_FILTER_NEAREST 0u
+#define COMPOSITOR_FILTER_LINEAR 1u
 
 // The tint of a region that changes nothing: the light color opaque white, and no dark color. The two colors of a tint
 // are those of the two-color tint of Spine. With t a pixel of the image, the light color l and the dark color k:
@@ -345,10 +351,15 @@ typedef struct
 // goes from the top of the box to the bottom, each end the radius and half a pixel in from the edges. The bit
 // COMPOSITOR_FLIP_ACROSS of its flip puts the top end at the right.
 //
-// A region and a capsule hold more on a layer that a lamp lights. `rendering` holds the bits of their rendering
-// layers, 0 for each layer. `unlit` is 1 where the lamps do not light them. `shadow` is their part in the shadows, a
-// code of COMPOSITOR_SHADOW_*. `cutoff` is the least alpha of the stencil of an unshadowed command, from 0 to 255.
-// `caster_layers` holds the bits of the layers whose planes the command goes into, 0 for its own layer alone
+// A sprite holds the fields of a region but the flip, and the box that it covers in its place and its size. Its filter
+// is in `count`. `inverse` is the inverse of its matrix, the way back from a pixel to its texel. `from_x` and `from_y`
+// are the place in its rectangle of the top left of the first pixel of the box. `reach_x` and `reach_y` are the texels
+// that it covers across and down, and `source_width` and `source_height` the sides of its rectangle.
+//
+// A region, a sprite and a capsule hold more on a layer that a lamp lights. `rendering` holds the bits of their
+// rendering layers, 0 for each layer. `unlit` is 1 where the lamps do not light them. `shadow` is their part in the
+// shadows, a code of COMPOSITOR_SHADOW_*. `cutoff` is the least alpha of the stencil of an unshadowed command, from 0
+// to 255. `caster_layers` holds the bits of the layers whose planes the command goes into, 0 for its own layer alone
 typedef struct
 {
     embed_u32 type;
@@ -376,8 +387,15 @@ typedef struct
     embed_u8 unlit;
     embed_u8 cutoff;
     embed_u8 caster_layers;
+    float inverse[4];
+    float from_x;
+    float from_y;
+    float reach_x;
+    float reach_y;
+    embed_u16 source_width;
+    embed_u16 source_height;
 } CompositorCommand;
-_Static_assert(sizeof(CompositorCommand) == 68u, "a command is 68 bytes on every target, with no padding");
+_Static_assert(sizeof(CompositorCommand) == 104u, "a command is 104 bytes on every target, with no padding");
 
 // A glyph of a run: its pen on the baseline in 16.16, and its entry in the atlas, baked at the place its x falls on
 typedef struct
@@ -702,6 +720,19 @@ int compositor_put(const CompositorPutCfg *args);
 // names no image of the size of `image`, and the same for a mask. It is 0 for a shadow role past its table, a cutoff
 // past 255, or a layer past the layers
 int compositor_region(const CompositorRegionCfg *args);
+// The rectangle of the image `image` from `source_x`, `source_y`, `width` by `height` texels, recorded through a
+// matrix. `x`, `y` is the place on the surface of the top left of the rectangle, in pixels. `matrix` gives the way of
+// one texel in pixels: across the image in 0 and 2, and down the image in 1 and 3. The sprite covers `reach_x` by
+// `reach_y` texels, and the rectangle repeats inside them. A pixel takes its texel through `filter`, a code of
+// COMPOSITOR_FILTER_*.
+//
+// The tint, the mode, the normal map, the mask, the shadows, `rendering` and `unlit` are as for a region. The lamps of
+// the surface light a sprite, and its normals turn with it. The lights of the surface do not light it.
+//
+// The result is 1, or 0 as for a region. It is 0 for a filter past its table, a rectangle with a side of 0, or a reach
+// past 16777216 texels. A sprite of no area, or with no pixel from the first one to 32766, records nothing and is 1
+// (compositor_sprite.c)
+int compositor_sprite(const CompositorSpriteCfg *args);
 // The line from x0, y0 to x1, y1 with round ends `radius` from it, all in 16.16, recorded in `color`. A pixel takes the
 // share of the color that the distance from its middle to the edge gives, from 0 to 1. A line of no length is a disc.
 // `shadow`, `cutoff`, `caster_layers`, `rendering` and `unlit` are as for a region.
@@ -896,6 +927,36 @@ struct CompositorRegionCfg
     embed_u32 dark;
     embed_u32 mode;
     embed_u32 flip;
+    int lit;
+    embed_u32 normals;
+    int masked;
+    embed_u32 mask;
+    embed_u32 shadow;
+    embed_u32 cutoff;
+    embed_u32 caster_layers;
+    embed_u32 rendering;
+    int unlit;
+};
+
+struct CompositorSpriteCfg
+{
+    Compositor *compositor;
+    embed_u32 surface;
+    embed_u32 layer;
+    double x;
+    double y;
+    double matrix[4];
+    double reach_x;
+    double reach_y;
+    embed_u32 image;
+    embed_u32 source_x;
+    embed_u32 source_y;
+    embed_u32 width;
+    embed_u32 height;
+    embed_u32 filter;
+    embed_u32 light;
+    embed_u32 dark;
+    embed_u32 mode;
     int lit;
     embed_u32 normals;
     int masked;
@@ -1183,8 +1244,9 @@ typedef struct
     int (*replay)(const CompositorReplayCfg *args);
     int (*glyphs)(const CompositorGlyphsCfg *args);
     int (*capsule)(const CompositorCapsuleCfg *args);
+    int (*sprite)(const CompositorSpriteCfg *args);
 } CompositorRecordNs;
-EMBED_TABLE_LAYOUT(CompositorRecordNs, begin, end, fill, put, region, replay, glyphs, capsule);
+EMBED_TABLE_LAYOUT(CompositorRecordNs, begin, end, fill, put, region, replay, glyphs, capsule, sprite);
 EMBED_TABLE_STORAGE CompositorRecordNs compositor_compositor_record EMBED_UNUSED = {
     .begin = compositor_record_begin,
     .end = compositor_record_end,
@@ -1194,6 +1256,7 @@ EMBED_TABLE_STORAGE CompositorRecordNs compositor_compositor_record EMBED_UNUSED
     .replay = compositor_replay,
     .glyphs = compositor_glyphs,
     .capsule = compositor_capsule,
+    .sprite = compositor_sprite,
 };
 
 typedef struct

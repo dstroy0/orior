@@ -4,9 +4,9 @@
 // layer draws straight into the tile, not through the pool, in four steps.
 //
 // First, the normal of each pixel. Each command of the layer goes alone into a clear work tile. Its coverage blends its
-// normal over the normal under it. A region with a normal map gives the normal of its texel, and each other command
-// gives the flat normal. Then, for a lamp of the tile with shadows, the casters make the self plane, the stencil and
-// the unshadow plane of the tile.
+// normal over the normal under it. A region or a sprite with a normal map gives the normal of its texel, and each other
+// command gives the flat normal. Then, for a lamp of the tile with shadows, the casters make the self plane, the
+// stencil and the unshadow plane of the tile.
 //
 // Second, the light of each blend style over the tile. Each lamp gives its color and its share at each pixel. The
 // normal and the shadow scale that color. Then the lamp joins the lamps before it by its overlap.
@@ -1520,11 +1520,16 @@ int compositor_casters(const CompositorCastersCfg *args)
     return 1;
 }
 
-// The texel of the image `image` under the pixel `column`, `row` of the region `command`, after its flips. The image
-// has the layout of the image of the region. Thus the texel is at the same place in each
+// The texel of the image `image` under the pixel `column`, `row` of the region `command`, after its flips, or of the
+// sprite `command`, through its matrix. The image has the layout of the image of the command. Thus the texel is at the
+// same place in each
 static embed_u32 lamp_texel(const CompositorCommand *command, const CompositorImage *image, embed_i32 column,
                             embed_i32 row)
 {
+    if (command->type == COMPOSITOR_SPRITE)
+    {
+        return compositor_sprite_texel(command, image, column, row);
+    }
     // the pixel lies in the region. Thus neither step is negative. The sides are whole pixel counts
     const embed_u32 across = (embed_u32)(column - COMPOSITOR_PIXEL(command->x));
     const embed_u32 down = (embed_u32)(row - COMPOSITOR_PIXEL(command->y));
@@ -1535,30 +1540,54 @@ static embed_u32 lamp_texel(const CompositorCommand *command, const CompositorIm
     return image->pixels[((embed_u64)(command->source_y + source_y) * image->width) + command->source_x + source_x];
 }
 
-// The image of a region that `handle` names, its handle plus 1, or NULL for none or for an image no longer there
+// The image of a region or a sprite that `handle` names, its handle plus 1, or NULL for none or for an image no longer
+// there
 static const CompositorImage *lamp_image(const Compositor *compositor, const CompositorCommand *command,
                                          embed_u32 handle)
 {
-    if ((command->type != COMPOSITOR_REGION) || (handle == 0u) || (handle > COMPOSITOR_IMAGES) ||
-        (compositor->image[handle - 1u].pixels == NULL))
+    const int mapped = (command->type == COMPOSITOR_REGION) || (command->type == COMPOSITOR_SPRITE);
+    if (!mapped || (handle == 0u) || (handle > COMPOSITOR_IMAGES) || (compositor->image[handle - 1u].pixels == NULL))
     {
         return NULL;
     }
     return &compositor->image[handle - 1u];
 }
 
+// The ways on the surface of a normal across and up its image, into `way`, from the flips or the matrix of the command.
+// The way across is in 0 and 1, and the way up in 2 and 3, each with a length of 1
+static void lamp_normal_ways(const CompositorCommand *command, float way[4])
+{
+    // green is the way up the image, and down the surface is the other way
+    way[0] = ((command->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
+    way[1] = 0.0f;
+    way[2] = 0.0f;
+    way[3] = ((command->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? 1.0f : -1.0f;
+    if (command->type == COMPOSITOR_SPRITE)
+    {
+        // The columns of a matrix are those of its inverse turned a quarter, times its area. A record has an area. Thus
+        // neither length is 0
+        const float *const back = command->inverse;
+        const float turn = (((back[0] * back[3]) - (back[1] * back[2])) < 0.0f) ? -1.0f : 1.0f;
+        const float across = arith_root_f32((back[3] * back[3]) + (back[2] * back[2]));
+        const float down = arith_root_f32((back[1] * back[1]) + (back[0] * back[0]));
+        way[0] = (turn * back[3]) / across;
+        way[1] = (-turn * back[2]) / across;
+        way[2] = (turn * back[1]) / down;
+        way[3] = (-turn * back[0]) / down;
+    }
+}
+
 // The normals of the command `command` over the part `part` of the work. Its cover blends its normal over the normal
-// under it. A region with a normal map gives the normal of its texel, and each other command the flat normal. The
-// pixels of the part are clear after
+// under it. A region or a sprite with a normal map gives the normal of its texel, and each other command the flat
+// normal. The pixels of the part are clear after
 static void lamp_normals_part(const LampTile *tile, const CompositorCommand *command, const CompositorRect *part)
 {
     const Compositor *const compositor = tile->compositor;
     float *const normal = tile->lane->lamp_normals;
     embed_u32 *const pixels = tile->lane->lamp_pixels;
     const CompositorImage *const map = lamp_image(compositor, command, command->normals);
-    // green is the way up the image, and down the surface is the other way
-    const float sign_x = ((command->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
-    const float sign_y = ((command->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? 1.0f : -1.0f;
+    float way[4];
+    lamp_normal_ways(command, way);
     for (embed_i32 row = part->y; row < (part->y + part->height); row += 1)
     {
         for (embed_i32 column = part->x; column < (part->x + part->width); column += 1)
@@ -1576,8 +1605,10 @@ static void lamp_normals_part(const LampTile *tile, const CompositorCommand *com
             if (map != NULL)
             {
                 const embed_u32 texel = lamp_texel(command, map, column, row);
-                way_x = (((float)((texel >> 16u) & 0xffu) - 128.0f) * LAMP_UNIT) * sign_x;
-                way_y = (((float)((texel >> 8u) & 0xffu) - 128.0f) * LAMP_UNIT) * sign_y;
+                const float red = ((float)((texel >> 16u) & 0xffu) - 128.0f) * LAMP_UNIT;
+                const float green = ((float)((texel >> 8u) & 0xffu) - 128.0f) * LAMP_UNIT;
+                way_x = (red * way[0]) + (green * way[2]);
+                way_y = (red * way[1]) + (green * way[3]);
                 way_z = ((float)(texel & 0xffu) - 128.0f) * LAMP_UNIT;
             }
             float *const at_normal = normal + ((embed_u64)place * 4u);

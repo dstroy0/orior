@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_internal.h: what the sources of the compositor share. That is the gate of the vector blend and the
 // vectors of four pixels, and the draw of a region into a tile. The compositor's own sources alone include this
-// (compositor.c, compositor_blend.c, compositor_capsule.c, compositor_lamp.c)
+// (compositor.c, compositor_blend.c, compositor_capsule.c, compositor_sprite.c, compositor_lamp.c)
 #ifndef COMPOSITOR_INTERNAL_H
 #define COMPOSITOR_INTERNAL_H
 #include "compositor.h"
@@ -114,8 +114,8 @@ EMBED_INLINE embed_u32 compositor_scaled(embed_u32 value, embed_u32 retain)
     return compositor_rounded(value * retain);
 }
 
-// The channels of `pixel` each kept by `retain` of 255, as compositor_scaled keeps one, in two lanes of 16 bits at once.
-// A lane holds 255 times 255 and the round at most, and no lane carries into the next
+// The channels of `pixel` each kept by `retain` of 255, as compositor_scaled keeps one, in two lanes of 16 bits at
+// once. A lane holds 255 times 255 and the round at most, and no lane carries into the next
 EMBED_INLINE embed_u32 compositor_scaled_all(embed_u32 pixel, embed_u32 retain)
 {
     embed_u32 red_blue = ((pixel & 0x00ff00ffu) * retain) + 0x00800080u;
@@ -151,6 +151,12 @@ EMBED_INLINE embed_u32 compositor_over_one(embed_u32 target, embed_u32 source)
     return made;
 }
 
+// 1 where a shadow role, a cutoff and caster layers each lie inside their tables
+EMBED_INLINE int compositor_shadow_valid(embed_u32 shadow, embed_u32 cutoff, embed_u32 caster_layers)
+{
+    return (shadow <= COMPOSITOR_SHADOW_SELF) && (cutoff <= 0xffu) && (caster_layers < (1u << COMPOSITOR_LAYERS));
+}
+
 typedef struct CompositorDrawCfg CompositorDrawCfg;
 typedef struct CompositorPartCfg CompositorPartCfg;
 
@@ -162,6 +168,19 @@ void compositor_region_draw(const CompositorDrawCfg *args);
 // The capsule `command` drawn into the target, its part `left` to `right` and `top` to `bottom`, as a region draws
 // (compositor_capsule.c)
 void compositor_capsule_draw(const CompositorDrawCfg *args);
+// The sprite `command` drawn into the target, its part `left` to `right` and `top` to `bottom`, as a region draws. The
+// lights of the surface do not light it (compositor_sprite.c)
+void compositor_sprite_draw(const CompositorDrawCfg *args);
+// The texel of the image `image` under the pixel `column`, `row` of the sprite `command`, through its matrix and its
+// filter. The image has the layout of the image of the sprite. The answer is 0 for a pixel outside the reach of the
+// sprite (compositor_sprite.c)
+embed_u32 compositor_sprite_texel(const CompositorCommand *command, const CompositorImage *image, embed_i32 column,
+                                  embed_i32 row);
+// The command, put last on the recorded list of the layer, with its tiles found from its place and size in 16.16. The
+// result is 1, or 0 where the layer does not record or its list is full. A command off the surface records nothing
+// and is 1 (compositor.c)
+int compositor_record(Compositor *compositor, embed_u32 surface_index, embed_u32 layer_index,
+                      const CompositorCommand *command);
 // The command `command` of the layer `layer_read` drawn into the target, cut to the tile `rect`, as a compose draws it.
 // `part_out` takes the pixels that it covers, both ends in. The result is 1, or 0 where it misses the tile and draws
 // nothing (compositor.c)

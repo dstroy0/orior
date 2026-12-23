@@ -4,7 +4,7 @@
 // they mark. Also the compose that makes the dirty tiles, bottom layer to top. The blend puts a pixel multiplied by its
 // alpha over another. It takes four pixels in a vector of bytes where the target has one, else one at a time, with the
 // same pixels both ways. A glyph run draws the coverage of each glyph out of the atlas, lifted through the contrast
-// band of its ground. A region goes to its draw in compositor_blend.c
+// band of its ground. A region goes to its draw in compositor_blend.c, and a sprite to its own in compositor_sprite.c
 #include "atlas_internal.h"
 #include "compositor_internal.h"
 
@@ -420,11 +420,8 @@ static CompositorLayer *compositor_layer(Compositor *compositor, embed_u32 surfa
     return &compositor->surface[surface].layer[layer];
 }
 
-// The command, put last on the recorded list of the layer, with its tiles found from its place and size in 16.16. The
-// result is 1, or 0 where the layer does not record or its list is full. A command off the surface records nothing
-// and is 1
-static int compositor_record(Compositor *compositor, embed_u32 surface_index, embed_u32 layer_index,
-                             const CompositorCommand *command)
+int compositor_record(Compositor *compositor, embed_u32 surface_index, embed_u32 layer_index,
+                      const CompositorCommand *command)
 {
     CompositorLayer *const layer = compositor_layer(compositor, surface_index, layer_index);
     if ((layer == NULL) || !layer->recording || (layer->recorded_count >= compositor->limits.commands_max))
@@ -557,13 +554,12 @@ EMBED_INLINE int compositor_same(const CompositorCtx *args)
            (one->source_x == other->source_x) && (one->source_y == other->source_y) && (one->mode == other->mode) &&
            (one->flip == other->flip) && (one->normals == other->normals) && (one->mask == other->mask) &&
            (one->rendering == other->rendering) && (one->shadow == other->shadow) && (one->unlit == other->unlit) &&
-           (one->cutoff == other->cutoff) && (one->caster_layers == other->caster_layers);
-}
-
-// 1 where a shadow role, a cutoff and caster layers each lie inside their tables
-EMBED_INLINE int compositor_shadow_valid(embed_u32 shadow, embed_u32 cutoff, embed_u32 caster_layers)
-{
-    return (shadow <= COMPOSITOR_SHADOW_SELF) && (cutoff <= 0xffu) && (caster_layers < (1u << COMPOSITOR_LAYERS));
+           (one->cutoff == other->cutoff) && (one->caster_layers == other->caster_layers) &&
+           (one->inverse[0] == other->inverse[0]) && (one->inverse[1] == other->inverse[1]) &&
+           (one->inverse[2] == other->inverse[2]) && (one->inverse[3] == other->inverse[3]) &&
+           (one->from_x == other->from_x) && (one->from_y == other->from_y) && (one->reach_x == other->reach_x) &&
+           (one->reach_y == other->reach_y) && (one->source_width == other->source_width) &&
+           (one->source_height == other->source_height);
 }
 
 // How many bits of `bits` are 1, `words` words of them. Each word adds its pairs, nibbles and bytes in place. A program
@@ -1218,6 +1214,12 @@ int compositor_part_draw(const CompositorPartCfg *args)
         EMBED_CALL(compositor_capsule_draw, CompositorDrawCfg, .command = command, .target = args->target,
                    .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
                    .bottom = bottom);
+    }
+    else if (command->type == COMPOSITOR_SPRITE)
+    {
+        EMBED_CALL(compositor_sprite_draw, CompositorDrawCfg, .compositor_read = args->compositor, .command = command,
+                   .target = args->target, .stride = args->stride, .rect = args->rect, .left = left, .top = top,
+                   .right = right, .bottom = bottom);
     }
     return 1;
 }
