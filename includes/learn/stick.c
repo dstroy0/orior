@@ -28,6 +28,7 @@ typedef struct
     VerbaLinea *err_msg;
     const QueryRun *run;
     const char *path_read;
+    const QueryStickPaths *paths;
     QueryContext *context;
     const QueryPaths *codes;
     const char *pattern;
@@ -106,8 +107,41 @@ EMBED_INLINE int query_blob_file(const StickCtx *args)
                       .path = path, .bytes = bytes, .size = size, .err_msg = err_msg);
 }
 
+// The text of the stick compiled by the nvcc at `path_read` into the container of the stick's folder
+EMBED_INLINE int query_stick_compile(const StickCtx *args)
+{
+    static QueryWords s_compile;
+    memor.set(&(MemoriaCfg){.dst = &s_compile, .val = 0, .bytes = sizeof(s_compile)});
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
+               .word_text = args->path_read);
+    EMBED_CALL(query_nvcc_host, QueryNvccCtx, .words = &s_compile, .programs = args->context->programs);
+    static const char *const s_flags[7] = {"-cubin", "-arch=sm_86", "-O3", "-diag-suppress", "177", "-o", NULL};
+    for (unsigned int at = 0u; s_flags[at] != NULL; at += 1u)
+    {
+        EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
+                   .word_text = s_flags[at]);
+    }
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
+               .word_text = args->paths->cubin);
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
+               .word_text = args->paths->cu);
+    long long code = -1LL;
+    if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
+                    .context = args->context, .run = args->run, .name = "nvcc", .words = s_compile.word_text, .code = &code,
+                    .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    if (code != 0LL)
+    {
+        mmgr_line_put(args->err_msg, command_line_message("stick.nvcc-did-not-compile"));
+        return 0;
+    }
+    return 1;
+}
+
 // The text's generator and nvcc's container and listing: the generator run, nvcc where the text changed, and the
-// listing read by cuobjdump
+// listing read by cuobjdump. A run holds the listing of its own, thus cuobjdump reads the container on every run
 EMBED_INLINE int query_vendor_read(const StickCtx *args)
 {
     QueryContext *context = args->context;
@@ -148,15 +182,15 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
         mmgr_line_put(err_msg, command_line_message("stick.stick-not-written"));
         return 0;
     }
-    if (!EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_paths.cu, .fresh = s_paths.cu_new,
-                    .cubin = s_paths.cubin))
+    const int changed = EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_paths.cu,
+                                   .fresh = s_paths.cu_new, .cubin = s_paths.cubin);
+    if (!changed)
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cu_new);
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context,
                    .text = "  the stick is unchanged: nvcc's cubin retained");
-        return 1;
     }
-    if (!EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = s_paths.cu_new, .to = s_paths.cu))
+    else if (!EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = s_paths.cu_new, .to = s_paths.cu))
     {
         command_line_message_put(&(MessageCfg){.id = "stick.new-text-could-not",
                                          .out = err_msg,
@@ -165,38 +199,20 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
                                          .count = 1u});
         return 0;
     }
-    EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cubin);
-    if (!EMBED_CALL(query_program, StickCtx, .context_read = context, .role = QUERY_ROLE_NVCC, .path = s_nvcc,
-                    .err_msg = err_msg) ||
+    else
+    {
+        EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cubin);
+    }
+    if ((changed && !EMBED_CALL(query_program, StickCtx, .context_read = context, .role = QUERY_ROLE_NVCC,
+                                .path = s_nvcc, .err_msg = err_msg)) ||
         !EMBED_CALL(query_program, StickCtx, .context_read = context, .role = QUERY_ROLE_CUOBJDUMP, .path = s_cuobjdump,
                     .err_msg = err_msg))
     {
         return 0;
     }
-    static QueryWords s_compile;
-    memor.set(&(MemoriaCfg){.dst = &s_compile, .val = 0, .bytes = sizeof(s_compile)});
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
-               .word_text = s_nvcc);
-    EMBED_CALL(query_nvcc_host, QueryNvccCtx, .words = &s_compile, .programs = context->programs);
-    static const char *const s_flags[7] = {"-cubin", "-arch=sm_86", "-O3", "-diag-suppress", "177", "-o", NULL};
-    for (unsigned int at = 0u; s_flags[at] != NULL; at += 1u)
+    if (changed && !EMBED_CALL(query_stick_compile, StickCtx, .context = context, .run = run, .paths = &s_paths,
+                               .path_read = s_nvcc, .err_msg = err_msg))
     {
-        EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
-                   .word_text = s_flags[at]);
-    }
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
-               .word_text = s_paths.cubin);
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_compile,
-               .word_text = s_paths.cu);
-    if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
-                    .context = context, .run = run, .name = "nvcc", .words = s_compile.word_text, .code = &code,
-                    .err_msg = err_msg))
-    {
-        return 0;
-    }
-    if (code != 0LL)
-    {
-        mmgr_line_put(err_msg, command_line_message("stick.nvcc-did-not-compile"));
         return 0;
     }
     const char *const listing[4] = {s_cuobjdump, "-sass", s_paths.cubin, NULL};

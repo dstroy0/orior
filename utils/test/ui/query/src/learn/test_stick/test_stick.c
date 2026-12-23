@@ -351,6 +351,16 @@ void test_an_unchanged_stick_keeps_nvcc_s_container(void)
     TEST_ASSERT_FALSE(is_file(s_paths.cu_new));
 }
 
+void test_an_unchanged_stick_lists_nvcc_s_container_again(void)
+{
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_paths.out));
+    written(s_paths.cu, "kernel\n");
+    written(s_paths.cubin, "c");
+    TEST_ASSERT_EQUAL_INT(0, stick((const char *const[]){"vendor"}, 1u));
+    TEST_ASSERT_TRUE(called_any(" measuring_stick_nvcc.sass file leave orior_measuring_stick_read end"));
+}
+
 void test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once(void)
 {
     s_tool_missing = "orior_measuring_stick_read";
@@ -730,6 +740,7 @@ static const char *const s_fixture_stick[] = {
     "test_a_read_with_no_reader_or_run_or_end_answers_minus_one",
     "test_a_stick_changes_where_its_text_or_its_container_differs",
     "test_an_unchanged_stick_keeps_nvcc_s_container",
+    "test_an_unchanged_stick_lists_nvcc_s_container_again",
     "test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_read",
     "test_each_program_of_the_vendor_that_the_system_lacks_ends_the_read",
     "test_the_engine_s_codes_whose_listing_fails_end_the_run",

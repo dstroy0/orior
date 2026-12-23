@@ -342,6 +342,18 @@ int program_main(int argc, char **argv)
         stick_engine_read(argv[5], argv[6]);
     }
     stick_nvcc_read(argv[1]);
+    // a listing with no kernel is no answer key, and a record of it would take the place of a good one
+    if (s_kernels == 0u)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "orior_measuring_stick_read: the listing ");
+        mmgr_line_put(&engine_note.line, argv[1]);
+        mmgr_line_put(&engine_note.line, " holds no kernel");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 1;
+    }
     StickManifest *manifest = NULL;
     const unsigned int manifests = manifest_read(argv[2], &manifest);
     stick_ruleset_operations(argv[3]);
