@@ -99,7 +99,8 @@ typedef struct
 // comes the count of the bodies of the physics of the room.
 //
 // Then come the light batches: whether they are open, and the row of the selected lamp, R2D_GAME_EDITOR_NONE for none.
-// Then come the tiles that the lamp reaches, counted in tiles of COMPOSITOR_TILE pixels, and the count of its edges.
+// Then come the tiles that the lamp reaches, counted in tiles of COMPOSITOR_TILE pixels of the drawn view. Then come
+// the rectangle of those tiles on the frame and the count of its edges.
 //
 // Last comes the 2D profiler: whether it is open, and its selected row, R2D_GAME_EDITOR_NONE for none. Then come the
 // count of the frames that it keeps and the greatest value of its chart. After it comes whether the game plays
@@ -130,6 +131,7 @@ typedef struct
     unsigned int batching;
     unsigned int batch_row;
     CompositorRect batch_tiles;
+    CompositorRect batch_frame;
     unsigned int batch_edges;
     unsigned int profiling;
     unsigned int profile_row;

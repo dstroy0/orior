@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_batch.c: the selected lamp of the light batches over the frame of the game view (gameview_batch.h). The
-// tiles are those of the compositor, and one pixel of the frame is one pixel of the window. The frame cuts the last
-// tiles across and down
+// tiles are those of the compositor, and the editor gives their rectangle on the frame. One pixel of the frame is one
+// pixel of the window. The frame cuts the last tiles across and down
 #include "gameview_batch.h"
 
 // the lesser of two places
@@ -15,25 +15,23 @@ static int batch_lesser(int one, int other)
 static void batch_tiles_draw(const WorkCfg *args, Rect place, const R2dGameEditorShown *shown)
 {
     const CompositorRect tiles = shown->batch_tiles;
-    // a tile is 64 pixels, and the last side stands inside the frame
-    const int side = (int)COMPOSITOR_TILE;
+    const CompositorRect box = shown->batch_frame;
     const Rect frame = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = place, .other = args->rect);
-    // a zoom below 1 takes `shrink` pixels of a tile for one pixel of the frame
-    const int shrink = (int)shown->shrink;
-    const int left = place.x + ((tiles.x * side) / shrink);
-    const int top = place.y + ((tiles.y * side) / shrink);
-    const int right = batch_lesser(left + ((tiles.width * side) / shrink), place.x + place.width - 1);
-    const int bottom = batch_lesser(top + ((tiles.height * side) / shrink), place.y + place.height - 1);
+    const int left = place.x + box.x;
+    const int top = place.y + box.y;
+    // the last side stands inside the frame
+    const int right = batch_lesser(left + box.width, place.x + place.width - 1);
+    const int bottom = batch_lesser(top + box.height, place.y + place.height - 1);
     for (int column = 0; column <= tiles.width; column += 1)
     {
-        const Rect line = {batch_lesser(left + ((column * side) / shrink), right), top, 1, bottom - top + 1};
+        const Rect line = {batch_lesser(left + ((column * box.width) / tiles.width), right), top, 1, bottom - top + 1};
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = frame),
                    .color = args->palette->guide);
     }
     for (int row = 0; row <= tiles.height; row += 1)
     {
-        const Rect line = {left, batch_lesser(top + ((row * side) / shrink), bottom), right - left + 1, 1};
+        const Rect line = {left, batch_lesser(top + ((row * box.height) / tiles.height), bottom), right - left + 1, 1};
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = frame),
                    .color = args->palette->guide);

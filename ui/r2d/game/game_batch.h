@@ -8,6 +8,7 @@
 #define R2D_GAME_BATCH_H
 #include "../../../includes/reddo/reddo2d/runner.h"
 #include "game_editor.h"
+#include "game_lens.h"
 
 typedef struct GameBatchCfg GameBatchCfg;
 
@@ -26,7 +27,8 @@ int game_batch_row(const GameBatchCfg *args);
 // where the selection changed
 int game_batch_pressed(const GameBatchCfg *args);
 // The rows, the selected row, its tiles and the count of its edges into `shown_out`, in place of those of the
-// inspector. While the batches are not open, only the marks of a closed view go in
+// inspector. The tiles and the edges go onto the frame through `lens`. While the batches are not open, only the marks
+// of a closed view go in
 void game_batch_shown(const GameBatchCfg *args);
 
 struct GameBatchCfg
@@ -35,6 +37,7 @@ struct GameBatchCfg
     unsigned int index;
     R2dGameEditorRow *row_out;
     R2dGameEditorShown *shown_out;
+    const GameLens *lens;
 };
 
 #endif

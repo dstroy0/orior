@@ -8,11 +8,14 @@
 // instances and the front are the next. The spot parts them. A press on the row of the spot gives its tiles and the
 // four sides of the crate. The view draws them over the frame.
 //
+// The Game shows a drawn view at another size, and the tiles and the edges then stand at their places on its frame.
+//
 // An edit that takes the layers of the spot out joins the batches. The command again gives the keys back. The strip of
 // a game holds the tools of the game editor, and a command of the skeleton editor is no command of a game
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/view/gameview_bar.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
@@ -48,6 +51,11 @@ static char s_root[PATH_MAX_LEN];
 
 static const char s_game[] = BATCH_HEAD "light lantern spot layers instances,front outer_radius 20\n" BATCH_TAIL;
 static const char s_joined[] = BATCH_HEAD "light lantern spot outer_radius 20\n" BATCH_TAIL;
+// The view of the world is 240 by 120 pixels, and it draws at the scale 1. The Game shows it at the size of the first
+// view
+static const char s_zoomed[] = BATCH_HEAD "light lantern spot layers instances,front outer_radius 20\n"
+                                          "grid_snapping upscale_render_texture\n"
+                                          "create view.size.set(px 240 120)\n" BATCH_TAIL;
 
 // the skeleton of the hero and of the crate: a red square of eight units round its root, and an animation that holds
 // it still
@@ -189,6 +197,50 @@ static void batches_checked(const R2dGameEditorShown *shown)
               "the spot lights the second batch alone, and parts the two");
 }
 
+// The light batches of the Game, whose frame is the drawn view at another size. The edges and the tiles of the spot
+// stand where the frame shows them
+static void zoomed_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, Raster *raster, const Palette *palette)
+{
+    cli_check((command_run("r2d-game") == 1) && (command_run("r2d-batching") == 1), "the Game shows the batches");
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    cli_check(row_pressed(work, frame, glyphs, 4u) == WORK_TAKEN, "the spot of the smaller view takes a press");
+    const WorkCfg laid = {.frame = frame, .rect = frame->editor};
+    const Rect place = gameview_laid(&laid, &shown);
+    // the scale is far inside an int
+    const int scale = (int)shown.scale;
+    const int left = (168 * scale * 4) / 3;
+    const int right = (176 * scale * 4) / 3;
+    const int top = (96 * scale * 3) / 2;
+    const int bottom = (104 * scale * 3) / 2;
+    unsigned int found = 0u;
+    R2dGameEditorBody edge;
+    for (unsigned int index = 0u;
+         EMBED_CALL(r2d_game_editor.edge, R2dGameEditorCfg, .index = index, .body_out = &edge) != 0; index += 1u)
+    {
+        const int across = ((edge.x0 == left) || (edge.x0 == right)) && ((edge.x1 == left) || (edge.x1 == right));
+        const int down = ((edge.y0 == top) || (edge.y0 == bottom)) && ((edge.y1 == top) || (edge.y1 == bottom));
+        found += (across && down) ? 1u : 0u;
+    }
+    cli_check((scale > 1) && (shown.batch_edges == 4u) && (found == 4u),
+              "the edges of the spot are the sides of the crate on the frame of the Game");
+    cli_check((shown.batch_tiles.x == 2) && (shown.batch_tiles.y == 1) && (shown.batch_tiles.width == 1) &&
+                  (shown.batch_tiles.height == 1),
+              "the spot reaches one tile of the drawn view");
+    const WorkCfg gizmos = {
+        .frame = frame, .rect = frame->editor, .index = R2D_GAMEVIEW_BARS + R2D_GAMEVIEW_BAR_GIZMOS};
+    cli_check(EMBED_CALL(gameview_bar.pressed, GameviewBarCfg, .work = &gizmos), "the Gizmos of the Game go on");
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
+               .palette = palette);
+    // each place of the check is on the frame, inside the raster
+    const Color *const grid = &raster->pixels[((unsigned int)(place.y + (100 * scale)) * raster->width) +
+                                              (unsigned int)(place.x + ((128 * scale * 4) / 3))];
+    const Color *const side =
+        &raster->pixels[((unsigned int)(place.y + (150 * scale)) * raster->width) + (unsigned int)(place.x + left)];
+    cli_check((*grid == palette->guide) && (*side == palette->warning),
+              "the Game draws the tile and the edges over the pixels that they name");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -292,6 +344,10 @@ int program_main(int word_count, char **words)
     cli_check((shown.batching == 0u) && (shown.rows == keys) &&
                   row_is(0u, R2D_GAME_EDITOR_ROW_KEY, "blend_style 0", ""),
               "the inspector shows the keys again");
+    cli_check(text_replaced(key, s_zoomed) &&
+                  EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path),
+              "an edit gives the view another size and an upscale");
+    zoomed_checked(&work, &frame, &glyphs, &raster, palette);
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
     return cli_on_check();
 }

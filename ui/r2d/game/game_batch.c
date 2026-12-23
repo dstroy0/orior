@@ -16,6 +16,9 @@
 // the runner opens one surface, the first
 #define GAME_BATCH_SURFACE 0u
 
+// one pixel in 16.16, as the edges of the compositor are floats
+#define BATCH_ONE 65536.0f
+
 // A row: its kind, a R2D_GAME_EDITOR_ROW_* kind, and its batch. For a lamp, its place among the lamps of the surface,
 // and its light in the game. Then the counts of its tiles and of its edges
 typedef struct
@@ -30,8 +33,7 @@ typedef struct
 
 // The batches of the last read. First whether they are open, and the bits of the layers of each batch with their count.
 // Then the rows and their count. Then the selected row, R2D_GAME_EDITOR_NONE for none, and the count of its edges at
-// the last show. Then the pixels of the raster that one pixel of the frame covers on each side. Last the runner of the
-// read, NULL for none
+// the last show. Then the lens of that show. Last the runner of the read, NULL for none
 typedef struct
 {
     unsigned int open;
@@ -41,11 +43,11 @@ typedef struct
     unsigned int count;
     unsigned int selected;
     unsigned int edges;
-    unsigned int shrink;
+    GameLens lens;
     Reddo2dRunner *runner;
 } GameBatches;
 
-static GameBatches s_batches = {.selected = R2D_GAME_EDITOR_NONE, .shrink = 1u};
+static GameBatches s_batches = {.selected = R2D_GAME_EDITOR_NONE, .lens = {.scale = 1u, .shrink = 1u}};
 
 // the first layer of the batch `batch`, whose bits are not 0
 static unsigned int batch_first_layer(unsigned int batch)
@@ -229,6 +231,26 @@ int game_batch_pressed(const GameBatchCfg *args)
     return s_batches.selected != before;
 }
 
+// The place `place` of the drawn view on the frame, across, or down where `axis` is 1. The place is in 16.16 of a
+// pixel. A pixel of the room has as many pixels of the drawn view as the scale of the draw
+static int batch_framed(long long place, unsigned int axis)
+{
+    // rounded up, as the lens rounds down
+    const long long way = -game_lens_floored(-place, (long long)s_batches.runner->fit.drawn);
+    return game_lens_pixels(&s_batches.lens, way, axis);
+}
+
+// the rectangle of the tiles `tiles` of the drawn view on the frame
+static CompositorRect batch_tiles_framed(const CompositorRect *tiles)
+{
+    // a count of tiles times a side is a place of a raster, far inside an int
+    const long long side = REDDO2D_FIXED((int)COMPOSITOR_TILE);
+    const int left = batch_framed(tiles->x * side, 0u);
+    const int top = batch_framed(tiles->y * side, 1u);
+    return (CompositorRect){left, top, batch_framed((tiles->x + tiles->width) * side, 0u) - left,
+                            batch_framed((tiles->y + tiles->height) * side, 1u) - top};
+}
+
 void game_batch_shown(const GameBatchCfg *args)
 {
     R2dGameEditorShown *const shown = args->shown_out;
@@ -236,8 +258,9 @@ void game_batch_shown(const GameBatchCfg *args)
     shown->batch_row = s_batches.selected;
     shown->batch_edges = 0u;
     shown->batch_tiles = (CompositorRect){0, 0, 0, 0};
+    shown->batch_frame = (CompositorRect){0, 0, 0, 0};
     s_batches.edges = 0u;
-    s_batches.shrink = (shown->shrink != 0u) ? shown->shrink : 1u;
+    s_batches.lens = *args->lens;
     if (s_batches.open == 0u)
     {
         return;
@@ -251,6 +274,7 @@ void game_batch_shown(const GameBatchCfg *args)
         batch_lamp_reached(s_batches.row[s_batches.selected].batch, s_batches.row[s_batches.selected].lamp, &reached))
     {
         shown->batch_tiles = reached.tiles;
+        shown->batch_frame = batch_tiles_framed(&reached.tiles);
         shown->batch_edges = reached.edges;
         s_batches.edges = reached.edges;
     }
@@ -269,14 +293,13 @@ int r2d_game_editor_edge(const R2dGameEditorCfg *args)
         return 0;
     }
     const Compositor *const compositor = &s_batches.runner->compositor;
-    const float share = 1.0f / (float)s_batches.shrink;
     const CompositorEdge *const edge =
         &compositor->surface[GAME_BATCH_SURFACE].edge[compositor->lane[0].edge_reaching[args->index]];
-    // an edge of a room lies far inside an int, and its fraction of a pixel does not show
-    *args->body_out = (R2dGameEditorBody){.x0 = (int)(edge->x0 * share),
-                                          .y0 = (int)(edge->y0 * share),
-                                          .x1 = (int)(edge->x1 * share),
-                                          .y1 = (int)(edge->y1 * share),
+    // an edge of a room lies far inside an int, and thus its place in 16.16 fits 64 bits
+    *args->body_out = (R2dGameEditorBody){.x0 = batch_framed((long long)(edge->x0 * BATCH_ONE), 0u),
+                                          .y0 = batch_framed((long long)(edge->y0 * BATCH_ONE), 1u),
+                                          .x1 = batch_framed((long long)(edge->x1 * BATCH_ONE), 0u),
+                                          .y1 = batch_framed((long long)(edge->y1 * BATCH_ONE), 1u),
                                           .kind = R2D_GAME_EDITOR_EDGE};
     return 1;
 }

@@ -594,7 +594,7 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     shape.shown_out = shown;
     game_shape_shown(&shape);
     game_body_shown(&(GameBodyCfg){.shown_out = shown});
-    game_batch_shown(&(GameBatchCfg){.shown_out = shown});
+    game_batch_shown(&(GameBatchCfg){.shown_out = shown, .lens = &lens});
     game_profile_shown(&(GameProfileCfg){.shown_out = shown});
     shown->playing = (unsigned int)EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
 }
