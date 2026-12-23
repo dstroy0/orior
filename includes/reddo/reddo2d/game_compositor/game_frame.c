@@ -82,10 +82,39 @@ static int game_fitted(const GameCompositor *game, unsigned int scale, unsigned 
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &fit, .other = &game->runner.fit, .bytes = sizeof(fit)) == 0);
 }
 
+// The texts of `game` drawn over `raster` inside `clip`
+static void game_texts_shown(GameCompositor *game, Raster *raster, CompositorRect clip)
+{
+    (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &game->runner.play.scene,
+                     .compositor = &game->runner.compositor, .raster = raster, .clip = clip);
+}
+
+// The box `made` of the picture of `game` put into the frame, with the texts over it. The picture stands at `clip` of
+// the frame. With Stretch Fill, the texts draw into the picture, and thus they stretch with it. A `whole` that is 1
+// puts all of the picture and its bands into the frame. The answer is the rectangle of the frame that changed
+static Rect game_framed(GameCompositor *game, CompositorRect clip, CompositorRect made, int whole)
+{
+    Raster *const frame = &game->frame;
+    if (game->runner.play.game.crop_frame == REDDO2D_CROP_STRETCH_FILL)
+    {
+        game_texts_shown(game, &game->runner.picture, made);
+        return EMBED_CALL(reddo2d_runner.stretched, Reddo2dRunnerCfg, .runner_read = &game->runner, .raster = frame,
+                          .clip = made, .whole = whole ? 1u : 0u);
+    }
+    Rect written = {0, 0, 0, 0};
+    const Rect part = {made.x, made.y, made.width, made.height};
+    (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = frame, .source = game->runner.shown,
+                     .clear = GAME_CLEAR, .part = whole ? NULL : &part, .written_out = &written);
+    game_texts_shown(game, frame, whole ? clip : (CompositorRect){written.x, written.y, written.width, written.height});
+    return written;
+}
+
 // The view composed and shown in the frame, with the texts over it. The texts lay first, and a change of their glyphs
 // marks the box of the old and the new texts dirty. Only the dirty tiles of the view compose, and only their box
 // goes into the frame. The texts draw inside that box, and the system shows its rows alone. A start, or a change of
-// the size of the window, makes and shows the whole frame
+// the size of the window, makes and shows the whole frame.
+//
+// A window smaller than the view shows nothing new, but with Stretch Fill it shows the view at the scale 1 made smaller
 static void game_shown(GameCompositor *game)
 {
     Raster *const frame = &game->frame;
@@ -94,7 +123,8 @@ static void game_shown(GameCompositor *game)
     unsigned int across = 0u;
     unsigned int down = 0u;
     game_window(game, &across, &down);
-    if ((across < width) || (down < height))
+    const int fills = game->runner.play.game.crop_frame == REDDO2D_CROP_STRETCH_FILL;
+    if ((across < (fills ? 1u : width)) || (down < (fills ? 1u : height)))
     {
         return;
     }
@@ -110,9 +140,9 @@ static void game_shown(GameCompositor *game)
         return;
     }
     const Raster *const view = game->runner.shown;
-    // the sides of a frame and a view are far inside an int
-    const CompositorRect clip = {(embed_i32)((frame->width - view->width) / 2u),
-                                 (embed_i32)((frame->height - view->height) / 2u), (embed_i32)view->width,
+    // The sides of a frame and a view are far inside an int. The texts of Stretch Fill lay in the picture itself
+    const CompositorRect clip = {fills ? 0 : (embed_i32)((frame->width - view->width) / 2u),
+                                 fills ? 0 : (embed_i32)((frame->height - view->height) / 2u), (embed_i32)view->width,
                                  (embed_i32)view->height};
     // the texts stand in the view of the game, which is in the middle of the picture
     const embed_i32 left = clip.x + (embed_i32)((view->width - (width * scale)) / 2u);
@@ -126,13 +156,7 @@ static void game_shown(GameCompositor *game)
     {
         return;
     }
-    Rect written = {0, 0, 0, 0};
-    const Rect part = {made.x, made.y, made.width, made.height};
-    (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = frame, .source = view, .clear = GAME_CLEAR,
-                     .part = whole ? NULL : &part, .written_out = &written);
-    (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &game->runner.play.scene,
-                     .compositor = &game->runner.compositor, .raster = frame,
-                     .clip = whole ? clip : (CompositorRect){written.x, written.y, written.width, written.height});
+    const Rect written = game_framed(game, clip, made, whole);
     if (whole)
     {
         EMBED_CALL(system_raster.present, SystemRasterCfg, .system = game->system, .raster = frame);

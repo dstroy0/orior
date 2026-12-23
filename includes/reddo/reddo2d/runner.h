@@ -9,7 +9,8 @@
 // of TABVLA each run a game through this one record.
 //
 // A crop of the game that is open past the view, or an upscale, needs a second raster at the size that the window
-// shows. The runner makes this picture from its view in each draw (runner.c)
+// shows. The runner makes this picture from its view in each draw. Stretch Fill has a picture too, at the whole scale
+// of the view. The caller draws the texts into it, and the picture then fills the window with them (runner.c)
 #ifndef REDDO2D_RUNNER_H
 #define REDDO2D_RUNNER_H
 #include "../../compositor/compositor.h"
@@ -172,6 +173,13 @@ unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args);
 // `fit_out`. An open side of the crop of the game goes to the edge of the window. A window that is smaller than the
 // view opens no side. Thus a caller with no window gives 0 by 0, and its picture is a window box
 void reddo2d_runner_fitted(const Reddo2dRunnerCfg *args);
+// The largest place of the shape of a picture of `width` by `height` at the middle of a window of `window_width` by
+// `window_height`, cut to whole pixels
+Rect reddo2d_runner_filled(const Reddo2dRunnerCfg *args);
+// The box `clip` of the picture of `runner_read` put into the window `raster`, as Stretch Fill shows it. The picture
+// fills the place that reddo2d_runner_filled gives, through the filter mode of the game. The answer is the rectangle of
+// the window that changed. Where `whole` is 1, the bands round that place clear first, and the answer is the window
+Rect reddo2d_runner_stretched(const Reddo2dRunnerCfg *args);
 // The clock of `runner` begun at `speed` steps a second, else at the speed of its game, with no step yet. Then the
 // mixer begins on the sounds of the play and the device of the system opens. A system with no device gives no sound
 void reddo2d_runner_started(const Reddo2dRunnerCfg *args);
@@ -223,6 +231,7 @@ struct Reddo2dRunnerCfg
     unsigned int window_height;
     const Reddo2dGame *game_read;
     Reddo2dFit *fit_out;
+    Raster *raster;
     unsigned int scale;
     unsigned int speed;
     unsigned int sound;
@@ -255,9 +264,11 @@ typedef struct
     int (*moved)(const Reddo2dRunnerCfg *args);
     embed_i32 (*share)(const Reddo2dRunnerCfg *args);
     void (*fitted)(const Reddo2dRunnerCfg *args);
+    Rect (*filled)(const Reddo2dRunnerCfg *args);
+    Rect (*stretched)(const Reddo2dRunnerCfg *args);
 } Reddo2dRunnerNs;
 EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended, sounded,
-                   moved, share, fitted);
+                   moved, share, fitted, filled, stretched);
 EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .begun = reddo2d_runner_begun,
     .rescaled = reddo2d_runner_rescaled,
@@ -273,6 +284,8 @@ EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .moved = reddo2d_runner_moved,
     .share = reddo2d_runner_share,
     .fitted = reddo2d_runner_fitted,
+    .filled = reddo2d_runner_filled,
+    .stretched = reddo2d_runner_stretched,
 };
 
 #endif

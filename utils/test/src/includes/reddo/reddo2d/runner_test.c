@@ -5,7 +5,8 @@
 //
 // The fit of each crop comes from its numbers alone. Then the check draws the frame of a window as the game compositor
 // does, and it reads the pixels. The view of a window box has the same pixels inside the open crops. A frame that takes
-// only the changed box has the pixels of a frame made whole. No crop changes a step
+// only the changed box has the pixels of a frame made whole. No crop changes a step. Last, Stretch Fill puts the
+// picture with its texts over the largest part of a window that has the shape of the view
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
@@ -133,6 +134,28 @@ static void fits_checked(void)
     const Reddo2dFit none = fit_in(REDDO2D_CROP_NONE, REDDO2D_SNAPPING_NONE, 0u, 0u);
     cli_check((none.width == 960u) && (none.height == 540u) && (none.pictured == 0u),
               "a caller with no window takes the window box");
+    const Reddo2dFit fill = fit_of(REDDO2D_CROP_STRETCH_FILL, REDDO2D_SNAPPING_NONE);
+    cli_check((fill.width == 960u) && (fill.height == 540u) && (fill.margin_x == 0u) && (fill.margin_y == 0u) &&
+                  (fill.drawn == 3u) && (fill.pictured == 1u),
+              "Stretch Fill has a picture of its own at the whole scale of the view");
+}
+
+// the place in a window of `width` by `height` that a picture of `across` by `down` fills
+static Rect filled_of(unsigned int width, unsigned int height, unsigned int across, unsigned int down)
+{
+    return EMBED_CALL(reddo2d_runner.filled, Reddo2dRunnerCfg, .window_width = width, .window_height = height,
+                      .width = across, .height = down);
+}
+
+// The places that Stretch Fill fills. 1000 * 540 / 960 is 562.5, and a place takes whole pixels
+static void fills_checked(void)
+{
+    const Rect fill = filled_of(1000u, 700u, 960u, 540u);
+    cli_check((fill.x == 0) && (fill.y == 69) && (fill.width == 1000) && (fill.height == 562),
+              "a view of 16 by 9 fills a window of 1000 by 700 across");
+    const Rect tall = filled_of(2000u, 540u, 960u, 540u);
+    cli_check((tall.x == 520) && (tall.y == 0) && (tall.width == 960) && (tall.height == 540),
+              "a wide window has its bands at the sides");
 }
 
 // the game of the check begun in a window of 1000 by 700. 1, or 0 for a refusal, which fails the check
@@ -166,11 +189,36 @@ static int windowed(unsigned int crop, unsigned int snapping, unsigned int width
                       .height_max = FIT_HEIGHT) == REDDO2D_READ;
 }
 
+// The frame of a window with Stretch Fill, drawn as the game compositor does it. The texts go over the picture of the
+// runner, and the picture then fills the frame. Where `whole` is 0, only the box that the runner made changes
+static void frame_filled(unsigned int whole)
+{
+    // each side of a picture is far below 32768 pixels
+    const CompositorRect clip = {0, 0, (int)s_runner.picture.width, (int)s_runner.picture.height};
+    CompositorRect box = {0, 0, 0, 0};
+    CompositorRect made = {0, 0, 0, 0};
+    EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &s_runner, .clip = clip, .whole = whole,
+               .box_out = &box, .made_out = &made);
+    if ((made.width <= 0) || (made.height <= 0))
+    {
+        return;
+    }
+    (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &s_runner.play.scene,
+                     .compositor = &s_runner.compositor, .raster = &s_runner.picture, .clip = made);
+    (void)EMBED_CALL(reddo2d_runner.stretched, Reddo2dRunnerCfg, .runner_read = &s_runner, .raster = &s_frame,
+                     .clip = made, .whole = whole);
+}
+
 // The frame of the window drawn as the game compositor does it. The picture of the runner goes to the middle of the
 // frame, and the texts go over it. Where `whole` is 0, only the box that the runner made changes
 static void frame_drawn(unsigned int whole)
 {
     const Raster *const shown = s_runner.shown;
+    if (s_runner.play.game.crop_frame == REDDO2D_CROP_STRETCH_FILL)
+    {
+        frame_filled(whole);
+        return;
+    }
     // each side of a window is far below 32768 pixels
     const CompositorRect clip = {(int)(s_frame.width - shown->width) / 2, (int)(s_frame.height - shown->height) / 2,
                                  (int)shown->width, (int)shown->height};
@@ -354,6 +402,92 @@ static void parts_checked(void)
     cli_check(apart == 0u, "a frame made part by part has the pixels of a frame made whole");
 }
 
+// the count of the pixels of the frame that do not have the red of an instance or the clear color
+static unsigned int frame_blended(void)
+{
+    unsigned int blended = 0u;
+    for (unsigned int at = 0u; at < (s_frame.width * s_frame.height); at += 1u)
+    {
+        blended += ((s_pixels[at] != FIT_RED) && (s_pixels[at] != FIT_CLEAR)) ? 1u : 0u;
+    }
+    return blended;
+}
+
+// the pixel `x`, `y` of the frame
+static Color frame_at(unsigned int x, unsigned int y)
+{
+    return s_pixels[(y * s_frame.width) + x];
+}
+
+// the rule of the health bar of the game of the runner
+static Reddo2dAction *bar_action(void)
+{
+    const Reddo2dGame *const game = &s_runner.play.game;
+    unsigned int rule = 0u;
+    while (((rule + 1u) < game->count.rules) && (game->rules[rule].action.verb != REDDO2D_VERB_DRAW_HEALTHBAR))
+    {
+        rule += 1u;
+    }
+    return &game->rules[rule].action;
+}
+
+// Stretch Fill in a window of 1000 by 700. The picture of 960 by 540 fills 1000 by 562 pixels at 0, 69. The instance at
+// 10, 10 covers the pixels from 31 to 44 of the window across and from 100 to 113 down
+static void stretch_checked(void)
+{
+    static const unsigned int snaps[3] = {REDDO2D_SNAPPING_NONE, REDDO2D_SNAPPING_UPSCALE, REDDO2D_SNAPPING_NONE};
+    static const unsigned int filters[3] = {REDDO2D_FILTER_RETRO_AA, REDDO2D_FILTER_RETRO_AA, REDDO2D_FILTER_POINT};
+    unsigned int apart = 0u;
+    int began = 1;
+    view_put(0, 0);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        s_runner.play.game.filter_mode = filters[at];
+        began = began && windowed(REDDO2D_CROP_STRETCH_FILL, snaps[at], 1000u, 700u);
+        // a pixel of an earlier frame must go from the bands
+        s_pixels[0] = FIT_RED;
+        frame_drawn(1u);
+        for (unsigned int step = 0u; step < 5u; step += 1u)
+        {
+            (void)EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = &s_runner);
+            frame_drawn(0u);
+        }
+        frame_kept();
+        began = began && windowed(REDDO2D_CROP_STRETCH_FILL, snaps[at], 1000u, 700u);
+        frame_drawn(1u);
+        apart += frames_apart();
+    }
+    cli_check(began && (apart == 0u), "a filled frame made part by part has the pixels of a frame made whole");
+    cli_check((frame_at(0u, 0u) == FIT_CLEAR) && (frame_at(37u, 106u) == FIT_RED) &&
+                  (frame_at(29u, 106u) == FIT_CLEAR) && (frame_at(46u, 106u) == FIT_CLEAR) &&
+                  (frame_at(37u, 98u) == FIT_CLEAR),
+              "the instance stands at its place in the filled part of the window");
+    // the bar stands at 100, 150 of the view, and its black back and its fill cover no pixel of the instances
+    Reddo2dAction *const bar = bar_action();
+    const Color filled = frame_at((101u * 3u * 1000u) / 960u, 69u + ((154u * 3u * 562u) / 540u));
+    cli_check((filled != FIT_CLEAR) && (filled != FIT_RED), "the bar stretches with the picture");
+    bar->box[1] = REDDO2D_FIXED(100);
+    bar->box[3] = REDDO2D_FIXED(108);
+    frame_drawn(1u);
+    cli_check((frame_at((101u * 3u * 1000u) / 960u, 69u + ((154u * 3u * 562u) / 540u)) == FIT_CLEAR) &&
+                  (frame_at((101u * 3u * 1000u) / 960u, 69u + ((104u * 3u * 562u) / 540u)) == filled),
+              "a whole frame leaves no text of the frame before it in the picture");
+    // with no bar, each pixel of a frame of the point filter is a pixel of the picture
+    bar->box[0] = REDDO2D_FIXED(-200);
+    bar->box[2] = REDDO2D_FIXED(-100);
+    frame_drawn(1u);
+    const unsigned int sharp = frame_blended();
+    s_runner.play.game.filter_mode = REDDO2D_FILTER_RETRO_AA;
+    frame_drawn(1u);
+    cli_check((sharp == 0u) && (frame_blended() > 0u) && (frame_at(37u, 106u) == FIT_RED),
+              "the point filter keeps each pixel sharp, and the retro_aa filter blends the edges");
+    cli_check(windowed(REDDO2D_CROP_STRETCH_FILL, REDDO2D_SNAPPING_NONE, 200u, 100u) && (s_runner.scale == 1u),
+              "a window smaller than the view takes the scale 1");
+    frame_drawn(1u);
+    cli_check((frame_at(17u, 6u) == FIT_RED) && (frame_at(5u, 50u) == FIT_CLEAR),
+              "and it shows the whole view between two bands");
+}
+
 // the view of an editor has no picture, and the game takes its picture again after it
 static void editor_checked(void)
 {
@@ -392,15 +526,19 @@ static void digest_of(const char *path, unsigned int crop, unsigned int snapping
     EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
 }
 
-// no crop and no upscale changes a step of the world
+// each crop and the upscale leave the steps of the world as they are
 static void digests_checked(const char *path)
 {
     unsigned char box[REDDO2D_DIGEST_BYTES] = {0u};
     unsigned char open[REDDO2D_DIGEST_BYTES] = {1u};
+    unsigned char fill[REDDO2D_DIGEST_BYTES] = {2u};
     digest_of(path, REDDO2D_CROP_WINDOWBOX, REDDO2D_SNAPPING_NONE, box);
     digest_of(path, REDDO2D_CROP_NONE, REDDO2D_SNAPPING_UPSCALE, open);
+    digest_of(path, REDDO2D_CROP_STRETCH_FILL, REDDO2D_SNAPPING_NONE, fill);
     cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = box, .other = open, .bytes = sizeof(box)) == 0,
               "60 steps give one digest with a window box and with no crop");
+    cli_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = box, .other = fill, .bytes = sizeof(box)) == 0,
+              "60 steps give that digest with Stretch Fill too");
 }
 
 // the lights and the shadows of the lights example stand at the same places with no crop
@@ -427,6 +565,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     fits_checked();
+    fills_checked();
     cli_check_folder("runner_tree", s_root);
     game_written();
     char path[PATH_MAX_LEN];
@@ -437,6 +576,7 @@ int program_main(int word_count, char **words)
         upscale_checked();
         parts_checked();
         editor_checked();
+        stretch_checked();
         EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
     }
     digests_checked(path);

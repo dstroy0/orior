@@ -91,14 +91,68 @@ void reddo2d_runner_fitted(const Reddo2dRunnerCfg *args)
     const unsigned int margin_x = (((width - across + 1u) / 2u) + zoom - 1u) / zoom;
     const unsigned int margin_y = (((height - down + 1u) / 2u) + zoom - 1u) / zoom;
     const int upscaled = (game->grid_snapping == REDDO2D_SNAPPING_UPSCALE) && (zoom > 1u);
-    *args->fit_out = (Reddo2dFit){.drawn = upscaled ? 1u : zoom,
-                                  .margin_x = margin_x,
-                                  .margin_y = margin_y,
-                                  .width = width,
-                                  .height = height,
-                                  .left = (margin_x * zoom) - ((width - across) / 2u),
-                                  .top = (margin_y * zoom) - ((height - down) / 2u),
-                                  .pictured = (upscaled || wide || tall) ? 1u : 0u};
+    *args->fit_out =
+        (Reddo2dFit){.drawn = upscaled ? 1u : zoom,
+                     .margin_x = margin_x,
+                     .margin_y = margin_y,
+                     .width = width,
+                     .height = height,
+                     .left = (margin_x * zoom) - ((width - across) / 2u),
+                     .top = (margin_y * zoom) - ((height - down) / 2u),
+                     .pictured = (upscaled || wide || tall || (crop == REDDO2D_CROP_STRETCH_FILL)) ? 1u : 0u};
+}
+
+Rect reddo2d_runner_filled(const Reddo2dRunnerCfg *args)
+{
+    const unsigned long long across = (unsigned long long)args->window_height * args->width;
+    const unsigned long long down = (unsigned long long)args->window_width * args->height;
+    const int tall = down > across;
+    // a side of the place is no larger than the side of the window, far inside an int
+    const int width = tall ? (int)(across / args->height) : (int)args->window_width;
+    const int height = tall ? (int)args->window_height : (int)(down / args->width);
+    return (Rect){((int)args->window_width - width) / 2, ((int)args->window_height - height) / 2, width, height};
+}
+
+// The part of the place `from`, `size` on one axis that the pixels `first` to `past` of `count` pixels of a picture
+// reach, into `start` and `length`. A blend also reads the pixel at each side. The part stays inside the place
+static void run_reached(int from, int size, embed_i32 first, embed_i32 past, unsigned int count, int *start,
+                        int *length)
+{
+    // a side of a picture and of a window is below 32768 pixels, and thus each product fits 64 bits
+    const embed_i64 low = ((embed_i64)((first > 1) ? (first - 1) : 0) * size) / count;
+    const embed_i64 high = ((((embed_i64)past + 1) * size) + count - 1) / count;
+    const embed_i64 end = (high < size) ? high : size;
+    *start = from + (int)low;
+    *length = (int)(end - low);
+}
+
+Rect reddo2d_runner_stretched(const Reddo2dRunnerCfg *args)
+{
+    const Reddo2dRunner *const runner = args->runner_read;
+    const Raster *const picture = runner->shown;
+    Raster *const window = args->raster;
+    const Rect place = EMBED_CALL(reddo2d_runner.filled, Reddo2dRunnerCfg, .window_width = window->width,
+                                  .window_height = window->height, .width = picture->width, .height = picture->height);
+    // the sides of a window are far inside an int
+    const Rect all = {0, 0, (int)window->width, (int)window->height};
+    Rect part = place;
+    if (args->whole != 0u)
+    {
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = window, .rect = all,
+                   .color = REDDO2D_RUNNER_CLEAR);
+    }
+    else
+    {
+        const CompositorRect made = args->clip;
+        run_reached(place.x, place.width, made.x, made.x + made.width, picture->width, &part.x, &part.width);
+        run_reached(place.y, place.height, made.y, made.y + made.height, picture->height, &part.y, &part.height);
+    }
+    // a side of a picture stays inside 32767 pixels, which 16.16 holds
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = window, .source = picture,
+                     .from_width = REDDO2D_FIXED((embed_i32)picture->width),
+                     .from_height = REDDO2D_FIXED((embed_i32)picture->height), .place = place, .part = &part,
+                     .linear = (runner->play.game.filter_mode == REDDO2D_FILTER_RETRO_AA) ? 1u : 0u);
+    return (args->whole != 0u) ? all : part;
 }
 
 // The size of the view `seen` of `args`, or of the view of the game of `runner` where `seen` is NULL, at `scale`. The

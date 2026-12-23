@@ -104,7 +104,7 @@ Reference Resolution. Each statement takes one word and comes once at most.
 | `pillarbox` | bars at the left and the right, and the view is open down |
 | `letterbox` | bars at the top and the bottom, and the view is open across |
 | `windowbox` | bars at each side |
-| `stretch_fill` | the view stretches to the window |
+| `stretch_fill` | the view stretches to the largest part of the window that has its shape |
 
 | `grid_snapping` | How the sprites align |
 |---|---|
@@ -124,9 +124,12 @@ the view, and a text past its edge shows on an open side.
 The upscale puts each thing at a whole pixel of the view, and each pixel of the view is a square in the window. The texts
 draw at the pixels of the window.
 
-The window shows `stretch_fill` as `windowbox`. Thus `filter_mode` changes no pixel. The snap of `pixel_snapping` also
-moves the view and each layer of the map to a whole pixel. The lights stay at their places in the room. The Game view of
-the editor has no window of its own, and it shows each crop as `windowbox`.
+`stretch_fill` first draws the view at its largest whole scale, with its texts. That picture then stretches through the
+filter of `filter_mode`. No other crop reads that filter. A window smaller than the view shows it at the scale 1, made
+smaller.
+
+The snap of `pixel_snapping` also moves the view and each layer of the map to a whole pixel. The lights stay at their
+places in the room. The Game view of the editor has no window of its own, and it shows each crop as `windowbox`.
 
 ## Maps
 
