@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_tiles_test.c: the check of the draw of the tiles of a map. The cells of a map can be wider than high. Each tile
 // draws at the place of its cell, and the bottom left of the tile is at the bottom left of the cell. A tile larger than
-// its cell shows where its cell is outside the view. A tile with the flag `shadow` gives the edges of its cell.
+// its cell shows where its cell is outside the view. A tile with the flag `shadow` gives the edges of its cell, which
+// are the slanted sides of a diamond or a hexagon too.
 //
 // A tile that turns across its diagonal is as wide as it was high, and then it turns over across and down. The bit of
 // the turn of a hexagon changes nothing on an orthogonal map.
@@ -328,6 +329,36 @@ static void shadows_checked(void)
               "the sides of a shadow tile are 16 pixels across and 8 pixels down");
 }
 
+// The lit game shown with the map `map`, whose grid takes the orientation `orientation` and a side of 4 for a
+// hexagon. The answer is the count of the edges, REDDO2D_NONE for a refusal
+static unsigned int edges_of(const char *map, unsigned int orientation)
+{
+    const int read = texts_read(s_lit_text, map);
+    s_map.orientation = orientation;
+    s_map.hex_side = 4u;
+    return (read && scene_shown()) ? s_compositor.surface[0].edges : REDDO2D_NONE;
+}
+
+// The cells of the isometric map are 16 by 8, and the box of the cell 0, 0 starts at 8, 0. The cells of the hexagonal
+// map are 8 by 8, and its cell 0, 1 starts at 4, 6
+static void slants_checked(void)
+{
+    cli_check((edges_of(CHECK_MAP("2", "2", "16", "8", "1,0,0,0"), REDDO2D_MAP_ISOMETRIC) == 4u) &&
+                  edge_found(16.0f, 0.0f, 8.0f, 4.0f) && edge_found(8.0f, 4.0f, 16.0f, 8.0f) &&
+                  edge_found(16.0f, 8.0f, 24.0f, 4.0f) && edge_found(24.0f, 4.0f, 16.0f, 0.0f),
+              "a shadow tile of an isometric map gives the four sides of its diamond");
+    const CompositorEdge *const first = &s_compositor.surface[0].edge[0];
+    cli_check((first->x0 == 16.0f) && (first->y0 == 0.0f) && (first->x1 == 8.0f) && (first->y1 == 4.0f),
+              "the upper left side of the diamond comes first");
+    cli_check((edges_of(CHECK_MAP("2", "2", "16", "8", "1,1,0,0"), REDDO2D_MAP_ISOMETRIC) == 6u) &&
+                  !edge_found(16.0f, 8.0f, 24.0f, 4.0f) && !edge_found(24.0f, 4.0f, 16.0f, 8.0f),
+              "two shadow tiles beside each other on an isometric map cover one side each");
+    cli_check((edges_of(CHECK_MAP("2", "2", "8", "8", "1,0,1,0"), REDDO2D_MAP_HEXAGONAL) == 10u) &&
+                  edge_found(0.0f, 2.0f, 0.0f, 6.0f) && edge_found(0.0f, 6.0f, 4.0f, 8.0f) &&
+                  !edge_found(4.0f, 8.0f, 8.0f, 6.0f) && edge_found(4.0f, 8.0f, 4.0f, 12.0f),
+              "two shadow tiles on two lines of a hexagonal map give ten sides");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -339,6 +370,7 @@ int program_main(int word_count, char **words)
     turns_checked();
     grids_checked();
     shadows_checked();
+    slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return cli_on_check();
 }

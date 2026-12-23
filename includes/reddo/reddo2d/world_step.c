@@ -4,6 +4,7 @@
 // includes/reddo/physics, and the rows that went move with the rest. Each other system skips the rows that went. The
 // collisions sort the boxes of the masks once, then sweep them once (physics_sweep.c). The ragdolls step last, after
 // the blends (world_ragdoll.c)
+#include "map_grid.h"
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
@@ -326,6 +327,37 @@ static embed_i32 step_inside(embed_i32 value, embed_i32 high)
     return (value < 0) ? 0 : ((value > top) ? top : value);
 }
 
+// The bits of the tiles of `map` whose cells the box `box` lies over, for a map that is not orthogonal. The box lies
+// over a part of the room
+static embed_u32 step_cells(const Reddo2dMap *map, const Reddo2dGridForm *form, const PhysicsBox *box)
+{
+    embed_u32 touched = 0u;
+    // the lines whose boxes the box reaches. The box can lie at the end of 32 bits, and thus the differences take 64
+    const embed_i64 above = (embed_i64)box->top - form->cell_height;
+    // the top of the box is above the end of the room, and thus an int holds its line
+    const embed_i32 first = (above < 0) ? 0 : (embed_i32)((above / form->line_pitch) + 1);
+    const embed_i32 last = step_inside((box->bottom - 1) / form->line_pitch, (embed_i32)form->lines - 1);
+    for (embed_i32 line = first; line <= last; line += 1)
+    {
+        Reddo2dGridLine row;
+        // a line of the grid, which the clamp keeps
+        EMBED_CALL(reddo2d_grid.line, Reddo2dGridCfg, .map_read = map, .form_read = form, .line = (unsigned int)line,
+                   .line_out = &row);
+        const embed_i64 before = (embed_i64)box->left - form->cell_width - row.x;
+        const embed_i32 from = (before < 0) ? 0 : (embed_i32)((before / form->cell_pitch) + 1);
+        // a line has 65535 cells at most
+        const embed_i32 count = (embed_i32)row.count;
+        for (embed_i32 cell = from; (cell < count) && ((row.x + (cell * form->cell_pitch)) < box->right); cell += 1)
+        {
+            const int over = EMBED_CALL(reddo2d_grid.touched, Reddo2dGridCfg, .form_read = form,
+                                        .x = row.x + (cell * form->cell_pitch), .y = row.y, .box = box);
+            // a place inside the map, which the grid gives
+            touched |= over ? map->bits[(unsigned int)((embed_i32)row.first + (cell * row.step))] : 0u;
+        }
+    }
+    return touched;
+}
+
 // The bits of the flags of the tiles under the box of each row. Then each row runs its tile rules whose flags are
 // among them. A row with no mask, a mask of no area, or a room with no map touches no tile
 static void step_tiles(Reddo2dWorld *world, unsigned int count)
@@ -340,6 +372,9 @@ static void step_tiles(Reddo2dWorld *world, unsigned int count)
     // the columns and the rows of a map hold to 65535, which an int holds
     const embed_i32 columns = (embed_i32)map->width;
     const embed_i32 rows = (embed_i32)map->height;
+    const int square = map->orientation == REDDO2D_MAP_ORTHOGONAL;
+    Reddo2dGridForm form;
+    EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         const PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
@@ -350,8 +385,8 @@ static void step_tiles(Reddo2dWorld *world, unsigned int count)
         const int area = (box.right > box.left) && (box.bottom > box.top);
         const int over = (world->mask[row] != REDDO2D_NONE) && area && (box.right > 0) && (box.bottom > 0) &&
                          (box.left < world->room_width) && (box.top < world->room_height);
-        embed_u32 touched = 0u;
-        for (embed_i32 down = top; over && (down <= bottom); down += 1)
+        embed_u32 touched = (over && !square) ? step_cells(map, &form, &box) : 0u;
+        for (embed_i32 down = top; over && square && (down <= bottom); down += 1)
         {
             for (embed_i32 across = left; across <= right; across += 1)
             {

@@ -15,8 +15,9 @@
 //
 // The casting option of each caster sets which edges cast and which shadow their own renderer. The casters of one
 // composite group cast the outline of their union. A tile with the flag `shadow` gives each side of its cell that no
-// other such tile covers
+// other such tile covers. The grid of the map gives those sides (map_grid.h)
 #include "../../arith/arith.h"
+#include "map_grid.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene_internal.h"
 
@@ -1111,13 +1112,13 @@ static void light_composites(LightGather *gather)
     }
 }
 
-// the cell of the distance `distance` of the window from the origin of the grid, with cells `side` wide, kept from 0
-// to the cell before `count`
-static unsigned int light_cell(float distance, float side, unsigned int count)
+// How many of `count` places lie at `last` or before it. The places start at 0, each `pitch` after the one before it,
+// with `pitch` above 0
+static unsigned int light_places(float last, float pitch, unsigned int count)
 {
-    const float cell = distance / side;
-    // a cell inside the grid is below 65536, which an unsigned int holds
-    return (cell < 0.0f) ? 0u : ((cell >= (float)count) ? (count - 1u) : (unsigned int)cell);
+    const float place = last / pitch;
+    // a place before the last one is below the count, which an unsigned int holds
+    return (place < 0.0f) ? 0u : ((place >= (float)count) ? count : ((unsigned int)place + 1u));
 }
 
 // The bits of the tiles at the place `place` of `map`, without those of the layers that `hidden` hides. The map has the
@@ -1155,8 +1156,30 @@ static int light_shadow(const Reddo2dMap *map, const unsigned char *hidden, embe
 // the flags of the edges of a tile with the flag `shadow`: they cast onto each layer, and no self shadow or fill
 static const LightCaster s_tile_caster = {1u, 0u, 0u, REDDO2D_LAYERS_ALL, 0.0f, 0u};
 
-// Each side of a tile of the room with the flag `shadow` that no other such tile covers, inside the reach of the
-// lamps. A side has the outside of the tile at the right of its way, as the sides of a box caster have
+// Each side of the cell `column`, `row` of `map` with the cell past it not a shadow tile, which has the bits `bit`. The
+// room starts at the place `origin` of the window. A side has the outside of the cell at the right of its way, as the
+// sides of a box caster have. A layer that `hidden` hides has no shadow tile
+static void light_sides(LightGather *gather, const Reddo2dMap *map, const unsigned char *hidden,
+                        const Reddo2dGridForm *form, unsigned int column, unsigned int row, const float origin[2],
+                        embed_u32 bit)
+{
+    for (unsigned int at = 0u; at < REDDO2D_GRID_SIDES; at += 1u)
+    {
+        Reddo2dGridSide side;
+        const int sided = EMBED_CALL(reddo2d_grid.sided, Reddo2dGridCfg, .map_read = map, .form_read = form,
+                                     .column = column, .row = row, .side = at, .side_out = &side);
+        if (sided && !light_shadow(map, hidden, side.column, side.row, bit))
+        {
+            const float ends[4] = {
+                origin[0] + (light_float(side.x0) * gather->scale), origin[1] + (light_float(side.y0) * gather->scale),
+                origin[0] + (light_float(side.x1) * gather->scale), origin[1] + (light_float(side.y1) * gather->scale)};
+            light_edge(gather, ends, &s_tile_caster, 0u, 0u);
+        }
+    }
+}
+
+// The sides of each tile of the room with the flag `shadow` that no other such tile covers. The walk takes the lines of
+// the grid, and in them the cells whose boxes lie inside the reach of the lamps
 static void light_tiles(LightGather *gather)
 {
     const SceneView *const view = gather->view;
@@ -1169,40 +1192,31 @@ static void light_tiles(LightGather *gather)
     {
         return;
     }
-    const float wide = (float)map->tile_width * gather->scale;
-    const float high = (float)map->tile_height * gather->scale;
-    const float origin_x = light_window(gather, 0, view->view_x);
-    const float origin_y = light_window(gather, 0, view->view_y);
-    const unsigned int left = light_cell(gather->reach[0] - origin_x, wide, map->width);
-    const unsigned int top = light_cell(gather->reach[1] - origin_y, high, map->height);
-    const unsigned int right = light_cell(gather->reach[2] - origin_x, wide, map->width);
-    const unsigned int bottom = light_cell(gather->reach[3] - origin_y, high, map->height);
-    for (unsigned int row = top; row <= bottom; row += 1u)
+    Reddo2dGridForm form;
+    EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
+    const float origin[2] = {light_window(gather, 0, view->view_x), light_window(gather, 0, view->view_y)};
+    const float wide = light_float(form.cell_width) * gather->scale;
+    const float high = light_float(form.cell_height) * gather->scale;
+    const float cell_pitch = light_float(form.cell_pitch) * gather->scale;
+    const float line_pitch = light_float(form.line_pitch) * gather->scale;
+    // the lines whose boxes end above the reach, and those whose boxes start in it or above it
+    const unsigned int first = light_places((gather->reach[1] - origin[1]) - high, line_pitch, form.lines);
+    const unsigned int last = light_places(gather->reach[3] - origin[1], line_pitch, form.lines);
+    for (unsigned int line = first; line < last; line += 1u)
     {
-        for (unsigned int column = left; column <= right; column += 1u)
+        Reddo2dGridLine row;
+        EMBED_CALL(reddo2d_grid.line, Reddo2dGridCfg, .map_read = map, .form_read = &form, .line = line,
+                   .line_out = &row);
+        const float left = origin[0] + (light_float(row.x) * gather->scale);
+        const unsigned int from = light_places((gather->reach[0] - left) - wide, cell_pitch, row.count);
+        const unsigned int to = light_places(gather->reach[2] - left, cell_pitch, row.count);
+        for (unsigned int cell = from; cell < to; cell += 1u)
         {
-            // a cell of a map holds to 65535, which an int holds
-            const embed_i32 across = (embed_i32)column;
-            const embed_i32 down = (embed_i32)row;
-            if (!light_shadow(map, hidden, across, down, bit))
+            // a map has 2^20 cells at most, and the grid gives a place inside them
+            const unsigned int place = (unsigned int)((int)row.first + ((int)cell * row.step));
+            if ((light_bits(map, hidden, place) & bit) != 0u)
             {
-                continue;
-            }
-            const float x0 = origin_x + ((float)column * wide);
-            const float y0 = origin_y + ((float)row * high);
-            const float sides[4][4] = {{x0, y0, x0, y0 + high},
-                                       {x0, y0 + high, x0 + wide, y0 + high},
-                                       {x0 + wide, y0 + high, x0 + wide, y0},
-                                       {x0 + wide, y0, x0, y0}};
-            const int covered[4] = {
-                light_shadow(map, hidden, across - 1, down, bit), light_shadow(map, hidden, across, down + 1, bit),
-                light_shadow(map, hidden, across + 1, down, bit), light_shadow(map, hidden, across, down - 1, bit)};
-            for (unsigned int at = 0u; at < 4u; at += 1u)
-            {
-                if (!covered[at])
-                {
-                    light_edge(gather, sides[at], &s_tile_caster, 0u, 0u);
-                }
+                light_sides(gather, map, hidden, &form, place % map->width, place / map->width, origin, bit);
             }
         }
     }
