@@ -5295,3 +5295,155 @@ stays open.
 
 Status: the catalog and the proofs are in the tree. Three readers stay open: the bands of the outputs, the image of each
 integration, and the ranks in bands of rows.
+
+## Three readers in the sieve, and why the sieve is slow (host)
+
+The three readers of the entry above are in the noise catalog and in `arto -N`.
+
+| reader | how its count goes |
+|---|---|
+| the median of each row of each output | the least price of 1, 2, 4, 8 and 16 outputs on a crop of the rows |
+| the mean image of each integration | the axes of the file, or the least price |
+| the ranks in bands of rows | 16 bands, priced against one table |
+
+The sieve keeps a term only where it saves bytes. The tables below give the end bytes of whole runs. Each run restored
+every sample.
+
+| set | crystal alone | old sieve | new sieve |
+|---|---:|---:|---:|
+| sdss_cube | 3,875,935 | 3,823,175 | 3,808,539 |
+| keck_lris | 18,725,559 | 18,675,513 | 18,626,203 |
+| ct_torso | 13,926,579 | 13,756,831 | 13,753,718 |
+| ccd_light | 25,593,394 | 25,511,233 | 25,511,233 |
+| jw01286001001 | 30,509,791 | 24,042,235 | 23,304,470 |
+| jw01410077001 | 40,726,280 | 34,724,176 | 32,958,360 |
+| jw02204001001 | 39,740,192 | 34,905,648 | 34,878,019 |
+| hst_acs | 47,694,467 | 46,621,537 | 45,314,348 |
+
+Seven sets end in fewer bytes, and ccd_light ends the same. No set ends in more. The next table gives the wall time and
+the peak memory of the same runs, one at a time on a quiet Pi 5.
+
+| set | old, ms | new, ms | old, KB | new, KB |
+|---|---:|---:|---:|---:|
+| sdss_cube | 104,580 | 148,430 | 65,504 | 71,648 |
+| keck_lris | 332,960 | 582,290 | 462,736 | 227,728 |
+| ct_torso | 414,900 | 576,760 | 250,112 | 260,896 |
+| ccd_light | 610,110 | 883,190 | 384,480 | 393,696 |
+| jw01286001001 | 642,660 | 1,151,260 | 333,664 | 367,968 |
+| jw01410077001 | 706,620 | 1,206,040 | 377,632 | 412,944 |
+| jw02204001001 | 708,880 | 1,249,350 | 566,112 | 435,824 |
+| hst_acs | 1,286,480 | 2,196,880 | 667,664 | 735,760 |
+
+The new sieve takes more time on every set, since it prices three readers more. The peak falls on keck_lris and
+jw02204001001, and it rises on the other six.
+
+### The choice of the counts
+
+The first check prices the outputs on 256 rows of each ramp. It gives the bytes of the pages, the bands and the rest.
+
+| ramp | 1 | 2 | 4 | 8 | 16 |
+|---|---:|---:|---:|---:|---:|
+| jwst_nircam | 4,549,555 | 4,549,268 | 4,541,032 | 4,545,476 | 4,557,092 |
+| r0 | 2,282,462 | 2,259,958 | 2,193,347 | 2,196,883 | 2,197,979 |
+| r1 | 2,283,390 | 2,248,386 | 2,159,699 | 2,162,127 | 2,166,555 |
+| r2 | 3,003,319 | 2,982,234 | 2,839,339 | 2,841,231 | 2,844,899 |
+| r3 | 2,937,534 | 2,910,122 | 2,825,695 | 2,827,755 | 2,835,207 |
+| r4 | 3,626,575 | 3,624,959 | 3,619,588 | 3,621,516 | 3,628,880 |
+| r5 | 3,608,955 | 3,610,119 | 3,611,024 | 3,615,172 | 3,625,352 |
+
+Four outputs win on six of seven ramps. On jwst_nircam the crop gives the four counts of the full prices the same order.
+
+The second check prices the rest of the ranks in 1 to 64 bands. It leaves the tables out.
+
+| set | 1 | 4 | 8 | 16 | 32 | 64 |
+|---|---:|---:|---:|---:|---:|---:|
+| ccd_bias | 21,886,779 | 21,884,975 | 21,884,271 | 21,883,763 | 21,883,294 | 21,883,542 |
+| ccd_flat | 41,497,816 | 41,481,614 | 41,476,418 | 41,476,174 | 41,483,418 | 41,495,522 |
+| ccd_light | 25,537,882 | 25,570,875 | 25,554,768 | 25,560,692 | 25,562,792 | 25,560,252 |
+| sdss_cube | 1,537,419 | 1,537,248 | 1,537,072 | 1,536,888 | 1,538,024 | 1,541,221 |
+| ct_torso | 5,077,835 | 5,077,975 | 5,076,751 | 5,076,696 | 5,077,841 | 5,081,897 |
+| jwst_nircam | 8,654,293 | 8,652,765 | 8,654,461 | 8,659,565 | 8,668,577 | 8,684,093 |
+
+With Keck LRIS and HST ACS, 16 bands give the least or come within 469 bytes on six of eight sets. They lose 5,924
+bytes to 8 bands on ccd_light, and 6,800 to 4 bands on jwst_nircam. One table does best on ccd_light. The sieve prices
+that one table too.
+
+The third check puts the mean of each integration against its median. Both prices hold the pages and the rest.
+
+| ramp | mean | median |
+|---|---:|---:|
+| jwst_nircam | 41,307,012 | 42,837,957 |
+| jw01410077001 | 33,404,016 | 34,346,500 |
+| jw02204001001 | 36,406,593 | 35,403,216 |
+
+The mean stays. The median wins on the ramp of 3 x 3 alone, and there one image over all frames beats both.
+
+### The shape of the rank tables
+
+The first full run of the new sieve took 1,147,264 KB at its peak on keck_lris, against 462,736 KB for the old one. A
+trace of the peak after each line of the report puts both of its jumps at the rank tables. The sieve gave the tables to
+kcr as one row, and one long row costs kcr most of that memory.
+
+I tried the tables of 16 bands as values and as steps, in one row and in rows of a fixed width. A step is a value less
+the one before it. The table gives the bytes of the crystal.
+
+| set | values, one row | steps, one row | steps, 16 | steps, 32 | steps, 64 | steps, 128 | steps, 256 | steps, 1024 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| keck_lris | 41,786 | 35,049 | 29,581 | 29,572 | 29,576 | 30,041 | 30,513 | 33,041 |
+| hst_acs | 39,786 | 35,557 | 32,924 | 32,932 | 32,912 | 33,269 | 33,705 | 35,776 |
+| sdss_cube | 6,434 | 5,213 | 5,164 | 5,208 | 5,268 | 5,293 | 5,316 | 6,024 |
+| ccd_light | 9,266 | 7,529 | 7,364 | 7,380 | 7,460 | 7,561 | 7,632 | 7,696 |
+| ct_torso | 1,233 | 608 | 611 | 623 | 631 | 632 | 627 | 631 |
+
+The values in rows cost more than the values in one row, on every set and at each width of 64, 256 and 1024. I refute
+that shape. On keck_lris one row of values takes 1,024,576 KB, and rows of 32 steps take 6,160.
+
+I adopt the steps in rows of 32 for the three readers of ranks. Widths from 16 to 64 come within 104 bytes of each
+other on every set. In Lean, table_gaps_restore says that the steps give each table back, and that each step fits in 16
+bits.
+
+### Why the sieve is slow
+
+One run codes from 13 to 25 times the samples of its set. Each price codes three forms: the tower, the flat form and the
+bytes. One price of a crop of sdss_cube, 512 x 512, takes this time on a quiet machine.
+
+| form | milliseconds |
+|---|---:|
+| tower | 1,268 |
+| flat | 1,956 |
+| bytes | 7,339 |
+
+The byte form codes in blocks of 2 MiB, one on each worker. The flat form is one job on one core, at any size. The sieve
+ran the forms in turn, and three cores stood idle through the flat form.
+
+I tried four ways to spend less. The crops hold two frames of 1024 x 1024 at most. Each program ran twice, and the
+table gives the wall milliseconds of both runs.
+
+| crop | in turn | side by side | side by side with an early stop |
+|---|---:|---:|---:|
+| sdss_cube | 44,510 and 44,070 | 35,640 and 35,590 | 34,590 and 34,550 |
+| keck_lris | 59,030 and 59,220 | 56,900 and 56,890 | 56,680 and 56,690 |
+| jwst_nircam | 63,240 and 63,380 | 51,210 and 51,190 | 51,260 and 51,170 |
+| ccd_light | 55,640 and 55,520 | 42,150 and 42,110 | 42,070 and 42,210 |
+
+- Side by side: the byte form codes on the workers while the flat form codes. It saves on all four crops, and I adopt it.
+- An early stop: a coder stops once its code passes the bytes of the tower. It saves 1,050 milliseconds on sdss_cube
+  and 220 on keck_lris. On the other two it saves less than two runs differ. I refute it, and kcr stays as it is.
+- The tower alone as the price: it changes a choice on 3 of 7 crops. I refute it.
+- No second look at a term that costs bytes alone. The row bands of jw01410077001 save 34,969 bytes in the second pass,
+  and this rule loses them. I refute it.
+
+All three programs of the table give one report on each crop.
+
+The first speed test is void. A script of mine compiled the programs with clang and no link-time optimization. The
+repository compiles with gcc and link-time optimization. The byte coder took about 9,500 milliseconds in the one and
+7,300 in the other. The tables here use the flags of the repository for every program. The bytes came out the same.
+
+### The checks
+
+- The Lean package builds its 47 jobs, with the axioms propext, Classical.choice and Quot.sound at most.
+- The C table equals the Lean on all 45 rows.
+- The host test passes, and it catches all six faults that I put in.
+- A made file of 2 integrations, 6 reads and 4 outputs gives those counts back. It goes from 331,975 to 270,355 bytes.
+- A made file of 5 integrations goes from 621,755 to 509,420 bytes.
+- In 8 tiles, a made file takes 275,736 bytes. The sieve without the readers takes 324,380.
