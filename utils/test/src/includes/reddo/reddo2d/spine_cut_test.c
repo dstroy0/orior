@@ -271,6 +271,7 @@ static void images_checked(void)
                   same(s_notes, "0: no atlas is beside the export\n") && (s_line == 0u),
               "a folder with no atlas gives a note, and the text stays as it is");
     folder_made("strange");
+    page_made("strange", "page.png", 0xff00ff00u);
     file_made("strange", "page.atlas", "page.png\nsize: 4, 1\n");
     cli_check((json_cut("strange", "hero.json", s_no_images) == REDDO2D_READ) && text_ends(s_text, "\nend\n"),
               "an atlas with no region names no folder in the text");

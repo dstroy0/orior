@@ -83,9 +83,9 @@ unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
 // and gives a note in place of a file. A key of the atlas that the format does not give has a note for its name. So has
 // a format, a filter or a repeat with a word that the format does not give.
 //
-// A file that is there stays, as the images of the project of Spine are the art itself. A page whose regions all have
-// their files does not read. The cells come from `owner` on the temporary tier, and go back before the call returns
-// (spine_cut_find.c).
+// A file that is there stays, as the images of the project of Spine are the art itself. Where the cut takes the
+// images of `parts` alone, a page that gives none of them does not read. The cells come from `owner` on the temporary
+// tier, and go back before the call returns (spine_cut_find.c).
 //
 // The answer is REDDO2D_READ or one of these refusals:
 // - a refusal of the read of the atlas or of a page, or of reddo2d_png_written.

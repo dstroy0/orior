@@ -7,7 +7,7 @@
 // The regions with no index go first, then the first frame of each name, then each frame. A file that is there stays.
 // Thus a region with no index goes before a frame of the same file.
 //
-// In each stage, a page that gives an image reads into a raster (png_art.h). Each region of the page goes into a raster
+// Each page that gives an image reads into a raster (png_art.h). Each region of the page goes into a raster
 // of its frame. That raster goes to its file as a PNG, as a page of a sheet does (sheet_write.c). Each cell goes back
 // in the reverse order of its take
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -330,13 +330,15 @@ static unsigned int spine_cut_region_next(SpineCut *cut, unsigned int page, unsi
 }
 
 // The page `page` of the atlas read into a raster. The stage of the cut then cuts each region of it that has no file
-// yet. A page with no such region does not read. A region that does not fit its page does not stop the others. The
-// answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
+// yet. A page with no such region does not read in a cut of named images, or after the first stage. A region that does
+// not fit its page does not stop the others. The answer is REDDO2D_READ, or a refusal of reddo2d_spine_cut
 static unsigned int spine_cut_page(SpineCut *cut, unsigned int page)
 {
     const Reddo2dSpineCfg *const args = cut->args;
     const unsigned int first = spine_cut_region_next(cut, page, 0u);
-    if (first == cut->atlas.regions_count)
+    // each page of an atlas that gives all its regions is there, and a page that is not there is a refusal
+    const embed_bool whole = (cut->named == 0u) && (cut->stage == SPINE_CUT_PLAIN);
+    if (!whole && (first == cut->atlas.regions_count))
     {
         return REDDO2D_READ;
     }
