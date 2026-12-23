@@ -349,6 +349,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .parenting = skeleton_editor_parenting() ? 1u : 0u};
     args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
     skeleton_editor_bone_keys_shown(&args->shown_out->bone);
+    args->shown_out->bone_look_count = skeleton_editor_bone_looks(&args->shown_out->bone_looks);
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_deform_shown(args->shown_out);
     skeleton_editor_paths_new_shown(args->shown_out);

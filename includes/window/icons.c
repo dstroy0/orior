@@ -41,6 +41,8 @@ typedef struct
 #define ICONS_CONTOURS 128u
 // the bytes of the path of an icon at most
 #define ICONS_PATH_BYTES 65536u
+// the bytes of the name of an icon at most
+#define ICONS_NAME 32u
 
 // The outline that the pen draws now, and the crossings of its fill. One icon draws at a time, as the work parts of the
 // block hold the cover of one icon
@@ -206,16 +208,21 @@ EMBED_INLINE void pen_cog(const IconsCtx *args)
 // the shape named `name`, or NULL. The table is in the byte order of the names, and the search halves it
 EMBED_INLINE const IconShape *icons_shape(const IconsCtx *args)
 {
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name, .cap = ICONS_NAME);
     unsigned int low = 0u;
     unsigned int high = icons_shapes_count;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        // the names differ first at `apart`. The bytes there give the order, and two ends there are the same name
+        // The compare goes to the end of the shorter name, its zero with it, since no zero stops it. The names differ
+        // first at `apart`, and the bytes there give the order
+        const size_t other =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = icons_shapes[middle].name, .cap = ICONS_NAME);
+        const size_t reach = ((length < other) ? length : other) + 1u;
         const size_t apart = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = args->name,
-                                        .other = icons_shapes[middle].name, .cap = 32ULL);
+                                        .other = icons_shapes[middle].name, .cap = reach);
         // Explicit casts read the two bytes as their code points
-        const int order = (apart >= 32ULL) ? 0
+        const int order = (apart >= reach) ? 0
                                            : (int)(unsigned char)args->name[apart] -
                                                  (int)(unsigned char)icons_shapes[middle].name[apart];
         if (order == 0)
@@ -342,9 +349,8 @@ const RasterMask *icon_get(const IconsCfg *args)
         }
     }
     // where the cache is full of entries, or its covers ring has no room for this one, the call first empties it
-    if ((args->icons->count >= ICON_CACHE_ENTRIES) ||
-        (args->icons->covers_used + ((unsigned long long)size * size) >
-         EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg)))
+    if ((args->icons->count >= ICON_CACHE_ENTRIES) || (args->icons->covers_used + ((unsigned long long)size * size) >
+                                                       EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg)))
     {
         for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
         {

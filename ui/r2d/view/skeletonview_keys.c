@@ -101,6 +101,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return (fielded == 2) ? WORK_EDITED : WORK_TAKEN;
     }
+    const unsigned int paned = EMBED_CALL(skeletonview_bone_pane_key, SkeletonviewCtx, .work = args);
+    if (paned != WORK_PASSED)
+    {
+        return paned;
+    }
     const unsigned int duplicated = EMBED_CALL(skeletonview_duplicate_key, SkeletonviewCtx, .work = args);
     if (duplicated != WORK_PASSED)
     {

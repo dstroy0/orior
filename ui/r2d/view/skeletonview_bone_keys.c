@@ -1,17 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_bone_keys.c: the properties of a bone in the Inspector, under the name of the bone, as Spine lays them
-// out. A row has Rotation, Scale and Reflection of Inherit. The next row has the field of Length, and the last has Name
-// and Select. A property that is on stands on the ground of the selection. A property with a lock stands in the
-// second text color, and a press on it changes nothing
+// out. A row has Rotation, Scale and Reflection of Inherit. The next row has the field of Length, and the one after it
+// has the icon, Name and Select. The last row has the color. The icon and the color open their panes
+// (skeletonview_bone_pane.c).
+//
+// A property that is on stands on the ground of the selection. A property with a lock
+// stands in the second text color, and a press on it changes nothing
 #include "skeletonview_internal.h"
 
-#define BONE_KEYS_ROWS 3
+#define BONE_KEYS_ROWS 4
 // the width of the field of Length
 #define BONE_KEYS_FIELD 72
 
 // the word before each row, and the word of each property
-static const char *const s_bone_rows[BONE_KEYS_ROWS] = {"Inherit", "Length", "Viewport"};
+static const char *const s_bone_rows[BONE_KEYS_ROWS] = {"Inherit", "Length", "Icon", "Color"};
 static const char *const s_bone_words[R2D_SKELETON_BONE_TURNS] = {"Rotation", "Scale", "Reflection", "Name", "Select"};
 static const int s_bone_row_of[R2D_SKELETON_BONE_TURNS] = {0, 0, 0, 2, 2};
 _Static_assert((R2D_SKELETON_BONE_ROTATION == 0u) && (R2D_SKELETON_BONE_SCALE == 1u) &&
@@ -51,7 +54,9 @@ void skeletonview_bone_keys_laid(const SkeletonviewCtx *args)
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const int top = laid->inspector.y + bar;
     const int left = laid->inspector.x + pad + bone_keys_column(work) + gap;
-    int places[BONE_KEYS_ROWS] = {left, left, left};
+    // the button of the icon is a square before Name
+    const int high = bar - (2 * gap);
+    int places[BONE_KEYS_ROWS] = {left, left, left + high + gap, left};
     for (unsigned int at = 0u; at < R2D_SKELETON_BONE_TURNS; at += 1u)
     {
         const int row = s_bone_row_of[at];
@@ -61,8 +66,12 @@ void skeletonview_bone_keys_laid(const SkeletonviewCtx *args)
         places[row] += width + gap;
     }
     const int field = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = BONE_KEYS_FIELD);
-    laid->bone_keys[R2D_SKELETONVIEW_BONE_LENGTH] =
-        (height != 0) ? (Rect){left, top + bar + gap, field, bar - (2 * gap)} : (Rect){0, 0, 0, 0};
+    const Rect none = {0, 0, 0, 0};
+    laid->bone_keys[R2D_SKELETONVIEW_BONE_LENGTH] = (height != 0) ? (Rect){left, top + bar + gap, field, high} : none;
+    laid->bone_keys[R2D_SKELETONVIEW_BONE_ICON] =
+        (height != 0) ? (Rect){left, top + (2 * bar) + gap, high, high} : none;
+    laid->bone_keys[R2D_SKELETONVIEW_BONE_COLOR] =
+        (height != 0) ? (Rect){left, top + (3 * bar) + gap, field, high} : none;
 }
 
 int skeletonview_bone_keys_hit(const SkeletonviewCtx *args)
@@ -91,6 +100,13 @@ unsigned int skeletonview_bone_keys_press(const SkeletonviewCtx *args)
     if (at == R2D_SKELETONVIEW_BONE_LENGTH)
     {
         EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_LENGTH);
+        return WORK_TAKEN;
+    }
+    if ((at == R2D_SKELETONVIEW_BONE_ICON) || (at == R2D_SKELETONVIEW_BONE_COLOR))
+    {
+        EMBED_CALL(r2d_skeleton_bone_color.opened, R2dSkeletonEditorCfg,
+                   .at =
+                       (at == R2D_SKELETONVIEW_BONE_ICON) ? R2D_SKELETON_BONE_PANE_ICON : R2D_SKELETON_BONE_PANE_COLOR);
         return WORK_TAKEN;
     }
     return EMBED_CALL(r2d_skeleton_bone_keys.turned, R2dSkeletonEditorCfg, .at = at) ? WORK_EDITED : WORK_TAKEN;
@@ -140,6 +156,14 @@ void skeletonview_bone_keys_draw(const SkeletonviewCtx *args)
             .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_bone_words[at], .cap = REDDO2D_CHAIN_BYTES),
             .color = palette->text_3);
     }
+    // the button of the open pane is lit
+    const Rect icon = laid->bone_keys[R2D_SKELETONVIEW_BONE_ICON];
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = icon,
+               .color = (shown->bone.pane == R2D_SKELETON_BONE_PANE_ICON) ? palette->selection : palette->well);
+    EMBED_CALL(skeletonview_bone_icon_draw, SkeletonviewCtx, .work = work, .rect = icon, .text = shown->bone.icon,
+               .color = palette->text);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->bone_keys[R2D_SKELETONVIEW_BONE_COLOR],
+               .color = 0xff000000u | (shown->bone.color >> 8u));
     const int open = shown->field_open && (shown->field == R2D_SKELETON_FIELD_LENGTH);
     const char *const text = open ? shown->field_text : shown->bone.length;
     const unsigned long long length =

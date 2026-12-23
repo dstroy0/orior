@@ -146,6 +146,7 @@ typedef struct
     Rect options[R2D_SKELETONVIEW_OPTION_PARTS];
     Rect camera[R2D_SKELETONVIEW_CAMERA_PARTS];
     Rect bone_keys[R2D_SKELETONVIEW_BONE_PARTS];
+    Rect bone_pane[R2D_SKELETONVIEW_BONE_PANE_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
 } SkeletonviewLaid;
@@ -706,6 +707,17 @@ void skeletonview_bone_keys_laid(const SkeletonviewCtx *args);
 int skeletonview_bone_keys_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_keys_press(const SkeletonviewCtx *args);
 void skeletonview_bone_keys_draw(const SkeletonviewCtx *args);
+// The pane of the icons or of the color of a bone laid out (skeletonview_bone_pane.c). The next five find its part
+// under the pointer, take a press, a move and a key, and draw it. They are in that file too
+void skeletonview_bone_pane_laid(const SkeletonviewCtx *args);
+int skeletonview_bone_pane_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_bone_pane_moved(const SkeletonviewCtx *args);
+unsigned int skeletonview_bone_pane_key(const SkeletonviewCtx *args);
+void skeletonview_bone_pane_draw(const SkeletonviewCtx *args);
+// the icon `text` of a bone in the middle of `rect` in the color `color` (skeletonview_bone_pane.c)
+void skeletonview_bone_icon_draw(const SkeletonviewCtx *args);
+
 // The panel of the viewport options laid out at the foot of the viewport (skeletonview_options.c). The next three are
 // in that file too
 void skeletonview_options_laid(const SkeletonviewCtx *args);

@@ -200,6 +200,20 @@ typedef struct
 #define R2D_SKELETON_BONE_NAME 3u
 #define R2D_SKELETON_BONE_SELECT 4u
 #define R2D_SKELETON_BONE_TURNS 5u
+// the pane open for the bones: none, the icons, or the picker of a color. Then the parts of the picker that a press
+// holds
+#define R2D_SKELETON_BONE_PANE_NONE 0u
+#define R2D_SKELETON_BONE_PANE_ICON 1u
+#define R2D_SKELETON_BONE_PANE_COLOR 2u
+#define R2D_SKELETON_BONE_COLOR_SQUARE 0u
+#define R2D_SKELETON_BONE_COLOR_HUE 1u
+
+// the color 0xRRGGBBAA of a bone, and its icon, empty for the shape of a bone
+typedef struct
+{
+    unsigned int color;
+    char icon[REDDO2D_CHAIN_BYTES];
+} R2dSkeletonBoneLook;
 
 // The properties of the bone of the cursor. `offered` is 0 where the selection has no bone. Then come a bit for each
 // property that is on, and one for each that takes no press. Last come the text of the length, and 1 where it takes no
@@ -211,6 +225,16 @@ typedef struct
     unsigned int locked;
     const char *length;
     int length_locked;
+    // the color 0xRRGGBBAA with its six digits, the icon, the open pane, and the numbers of the picker from 0 to 1.
+    // Last is the part of the picker that a press holds
+    unsigned int color;
+    const char *color_text;
+    const char *icon;
+    unsigned int pane;
+    float hue;
+    float saturation;
+    float value;
+    unsigned int held;
 } R2dSkeletonBoneShown;
 
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
@@ -225,6 +249,9 @@ typedef struct
 #define R2D_SKELETON_VALUES 7u
 // the field of Length of a bone in the Inspector, after the fields of the tools (skeleton_editor_bone_keys.c)
 #define R2D_SKELETON_FIELD_LENGTH (R2D_SKELETON_FIELD_VALUES + R2D_SKELETON_VALUES)
+// the field of the digits of a color, and the digits that it takes (skeleton_editor_bone_color.c)
+#define R2D_SKELETON_FIELD_COLOR (R2D_SKELETON_FIELD_LENGTH + 1u)
+#define R2D_SKELETON_COLOR_DIGITS "0123456789abcdefABCDEF"
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
 
@@ -484,6 +511,8 @@ typedef struct
     unsigned int picked;
     unsigned int selected;
     unsigned int hidden;
+    // the place of the bone of the row, REDDO2D_NONE for a row of another kind
+    unsigned int bone;
     char name[REDDO2D_CHAIN_BYTES];
     char skin[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonTreeRow;
@@ -681,6 +710,9 @@ typedef struct
     // whether Pixels is on
     int pixels;
     R2dSkeletonBoneShown bone;
+    // the look of each bone of the text, in its order, and their count
+    const R2dSkeletonBoneLook *bone_looks;
+    unsigned int bone_look_count;
     R2dSkeletonCamera camera;
     // the bit `at` of each viewport option that is on, and the name tags on show
     unsigned int options;
@@ -1430,6 +1462,38 @@ typedef struct
 EMBED_TABLE_LAYOUT(R2dSkeletonBoneKeysNs, turned);
 EMBED_TABLE_STORAGE R2dSkeletonBoneKeysNs r2d_skeleton_bone_keys EMBED_UNUSED = {
     .turned = r2d_skeleton_bone_keys_turned,
+};
+
+// The pane `at` of R2D_SKELETON_BONE_PANE_* opened, or closed where it is open (skeleton_editor_bone_color.c). The next
+// calls are in that file too
+void r2d_skeleton_bone_color_opened(const R2dSkeletonEditorCfg *args);
+// The icon `name` given to each selected bone, empty for the shape of a bone. 1 where the text changed
+int r2d_skeleton_bone_color_iconed(const R2dSkeletonEditorCfg *args);
+// A press on the part `at` of the picker, whether a press holds a part, and the move to the place `x`, `y` of the part.
+// The place goes from 0 to 1 on each side. The move answers 1 where the text changed
+void r2d_skeleton_bone_color_pressed(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_bone_color_held(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_bone_color_dragged(const R2dSkeletonEditorCfg *args);
+// the color 0xRRGGBB of the hue `place`, the saturation `x` and the value `y`, each from 0 to 1
+unsigned int r2d_skeleton_bone_color_made(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*opened)(const R2dSkeletonEditorCfg *args);
+    int (*iconed)(const R2dSkeletonEditorCfg *args);
+    void (*pressed)(const R2dSkeletonEditorCfg *args);
+    int (*held)(const R2dSkeletonEditorCfg *args);
+    int (*dragged)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonBoneColorNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneColorNs, opened, iconed, pressed, held, dragged, made);
+EMBED_TABLE_STORAGE R2dSkeletonBoneColorNs r2d_skeleton_bone_color EMBED_UNUSED = {
+    .opened = r2d_skeleton_bone_color_opened,
+    .iconed = r2d_skeleton_bone_color_iconed,
+    .pressed = r2d_skeleton_bone_color_pressed,
+    .held = r2d_skeleton_bone_color_held,
+    .dragged = r2d_skeleton_bone_color_dragged,
+    .made = r2d_skeleton_bone_color_made,
 };
 
 // Pixels of Spine turned on or off. While it is on, a tool puts a region at whole and half pixels alone

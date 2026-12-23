@@ -1062,9 +1062,13 @@ EMBED_INLINE unsigned long long cli_flags_share(const CompileDbFlagsCtx *args)
 {
     const char *other = args->other;
     unsigned long long shared = 0ULL;
-    shared = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->one,
-                        .at = cellul.diff(&(CatenaFinitaCfg){.src = args->one, .other = other, .cap = POOL_BYTES}),
-                        .set = "/");
+    // no zero stops the compare, and thus it ends at the zero of the shorter path
+    const unsigned long long own = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = POOL_BYTES});
+    const unsigned long long next = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
+    const unsigned long long reach = ((own < next) ? own : next) + 1ULL;
+    shared =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->one,
+                   .at = cellul.diff(&(CatenaFinitaCfg){.src = args->one, .other = other, .cap = reach}), .set = "/");
     return shared;
 }
 

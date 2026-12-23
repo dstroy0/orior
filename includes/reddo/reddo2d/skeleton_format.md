@@ -470,6 +470,14 @@ Length takes a number, and a `+`, `*` or `/` before it works on the length of ea
 always shows the name of the bone. With Select off, a press or a box in the viewport passes over the bone, and the tree
 still selects it.
 
+Icon opens the icons of Spine, and Color opens a picker with the saturation, the value, the hue and six hex digits. The
+tree shows the icon of each bone in its color. The viewport draws the bone in its color, with its icon at its origin. A
+bone with no length and no icon draws as a crosshair.
+
+The names of the icons are `circle`, `square`, `triangle`, `diamond`, `romanII`, `ik`, `gear`, `arrowLeftRight`,
+`arrows`, `arrowUpDown`, `handLeft`, `handRight`, `eye`, `muzzleFlash`, `particles`, `mouth`, `warning`, `arrowsB`,
+`diamondB`, `spiral`, `star` and `asterisk`. The text keeps another name, and the bone then shows the shape of a bone.
+
 Pixels after Images and Bones is Pixels of Spine, for pixel art. While it is on, each tool, number field and paste puts
 a region at whole and half pixels alone. The bones and the other attachments keep each place.
 

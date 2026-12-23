@@ -186,6 +186,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         R2dSkeletonTreeRow *const row = &editor->tree[at];
         row->kind = rows[at].kind;
         row->depth = rows[at].depth;
+        row->bone = (rows[at].kind == REDDO2D_TREE_BONE) ? rows[at].place : REDDO2D_NONE;
         row->line = rows[at].line;
         row->key_state = R2D_SKELETON_EDITOR_KEY_OFF;
         row->clip = R2D_SKELETON_TREE_CLIP_NONE;

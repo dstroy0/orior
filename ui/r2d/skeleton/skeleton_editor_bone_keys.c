@@ -14,6 +14,7 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/document.h"
+#include "../../../includes/editor/view.h"
 #include "../../../includes/platform/platform.h"
 
 // the bytes that a key and its value add to a statement at most
@@ -43,6 +44,7 @@ typedef struct
 
 static BoneKeysRead s_bone_keys[REDDO2D_BONES];
 static unsigned int s_bone_keys_count;
+static R2dSkeletonBoneLook s_bone_looks[REDDO2D_BONES];
 // the length on show, and the new length of each bone of a write
 static char s_bone_length[R2D_SKELETON_FIELD_BYTES];
 static char s_bone_lengths[REDDO2D_BONES][R2D_SKELETON_FIELD_BYTES];
@@ -59,6 +61,13 @@ void skeleton_editor_bone_keys_read(const Reddo2dSkeleton *skeleton)
                                          .selects = value[REDDO2D_BONE_SELECT] != 0.0,
                                          // a length of a few thousand pixels fits a float
                                          .length = (float)value[REDDO2D_BONE_LENGTH]};
+    }
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        // a color of eight digits fits an unsigned int
+        s_bone_looks[at].color = (unsigned int)skeleton->bones[at].value[REDDO2D_BONE_COLOR];
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_bone_looks[at].icon, .src = skeleton->bones[at].icon,
+                   .cap = REDDO2D_CHAIN_BYTES);
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
@@ -156,6 +165,28 @@ static int bone_keys_put(BoneKeysWrite *write)
     return line != 0u;
 }
 
+int skeleton_editor_bone_key_put(const char *key_word, const char *word, unsigned int drag)
+{
+    const unsigned int lead = bone_keys_lead();
+    if (lead == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    BoneKeysWrite write = {.key_word = key_word, .run = {.drag = drag}};
+    bone_keys_picked(&write, lead, 0);
+    for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
+    {
+        write.words[at] = word;
+    }
+    return bone_keys_put(&write);
+}
+
+unsigned int skeleton_editor_bone_looks(const R2dSkeletonBoneLook **looks_out)
+{
+    *looks_out = s_bone_looks;
+    return s_bone_keys_count;
+}
+
 int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args)
 {
     static const unsigned int s_checks[R2D_SKELETON_BONE_CHECKS] = {REDDO2D_EDIT_ROTATION, REDDO2D_EDIT_SCALE,
@@ -169,20 +200,15 @@ int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args)
     }
     const int on = ((shown.on >> args->at) & 1u) == 0u;
     const int inherits = args->at < R2D_SKELETON_BONE_CHECKS;
-    BoneKeysWrite write = {.key_word = "inherit"};
-    bone_keys_picked(&write, lead, inherits);
     if (!inherits)
     {
         // Name is off and Select is on by default
         const int name = args->at == R2D_SKELETON_BONE_NAME;
         const char *const word = name ? (on ? "true" : NULL) : (on ? NULL : "false");
-        write.key_word = name ? "name" : "select";
-        for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
-        {
-            write.words[at] = word;
-        }
-        return bone_keys_put(&write);
+        return skeleton_editor_bone_key_put(name ? "name" : "select", word, VIEW_DRAG_NONE);
     }
+    BoneKeysWrite write = {.key_word = "inherit"};
+    bone_keys_picked(&write, lead, inherits);
     const unsigned int check = s_checks[args->at];
     for (unsigned int at = 0u; at < s_bone_keys_count; at += 1u)
     {
@@ -244,6 +270,7 @@ void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
     *shown_out = (R2dSkeletonBoneShown){.length = NULL};
     if (lead == REDDO2D_NONE)
     {
+        skeleton_editor_bone_color_shown(shown_out);
         return;
     }
     const BoneKeysRead *const read = &s_bone_keys[lead];
@@ -259,6 +286,9 @@ void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
     skeleton_editor_number_put(read->length, BONE_KEYS_PLACES, s_bone_length);
     shown_out->length = s_bone_length;
     shown_out->length_locked = !setup;
+    shown_out->color = s_bone_looks[lead].color;
+    shown_out->icon = s_bone_looks[lead].icon;
+    skeleton_editor_bone_color_shown(shown_out);
 }
 _Static_assert((REDDO2D_EDIT_ROTATION == (1u << R2D_SKELETON_BONE_ROTATION)) &&
                    (REDDO2D_EDIT_SCALE == (1u << R2D_SKELETON_BONE_SCALE)) &&

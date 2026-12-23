@@ -102,7 +102,7 @@ int program_main(int word_count, char **words)
     for (unsigned int icon = 0u; icon < (sizeof(s_inside) / sizeof(s_inside[0])); icon += 1u)
     {
         const RasterMask *const drawn = EMBED_CALL(window_icons.icon, IconsCfg, .icons = &icons, .name = s_inside[icon],
-                                                .size = 16u, .stroke = ICON_STROKE);
+                                                   .size = 16u, .stroke = ICON_STROKE);
         for (unsigned int edge = 0u; (drawn != NULL) && (edge < 16u); edge += 1u)
         {
             inside = inside && (at(drawn, edge, 0u) < 128u) && (at(drawn, edge, 15u) < 128u) &&
@@ -146,13 +146,13 @@ int program_main(int word_count, char **words)
     float folded[6u * 4u] = {0.0f};
     const float twice[16] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f,
                              0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
-    EMBED_CALL(icons_cover.polygon_fill, IconsCoverCfg, .cover = folded, .width = 6u, .height = 4u,
-               .corner = twice, .corners = 8u);
+    EMBED_CALL(icons_cover.polygon_fill, IconsCoverCfg, .cover = folded, .width = 6u, .height = 4u, .corner = twice,
+               .corners = 8u);
     cli_check(folded[(1u * 6u) + 1u] == 1.0f, "an outline that goes round twice is inside, not out");
     float offset[6u * 4u] = {0.0f};
     const float end[8] = {4.0f, 2.0f, 9.0f, 2.0f, 9.0f, 9.0f, 4.0f, 9.0f};
-    EMBED_CALL(icons_cover.polygon_fill, IconsCoverCfg, .cover = offset, .width = 6u, .height = 4u,
-               .corner = end, .corners = 4u);
+    EMBED_CALL(icons_cover.polygon_fill, IconsCoverCfg, .cover = offset, .width = 6u, .height = 4u, .corner = end,
+               .corners = 4u);
     cli_check((offset[(3u * 6u) + 5u] == 1.0f) && (offset[(3u * 6u) + 3u] == 0.0f),
               "a shape past the cover fills what lies on it");
     int named = 1;
@@ -161,6 +161,19 @@ int program_main(int word_count, char **words)
         named = named && EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = icons_shapes[row].name);
     }
     cli_check(named, "the search by names finds each shape of the table, and thus the table is in the order of names");
+    // the name of an icon in a cell that holds other bytes after the name
+    int copied = 1;
+    for (unsigned int row = 0u; row < icons_shapes_count; row += 1u)
+    {
+        char name[40];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 'x', .bytes = sizeof(name));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = icons_shapes[row].name, .cap = sizeof(name));
+        copied = copied && EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = name);
+    }
+    cli_check(copied, "the search reads a name to its end and no further");
+    cli_check(!EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = "bone_") &&
+                  !EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = "bone_arrowsBB"),
+              "the start of a name and a longer name are no icons");
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

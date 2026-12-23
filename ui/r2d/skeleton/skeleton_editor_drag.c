@@ -276,6 +276,7 @@ int skeleton_editor_line_written(const char *key, unsigned long long line, const
 
 void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
 {
+    skeleton_editor_bone_color_released();
     s_skeleton_drag.held = 0;
     s_skeleton_drag.chained = 0;
     s_skeleton_drag.written = 0;

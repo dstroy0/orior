@@ -382,6 +382,17 @@ void skeleton_editor_folds_ended(const SkeletonFolds *folds);
 void skeleton_editor_bone_keys_read(const Reddo2dSkeleton *skeleton);
 // the properties of the bone of the cursor into `shown_out` (skeleton_editor_bone_keys.c)
 void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out);
+// The value `word` for the key `key_word` of each selected bone, NULL to take the key out. `drag` is the step of undo,
+// one of VIEW_DRAG_*. 1 where the text changed (skeleton_editor_bone_keys.c)
+int skeleton_editor_bone_key_put(const char *key_word, const char *word, unsigned int drag);
+// the look of each bone of the text, and their count (skeleton_editor_bone_keys.c)
+unsigned int skeleton_editor_bone_looks(const R2dSkeletonBoneLook **looks_out);
+// The open pane and the numbers of the picker into `shown_out`, which has the color. The next three are the digits for
+// the field, the typed digits put, and the end of a drag (skeleton_editor_bone_color.c)
+void skeleton_editor_bone_color_shown(R2dSkeletonBoneShown *shown_out);
+const char *skeleton_editor_bone_color_text(void);
+int skeleton_editor_bone_color_typed(const char *text, unsigned long long length);
+void skeleton_editor_bone_color_released(void);
 // 1 where Name or Select of the bone `bone` is on (skeleton_editor_bone_keys.c)
 int skeleton_editor_bone_named(unsigned int bone);
 int skeleton_editor_bone_selects(unsigned int bone);

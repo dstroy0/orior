@@ -15,7 +15,7 @@ typedef struct IconsCfg IconsCfg;
 // the entries of the cache, one rasterized icon each. When each entry is in use, the code empties the cache, and it
 // rasterizes icons again on demand. The units of an icon's square; and the width of an icon's line in those units, as
 // the page draws them
-#define ICON_CACHE_ENTRIES 64u
+#define ICON_CACHE_ENTRIES 128u
 #define ICON_UNITS 16.0f
 #define ICON_STROKE 1.1f
 // the box of the eye in its own units, its longer side, and its line in those units as the page strokes it. The width

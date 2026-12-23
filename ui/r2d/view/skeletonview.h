@@ -192,10 +192,20 @@
 #define R2D_SKELETONVIEW_OPTION_GROUND 9u
 #define R2D_SKELETONVIEW_OPTION_PARTS 10u
 // The properties of a bone in the Inspector from R2D_SKELETONVIEW_BONE_KEYS: R2D_SKELETON_BONE_*, and then the field of
-// Length
+// Length and the buttons of Icon and Color
 #define R2D_SKELETONVIEW_BONE_KEYS 0x1A00000u
 #define R2D_SKELETONVIEW_BONE_LENGTH 5u
-#define R2D_SKELETONVIEW_BONE_PARTS 6u
+#define R2D_SKELETONVIEW_BONE_ICON 6u
+#define R2D_SKELETONVIEW_BONE_COLOR 7u
+#define R2D_SKELETONVIEW_BONE_PARTS 8u
+// The open pane of a bone from R2D_SKELETONVIEW_BONE_PANE. Its ground comes first, and then the icons. The picker has
+// the square, the bar of the hue and the field in their place
+#define R2D_SKELETONVIEW_BONE_PANE 0x1B00000u
+#define R2D_SKELETONVIEW_BONE_ICONS 23u
+#define R2D_SKELETONVIEW_BONE_PANE_SQUARE 1u
+#define R2D_SKELETONVIEW_BONE_PANE_HUE 2u
+#define R2D_SKELETONVIEW_BONE_PANE_FIELD 3u
+#define R2D_SKELETONVIEW_BONE_PANE_PARTS 24u
 // The zoom of the viewport from R2D_SKELETONVIEW_CAMERA: the button of the rulers, the slider, and the ground of their
 // panel
 #define R2D_SKELETONVIEW_CAMERA 0x1900000u

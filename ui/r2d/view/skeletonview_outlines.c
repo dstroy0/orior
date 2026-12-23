@@ -364,6 +364,17 @@ int skeletonview_row_skin_draw(const SkeletonviewCtx *args)
         x += button.width +
              EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_GAP);
     }
+    if (row->bone < args->shown->bone_look_count)
+    {
+        const R2dSkeletonBoneLook *const look = &args->shown->bone_looks[row->bone];
+        const int side =
+            EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = (int)R2D_SKELETONVIEW_ICON);
+        EMBED_CALL(skeletonview_bone_icon_draw, SkeletonviewCtx, .work = args->work,
+                   .rect = (Rect){x, args->rect.y, side, args->rect.height}, .text = look->icon,
+                   .color = 0xff000000u | (look->color >> 8u));
+        x +=
+            side + EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_GAP);
+    }
     const int pads =
         2 * EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_PAD);
     const int skinned = row->skin[0] != '\0';

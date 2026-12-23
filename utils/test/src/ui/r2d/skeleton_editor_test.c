@@ -5361,13 +5361,13 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     // the Dopesheet takes its height at the foot under the toolbar, and the box stands in the middle of the rest
     const Rect box = box_placed(frame);
     drawn(raster, work, frame, glyphs, palette);
-    cli_check(pixel_at(raster, box.x + 80, box.y + 64) == palette->link,
+    cli_check(pixel_at(raster, box.x + 80, box.y + 64) == 0xff989898u,
               "the first frame shows the bone as the setup pose does");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_NEXT);
     drawn(raster, work, frame, glyphs, palette);
-    cli_check((shown_read().at == 1u) && (pixel_at(raster, box.x + 80, box.y + 64) != palette->link) &&
-                  ((pixel_at(raster, box.x + 64, box.y + 80) == palette->link) ||
-                   (pixel_at(raster, box.x + 64, box.y + 48) == palette->link)),
+    cli_check((shown_read().at == 1u) && (pixel_at(raster, box.x + 80, box.y + 64) != 0xff989898u) &&
+                  ((pixel_at(raster, box.x + 64, box.y + 80) == 0xff989898u) ||
+                   (pixel_at(raster, box.x + 64, box.y + 48) == 0xff989898u)),
               "the next frame shows the bone a quarter turn on");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_NEXT);
     cli_check(shown_read().at == 1u, "with no loop the next frame of the last frame is the last frame");
@@ -5500,6 +5500,76 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
     cli_check(arm_picks() == 1ULL, "with Select off, the tree still selects the bone");
     (void)pressed(work, frame, glyphs, first + R2D_SKELETON_BONE_SELECT);
     cli_check(view_holds(key, "bone root x -6 y -6 length 4\n"), "Select on takes its key out");
+    // the icon, with its pane
+    const unsigned int pane = R2D_SKELETONVIEW_BONE_PANE;
+    cli_check(!part_found(work, frame, glyphs, pane + 1u, &x, &y), "no pane shows before its button");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_BONE_ICON);
+    cli_check(part_found(work, frame, glyphs, pane + 1u, &x, &y) &&
+                  part_found(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_ICONS, &x, &y),
+              "the button of Icon opens the icons");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((pressed(work, frame, glyphs, pane + 2u) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root x -6 y -6 length 4 icon circle\n") &&
+                  !part_found(work, frame, glyphs, pane + 1u, &x, &y),
+              "a press on an icon gives it to the bone and closes the pane");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_BONE_ICON);
+    (void)pressed(work, frame, glyphs, pane + 1u);
+    cli_check(view_holds(key, "bone root x -6 y -6 length 4\n"), "the shape of a bone has no key");
+    // the color, with its picker
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_BONE_COLOR);
+    drawn(raster, work, frame, glyphs, palette);
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_FIELD);
+    (void)field_typed(work, frame, glyphs, "00f");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_TAKEN) &&
+                  view_holds(key, "bone root x -6 y -6 length 4\n"),
+              "a color of three digits changes nothing");
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_FIELD);
+    (void)field_typed(work, frame, glyphs, "00ff00");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root x -6 y -6 length 4 color 00ff00ff\n") &&
+                  near(shown_read().bone.hue, 1.0f / 3.0f) && near(shown_read().bone.saturation, 1.0f) &&
+                  near(shown_read().bone.value, 1.0f),
+              "a typed color goes to the bone, and the picker follows it");
+    // the corner at the lower left of the square is black, and the hue of the bar stays
+    int left = 0;
+    int top = 0;
+    (void)part_found(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_SQUARE, &left, &top);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = pane + R2D_SKELETONVIEW_BONE_PANE_SQUARE, .x = left, .y = top + 40);
+    (void)moved_to(work, frame, glyphs, left, top + 400, 0u);
+    cli_check(view_holds(key, "bone root x -6 y -6 length 4 color 000000ff\n") &&
+                  near(shown_read().bone.hue, 1.0f / 3.0f),
+              "a drag past the foot of the square stops at black, and the hue stays");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)moved_to(work, frame, glyphs, left + 40, top, 0u);
+    cli_check(view_holds(key, "color 000000ff\n"), "after the release a move changes nothing");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "bone root x -6 y -6 length 4 color 00ff00ff\n"), "one undo takes the whole drag back");
+    // the tree and the looks follow the undo at the next bake
+    static const char s_green[] = "skeleton knob\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root x -6 y -6 length 4 color 00ff00ff\n"
+                                  "bone root.turn x 2 y 6\n"
+                                  "bone root.reach x 8 y 2\n"
+                                  "bone root.goal x 8 y 8\n"
+                                  "ik grab target root.goal bones root.reach\n"
+                                  "animation wave\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    baked("skel/knob.skeleton", s_green, 2ULL);
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
+    (void)editor_stepped(key, "skel/knob.skeleton");
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check(!part_found(work, frame, glyphs, pane + 1u, &x, &y) &&
+                  (pixel_at(raster, arm_pixel(box, -4.0f), arm_row(box, -6.0f)) == 0xff00ff00u),
+              "a press off the pane closes it, and the bone draws in its color");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
     const R2dSkeletonBoneShown animated = shown_read().bone;
     (void)pressed(work, frame, glyphs, length);
@@ -5559,7 +5629,7 @@ int program_main(int word_count, char **words)
     // the bone runs from the middle of the box four units across, and its middle is two units in
     const int bone_x = box.x + 80;
     const int bone_y = box.y + 64;
-    cli_check(pixel_at(&raster, bone_x, bone_y) == palette->link, "the bone draws in the link color");
+    cli_check(pixel_at(&raster, bone_x, bone_y) == 0xff989898u, "the bone draws in the gray that Spine gives it");
     const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     view_input(key, &on_bone);
     drawn(&raster, &work, &frame, &glyphs, palette);

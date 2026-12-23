@@ -33,9 +33,19 @@ static unsigned int field_number(unsigned int field)
 static void field_value_opened(unsigned int field)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const char *const text = (field == R2D_SKELETON_FIELD_LENGTH)
-                                 ? skeleton_editor_bone_length_text()
-                                 : skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
+    const char *text = NULL;
+    if (field == R2D_SKELETON_FIELD_COLOR)
+    {
+        text = skeleton_editor_bone_color_text();
+    }
+    else if (field == R2D_SKELETON_FIELD_LENGTH)
+    {
+        text = skeleton_editor_bone_length_text();
+    }
+    else
+    {
+        text = skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
+    }
     editor->field_open = text != NULL;
     if (text != NULL)
     {
@@ -81,9 +91,14 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     const int valued = editor->field >= R2D_SKELETON_FIELD_VALUES;
-    const unsigned int room = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
+    const int colored = editor->field == R2D_SKELETON_FIELD_COLOR;
+    const unsigned int numbers = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
+    // a color has six digits
+    const unsigned int room = colored ? 6u : numbers;
     const unsigned long long digits = cellul.span(
-        &(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = valued ? FIELD_NUMBERS : FIELD_DIGITS});
+        &(CatenaFinitaCfg){.src = args->text,
+                           .cap = args->length,
+                           .other = colored ? R2D_SKELETON_COLOR_DIGITS : (valued ? FIELD_NUMBERS : FIELD_DIGITS)});
     const unsigned int kept = editor->field_selected ? 0u : editor->field_length;
     // a typed text of digits that has no room or holds another byte changes nothing
     if ((digits != args->length) || (args->length > (unsigned long long)(room - kept)))
@@ -106,6 +121,10 @@ static int field_put(void)
     const unsigned int field = editor->field;
     editor->field_open = 0;
     editor->field_text[editor->field_length] = '\0';
+    if (field == R2D_SKELETON_FIELD_COLOR)
+    {
+        return skeleton_editor_bone_color_typed(editor->field_text, editor->field_length);
+    }
     if (field == R2D_SKELETON_FIELD_LENGTH)
     {
         return skeleton_editor_bone_length_typed(editor->field_text, editor->field_length);
@@ -139,7 +158,9 @@ static int field_stepped(const char *name)
     static const char *const s_steps[4] = {"Up", "Down", "Shift+Up", "Shift+Down"};
     const unsigned int field = g_skeleton_editor.field;
     int changed = 0;
-    for (unsigned int at = 0u; (field >= R2D_SKELETON_FIELD_VALUES) && (at < 4u); at += 1u)
+    // the digits of a color have no step
+    const int steps_on = (field >= R2D_SKELETON_FIELD_VALUES) && (field != R2D_SKELETON_FIELD_COLOR);
+    for (unsigned int at = 0u; steps_on && (at < 4u); at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at], .cap = 16ULL}))
         {
