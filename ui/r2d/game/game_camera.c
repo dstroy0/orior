@@ -7,6 +7,7 @@
 // room on each side alike. The top left of the frame is a whole pixel of the raster, and no line of the room blurs
 #include "game_camera.h"
 
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/command_line/commands.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_tree.h"
@@ -247,6 +248,27 @@ int game_camera_refused(const GameCameraCfg *args)
         return 1;
     }
     return 0;
+}
+
+int game_camera_place(const GameCameraCfg *args)
+{
+    *args->x_out = s_camera.x;
+    *args->y_out = s_camera.y;
+    *args->zoom_out = s_camera.zoom;
+    return s_camera.zoom != 0;
+}
+
+void game_camera_placed(const GameCameraCfg *args)
+{
+    // the clamps keep each number inside its type
+    const int zoom = (int)arith_clamp(args->place[2], -(double)s_shares[0], (double)CAMERA_NEAREST);
+    if ((zoom == 0) || (zoom == -1))
+    {
+        return;
+    }
+    s_camera.x = (long long)arith_clamp(args->place[0], (double)CAMERA_LEAST, (double)CAMERA_MOST);
+    s_camera.y = (long long)arith_clamp(args->place[1], (double)CAMERA_LEAST, (double)CAMERA_MOST);
+    s_camera.zoom = zoom;
 }
 
 int game_camera_middle(const GameCameraCfg *args)

@@ -312,6 +312,7 @@ static void r2d_given(R2d *r2d)
     {
         if (r2d->game)
         {
+            EMBED_CALL(r2d_scene_ended, R2dCfg, .r2d = r2d);
             EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = r2d->view_key);
         }
         else

@@ -96,6 +96,14 @@ int r2d_game_tree_isolated(const R2dGameTreeCfg *args);
 void r2d_game_tree_opened(const R2dGameTreeCfg *args);
 // the state of the eyes into `eyes_out`
 void r2d_game_tree_eyes(const R2dGameTreeCfg *args);
+// the count of the rows, those of a closed arrow among them
+unsigned int r2d_game_tree_states(const R2dGameTreeCfg *args);
+// The states of the row `at` of all rows into `state_out`. While an isolation runs, the eye has its state from before
+// it. 1, or 0 past the last row
+int r2d_game_tree_state(const R2dGameTreeCfg *args);
+// The `count` states at `states` put on the rows with their identities. Each other row has none of the states. The call
+// sorts the states in place, and it ends an isolation
+void r2d_game_tree_stated(const R2dGameTreeCfg *args);
 // The row of the kind `kind` and the index `index` selected, and each closed row over it opened. The room
 // becomes the selection where the tree has no such row
 void r2d_game_tree_chosen(const R2dGameTreeCfg *args);
@@ -111,6 +119,19 @@ typedef struct
     unsigned int hidden;
 } R2dGameTreeEyes;
 
+// The states of a row as bits: a closed arrow, a hand that is off and an eye that is off
+#define R2D_GAME_TREE_STATE_CLOSED 1u
+#define R2D_GAME_TREE_STATE_OFF 2u
+#define R2D_GAME_TREE_STATE_HIDDEN 4u
+#define R2D_GAME_TREE_STATE_BITS 7u
+
+// the identity of a row and its states, the bits R2D_GAME_TREE_STATE_*
+typedef struct
+{
+    unsigned long long id;
+    unsigned int bits;
+} R2dGameTreeState;
+
 struct R2dGameTreeCfg
 {
     const Reddo2dPlay *play_read;
@@ -122,6 +143,9 @@ struct R2dGameTreeCfg
     R2dGameTreeRow *row_out;
     Reddo2dSceneHidden *hidden_out;
     R2dGameTreeEyes *eyes_out;
+    R2dGameTreeState *state_out;
+    R2dGameTreeState *states;
+    unsigned int count;
 };
 
 typedef struct
@@ -144,9 +168,12 @@ typedef struct
     int (*isolated)(const R2dGameTreeCfg *args);
     void (*opened)(const R2dGameTreeCfg *args);
     void (*eyes)(const R2dGameTreeCfg *args);
+    unsigned int (*states)(const R2dGameTreeCfg *args);
+    int (*state)(const R2dGameTreeCfg *args);
+    void (*stated)(const R2dGameTreeCfg *args);
 } R2dGameTreeNs;
 EMBED_TABLE_LAYOUT(R2dGameTreeNs, read, lifted, placed, hidden, cleared, seen, row, turned, handed, barred, chosen,
-                   picked, eyed, unseen, hides, isolated, opened, eyes);
+                   picked, eyed, unseen, hides, isolated, opened, eyes, states, state, stated);
 EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
     .read = r2d_game_tree_read,
     .lifted = r2d_game_tree_lifted,
@@ -166,6 +193,9 @@ EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
     .isolated = r2d_game_tree_isolated,
     .opened = r2d_game_tree_opened,
     .eyes = r2d_game_tree_eyes,
+    .states = r2d_game_tree_states,
+    .state = r2d_game_tree_state,
+    .stated = r2d_game_tree_stated,
 };
 
 #endif

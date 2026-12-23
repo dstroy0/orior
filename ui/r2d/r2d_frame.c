@@ -137,6 +137,7 @@ void r2d_framed(const R2dCfg *args)
         // the game editor reads the game again where its texts changed, and bakes no sheet
         r2d->owed =
             EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = r2d->view_key, .path = r2d->path) || r2d->owed;
+        r2d_scene_begun(args);
     }
     else
     {

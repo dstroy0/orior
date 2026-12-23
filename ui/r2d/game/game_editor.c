@@ -19,6 +19,7 @@
 #include "game_profile.h"
 #include "game_shape.h"
 #include "game_snap.h"
+#include "game_state.h"
 #include "game_texts.h"
 #include "game_tool.h"
 #include "game_tree.h"
@@ -920,6 +921,32 @@ void r2d_game_editor_eyes_opened(const R2dGameEditorCfg *args)
     (void)args;
     EMBED_CALL(r2d_game_tree.opened, R2dGameTreeCfg, .at = 0u);
     s_editor.owed = 1u;
+}
+
+unsigned long long r2d_scene_state_room(const R2dSceneStateCfg *args)
+{
+    return game_state_room(args);
+}
+
+int r2d_scene_state_written(const R2dSceneStateCfg *args)
+{
+    if ((s_editor.running == 0u) || (EMBED_CALL(r2d_game_tree.states, R2dGameTreeCfg, .at = 0u) == 0u))
+    {
+        return 0;
+    }
+    game_state_written(args);
+    return 1;
+}
+
+int r2d_scene_state_read(const R2dSceneStateCfg *args)
+{
+    if ((s_editor.running == 0u) || (EMBED_CALL(r2d_game_tree.states, R2dGameTreeCfg, .at = 0u) == 0u))
+    {
+        return 0;
+    }
+    game_state_read(args);
+    s_editor.owed = 1u;
+    return 1;
 }
 
 void r2d_scene_options_switched(const R2dSceneOptionsCfg *args)

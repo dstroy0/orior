@@ -125,6 +125,8 @@ typedef struct
     int view_place;
     // 1 where the file is a .game: the game editor and the game view take it, in place of the skeleton editor
     int game;
+    // 1 from the frame that put the state of the Scene of the game back (r2d_scene.c)
+    int scene_begun;
     unsigned int monitor_width;
     unsigned int monitor_height;
     // the width of the window of tab, which r2d opens at, 0 where tab gave none
@@ -375,6 +377,11 @@ void r2d_preferences_framed(const R2dCfg *args);
 void r2d_preferences_panels_saved(void);
 // the mode of Play, Mute Audio and Unity Shortcuts saved in orior's folder, each where it changed (r2d_preferences.c)
 void r2d_preferences_play_saved(void);
+// The state of the Scene of the game put back from orior's folder, once the editor shows the game. Each frame calls it
+// (r2d_scene.c)
+void r2d_scene_begun(const R2dCfg *args);
+// the state of the Scene saved in orior's folder, before the editor closes the game (r2d_scene.c)
+void r2d_scene_ended(const R2dCfg *args);
 // the time of the next frame of Preferences, 0 where none is due (r2d_preferences.c)
 unsigned long long r2d_preferences_deadline_ms(const R2dCfg *args);
 // the window of Preferences closed, and its lattice and rasters let go (r2d_preferences.c)

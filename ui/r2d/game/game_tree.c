@@ -11,6 +11,7 @@
 // other state go into a cell of the same shape
 #include "game_tree.h"
 #include "../../../includes/compositor/compositor_internal.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -544,6 +545,71 @@ void r2d_game_tree_eyes(const R2dGameTreeCfg *args)
         eyes.hidden += s_tree.rows[at].hidden;
     }
     *args->eyes_out = eyes;
+}
+
+unsigned int r2d_game_tree_states(const R2dGameTreeCfg *args)
+{
+    (void)args;
+    return s_tree.count;
+}
+
+int r2d_game_tree_state(const R2dGameTreeCfg *args)
+{
+    if (args->at >= s_tree.count)
+    {
+        return 0;
+    }
+    const R2dGameTreeRow *const row = &s_tree.rows[args->at];
+    const unsigned int hidden = (s_tree.isolating != 0u) ? row->before : row->hidden;
+    *args->state_out = (R2dGameTreeState){.id = row->id,
+                                          .bits = ((row->closed != 0u) ? R2D_GAME_TREE_STATE_CLOSED : 0u) |
+                                                  ((row->off != 0u) ? R2D_GAME_TREE_STATE_OFF : 0u) |
+                                                  ((hidden != 0u) ? R2D_GAME_TREE_STATE_HIDDEN : 0u)};
+    return 1;
+}
+
+// the order of the states by their identities
+static int tree_state_order(const void *left, const void *right)
+{
+    // Explicit casts read the elements of the sort as the states that they are
+    const unsigned long long one = ((const R2dGameTreeState *)left)->id;
+    const unsigned long long other = ((const R2dGameTreeState *)right)->id;
+    return (one > other) ? 1 : ((one < other) ? -1 : 0);
+}
+
+// the bits of the identity `id` among the `count` sorted `states`, 0 where none has it
+static unsigned int tree_state_bits(const R2dGameTreeState *states, unsigned int count, unsigned long long id)
+{
+    unsigned int low = 0u;
+    unsigned int high = count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int before = states[middle].id < id;
+        low = before ? (middle + 1u) : low;
+        high = before ? high : middle;
+    }
+    return ((low < count) && (states[low].id == id)) ? states[low].bits : 0u;
+}
+
+void r2d_game_tree_stated(const R2dGameTreeCfg *args)
+{
+    if (statement_sorted(args->states, args->count, sizeof(R2dGameTreeState), tree_state_order, g_game_editor_owner) ==
+        REDDO2D_NONE)
+    {
+        return;
+    }
+    s_tree.isolating = 0u;
+    for (unsigned int at = 0u; at < s_tree.count; at += 1u)
+    {
+        R2dGameTreeRow *const row = &s_tree.rows[at];
+        const unsigned int bits = tree_state_bits(args->states, args->count, row->id);
+        row->closed = ((row->parent != 0u) && ((bits & R2D_GAME_TREE_STATE_CLOSED) != 0u)) ? 1u : 0u;
+        row->off = ((bits & R2D_GAME_TREE_STATE_OFF) != 0u) ? 1u : 0u;
+        row->hidden = ((bits & R2D_GAME_TREE_STATE_HIDDEN) != 0u) ? 1u : 0u;
+        row->before = 0u;
+    }
+    tree_seen_listed();
 }
 
 int r2d_game_tree_hides(const R2dGameTreeCfg *args)

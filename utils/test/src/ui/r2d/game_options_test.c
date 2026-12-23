@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_options_test.c: the View Options of the Scene of r2d, on a tree of its own. The light of the Scene goes off and
 // on, and the game keeps its lights. The switch of the eyes shows what they hide, with their count. The gizmos go off
-// together or by their kind, and one that does not show takes no press. The button of an isolation ends it
+// together or by their kind, and one that does not show takes no press. The button of an isolation ends it.
+//
+// The state of the Scene goes out as a text. The editor of the same game takes it back after a close
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_options.h"
+#include "../../../../../ui/r2d/game/game_snap.h"
+#include "../../../../../ui/r2d/game/game_state.h"
+#include "../../../../../ui/r2d/game/game_tool.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
@@ -128,6 +133,14 @@ static Rect frame_place(R2dGameEditorShown *shown)
 {
     const WorkCfg laid = {.frame = &s_check.frame, .rect = s_check.frame.editor};
     return gameview_laid(&laid, shown);
+}
+
+// what the editor shows for the middle of the view, which also puts the camera to work
+static R2dGameEditorShown shown_read(void)
+{
+    R2dGameEditorShown shown;
+    (void)frame_place(&shown);
+    return shown;
 }
 
 // the event of the pointer at `x`, `y` of the window
@@ -319,6 +332,71 @@ static void isolated_checked(void)
               "its button ends it, and then goes");
 }
 
+// the state of the Scene into the `capacity` bytes at `out`. Its bytes, or 0 where the editor shows no game
+static unsigned int state_written(char *out, size_t capacity)
+{
+    VerbaLinea line = mmgr_line_over(out, capacity);
+    const int written = EMBED_CALL(r2d_scene_state.written, R2dSceneStateCfg, .out = &line);
+    // the text of the check is a few hundred bytes
+    return written ? (unsigned int)mmgr_line_finish(&line) : 0u;
+}
+
+// whether the `length` bytes at `text` are those of `other`
+static int state_same(const char *text, unsigned int length, const char *other, unsigned int other_length)
+{
+    return (length == other_length) &&
+           (memor.cmp(&(MemoriaCfg){.src = text, .other = other, .bytes = (embed_word)length}) == 0);
+}
+
+// The state changed in each of its parts, then put back after a close and an open
+static void state_checked(void)
+{
+    static char s_first[4096];
+    static char s_changed[4096];
+    static char s_again[4096];
+    const unsigned int first = state_written(s_first, sizeof(s_first));
+    cli_check((first != 0u) && (first < EMBED_CALL(r2d_scene_state.room, R2dSceneStateCfg, .length = 0u)),
+              "the state of the Scene is a text inside its room");
+    EMBED_CALL(r2d_scene_tool.used, R2dSceneToolCfg, .tool = R2D_SCENE_TOOL_SCALE);
+    EMBED_CALL(r2d_scene_tool.globalizing, R2dSceneToolCfg, .tool = 0u);
+    EMBED_CALL(r2d_game_camera.panned, R2dGameEditorCfg, .x = 48, .y = -32);
+    EMBED_CALL(r2d_scene_snap.switched, R2dSceneSnapCfg, .at = R2D_SNAP_GRIDDED);
+    EMBED_CALL(r2d_scene_snap.valued, R2dSceneSnapCfg, .at = R2D_SNAP_ANGLE, .value = 22.5);
+    EMBED_CALL(r2d_scene_options.switched, R2dSceneOptionsCfg, .at = R2D_OPTION_BONES);
+    // the row 2 is the hero, with its light under it
+    EMBED_CALL(r2d_scene_visibility.eyed, R2dGameEditorCfg, .index = 2u, .every = 1);
+    EMBED_CALL(r2d_game_tree.handed, R2dGameTreeCfg, .at = 4u, .every = 1);
+    EMBED_CALL(r2d_game_tree.turned, R2dGameTreeCfg, .at = 2u);
+    (void)shown_read();
+    stepped();
+    const unsigned int changed = state_written(s_changed, sizeof(s_changed));
+    cli_check((changed != 0u) && !state_same(s_first, first, s_changed, changed), "each part changes the text");
+
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
+    cli_check((state_written(s_again, sizeof(s_again)) == 0u) &&
+                  !EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_changed, .length = changed),
+              "with no game there is no state");
+    cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) != 0, "the editor opens again");
+    stepped();
+    (void)shown_read();
+    cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_first, .length = first) &&
+                  EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_changed, .length = changed),
+              "the editor takes a state");
+    (void)shown_read();
+    stepped();
+    cli_check(state_same(s_changed, changed, s_again, state_written(s_again, sizeof(s_again))),
+              "the state comes back whole, with the eye, the hand and the arrow of its rows");
+    R2dGameTreeRow row = {0};
+    (void)EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = 2u, .row_out = &row);
+    cli_check((row.kind == R2D_GAME_TREE_INSTANCE) && (row.index == HERO) && (row.hidden == 1u) && (row.closed == 1u) &&
+                  (EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_SCALE),
+              "the row and the tool have it");
+    static const char s_broken[] = "tool nine\ncamera 1 2\nrow 99 12\nrow 4 x\noptions 1\n\nmoon 1 2 3\n";
+    cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_broken, .length = sizeof(s_broken) - 1u) &&
+                  (EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_SCALE),
+              "a line that does not read changes nothing");
+}
+
 // the overlay goes under Grid and Snap where the Scene is not wide enough for both
 static void narrow_checked(void)
 {
@@ -378,5 +456,6 @@ int program_main(int word_count, char **words)
     press_checked();
     isolated_checked();
     narrow_checked();
+    state_checked();
     return cli_on_check();
 }
