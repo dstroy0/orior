@@ -189,7 +189,7 @@ static void link_checked(void)
     Reddo2dTreeRow rows[16];
     const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton,
                                          .rows_out = rows, .room = 16u, .deepest = 8u, .active = 1u);
-    cli_check((made == 10u) && row_is(rows, 3u, REDDO2D_TREE_SKIN, "crown") &&
+    cli_check((made == 11u) && row_is(rows, 3u, REDDO2D_TREE_SKIN, "crown") &&
                   row_is(rows, 4u, REDDO2D_TREE_BONE, "hat") && (rows[4].depth == 2u) && (rows[4].line == 3u) &&
                   row_is(rows, 5u, REDDO2D_TREE_CONSTRAINT, "aim") && (rows[5].depth == 2u) &&
                   row_is(rows, 6u, REDDO2D_TREE_GROUP, "Constraints"),
@@ -202,20 +202,21 @@ static void link_checked(void)
     cli_check((EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .opened = 1ULL) ==
                (EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton) + 2u)) &&
                   (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
-                              .room = 16u, .deepest = 8u, .opened = 1ULL) == 10u) &&
+                              .room = 16u, .deepest = 8u, .opened = 1ULL) == 11u) &&
                   row_is(rows, 4u, REDDO2D_TREE_BONE, "hat") && (rows[4].depth == 2u) &&
                   (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
-                              .room = 16u, .deepest = 8u, .opened = 2ULL) == 8u),
+                              .room = 16u, .deepest = 8u, .opened = 2ULL) == 9u),
               "an opened skin shows its names as the active skin does, and the bit of no skin opens nothing");
     // the bones are root and root.hat, and the constraint is aim
     const unsigned long long bones_shown[REDDO2D_POSE_BONE_WORDS] = {1ULL};
     const unsigned long long constraints_shown[REDDO2D_POSE_CONSTRAINT_WORDS] = {0ULL};
     cli_check((EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
                           .room = 16u, .deepest = 8u, .active = 1u, .bones_shown = bones_shown,
-                          .constraints_shown = constraints_shown) == 8u) &&
+                          .constraints_shown = constraints_shown) == 9u) &&
                   row_is(rows, 0u, REDDO2D_TREE_BONE, "root") && row_is(rows, 1u, REDDO2D_TREE_GROUP, "Skins") &&
                   row_is(rows, 3u, REDDO2D_TREE_BONE, "hat") && row_is(rows, 4u, REDDO2D_TREE_CONSTRAINT, "aim") &&
-                  row_is(rows, 5u, REDDO2D_TREE_GROUP, "Constraints") && row_is(rows, 6u, REDDO2D_TREE_GROUP, "Events"),
+                  row_is(rows, 5u, REDDO2D_TREE_GROUP, "Constraints") &&
+                  row_is(rows, 6u, REDDO2D_TREE_GROUP, "Draw Order") && row_is(rows, 7u, REDDO2D_TREE_GROUP, "Events"),
               "a bone and a constraint whose bits are 0 show no rows, and the rows under a skin stay");
     cli_check(statement_edited(reddo2d_edit.skin_linked, "skin crown bones root.hat ik aim", "bones", "root",
                                "skin crown bones root.hat root ik aim"),

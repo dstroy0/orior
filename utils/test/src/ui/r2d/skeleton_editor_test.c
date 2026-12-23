@@ -221,22 +221,24 @@ static Rect box_placed(const WindowFrame *frame)
 }
 
 // The tree of the square: the bone, its slot one deeper, and the attachment of the slot one deeper again. Then the
-// four groups, with the skin under Skins. The row of the bone stands on the ground of the selection while the cursor is
-// on its statement. A press on the row of the slot puts the cursor on its statement, and a press on a group with no
-// records takes nothing
+// groups, with the skin under Skins and the `slot` under Draw Order. The row of the bone stands on the ground of the
+// selection while the cursor is on its statement. A press on the row of the slot puts the cursor on its statement, and
+// a press on a group with no records takes nothing
 static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
                          const char *key)
 {
     R2dSkeletonEditorShown shown;
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-    cli_check((shown.rows == 9u) && (shown.tree[0].kind == REDDO2D_TREE_BONE) && (shown.tree[0].line == 6u) &&
+    cli_check((shown.rows == 11u) && (shown.tree[0].kind == REDDO2D_TREE_BONE) && (shown.tree[0].line == 6u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[0].name, .other = "root", .cap = 8ULL}) &&
                   (shown.tree[1].kind == REDDO2D_TREE_SLOT) && (shown.tree[1].depth == 1u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[1].name, .other = "body", .cap = 8ULL}) &&
                   (shown.tree[2].kind == REDDO2D_TREE_ATTACHMENT) && (shown.tree[2].depth == 2u) &&
                   (shown.tree[3].kind == REDDO2D_TREE_GROUP) && (shown.tree[4].kind == REDDO2D_TREE_SKIN) &&
-                  (shown.tree[5].kind == REDDO2D_TREE_GROUP) && (shown.tree[5].line == 0u),
-              "the tree holds the bone, its slot and attachment, then the groups with the skin under Skins");
+                  (shown.tree[5].kind == REDDO2D_TREE_GROUP) && (shown.tree[5].line == 0u) &&
+                  (shown.tree[6].kind == REDDO2D_TREE_GROUP) && (shown.tree[7].kind == REDDO2D_TREE_DRAWN),
+              "the tree holds the bone, its slot and attachment, then the groups with the skin under Skins and the "
+              "slot under Draw Order");
     const Rect rect = panel_body(frame, R2D_PANEL_HIERARCHY);
     const int tree_x = rect.x;
     const int row_y = rect.y + (R2D_SKELETONVIEW_ROW / 2);
@@ -260,7 +262,7 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     cli_check((EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                           .index = R2D_SKELETONVIEW_ROWS + 5u) == (int)WORK_TAKEN) &&
                   (EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
-                              .index = R2D_SKELETONVIEW_ROWS + 9u) == (int)WORK_TAKEN),
+                              .index = R2D_SKELETONVIEW_ROWS + 11u) == (int)WORK_TAKEN),
               "a press on a group with no records, or past the last row, takes nothing");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = tree_x + 20,
                      .y = row_y, .rows = 3);
@@ -5403,7 +5405,8 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
     cli_check(shown_read().mode == R2D_SKELETON_EDITOR_SETUP, "Setup goes back to the setup pose");
     Position cursor = {0ULL, 0ULL};
-    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + 8u) == (int)WORK_CURSOR) &&
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "turn")) ==
+               (int)WORK_CURSOR) &&
                   (shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown_read().span->frames == 2u) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 12ULL),
