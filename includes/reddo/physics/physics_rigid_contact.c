@@ -7,8 +7,9 @@
 //
 // An overlap goes by a soft spring that turns once in 8 substeps with a damping of 10. A pass with no push then takes
 // the speed of that spring off, and thus a body does not jump out of an overlap. The bounce goes in once, after the
-// substeps
+// substeps. A surface effector takes the bodies along by an impulse of its own beside the friction
 #include "memoria_operor/memoria_operor.h"
+#include "physics_effector.h"
 #include "physics_rigid_internal.h"
 
 // The softness of a contact in 2.30: the push rate for each step, and the part of the mass that a pass takes. The last
@@ -16,6 +17,21 @@
 #define RIGID_PUSH_RATE 162289863LL
 #define RIGID_MASS_PART 1011764717LL
 #define RIGID_IMPULSE_PART 61977107LL
+
+// What a surface effector does at the points of a contact. `speed` is the speed of the second body along the tangent
+// against the first one, in 16.16 pixels for each step. `centered` is 1 for a body that takes the force at its center.
+// Then come the masses of the points in 33.30, and the impulses of one substep and their most in 39.24
+typedef struct
+{
+    embed_i64 speed;
+    unsigned int centered[2];
+    embed_i64 mass[PHYSICS_CONTACT_POINTS];
+    embed_i64 most[PHYSICS_CONTACT_POINTS];
+    embed_i64 impulse[PHYSICS_CONTACT_POINTS];
+} ContactBelt;
+
+// the belts of the contacts of the step, by the place of the contact
+static ContactBelt s_belts[PHYSICS_RIGID_CONTACTS];
 
 // the kept contacts of the step while the table of the step before still gives its own
 static PhysicsRigidKept s_kept[PHYSICS_RIGID_CONTACTS];
@@ -26,11 +42,14 @@ static int contact_awake(const PhysicsRigid *rigid, const PhysicsRigidContact *c
     return (rigid_active(rigid, contact->one) | rigid_active(rigid, contact->other)) != 0u;
 }
 
-// whether the contact has an awake body, and points that take a force on one side at least
+// whether the contact has an awake body, and points that take a force on one side at least. A contact that passes takes
+// none
 static int contact_solves(const PhysicsRigid *rigid, const PhysicsRigidContact *contact)
 {
     const unsigned int free = PHYSICS_CONTACT_ONE_FREE | PHYSICS_CONTACT_OTHER_FREE;
-    return (contact->count != 0u) && ((contact->state & free) != free) && contact_awake(rigid, contact);
+    const unsigned int passes = contact->state & PHYSICS_CONTACT_PASSES;
+    return (contact->count != 0u) && ((contact->state & free) != free) && (passes == 0u) &&
+           contact_awake(rigid, contact);
 }
 
 // the inverse of the mass that the two sides of the contact show along the unit at their arms, in 31.32. A side that
@@ -120,6 +139,39 @@ static void contact_point_prepared(const PhysicsRigid *rigid, const PhysicsRigid
     point->separation -= (embed_i32)contact_line(rigid, contact, point);
 }
 
+// The belt of the contact from the surface effectors of its two sides, into `belt`. A side with one moves the other
+// side. The impulses of a step at the scale 1 take the speed of the belt whole
+static void contact_belted(const PhysicsRigid *rigid, const PhysicsRigidContact *contact, ContactBelt *belt)
+{
+    embed_i64 scale = 0;
+    *belt = (ContactBelt){0};
+    for (unsigned int side = 0u; (rigid->effectors != NULL) && (side < 2u); side += 1u)
+    {
+        const PhysicsSurface *const surface = &rigid->surfaces[rigid_contact_piece(rigid, contact, side)->surface];
+        const PhysicsEffector *const effector = rigid_effector(rigid, surface, PHYSICS_EFFECTOR_SURFACE);
+        const unsigned int target = (side == 0u) ? contact->other : contact->one;
+        if (effector == NULL)
+        {
+            continue;
+        }
+        belt->speed +=
+            effector->speed + rigid_varied(rigid, surface->effector, rigid->serial[target], effector->speed_variation);
+        belt->centered[1u - side] = 1u - effector->contact_force;
+        scale = (effector->force_scale > scale) ? effector->force_scale : scale;
+    }
+    const embed_i64 size = (belt->speed < 0) ? -belt->speed : belt->speed;
+    const embed_i64 parts = RIGID_SUBSTEPS * (embed_i64)(contact->count + (unsigned int)(contact->count == 0u));
+    for (unsigned int point = 0u; (scale != 0) && (point < contact->count); point += 1u)
+    {
+        const embed_i64 arm_one = (belt->centered[0] != 0u) ? 0 : contact->point[point].slide_one;
+        const embed_i64 arm_other = (belt->centered[1] != 0u) ? 0 : contact->point[point].slide_other;
+        belt->mass[point] =
+            contact_mass(contact_inverse(rigid, contact, -contact->normal_y, contact->normal_x, arm_one, arm_other));
+        // a mass in 33.30 times a speed in 16.16 over 2^22 is an impulse in 39.24
+        belt->most[point] = physics_scaled(physics_scaled(belt->mass[point], size, 22u), scale, 16u) / parts;
+    }
+}
+
 void rigid_contacts_prepared(PhysicsRigid *rigid)
 {
     for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
@@ -132,6 +184,7 @@ void rigid_contacts_prepared(PhysicsRigid *rigid)
             fast |= (unsigned int)(contact->point[point].speed_before < -(embed_i64)rigid->rules.hit_speed);
         }
         contact->state &= (fast != 0u) ? ~0u : ~PHYSICS_CONTACT_HIT;
+        contact_belted(rigid, contact, &s_belts[at]);
     }
 }
 
@@ -151,6 +204,15 @@ static unsigned int contact_lever(const PhysicsRigid *rigid, const PhysicsRigidC
     return lever;
 }
 
+// the impulse `impulse` of the belt at the point `at` of the contact
+static void contact_belt_put(PhysicsRigid *rigid, const PhysicsRigidContact *contact, const ContactBelt *belt,
+                             unsigned int at, embed_i64 impulse)
+{
+    contact_put(rigid, contact, -contact->normal_y, contact->normal_x,
+                (belt->centered[0] != 0u) ? 0 : contact->point[at].slide_one,
+                (belt->centered[1] != 0u) ? 0 : contact->point[at].slide_other, impulse);
+}
+
 void rigid_contacts_warmed(PhysicsRigid *rigid)
 {
     for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
@@ -164,6 +226,7 @@ void rigid_contacts_warmed(PhysicsRigid *rigid)
                         point->normal);
             contact_put(rigid, contact, -contact->normal_y, contact->normal_x, point->slide_one, point->slide_other,
                         point->tangent);
+            contact_belt_put(rigid, contact, &s_belts[at], each, s_belts[at].impulse[each]);
         }
         if ((points != 0u) && (contact->rolling > 0))
         {
@@ -225,6 +288,21 @@ static void contact_friction(PhysicsRigid *rigid, const PhysicsRigidContact *con
     contact_put(rigid, contact, across, down, point->slide_one, point->slide_other, change);
 }
 
+// The impulse of the belt at the point `at` of the contact, inside its most either way. A point with no impulse along
+// the normal takes none
+static void contact_belt(PhysicsRigid *rigid, const PhysicsRigidContact *contact, ContactBelt *belt, unsigned int at)
+{
+    const embed_i64 speed = contact_speed(rigid, contact, -contact->normal_y, contact->normal_x,
+                                          (belt->centered[0] != 0u) ? 0 : contact->point[at].slide_one,
+                                          (belt->centered[1] != 0u) ? 0 : contact->point[at].slide_other);
+    const embed_i64 most = (contact->point[at].normal > 0) ? belt->most[at] : 0;
+    const embed_i64 whole = physics_scaled(speed - belt->speed, belt->mass[at], 22u);
+    const embed_i64 next = contact_bounded(belt->impulse[at] - whole, most);
+    const embed_i64 change = next - belt->impulse[at];
+    belt->impulse[at] = next;
+    contact_belt_put(rigid, contact, belt, at, change);
+}
+
 // The turn of the second body against the first one, inside `rolling` of the contact times its normal impulse
 static void contact_roll(PhysicsRigid *rigid, PhysicsRigidContact *contact)
 {
@@ -258,6 +336,7 @@ void rigid_contacts_solved(PhysicsRigid *rigid, int push)
         for (unsigned int point = 0u; point < points; point += 1u)
         {
             contact_friction(rigid, contact, &contact->point[point]);
+            contact_belt(rigid, contact, &s_belts[at], point);
         }
         if ((points != 0u) && (contact->rolling > 0))
         {

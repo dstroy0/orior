@@ -11,6 +11,8 @@
 #include "physics_hull.h"
 
 typedef struct PhysicsRigidCfg PhysicsRigidCfg;
+// an effector of a collider (physics_effector.h)
+typedef struct PhysicsEffector PhysicsEffector;
 
 #define PHYSICS_RIGID_BODIES 4096u
 // The row past the bodies: the fixed ground of a room, at 0, 0, with no turn and no mass. Its serial is one that no
@@ -197,7 +199,9 @@ typedef struct
 // itself for a body alone.
 //
 // `piece_first` and `piece_count` are the pieces of a row in `pieces`. `fixed` holds the `fixed_count` pieces of the
-// ground. Then come the contacts of the step in the order of their keys, and those that the step before kept.
+// ground. Then come the contacts of the step in the order of their keys, and those that the step before kept. Last are
+// the effectors that the surfaces name, NULL for none, and the count of the steps. The count picks each variation of an
+// effector.
 //
 // The caller fills each column of a new row, and its first `island` is the row itself. A caller that writes `angle`
 // writes the sine and the cosine too. A place wraps past 32768 pixels from 0. A speed and a `turn` stop at 16383 pixels
@@ -246,10 +250,12 @@ typedef struct
     PhysicsBox boxes[PHYSICS_RIGID_PIECES];
     PhysicsBox boxes_spare[PHYSICS_RIGID_PIECES];
     PhysicsPair pairs[PHYSICS_RIGID_CONTACTS];
+    const PhysicsEffector *effectors;
+    unsigned long long step;
 } PhysicsRigid;
 
 // `rigid` with no body and the rules `rules`, and its ground put at 0, 0. The caller then sets `pieces`, `surfaces`,
-// `fixed` and `fixed_count`
+// `fixed`, `fixed_count` and `effectors`
 void physics_rigid_begun(const PhysicsRigidCfg *args);
 // The mass of the row `row` from its pieces, or `mass`, `inertia` and the center of the call where `given` has their
 // bit. Then its inverses, its center and its reach. A mass of the call scales the inertia of the pieces. Its place does

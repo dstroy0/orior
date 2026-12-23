@@ -6,7 +6,8 @@
 // step makes the contact there, and it takes the speed.
 //
 // A hit counts where the move toward the surface passes that same bound. A body thus slides along its floor, and a body
-// that starts in an overlap goes on. The table is static at the bounds of the bodies, as a world steps on one thread
+// that starts in an overlap goes on. A platform lets a body through as its contact does. The table is static at the
+// bounds of the bodies, as a world steps on one thread
 #include "memoria_operor/memoria_operor.h"
 #include "physics_cast.h"
 #include "physics_rigid_internal.h"
@@ -117,7 +118,7 @@ static void sweep_boxed(PhysicsRigid *rigid)
 
 // The cast of the piece of `box` over its move against the piece of `other_box`. The part of the move goes into the
 // table where the hit counts and comes before the others
-static void sweep_met(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
+static void sweep_met(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
 {
     if (rigid_stops(rigid, box, other_box) == 0u)
     {
@@ -145,7 +146,8 @@ static void sweep_met(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed othe
     // a move inside 2^30 times a unit of 2^30 fits 60 bits. A hit in an overlap has a unit of 0, and thus no way toward
     // the surface
     const embed_i64 toward = -((across * normal[0]) + (down * normal[1])) / SWEEP_FINE;
-    if ((stays != 0u) && (toward > s_ways.least[row]) && (hit.fraction < s_ways.fraction[row]))
+    if ((stays != 0u) && (toward > s_ways.least[row]) && (hit.fraction < s_ways.fraction[row]) &&
+        (rigid_lets_pass(rigid, box, other_box, normal) == 0u))
     {
         s_ways.fraction[row] = hit.fraction;
     }

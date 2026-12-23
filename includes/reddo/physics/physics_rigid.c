@@ -6,6 +6,7 @@
 // compaction moves the columns up over each row that goes, and gives the contacts their new rows
 #include "physics_rigid.h"
 #include "memoria_operor/memoria_operor.h"
+#include "physics_effector.h"
 #include "physics_rigid_internal.h"
 
 // the most speed of a body on an axis, 16383 pixels for each step
@@ -247,6 +248,10 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
     rigid_ways_begun(rigid);
+    if (rigid->effectors != NULL)
+    {
+        EMBED_CALL(physics_effector.forced, PhysicsEffectorCfg, .rigid = rigid);
+    }
     rigid_forced_woken(rigid);
     rigid_frozen(rigid);
     rigid_contacts_made(rigid);
@@ -282,6 +287,11 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_x, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_y, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->torque, .val = 0, .bytes = bytes);
+    if (rigid->effectors != NULL)
+    {
+        rigid_effectors_ended(rigid);
+    }
+    rigid->step += 1ULL;
 }
 
 void physics_rigid_pushed(const PhysicsRigidCfg *args)

@@ -126,6 +126,9 @@ const RigidBoxes *rigid_boxes_moved(PhysicsRigid *rigid);
 // 1 where the piece of `other_box` stops the piece of `box` on its way: the filter gives the two a contact with a force
 // on the body of `box`
 unsigned int rigid_stops(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box);
+// 1 where a platform lets the piece of `box` through, or the piece of `other_box` through it. `normal` is the unit from
+// the piece of `other_box` to that of `box`
+unsigned int rigid_lets_pass(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box, const embed_i64 *normal);
 // The seams of the piece `piece` of the row `row`, whose hull at its place is `hull`, taken into the unit `normal` from
 // it to `body`. `x`, `y` is the center of the row. The answer is 0 where the contact belongs to the next segment of its
 // edge
@@ -146,6 +149,26 @@ void rigid_contacts_warmed(PhysicsRigid *rigid);
 void rigid_contacts_solved(PhysicsRigid *rigid, int push);
 void rigid_contacts_bounced(PhysicsRigid *rigid);
 void rigid_contacts_kept(PhysicsRigid *rigid);
+
+// The parts of the effectors (physics_effector.c). First is the piece of the side `side` of a contact, 0 for its first
+// body. Then comes the effector of a surface where it has the kind `kind`, else NULL. Last is the part of a variation
+// for the body with the serial `serial` in this step
+const PhysicsPiece *rigid_contact_piece(const PhysicsRigid *rigid, const PhysicsRigidContact *contact,
+                                        unsigned int side);
+const PhysicsEffector *rigid_effector(const PhysicsRigid *rigid, const PhysicsSurface *surface, unsigned int kind);
+embed_i64 rigid_varied(const PhysicsRigid *rigid, unsigned int effector, embed_u32 serial, embed_i64 variation);
+// 1 where a platform of the two surfaces of the contact lets the other body through
+unsigned int rigid_contact_passes(PhysicsRigid *rigid, const PhysicsRigidContact *contact,
+                                  const PhysicsSurface *surface, const PhysicsSurface *other_surface);
+// the contact marked with PHYSICS_CONTACT_PASSES, with no impulse and no hit
+void rigid_contact_passed(PhysicsRigidContact *contact);
+// the friction and the bounce of the contact set to 0 where the effector of `surface`, of the row `row`, turns them off
+void rigid_contact_sides(const PhysicsRigid *rigid, PhysicsRigidContact *contact, const PhysicsSurface *surface,
+                         unsigned int row);
+// each contact of two bodies marked where one of them passes a platform with the grouping
+void rigid_contacts_grouped(PhysicsRigid *rigid);
+// the parts of the speeds of the rows as they were before physics_effector_forced
+void rigid_effectors_ended(PhysicsRigid *rigid);
 
 // The sleep of the bodies (physics_rigid_island.c). The first call joins the islands of the rows `one` and `other`
 // under the lower of their first rows. The next three wake the islands that sleep. One wakes those that an awake body

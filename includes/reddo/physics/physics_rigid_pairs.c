@@ -3,11 +3,12 @@
 // physics_rigid_pairs.c: the contacts of a step. Each piece has a box, and the sweep finds the boxes that overlap. The
 // filter goes over each pair by its types, its triggers, its groups and its layers. The pairs then stand in the order
 // of their keys, and thus the order of the rows changes no value. Each pair whose hulls are near gives a contact, with
-// the impulses that the step before kept for it.
+// the impulses that the step before kept for it. A platform then marks the contacts that pass it.
 //
 // The tables are static at the bounds of the bodies, as a world steps on one thread and each table lives for one step
 #include "../../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
+#include "physics_effector.h"
 #include "physics_rigid_internal.h"
 
 // the bits of `ghosts`: the point before the start of a segment, and the point after its end
@@ -126,18 +127,41 @@ static void rigid_boxed(PhysicsRigid *rigid)
     }
 }
 
-// whether the collider of `surface` hits the layer `layer`, by the matrix and by its own layers
-static unsigned int rigid_view(const PhysicsRigid *rigid, const PhysicsSurface *surface, unsigned int layer)
+// the layers that the mask of the effector of `surface` picks, into `mask_out`. The answer is 0 for no such mask
+static unsigned int rigid_masked(const PhysicsRigid *rigid, const PhysicsSurface *surface, embed_u32 *mask_out)
 {
-    const embed_u32 hits = (rigid->rules.matrix[surface->layer] | surface->include_layers) & ~surface->exclude_layers;
-    return (hits >> layer) & 1u;
+    if ((rigid->effectors == NULL) || (surface->effector == PHYSICS_NO_EFFECTOR))
+    {
+        return 0u;
+    }
+    *mask_out = rigid->effectors[surface->effector].mask;
+    return rigid->effectors[surface->effector].masked;
+}
+
+// Whether the collider of `surface` hits the layer of `other`, by the matrix and by its own layers. The mask of an
+// effector of one of the two stands in place of the matrix
+static unsigned int rigid_view(const PhysicsRigid *rigid, const PhysicsSurface *surface, const PhysicsSurface *other)
+{
+    embed_u32 mask = 0u;
+    unsigned int hits = (rigid->rules.matrix[surface->layer] >> other->layer) & 1u;
+    if (rigid_masked(rigid, surface, &mask) != 0u)
+    {
+        hits = (mask >> other->layer) & 1u;
+    }
+    else if (rigid_masked(rigid, other, &mask) != 0u)
+    {
+        hits = (mask >> surface->layer) & 1u;
+    }
+    const unsigned int includes = (surface->include_layers >> other->layer) & 1u;
+    const unsigned int excludes = (surface->exclude_layers >> other->layer) & 1u;
+    return (hits | includes) & (1u - excludes);
 }
 
 // whether two colliders hit by their views of each other's layer
 static unsigned int rigid_layers_hit(const PhysicsRigid *rigid, const PhysicsSurface *one, const PhysicsSurface *other)
 {
-    const unsigned int view = rigid_view(rigid, one, other->layer);
-    const unsigned int other_view = rigid_view(rigid, other, one->layer);
+    const unsigned int view = rigid_view(rigid, one, other);
+    const unsigned int other_view = rigid_view(rigid, other, one);
     const int overrides = (one->include_layers | one->exclude_layers) != 0u;
     const int other_overrides = (other->include_layers | other->exclude_layers) != 0u;
     if (view == other_view)
@@ -181,27 +205,33 @@ unsigned int rigid_filtered(const PhysicsRigid *rigid, unsigned int row, unsigne
     return rigid_layers_hit(rigid, one, other);
 }
 
-// the pair of the two boxed pieces into the table where the filter lets it stay, the body with the lower serial first
-static void rigid_pair_taken(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
+// the pair of the two boxed pieces, the body with the lower serial first
+static RigidPair rigid_pair_of(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
 {
     const int turned = rigid->serial[box.row] > rigid->serial[other_box.row];
     const RigidBoxed one = turned ? other_box : box;
     const RigidBoxed other = turned ? box : other_box;
-    const PhysicsSurface *const surface = &rigid->surfaces[rigid_piece(rigid, one.row, one.piece)->surface];
-    const PhysicsSurface *const other_surface = &rigid->surfaces[rigid_piece(rigid, other.row, other.piece)->surface];
-    if (rigid_filtered(rigid, one.row, other.row, surface, other_surface) == 0u)
-    {
-        return;
-    }
     // a place of a piece is below PHYSICS_RIGID_PIECES, and thus two of them fit 32 bits
-    s_pairs.pair[s_pairs.count] = (RigidPair){.serial_one = rigid->serial[one.row],
-                                              .serial_other = rigid->serial[other.row],
-                                              .pieces = (one.piece << 16u) | other.piece,
-                                              .one = one.row,
-                                              .other = other.row,
-                                              .piece_one = one.piece,
-                                              .piece_other = other.piece};
-    s_pairs.count += 1u;
+    return (RigidPair){.serial_one = rigid->serial[one.row],
+                       .serial_other = rigid->serial[other.row],
+                       .pieces = (one.piece << 16u) | other.piece,
+                       .one = one.row,
+                       .other = other.row,
+                       .piece_one = one.piece,
+                       .piece_other = other.piece};
+}
+
+// the pair of the two boxed pieces into the table where the filter lets it stay
+static void rigid_pair_taken(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
+{
+    const RigidPair pair = rigid_pair_of(rigid, box, other_box);
+    const PhysicsSurface *const surface = &rigid->surfaces[rigid_piece(rigid, pair.one, pair.piece_one)->surface];
+    const PhysicsSurface *const other = &rigid->surfaces[rigid_piece(rigid, pair.other, pair.piece_other)->surface];
+    if (rigid_filtered(rigid, pair.one, pair.other, surface, other) != 0u)
+    {
+        s_pairs.pair[s_pairs.count] = pair;
+        s_pairs.count += 1u;
+    }
 }
 
 // the order of two keys: the first serial, then the second, then the pieces
@@ -427,6 +457,42 @@ unsigned int rigid_stops(const PhysicsRigid *rigid, RigidBoxed box, RigidBoxed o
                           ((surface->trigger | other->trigger) == 0u) && (free == 0u));
 }
 
+// the contact of this step with the key of `pair`, NULL for none
+static const PhysicsRigidContact *rigid_contact_found(const PhysicsRigid *rigid, const RigidPair *pair)
+{
+    unsigned int low = 0u;
+    unsigned int high = rigid->contacts;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const PhysicsRigidContact *const contact = &rigid->contact[middle];
+        const int order = rigid_key_order(contact->serial_one, contact->serial_other, contact->pieces, pair);
+        if (order == 0)
+        {
+            return contact;
+        }
+        low = (order < 0) ? (middle + 1u) : low;
+        high = (order < 0) ? high : middle;
+    }
+    return NULL;
+}
+
+unsigned int rigid_lets_pass(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box, const embed_i64 *normal)
+{
+    const RigidPair pair = rigid_pair_of(rigid, box, other_box);
+    const PhysicsRigidContact *const found = rigid_contact_found(rigid, &pair);
+    if ((found != NULL) && ((found->state & PHYSICS_CONTACT_PASSES) != 0u))
+    {
+        return 1u;
+    }
+    const PhysicsSurface *const surface = &rigid->surfaces[rigid_piece(rigid, box.row, box.piece)->surface];
+    const PhysicsSurface *const other = &rigid->surfaces[rigid_piece(rigid, other_box.row, other_box.piece)->surface];
+    // the unit of a contact goes from its first body to its second one
+    const PhysicsRigidContact contact = {
+        .one = box.row, .other = other_box.row, .normal_x = -normal[0], .normal_y = -normal[1]};
+    return rigid_contact_passes(rigid, &contact, surface, other);
+}
+
 // The contact of `pair` into the table of the step, where its hulls are inside the margin. Where no body of the pair is
 // awake, the contact that the step before kept stays, and a pair with none gets none
 static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
@@ -483,15 +549,26 @@ static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
     contact->state |= rigid_sides_free(surface, other_surface);
     rigid_materials_mixed(contact, surface, other_surface,
                           (hull.radius > other_hull.radius) ? hull.radius : other_hull.radius);
+    rigid_contact_sides(rigid, contact, surface, pair->one);
+    rigid_contact_sides(rigid, contact, other_surface, pair->other);
+    unsigned int overlaps = 0u;
     for (unsigned int at = 0u; at < manifold.count; at += 1u)
     {
         contact->state |= (manifold.point[at].separation <= 0) ? PHYSICS_CONTACT_TOUCHES : 0u;
+        overlaps |= (unsigned int)(manifold.point[at].separation < 0);
         rigid_point_made(rigid, contact, &manifold, at, x, y, kept);
     }
     // a contact that sleeps keeps its state, but for the hit, which lasts for one step
     contact->state = still ? (kept->state & ~PHYSICS_CONTACT_HIT) : contact->state;
     // a trigger has its state alone
     contact->count = ((contact->state & PHYSICS_CONTACT_TRIGGER) != 0u) ? 0u : manifold.count;
+    // a contact that passes goes on until the two part, and thus a body that slows inside a platform falls out again
+    const unsigned int passed = (kept != NULL) ? (kept->state & PHYSICS_CONTACT_PASSES) : 0u;
+    if ((contact->count != 0u) && !still &&
+        (((passed != 0u) && (overlaps != 0u)) || (rigid_contact_passes(rigid, contact, surface, other_surface) != 0u)))
+    {
+        rigid_contact_passed(contact);
+    }
 }
 
 void rigid_contacts_made(PhysicsRigid *rigid)
@@ -502,5 +579,9 @@ void rigid_contacts_made(PhysicsRigid *rigid)
     for (unsigned int at = 0u; at < s_pairs.count; at += 1u)
     {
         rigid_contact_made(rigid, &s_pairs.pair[at]);
+    }
+    if (rigid->effectors != NULL)
+    {
+        rigid_contacts_grouped(rigid);
     }
 }
