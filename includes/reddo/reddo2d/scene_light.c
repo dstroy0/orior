@@ -443,14 +443,14 @@ static void light_put(LightGather *gather, unsigned int index, const embed_i32 *
     gather->points += points;
 }
 
-// whether the row `row` of the world is in it
-static int light_alive(const Reddo2dWorld *world, unsigned int row)
+// whether the row `row` of the world is in it and active
+static int light_active(const Reddo2dWorld *world, unsigned int row)
 {
-    return (world->flags[row] & REDDO2D_ALIVE) != 0u;
+    return REDDO2D_ACTIVE(world->flags[row]);
 }
 
-// The lamp of each instance in the world whose object names a light other than a global light. The lamp is at the
-// place of the instance between the steps, plus the place of the light through the matrix of the instance
+// The lamp of each active instance in the world whose object names a light other than a global light. The lamp is at
+// the place of the instance between the steps, plus the place of the light through the matrix of the instance
 static void light_instances(LightGather *gather)
 {
     const SceneView *const view = gather->view;
@@ -459,7 +459,7 @@ static void light_instances(LightGather *gather)
     for (unsigned int row = 0u; row < world->count; row += 1u)
     {
         const Reddo2dObject *const object = &game->objects[world->object[row]];
-        if (!light_alive(world, row) || (object->lamp == REDDO2D_NONE) ||
+        if (!light_active(world, row) || (object->lamp == REDDO2D_NONE) ||
             (game->lights[object->lamp].kind == REDDO2D_LIGHT_GLOBAL) ||
             scene_instance_hidden(view->hidden, world, row, REDDO2D_HIDES_LIGHT))
         {
@@ -972,7 +972,7 @@ static void light_casters(LightGather *gather)
             object->caster_layers,
             light_float(object->value[REDDO2D_OBJECT_TRIM_EDGE]) * gather->scale,
             light_code(object->value[REDDO2D_OBJECT_COMPOSITE])};
-        if (light_alive(world, row) && ((caster.cast != 0u) || (caster.fills != 0u)) &&
+        if (light_active(world, row) && ((caster.cast != 0u) || (caster.fills != 0u)) &&
             !scene_instance_hidden(gather->view->hidden, world, row, REDDO2D_HIDES_SPRITE))
         {
             light_caster(gather, row, object, &caster);

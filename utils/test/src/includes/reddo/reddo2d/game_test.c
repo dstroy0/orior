@@ -136,7 +136,8 @@ static void placements_checked(void)
 {
     unsigned int line = 0u;
     cli_check(read_of("game g\nobject a depth 7 image_xscale 3 image_alpha 0.5\nobject a.b image_angle 30\n"
-                      "instance a 1 2 image_xscale -2 image_yscale 0.5 image_angle 90 depth -4 visible false\n"
+                      "instance a 1 2 image_xscale -2 image_yscale 0.5 image_angle 90 depth -4 visible false "
+                      "active_self false\n"
                       "instance a.b 3 4 image_alpha 0.25 image_speed 2\n",
                       &line) == REDDO2D_READ,
               "the keys of an instance line read");
@@ -144,14 +145,14 @@ static void placements_checked(void)
                   (placed_of(0u, REDDO2D_PLACEMENT_IMAGE_YSCALE) == REDDO2D_FIXED(1) / 2) &&
                   (placed_of(0u, REDDO2D_PLACEMENT_IMAGE_ANGLE) == REDDO2D_FIXED(90)) &&
                   (placed_of(0u, REDDO2D_PLACEMENT_DEPTH) == REDDO2D_FIXED(-4)) &&
-                  (placed_of(0u, REDDO2D_PLACEMENT_VISIBLE) == 0),
+                  (placed_of(0u, REDDO2D_PLACEMENT_VISIBLE) == 0) && (placed_of(0u, REDDO2D_PLACEMENT_ACTIVE) == 0),
               "an instance keeps each value of its line");
     cli_check((placed_of(1u, REDDO2D_PLACEMENT_IMAGE_XSCALE) == REDDO2D_FIXED(3)) &&
                   (placed_of(1u, REDDO2D_PLACEMENT_IMAGE_ANGLE) == REDDO2D_FIXED(30)) &&
                   (placed_of(1u, REDDO2D_PLACEMENT_IMAGE_ALPHA) == REDDO2D_FIXED(1) / 4) &&
                   (placed_of(1u, REDDO2D_PLACEMENT_IMAGE_SPEED) == REDDO2D_FIXED(2)) &&
                   (placed_of(1u, REDDO2D_PLACEMENT_DEPTH) == REDDO2D_FIXED(7)) &&
-                  (placed_of(1u, REDDO2D_PLACEMENT_VISIBLE) != 0),
+                  (placed_of(1u, REDDO2D_PLACEMENT_VISIBLE) != 0) && (placed_of(1u, REDDO2D_PLACEMENT_ACTIVE) != 0),
               "each other value comes from its object, which has it from its parent");
 }
 

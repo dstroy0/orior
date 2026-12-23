@@ -4108,3 +4108,4 @@ number	source
 0x100e	includes/reddo/reddo2d/edit_bone_parent.c
 0x100f	utils/test/src/includes/reddo/reddo2d/edit_bone_parent_test.c
 0x1010	utils/test/src/includes/reddo/reddo2d/world_parent_test.c
+0x1011	utils/test/src/includes/reddo/reddo2d/world_active_test.c

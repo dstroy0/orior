@@ -139,6 +139,8 @@ embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned i
         return world->depth[row];
     case REDDO2D_VARIABLE_VISIBLE:
         return ((world->flags[row] & REDDO2D_VISIBLE) != 0u) ? REDDO2D_FIXED(1) : 0;
+    case REDDO2D_VARIABLE_ACTIVE:
+        return ((world->flags[row] & REDDO2D_INACTIVE_SELF) == 0u) ? REDDO2D_FIXED(1) : 0;
     case REDDO2D_VARIABLE_SPRITE_INDEX:
         // the place of a sprite is far below 32768, and REDDO2D_NONE reads as -1
         return REDDO2D_FIXED((embed_i32)world->sprite[row]);
@@ -254,6 +256,9 @@ void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int vari
         break;
     case REDDO2D_VARIABLE_VISIBLE:
         world->flags[row] = (world->flags[row] & ~REDDO2D_VISIBLE) | ((value != 0) ? REDDO2D_VISIBLE : 0u);
+        break;
+    case REDDO2D_VARIABLE_ACTIVE:
+        world_active_put(world, row, value != 0);
         break;
     case REDDO2D_VARIABLE_SPRITE_INDEX:
         // the write of a sprite gives the place of the sprite in the table of sprites

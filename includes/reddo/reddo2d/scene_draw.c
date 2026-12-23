@@ -454,7 +454,7 @@ static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, em
     scene_live_walked(&view, &instance, draw_capsule, &live);
 }
 
-// each instance that is in the world, draws, and has a sprite, at its frame, in the order of the draw
+// each active instance that draws and has a sprite, at its frame, in the order of the draw
 static void draw_instances(SceneDraw *draw)
 {
     const Reddo2dWorld *const world = draw->world;
@@ -465,8 +465,8 @@ static void draw_instances(SceneDraw *draw)
         // the low word of a key is its row
         const unsigned int row = (unsigned int)(scene->order[at] & 0xffffffffu);
         const unsigned int sprite = world->sprite[row];
-        const unsigned int shown = REDDO2D_ALIVE | REDDO2D_VISIBLE;
-        if (((world->flags[row] & shown) != shown) || (sprite == REDDO2D_NONE) ||
+        const embed_u32 flags = world->flags[row];
+        if (!REDDO2D_ACTIVE(flags) || ((flags & REDDO2D_VISIBLE) == 0u) || (sprite == REDDO2D_NONE) ||
             scene_instance_hidden(draw->hidden, world, row, REDDO2D_HIDES_SPRITE))
         {
             continue;

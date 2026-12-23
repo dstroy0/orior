@@ -253,8 +253,8 @@ unsigned int reddo2d_scene_laid(const Reddo2dSceneCfg *args)
     {
         // the low word of a key is its row
         const unsigned int row = (unsigned int)(scene->order[at] & 0xffffffffu);
-        const unsigned int shown = REDDO2D_ALIVE | REDDO2D_VISIBLE;
-        if ((world->flags[row] & shown) == shown)
+        const embed_u32 flags = world->flags[row];
+        if (REDDO2D_ACTIVE(flags) && ((flags & REDDO2D_VISIBLE) != 0u))
         {
             const Reddo2dRun run = world->runs[world->object[row]][REDDO2D_WORLD_DRAW_GUI];
             reddo_texts(&lay, run.first, run.end, row);

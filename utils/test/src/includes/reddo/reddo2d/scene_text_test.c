@@ -220,6 +220,9 @@ static void drawn_checked(void)
     s_world.flags[0] &= ~REDDO2D_VISIBLE;
     (void)drawn(1u, &box);
     cli_check(s_scene.laid_runs == 1u, "an instance that is not visible lays no text");
+    s_world.flags[0] |= REDDO2D_VISIBLE | REDDO2D_INACTIVE;
+    (void)drawn(1u, &box);
+    cli_check(s_scene.laid_runs == 1u, "an instance that is not active lays no text");
     cli_check((EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
                           .program = &s_program, .size = s_game.font_size, .scale = 2u, .compositor = &s_compositor,
                           .owner = g_view_owner, .line_out = &line) == REDDO2D_READ) &&

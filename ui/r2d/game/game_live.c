@@ -120,6 +120,7 @@ int game_live_placement(const GameLiveCfg *args)
     value[REDDO2D_PLACEMENT_IMAGE_YSCALE] = world->image_yscale[row];
     value[REDDO2D_PLACEMENT_IMAGE_ANGLE] = world->image_angle[row];
     value[REDDO2D_PLACEMENT_IMAGE_ALPHA] = world->image_alpha[row];
+    value[REDDO2D_PLACEMENT_ACTIVE] = ((world->flags[row] & REDDO2D_INACTIVE_SELF) == 0u) ? REDDO2D_FIXED(1) : 0;
     return 1;
 }
 

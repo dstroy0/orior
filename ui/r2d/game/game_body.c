@@ -104,7 +104,7 @@ void game_body_read(const GameBodyCfg *args)
     }
     for (unsigned int row = 0u; row < world->count; row += 1u)
     {
-        if ((world->flags[row] & REDDO2D_ALIVE) == 0u)
+        if (!REDDO2D_ACTIVE(world->flags[row]))
         {
             continue;
         }

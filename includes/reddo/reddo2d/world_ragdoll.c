@@ -303,7 +303,7 @@ void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count)
         const unsigned int sprite = world->sprite[row];
         const Reddo2dLive *const live =
             ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : NULL;
-        if ((live == NULL) || (live->rig->points == 0u) || ((world->flags[row] & REDDO2D_ALIVE) == 0u))
+        if ((live == NULL) || (live->rig->points == 0u) || !REDDO2D_ACTIVE(world->flags[row]))
         {
             // a ragdoll with no pose to follow starts again at the next pose that it has
             if (at != REDDO2D_NONE)
@@ -358,7 +358,7 @@ void world_ragdolls_posed(Reddo2dWorld *world)
         const unsigned int sprite = world->sprite[row];
         const Reddo2dLive *const live =
             ((at != REDDO2D_NONE) && (sprite < world->sprites_count)) ? world->sprites[sprite].live : NULL;
-        if ((live == NULL) || (live->rig->points == 0u) || ((world->flags[row] & REDDO2D_ALIVE) == 0u))
+        if ((live == NULL) || (live->rig->points == 0u) || !REDDO2D_ACTIVE(world->flags[row]))
         {
             continue;
         }

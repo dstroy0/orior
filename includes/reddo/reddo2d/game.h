@@ -89,7 +89,9 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_IMAGE_BLEND 31u
 // the turn of the sprite in degrees, as GameMaker turns: 90 is up
 #define REDDO2D_OBJECT_IMAGE_ANGLE 32u
-#define REDDO2D_OBJECT_VALUES 33u
+// whether an instance of the object comes active
+#define REDDO2D_OBJECT_ACTIVE 33u
+#define REDDO2D_OBJECT_VALUES 34u
 // the words of the bits that say which values the line of an object gives
 #define REDDO2D_GIVEN_WORDS ((REDDO2D_OBJECT_VALUES + 31u) / 32u)
 
@@ -248,6 +250,9 @@ extern const char *const g_reddo2d_room_layers[REDDO2D_ROOM_LAYERS];
 // whether the variable `variable_` is one of an instance inside its parent
 #define REDDO2D_VARIABLE_OF_PARENT(variable_)                                                                          \
     (((variable_) >= REDDO2D_VARIABLE_LOCAL_X) && ((variable_) <= REDDO2D_VARIABLE_LOCAL_ANGLE))
+// Whether the instance itself is active, as `activeSelf` of Unity is. An instance below one that is not active is not
+// active either, and it keeps its own value here
+#define REDDO2D_VARIABLE_ACTIVE 30u
 // the codes below the alarms that no variable has are free for a variable that the world keeps
 #define REDDO2D_VARIABLE_ALARM 32u
 #define REDDO2D_VARIABLE_OWN 40u
@@ -384,11 +389,12 @@ typedef struct
 #define REDDO2D_PLACEMENT_IMAGE_YSCALE 4u
 #define REDDO2D_PLACEMENT_IMAGE_ANGLE 5u
 #define REDDO2D_PLACEMENT_IMAGE_ALPHA 6u
-#define REDDO2D_PLACEMENT_VALUES 7u
+#define REDDO2D_PLACEMENT_ACTIVE 7u
+#define REDDO2D_PLACEMENT_VALUES 8u
 // The keys of the line of an instance: its values, then its name and its parent
-#define REDDO2D_PLACEMENT_NAME 7u
-#define REDDO2D_PLACEMENT_PARENT 8u
-#define REDDO2D_PLACEMENT_KEYS 9u
+#define REDDO2D_PLACEMENT_NAME 8u
+#define REDDO2D_PLACEMENT_PARENT 9u
+#define REDDO2D_PLACEMENT_KEYS 10u
 
 // An instance at the start of the game: the place of its object, and its place in 16.16. Then its values in 16.16,
 // and a bit for each key that its line gives. After the read, each other value is that of the object.

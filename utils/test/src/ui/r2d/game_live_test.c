@@ -60,6 +60,7 @@ static const char s_game[] = "game live\n"
 #define ROW_X 1u
 #define ROW_DEPTH 3u
 #define ROW_VISIBLE 4u
+#define ROW_ACTIVE 10u
 
 // a red square of eight units round its root, and an animation that holds it still
 static const char s_skeleton[] = "skeleton dot\n"
@@ -348,6 +349,18 @@ static void written_checked(void)
     const R2dGameEditorHandle dark = handle_read(HERO);
     cli_check(row_is(ROW_VISIBLE, "false") && (pixel_read(dark.x + 6, dark.y + 6) != 0xffff0000u),
               "an instance that is not visible does not draw");
+    (void)row_typed(ROW_VISIBLE, "true");
+    (void)row_typed(ROW_ACTIVE, "false");
+    // the handle goes to the place of the last step, and then it stands
+    cli_check(world_steps(1u), "the world takes a step");
+    (void)shown_read();
+    const R2dGameEditorHandle off = handle_read(HERO);
+    cli_check(row_is(ROW_ACTIVE, "false") && (pixel_read(off.x + 6, off.y + 6) != 0xffff0000u) &&
+                  !boxed(off.x, off.y, room_pixels(1)) && world_steps(3u) && (handle_read(HERO).x == off.x),
+              "an instance that is not active does not draw, and it has no box and no motion");
+    (void)row_typed(ROW_ACTIVE, "true");
+    cli_check(row_is(ROW_ACTIVE, "true") && world_steps(2u) && (handle_read(HERO).x > off.x),
+              "the instance goes on as the Inspector makes it active");
 }
 
 // the row of the instance `index` in the Hierarchy

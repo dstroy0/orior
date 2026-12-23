@@ -83,6 +83,14 @@ unsigned int world_column_kept(embed_u32 *rows, const embed_u32 *flags, unsigned
 // The row of a new instance of `object` at `x` and `y`, with the values of its object, and no event. The answer is
 // REDDO2D_NONE where the table is full (world.c)
 unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, embed_i32 y);
+// The create event of the new row `row`. The event of a row that is not active waits until it is active (world_tree.c)
+void world_created_run(Reddo2dWorld *world, unsigned int row);
+// The `active_self` of the row `row` itself written, 1 or 0. Then the row and each row below it follow, as
+// world_active_followed does (world_tree.c)
+void world_active_put(Reddo2dWorld *world, unsigned int row, int active);
+// Whether the row `row` and each row below it are active, worked out from the `active_self` of each row above them. The
+// counts of their objects follow. Then the create event of each row runs where it waited for this (world_tree.c)
+void world_active_followed(Reddo2dWorld *world, unsigned int row);
 // The row `row` gone from the world, with its destroy event. Then each row below it goes in the same way. A row that
 // already went stays gone (world.c)
 void world_gone(Reddo2dWorld *world, unsigned int row);

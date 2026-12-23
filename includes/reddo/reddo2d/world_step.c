@@ -88,13 +88,13 @@ void reddo2d_world_boxed(const Reddo2dWorldCfg *args)
     *args->box_out = world_box(args->world_read, args->row, args->x, args->y);
 }
 
-// whether the row is in the world
-static int step_alive(const Reddo2dWorld *world, unsigned int row)
+// whether the row is in the world and active
+static int step_active(const Reddo2dWorld *world, unsigned int row)
 {
-    return (world->flags[row] & REDDO2D_ALIVE) != 0u;
+    return REDDO2D_ACTIVE(world->flags[row]);
 }
 
-// Each alarm of each row counted down one step. An alarm that comes to 0 runs its event and stops, at -1
+// Each alarm of each active row counted down one step. An alarm that comes to 0 runs its event and stops, at -1
 static void step_alarms(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int alarm = 0u; alarm < REDDO2D_ALARMS; alarm += 1u)
@@ -104,8 +104,9 @@ static void step_alarms(Reddo2dWorld *world, unsigned int count)
         {
             const embed_i32 left = alarms[row];
             const int fired = left == 1;
-            alarms[row] = fired ? -1 : (left - (left > 0));
-            if (fired && step_alive(world, row))
+            const int waits = (world->flags[row] & REDDO2D_INACTIVE) != 0u;
+            alarms[row] = waits ? left : (fired ? -1 : (left - (left > 0)));
+            if (fired && step_active(world, row))
             {
                 world_kind_run(world, row, REDDO2D_EVENT_ALARM + alarm);
             }
@@ -154,7 +155,7 @@ static void step_pushes(Reddo2dWorld *world, unsigned int count)
     {
         world->boxes[boxes] = step_pushbox(world, row);
         const PhysicsBox box = world->boxes[boxes];
-        boxes += (step_alive(world, row) && (box.right > box.left) && (box.bottom > box.top)) ? 1u : 0u;
+        boxes += (step_active(world, row) && (box.right > box.left) && (box.bottom > box.top)) ? 1u : 0u;
     }
     unsigned int pairs = 0u;
     (void)EMBED_CALL(physics_sweep.pairs, PhysicsCfg, .boxes = world->boxes, .scratch = world->boxes_spare,
@@ -195,7 +196,7 @@ static void step_walls(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; (world->tiles != NULL) && (row < count); row += 1u)
     {
-        if (!step_alive(world, row) || ((world->flags[row] & REDDO2D_SOLID) == 0u))
+        if (!step_active(world, row) || ((world->flags[row] & REDDO2D_SOLID) == 0u))
         {
             continue;
         }
@@ -238,7 +239,7 @@ static void step_frames(Reddo2dWorld *world, unsigned int count)
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         const unsigned int sprite = world->sprite[row];
-        if (!step_alive(world, row) || (sprite == REDDO2D_NONE))
+        if (!step_active(world, row) || (sprite == REDDO2D_NONE))
         {
             continue;
         }
@@ -275,7 +276,7 @@ static void step_collisions(Reddo2dWorld *world, unsigned int count)
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         world->boxes[boxes] = world_box(world, row, world->x[row], world->y[row]);
-        boxes += (step_alive(world, row) && (world->mask[row] != REDDO2D_NONE)) ? 1u : 0u;
+        boxes += (step_active(world, row) && (world->mask[row] != REDDO2D_NONE)) ? 1u : 0u;
     }
     unsigned int pairs = 0u;
     (void)EMBED_CALL(physics_sweep.pairs, PhysicsCfg, .boxes = world->boxes, .scratch = world->boxes_spare,
@@ -285,11 +286,11 @@ static void step_collisions(Reddo2dWorld *world, unsigned int count)
     {
         const unsigned int one = world->pairs[at].one;
         const unsigned int other = world->pairs[at].other;
-        if (step_alive(world, one) && step_alive(world, other))
+        if (step_active(world, one) && step_active(world, other))
         {
             world_collision_run(world, one, other);
         }
-        if (step_alive(world, one) && step_alive(world, other))
+        if (step_active(world, one) && step_active(world, other))
         {
             world_collision_run(world, other, one);
         }
@@ -308,11 +309,11 @@ static void step_bounds(Reddo2dWorld *world, unsigned int count)
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         const PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
-        if (step_alive(world, row) && step_outside(box, 0, 0, world->room_width, world->room_height))
+        if (step_active(world, row) && step_outside(box, 0, 0, world->room_width, world->room_height))
         {
             world_kind_run(world, row, world_kind(REDDO2D_EVENT_OUTSIDE_ROOM, 0u));
         }
-        if (step_alive(world, row) &&
+        if (step_active(world, row) &&
             step_outside(box, world->view_x, world->view_y, world->view_width, world->view_height))
         {
             world_kind_run(world, row, world_kind(REDDO2D_EVENT_OUTSIDE_VIEW, 0u));
@@ -398,19 +399,48 @@ static void step_tiles(Reddo2dWorld *world, unsigned int count)
     }
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        if (step_alive(world, row) && (world->touched[row] != 0u))
+        if (step_active(world, row) && (world->touched[row] != 0u))
         {
             world_tile_run(world, row, world->touched[row]);
         }
     }
 }
 
-// The view moved to keep the first instance that it follows in its middle, inside the room
+// The motion of the first `count` rows. The rows that are not active part them into runs, and each run moves at once. A
+// row that the events of this step made stays at its place until the next step
+static void step_motion(Reddo2dWorld *world, unsigned int count)
+{
+    unsigned int first = 0u;
+    while (first < count)
+    {
+        unsigned int end = first;
+        while ((end < count) && ((world->flags[end] & REDDO2D_INACTIVE) == 0u))
+        {
+            end += 1u;
+        }
+        PhysicsBodies bodies = {.x = &world->x[first],
+                                .y = &world->y[first],
+                                .hspeed = &world->hspeed[first],
+                                .vspeed = &world->vspeed[first],
+                                .gravity_x = &world->gravity_x[first],
+                                .gravity_y = &world->gravity_y[first],
+                                .friction = &world->friction[first],
+                                .angle = &world->phy_rotation[first],
+                                .spin = &world->phy_angular_velocity[first],
+                                .inverse_mass = &world->inverse_mass[first],
+                                .inverse_inertia = &world->inverse_inertia[first],
+                                .count = end - first};
+        EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &bodies);
+        first = end + 1u;
+    }
+}
+
+// The view moved to keep the first active instance that it follows in its middle, inside the room
 static void step_view(Reddo2dWorld *world)
 {
     for (unsigned int row = 0u; (world->view_follow != REDDO2D_NONE) && (row < world->count); row += 1u)
     {
-        if (world_kin(world, world->object[row], world->view_follow))
+        if (step_active(world, row) && world_kin(world, world->object[row], world->view_follow))
         {
             world->view_x = world->x[row] - (world->view_width / 2);
             world->view_y = world->y[row] - (world->view_height / 2);
@@ -433,7 +463,7 @@ static void step_layers(Reddo2dWorld *world)
 }
 
 // The blend of each instance whose sprite the step changed starts from its sprite and its image index before the step,
-// with REDDO2D_BLEND_TICKS steps left. Each other blend goes one step on, to 0
+// with REDDO2D_BLEND_TICKS steps left. Each other blend of an active instance goes one step on, to 0
 static void step_blends(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; row < count; row += 1u)
@@ -442,7 +472,8 @@ static void step_blends(Reddo2dWorld *world, unsigned int count)
         const embed_i32 left = world->blend_ticks[row];
         world->blend_sprite[row] = changed ? world->sprite_previous[row] : world->blend_sprite[row];
         world->blend_index[row] = changed ? world->image_index_previous[row] : world->blend_index[row];
-        world->blend_ticks[row] = changed ? REDDO2D_BLEND_TICKS : (left - (left > 0));
+        const int runs = (left > 0) && ((world->flags[row] & REDDO2D_INACTIVE) == 0u);
+        world->blend_ticks[row] = changed ? REDDO2D_BLEND_TICKS : (left - (runs ? 1 : 0));
     }
 }
 
@@ -469,25 +500,12 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     world_game_run(world, REDDO2D_EVENT_STEP, args->pads);
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        if (step_alive(world, row))
+        if (step_active(world, row))
         {
             world_kind_run(world, row, REDDO2D_EVENT_STEP);
         }
     }
-    // a row that the events of this step made stays at its place until the next step
-    PhysicsBodies bodies = {.x = world->x,
-                            .y = world->y,
-                            .hspeed = world->hspeed,
-                            .vspeed = world->vspeed,
-                            .gravity_x = world->gravity_x,
-                            .gravity_y = world->gravity_y,
-                            .friction = world->friction,
-                            .angle = world->phy_rotation,
-                            .spin = world->phy_angular_velocity,
-                            .inverse_mass = world->inverse_mass,
-                            .inverse_inertia = world->inverse_inertia,
-                            .count = count};
-    EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &bodies);
+    step_motion(world, count);
     step_layers(world);
     step_frames(world, count);
     step_walls(world, count);

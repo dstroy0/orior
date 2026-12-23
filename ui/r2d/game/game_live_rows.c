@@ -22,7 +22,14 @@ static const unsigned int s_row_variables[LIVE_ROWS] = {
     [LIVE_PLACES + REDDO2D_PLACEMENT_IMAGE_XSCALE] = REDDO2D_VARIABLE_IMAGE_XSCALE,
     [LIVE_PLACES + REDDO2D_PLACEMENT_IMAGE_YSCALE] = REDDO2D_VARIABLE_IMAGE_YSCALE,
     [LIVE_PLACES + REDDO2D_PLACEMENT_IMAGE_ANGLE] = REDDO2D_VARIABLE_IMAGE_ANGLE,
-    [LIVE_PLACES + REDDO2D_PLACEMENT_IMAGE_ALPHA] = REDDO2D_VARIABLE_IMAGE_ALPHA};
+    [LIVE_PLACES + REDDO2D_PLACEMENT_IMAGE_ALPHA] = REDDO2D_VARIABLE_IMAGE_ALPHA,
+    [LIVE_PLACES + REDDO2D_PLACEMENT_ACTIVE] = REDDO2D_VARIABLE_ACTIVE};
+
+// whether the row `row` takes a truth
+static int live_truth(unsigned int row)
+{
+    return (row == (LIVE_PLACES + REDDO2D_PLACEMENT_VISIBLE)) || (row == (LIVE_PLACES + REDDO2D_PLACEMENT_ACTIVE));
+}
 
 int game_live_rows_lives(const GameLiveRowsCfg *args)
 {
@@ -43,9 +50,9 @@ void game_live_rows_shown(const GameLiveRowsCfg *args)
         return;
     }
     VerbaLinea put = mmgr_line_over(row->value, sizeof(row->value));
-    if (args->row == (LIVE_PLACES + REDDO2D_PLACEMENT_VISIBLE))
+    if (live_truth(args->row))
     {
-        mmgr_line_put(&put, (live.value[REDDO2D_PLACEMENT_VISIBLE] != 0) ? "true" : "false");
+        mmgr_line_put(&put, (live.value[args->row - LIVE_PLACES] != 0) ? "true" : "false");
     }
     else
     {
@@ -67,9 +74,7 @@ unsigned int game_live_rows_entered(const GameLiveRowsCfg *args)
     }
     const StatementWord word = {.text = args->field, .length = args->field_length};
     double value = 0.0;
-    const unsigned int answer = (args->row == (LIVE_PLACES + REDDO2D_PLACEMENT_VISIBLE))
-                                    ? statement_truth(word, &value)
-                                    : statement_number(word, &value);
+    const unsigned int answer = live_truth(args->row) ? statement_truth(word, &value) : statement_number(word, &value);
     if (answer != REDDO2D_READ)
     {
         return answer;

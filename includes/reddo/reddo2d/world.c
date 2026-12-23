@@ -216,13 +216,15 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     }
     const unsigned int row = world->count;
     const Reddo2dObject *const kept = &world->game->objects[object];
+    const int active = kept->value[REDDO2D_OBJECT_ACTIVE] != 0;
     world->count += 1u;
     world->object[row] = object;
     world->id[row] = world->serial;
     world->serial += 1u;
     world->placement[row] = REDDO2D_NONE;
     world->flags[row] = REDDO2D_ALIVE | ((kept->value[REDDO2D_OBJECT_VISIBLE] != 0) ? REDDO2D_VISIBLE : 0u) |
-                        ((kept->value[REDDO2D_OBJECT_SOLID] != 0) ? REDDO2D_SOLID : 0u);
+                        ((kept->value[REDDO2D_OBJECT_SOLID] != 0) ? REDDO2D_SOLID : 0u) |
+                        (active ? 0u : (REDDO2D_INACTIVE_SELF | REDDO2D_INACTIVE));
     world->x[row] = x;
     world->y[row] = y;
     world->xprevious[row] = x;
@@ -265,25 +267,30 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     }
     for (unsigned int parent = object; parent != REDDO2D_NONE; parent = world->game->objects[parent].parent)
     {
-        world->number[parent] += 1u;
+        world->number[parent] += active ? 1u : 0u;
     }
     return row;
 }
 
-// The row, which is in the world, gone from it with its destroy event. Its parent has one child less
+// The row, which is in the world, gone from it with its destroy event. Its parent has one child less. A row that never
+// was active has no destroy event, as an object of Unity has no OnDestroy
 static void world_row_gone(Reddo2dWorld *world, unsigned int row)
 {
+    const int active = REDDO2D_ACTIVE(world->flags[row]);
     world->flags[row] &= ~REDDO2D_ALIVE;
     for (unsigned int parent = world->object[row]; parent != REDDO2D_NONE; parent = world->game->objects[parent].parent)
     {
-        world->number[parent] -= 1u;
+        world->number[parent] -= active ? 1u : 0u;
     }
     const unsigned int up = world->parent[row];
     if (up != REDDO2D_NONE)
     {
         world->children[up] -= 1u;
     }
-    world_kind_run(world, row, REDDO2D_EVENT_DESTROY);
+    if ((world->flags[row] & REDDO2D_UNCREATED) == 0u)
+    {
+        world_kind_run(world, row, REDDO2D_EVENT_DESTROY);
+    }
 }
 
 void world_gone(Reddo2dWorld *world, unsigned int row)
@@ -393,7 +400,8 @@ static void world_placed(Reddo2dWorld *world, unsigned int index)
     {
         world_tree_placed(world, row, up, 1u);
     }
-    world_kind_run(world, row, REDDO2D_EVENT_CREATE);
+    world_active_put(world, row, value[REDDO2D_PLACEMENT_ACTIVE] != 0);
+    world_created_run(world, row);
 }
 
 void reddo2d_world_put(const Reddo2dWorldCfg *args)
@@ -541,7 +549,7 @@ unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args)
     const unsigned int row = world_made(world, args->object, args->x, args->y);
     if (row != REDDO2D_NONE)
     {
-        world_kind_run(world, row, REDDO2D_EVENT_CREATE);
+        world_created_run(world, row);
     }
     return row;
 }

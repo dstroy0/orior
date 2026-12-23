@@ -258,6 +258,7 @@ void world_tree_placed(Reddo2dWorld *world, unsigned int row, unsigned int up, u
     world->yprevious[row] = world->y[row];
     const Reddo2dTransform next = tree_transform(world, row);
     tree_put(world->passed, row, &next);
+    world_active_followed(world, row);
 }
 
 void world_tree_parented(Reddo2dWorld *world, unsigned int row, unsigned int up, int local)
@@ -298,6 +299,7 @@ void world_tree_parented(Reddo2dWorld *world, unsigned int row, unsigned int up,
         world_ragdoll_carried(world, row, (embed_i64)world->x[row] - now.x, (embed_i64)world->y[row] - now.y);
         // the rows below it go with it, with no way between their places
         world_tree_followed(world, 1u);
+        world_active_followed(world, row);
         return;
     }
     if (up != REDDO2D_NONE)
@@ -307,6 +309,73 @@ void world_tree_parented(Reddo2dWorld *world, unsigned int row, unsigned int up,
         (void)EMBED_CALL(reddo2d_transform.in, Reddo2dTransformCfg, .parent = &parent, .world = &now, .out = &kept);
     }
     tree_put(world->local, row, &kept);
+    world_active_followed(world, row);
+}
+
+void world_created_run(Reddo2dWorld *world, unsigned int row)
+{
+    if (!REDDO2D_ACTIVE(world->flags[row]))
+    {
+        world->flags[row] |= REDDO2D_UNCREATED;
+        return;
+    }
+    world_kind_run(world, row, REDDO2D_EVENT_CREATE);
+}
+
+// The bit REDDO2D_INACTIVE of the row `row` from its own bit and that of each row above it. A change goes into the
+// count of its object and of each parent of the object
+static void tree_active_worked(Reddo2dWorld *world, unsigned int row)
+{
+    unsigned int own = 0u;
+    for (unsigned int above = row; above != REDDO2D_NONE; above = world->parent[above])
+    {
+        own |= world->flags[above] & REDDO2D_INACTIVE_SELF;
+    }
+    const unsigned int inactive = (own != 0u) ? REDDO2D_INACTIVE : 0u;
+    if ((world->flags[row] & REDDO2D_INACTIVE) == inactive)
+    {
+        return;
+    }
+    world->flags[row] = (world->flags[row] & ~REDDO2D_INACTIVE) | inactive;
+    for (unsigned int object = world->object[row]; object != REDDO2D_NONE; object = world->game->objects[object].parent)
+    {
+        world->number[object] = (inactive != 0u) ? (world->number[object] - 1u) : (world->number[object] + 1u);
+    }
+}
+
+void world_active_followed(Reddo2dWorld *world, unsigned int row)
+{
+    // a row with no child follows alone, and else each row of the world can be below it
+    const int alone = world->children[row] == 0u;
+    const unsigned int first = alone ? row : 0u;
+    const unsigned int end = alone ? (row + 1u) : world->count;
+    for (unsigned int at = first; at < end; at += 1u)
+    {
+        if ((world->flags[at] & REDDO2D_ALIVE) != 0u)
+        {
+            tree_active_worked(world, at);
+        }
+    }
+    // an event can stop a row again before its own create event, and that event then goes on to wait
+    for (unsigned int at = first; at < end; at += 1u)
+    {
+        if (REDDO2D_ACTIVE(world->flags[at]) && ((world->flags[at] & REDDO2D_UNCREATED) != 0u))
+        {
+            world->flags[at] &= ~REDDO2D_UNCREATED;
+            world_kind_run(world, at, REDDO2D_EVENT_CREATE);
+        }
+    }
+}
+
+void world_active_put(Reddo2dWorld *world, unsigned int row, int active)
+{
+    const unsigned int own = active ? 0u : REDDO2D_INACTIVE_SELF;
+    if ((world->flags[row] & REDDO2D_INACTIVE_SELF) == own)
+    {
+        return;
+    }
+    world->flags[row] = (world->flags[row] & ~REDDO2D_INACTIVE_SELF) | own;
+    world_active_followed(world, row);
 }
 
 // the place of the value `value` of `transform`, in the order of its values

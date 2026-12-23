@@ -257,6 +257,7 @@ value of its parent, and of the default where it has no parent.
 | `mask_index` | a sprite, whose first frame gives the box of a collision | the sprite |
 | `depth` | the order of the draw: a greater depth draws first | 0 |
 | `visible` | a truth | `true` |
+| `active_self` | a truth: an instance comes active | `true` |
 | `solid` | a truth: the solid tiles of the room stop the instance | `false` |
 | `image_speed` | the frames of the sprite that each step moves, times the speed of the sprite | 1 |
 | `image_xscale`, `image_yscale` | the scale of the sprite across and down, as GameMaker gives it: 1 is no scale, and a scale below 0 also mirrors the sprite | 1 |
@@ -424,6 +425,7 @@ where the game starts. The objects of the first room come after them. The keys a
 | `image_xscale`, `image_yscale` | its scales |
 | `image_angle` | its turn in degrees |
 | `image_alpha` | its opacity, from 0 to 1 |
+| `active_self` | a truth: the instance comes active |
 | `name` | its name, as a GameObject of Unity has one, in quotes where it has a blank |
 | `parent` | the name of its parent, an instance of a line before it |
 
@@ -442,6 +444,14 @@ events. An instance that comes in the play has no parent until a rule gives it o
 The children take the change of their parents two times in a step: after the solid tiles stop the instances, and before
 the view moves. Thus a rule reads the place that a child had at the last of the two. The solid tiles do not stop a child
 that its parent takes along. Two instances with one parent at the top do not push each other.
+
+An instance is active where its own `active_self` is true, and that of each instance above it, as `activeInHierarchy`
+of Unity is. An instance that is not active stays in the world with its values and goes with its parent. It runs no
+event, it does not move, it has no mask and it does not push. Its alarms wait, and its frame stays. It does not draw,
+and it has no light and no shadow caster.
+
+The create event of an instance that comes not active waits until the first time that it is active. An instance that
+never was active ends with no destroy event. These are the rules of `Awake` and `OnDestroy` of Unity.
 
 ## Lights
 
@@ -691,12 +701,12 @@ An action or a condition is a chain: who it moves, a dot, the verb, and the valu
 | `parent.set(<who>)` | the instance gets a parent, and it stays at its place in the room |
 | `parent.set(<who> local)` | the instance gets a parent, and it keeps its values inside its parent |
 | `<variable>.below(<value>)`, `.above`, `.equal` | a condition: the variable is below, above or equal to the value |
-| `number.below(<value>)`, `.above`, `.equal` | a condition of an object: the count of its instances |
+| `number.below(<value>)`, `.above`, `.equal` | a condition of an object: the count of its active instances |
 
 The variables that the world keeps are `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`,
 `gravity_direction`, `friction`, `image_index`, `image_speed`, `image_xscale`, `image_yscale`, `image_alpha`, `depth`,
 `visible`, `sprite_index`, `mask_index`, `strength`, `damping`, `phy_mass`, `phy_rotation`, `phy_angular_velocity`,
-`image_angle`, `local_x`, `local_y`, `local_xscale`, `local_yscale` and `local_angle`. `sprite_index` and `mask_index`
+`image_angle`, `local_x`, `local_y`, `local_xscale`, `local_yscale`, `local_angle` and `active_self`. `sprite_index` and `mask_index`
 take a sprite, and they take `set` alone. A `strength` or a `damping`
 stays from 0 to 1. A place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
 
@@ -709,6 +719,10 @@ instance with no parent has its values of the room in them.
 The `<who>` of `parent.set` is `none`, `self`, `other` in a collision, or an object, whose first instance is the parent.
 `none` takes the instance out of its parent. A parent that is the instance itself, or that is below it, changes nothing.
 Where the object has no instance, the action does nothing.
+
+An action that names an object acts on its active instances alone. An action that writes `active_self` acts on each
+instance of the object, active or not, as `instance_activate_object` of GameMaker does. The variable reads the value
+of the instance itself, and not that of the instances above it.
 
 `phy_mass` is the mass of the body, and a write does not change it. `phy_rotation` is the angle of the body in
 degrees, and `phy_angular_velocity` is its spin in degrees for each second.

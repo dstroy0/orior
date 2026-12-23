@@ -77,7 +77,8 @@ static const char *const s_kept[] = {"x",
                                      "local_y",
                                      "local_xscale",
                                      "local_yscale",
-                                     "local_angle"};
+                                     "local_angle",
+                                     "active_self"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 _Static_assert((sizeof(s_kept) / sizeof(s_kept[0])) <= REDDO2D_VARIABLE_ALARM,
                "the codes of the variables that the world keeps must stay below the codes of the alarms");
@@ -352,9 +353,10 @@ static unsigned int game_value_read(const Reddo2dGame *game, const Reddo2dRule *
         return REDDO2D_UNKNOWN;
     }
     double number = 0.0;
-    unsigned int answer = (action->variable == REDDO2D_VARIABLE_VISIBLE)
-                              ? statement_truth(game_word(chain->argument[0]), &number)
-                              : REDDO2D_NUMBER;
+    unsigned int answer =
+        ((action->variable == REDDO2D_VARIABLE_VISIBLE) || (action->variable == REDDO2D_VARIABLE_ACTIVE))
+            ? statement_truth(game_word(chain->argument[0]), &number)
+            : REDDO2D_NUMBER;
     answer = (answer == REDDO2D_READ) ? answer
                                       : EMBED_CALL(reddo2d_chain.number, Reddo2dChainCfg, .chain_read = chain,
                                                    .argument = 0u, .low = (units == GAME_UNITS_TIME) ? 0.0 : -32768.0,

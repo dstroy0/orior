@@ -22,6 +22,7 @@ const StatementKey g_game_instance_keys[] = {
     {"image_yscale", REDDO2D_PLACEMENT_IMAGE_YSCALE, STATEMENT_NUMBER, 0u},
     {"image_angle", REDDO2D_PLACEMENT_IMAGE_ANGLE, STATEMENT_NUMBER, 0u},
     {"image_alpha", REDDO2D_PLACEMENT_IMAGE_ALPHA, STATEMENT_NUMBER, 0u},
+    {"active_self", REDDO2D_PLACEMENT_ACTIVE, STATEMENT_TRUTH, 0u},
     {"name", INSTANCE_TEXT_NAME, STATEMENT_TEXT, 0u},
     {"parent", INSTANCE_TEXT_PARENT, STATEMENT_TEXT, 0u},
 };
@@ -31,7 +32,7 @@ _Static_assert((sizeof(g_game_instance_keys) / sizeof(g_game_instance_keys[0])) 
                "an instance has a row for each of its keys");
 static const unsigned int s_placement_objects[REDDO2D_PLACEMENT_VALUES] = {
     REDDO2D_OBJECT_DEPTH,        REDDO2D_OBJECT_VISIBLE,     REDDO2D_OBJECT_IMAGE_SPEED, REDDO2D_OBJECT_IMAGE_XSCALE,
-    REDDO2D_OBJECT_IMAGE_YSCALE, REDDO2D_OBJECT_IMAGE_ANGLE, REDDO2D_OBJECT_IMAGE_ALPHA};
+    REDDO2D_OBJECT_IMAGE_YSCALE, REDDO2D_OBJECT_IMAGE_ANGLE, REDDO2D_OBJECT_IMAGE_ALPHA, REDDO2D_OBJECT_ACTIVE};
 
 unsigned int game_instance_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at)
 {

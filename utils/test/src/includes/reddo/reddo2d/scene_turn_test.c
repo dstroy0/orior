@@ -261,6 +261,9 @@ static void turned_checked(void)
     cli_check(shown_of(CHECK_GAME(" image_angle 0.1"), s_atlas_text) &&
                   (instances_shown()->shown[1].type == COMPOSITOR_SPRITE),
               "a turn whose cosine is 1 in 16.16 draws a sprite, as its sine shows it");
+    cli_check(shown_of(CHECK_GAME(" active_self false"), s_atlas_text) && (instances_shown()->shown_count == 1u) &&
+                  !red_at(11u, 8u),
+              "an instance that is not active does not draw");
 }
 
 static void scaled_checked(void)
@@ -384,6 +387,10 @@ static void spot_checked(void)
     cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES " image_xscale -1"), s_atlas_text) &&
                   lamp_is(10.0f, 11.0f, -1.0f, 0.0f),
               "a scale of -1 mirrors the place and the direction of the light");
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES), s_atlas_text) && (s_compositor.surface[0].lamps == 1u) &&
+                  shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES " active_self false"), s_atlas_text) &&
+                  (s_compositor.surface[0].lamps == 0u),
+              "an instance that is not active carries no light");
 }
 
 static void caster_checked(void)
@@ -400,6 +407,12 @@ static void caster_checked(void)
     cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CASTER(" image_yscale 0")), s_atlas_text) &&
                   (s_compositor.surface[0].edges == 0u),
               "a caster of an instance with a scale of 0 casts nothing");
+    // the mark carries the light alone, and the hero is a caster that is not active
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CASTER(" active_self false")) "object mark light torch\n"
+                                                                                  "instance mark 12 12\n",
+                       s_atlas_text) &&
+                  (s_compositor.surface[0].lamps == 1u) && (s_compositor.surface[0].edges == 0u),
+              "an instance that is not active casts no shadow");
     // The mask goes 36000 pixels to the left of the hero, and its box stops at -32756, 32768 pixels to the left
     // of it. The view then goes to 20 pixels, past the hero
     const int whole =

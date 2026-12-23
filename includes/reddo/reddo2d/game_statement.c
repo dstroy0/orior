@@ -60,6 +60,7 @@ const StatementKey g_game_object_keys[] = {
     {"composite", REDDO2D_OBJECT_COMPOSITE, STATEMENT_NUMBER, 0u},
     {"depth", REDDO2D_OBJECT_DEPTH, STATEMENT_NUMBER, 0u},
     {"visible", REDDO2D_OBJECT_VISIBLE, STATEMENT_TRUTH, 0u},
+    {"active_self", REDDO2D_OBJECT_ACTIVE, STATEMENT_TRUTH, 0u},
     {"solid", REDDO2D_OBJECT_SOLID, STATEMENT_TRUTH, 0u},
     {"image_speed", REDDO2D_OBJECT_IMAGE_SPEED, STATEMENT_NUMBER, 0u},
     {"image_xscale", REDDO2D_OBJECT_IMAGE_XSCALE, STATEMENT_NUMBER, 0u},
@@ -98,7 +99,7 @@ const unsigned int g_game_object_keys_count =
 // frames. Its light is at its place, and it has no shadow caster.
 //
 // A caster casts its shadow and cuts at an alpha of 0.1, as a Shadow Caster 2D of Unity does. It has no trim edge and
-// no composite group. The sprite is lit, the tint is white, and the sprite has no turn
+// no composite group. The sprite is lit, the tint is white, and the sprite has no turn. An instance comes active
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -131,7 +132,8 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    0,
                                                                    REDDO2D_FIXED(REDDO2D_MATERIAL_LIT),
                                                                    0x00ffffff,
-                                                                   0};
+                                                                   0,
+                                                                   REDDO2D_FIXED(1)};
 
 unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
 {
@@ -264,9 +266,9 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0,  1.0, 0.0, 1.0, 1.0,  1.0, 1.0, 0.0, 0.0, 0.0,        270.0,
-                                            0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8, 0.5,        0.1,
-                                            0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 0.0, 16777215.0, 0.0};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0, 1.0, 0.0, 1.0,  1.0, 1.0, 1.0, 0.0,        0.0, 0.0, 270.0, 0.0,
+                                            0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8,        0.5, 0.1, 0.26,  0.0,
+                                            0.0, 0.0, 1.0, 0.1,  0.0, 0.0, 0.0, 16777215.0, 0.0, 1.0};
     unsigned int text[10] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(g_game_object_keys), number, object->given);
     record.text = text;

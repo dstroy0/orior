@@ -39,12 +39,25 @@ unsigned int world_rules_bound(const Reddo2dGame *game, unsigned int event, unsi
     return low;
 }
 
-// the first row of `world` whose object is `object` or descends from it, REDDO2D_NONE where none
+// Whether an action on the object `object` reaches the row `row`. It reaches each active instance of the object, and of
+// each object that descends from it. A write of `active_self` reaches those that are not active too, as
+// instance_activate_object of GameMaker does
+static int rule_reaches(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int object, unsigned int row)
+{
+    const int writes = (action->variable == REDDO2D_VARIABLE_ACTIVE) &&
+                       ((action->verb == REDDO2D_VERB_SET) || (action->verb == REDDO2D_VERB_ADD) ||
+                        (action->verb == REDDO2D_VERB_MULTIPLY));
+    const embed_u32 flags = world->flags[row];
+    return (writes ? ((flags & REDDO2D_ALIVE) != 0u) : REDDO2D_ACTIVE(flags)) &&
+           world_kin(world, world->object[row], object);
+}
+
+// The first active row of `world` whose object is `object` or descends from it, REDDO2D_NONE where none
 static unsigned int rule_first(const Reddo2dWorld *world, unsigned int object)
 {
     for (unsigned int row = 0u; row < world->count; row += 1u)
     {
-        if (((world->flags[row] & REDDO2D_ALIVE) != 0u) && world_kin(world, world->object[row], object))
+        if (REDDO2D_ACTIVE(world->flags[row]) && world_kin(world, world->object[row], object))
         {
             return row;
         }
@@ -240,7 +253,7 @@ static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsig
         world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_YSCALE, world->image_yscale[self]);
         world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ANGLE, world->image_angle[self]);
     }
-    world_kind_run(world, row, REDDO2D_EVENT_CREATE);
+    world_created_run(world, row);
 }
 
 // The speed of the layer of the action `action` of the rule `rule` set or added. An action whose layer the room does
@@ -359,7 +372,7 @@ static void rule_run(Reddo2dWorld *world, unsigned int rule, unsigned int self, 
     const unsigned int count = world->count;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        if (((world->flags[row] & REDDO2D_ALIVE) != 0u) && world_kin(world, world->object[row], held->action.object))
+        if (rule_reaches(world, &held->action, held->action.object, row))
         {
             rule_put(world, rule, row, number);
         }
@@ -445,7 +458,7 @@ static void rule_game_run(Reddo2dWorld *world, unsigned int rule)
     const unsigned int count = world->count;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
-        if (((world->flags[row] & REDDO2D_ALIVE) != 0u) && world_kin(world, world->object[row], subject))
+        if (rule_reaches(world, &world->game->rules[rule].action, subject, row))
         {
             rule_run(world, rule, row, REDDO2D_NONE);
         }

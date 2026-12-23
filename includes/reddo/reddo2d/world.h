@@ -60,6 +60,15 @@ _Static_assert(REDDO2D_LIVE_REACHES == PHYSICS_REACHES, "a ragdoll of the world 
 #define REDDO2D_SOLID 4u
 // the bit of an instance that the bottom of a solid tile stopped in its last step
 #define REDDO2D_LANDED 8u
+// The bits of an instance that is not active, as Unity has them. The first is on where its own `active_self` is false.
+// The second is on where that bit is on in the instance or in one above it. The third is on while its create event
+// waits for the first time that the instance is active. Such an instance stays in the world. It runs no event, it does
+// not move, it touches nothing, and it does not draw
+#define REDDO2D_INACTIVE_SELF 16u
+#define REDDO2D_INACTIVE 32u
+#define REDDO2D_UNCREATED 64u
+// whether an instance with the flags `flags_` is in the world and active
+#define REDDO2D_ACTIVE(flags_) (((flags_) & (REDDO2D_ALIVE | REDDO2D_INACTIVE)) == REDDO2D_ALIVE)
 
 // A sprite of a game as the caller gives it: its name, `<atlas>.<region>`, and the count of its frames. Then the
 // frames that one step moves at an image speed of 1, in 16.16. Then the box of its first frame from its origin, in

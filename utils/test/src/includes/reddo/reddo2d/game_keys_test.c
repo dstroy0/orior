@@ -76,9 +76,10 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    cli_check((keys_read(2u) == REDDO2D_READ) && (s_count == 12u) && row_holds("object", "hero", 0u) &&
-                  row_holds("x", "16", 0u) && row_holds("y", "12", 0u) && row_holds("image_angle", "45", 1u) &&
-                  row_empty("image_xscale") && row_empty("name") && row_empty("parent"),
+    cli_check((keys_read(2u) == REDDO2D_READ) && (s_count == (3u + REDDO2D_PLACEMENT_KEYS)) &&
+                  row_holds("object", "hero", 0u) && row_holds("x", "16", 0u) && row_holds("y", "12", 0u) &&
+                  row_holds("image_angle", "45", 1u) && row_empty("active_self") && row_empty("image_xscale") &&
+                  row_empty("name") && row_empty("parent"),
               "an instance gives its object, x and y by their place, then each key of its table");
     cli_check((keys_read(3u) == REDDO2D_READ) && row_holds("name", "hero", 0u) &&
                   row_holds("sprite_index", "dot.move", 1u) && row_holds("light_x", "-4", 1u) &&
