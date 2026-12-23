@@ -280,12 +280,15 @@ CompositorRect runner_pictured(Reddo2dRunner *runner, const RunZoom *zoom, Compo
     }
     if ((part.width > 0) && (part.height > 0))
     {
-        RasterStretchedCfg stretched = {
-            .target = &runner->picture,
-            .source = &runner->view,
-            .place = place,
-            .part = &part,
-            .linear = (zoom->zoomed && (runner->play.game.filter_mode == REDDO2D_FILTER_RETRO_AA)) ? 1u : 0u};
+        const Reddo2dGame *const game = &runner->play.game;
+        // the upscale shows each pixel of the view as a square, and thus no filter softens it
+        const int soft = zoom->zoomed && (game->filter_mode == REDDO2D_FILTER_RETRO_AA) &&
+                         (game->grid_snapping != REDDO2D_SNAPPING_UPSCALE);
+        RasterStretchedCfg stretched = {.target = &runner->picture,
+                                        .source = &runner->view,
+                                        .place = place,
+                                        .part = &part,
+                                        .linear = soft ? 1u : 0u};
         run_source(&zoom->across, width, place.x, place.width, &stretched.from_x, &stretched.from_width);
         run_source(&zoom->down, height, place.y, place.height, &stretched.from_y, &stretched.from_height);
         (void)raster_scale.stretched(&stretched);

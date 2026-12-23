@@ -127,8 +127,9 @@ run of layers with the same lamps and the same casters. A press on a lamp shows 
 
 The command `imp r2d r2d-profiler` shows the 2D profiler in place of the keys, and the game plays. Each row
 gives the last value and the greatest value. The first rows are the times of the frame, its physics, its
-gather, and the planes, field, color and volume of its light. The last rows count the lamps, the edges and
-the commands. A press on a row puts it into the chart at the foot of the frame.
+gather, and the planes, field, color and volume of its light. The next rows count the lamps, the edges and
+the commands. The last rows count the sprites, the atlases, the tilemaps, and the normal, light and shadow
+textures. A press on a row puts it into the chart at the foot of the frame.
 
 ### Spine import
 

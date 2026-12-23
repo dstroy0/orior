@@ -134,7 +134,7 @@ size of the zoom. The texts and the bars of `draw_gui` keep their places and the
 
 The view of a zoom draws at the same scale as before, or at the scale 1 with the upscale, and its picture then
 stretches. The filter of `filter_mode` applies with each crop while the view has another size than the Reference
-Resolution. `point` keeps the pixels of a zoom sharp. A frame between two steps shows a size between those of the two
+Resolution. `point` keeps the pixels of a zoom sharp, and so does the upscale with each filter. A frame between two steps shows a size between those of the two
 steps. Where the memory has no room for a large view, the window shows the part of it that fits, and the game goes on.
 
 The snap of `pixel_snapping` also moves the view and each layer of the map to a whole pixel. The lights stay at their

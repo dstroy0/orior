@@ -668,6 +668,32 @@ static void size_put(int width, int height)
     s_runner.world.view_hprevious = REDDO2D_FIXED(height);
 }
 
+// The filter of the game softens a zoom, and it leaves the squares of the upscale sharp. The view has a size that no
+// whole scale brings to the window
+static void zoom_sharp_checked(void)
+{
+    static const unsigned int snaps[2] = {REDDO2D_SNAPPING_NONE, REDDO2D_SNAPPING_UPSCALE};
+    unsigned int apart[2];
+    int began = 1;
+    view_put(20, 10);
+    s_runner.play.game.view_sized = 1u;
+    size_put(200, 113);
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        s_runner.play.game.filter_mode = REDDO2D_FILTER_POINT;
+        began = began && windowed(REDDO2D_CROP_WINDOWBOX, snaps[at], 1003u, 701u);
+        frame_drawn(1u);
+        frame_kept();
+        s_runner.play.game.filter_mode = REDDO2D_FILTER_RETRO_AA;
+        began = began && windowed(REDDO2D_CROP_WINDOWBOX, snaps[at], 1003u, 701u);
+        frame_drawn(1u);
+        apart[at] = frames_apart();
+    }
+    size_put(FIT_VIEW_WIDTH, FIT_VIEW_HEIGHT);
+    cli_check(began && (apart[0] != 0u), "the filter of the game softens the pixels of a zoom");
+    cli_check(began && (apart[1] == 0u), "a zoom of the upscale keeps each pixel sharp with each filter");
+}
+
 // A frame made part by part has the pixels of a frame made whole. So it is while the view changes its size, and while
 // it has another size than its own. The bar moves in each step, and the frame has no pixel of its last place
 static void zoom_parts_checked(void)
@@ -847,6 +873,7 @@ int program_main(int word_count, char **words)
         parts_checked();
         editor_checked();
         stretch_checked();
+        zoom_sharp_checked();
         zoom_parts_checked();
         zoom_margins_checked();
         zoom_most_checked();
