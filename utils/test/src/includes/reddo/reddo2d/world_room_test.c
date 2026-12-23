@@ -17,6 +17,7 @@ static Reddo2dWorld s_world;
 static Reddo2dMap s_one;
 static Reddo2dMap s_two;
 static Reddo2dMap s_other;
+static Reddo2dMap s_solid;
 
 static const char s_text[] = "game rooms\n"
                              "view 64 48\n"
@@ -51,6 +52,23 @@ static const char s_one_text[] =
 // a room of 8 by 2 tiles with the hero alone
 static const char s_two_text[] =
     "<map orientation=\"orthogonal\" width=\"8\" height=\"2\" tilewidth=\"16\" tileheight=\"16\">\n"
+    " <objectgroup><object type=\"hero\" x=\"8\" y=\"8\"/></objectgroup>\n"
+    "</map>\n";
+
+// the game of a solid hero, and a room of 4 by 3 tiles whose row 1 is solid
+static const char s_solid_text[] = "game solid\n"
+                                   "view 64 48\n"
+                                   "atlas a a.atlas\n"
+                                   "map one one.tmx\n"
+                                   "map two two.tmx\n"
+                                   "object hero sprite_index a.hero solid true\n"
+                                   "object coin sprite_index a.coin\n";
+static const char s_solid_map[] =
+    "<map orientation=\"orthogonal\" width=\"4\" height=\"3\" tilewidth=\"16\" tileheight=\"16\">\n"
+    " <tileset firstgid=\"1\" name=\"t\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"2\" columns=\"2\">\n"
+    "  <tile id=\"1\"><properties><property name=\"solid\" type=\"bool\" value=\"true\"/></properties></tile>\n"
+    " </tileset>\n"
+    " <layer name=\"ground\" width=\"4\" height=\"3\"><data encoding=\"csv\">1,1,1,1,2,2,2,2,1,1,1,1</data></layer>\n"
     " <objectgroup><object type=\"hero\" x=\"8\" y=\"8\"/></objectgroup>\n"
     "</map>\n";
 
@@ -181,6 +199,43 @@ static void flat_checked(void)
               "a mask with a scale of 0 touches no tile");
 }
 
+// The solid hero with the image scale `xscale` goes from 8, 8 by `across` and `down` for one step, with the tiles of
+// the row 1 solid. Its place goes into `place`, and the answer is 1 where the world begins
+static int walked(embed_i32 xscale, embed_i32 across, embed_i32 down, embed_i32 place[2])
+{
+    unsigned int line = 0u;
+    if ((game_of(s_solid_text) != REDDO2D_READ) || (begun(&s_solid, &s_two, &line) != REDDO2D_READ))
+    {
+        return 0;
+    }
+    const unsigned int hero = row_of("hero");
+    s_world.x[hero] = REDDO2D_FIXED(8);
+    s_world.y[hero] = REDDO2D_FIXED(8);
+    s_world.hspeed[hero] = across;
+    s_world.vspeed[hero] = down;
+    s_world.image_xscale[hero] = xscale;
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
+    place[0] = s_world.x[hero];
+    place[1] = s_world.y[hero];
+    return 1;
+}
+
+static void solid_checked(void)
+{
+    embed_i32 place[2] = {0, 0};
+    cli_check(map_of(&s_solid, s_solid_map) == REDDO2D_READ, "the map with a solid row reads");
+    cli_check(walked(REDDO2D_FIXED(1), 0, REDDO2D_FIXED(6), place) && (place[1] == REDDO2D_FIXED(12)),
+              "a solid instance stops at the solid row");
+    cli_check(walked(0, 0, REDDO2D_FIXED(6), place) && (place[1] == REDDO2D_FIXED(14)),
+              "a solid instance whose mask has no area stops at no solid tile");
+    // the right edge of a mask 12000 times as wide goes past the end of the places
+    cli_check(walked(REDDO2D_FIXED(12000), REDDO2D_FIXED(3), REDDO2D_FIXED(6), place) &&
+                  (place[0] == REDDO2D_FIXED(11)) && (place[1] == REDDO2D_FIXED(12)),
+              "a mask that goes past the end of the places moves across, and the solid row stops it");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_solid, .owner = g_view_owner);
+    cli_check(game_of(s_text) == REDDO2D_READ, "the game of the rooms reads again");
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -213,6 +268,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     rooms_checked();
     flat_checked();
+    solid_checked();
     refusals_checked();
     return cli_on_check();
 }

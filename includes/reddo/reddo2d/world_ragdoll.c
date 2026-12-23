@@ -235,13 +235,13 @@ static void ragdoll_followed(Reddo2dWorld *world, unsigned int row, const Physic
     world->hspeed[row] = ragdoll->x[0] - ragdoll->x_previous[0];
     const embed_i32 move = (ragdoll->x[0] - offset) - world->x[row];
     PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
-    const embed_i32 left = box.left;
-    const int solid = (world->tiles != NULL) && ((world->flags[row] & REDDO2D_SOLID) != 0u);
-    if (solid)
+    embed_i32 went[2] = {move, 0};
+    if (world_stopped(world, row, &box))
     {
-        (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box, .dx = move);
+        (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box, .dx = move,
+                         .went_out = went);
     }
-    world->x[row] += solid ? (box.left - left) : move;
+    world->x[row] += went[0];
 }
 
 // `place` mirrored about `axis`

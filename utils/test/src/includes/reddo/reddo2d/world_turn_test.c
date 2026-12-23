@@ -87,6 +87,18 @@ static const char s_ways_text[] = "game ways\n"
                                   "create.hanger instance.create(two relative px 0 3)\n"
                                   "step.ball physics_apply_impulse(px 5 0)\n";
 
+// The game of the masses. The ball and the tall one take an impulse as they come, and then another scale
+static const char s_masses_text[] = "game masses\n"
+                                    "atlas a a.atlas\n"
+                                    "object ball sprite_index a.hero\n"
+                                    "object tall sprite_index a.hero\n"
+                                    "instance ball 20 20\n"
+                                    "instance tall 60 20\n"
+                                    "create.ball physics_apply_impulse(px 1 0)\n"
+                                    "create.tall physics_apply_impulse(px 1 0)\n"
+                                    "key.Right.pressed ball.image_xscale.set(2)\n"
+                                    "key.Right.pressed tall.image_yscale.set(-3)\n";
+
 // the root of each frame of the walk and of the next frame: each frame moves the root 4 pixels across
 static const embed_i32 s_walk_roots[2][2] = {{0, REDDO2D_FIXED(4)}, {REDDO2D_FIXED(4), REDDO2D_FIXED(8)}};
 
@@ -268,6 +280,16 @@ static void ways_checked(void)
     cli_check(place_is("walker", 100, 32), "the root motion goes along the turn at the scale");
 }
 
+static void masses_checked(void)
+{
+    cli_check(begun(s_masses_text) == REDDO2D_READ, "the world of the masses begins");
+    cli_check((s_world.hspeed[row_of("ball")] != 0) && (mass_of("ball") == REDDO2D_FIXED(8)),
+              "an impulse moves a ball, and its mass stays");
+    pressed("Right");
+    cli_check((mass_of("ball") == REDDO2D_FIXED(16)) && (mass_of("tall") == REDDO2D_FIXED(24)),
+              "a write of a scale after an impulse changes the mass");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -277,5 +299,6 @@ int program_main(int word_count, char **words)
     digests_checked();
     boxes_checked();
     ways_checked();
+    masses_checked();
     return cli_on_check();
 }

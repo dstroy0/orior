@@ -122,14 +122,14 @@ static PhysicsBox step_pushbox(const Reddo2dWorld *world, unsigned int row)
 // limp ragdoll. A row that is not solid takes the move that its ragdoll can make
 static embed_i32 step_push_room(const Reddo2dWorld *world, unsigned int row, embed_i32 move)
 {
-    if ((world->tiles == NULL) || ((world->flags[row] & REDDO2D_SOLID) == 0u) || (move == 0))
-    {
-        return world_ragdoll_room(world, row, move);
-    }
     PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
-    const embed_i32 left = box.left;
-    (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box, .dx = move);
-    return world_ragdoll_room(world, row, box.left - left);
+    embed_i32 went[2] = {move, 0};
+    if (world_stopped(world, row, &box) && (move != 0))
+    {
+        (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box, .dx = move,
+                         .went_out = went);
+    }
+    return world_ragdoll_room(world, row, went[0]);
 }
 
 // Each two rows whose pushboxes overlap move apart across, each by half of the overlap past STEP_PUSH_REST. Where the
@@ -176,7 +176,8 @@ static void step_pushes(Reddo2dWorld *world, unsigned int count)
 }
 
 // Each solid row moved again from its place before the motion, against the solid tiles of the room. A side that stops
-// takes the speed of its axis to 0. A row that a bottom stops has the landed bit until a step where no bottom stops it
+// takes the speed of its axis to 0. A row that a bottom stops has the landed bit until a step where no bottom stops it.
+// A mask with no area stops at no solid tile
 static void step_walls(Reddo2dWorld *world, unsigned int count)
 {
     for (unsigned int row = 0u; (world->tiles != NULL) && (row < count); row += 1u)
@@ -186,13 +187,15 @@ static void step_walls(Reddo2dWorld *world, unsigned int count)
             continue;
         }
         PhysicsBox box = world_box(world, row, world->xprevious[row], world->yprevious[row]);
-        const embed_i32 left = box.left - world->xprevious[row];
-        const embed_i32 top = box.top - world->yprevious[row];
-        const unsigned int hits =
-            EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box,
-                       .dx = world->x[row] - world->xprevious[row], .dy = world->y[row] - world->yprevious[row]);
-        world->x[row] = box.left - left;
-        world->y[row] = box.top - top;
+        // each difference and each sum wraps through 32 bits without a fault, as the motion adds
+        embed_i32 went[2] = {(embed_i32)((embed_u32)world->x[row] - (embed_u32)world->xprevious[row]),
+                             (embed_i32)((embed_u32)world->y[row] - (embed_u32)world->yprevious[row])};
+        const unsigned int hits = world_stopped(world, row, &box)
+                                      ? EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box,
+                                                   .dx = went[0], .dy = went[1], .went_out = went)
+                                      : 0u;
+        world->x[row] = (embed_i32)((embed_u32)world->xprevious[row] + (embed_u32)went[0]);
+        world->y[row] = (embed_i32)((embed_u32)world->yprevious[row] + (embed_u32)went[1]);
         world->hspeed[row] = ((hits & (PHYSICS_HIT_LEFT | PHYSICS_HIT_RIGHT)) != 0u) ? 0 : world->hspeed[row];
         world->vspeed[row] = ((hits & (PHYSICS_HIT_TOP | PHYSICS_HIT_BOTTOM)) != 0u) ? 0 : world->vspeed[row];
         world->flags[row] = ((hits & PHYSICS_HIT_BOTTOM) != 0u) ? (world->flags[row] | REDDO2D_LANDED)

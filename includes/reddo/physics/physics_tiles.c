@@ -182,12 +182,31 @@ static void tiles_free_at(const PhysicsTiles *tiles, const embed_i32 *across_edg
     }
 }
 
+// `value` kept inside the places of 32 bits
+static embed_i32 tiles_kept(embed_i64 value)
+{
+    const embed_i64 raised = (value < -2147483647LL) ? -2147483647LL : value;
+    // the value lies inside 32 bits
+    return (embed_i32)((raised > 2147483647LL) ? 2147483647LL : raised);
+}
+
+// The box `box` moved by `across` and `down`, and the move added to `went`. An edge past the places stays at their end
+static void tiles_box_moved(PhysicsBox *box, embed_i64 across, embed_i64 down, embed_i64 *went)
+{
+    box->left = tiles_kept(box->left + across);
+    box->right = tiles_kept(box->right + across);
+    box->top = tiles_kept(box->top + down);
+    box->bottom = tiles_kept(box->bottom + down);
+    went[0] += across;
+    went[1] += down;
+}
+
 // The box `box` taken off the solid tiles that it lies on, by the least move that puts it on open tiles inside the
 // grid. The move goes down by none, or by the lines up, or by the lines down, each with the least move across at that
 // place. Thus a box where a wall meets a floor goes up and across. Of two moves of one size, the first in the order
 // up, none, down goes, and then none, left, right. A box on no solid tile, or with no open place, stays. The answer
-// holds the PHYSICS_HIT_* bit of each side that the solid tiles were on
-static unsigned int tiles_freed(const PhysicsTiles *tiles, PhysicsBox *box)
+// holds the PHYSICS_HIT_* bit of each side that the solid tiles were on, and `went` takes the move
+static unsigned int tiles_freed(const PhysicsTiles *tiles, PhysicsBox *box, embed_i64 *went)
 {
     const embed_i64 size = tiles->size;
     const embed_i64 rows[2] = {tiles_index(box->top, size), tiles_index((embed_i64)box->bottom - 1, size)};
@@ -216,33 +235,28 @@ static unsigned int tiles_freed(const PhysicsTiles *tiles, PhysicsBox *box)
     {
         return 0u;
     }
-    // a move out of the solid tiles is below the size of the grid, inside the range of a place
-    const embed_i32 across = (embed_i32)best[1];
-    const embed_i32 down = (embed_i32)best[2];
-    box->left += across;
-    box->right += across;
-    box->top += down;
-    box->bottom += down;
-    return ((across < 0) ? PHYSICS_HIT_RIGHT : 0u) | ((across > 0) ? PHYSICS_HIT_LEFT : 0u) |
-           ((down < 0) ? PHYSICS_HIT_BOTTOM : 0u) | ((down > 0) ? PHYSICS_HIT_TOP : 0u);
+    tiles_box_moved(box, best[1], best[2], went);
+    return ((best[1] < 0) ? PHYSICS_HIT_RIGHT : 0u) | ((best[1] > 0) ? PHYSICS_HIT_LEFT : 0u) |
+           ((best[2] < 0) ? PHYSICS_HIT_BOTTOM : 0u) | ((best[2] > 0) ? PHYSICS_HIT_TOP : 0u);
 }
 
 unsigned int physics_tiles_moved(const PhysicsCfg *args)
 {
     const PhysicsTiles *const tiles = args->tiles;
     PhysicsBox *const box = args->box;
-    unsigned int hit = tiles_freed(tiles, box);
+    embed_i64 went[2] = {0, 0};
+    unsigned int hit = tiles_freed(tiles, box, went);
     const embed_i32 across_edges[2] = {box->left, box->right};
     const embed_i64 rows[2] = {tiles_index(box->top, tiles->size),
                                tiles_index((embed_i64)box->bottom - 1, tiles->size)};
-    const embed_i32 dx = tiles_axis(tiles, 1, across_edges, rows, args->dx, &hit);
-    box->left += dx;
-    box->right += dx;
+    tiles_box_moved(box, tiles_axis(tiles, 1, across_edges, rows, args->dx, &hit), 0, went);
     const embed_i32 down_edges[2] = {box->top, box->bottom};
     const embed_i64 columns[2] = {tiles_index(box->left, tiles->size),
                                   tiles_index((embed_i64)box->right - 1, tiles->size)};
-    const embed_i32 dy = tiles_axis(tiles, 0, down_edges, columns, args->dy, &hit);
-    box->top += dy;
-    box->bottom += dy;
+    tiles_box_moved(box, 0, tiles_axis(tiles, 0, down_edges, columns, args->dy, &hit), went);
+    for (unsigned int axis = 0u; (axis < 2u) && (args->went_out != NULL); axis += 1u)
+    {
+        args->went_out[axis] = tiles_kept(went[axis]);
+    }
     return hit;
 }

@@ -292,7 +292,8 @@ void physics_body_boxed(const PhysicsCfg *args);
 
 // The box `box` moved by `dx` across, then by `dy` down, against `tiles`. Each move stops at the edge of the first
 // solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops, and for the side of the solid
-// tiles that a box goes off.
+// tiles that a box goes off. The whole move goes into `went_out`, across and then down, NULL for none. An edge that
+// goes past the end of the places stays at that end, and the move does not change by it.
 //
 // A box that lies on a solid tile first goes off it to open tiles inside the grid. That move goes down to the edge of
 // a row, or not down. It also goes across to the edge of a column, or not across. Of these, the move with the least
@@ -401,6 +402,7 @@ struct PhysicsCfg
     PhysicsBox *box;
     embed_i32 dx;
     embed_i32 dy;
+    embed_i32 *went_out;
     PhysicsRagdoll *ragdoll;
     embed_i32 stiffness;
     embed_i32 falloff;

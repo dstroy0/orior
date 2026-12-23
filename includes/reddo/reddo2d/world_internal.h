@@ -32,6 +32,13 @@ EMBED_INLINE embed_i32 world_kept(embed_i64 value)
     return (embed_i32)((raised > 2147483647LL) ? 2147483647LL : raised);
 }
 
+// Whether the solid tiles of the room stop the row, whose mask has the box `box`. A mask with no area stops at none
+EMBED_INLINE int world_stopped(const Reddo2dWorld *world, unsigned int row, const PhysicsBox *box)
+{
+    return (world->tiles != NULL) && ((world->flags[row] & REDDO2D_SOLID) != 0u) && (box->right > box->left) &&
+           (box->bottom > box->top);
+}
+
 // The first rule of the event `event`, the object `object`, the other object `other` and the detail `detail`, or the
 // rule after the last of them where `after` is 1. A binary search of the sorted rules finds it
 unsigned int world_rules_bound(const Reddo2dGame *game, unsigned int event, unsigned int object, unsigned int other,
