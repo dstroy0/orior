@@ -19,7 +19,7 @@ typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 
 // The `length` bytes at `text`, the JSON or the binary of a skeleton of Spine, written onto `text_out` as the text of
 // the skeleton `name`. The version at the start of a binary tells it from a JSON. The tables of the import take cells
-// of the temporary tier from `owner`, and give them back before the call returns. Each member but the three below is
+// of the temporary tier from `owner`, and give them back before the call returns. Each member but the four below is
 // necessary. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_MARKUP for a file that does not read as JSON, and REDDO2D_UNREAD for a binary that ends too early.
 // - REDDO2D_UNKNOWN for a version before 3.5, and for a key or a word that the format does not hold.
@@ -38,8 +38,19 @@ typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 //
 // Where `notes_out` is not NULL, the import puts its notes on it, one on each line as `<line>: <text>`. A note names a
 // thing that the import takes with a change, or a member of the file that it does not know. The line is 0 for a binary.
-// A refusal keeps the notes before it
+// A refusal keeps the notes before it.
+//
+// Where `boxed_out` is not NULL, it gets 1 where the head has its place and its size, else 0. A head before version 3.8
+// gives a size and no place. The text then has no `x` and no `y`, and reddo2d_spine_boxed closes it. With NULL, the
+// place that is not there is 0
 unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args);
+// The box of the setup pose of the skeleton at `text_out`, put at the end of that text as `x`, `y` and `size`. The text
+// holds that skeleton alone. A read of a skeleton takes the last line of each of the three.
+//
+// A skeleton with no region and no mesh of a size gets `size 1 1`. The cell comes from `owner` on the temporary tier,
+// and goes back before the call returns. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or a refusal of the read of the
+// skeleton, with its line in `line_out`. A refusal leaves the text as it is (spine_box.c)
+unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args);
 // The image `name` of Spine put into `file_out`, REDDO2D_CHAIN_BYTES bytes, as the path of its PNG file in the folder
 // of the art, with no `.png`. Where nothing but digits follows the last `_` of the name, that `_` becomes `-`, as the
 // digits would else give the index of a frame (png_art.h). The import names each image of an attachment by the part of
@@ -77,6 +88,7 @@ struct Reddo2dSpineCfg
     unsigned int *line_out;
     PlatformText *notes_out;
     unsigned int *late_out;
+    unsigned int *boxed_out;
     char *images_out;
     char *file_out;
     const char *path;
@@ -89,12 +101,14 @@ typedef struct
     unsigned int (*imported)(const Reddo2dSpineCfg *args);
     unsigned int (*image_named)(const Reddo2dSpineCfg *args);
     unsigned int (*cut)(const Reddo2dSpineCfg *args);
+    unsigned int (*boxed)(const Reddo2dSpineCfg *args);
 } Reddo2dSpineNs;
-EMBED_TABLE_LAYOUT(Reddo2dSpineNs, imported, image_named, cut);
+EMBED_TABLE_LAYOUT(Reddo2dSpineNs, imported, image_named, cut, boxed);
 EMBED_TABLE_STORAGE Reddo2dSpineNs reddo2d_spine EMBED_UNUSED = {
     .imported = reddo2d_spine_imported,
     .image_named = reddo2d_spine_image_named,
     .cut = reddo2d_spine_cut,
+    .boxed = reddo2d_spine_boxed,
 };
 
 #endif

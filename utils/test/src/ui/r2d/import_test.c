@@ -86,6 +86,12 @@ static const char s_odd[] = "{\"skeleton\":{\"spine\":\"5.0.00\"},\n\"bones\":[{
 // the head of a binary of version 5.0 that ends after its version
 static const unsigned char s_head[] = {0, 0, 0, 0, 0, 0, 0, 0, 7, '5', '.', '0', '.', '0', '0'};
 
+// a JSON of version 3.7, whose head has a size and no place, with a region round 10, 50
+static const char s_early[] =
+    "{\"skeleton\":{\"spine\":\"3.7.94\",\"width\":4,\"height\":4},\"bones\":[{\"name\":\"root\",\"x\":10}],"
+    "\"slots\":[{\"name\":\"body\",\"bone\":\"root\",\"attachment\":\"art\"}],"
+    "\"skins\":{\"default\":{\"body\":{\"art\":{\"y\":50,\"width\":40,\"height\":100}}}}}";
+
 int program_main(int word_count, char **words)
 {
     (void)words;
@@ -129,5 +135,10 @@ int program_main(int word_count, char **words)
     file_made("odd.json", s_odd, sizeof(s_odd) - 1u);
     cli_check((imported("odd.skel") == 0) && text_has(s_said, "refused odd.json:2: "),
               "a JSON beside a binary that does not read either is a refusal at its own line");
+    file_made("early.json", s_early, sizeof(s_early) - 1u);
+    cli_check(imported("early.json") == 1, "a JSON of version 3.7 imports");
+    file_read("early.skeleton");
+    cli_check(text_has(s_file, "skeleton early\nsize 4 4\n") && text_has(s_file, "\nx -10\ny -100\nsize 40 100\n"),
+              "the box of the setup pose gives the place and the size of a head with no place");
     return cli_on_check();
 }

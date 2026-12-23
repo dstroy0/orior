@@ -5,7 +5,8 @@
 // target, and an ik of two bones puts the end of the child on its target. A transform constraint gives a bone the
 // turn of its target, and the child of that bone takes its matrix again. A curve gives its value at a percent.
 //
-// A key with a curve of its own takes each value through its own bezier
+// A key with a curve of its own takes each value through its own bezier. The box of the pose goes round its regions and
+// its meshes
 #include "../../../../../../includes/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
@@ -365,6 +366,57 @@ static void state_checked(void)
     cli_check(posed(s_flat_state) == REDDO2D_WORD_COUNT, "a state on a key of an attachment refuses");
 }
 
+// a region that turns by 90 degrees, with its center at 10, -50
+static const char s_boxed[] = "skeleton boxed\n"
+                              "bone root x 10\n"
+                              "slot root.body attachment art\n"
+                              "skin default\n"
+                              "attachment root.body.art region y -50 rotation 90 width 100 height 40\n"
+                              "end\n";
+
+// A region with a scale on a bone that turns, and a mesh that goes past it to the right and down. The `boundingbox`,
+// the attachment that no `slot` shows and the point give no side
+static const char s_boxes[] = "skeleton boxes\n"
+                              "bone root\n"
+                              "bone root.arm x 20 rotation 90\n"
+                              "slot root.arm.hand attachment art\n"
+                              "slot root.cloth attachment net\n"
+                              "slot root.hit attachment area\n"
+                              "slot root.tip attachment dot\n"
+                              "skin default\n"
+                              "attachment root.arm.hand.art region scaleX 2 width 10 height 4\n"
+                              "attachment root.arm.hand.far region x 500 width 10 height 4\n"
+                              "attachment root.cloth.net mesh width 4 height 4 hull 3\n"
+                              "uvs 0 0 1 0 0 1\n"
+                              "triangles 0 1 2\n"
+                              "vertices 0 0 40 0 0 60\n"
+                              "end\n"
+                              "attachment root.hit.area boundingbox\n"
+                              "vertices -900 0 900 0 0 900\n"
+                              "end\n"
+                              "attachment root.tip.dot point x -900\n"
+                              "end\n";
+
+// The box of the regions and the meshes of a pose, and a pose with nothing that has a size
+static void box_checked(void)
+{
+    float positions[8];
+    float box[4] = {7.0f, 7.0f, 7.0f, 7.0f};
+    cli_check((posed(s_boxed) == REDDO2D_READ) &&
+                  EMBED_CALL(reddo2d_pose.boxed, Reddo2dPoseCfg, .pose_read = &s_pose, .positions_out = positions,
+                             .room = 8u, .box_out = box) &&
+                  near(box[0], -10.0f) && near(box[1], -100.0f) && near(box[2], 30.0f) && near(box[3], 0.0f),
+              "the box of a region that turns by 90 is 40 across and 100 down");
+    cli_check((posed(s_boxes) == REDDO2D_READ) &&
+                  EMBED_CALL(reddo2d_pose.boxed, Reddo2dPoseCfg, .pose_read = &s_pose, .positions_out = positions,
+                             .room = 8u, .box_out = box) &&
+                  near(box[0], 0.0f) && near(box[1], -10.0f) && near(box[2], 40.0f) && near(box[3], 60.0f),
+              "the box goes round a region with a scale and a mesh, and round nothing else");
+    cli_check((posed(s_wave) == REDDO2D_READ) && !EMBED_CALL(reddo2d_pose.boxed, Reddo2dPoseCfg, .pose_read = &s_pose,
+                                                             .positions_out = positions, .room = 8u, .box_out = box),
+              "a pose of points has no box");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -378,5 +430,6 @@ int program_main(int word_count, char **words)
     own_curve_checked();
     rest_checked();
     state_checked();
+    box_checked();
     return cli_on_check();
 }

@@ -140,7 +140,11 @@ static const SpineRow s_event_rows[] = {
     {"volume", "volume", SPINE_ROW_NUMBER, 0u, 1.0}, {"balance", "balance", SPINE_ROW_NUMBER, 0u, 0.0}};
 
 // The head: the name, the box round the setup pose, and the keys after it. Spine puts the box from its y up, and the
-// format from its y down. The answer is REDDO2D_READ, or a refusal of a read
+// format from its y down.
+//
+// From version 3.8 the head gives its place, and a side that is not there is 0. Before it, a head gives its size alone.
+// The text then has no place, where the caller closes the head with the box of the setup pose. The answer is
+// REDDO2D_READ, or a refusal of a read
 static unsigned int spine_head_written(SpineImport *import, const char *name)
 {
     VerbaLinea *const out = import->out;
@@ -154,12 +158,22 @@ static unsigned int spine_head_written(SpineImport *import, const char *name)
     }
     mmgr_line_put(out, "skeleton");
     spine_word_put(out, name);
-    mmgr_line_put(out, "\nx");
-    spine_number_put(out, box[0]);
-    mmgr_line_put(out, "\ny");
-    spine_number_put(out, -(box[1] + box[3]));
+    const embed_bool sized = (box[2] > 0.0) && (box[3] > 0.0);
+    const embed_bool placed = (import->version >= SPINE_VERSION(3u, 8u)) || (spine_member(import, head, "x") != 0u) ||
+                              (spine_member(import, head, "y") != 0u);
+    if ((import->boxed == NULL) || placed || !sized)
+    {
+        mmgr_line_put(out, "\nx");
+        spine_number_put(out, box[0]);
+        mmgr_line_put(out, "\ny");
+        spine_number_put(out, -(box[1] + box[3]));
+    }
+    if (import->boxed != NULL)
+    {
+        *import->boxed = (placed && sized) ? 1u : 0u;
+    }
     mmgr_line_ch(out, '\n');
-    if ((box[2] > 0.0) && (box[3] > 0.0))
+    if (sized)
     {
         mmgr_line_put(out, "size");
         spine_number_put(out, box[2]);

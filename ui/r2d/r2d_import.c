@@ -10,8 +10,9 @@
 //
 // A refusal names the file, the line and the reason. A refusal of a binary names no line. A note of the import goes to
 // the standard error and to the Console in the same form, as the import then goes on. A binary of a version after 4.3
-// that does not read gives its place to the JSON of its name beside it. Then r2d starts on the skeleton, as tab starts
-// it (ui/gui/src/window_r2d.c)
+// that does not read gives its place to the JSON of its name beside it. Where the file has no place or no size for the
+// head, the box of the setup pose gives both. Then r2d starts on the skeleton, as tab starts it
+// (ui/gui/src/window_r2d.c)
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/art.h"
 #include "../../includes/reddo/reddo2d/spine.h"
@@ -137,10 +138,10 @@ static void r2d_import_notes_said(const char *path, PlatformText *notes)
 // The file at the whole path `json`, a JSON or a binary, imported into the text `text` as the skeleton `name`. The file
 // goes once into a temporary cell at its size, as the bake reads a file (r2d_bake.c). The line of a refusal goes into
 // `line_out`, and the folder of the art into `images`. The notes go onto `notes`, and `late` gets 1 for a version after
-// 4.3. The answer is that of the import, or REDDO2D_UNREAD, REDDO2D_TOO_LARGE or REDDO2D_NO_CELL where the file does
-// not read
+// 4.3. `boxed` gets 1 where the head has its place and its size. The answer is that of the import, or REDDO2D_UNREAD,
+// REDDO2D_TOO_LARGE or REDDO2D_NO_CELL where the file does not read
 static unsigned int r2d_import_read(const char *json, const char *name, PlatformText *text, PlatformText *notes,
-                                    unsigned int *line_out, char *images, unsigned int *late)
+                                    unsigned int *line_out, char *images, unsigned int *late, unsigned int *boxed)
 {
     *late = 0u;
     unsigned long long size = 0ULL;
@@ -158,7 +159,7 @@ static unsigned int r2d_import_read(const char *json, const char *name, Platform
         // the text is below REDDO2D_FILE_BYTES, which an unsigned int holds
         answer = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = bytes, .length = (unsigned int)got,
                             .name = name, .text_out = text, .owner = g_skeleton_owner, .line_out = line_out,
-                            .images_out = images, .notes_out = notes, .late_out = late);
+                            .images_out = images, .notes_out = notes, .late_out = late, .boxed_out = boxed);
     }
     if (bytes != NULL)
     {
@@ -171,13 +172,13 @@ static unsigned int r2d_import_read(const char *json, const char *name, Platform
 // binary of a version after 4.3 that does not read takes the JSON of its name beside it, where that file is there. A
 // note then names the reason and the JSON. `path` and `json` become the paths of that JSON
 static unsigned int r2d_import_found(char *path, char *json, const char *name, PlatformText *text,
-                                     unsigned int *line_out, char *images)
+                                     unsigned int *line_out, char *images, unsigned int *boxed)
 {
     // the notes grow with the file, and so they take the movable tier, as the text of the import does
     PlatformText notes;
     platform_text_begun(&notes, REDDO2D_FILE_BYTES, platform_place_g_skeleton_owner, PLATFORM_TIER_MOVABLE);
     unsigned int late = 0u;
-    unsigned int answer = r2d_import_read(json, name, text, &notes, line_out, images, &late);
+    unsigned int answer = r2d_import_read(json, name, text, &notes, line_out, images, &late, boxed);
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN);
     const size_t whole = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = PATH_MAX_LEN);
     if ((answer != REDDO2D_READ) && (late != 0u) && r2d_path_ends(path, s_binary_end))
@@ -199,7 +200,7 @@ static unsigned int r2d_import_found(char *path, char *json, const char *name, P
             mmgr_line_put(&line, path);
             r2d_import_note_said(binary, "0", 1u, instead, mmgr_line_finish(&line));
             platform_text_cut(&notes, 0ULL);
-            answer = r2d_import_read(json, name, text, &notes, line_out, images, &late);
+            answer = r2d_import_read(json, name, text, &notes, line_out, images, &late, boxed);
         }
     }
     r2d_import_notes_said(path, &notes);
@@ -418,7 +419,14 @@ int r2d_import_run(const R2dCfg *args)
         // the path fits, as the path of the skeleton is longer
         mmgr_line_put(&source_line, path);
         (void)mmgr_line_finish(&source_line);
-        const unsigned int answer = r2d_import_found(source, json, name, &text, &line, images);
+        unsigned int boxed = 0u;
+        const unsigned int answer = r2d_import_found(source, json, name, &text, &line, images, &boxed);
+        // a text that the box refuses still goes out, and the refusal names its line
+        unsigned int box_line = 0u;
+        const unsigned int box_answer = ((answer == REDDO2D_READ) && (boxed == 0u))
+                                            ? EMBED_CALL(reddo2d_spine.boxed, Reddo2dSpineCfg, .text_out = &text,
+                                                         .owner = g_skeleton_owner, .line_out = &box_line)
+                                            : REDDO2D_READ;
         const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&text) : NULL;
         written = (bytes != NULL) && platform_file_written(whole, bytes, platform_text_size(&text));
         if (answer != REDDO2D_READ)
@@ -440,6 +448,11 @@ int r2d_import_run(const R2dCfg *args)
             if (!cut)
             {
                 r2d_import_refusal_put(&why_line, refused, cut_line, cut_answer);
+            }
+            else if (box_answer != REDDO2D_READ)
+            {
+                r2d_import_refusal_put(&why_line, relative, box_line, box_answer);
+                cut = 0;
             }
         }
         platform_text_ended(&text);

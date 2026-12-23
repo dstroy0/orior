@@ -92,7 +92,8 @@ typedef struct
 //
 // Then come the keys of one animation with their count, and the owner of the cells. Then comes the node of the last
 // read, for the line of a refusal. Last are the text of the notes, NULL for none, and the table of the unknown members
-// with their count. The walk of the members counts them where the table is NULL
+// with their count. The walk of the members counts them where the table is NULL. `boxed` gets whether the head has its
+// place and its size, NULL where the caller does not close the head
 typedef struct
 {
     const char *text;
@@ -111,6 +112,7 @@ typedef struct
     PlatformText *notes;
     SpineUnknown *unknown;
     unsigned int unknown_count;
+    unsigned int *boxed;
 } SpineImport;
 
 // The kinds of a value of a row. They are a number, a truth, a word, and a text in double quotes where it holds a

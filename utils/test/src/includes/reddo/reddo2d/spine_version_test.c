@@ -4,7 +4,8 @@
 // after 4.3, and a file with no version, read as 4.3 with a note. A number and a truth in quotes read as themselves.
 // The bytes of a binary tell its version, and no JSON reads as a binary.
 //
-// A member that the import does not know gives one note for each name of a table, with its line
+// A member that the import does not know gives one note for each name of a table, with its line. The head of a file
+// before version 3.8 has no place, and the box of the setup pose closes it
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/spine.h"
 #include "../../../../../../includes/reddo/reddo2d/spine_binary_internal.h"
@@ -16,6 +17,8 @@ static char s_text[CHECK_TEXT];
 static char s_notes[CHECK_TEXT];
 // whether the version of the last file is after 4.3
 static unsigned int s_late;
+// whether the head of the last file has its place and its size
+static unsigned int s_placed;
 
 // The text `text` copied into `out` of CHECK_TEXT bytes, terminated, and then ended. A text past those bytes gives an
 // empty one, and each check of it fails
@@ -38,7 +41,7 @@ static unsigned int bytes_imported(const char *file, unsigned int length, const 
     platform_text_begun(&notes, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     const unsigned int answer = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = file, .length = length,
                                            .name = name, .text_out = &text, .owner = g_view_owner, .line_out = line,
-                                           .notes_out = &notes, .late_out = &s_late);
+                                           .notes_out = &notes, .late_out = &s_late, .boxed_out = &s_placed);
     text_kept(&notes, s_notes);
     text_kept(&text, s_text);
     return answer;
@@ -222,6 +225,65 @@ static void versions_checked(void)
               "a version of three bytes reads, and a version past the end of the file does not");
 }
 
+// the bones, the `slot` and the region of a JSON of the head, whose version and size come before them
+#define CHECK_BODY                                                                                                     \
+    "\"bones\":[{\"name\":\"root\",\"x\":10}],\"slots\":[{\"name\":\"body\",\"bone\":\"root\",\"attachment\":\"art\"}" \
+    "],"                                                                                                               \
+    "\"skins\":{\"default\":{\"body\":{\"art\":{\"y\":50,\"rotation\":-90,\"width\":100,\"height\":40}}}}}"
+
+// The JSON `json` imported and then closed by the box of its setup pose. 1 where both read and the text ends in `tail`
+static int box_closed(const char *json, const char *tail)
+{
+    PlatformText text;
+    unsigned int line = 0u;
+    unsigned int placed = 1u;
+    platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = CHECK_TEXT);
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = json, .length = length, .name = "boxed",
+                   .text_out = &text, .owner = g_view_owner, .line_out = &line, .boxed_out = &placed);
+    const unsigned int closed =
+        EMBED_CALL(reddo2d_spine.boxed, Reddo2dSpineCfg, .text_out = &text, .owner = g_view_owner, .line_out = &line);
+    text_kept(&text, s_text);
+    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_text, .cap = CHECK_TEXT);
+    const size_t bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = tail, .cap = CHECK_TEXT);
+    return (answer == REDDO2D_READ) && (closed == REDDO2D_READ) && (placed == 0u) && (size > bytes) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = &s_text[size - bytes], .other = tail, .cap = CHECK_TEXT);
+}
+
+// The place and the size of the head, by the version of the file and by the box of the setup pose
+static void head_checked(void)
+{
+    static const char s_early[] = "{\"skeleton\":{\"spine\":\"3.7.94\",\"width\":4,\"height\":4}," CHECK_BODY;
+    static const char s_flat[] = "{\"skeleton\":{\"spine\":\"3.7.94\",\"width\":0,\"height\":4}," CHECK_BODY;
+    static const char s_empty[] = "{\"skeleton\":{\"spine\":\"3.7.94\"},\"bones\":[{\"name\":\"root\"}]}";
+    unsigned int line = 0u;
+    cli_check((fixture_imported(s_early, "early", &line) == REDDO2D_READ) && (s_placed == 0u) &&
+                  imported_has("skeleton early\nsize 4 4\nbone "),
+              "a head before version 3.8 with a size has no place in the text");
+    cli_check((fixture_imported("{\"skeleton\":{\"spine\":\"3.8.99\",\"width\":4,\"height\":4},"
+                                "\"bones\":[{\"name\":\"root\"}]}",
+                                "late", &line) == REDDO2D_READ) &&
+                  (s_placed == 1u) && imported_has("skeleton late\nx 0\ny -4\nsize 4 4\n"),
+              "a head of version 3.8 with no place is at 0");
+    cli_check((fixture_imported("{\"skeleton\":{\"spine\":\"3.7.94\",\"x\":1,\"width\":4,\"height\":4},"
+                                "\"bones\":[{\"name\":\"root\"}]}",
+                                "given", &line) == REDDO2D_READ) &&
+                  (s_placed == 1u) && imported_has("skeleton given\nx 1\ny -4\nsize 4 4\n"),
+              "a head before version 3.8 keeps a place that it gives");
+    cli_check(box_closed(s_early, "x -10\ny -100\nsize 40 100\n"), "the box of the setup pose closes a head");
+    cli_check(box_closed(s_flat, "x -10\ny -100\nsize 40 100\n"), "the box closes a head whose width is 0");
+    cli_check(box_closed(s_empty, "bone root\nsize 1 1\n"), "a skeleton with no box gets a size of 1");
+    PlatformText text;
+    platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    mmgr_line_put(&text.line, "skeleton broken\nbones\n");
+    cli_check((EMBED_CALL(reddo2d_spine.boxed, Reddo2dSpineCfg, .text_out = &text, .owner = g_view_owner,
+                          .line_out = &line) != REDDO2D_READ) &&
+                  (line == 2u) && (platform_text_size(&text) == sizeof("skeleton broken\nbones\n") - 1u),
+              "a text that does not read as a skeleton refuses at its line and stays as it is");
+    platform_text_ended(&text);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -229,5 +291,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     versions_checked();
     notes_checked();
+    head_checked();
     return cli_on_check();
 }

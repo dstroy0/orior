@@ -354,6 +354,7 @@ static unsigned int spine_json_imported(const Reddo2dSpineCfg *args, embed_bool 
     import.tokens = (const CfgJsonToken *)cells.tokens;
     import.binary = binary;
     import.notes = args->notes_out;
+    import.boxed = args->boxed_out;
     import.out = &args->text_out->line;
     import.owner = args->owner;
     unsigned int counts[SPINE_TABLES] = {0u, 0u, 0u};
@@ -388,6 +389,10 @@ unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
     if (args->late_out != NULL)
     {
         *args->late_out = 0u;
+    }
+    if (args->boxed_out != NULL)
+    {
+        *args->boxed_out = 0u;
     }
     // the bytes of the file read with no sign, which each char of the text holds the same
     const unsigned int version = spine_binary_version((const unsigned char *)(const void *)args->text, args->length);
