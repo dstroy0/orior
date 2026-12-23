@@ -383,6 +383,98 @@ unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args)
     return ended;
 }
 
+// the bits that are 1 in the `words` words at `bits`
+static unsigned int run_bits_counted(const embed_u32 *bits, unsigned int words)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < words; at += 1u)
+    {
+        // each turn takes the lowest bit out
+        for (embed_u32 left = bits[at]; left != 0u; left &= left - 1u)
+        {
+            count += 1u;
+        }
+    }
+    return count;
+}
+
+// The bits of the layers that start a group. The bit `layer` is 1 where a lamp or an edge acts on `layer` or on the
+// layer before it, and not on the other. The light batches of the editor part the layers in the same way
+// (ui/r2d/game/game_batch.c)
+static embed_u32 run_groups_found(const CompositorSurface *surface)
+{
+    embed_u32 apart = 0u;
+    for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
+    {
+        apart |= surface->lamp[at].layers ^ (surface->lamp[at].layers >> 1u);
+    }
+    for (embed_u32 at = 0u; at < surface->edges; at += 1u)
+    {
+        apart |= surface->edge[at].layers ^ (surface->edge[at].layers >> 1u);
+    }
+    return (apart << 1u) | 1u;
+}
+
+// The textures of the light of the group of layers that `layer` starts, added to `count`. The lamps of the group are
+// those of `layer`, as each layer of a group has the same lamps. There is a light texture for each blend style in use.
+// A lamp that lights a part of the surface and has shadows adds a shadow texture. One normal texture serves the group
+// where such a lamp reads normals. A global lamp has no shadow and reads no normal
+static void run_textures_counted(const CompositorSurface *surface, embed_u32 layer, unsigned int *count)
+{
+    embed_u32 styles = 0u;
+    unsigned int normals = 0u;
+    for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
+    {
+        const CompositorLamp *const lamp = &surface->lamp[at];
+        if (((lamp->layers >> layer) & 1u) == 0u)
+        {
+            continue;
+        }
+        const CompositorRect *const box = &surface->lamp_box[at];
+        const int reaches = (lamp->kind != COMPOSITOR_LAMP_GLOBAL) && (box->width > 0) && (box->height > 0);
+        const int casts = (lamp->shadow_strength > 0.0f) || ((lamp->volume > 0.0f) && (lamp->volume_shadow > 0.0f));
+        styles |= 1u << lamp->style;
+        normals |= (reaches && (lamp->normals != COMPOSITOR_NORMALS_OFF)) ? 1u : 0u;
+        count[REDDO2D_PROFILE_SHADOW_TEXTURES] += (reaches && casts) ? 1u : 0u;
+    }
+    count[REDDO2D_PROFILE_NORMAL_TEXTURES] += normals;
+    count[REDDO2D_PROFILE_LIGHT_TEXTURES] += run_bits_counted(&styles, 1u);
+}
+
+// The counts of the profiler modules of Unity in the profile of `runner`, from its last draw. The textures count for
+// each group of layers that draws a command
+static void run_modules_counted(const Reddo2dRunner *runner)
+{
+    const Reddo2dScene *const scene = &runner->play.scene;
+    const CompositorSurface *const surface = &runner->compositor.surface[0];
+    unsigned int *const count = runner->profile->count;
+    count[REDDO2D_PROFILE_SPRITES] = scene->sprites_count;
+    count[REDDO2D_PROFILE_ATLASES] = runner->play.game.count.atlases;
+    count[REDDO2D_PROFILE_SPRITES_RENDERED] = run_bits_counted(scene->sprites_shown, REDDO2D_SPRITES / 32u);
+    count[REDDO2D_PROFILE_ATLASES_RENDERED] = run_bits_counted(scene->atlases_shown, REDDO2D_MAPS / 32u);
+    count[REDDO2D_PROFILE_TILEMAPS_RENDERED] = scene->tilemaps_shown;
+    count[REDDO2D_PROFILE_NORMAL_TEXTURES] = 0u;
+    count[REDDO2D_PROFILE_LIGHT_TEXTURES] = 0u;
+    count[REDDO2D_PROFILE_SHADOW_TEXTURES] = 0u;
+    const embed_u32 starts = run_groups_found(surface);
+    embed_u32 layer = 0u;
+    while (layer < REDDO2D_ROOM_LAYERS)
+    {
+        embed_u32 drawn = surface->layer[layer].shown_count;
+        embed_u32 next = layer + 1u;
+        while ((next < REDDO2D_ROOM_LAYERS) && (((starts >> next) & 1u) == 0u))
+        {
+            drawn |= surface->layer[next].shown_count;
+            next += 1u;
+        }
+        if (drawn != 0u)
+        {
+            run_textures_counted(surface, layer, count);
+        }
+        layer = next;
+    }
+}
+
 // The times of the draw that began at `from` and gathered up to `gathered` added to the profile of `runner`, with the
 // times of the compositor in `lit`. Then the counts of the surface of the view
 static void run_profiled(const Reddo2dRunner *runner, unsigned long long from, unsigned long long gathered,
@@ -403,6 +495,7 @@ static void run_profiled(const Reddo2dRunner *runner, unsigned long long from, u
     {
         profile->count[REDDO2D_PROFILE_COMMANDS] += surface->layer[layer].shown_count;
     }
+    run_modules_counted(runner);
 }
 
 // The pixels of the window from the start of the view of an editor at `seen` to the start of the view of the world.

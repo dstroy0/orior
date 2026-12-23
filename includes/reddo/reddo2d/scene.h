@@ -41,6 +41,8 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 #define REDDO2D_SCENE_BASES (REDDO2D_SCENE_IMAGES / 3u)
 
 _Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light are the layers of the compositor");
+_Static_assert(((REDDO2D_SPRITES % 32u) == 0u) && ((REDDO2D_MAPS % 32u) == 0u),
+               "the words of the bits of the sprites and of the atlases hold each of them");
 
 // The glyphs of the words that the texts of a game draw, all together at most, and of the texts of one frame. Then the
 // texts of one frame at most. Then the figures of a value: the ten digits, the sign and the point. Then the face of the
@@ -160,6 +162,9 @@ typedef struct
 // next, in pixels from the origin of the sprite, with their count. The outlines and their points lie in one cell, which
 // the play gives back at its end.
 //
+// Then come a bit for each sprite and a bit for each atlas, 1 where the last draw showed it. The count of the layers of
+// tiles that the last draw showed comes next. A thing with no pixel in the view does not show.
+//
 // The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
 // the images that the compositor holds, at that scale. The make puts the frames there at the scale 1.
 //
@@ -220,6 +225,9 @@ typedef struct
     embed_i32 (*outline_points)[2];
     unsigned int outline_points_count;
     void *outline_cell;
+    embed_u32 sprites_shown[REDDO2D_SPRITES / 32u];
+    embed_u32 atlases_shown[REDDO2D_MAPS / 32u];
+    unsigned int tilemaps_shown;
     Reddo2dSceneFrame drawn_frames[REDDO2D_REGIONS];
     unsigned int drawn_scale;
     unsigned int image_step[REDDO2D_SCENE_IMAGES];

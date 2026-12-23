@@ -52,6 +52,23 @@ typedef struct
     const Reddo2dSceneHidden *hidden;
 } SceneDraw;
 
+// The commands that the layer `layer` of the draw holds so far. A command outside the surface goes on no layer, and
+// thus the count grows where a thing shows
+static embed_u32 draw_recorded(const SceneDraw *draw, embed_u32 layer)
+{
+    return draw->compositor->surface[draw->surface].layer[layer].recorded_count;
+}
+
+// The sprite `sprite` marked as shown, with its atlas. The frames at the scale 1 name the page of a file, whose image
+// holds the place of its atlas
+static void draw_marked(Reddo2dScene *scene, unsigned int sprite)
+{
+    const Reddo2dSceneFrame *const frame = &scene->frames[scene->first[sprite]];
+    const unsigned int file = scene->images[frame->image].file;
+    scene->sprites_shown[sprite / 32u] |= 1u << (sprite % 32u);
+    scene->atlases_shown[file / 32u] |= 1u << (file % 32u);
+}
+
 // How many of `count` places lie at `last` or before it. The places start at 0, each `pitch` after the one before it,
 // with `pitch` above 0
 static embed_i32 draw_places(embed_i64 last, embed_i32 pitch, embed_i32 count)
@@ -417,13 +434,15 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
 }
 
 // The tiles of the layer `at` of `map` that the view shows, line after line of its grid, in the order of the layer. A
-// cell outside the view counts where the reach of the layer can bring its tile into the view
+// cell outside the view counts where the reach of the layer can bring its tile into the view. The scene counts the
+// layer where one of its tiles shows
 static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, unsigned int at)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
     Reddo2dGridForm form;
     EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
     const DrawTilemap tiles = draw_tilemap(draw, map, &form, file, at);
+    const embed_u32 before = draw_recorded(draw, tiles.layer);
     const embed_i64 *const reach = tiles.reach;
     embed_i64 origin_x = 0;
     embed_i64 origin_y = 0;
@@ -460,6 +479,7 @@ static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file
             }
         }
     }
+    draw->scene->tilemaps_shown += (draw_recorded(draw, tiles.layer) > before) ? 1u : 0u;
 }
 
 // the image of the image layer `at` of `map`, whole, at the origin of the layer
@@ -581,7 +601,48 @@ static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, em
     scene_live_walked(&view, &instance, draw_capsule, &live);
 }
 
-// each active instance that draws and has a sprite, at its frame, in the order of the draw
+// The instance at the row `row` with the sprite `sprite`, at its frame and its place between the two steps
+static void draw_instance(SceneDraw *draw, unsigned int row, unsigned int sprite)
+{
+    const Reddo2dWorld *const world = draw->world;
+    const Reddo2dScene *const scene = draw->scene;
+    const Reddo2dObject *const object = &world->game->objects[world->object[row]];
+    const embed_i32 blend = object->value[REDDO2D_OBJECT_IMAGE_BLEND];
+    const DrawRole role = draw_role(object);
+    const embed_i32 x = scene_seen(scene_between(world->xprevious[row], world->x[row], draw->alpha), draw->view_x);
+    const embed_i32 y = scene_seen(scene_between(world->yprevious[row], world->y[row], draw->alpha), draw->view_y);
+    if (scene->live[sprite] != NULL)
+    {
+        draw_live(draw, row, sprite, x, y, draw_tinted(world->image_alpha[row], blend), role);
+        return;
+    }
+    // a sprite has far fewer than 32768 frames
+    const embed_i32 last = (embed_i32)scene->sprites[sprite].frames - 1;
+    const embed_i32 index = draw_inside(world->image_index[row] >> REDDO2D_FIXED_SHIFT, 0, last);
+    const Reddo2dSceneFrame *const frame = &scene->drawn_frames[scene->first[sprite] + (unsigned int)index];
+    const embed_u32 light = draw_tinted(world->image_alpha[row], blend);
+    const unsigned int step = scene->image_step[frame->image];
+    if ((step != 1u) || !scene_plain(world, row))
+    {
+        float matrix[4];
+        scene_matrix(world, row, matrix);
+        const DrawPart whole = {
+            frame->left,     frame->top,      step,         step,         frame->width, frame->height,
+            frame->source_x, frame->source_y, frame->width, frame->height};
+        draw_part(draw, x, y, matrix, frame, &whole, light, role);
+        return;
+    }
+    const int across = world->image_xscale[row] < 0;
+    const int down = world->image_yscale[row] < 0;
+    // the size of a frame lies inside its page
+    const embed_i32 left = across ? -(frame->left + (embed_i32)frame->width) : frame->left;
+    const embed_i32 top = down ? -(frame->top + (embed_i32)frame->height) : frame->top;
+    const embed_u32 flip = (across ? COMPOSITOR_FLIP_ACROSS : 0u) | (down ? COMPOSITOR_FLIP_DOWN : 0u);
+    draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, light, flip, role);
+}
+
+// Each active instance that draws and has a sprite, in the order of the draw. The sprite of an instance that shows
+// takes its bit
 static void draw_instances(SceneDraw *draw)
 {
     const Reddo2dWorld *const world = draw->world;
@@ -598,39 +659,12 @@ static void draw_instances(SceneDraw *draw)
         {
             continue;
         }
-        const Reddo2dObject *const object = &world->game->objects[world->object[row]];
-        const embed_i32 blend = object->value[REDDO2D_OBJECT_IMAGE_BLEND];
-        const DrawRole role = draw_role(object);
-        const embed_i32 x = scene_seen(scene_between(world->xprevious[row], world->x[row], draw->alpha), draw->view_x);
-        const embed_i32 y = scene_seen(scene_between(world->yprevious[row], world->y[row], draw->alpha), draw->view_y);
-        if (scene->live[sprite] != NULL)
+        const embed_u32 before = draw_recorded(draw, REDDO2D_LAYER_INSTANCES);
+        draw_instance(draw, row, sprite);
+        if (draw_recorded(draw, REDDO2D_LAYER_INSTANCES) > before)
         {
-            draw_live(draw, row, sprite, x, y, draw_tinted(world->image_alpha[row], blend), role);
-            continue;
+            draw_marked(draw->scene, sprite);
         }
-        // a sprite has far fewer than 32768 frames
-        const embed_i32 last = (embed_i32)scene->sprites[sprite].frames - 1;
-        const embed_i32 index = draw_inside(world->image_index[row] >> REDDO2D_FIXED_SHIFT, 0, last);
-        const Reddo2dSceneFrame *const frame = &scene->drawn_frames[scene->first[sprite] + (unsigned int)index];
-        const embed_u32 light = draw_tinted(world->image_alpha[row], blend);
-        const unsigned int step = scene->image_step[frame->image];
-        if ((step != 1u) || !scene_plain(world, row))
-        {
-            float matrix[4];
-            scene_matrix(world, row, matrix);
-            const DrawPart whole = {
-                frame->left,     frame->top,      step,         step,         frame->width, frame->height,
-                frame->source_x, frame->source_y, frame->width, frame->height};
-            draw_part(draw, x, y, matrix, frame, &whole, light, role);
-            continue;
-        }
-        const int across = world->image_xscale[row] < 0;
-        const int down = world->image_yscale[row] < 0;
-        // the size of a frame lies inside its page
-        const embed_i32 left = across ? -(frame->left + (embed_i32)frame->width) : frame->left;
-        const embed_i32 top = down ? -(frame->top + (embed_i32)frame->height) : frame->top;
-        const embed_u32 flip = (across ? COMPOSITOR_FLIP_ACROSS : 0u) | (down ? COMPOSITOR_FLIP_DOWN : 0u);
-        draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, light, flip, role);
     }
 }
 
@@ -649,6 +683,11 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
     const SceneView view = {draw.scene,  draw.world, draw.compositor, draw.surface, draw.view_x,
                             draw.view_y, draw.alpha, draw.scale,      args->owner,  draw.hidden};
     draw.refused += scene_lamps_set(&view, &draw.lit);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->scene->sprites_shown, .val = 0,
+               .bytes = sizeof(args->scene->sprites_shown));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->scene->atlases_shown, .val = 0,
+               .bytes = sizeof(args->scene->atlases_shown));
+    args->scene->tilemaps_shown = 0u;
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {
         EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = args->compositor,

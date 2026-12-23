@@ -56,7 +56,18 @@ typedef struct Reddo2dRunnerCfg Reddo2dRunnerCfg;
 #define REDDO2D_PROFILE_LAMPS 0u
 #define REDDO2D_PROFILE_EDGES 1u
 #define REDDO2D_PROFILE_COMMANDS 2u
-#define REDDO2D_PROFILE_COUNTS 3u
+// Then come the counts of the profiler modules of Unity. The sprites and the atlases of the scene come first, and then
+// those that the frame drew. The layers of tiles that the frame drew come next. Last come the textures of the normals,
+// of the light and of the shadows, as the profiler of Unity counts them
+#define REDDO2D_PROFILE_SPRITES 3u
+#define REDDO2D_PROFILE_ATLASES 4u
+#define REDDO2D_PROFILE_SPRITES_RENDERED 5u
+#define REDDO2D_PROFILE_ATLASES_RENDERED 6u
+#define REDDO2D_PROFILE_TILEMAPS_RENDERED 7u
+#define REDDO2D_PROFILE_NORMAL_TEXTURES 8u
+#define REDDO2D_PROFILE_LIGHT_TEXTURES 9u
+#define REDDO2D_PROFILE_SHADOW_TEXTURES 10u
+#define REDDO2D_PROFILE_COUNTS 11u
 
 // The profile of a frame: its times in nanoseconds, and its counts. The steps of the world add to the times, and then
 // the draw adds to them and sets the counts. The caller sets the profile to 0 before the first step of a frame

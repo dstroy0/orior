@@ -43,7 +43,8 @@ int r2d_refused(const R2dCfg *args)
 #define ROW_LAMPS 7u
 #define ROW_EDGES 8u
 #define ROW_COMMANDS 9u
-#define ROWS 10u
+#define ROW_SPRITES 10u
+#define ROWS 18u
 
 // the frames that the check waits for, and the most waits of WAIT_MS that it takes for them
 #define FRAMES 3u
@@ -180,6 +181,17 @@ static void rows_checked(const WindowFrame *frame)
     cli_check(row_is(ROW_LAMPS, "Lamps", "2 / 2") && row_is(ROW_EDGES, "Edges", "4 / 4") &&
                   row_is(ROW_COMMANDS, "Commands", ""),
               "the profiler counts the two lamps, the four edges of the crate and the commands");
+    cli_check(row_is(ROW_SPRITES, "Sprite Count", "1 / 1") && row_is(ROW_SPRITES + 1u, "SpriteAtlas Count", "1 / 1"),
+              "the 2D module counts the sprites and the atlases that the game loads");
+    cli_check(row_is(ROW_SPRITES + 2u, "Sprites rendered", "1 / 1") &&
+                  row_is(ROW_SPRITES + 3u, "SpriteAtlases rendered", "1 / 1"),
+              "the hero and the crate draw one sprite from one atlas");
+    cli_check(row_is(ROW_SPRITES + 4u, "Tilemaps rendered", "0 / 0") &&
+                  row_is(ROW_SPRITES + 5u, "Normal Textures", "0 / 0"),
+              "a game with no map and no normals has none");
+    cli_check(row_is(ROW_SPRITES + 6u, "Light Textures", "1 / 1") &&
+                  row_is(ROW_SPRITES + 7u, "Shadow Textures", "1 / 1"),
+              "one layer draws, in one blend style, under one lamp with shadows");
     unsigned long long steps = 0ULL;
     for (unsigned int row = ROW_PHYSICS; row <= ROW_VOLUME; row += 1u)
     {

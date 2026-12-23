@@ -36,10 +36,27 @@ typedef struct
 static GameProfiler s_profiler = {.selected = R2D_GAME_EDITOR_NONE};
 
 // the message of the name of each row
-static const char *const s_profile_names[GAME_PROFILE_ROWS] = {
-    "r2d.profile-frame", "r2d.profile-physics", "r2d.profile-gather", "r2d.profile-planes", "r2d.profile-field",
-    "r2d.profile-color", "r2d.profile-volume",  "r2d.profile-lamps",  "r2d.profile-edges",  "r2d.profile-commands",
+static const char *const s_profile_names[] = {
+    "r2d.profile-frame",
+    "r2d.profile-physics",
+    "r2d.profile-gather",
+    "r2d.profile-planes",
+    "r2d.profile-field",
+    "r2d.profile-color",
+    "r2d.profile-volume",
+    "r2d.profile-lamps",
+    "r2d.profile-edges",
+    "r2d.profile-commands",
+    "r2d.profile-sprites",
+    "r2d.profile-atlases",
+    "r2d.profile-sprites-rendered",
+    "r2d.profile-atlases-rendered",
+    "r2d.profile-tilemaps-rendered",
+    "r2d.profile-normal-textures",
+    "r2d.profile-light-textures",
+    "r2d.profile-shadow-textures",
 };
+_Static_assert((sizeof(s_profile_names) / sizeof(s_profile_names[0])) == GAME_PROFILE_ROWS, "each row has its name");
 
 void game_profile_turned(const GameProfileCfg *args)
 {
