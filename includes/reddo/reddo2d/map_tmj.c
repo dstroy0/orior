@@ -2,9 +2,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map_tmj.c: the read of TMJ and TSJ. The walk goes through the members `tilesets` and `layers` of the map in the order
 // of the file. A layer of the type `group` holds its own `layers`, and the walk goes into them with what the group
-// gives. The depth of a group is the depth of its JSON, which the parse holds to CFG_JSON_DEPTH. The data of a layer
-// of tiles is a list of gids or a text of base64
+// gives. Each group that is open has a record in one table, and no call calls itself. Thus a group can lie at any
+// depth. The data of a layer of tiles is a list of gids or a text of base64
 #include "map_internal.h"
+
+// A group in the walk of the layers. It holds the group that holds it, REDDO2D_NONE for the top. Then it holds the
+// array of its layers, its next layer, and the count of the layers from there on. Last is what it gives its layers
+typedef struct
+{
+    unsigned int parent;
+    unsigned int layers;
+    unsigned int layer;
+    unsigned int left;
+    MapGroup given;
+} MapGroupOpen;
+
+// The walk of the layers of a map: the source, the table of its groups and their count, and the group that is open. The
+// first group is the map itself. The table is one cell of the temporary tier, which the walk takes when it begins
+typedef struct
+{
+    const MapSource *source;
+    MapGroupOpen *groups;
+    unsigned int count;
+    unsigned int open;
+} TmjWalk;
+
+// what the map gives the layers that no group holds
+static const MapGroup s_top = {0.0, 0.0, 1.0, 1.0, 1.0, 1u, MAP_TINT_NONE};
 
 // the member `name` of the object `node`, 0 where the object has no such member
 static unsigned int tmj_member(const MapSource *source, unsigned int node, const char *name)
@@ -35,35 +59,96 @@ static void tmj_tiles_counted(const char *text, const CfgJsonToken *tokens, unsi
     }
 }
 
-// The counts of the layers of the array `layers` into `counts`, and of the layers of each group inside them
-static void tmj_layers_counted(const char *text, const CfgJsonToken *tokens, unsigned int layers, MapCounts *counts)
+// The `layers` of the object `node` put last in the groups of the walk, and open, with what `given` gives them. An
+// object with no such array holds no layer, and the walk goes on past it
+static void tmj_group_opened(TmjWalk *walk, unsigned int node, const MapGroup *given)
 {
-    unsigned int layer = layers + 1u;
-    for (unsigned int at = 0u; (layers != 0u) && (tokens[layers].type == CFG_JSON_ARRAY) && (at < tokens[layers].count);
-         at += 1u)
+    const CfgJsonToken *const tokens = walk->source->tokens;
+    const unsigned int layers = tmj_member(walk->source, node, "layers");
+    if ((layers == 0u) || (tokens[layers].type != CFG_JSON_ARRAY))
     {
-        const unsigned int type = cfg_json_member(text, tokens, layer, "type");
-        const int group = (type != 0u) && cfg_json_names(text, &tokens[type], "group");
-        const int tiles = (type != 0u) && cfg_json_names(text, &tokens[type], "tilelayer");
-        counts->layers += group ? 0u : 1u;
-        counts->tile_layers += tiles ? 1u : 0u;
-        counts->objects += tmj_count(text, tokens, layer, "objects");
-        if (group)
-        {
-            tmj_layers_counted(text, tokens, cfg_json_member(text, tokens, layer, "layers"), counts);
-        }
-        layer = tokens[layer].next;
+        return;
     }
+    walk->groups[walk->count] = (MapGroupOpen){
+        .parent = walk->open, .layers = layers, .layer = layers + 1u, .left = tokens[layers].count, .given = *given};
+    walk->open = walk->count;
+    walk->count += 1u;
 }
 
-unsigned int map_tmj_counted(const char *text, const CfgJsonToken *tokens, MapCounts *counts)
+// The walk of the layers of the map of `source` begun, with the layers of the map open. Its table has room for each
+// member `layers` that is an array. The answer is REDDO2D_READ, or REDDO2D_NO_CELL with no table
+static unsigned int tmj_walk_begun(TmjWalk *walk, const MapSource *source, const CellOwner *owner)
 {
+    const CfgJsonToken *const tokens = source->tokens;
+    // the first token spans the file, and thus the token after it is the count of the tokens
+    const unsigned int last = tokens[0].next;
+    unsigned long long groups = 1ULL;
+    for (unsigned int token = 1u; (token + 1u) < last; token += 1u)
+    {
+        groups +=
+            ((tokens[token + 1u].type == CFG_JSON_ARRAY) && cfg_json_names(source->text, &tokens[token], "layers"))
+                ? 1ULL
+                : 0ULL;
+    }
+    *walk = (TmjWalk){.source = source, .count = 0u, .open = REDDO2D_NONE};
+    // the groups are fewer than the tokens, whose cell fits a size
+    walk->groups =
+        (MapGroupOpen *)g_platform_guard->temporary_buf_alloc((size_t)(groups * sizeof(MapGroupOpen)), owner);
+    if (walk->groups == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    tmj_group_opened(walk, 0u, &s_top);
+    return REDDO2D_READ;
+}
+
+// The next layer of the walk, REDDO2D_NONE past the last one. The group that is open then holds that layer. A group is
+// a layer here too, and the caller opens it to go into it
+static unsigned int tmj_layer_next(TmjWalk *walk)
+{
+    while ((walk->open != REDDO2D_NONE) && (walk->groups[walk->open].left == 0u))
+    {
+        walk->open = walk->groups[walk->open].parent;
+    }
+    if (walk->open == REDDO2D_NONE)
+    {
+        return REDDO2D_NONE;
+    }
+    MapGroupOpen *const group = &walk->groups[walk->open];
+    const unsigned int layer = group->layer;
+    group->layer = walk->source->tokens[layer].next;
+    group->left -= 1u;
+    return layer;
+}
+
+unsigned int map_tmj_counted(const MapSource *source, const CellOwner *owner, MapCounts *counts)
+{
+    const char *const text = source->text;
+    const CfgJsonToken *const tokens = source->tokens;
     *counts = (MapCounts){0u, 0u, 0u, 0u, 0u, {0u, 0u, 0u}};
     if (tokens[0].type != CFG_JSON_OBJECT)
     {
         return REDDO2D_MARKUP;
     }
-    tmj_layers_counted(text, tokens, cfg_json_member(text, tokens, 0u, "layers"), counts);
+    TmjWalk walk;
+    const unsigned int answer = tmj_walk_begun(&walk, source, owner);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    for (unsigned int layer = tmj_layer_next(&walk); layer != REDDO2D_NONE; layer = tmj_layer_next(&walk))
+    {
+        const StatementWord type = map_word(source, layer, "type");
+        const int group = statement_word_is(type, "group");
+        counts->layers += group ? 0u : 1u;
+        counts->tile_layers += statement_word_is(type, "tilelayer") ? 1u : 0u;
+        counts->objects += tmj_count(text, tokens, layer, "objects");
+        if (group)
+        {
+            tmj_group_opened(&walk, layer, &s_top);
+        }
+    }
+    g_platform_guard->buf_release(walk.groups, owner);
     const unsigned int tilesets = cfg_json_member(text, tokens, 0u, "tilesets");
     counts->tilesets = tmj_count(text, tokens, 0u, "tilesets");
     unsigned int tileset = tilesets + 1u;
@@ -155,62 +240,77 @@ static unsigned int tmj_data_read(MapRead *read, unsigned int node)
     unsigned int gid = data + 1u;
     for (unsigned int place = 0u; place < layer->count; place += 1u)
     {
-        unsigned long long value = 0ULL;
-        if (!cfg_json_unsigned(source->text, &source->tokens[gid], &value) || (value > 0xffffffffULL))
+        const CfgJsonToken *const token = &source->tokens[gid];
+        // a token of a map file lies inside its text, whose length is an unsigned int
+        const StatementWord word = {source->text + token->start, (unsigned int)(token->end - token->start)};
+        const unsigned int answer = (token->type == CFG_JSON_NUMBER)
+                                        ? map_whole(word, MAP_GID_TOP, &map->gids[layer->first + place])
+                                        : REDDO2D_NUMBER;
+        if (answer != REDDO2D_READ)
         {
-            return REDDO2D_NUMBER;
+            return answer;
         }
-        // a value inside 32 bits
-        map->gids[layer->first + place] = (embed_u32)value;
-        gid = source->tokens[gid].next;
+        gid = token->next;
     }
     return REDDO2D_READ;
 }
 
-// The layers of the array `layers` inside `group`, each put next in the map, and the layers of each group inside
-// them. The answer is as for the read
-static unsigned int tmj_layers_read(MapRead *read, unsigned int layers, const MapGroup *group)
+// The layer `layer` of tiles, of objects or of an image inside `group` put next in the map, with its data or its
+// objects. The answer is as for the read, and REDDO2D_UNKNOWN for a layer of another type
+static unsigned int tmj_layer_read(MapRead *read, unsigned int layer, const MapGroup *group)
 {
     const MapSource *const source = read->source;
-    const unsigned int count =
-        ((layers != 0u) && (source->tokens[layers].type == CFG_JSON_ARRAY)) ? source->tokens[layers].count : 0u;
-    unsigned int answer = REDDO2D_READ;
-    unsigned int layer = layers + 1u;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
+    const StatementWord type = map_word(source, layer, "type");
+    const int objects = statement_word_is(type, "objectgroup");
+    if (statement_word_is(type, "tilelayer"))
     {
-        const StatementWord type = map_word(source, layer, "type");
+        const unsigned int put = map_layer_put(read, layer, REDDO2D_MAP_TILE_LAYER, group);
+        return (put == REDDO2D_READ) ? tmj_data_read(read, layer) : put;
+    }
+    if (!objects && !statement_word_is(type, "imagelayer"))
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    unsigned int answer =
+        map_layer_put(read, layer, objects ? REDDO2D_MAP_OBJECT_LAYER : REDDO2D_MAP_IMAGE_LAYER, group);
+    const unsigned int listed = objects ? tmj_count(source->text, source->tokens, layer, "objects") : 0u;
+    unsigned int object = tmj_member(source, layer, "objects") + 1u;
+    for (unsigned int place = 0u; (answer == REDDO2D_READ) && (place < listed); place += 1u)
+    {
+        answer = map_object_put(read, object);
+        object = source->tokens[object].next;
+    }
+    return answer;
+}
+
+// The layers of the map put next in it, in the order of the file. The layers of a group come in the place of the group.
+// The answer is as for the read
+static unsigned int tmj_layers_read(MapRead *read)
+{
+    TmjWalk walk;
+    unsigned int answer = tmj_walk_begun(&walk, read->source, read->owner);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    unsigned int layer = tmj_layer_next(&walk);
+    while ((answer == REDDO2D_READ) && (layer != REDDO2D_NONE))
+    {
+        const MapGroup *const outer = &walk.groups[walk.open].given;
         read->node = layer;
-        if (statement_word_is(type, "group"))
+        if (statement_word_is(map_word(read->source, layer, "type"), "group"))
         {
             MapGroup inner;
-            answer = map_group_filled(read, layer, group, &inner);
-            answer =
-                (answer == REDDO2D_READ) ? tmj_layers_read(read, tmj_member(source, layer, "layers"), &inner) : answer;
-        }
-        else if (statement_word_is(type, "tilelayer"))
-        {
-            answer = map_layer_put(read, layer, REDDO2D_MAP_TILE_LAYER, group);
-            answer = (answer == REDDO2D_READ) ? tmj_data_read(read, layer) : answer;
-        }
-        else if (statement_word_is(type, "objectgroup") || statement_word_is(type, "imagelayer"))
-        {
-            const int objects = statement_word_is(type, "objectgroup");
-            answer = map_layer_put(read, layer, objects ? REDDO2D_MAP_OBJECT_LAYER : REDDO2D_MAP_IMAGE_LAYER, group);
-            const unsigned int list = tmj_member(source, layer, "objects");
-            const unsigned int listed = objects ? tmj_count(source->text, source->tokens, layer, "objects") : 0u;
-            unsigned int object = list + 1u;
-            for (unsigned int place = 0u; (answer == REDDO2D_READ) && (place < listed); place += 1u)
-            {
-                answer = map_object_put(read, object);
-                object = source->tokens[object].next;
-            }
+            answer = map_group_filled(read, layer, outer, &inner);
+            tmj_group_opened(&walk, layer, &inner);
         }
         else
         {
-            answer = REDDO2D_UNKNOWN;
+            answer = tmj_layer_read(read, layer, outer);
         }
-        layer = source->tokens[layer].next;
+        layer = tmj_layer_next(&walk);
     }
+    g_platform_guard->buf_release(walk.groups, read->owner);
     return answer;
 }
 
@@ -238,8 +338,7 @@ unsigned int map_tmj_read(MapRead *read)
         map_tiles_ended(map, tileset);
         node = source->tokens[node].next;
     }
-    const MapGroup top = {0.0, 0.0, 1.0, 1.0, 1.0, 1u, MAP_TINT_NONE};
-    return (answer == REDDO2D_READ) ? tmj_layers_read(read, tmj_member(source, 0u, "layers"), &top) : answer;
+    return (answer == REDDO2D_READ) ? tmj_layers_read(read) : answer;
 }
 
 unsigned int map_tsj_counted(const char *text, const CfgJsonToken *tokens, MapTileCounts *tiles)
@@ -259,40 +358,35 @@ unsigned int map_tsj_read(MapRead *read, Reddo2dMapTileset *tileset)
     return (answer == REDDO2D_READ) ? tmj_tileset_read(read, 0u, tileset) : answer;
 }
 
-// The layer that `left` counts down to in the array `layers` and the groups inside it. Each layer that passes takes one
-// from `left`. The answer is its node, or REDDO2D_NONE where the array ends first. The array that holds the layer goes
-// into `parent_out`
-static unsigned int tmj_layer_found(const MapSource *source, unsigned int layers, unsigned int *left,
-                                    unsigned int *parent_out)
+unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer, const CellOwner *owner,
+                                unsigned int *node_out, unsigned int *parent_out)
 {
-    const unsigned int count =
-        ((layers != 0u) && (source->tokens[layers].type == CFG_JSON_ARRAY)) ? source->tokens[layers].count : 0u;
-    unsigned int layer = layers + 1u;
-    for (unsigned int at = 0u; at < count; at += 1u)
+    TmjWalk walk;
+    *node_out = REDDO2D_NONE;
+    const unsigned int answer = tmj_walk_begun(&walk, source, owner);
+    if (answer != REDDO2D_READ)
     {
-        const StatementWord type = map_word(source, layer, "type");
-        const unsigned int inner = statement_word_is(type, "group")
-                                       ? tmj_layer_found(source, tmj_member(source, layer, "layers"), left, parent_out)
-                                       : REDDO2D_NONE;
-        if (inner != REDDO2D_NONE)
-        {
-            return inner;
-        }
+        return answer;
+    }
+    unsigned int left = layer;
+    unsigned int node = tmj_layer_next(&walk);
+    while ((node != REDDO2D_NONE) && (*node_out == REDDO2D_NONE))
+    {
+        const StatementWord type = map_word(source, node, "type");
         const int kept = statement_word_is(type, "tilelayer") || statement_word_is(type, "objectgroup") ||
                          statement_word_is(type, "imagelayer");
-        if (kept && (*left == 0u))
+        if (kept && (left == 0u))
         {
-            *parent_out = layers;
-            return layer;
+            *node_out = node;
+            *parent_out = walk.groups[walk.open].layers;
         }
-        *left -= kept ? 1u : 0u;
-        layer = source->tokens[layer].next;
+        left -= (kept && (left != 0u)) ? 1u : 0u;
+        if (statement_word_is(type, "group"))
+        {
+            tmj_group_opened(&walk, node, &s_top);
+        }
+        node = tmj_layer_next(&walk);
     }
-    return REDDO2D_NONE;
-}
-
-unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer, unsigned int *parent_out)
-{
-    unsigned int left = layer;
-    return tmj_layer_found(source, tmj_member(source, 0u, "layers"), &left, parent_out);
+    g_platform_guard->buf_release(walk.groups, owner);
+    return REDDO2D_READ;
 }

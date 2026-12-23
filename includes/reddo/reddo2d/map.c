@@ -21,6 +21,10 @@
 static const char s_json_open[] = "{[,:";
 static const char s_blanks[] = " \t\r\n";
 
+// the bytes of a byte order mark of UTF-8, which can come before the first byte of a file
+#define MAP_MARK_BYTES 3u
+static const char s_mark[] = "\xef\xbb\xbf";
+
 // the flag of a solid tile, at the bytes of a name
 static const char s_solid[REDDO2D_CHAIN_BYTES] = "solid";
 
@@ -58,8 +62,11 @@ static unsigned int map_json_bound(const char *text, unsigned int length)
 unsigned int map_parsed(const char *text, unsigned int length, MapParse *parse, const CellOwner *owner,
                         unsigned int *line_out)
 {
-    const unsigned int skip =
-        (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = s_blanks);
+    const int marked = (length >= MAP_MARK_BYTES) &&
+                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = s_mark, .bytes = MAP_MARK_BYTES) == 0);
+    const unsigned int mark = marked ? MAP_MARK_BYTES : 0u;
+    const unsigned int skip = mark + (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + mark,
+                                                              .cap = length - mark, .other = s_blanks);
     const int xml = (skip < length) && (text[skip] == '<');
     const int json = (skip < length) && (text[skip] == '{');
     parse->source = (MapSource){xml ? REDDO2D_MAP_TMX : REDDO2D_MAP_TMJ, &parse->xml, text, NULL};
@@ -70,15 +77,23 @@ unsigned int map_parsed(const char *text, unsigned int length, MapParse *parse, 
     }
     if (json)
     {
-        const unsigned int bound = map_json_bound(text, length);
-        parse->cell = g_platform_guard->temporary_buf_alloc(map_table_bytes(bound, sizeof(CfgJsonToken)), owner);
+        const unsigned int bound = map_json_bound(text + mark, length - mark);
+        CfgJsonToken *const tokens =
+            (CfgJsonToken *)g_platform_guard->temporary_buf_alloc(map_table_bytes(bound, sizeof(CfgJsonToken)), owner);
         CfgJsonParse parsed;
-        parse->source.tokens = parse->cell;
-        if (parse->cell == NULL)
+        parse->cell = tokens;
+        parse->source.tokens = tokens;
+        if (tokens == NULL)
         {
             return REDDO2D_NO_CELL;
         }
-        const int read = cfg_json_parse_metadata(text, length, parse->cell, bound, &parsed);
+        const int read = cfg_json_parse_nested(text + mark, length - mark, tokens, bound, &parsed);
+        // the parse starts past the mark, and the places of its tokens count from the first byte of the file
+        for (unsigned int token = 0u; read && (mark != 0u) && (token < parsed.tokens); token += 1u)
+        {
+            tokens[token].start += mark;
+            tokens[token].end += mark;
+        }
         // the line of a refusal in a map file, whose length is an unsigned int
         *line_out = read ? 0u : (unsigned int)parsed.line;
         return read ? REDDO2D_READ : REDDO2D_MARKUP;
@@ -171,7 +186,7 @@ unsigned int reddo2d_map_read(const Reddo2dMapCfg *args)
     if (answer == REDDO2D_READ)
     {
         answer = (parse.source.kind == REDDO2D_MAP_TMX) ? map_tmx_counted(&parse.xml, &counts)
-                                                        : map_tmj_counted(args->text, parse.source.tokens, &counts);
+                                                        : map_tmj_counted(&parse.source, args->owner, &counts);
     }
     MapRead read = {&parse.source, map, args->owner, counts.root};
     const unsigned int parsed = answer;

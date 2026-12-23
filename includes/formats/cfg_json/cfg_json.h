@@ -10,6 +10,8 @@ extern "C"
 {
 #endif
 
+// The most levels of objects and arrays that cfg_json_parse and cfg_json_parse_metadata take. A caller that calls
+// itself for each level, as json_tree.c does, has its bound from it
 #define CFG_JSON_DEPTH 32u
 
     typedef enum
@@ -50,6 +52,11 @@ extern "C"
 
     int cfg_json_parse_metadata(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
                                 CfgJsonParse *parse);
+
+    // The same as cfg_json_parse_metadata, with no bound on the levels. A caller must not call itself for each level.
+    // The tokens of a text that does not parse are not for a read
+    int cfg_json_parse_nested(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+                              CfgJsonParse *parse);
 
     int cfg_json_names(const char *text, const CfgJsonToken *token, const char *name);
 

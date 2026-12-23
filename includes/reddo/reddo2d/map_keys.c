@@ -84,16 +84,19 @@ static void keys_tmj_place(const MapSource *source, unsigned int node, unsigned 
     }
 }
 
-// The node of the layer `layer` of the parse, and its parent into `parent_out`
-static unsigned int keys_layer_node(const MapParse *parse, unsigned int layer, unsigned int *parent_out)
+// The node of the layer `layer` of the parse into `node_out`, REDDO2D_NONE past the last layer, and its parent into
+// `parent_out`. The answer is REDDO2D_READ or REDDO2D_NO_CELL
+static unsigned int keys_layer_node(const MapParse *parse, unsigned int layer, const CellOwner *owner,
+                                    unsigned int *node_out, unsigned int *parent_out)
 {
     if (parse->source.kind != REDDO2D_MAP_TMX)
     {
-        return map_tmj_layer_node(&parse->source, layer, parent_out);
+        return map_tmj_layer_node(&parse->source, layer, owner, node_out, parent_out);
     }
     const unsigned int node = map_tmx_layer_node(&parse->xml, layer);
+    *node_out = node;
     *parent_out = (node == REDDO2D_NONE) ? REDDO2D_NONE : parse->xml.nodes[node].parent;
-    return node;
+    return REDDO2D_READ;
 }
 
 // The place of the layer `layer` at the node `node` of the parse into `places`, after each layer before it. The walk
@@ -126,11 +129,12 @@ unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args)
 {
     MapParse parse;
     unsigned int line = 0u;
-    const unsigned int answer = map_parsed(args->text, args->length, &parse, args->owner, &line);
+    unsigned int answer = map_parsed(args->text, args->length, &parse, args->owner, &line);
     const int tmx = parse.source.kind == REDDO2D_MAP_TMX;
     unsigned int layers = 0u;
     unsigned int parent = REDDO2D_NONE;
-    unsigned int node = (answer != REDDO2D_READ) ? REDDO2D_NONE : keys_layer_node(&parse, 0u, &parent);
+    unsigned int node = REDDO2D_NONE;
+    answer = (answer == REDDO2D_READ) ? keys_layer_node(&parse, 0u, args->owner, &node, &parent) : answer;
     while ((node != REDDO2D_NONE) && (layers < REDDO2D_MAP_LAYERS))
     {
         keys_place_put(&parse, node, parent, args->places_out, layers);
@@ -147,10 +151,10 @@ unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args)
             }
         }
         layers += 1u;
-        node = keys_layer_node(&parse, layers, &parent);
+        answer = keys_layer_node(&parse, layers, args->owner, &node, &parent);
     }
     map_parse_ended(&parse, args->owner);
-    *args->layers_out = (node == REDDO2D_NONE) ? layers : 0u;
+    *args->layers_out = ((answer == REDDO2D_READ) && (node == REDDO2D_NONE)) ? layers : 0u;
     if (answer != REDDO2D_READ)
     {
         return answer;

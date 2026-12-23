@@ -6,8 +6,11 @@
 // tables.
 //
 // The data of a layer reads the same in base64 with no compression, zlib, gzip and zstd. An isometric, a staggered and
-// a hexagonal map each read with their grid. An animated tile has its frames, from each form of a tileset. Last, each
-// refusal comes with its line
+// a hexagonal map each read with their grid. An animated tile has its frames, from each form of a tileset. Each
+// refusal comes with its line.
+//
+// A number reads in each form that the files have, and groups read at any depth. A map reads after a byte order mark.
+// Each cut of a map gives back its cells
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
@@ -543,6 +546,141 @@ static void refusals_checked(void)
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
 }
 
+// a map of 1 by 1 whose object layer, at the line 2, has the attributes `keys`
+#define CHECK_KEYS(keys)                                                                                               \
+    "<map width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"16\">\n <objectgroup " keys "/>\n</map>\n"
+
+// whether the first layer of the map `text` has the opacity `opacity` and the offset `offset_x`, each in 16.16
+static int layer_reads(const char *text, embed_i32 opacity, embed_i32 offset_x)
+{
+    unsigned int line = 0u;
+    const int read = (read_of(&s_map, text, &line) == REDDO2D_READ) && (s_map.layers[0].opacity == opacity) &&
+                     (s_map.layers[0].offset_x == offset_x);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    return read;
+}
+
+// The opacity 0.5 is 32768 in 16.16, and the offset 10 is 655360. An opacity of 1 over 3 is 21845 at the nearest
+static void numbers_checked(void)
+{
+    cli_check(layer_reads(CHECK_KEYS("opacity=\"5e-01\" offsetx=\"1e1\""), 32768, 655360) &&
+                  layer_reads(CHECK_KEYS("opacity=\"+.5\" offsetx=\"1.E+1\""), 32768, 655360),
+              "a number with an exponent reads");
+    cli_check(layer_reads("{\"width\": 1e0, \"height\": 1, \"tilewidth\": 16, \"tileheight\": 1.6e1, \"layers\": [\n"
+                          " {\"type\": \"objectgroup\", \"opacity\": 5E-01, \"offsetx\": 1e+1}]}",
+                          32768, 655360),
+              "a number of TMJ with an exponent reads");
+    cli_check(layer_reads(CHECK_KEYS("opacity=\"0.33333333333333333333333333333333333333333333333333"
+                                     "333333333333333333333333333333\""),
+                          21845, 0),
+              "a number with 80 digits after its point reads");
+    cli_check(refused(CHECK_KEYS("opacity=\"1e\""), REDDO2D_NUMBER, 2u) &&
+                  refused(CHECK_KEYS("opacity=\"\""), REDDO2D_NUMBER, 2u) &&
+                  refused(CHECK_KEYS("opacity=\" 1\""), REDDO2D_NUMBER, 2u) &&
+                  refused(CHECK_KEYS("opacity=\"1 \""), REDDO2D_NUMBER, 2u) &&
+                  refused(CHECK_KEYS("opacity=\"0x1\""), REDDO2D_NUMBER, 2u) &&
+                  refused(CHECK_KEYS("opacity=\"nan\""), REDDO2D_NUMBER, 2u),
+              "an exponent with no digits, an empty value, a blank and a word are each no number");
+    cli_check(refused(CHECK_KEYS("offsetx=\"1e999\""), REDDO2D_RANGE, 2u) &&
+                  refused(CHECK_KEYS("parallaxx=\"-1e999\""), REDDO2D_RANGE, 2u) &&
+                  refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"><group parallaxx=\"1e300\">"
+                          "<group parallaxx=\"1e300\">\n<objectgroup parallaxx=\"0\"/></group></group></map>",
+                          REDDO2D_RANGE, 2u),
+              "a number past those of a double, and a product of parallaxes past them, are past their bounds");
+    unsigned int line = 0u;
+    cli_check((read_of(&s_map,
+                       "{\"width\": 2, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8,\n"
+                       " \"layers\": [{\"type\": \"tilelayer\", \"data\": [2e1, 4294967295]}]}",
+                       &line) == REDDO2D_READ) &&
+                  (s_map.gids[0] == 20u) && (s_map.gids[1] == 0xffffffffu),
+              "a gid of TMJ with an exponent reads, and so does the greatest gid with its flips");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+}
+
+// the groups of the map of groups_checked, one in the other, and the bytes of its text
+#define CHECK_GROUPS 100u
+#define CHECK_GROUPS_BYTES 8192u
+
+// Groups one in the other, each with an offset of 1. The last one has an object layer
+static void groups_checked(void)
+{
+    static char text[CHECK_GROUPS_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"layers\": [");
+    for (unsigned int group = 0u; group < CHECK_GROUPS; group += 1u)
+    {
+        mmgr_line_put(&line, "{\"type\": \"group\", \"offsetx\": 1, \"layers\": [\n");
+    }
+    mmgr_line_put(&line, "{\"type\": \"objectgroup\"}");
+    for (unsigned int group = 0u; group < CHECK_GROUPS; group += 1u)
+    {
+        mmgr_line_put(&line, "], \"visible\": true}");
+    }
+    mmgr_line_put(&line, "]}");
+    const size_t before = mmgr_owner_in_use(g_view_owner);
+    unsigned int refusal = 0u;
+    cli_check((mmgr_line_finish(&line) != 0u) && (read_of(&s_map, text, &refusal) == REDDO2D_READ) &&
+                  (s_map.layers_count == 1u) && (s_map.layers[0].offset_x == REDDO2D_FIXED(100)) &&
+                  (s_map.layers[0].line == (CHECK_GROUPS + 1u)),
+              "a TMJ map of 100 groups, one in the other, reads, and its layer takes the offset of each");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of the groups goes back");
+    cli_check(refused("{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"layers\": [\n"
+                      " {\"type\": \"group\"}, {\"type\": \"group\", \"layers\": 1},\n"
+                      " {\"type\": \"group\", \"layers\": []}, {\"type\": \"shape\"}]}",
+                      REDDO2D_UNKNOWN, 3u) &&
+                  (mmgr_owner_in_use(g_view_owner) == before),
+              "a group with no layers holds none, and a layer of no type of Tiled is refused at its line");
+}
+
+// the three bytes of the mark that an editor can put before a text in UTF-8
+#define CHECK_MARK "\xef\xbb\xbf"
+
+// A map in TMX and in TMJ after the mark. The lines of a refusal are those of the text with no mark
+static void marks_checked(void)
+{
+    cli_check(layer_reads(CHECK_MARK CHECK_KEYS("opacity=\"0.5\" offsetx=\"10\""), 32768, 655360) &&
+                  layer_reads(CHECK_MARK "\n{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8,\n"
+                                         " \"layers\": [{\"type\": \"objectgroup\", \"opacity\": 0.5, "
+                                         "\"offsetx\": 10}]}",
+                              32768, 655360),
+              "a TMX map and a TMJ map read after a byte order mark");
+    cli_check(refused(CHECK_MARK CHECK_KEYS("opacity=\"2\""), REDDO2D_RANGE, 2u) &&
+                  refused(CHECK_MARK "{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8,\n"
+                                     " \"layers\": [\n{\"type\": \"objectgroup\", \"opacity\": 2}]}",
+                          REDDO2D_RANGE, 3u) &&
+                  refused(CHECK_MARK "{\"width\": 1,\n \"height\": }", REDDO2D_MARKUP, 2u),
+              "a refusal after a byte order mark has the line of the text with no mark");
+    cli_check(refused(CHECK_MARK, REDDO2D_MARKUP, 0u) && refused("\xef\xbb{}", REDDO2D_MARKUP, 0u) &&
+                  refused(CHECK_MARK CHECK_MARK "{}", REDDO2D_MARKUP, 0u),
+              "a file of the mark alone, a part of the mark and two marks are no map");
+}
+
+// The TMX and the TMJ of the first two checks, each cut at each of its lengths. A cut that takes the blanks of the end
+// alone reads. The count of the cells in use stays
+static void cuts_checked(void)
+{
+    static const char *const texts[2] = {s_tmx, s_tmj};
+    const size_t before = mmgr_owner_in_use(g_view_owner);
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        const unsigned int length = length_of(texts[at]);
+        unsigned int refusals = 0u;
+        unsigned int kept = 0u;
+        for (unsigned int size = 0u; size < length; size += 1u)
+        {
+            unsigned int line = 0u;
+            const unsigned int answer = EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = texts[at], .length = size,
+                                                   .map = &s_map, .owner = g_view_owner, .line_out = &line);
+            EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+            refusals += (answer != REDDO2D_READ) ? 1u : 0u;
+            kept += (mmgr_owner_in_use(g_view_owner) == before) ? 1u : 0u;
+        }
+        cli_check((refusals == (length - 1u)) && (kept == length),
+                  "each cut of a map is a refusal but that of its last line end, and each cell goes back");
+    }
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -558,5 +696,9 @@ int program_main(int word_count, char **words)
     animations_checked();
     frames_refused();
     refusals_checked();
+    numbers_checked();
+    groups_checked();
+    marks_checked();
+    cuts_checked();
     return cli_on_check();
 }

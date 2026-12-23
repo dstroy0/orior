@@ -53,6 +53,9 @@ typedef struct
     embed_u32 tint;
 } MapGroup;
 
+// the top of a gid with its flips
+#define MAP_GID_TOP 4294967295.0
+
 // a color that keeps each color that it multiplies, white with its alpha whole
 #define MAP_TINT_NONE 0xffffffffu
 
@@ -75,9 +78,10 @@ unsigned int map_text(const MapSource *source, unsigned int node, const char *na
 // the line of the node `node`, 1 for the first line
 unsigned int map_line(const MapSource *source, unsigned int node);
 // The field read as a whole number from 0 to `high` into `value`, which keeps its value where the node has no such
-// field. The answer is REDDO2D_READ, REDDO2D_NUMBER, or REDDO2D_RANGE
+// field. The word is a piece of the file, and the byte past it is no byte of a number. The answer is REDDO2D_READ,
+// REDDO2D_NUMBER, or REDDO2D_RANGE
 unsigned int map_whole(StatementWord word, double high, unsigned int *value);
-// the field read as a number into `value`, which keeps its value where the node has no such field
+// The field read as a number into `value`, as above. The answer is REDDO2D_RANGE for a number past those of a double
 unsigned int map_number(StatementWord word, double *value);
 
 // The head of the map at the node `node` into the map of `read`: its size, its tiles and its grid. The answer is
@@ -121,16 +125,20 @@ typedef struct
 } MapParse;
 
 // The parse of the `length` bytes at `text` into `parse`, as XML where its first byte past the blanks is `<` and as
-// JSON where it is `{`. The answer is REDDO2D_READ, REDDO2D_MARKUP, a refusal of the XML, or REDDO2D_NO_CELL
+// JSON where it is `{`. The file can start with a byte order mark, and each place of the parse counts from the first
+// byte of the file. The answer is REDDO2D_READ, REDDO2D_MARKUP, a refusal of the XML, or REDDO2D_NO_CELL
 unsigned int map_parsed(const char *text, unsigned int length, MapParse *parse, const CellOwner *owner,
                         unsigned int *line_out);
 // the parse given back
 void map_parse_ended(MapParse *parse, const CellOwner *owner);
 // The node of the layer `layer` of the parsed file, in the order that the read puts the layers in the map. A group is
-// not a layer, and the layers inside it count in their place. The answer is REDDO2D_NONE past the last layer. The
-// TMJ walk also gives the token of the array that holds the layer into `parent_out`
+// not a layer, and the layers inside it count in their place. The node is REDDO2D_NONE past the last layer.
+//
+// The TMJ walk takes one cell of the temporary tier from `owner`, and gives it back. It puts the node into `node_out`,
+// and the token of the array that holds the layer into `parent_out`. Its answer is REDDO2D_READ or REDDO2D_NO_CELL
 unsigned int map_tmx_layer_node(const Reddo2dXml *xml, unsigned int layer);
-unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer, unsigned int *parent_out);
+unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer, const CellOwner *owner,
+                                unsigned int *node_out, unsigned int *parent_out);
 
 // The counts of the TMX `xml` into `counts`. The answer is REDDO2D_READ, or REDDO2D_MARKUP for a file with no map
 unsigned int map_tmx_counted(const Reddo2dXml *xml, MapCounts *counts);
@@ -140,8 +148,9 @@ unsigned int map_tmx_read(MapRead *read);
 // animations. The answer is as above
 unsigned int map_tsx_counted(const Reddo2dXml *xml, MapTileCounts *tiles);
 unsigned int map_tsx_read(MapRead *read, Reddo2dMapTileset *tileset);
-// The same four of TMJ and TSJ, from the `tokens` of `text`
-unsigned int map_tmj_counted(const char *text, const CfgJsonToken *tokens, MapCounts *counts);
+// The same four of TMJ and TSJ, from the `tokens` of `text`. The count and the read of TMJ take one cell of the
+// temporary tier each, and give it back. Each can answer REDDO2D_NO_CELL
+unsigned int map_tmj_counted(const MapSource *source, const CellOwner *owner, MapCounts *counts);
 unsigned int map_tmj_read(MapRead *read);
 unsigned int map_tsj_counted(const char *text, const CfgJsonToken *tokens, MapTileCounts *tiles);
 unsigned int map_tsj_read(MapRead *read, Reddo2dMapTileset *tileset);

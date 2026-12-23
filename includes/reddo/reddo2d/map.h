@@ -47,7 +47,7 @@ typedef struct Reddo2dMapCfg Reddo2dMapCfg;
 #define REDDO2D_MAP_OBJECT_LAYER 1u
 #define REDDO2D_MAP_IMAGE_LAYER 2u
 
-// the form of a map file, TMX or TMJ, as its first byte past the blanks gives it
+// the form of a map file, TMX or TMJ, as its first byte past a byte order mark and the blanks gives it
 #define REDDO2D_MAP_TMX 0u
 #define REDDO2D_MAP_TMJ 1u
 
@@ -255,10 +255,11 @@ typedef struct
 // `persistent` is 1, else the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_MARKUP for a file that does not read as XML or JSON, or that has no map.
 // - REDDO2D_UNKNOWN for an oblique map, an infinite map, or data in a form that Tiled does not write.
-// - REDDO2D_NUMBER for a number or data that does not read, and REDDO2D_RANGE for a number past its bounds. A map or a
-//   tile with no width or no height is past its bounds. So is a staggered or a hexagonal map whose cells have none, as
-//   those of a tile 1 pixel wide. So are data of another count of tiles than the map. So are a frame past the tiles of
-//   its tileset, and an animation whose time in milliseconds passes 32 bits.
+// - REDDO2D_NUMBER for a number or data that does not read, and REDDO2D_RANGE for a number past its bounds. A number
+//   can have an exponent and any count of digits.
+//   A map or a tile with no width or no height is past its bounds. So is a staggered or a hexagonal map whose cells
+//   have none, as those of a tile 1 pixel wide. So are data of another count of tiles than the map. So are a frame past
+//   the tiles of its tileset, and an animation whose time in milliseconds passes 32 bits.
 // - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES or a path past REDDO2D_MAP_PATH_BYTES.
 // - REDDO2D_TOO_LARGE for a table past its bound, and REDDO2D_NO_CELL.
 //
@@ -280,9 +281,10 @@ unsigned int reddo2d_map_flag(const Reddo2dMapCfg *args);
 unsigned int reddo2d_map_tileset(const Reddo2dMapCfg *args);
 // The keys of each layer of the `length` bytes at `text` into `keys_out`, REDDO2D_MAP_KEYS for each layer. The place of
 // each layer goes into `places_out`, and the count of the layers into `layers_out`. The layers come in the order that
-// reddo2d_map_read puts them in the map, and each table has room for REDDO2D_MAP_LAYERS of them. The parse takes one
-// cell of the temporary tier from `owner`, and gives it back. The answer is REDDO2D_READ, a refusal of the parse of
-// reddo2d_map_read, or REDDO2D_TOO_LARGE for more layers than REDDO2D_MAP_LAYERS. A refusal gives a count of 0
+// reddo2d_map_read puts them in the map, and each table has room for REDDO2D_MAP_LAYERS of them. The parse and the walk
+// of TMJ each take one cell of the temporary tier from `owner`, and give it back. The answer is REDDO2D_READ, a refusal
+// of the parse of reddo2d_map_read, REDDO2D_NO_CELL, or REDDO2D_TOO_LARGE for more layers than REDDO2D_MAP_LAYERS. A
+// refusal gives a count of 0
 unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args);
 // Each cell of `map` given back
 void reddo2d_map_ended(const Reddo2dMapCfg *args);

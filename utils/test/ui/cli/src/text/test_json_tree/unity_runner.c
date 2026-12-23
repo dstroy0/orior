@@ -8,6 +8,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_value_after_a_close_with_no_comma_between_is_refused(void);
+extern void test_a_text_of_32_levels_makes_a_tree_and_one_of_33_is_refused(void);
 extern void test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured(void);
 
 
@@ -80,6 +81,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_value_after_a_close_with_no_comma_between_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_of_32_levels_makes_a_tree_and_one_of_33_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured");
       UNITY_PRINT_EOL();
       return 0;
@@ -88,8 +91,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/text/test_json_tree/test_json_tree.c");
-  run_test(test_a_value_after_a_close_with_no_comma_between_is_refused, "test_a_value_after_a_close_with_no_comma_between_is_refused", 76);
-  run_test(test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured, "test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured", 82);
+  run_test(test_a_value_after_a_close_with_no_comma_between_is_refused, "test_a_value_after_a_close_with_no_comma_between_is_refused", 75);
+  run_test(test_a_text_of_32_levels_makes_a_tree_and_one_of_33_is_refused, "test_a_text_of_32_levels_makes_a_tree_and_one_of_33_is_refused", 81);
+  run_test(test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured, "test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured", 97);
 
   return UNITY_END();
 }

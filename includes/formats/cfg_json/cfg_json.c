@@ -7,6 +7,12 @@
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
+// no token: where no object and no array is open
+#define CFG_JSON_NO_TOKEN 0xffffffffu
+
+// The walk of a text. `open_last` is the token of the last object or array that is open, CFG_JSON_NO_TOKEN for none.
+// The `next` of an open token is the token that was open before it, and the close sets it to the token after. Thus the
+// tokens keep the open ones, and the walk needs no table for them. `depth` is their count, and `depth_most` its bound
 typedef struct
 {
     const char *text;
@@ -17,8 +23,9 @@ typedef struct
     unsigned int count;
     const char *reason;
     int fractions;
-    unsigned int open[CFG_JSON_DEPTH];
+    unsigned int open_last;
     unsigned int depth;
+    unsigned int depth_most;
     int expect_key;
     int done;
     // 1 after a comma or the colon of a name, where a value or a name must come before a close
@@ -151,7 +158,7 @@ static int cfg_json_number(CfgJsonWalk *walk)
 // inside an object, or it stops before a close. Anything else is a value with no comma or close after it
 static void cfg_json_after(CfgJsonWalk *walk)
 {
-    walk->done = (walk->depth == 0u);
+    walk->done = (walk->open_last == CFG_JSON_NO_TOKEN);
     cfg_json_space(walk);
     if (walk->done || (walk->at >= walk->length))
     {
@@ -161,7 +168,7 @@ static void cfg_json_after(CfgJsonWalk *walk)
     {
         walk->at += 1u;
         walk->awaits = 1;
-        walk->expect_key = (walk->tokens[walk->open[walk->depth - 1u]].type == CFG_JSON_OBJECT);
+        walk->expect_key = (walk->tokens[walk->open_last].type == CFG_JSON_OBJECT);
     }
     else if ((walk->text[walk->at] != '}') && (walk->text[walk->at] != ']'))
     {
@@ -169,11 +176,13 @@ static void cfg_json_after(CfgJsonWalk *walk)
     }
 }
 
-// the object or array open closed at the walk's place: its end and the token after it set, and the walk past it
+// The last object or array that is open closed at the walk's place, with the walk past it. The one before it is then
+// the last that is open. The close sets the end of the token and the token after it
 static void cfg_json_closed(CfgJsonWalk *walk)
 {
+    const unsigned int closed = walk->open_last;
+    walk->open_last = walk->tokens[closed].next;
     walk->depth -= 1u;
-    const unsigned int closed = walk->open[walk->depth];
     walk->tokens[closed].end = walk->at + 1u;
     walk->tokens[closed].next = walk->count;
     walk->at += 1u;
@@ -194,7 +203,7 @@ static void cfg_json_named(CfgJsonWalk *walk, char byte)
     {
         return;
     }
-    walk->tokens[walk->open[walk->depth - 1u]].count += 1u;
+    walk->tokens[walk->open_last].count += 1u;
     cfg_json_space(walk);
     if ((walk->at >= walk->length) || (walk->text[walk->at] != ':'))
     {
@@ -209,7 +218,7 @@ static void cfg_json_named(CfgJsonWalk *walk, char byte)
 // an object or an array opened at the walk's place, `byte` there; why it fails into `reason`
 static void cfg_json_opened(CfgJsonWalk *walk, char byte)
 {
-    if (walk->depth == CFG_JSON_DEPTH)
+    if (walk->depth == walk->depth_most)
     {
         walk->reason = "nesting deeper than a .cfg may go";
         return;
@@ -220,7 +229,8 @@ static void cfg_json_opened(CfgJsonWalk *walk, char byte)
     {
         return;
     }
-    walk->open[walk->depth] = made - 1u;
+    walk->tokens[made - 1u].next = walk->open_last;
+    walk->open_last = made - 1u;
     walk->depth += 1u;
     walk->at += 1u;
     walk->expect_key = 0;
@@ -260,7 +270,7 @@ static int cfg_json_value(CfgJsonWalk *walk, char byte)
 static void cfg_json_step(CfgJsonWalk *walk)
 {
     const char byte = walk->text[walk->at];
-    const CfgJsonToken *const parent = (walk->depth > 0u) ? &walk->tokens[walk->open[walk->depth - 1u]] : NULL;
+    const CfgJsonToken *const parent = (walk->open_last != CFG_JSON_NO_TOKEN) ? &walk->tokens[walk->open_last] : NULL;
     const int closes = (parent != NULL) && (((byte == '}') && (parent->type == CFG_JSON_OBJECT)) ||
                                             ((byte == ']') && (parent->type == CFG_JSON_ARRAY)));
     if (closes && walk->awaits)
@@ -275,14 +285,14 @@ static void cfg_json_step(CfgJsonWalk *walk)
     }
     walk->awaits = 0;
     if (walk->expect_key ||
-        ((parent != NULL) && (parent->type == CFG_JSON_OBJECT) && (walk->count == walk->open[walk->depth - 1u] + 1u)))
+        ((parent != NULL) && (parent->type == CFG_JSON_OBJECT) && (walk->count == (walk->open_last + 1u))))
     {
         cfg_json_named(walk, byte);
         return;
     }
     if ((parent != NULL) && (parent->type == CFG_JSON_ARRAY))
     {
-        walk->tokens[walk->open[walk->depth - 1u]].count += 1u;
+        walk->tokens[walk->open_last].count += 1u;
     }
     if ((byte == '{') || (byte == '['))
     {
@@ -295,10 +305,13 @@ static void cfg_json_step(CfgJsonWalk *walk)
     }
 }
 
+// The text walked into `tokens`, with a fraction and an exponent where `fractions` is 1, and `depth_most` levels at
+// most
 static int cfg_json_walk(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
-                         CfgJsonParse *parse, int fractions)
+                         CfgJsonParse *parse, int fractions, unsigned int depth_most)
 {
-    CfgJsonWalk walk = {text, length, 0u, tokens, capacity, 0u, NULL, fractions, {0u}, 0u, 0, 0, 0};
+    CfgJsonWalk walk = {text, length,     0u, tokens, capacity, 0u, NULL, fractions, CFG_JSON_NO_TOKEN,
+                        0u,   depth_most, 0,  0,      0};
     cfg_json_space(&walk);
     while ((walk.reason == NULL) && !walk.done)
     {
@@ -350,8 +363,8 @@ unsigned int cfg_json_tokens_counted(const char *text, size_t length)
             while ((at < length) && (text[at] == '\\'))
             {
                 at = ((at + 2u) < length) ? (at + 2u) : length;
-                at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .other = "\"\\",
-                                 .cap = length - at);
+                at +=
+                    EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .other = "\"\\", .cap = length - at);
             }
             at += 1u;
             count += 1u;
@@ -378,13 +391,20 @@ unsigned int cfg_json_tokens_counted(const char *text, size_t length)
 
 int cfg_json_parse(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity, CfgJsonParse *parse)
 {
-    return cfg_json_walk(text, length, tokens, capacity, parse, 0);
+    return cfg_json_walk(text, length, tokens, capacity, parse, 0, CFG_JSON_DEPTH);
 }
 
 int cfg_json_parse_metadata(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
                             CfgJsonParse *parse)
 {
-    return cfg_json_walk(text, length, tokens, capacity, parse, 1);
+    return cfg_json_walk(text, length, tokens, capacity, parse, 1, CFG_JSON_DEPTH);
+}
+
+int cfg_json_parse_nested(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
+                          CfgJsonParse *parse)
+{
+    // each level has a token, and thus the levels never pass the capacity of the table
+    return cfg_json_walk(text, length, tokens, capacity, parse, 1, capacity);
 }
 
 int cfg_json_names(const char *text, const CfgJsonToken *token, const char *name)

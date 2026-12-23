@@ -3,7 +3,7 @@
 // map_keys_test.c: the check of the keys of each layer in the text of its file. In TMX and in TMJ, a key that the file
 // gives has its value and the bytes of its removal. A key that the file does not give has the place of its write. The
 // layers count in the order of the read, through a group. Each layer has its bytes, and its place among the layers
-// with the same parent
+// with the same parent. The places count from the first byte of the file, a byte order mark too
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
@@ -33,10 +33,10 @@ static Reddo2dMapKey s_keys[REDDO2D_MAP_LAYERS * REDDO2D_MAP_KEYS];
 static Reddo2dMapLayerPlace s_places[REDDO2D_MAP_LAYERS];
 static unsigned int s_layers;
 
-// the length of a terminated text of the check, a few hundred bytes at most
+// the length of a terminated text of the check, a few thousand bytes at most
 static unsigned int length_of(const char *text)
 {
-    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 8192u);
 }
 
 // the keys of each layer of `text` into s_keys, and their count into s_layers: the answer
@@ -142,6 +142,66 @@ static void tmj_checked(void)
               "a text that is not XML or JSON is refused with no layers");
 }
 
+// The two files after the three bytes of a byte order mark. Each place of a key and of a layer is 3 more
+static void marks_checked(void)
+{
+    static const char *const texts[2] = {s_tmx, s_tmj};
+    static Reddo2dMapKey keys[sizeof(s_keys) / sizeof(s_keys[0])];
+    static Reddo2dMapLayerPlace places[REDDO2D_MAP_LAYERS];
+    static char text[1024];
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        mmgr_line_put(&line, "\xef\xbb\xbf");
+        mmgr_line_put(&line, texts[at]);
+        int moved = (mmgr_line_finish(&line) != 0u) && (keys_of(texts[at]) == REDDO2D_READ);
+        const unsigned int layers = s_layers;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = keys, .src = s_keys, .bytes = sizeof(keys));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = places, .src = s_places, .bytes = sizeof(places));
+        moved = moved && (keys_of(text) == REDDO2D_READ) && (s_layers == layers) && (layers != 0u);
+        for (unsigned int key = 0u; moved && (key < (layers * REDDO2D_MAP_KEYS)); key += 1u)
+        {
+            const unsigned int value = (keys[key].given == 1u) ? 3u : 0u;
+            moved = (s_keys[key].given == keys[key].given) && (s_keys[key].at == (keys[key].at + value)) &&
+                    (s_keys[key].length == keys[key].length) && (s_keys[key].from == (keys[key].from + 3u)) &&
+                    (s_keys[key].to == (keys[key].to + 3u));
+        }
+        for (unsigned int layer = 0u; moved && (layer < layers); layer += 1u)
+        {
+            moved = (s_places[layer].from == (places[layer].from + 3u)) &&
+                    (s_places[layer].to == (places[layer].to + 3u)) && (s_places[layer].place == places[layer].place) &&
+                    (s_places[layer].before == places[layer].before);
+        }
+        cli_check(moved, "each key and each layer after a byte order mark has its place in the bytes of the file");
+    }
+}
+
+// Groups of TMJ one in the other, each with a layer after its group. The layers count in the order of the read, the
+// deepest one first, and each has the place 0 or 1 in its array
+static void groups_checked(void)
+{
+    static char text[8192];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "{\"layers\": [");
+    for (unsigned int group = 0u; group < 50u; group += 1u)
+    {
+        mmgr_line_put(&line, "{\"type\": \"group\", \"layers\": [");
+    }
+    for (unsigned int group = 0u; group < 50u; group += 1u)
+    {
+        mmgr_line_put(&line, "{\"type\": \"imagelayer\", \"offsetx\": 5}], \"name\": \"g\"}, ");
+    }
+    mmgr_line_put(&line, "{\"type\": \"objectgroup\", \"offsetx\": 7}]}");
+    const size_t before = mmgr_owner_in_use(g_view_owner);
+    cli_check((mmgr_line_finish(&line) != 0u) && (keys_of(text) == REDDO2D_READ) && (s_layers == 51u) &&
+                  given(text, 0u, KEY_OFFSET_X, "5", ", \"offsetx\": 5") &&
+                  given(text, 49u, KEY_OFFSET_X, "5", ", \"offsetx\": 5") &&
+                  given(text, 50u, KEY_OFFSET_X, "7", ", \"offsetx\": 7") &&
+                  (s_places[0].parent > s_places[1].parent) && (s_places[49].parent > s_places[50].parent),
+              "each layer of 50 groups of TMJ, one in the other, gives its keys");
+    cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of the walk of the groups goes back");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -149,5 +209,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     tmx_checked();
     tmj_checked();
+    marks_checked();
+    groups_checked();
     return cli_on_check();
 }

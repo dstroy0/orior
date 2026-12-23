@@ -1086,7 +1086,6 @@ utils/test/ui/cli/src/text/test_base64/test_base64.c	1
 utils/test/ui/cli/src/text/test_diff/test_diff.c	7
 utils/test/ui/cli/src/text/test_digest/test_digest.c	1
 utils/test/ui/cli/src/text/test_edits/test_edits.c	9
-utils/test/ui/cli/src/text/test_json_tree/test_json_tree.c	1
 utils/test/ui/cli/src/text/test_keyed/test_keyed.c	2
 utils/test/ui/cli/src/text/test_patterns/test_patterns.c	3
 utils/test/ui/cli/src/text/test_reply/test_reply.c	1

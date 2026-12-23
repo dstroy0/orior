@@ -10,12 +10,12 @@
 #include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// `text` refused as JSON, the reason containing `reason`
+// `text` refused as JSON, with a reason that contains `reason`
 static void assert_refused(const char *text, const char *reason)
 {
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
@@ -23,12 +23,11 @@ static void assert_refused(const char *text, const char *reason)
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_text_owner);
     (void)mmgr_line_finish(&err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     TEST_ASSERT_EQUAL_UINT(JSON_NONE, root);
-    TEST_ASSERT_NOT_NULL_MESSAGE(cellul.find(&(CatenaFinitaCfg){
-                                     .src = why, .cap = POOL_BYTES, .other = reason, .other_cap = POOL_BYTES}),
-                                 why);
+    TEST_ASSERT_NOT_NULL_MESSAGE(
+        cellul.find(&(CatenaFinitaCfg){.src = why, .cap = POOL_BYTES, .other = reason, .other_cap = POOL_BYTES}), why);
 }
 
 void setUp(void)
@@ -50,8 +49,8 @@ static unsigned int tree_read(Json *json, const char *text, unsigned int nodes_m
     VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
-                      .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = nodes_more, .text_more = text_more,
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json, .text = text,
+                      .size = CLI_UNITY_LENGTH(text), .nodes_more = nodes_more, .text_more = text_more,
                       .err_msg = &err_msg, .owner = g_text_owner);
 }
 
@@ -79,15 +78,31 @@ void test_a_value_after_a_close_with_no_comma_between_is_refused(void)
     assert_refused("{\"a\":{} \"b\":1}", "no comma or close after it");
 }
 
+void test_a_text_of_32_levels_makes_a_tree_and_one_of_33_is_refused(void)
+{
+    static const char s_deep[] = "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[7]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]";
+    static char s_levels[sizeof(s_deep)];
+    // the text has 33 brackets on each side of its number, and the one with no first and no last bracket has 32
+    VerbaLinea line = mmgr_line_over(s_levels, sizeof(s_levels));
+    mmgr_line_put_n(&line, s_deep + 1, sizeof(s_deep) - 3u);
+    TEST_ASSERT_NOT_EQUAL(0, mmgr_line_finish(&line));
+    Json json;
+    const unsigned int root = tree_read(&json, s_levels, 0u, 0ULL);
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, root);
+    TEST_ASSERT_EQUAL_STRING(s_levels, written_of(&json, root));
+    tree_released(&json);
+    assert_refused(s_deep, "nesting deeper than a .cfg may go");
+}
+
 void test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_measured(void)
 {
     Json json;
     const unsigned int root = tree_read(&json, "{}", 32u, 256ULL);
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, root);
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &json, .nodes = 4u,
-                                .text_u64 = 16ULL));
-    const unsigned int number = EMBED_CALL(json_tree_text_length_type.json_number_init,
-                                           JsonTreeTextLengthTypeCfg, .json = &json, .text = "12", .length = 2ULL);
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &json, .nodes = 4u, .text_u64 = 16ULL));
+    const unsigned int number = EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg,
+                                           .json = &json, .text = "12", .length = 2ULL);
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = root, .name = "b",
                .value = number);
     const unsigned int array =
@@ -100,13 +115,11 @@ void test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_me
     TEST_ASSERT_EQUAL_STRING("{\"b\":12,\"a\":[\"x\"]}", written_of(&json, root));
     // a member set again takes the place of the one it had
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = root, .name = "b",
-               .value =
-                   EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &json, .type = CFG_JSON_TRUE));
+               .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &json, .type = CFG_JSON_TRUE));
     TEST_ASSERT_EQUAL_STRING("{\"b\":true,\"a\":[\"x\"]}", written_of(&json, root));
     EMBED_CALL(json_tree_object_name.json_sort, JsonTreeObjectNameCfg, .json = &json, .object = root);
     TEST_ASSERT_EQUAL_STRING("{\"a\":[\"x\"],\"b\":true}", written_of(&json, root));
-    EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = &json, .object = root,
-               .name = "b");
+    EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = &json, .object = root, .name = "b");
     TEST_ASSERT_EQUAL_STRING("{\"a\":[\"x\"]}", written_of(&json, root));
     unsigned int nodes = 0u;
     unsigned long long text = 0ULL;
@@ -127,11 +140,11 @@ void test_a_tree_is_built_with_members_set_removed_sorted_appended_copied_and_me
         EMBED_CALL(json_tree_node_out.json_pretty_capacity, JsonTreeNodeOutCfg, .json_read = &json, .node = root,
                    .indent = 2u));
     // a capacity the tree has not marks it full, and a clear takes the mark off
-    TEST_ASSERT_FALSE(EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &json,
-                                 .nodes = 100000u, .text_u64 = 16ULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &json, .nodes = 100000u,
+                                 .text_u64 = 16ULL));
     EMBED_CALL(json_tree.json_clear, JsonTreeCfg, .json = &json);
-    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &json, .nodes = 4u,
-                                .text_u64 = 16ULL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &json, .nodes = 4u, .text_u64 = 16ULL));
     tree_released(&other);
     tree_released(&json);
 }

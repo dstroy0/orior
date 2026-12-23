@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map_fill.c: the fill of each record of a map from the fields of a node, for TMX and for TMJ. A field is an attribute
 // of an element or a member of an object. The data of a layer of tiles is CSV or base64, and base64 comes with no
-// compression, zlib, gzip, or zstd. The gids of base64 are little endian, and each turns into a word of the host
+// compression, zlib, gzip, or zstd. The gids of base64 are little endian, and each turns into a word of the host.
+//
+// A number can have an exponent and any count of digits, as Tiled writes it. A number of a game file has neither
 #include "../../arith/arith.h"
 #include "../../codecs/base64/base64.h"
 #include "../../codecs/inflate/inflate.h"
@@ -17,9 +19,9 @@
 static const char s_csv_between[] = ", \t\r\n";
 static const char s_digits[] = "0123456789";
 
-// the most digits of a gid, and the top of a gid with its flips
+// the most digits of a gid, and the greatest number of a double
 #define MAP_GID_DIGITS 10u
-#define MAP_GID_TOP 4294967295.0
+#define MAP_NUMBER_TOP 1.7976931348623157e308
 
 // The orientations of a map that the read takes, each at the place of its code. The word `oblique` of Tiled has no row
 static const char *const s_orientations[] = {"orthogonal", "isometric", "staggered", "hexagonal"};
@@ -96,19 +98,34 @@ unsigned int map_line(const MapSource *source, unsigned int node)
 
 unsigned int map_number(StatementWord word, double *value)
 {
-    return (word.text == NULL) ? REDDO2D_READ : statement_number(word, value);
+    if (word.text == NULL)
+    {
+        return REDDO2D_READ;
+    }
+    // The byte past the word is a byte of the file that ends the number, a quote or a byte of JSON. The conversion
+    // passes over a blank before a number, and a number of a map has none
+    const char *end = NULL;
+    const double read = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = word.text, .end = &end);
+    if ((word.length == 0u) || (end != (word.text + word.length)) ||
+        EMBED_CALL(cellul.ws, CatenaFinitaCfg, .src = word.text))
+    {
+        return REDDO2D_NUMBER;
+    }
+    if ((read < -MAP_NUMBER_TOP) || (read > MAP_NUMBER_TOP))
+    {
+        return REDDO2D_RANGE;
+    }
+    *value = read;
+    return REDDO2D_READ;
 }
 
 unsigned int map_whole(StatementWord word, double high, unsigned int *value)
 {
     double number = 0.0;
-    if (word.text == NULL)
+    const unsigned int answer = map_number(word, &number);
+    if ((word.text == NULL) || (answer != REDDO2D_READ))
     {
-        return REDDO2D_READ;
-    }
-    if (statement_number(word, &number) != REDDO2D_READ)
-    {
-        return REDDO2D_NUMBER;
+        return answer;
     }
     if ((number < 0.0) || (number > high) || (number != arith_floor(number)))
     {
@@ -335,7 +352,9 @@ unsigned int map_group_filled(MapRead *read, unsigned int node, const MapGroup *
                         .opacity = outer->opacity * opacity,
                         .visible = outer->visible & visible,
                         .tint = map_tinted(outer->tint, tint)};
-    return ((answer == REDDO2D_READ) && ((opacity < 0.0) || (opacity > 1.0))) ? REDDO2D_RANGE : answer;
+    // a product past the numbers of a double, times 0, is no number, and no number is not itself
+    const int lost = (group->parallax_x != group->parallax_x) || (group->parallax_y != group->parallax_y);
+    return ((answer == REDDO2D_READ) && (lost || (opacity < 0.0) || (opacity > 1.0))) ? REDDO2D_RANGE : answer;
 }
 
 unsigned int map_layer_put(MapRead *read, unsigned int node, unsigned int kind, const MapGroup *group)
