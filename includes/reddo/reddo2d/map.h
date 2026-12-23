@@ -57,6 +57,12 @@ typedef struct Reddo2dMapCfg Reddo2dMapCfg;
 #define REDDO2D_MAP_STAGGERED 2u
 #define REDDO2D_MAP_HEXAGONAL 3u
 
+// the orders of the draw of the tiles of an orthogonal map, in the words of `renderorder` of Tiled
+#define REDDO2D_MAP_RIGHT_DOWN 0u
+#define REDDO2D_MAP_RIGHT_UP 1u
+#define REDDO2D_MAP_LEFT_DOWN 2u
+#define REDDO2D_MAP_LEFT_UP 3u
+
 // A layer in the order of the file. It holds what it is, its name, and its offset in 16.16 pixels. Its parallax is
 // 16.16, 1 for a layer that moves with the view. Its opacity is 16.16 from 0 to 1. Its tint is 0xaarrggbb, its own
 // color times that of each group that holds it, and white where none has one. Then visible is 1 or 0.
@@ -167,7 +173,8 @@ typedef struct
 //
 // Then it holds its orientation, a code of REDDO2D_MAP_ORTHOGONAL and those after it. A hexagonal map holds the side of
 // its hexagon in pixels. A staggered or hexagonal map holds 1 where it staggers on x, else 0 for y. Then it holds 1
-// where the first row or column moves, as the index `even` of Tiled has it.
+// where the first row or column moves, as the index `even` of Tiled has it. Then it holds the order of the draw of its
+// tiles, a code of REDDO2D_MAP_RIGHT_DOWN and those after it.
 //
 // Then come its tables, each with its count. They are the layers, the tilesets, the objects, and the gids of its layers
 // of tiles, layer after layer. Last of them are the flags, the animations and the frames of the tilesets in the map
@@ -186,6 +193,7 @@ typedef struct
     unsigned int hex_side;
     unsigned int stagger_x;
     unsigned int stagger_even;
+    unsigned int render_order;
     Reddo2dMapLayer *layers;
     unsigned int layers_count;
     Reddo2dMapTileset *tilesets;

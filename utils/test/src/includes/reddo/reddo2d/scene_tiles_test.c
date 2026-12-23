@@ -16,7 +16,8 @@
 // moves into the view shows there. An animated tile shows the tile of its frame at the time of the step.
 //
 // The scene finds the layer of each `tilemap`. It refuses one whose layer is not a layer of tiles of the map, and a
-// second one for a layer
+// second one for a layer. The keys of a tilemap give the order of its tiles, their place in their cells, and the rate
+// of their animations. They also give the light that the tiles take, and the bounds past which a tile does not draw
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -96,6 +97,13 @@ static const char s_atlas_text[] = "a.png\n"
     "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">"               \
     "<image source=\"tiles.png\" width=\"16\" height=\"8\"/></tileset>"                                                \
     "<layer name=\"ground\" width=\"2\" height=\"2\"><data encoding=\"csv\">" gids "</data></layer></map>"
+
+// the game of the check with the lines `lines` from its line 5
+#define CHECK_TILEMAPS(lines)                                                                                          \
+    "game tiles\n"                                                                                                     \
+    "view 32 24\n"                                                                                                     \
+    "atlas a a.atlas\n"                                                                                                \
+    "map one maps/one.tmx\n" lines "\n"
 
 // the length of a terminated text of the check, a few thousand bytes at most
 static unsigned int length_of(const char *text)
@@ -494,6 +502,198 @@ static int edge_found(float x0, float y0, float x1, float y1)
     return found;
 }
 
+// A map with the grid `grid` of 2 by 2 cells of 8 by 4 pixels under the tile of 16 by 8. The tiles of the row 1 flip
+// across. Thus the pixel 0, 0 shows the row that draws last, and the pixel 8, 0 shows the row and the column
+#define CHECK_COVERED(grid) CHECK_GRID(grid, "2", "2", "8", "4", "1,1,2147483649,2147483649")
+
+// whether the game `text` with the map `map` shows `left` at the pixel 0, 0 and `right` at the pixel 8, 0
+static int covered_is(const char *text, const char *map, Color left, Color right)
+{
+    return shown_of(text, map) && pixel_is(0u, 0u, left) && pixel_is(8u, 0u, right);
+}
+
+static void sort_orders_checked(void)
+{
+    static const char map[] = CHECK_COVERED(CHECK_ORTHOGONAL);
+    cli_check(covered_is(s_text, map, CHECK_YELLOW, CHECK_YELLOW) &&
+                  covered_is(CHECK_TILEMAPS("tilemap one ground"), map, CHECK_YELLOW, CHECK_YELLOW) &&
+                  covered_is(CHECK_TILEMAPS("tilemap one ground sort_order top_left"), map, CHECK_YELLOW, CHECK_YELLOW),
+              "the tiles draw from the top left where no tilemap gives another order");
+    cli_check(covered_is(CHECK_TILEMAPS("tilemap one ground sort_order top_right"), map, CHECK_YELLOW, CHECK_GRAY),
+              "the order top_right draws the lower lines last, and the left cells of a line last");
+    cli_check(covered_is(CHECK_TILEMAPS("tilemap one ground sort_order bottom_left"), map, CHECK_GRAY, CHECK_GRAY),
+              "the order bottom_left draws the upper lines last, and the right cells of a line last");
+    cli_check(covered_is(CHECK_TILEMAPS("tilemap one ground sort_order bottom_right"), map, CHECK_GRAY, CHECK_YELLOW),
+              "the order bottom_right draws the upper lines last, and the left cells of a line last");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground sort_order bottom_left"),
+                       CHECK_HALVES(CHECK_HEXAGONAL, "8", "8", "1,1,2,0")) &&
+                  pixel_is(5u, 7u, CHECK_GRAY) && pixel_is(5u, 9u, CHECK_YELLOW),
+              "the order bottom_left draws an upper line of a hexagonal map over the line under it");
+}
+
+static void render_orders_checked(void)
+{
+    cli_check(
+        covered_is(s_text, CHECK_COVERED(CHECK_ORTHOGONAL " renderorder=\"right-down\""), CHECK_YELLOW, CHECK_YELLOW) &&
+            covered_is(s_text, CHECK_COVERED(CHECK_ORTHOGONAL " renderorder=\"left-down\""), CHECK_YELLOW,
+                       CHECK_GRAY) &&
+            covered_is(s_text, CHECK_COVERED(CHECK_ORTHOGONAL " renderorder=\"right-up\""), CHECK_GRAY, CHECK_GRAY) &&
+            covered_is(s_text, CHECK_COVERED(CHECK_ORTHOGONAL " renderorder=\"left-up\""), CHECK_GRAY, CHECK_YELLOW),
+        "a layer with no tilemap draws in the order of its map file");
+    cli_check(covered_is(CHECK_TILEMAPS("tilemap one ground material lit"),
+                         CHECK_COVERED(CHECK_ORTHOGONAL " renderorder=\"left-up\""), CHECK_GRAY, CHECK_YELLOW),
+              "a tilemap that gives no order keeps the order of the map file");
+    cli_check(covered_is(CHECK_TILEMAPS("tilemap one ground sort_order top_left"),
+                         CHECK_COVERED(CHECK_ORTHOGONAL " renderorder=\"left-up\""), CHECK_YELLOW, CHECK_YELLOW),
+              "the order of a tilemap wins over the order of the map file");
+    cli_check(shown_of(s_text, CHECK_HALVES(CHECK_HEXAGONAL " renderorder=\"right-up\"", "8", "8", "1,1,2,0")) &&
+                  pixel_is(5u, 7u, CHECK_YELLOW),
+              "a map that is not orthogonal draws its lines down, as Tiled does for each order");
+}
+
+// whether the game with the keys `keys` of its tilemap shows the map `map`
+#define CHECK_ANCHORED(keys, map) shown_of(CHECK_TILEMAPS("tilemap one ground " keys), map)
+
+// a map of 5 by 5 cells of 8 by 8 with the tile of 16 by 8 in the cell 1, 1, whose box starts at 8, 8
+#define CHECK_MIDDLE CHECK_MOVED("0", "0", "0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0")
+
+// The reach of the tile of 16 by 8 over cells of 8 by 8 is 8 pixels to the right and up, and 0 to the left and down
+static void anchors_checked(void)
+{
+    cli_check(CHECK_ANCHORED("tile_anchor_y 1", CHECK_MIDDLE) && pixel_is(8u, 4u, CHECK_GRAY) &&
+                  pixel_is(8u, 11u, CHECK_GRAY) && pixel_is(8u, 3u, CHECK_BLACK) && pixel_is(8u, 12u, CHECK_BLACK) &&
+                  pixel_is(7u, 4u, CHECK_BLACK),
+              "an anchor at the top of the cell moves a tile up by half a cell");
+    cli_check(CHECK_ANCHORED("tile_anchor_x 1", CHECK_MIDDLE) && pixel_is(12u, 8u, CHECK_GRAY) &&
+                  pixel_is(27u, 15u, CHECK_YELLOW) && pixel_is(11u, 8u, CHECK_BLACK) && pixel_is(28u, 8u, CHECK_BLACK),
+              "an anchor at the right of the cell moves a tile to the right by half a cell");
+    cli_check(CHECK_ANCHORED("tile_anchor_y 2", CHECK_MOVED("0", "0",
+                                                            "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,"
+                                                            "1,0,0,0,0")) &&
+                  pixel_is(0u, 20u, CHECK_GRAY) && pixel_is(0u, 19u, CHECK_BLACK),
+              "a tile that its anchor moves up into the view shows");
+    cli_check(CHECK_ANCHORED("tile_anchor_x -1", CHECK_MOVED("0", "0",
+                                                             "0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,"
+                                                             "0,0,0,0,0")) &&
+                  pixel_is(20u, 0u, CHECK_GRAY) && pixel_is(19u, 0u, CHECK_BLACK),
+              "a tile that its anchor moves to the left into the view shows");
+    static const char first[] = CHECK_MOVED("0", "0", "1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0");
+    cli_check(CHECK_ANCHORED("tile_anchor_x 2.5", first) && viewed_at(24, 0) && pixel_is(0u, 0u, CHECK_YELLOW) &&
+                  pixel_is(8u, 0u, CHECK_BLACK),
+              "a tile that its anchor moves to the right into the view shows");
+    cli_check(CHECK_ANCHORED("tile_anchor_y -1.5", first) && viewed_at(0, 16) && pixel_is(0u, 0u, CHECK_GRAY) &&
+                  pixel_is(0u, 8u, CHECK_BLACK),
+              "a tile that its anchor moves down into the view shows");
+}
+
+#define CHECK_STAGGERED "orientation=\"staggered\""
+
+// The cuts of the isometric and the staggered cells are 8 and 4. A column of the hexagonal map is 8 pixels and a row 6,
+// and where it staggers on x a column is 6 pixels and a row 8
+static void slanted_anchors_checked(void)
+{
+    static const char diamonds[] = CHECK_HALVES(CHECK_ISOMETRIC, "16", "8", "1,0,0,2");
+    cli_check(CHECK_ANCHORED("tile_anchor_x 1 tile_anchor_y 1", diamonds) && pixel_is(9u, 5u, CHECK_YELLOW) &&
+                  pixel_is(9u, 13u, CHECK_BLACK) && pixel_is(8u, 3u, CHECK_GRAY) && pixel_is(7u, 3u, CHECK_BLACK),
+              "the same move on both axes of an isometric cell moves a tile up and not across");
+    cli_check(CHECK_ANCHORED("tile_anchor_x 1", diamonds) && pixel_is(12u, 6u, CHECK_YELLOW) &&
+                  pixel_is(12u, 5u, CHECK_GRAY) && pixel_is(11u, 6u, CHECK_BLACK) && pixel_is(12u, 14u, CHECK_BLACK),
+              "the first axis of an isometric cell goes to the right and up");
+    cli_check(CHECK_ANCHORED("tile_anchor_y 1", diamonds) && pixel_is(4u, 6u, CHECK_YELLOW) &&
+                  pixel_is(3u, 6u, CHECK_BLACK) && pixel_is(12u, 6u, CHECK_BLACK),
+              "the second axis of an isometric cell goes to the left and up");
+    cli_check(CHECK_ANCHORED("tile_anchor_x 1", CHECK_HALVES(CHECK_STAGGERED, "16", "8", "0,0,1,0")) &&
+                  pixel_is(12u, 2u, CHECK_GRAY) && pixel_is(19u, 9u, CHECK_GRAY) && pixel_is(11u, 2u, CHECK_BLACK) &&
+                  pixel_is(12u, 1u, CHECK_BLACK) && pixel_is(12u, 10u, CHECK_BLACK),
+              "a staggered cell has the axes of an isometric one");
+    cli_check(CHECK_ANCHORED("tile_anchor_x 1 tile_anchor_y 1", CHECK_HALVES(CHECK_HEXAGONAL, "8", "8", "0,0,1,0")) &&
+                  pixel_is(8u, 3u, CHECK_GRAY) && pixel_is(15u, 10u, CHECK_GRAY) && pixel_is(7u, 3u, CHECK_BLACK) &&
+                  pixel_is(8u, 2u, CHECK_BLACK) && pixel_is(8u, 11u, CHECK_BLACK),
+              "the anchor of a hexagonal cell goes by the step of its columns and of its rows");
+    cli_check(CHECK_ANCHORED("tile_anchor_x 1 tile_anchor_y 1", CHECK_HALVES(CHECK_HEXAGONAL_X, "8", "8", "0,1,0,0")) &&
+                  pixel_is(9u, 0u, CHECK_GRAY) && pixel_is(16u, 7u, CHECK_GRAY) && pixel_is(8u, 0u, CHECK_BLACK) &&
+                  pixel_is(17u, 0u, CHECK_BLACK) && pixel_is(9u, 8u, CHECK_BLACK),
+              "the anchor of a hexagonal map that staggers on x goes by the steps of that grid");
+}
+
+// The game runs at 60 steps a second. The tile shows its first frame for 100 milliseconds, and its second one for 50
+static void rates_checked(void)
+{
+    static const char map[] = CHECK_ANIMATED("<frame tileid=\"0\" duration=\"100\"/>"
+                                             "<frame tileid=\"1\" duration=\"50\"/>");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground animation_frame_rate 2"), map) &&
+                  frame_is(2ULL, CHECK_GRAY) && frame_is(3ULL, CHECK_YELLOW) && frame_is(900000003ULL, CHECK_YELLOW) &&
+                  frame_is(900000006ULL, CHECK_GRAY),
+              "an animation at a rate of 2 plays in half of its time");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground animation_frame_rate 0.5"), map) &&
+                  frame_is(6ULL, CHECK_GRAY) && frame_is(12ULL, CHECK_YELLOW),
+              "an animation at a rate of 0.5 plays in twice its time");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground animation_frame_rate 0"), map) &&
+                  frame_is(6ULL, CHECK_GRAY) && frame_is(900000006ULL, CHECK_GRAY),
+              "an animation at a rate of 0 stays on its first frame");
+}
+
+// the lit game of the check with the line `line` after it
+#define CHECK_LIT(line)                                                                                                \
+    "game tiles\n"                                                                                                     \
+    "view 32 24\n"                                                                                                     \
+    "atlas a a.atlas\n"                                                                                                \
+    "map one maps/one.tmx\n"                                                                                           \
+    "light torch spot outer_radius 60 rendering_layers 2\n"                                                            \
+    "object hero sprite_index a.hero light torch rendering_layers 2\n"                                                 \
+    "instance hero 4 20\n" line "\n"
+
+// The light of the hero is on the rendering layer 2 alone. A tile that takes no light is black
+static void materials_checked(void)
+{
+    cli_check(shown_of(CHECK_LIT("tilemap one ground"), CHECK_MIDDLE) && pixel_is(9u, 9u, CHECK_BLACK),
+              "a tile of a tilemap with no rendering layers is on the Default layer");
+    cli_check(shown_of(CHECK_LIT("tilemap one ground rendering_layers 0,2"), CHECK_MIDDLE) &&
+                  !pixel_is(9u, 9u, CHECK_BLACK) && !pixel_is(9u, 9u, CHECK_GRAY),
+              "a tile takes the light of a lamp that shares one of its rendering layers");
+    cli_check(shown_of(CHECK_LIT("tilemap one ground material unlit"), CHECK_MIDDLE) && pixel_is(9u, 9u, CHECK_GRAY) &&
+                  pixel_is(23u, 15u, CHECK_YELLOW),
+              "an unlit tile has its own colors under each lamp");
+    cli_check(
+        shown_of(CHECK_LIT("tilemap one ground material unlit"), CHECK_MAP("2", "4", "16", "8", "1,0,0,0,0,0,0,0")) &&
+            (s_compositor.surface[0].layer[REDDO2D_LAYER_NEAR].shown_count == 1u) &&
+            (s_compositor.surface[0].layer[REDDO2D_LAYER_NEAR].shown[0].shadow == COMPOSITOR_SHADOW_UNSHADOWED),
+        "an unlit tile with the flag shadow stays the renderer of a caster");
+}
+
+// The tile of 16 by 8 turns across its diagonal in the cell 0, 3, whose box starts at 0, 24. Thus its image is from 16
+// to 32 down, and the view ends at 24
+static void bounds_checked(void)
+{
+    static const char low[] = CHECK_MOVED("0", "0", "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,536870913,0,0,0,0,0,0,0,0,0");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground"), low) && pixel_is(0u, 16u, CHECK_GRAY) &&
+                  shown_of(CHECK_TILEMAPS("tilemap one ground chunk_culling_bounds_y 0"), low) &&
+                  pixel_is(0u, 16u, CHECK_GRAY),
+              "the bounds that the scene finds show a tile whose cell is out of the view");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground detect_chunk_culling_bounds manual"), low) &&
+                  pixel_is(0u, 16u, CHECK_BLACK) &&
+                  shown_of(CHECK_TILEMAPS("tilemap one ground detect_chunk_culling_bounds manual "
+                                          "chunk_culling_bounds_x 8"),
+                           low) &&
+                  pixel_is(0u, 16u, CHECK_BLACK),
+              "a manual bound of 0 down draws no tile whose cell is under the view");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground detect_chunk_culling_bounds manual "
+                                      "chunk_culling_bounds_y 8"),
+                       low) &&
+                  pixel_is(0u, 16u, CHECK_GRAY),
+              "a manual bound that reaches the cell of a tile draws it");
+    static const char first[] = CHECK_MOVED("0", "0", "1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0");
+    cli_check(shown_of(CHECK_TILEMAPS("tilemap one ground detect_chunk_culling_bounds manual "
+                                      "chunk_culling_bounds_y 8"),
+                       first) &&
+                  viewed_at(8, 0) && pixel_is(0u, 0u, CHECK_BLACK) &&
+                  shown_of(CHECK_TILEMAPS("tilemap one ground detect_chunk_culling_bounds manual "
+                                          "chunk_culling_bounds_x 8"),
+                           first) &&
+                  viewed_at(8, 0) && pixel_is(0u, 0u, CHECK_YELLOW),
+              "the bound across counts for the cells at the left of the view");
+}
+
 static void shadows_checked(void)
 {
     cli_check(shown_of(s_lit_text, CHECK_MAP("2", "4", "16", "8", "0,1,0,1,0,0,0,0")) &&
@@ -530,13 +730,6 @@ static void slants_checked(void)
                   !edge_found(4.0f, 8.0f, 8.0f, 6.0f) && edge_found(4.0f, 8.0f, 4.0f, 12.0f),
               "two shadow tiles on two lines of a hexagonal map give ten sides");
 }
-
-// the game of the check with the lines `lines` from its line 5
-#define CHECK_TILEMAPS(lines)                                                                                          \
-    "game tiles\n"                                                                                                     \
-    "view 32 24\n"                                                                                                     \
-    "atlas a a.atlas\n"                                                                                                \
-    "map one maps/one.tmx\n" lines "\n"
 
 // a map of one cell with the layers `layers`
 #define CHECK_ONE_CELL(layers)                                                                                         \
@@ -583,6 +776,14 @@ int program_main(int word_count, char **words)
     moves_checked();
     frames_checked();
     tilemaps_found_checked();
+    sort_orders_checked();
+    render_orders_checked();
+    anchors_checked();
+    slanted_anchors_checked();
+    rates_checked();
+    bounds_checked();
+    // these games have a light, and the surface keeps its lamps for a game with none
+    materials_checked();
     shadows_checked();
     slants_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);

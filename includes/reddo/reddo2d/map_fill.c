@@ -31,6 +31,14 @@ static const StatementWords s_orientation_words = {s_orientations,
 _Static_assert((sizeof(s_orientations) / sizeof(s_orientations[0])) == (REDDO2D_MAP_HEXAGONAL + 1u),
                "each orientation of map.h must have its word");
 
+// the orders of the draw of the tiles, each at the place of its code
+static const char *const s_render_orders[] = {"right-down", "right-up", "left-down", "left-up"};
+static const StatementWords s_render_order_words = {
+    s_render_orders, (unsigned int)(sizeof(s_render_orders) / sizeof(s_render_orders[0]))};
+
+_Static_assert((sizeof(s_render_orders) / sizeof(s_render_orders[0])) == (REDDO2D_MAP_LEFT_UP + 1u),
+               "each order of map.h must have its word");
+
 StatementWord map_word(const MapSource *source, unsigned int node, const char *name)
 {
     if (source->kind == REDDO2D_MAP_TMX)
@@ -145,16 +153,19 @@ static unsigned int map_truth(StatementWord word, unsigned int *value)
     return ((word.text == NULL) || (truth == 1u) || (other == 1u)) ? REDDO2D_READ : REDDO2D_NUMBER;
 }
 
-// The grid of the map at the node `node` into `map`: its orientation, the side of its hexagon, and its stagger. A map
-// with no orientation is orthogonal. Each word of the axis but `x` is y, and each word of the index but `even` is odd,
-// as Tiled reads them. The answer is REDDO2D_READ, REDDO2D_NUMBER, REDDO2D_RANGE, or REDDO2D_UNKNOWN for a word of no
-// orientation
+// The grid of the map at the node `node` into `map`: its orientation, the side of its hexagon, and its stagger. Then
+// comes the order of the draw of its tiles. A map with no orientation is orthogonal. Each word of the axis but `x` is
+// y, and each word of the index but `even` is odd, as Tiled reads them. A map with no order, or with a word of no
+// order, draws to the right and then down. The answer is REDDO2D_READ, REDDO2D_NUMBER, REDDO2D_RANGE, or
+// REDDO2D_UNKNOWN for a word of no orientation
 static unsigned int map_grid_filled(const MapSource *source, unsigned int node, Reddo2dMap *map)
 {
     const StatementWord orientation = map_word(source, node, "orientation");
     map->orientation = REDDO2D_MAP_ORTHOGONAL;
     map->stagger_x = statement_word_is(map_word(source, node, "staggeraxis"), "x") ? 1u : 0u;
     map->stagger_even = statement_word_is(map_word(source, node, "staggerindex"), "even") ? 1u : 0u;
+    map->render_order = REDDO2D_MAP_RIGHT_DOWN;
+    (void)statement_code(map_word(source, node, "renderorder"), &s_render_order_words, &map->render_order);
     const unsigned int answer = (orientation.text != NULL)
                                     ? statement_code(orientation, &s_orientation_words, &map->orientation)
                                     : REDDO2D_READ;

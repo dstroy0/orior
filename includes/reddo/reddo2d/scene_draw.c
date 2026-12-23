@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_draw.c: the draw of a world through the compositor. A layer of tiles records the tiles in the view alone, line
 // after line of the grid of its map (map_grid.h). The parallax of the layer moves it by a share of the view. The
-// instances draw in the order of their depth, the deepest first, and in the order of their rows inside one depth. The
-// draw sorts them only where that order changes.
+// `tilemap` of the layer gives the order of the walk, the anchor, the light, the bounds and the rate of its tiles.
+//
+// The instances draw in the order of their depth, the deepest first, and in the order of their rows inside one depth.
+// The draw sorts them only where that order changes.
 //
 // Each place of the view goes to the pixels of the window times the drawn scale of the scene. Each frame is a drawn
 // frame at that scale. An instance with a turn, or with a scale other than 1 and -1, draws its frame through its
@@ -243,16 +245,132 @@ static unsigned int draw_frame_tile(const Reddo2dMapTileset *tileset, const Redd
     return tileset->frames[animation->first + at].tile;
 }
 
-// The tile of the gid `raw` of `map`, with its flips. The bottom left of the box of its cell is at `x`, `bottom` in
-// 16.16, and the offset of its tileset moves it from there. A tile taller than the cell grows up from the bottom of the
-// cell, as Tiled draws it. A tile that turns across its diagonal is as high as it was wide, and its bottom stays on the
-// bottom of the cell.
+// The draw of a layer of tiles, from its `tilemap` or the defaults. It holds the layer of the compositor and the light
+// of the tint. It holds the role of its tiles in the shadows, and the time of its animations in milliseconds. Then come
+// the move of each tile from the bottom left of its cell and the reach past a cell on each side, in 16.16. Last, `up`
+// is 1 where the walk takes the lower lines first, and `back` is 1 where it takes the right cells of a line first
+typedef struct
+{
+    embed_u32 layer;
+    embed_u32 light;
+    DrawRole role;
+    unsigned long long time;
+    embed_i64 move_x;
+    embed_i64 move_y;
+    embed_i64 reach[REDDO2D_REACH_SIDES];
+    int up;
+    int back;
+} DrawTilemap;
+
+// the anchor of a tile in the middle of its cell, in 16.16
+#define DRAW_ANCHOR_MIDDLE (SCENE_WHOLE / 2)
+
+// The sort order of a layer of `map` with no order of its own. An orthogonal map has it at its order in the file, and
+// each other map draws from the top left, as Tiled does
+static unsigned int draw_file_order(const Reddo2dMap *map)
+{
+    static const unsigned char orders[4] = {[REDDO2D_MAP_RIGHT_DOWN] = REDDO2D_SORT_TOP_LEFT,
+                                            [REDDO2D_MAP_RIGHT_UP] = REDDO2D_SORT_BOTTOM_LEFT,
+                                            [REDDO2D_MAP_LEFT_DOWN] = REDDO2D_SORT_TOP_RIGHT,
+                                            [REDDO2D_MAP_LEFT_UP] = REDDO2D_SORT_BOTTOM_RIGHT};
+    return (map->orientation == REDDO2D_MAP_ORTHOGONAL) ? orders[map->render_order] : REDDO2D_SORT_TOP_LEFT;
+}
+
+// The move of the tiles of a `tilemap` with the values `value`, on the grid `form` of `map`. It is the way of their
+// anchor from the middle of a cell, and an anchor above the middle moves them up.
+//
+// Both axes of an isometric or a staggered cell go up. The first one goes to the right, and the second one to the left.
+// The axes of a hexagonal cell go by the steps of a column and of a row
+static void draw_anchored(DrawTilemap *tiles, const Reddo2dMap *map, const Reddo2dGridForm *form,
+                          const embed_i32 *value)
+{
+    // a difference of two values of 33 bits times a side of 2^28 at most fits 64 bits
+    const embed_i64 over_x = (embed_i64)value[REDDO2D_TILEMAP_TILE_ANCHOR_X] - DRAW_ANCHOR_MIDDLE;
+    const embed_i64 over_y = (embed_i64)value[REDDO2D_TILEMAP_TILE_ANCHOR_Y] - DRAW_ANCHOR_MIDDLE;
+    if ((map->orientation == REDDO2D_MAP_ISOMETRIC) || (map->orientation == REDDO2D_MAP_STAGGERED))
+    {
+        tiles->move_x = ((over_x - over_y) * form->cut_x) / SCENE_WHOLE;
+        tiles->move_y = -((over_x + over_y) * form->cut_y) / SCENE_WHOLE;
+        return;
+    }
+    // a line of a stagger on x has each second column, and two lines make a row
+    const int across = (map->orientation == REDDO2D_MAP_HEXAGONAL) && (map->stagger_x != 0u);
+    const embed_i32 column = across ? (form->cell_pitch / 2) : form->cell_pitch;
+    const embed_i32 row = across ? form->cell_height : form->line_pitch;
+    tiles->move_x = (over_x * column) / SCENE_WHOLE;
+    tiles->move_y = -(over_y * row) / SCENE_WHOLE;
+}
+
+// The reach of the tiles of a `tilemap` with the values `value`, from the reach of its map in `tiles`. The bounds that
+// the scene finds go with the move of the anchor. Manual bounds are the pixels of the two keys
+static void draw_bounded(DrawTilemap *tiles, const embed_i32 *value)
+{
+    const int manual =
+        value[REDDO2D_TILEMAP_DETECT_CHUNK_CULLING_BOUNDS] == REDDO2D_FIXED(REDDO2D_CHUNK_CULLING_MANUAL);
+    const embed_i64 across = value[REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_X];
+    const embed_i64 down = value[REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_Y];
+    const embed_i64 bounds[REDDO2D_REACH_SIDES] = {[REDDO2D_REACH_LEFT] = across,
+                                                   [REDDO2D_REACH_RIGHT] = across,
+                                                   [REDDO2D_REACH_UP] = down,
+                                                   [REDDO2D_REACH_DOWN] = down};
+    const embed_i64 moved[REDDO2D_REACH_SIDES] = {
+        [REDDO2D_REACH_LEFT] = tiles->reach[REDDO2D_REACH_LEFT] - tiles->move_x,
+        [REDDO2D_REACH_RIGHT] = tiles->reach[REDDO2D_REACH_RIGHT] + tiles->move_x,
+        [REDDO2D_REACH_UP] = tiles->reach[REDDO2D_REACH_UP] - tiles->move_y,
+        [REDDO2D_REACH_DOWN] = tiles->reach[REDDO2D_REACH_DOWN] + tiles->move_y};
+    for (unsigned int side = 0u; side < REDDO2D_REACH_SIDES; side += 1u)
+    {
+        const embed_i64 automatic = (moved[side] > 0) ? moved[side] : 0;
+        tiles->reach[side] = manual ? bounds[side] : automatic;
+    }
+}
+
+// The draw of the layer `at` of `map`, whose grid is `form`. A layer with no `tilemap` takes the reach of its map, the
+// order of its file and no move, and it reads no key
+static DrawTilemap draw_tilemap(const SceneDraw *draw, const Reddo2dMap *map, const Reddo2dGridForm *form,
+                                unsigned int file, unsigned int at)
+{
+    const Reddo2dScene *const scene = draw->scene;
+    const Reddo2dGame *const game = draw->world->game;
+    const unsigned int place = scene->layer_tilemap[file][at];
+    const Reddo2dTilemap *const tilemap = (place != REDDO2D_NONE) ? &game->tilemaps[place] : NULL;
+    unsigned int order = draw_file_order(map);
+    DrawTilemap tiles = {
+        .layer = scene->layer_place[file][at],
+        .light = draw_layer_light(&map->layers[at]),
+        .role = {COMPOSITOR_SHADOW_TAKES, SCENE_CASTER_CUTOFF, REDDO2D_LAYERS_ALL, REDDO2D_RENDERING_DEFAULT, 0},
+        .time = (draw->world->step * 1000ULL) / game->speed};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tiles.reach, .src = scene->reach[file], .bytes = sizeof(tiles.reach));
+    if (tilemap != NULL)
+    {
+        const embed_i32 *const value = tilemap->value;
+        const int ordered = ((tilemap->given >> REDDO2D_TILEMAP_SORT_ORDER) & 1u) != 0u;
+        // a code of a table is a small whole number, 0 or more
+        order = ordered ? (unsigned int)(value[REDDO2D_TILEMAP_SORT_ORDER] >> REDDO2D_FIXED_SHIFT) : order;
+        tiles.role.rendering = tilemap->rendering;
+        tiles.role.unlit = value[REDDO2D_TILEMAP_MATERIAL] == REDDO2D_FIXED(REDDO2D_MATERIAL_UNLIT);
+        // The rate is 0 or more. The product of the whole time and a rate of 31 bits can pass 64 bits. Thus the high
+        // part and the low part of the time multiply apart
+        const unsigned long long rate = (unsigned long long)value[REDDO2D_TILEMAP_ANIMATION_FRAME_RATE];
+        tiles.time = ((tiles.time >> 16u) * rate) + (((tiles.time & 0xffffULL) * rate) >> 16u);
+        draw_anchored(&tiles, map, form, value);
+        draw_bounded(&tiles, value);
+    }
+    tiles.up = (order == REDDO2D_SORT_BOTTOM_LEFT) || (order == REDDO2D_SORT_BOTTOM_RIGHT);
+    tiles.back = (order == REDDO2D_SORT_BOTTOM_RIGHT) || (order == REDDO2D_SORT_TOP_RIGHT);
+    return tiles;
+}
+
+// The tile of the gid `raw` of `map`, with its flips, as the draw `tiles` of its layer gives it. Its bottom left is at
+// `x`, `bottom` in 16.16, and the offset of its tileset moves it from there. A tile taller than the cell grows up from
+// the bottom of the cell, as Tiled draws it. A tile that turns across its diagonal is as high as it was wide, and its
+// bottom stays at that place.
 //
 // A tile with the flag `shadow` is the renderer of a caster with no self shadows, at the cutoff of Unity, on each
 // layer. A gid that no tileset of the map takes has no picture, and it draws nothing. An animated tile draws the tile
-// of its frame at the time of the step, with the flips and the flags of the gid
+// of its frame at the time of its layer, with the flips and the flags of the gid
 static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, embed_u32 raw, embed_i64 x,
-                      embed_i64 bottom, embed_u32 layer, embed_u32 light)
+                      embed_i64 bottom, const DrawTilemap *tiles)
 {
     const unsigned int gid = raw & REDDO2D_MAP_GID;
     const unsigned int at = EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = gid);
@@ -261,15 +379,15 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
         return;
     }
     const embed_u32 bits = map->gid_bits[(gid < map->gid_end) ? gid : 0u];
-    const DrawRole role = {((bits & draw->scene->shadow_bit[file]) != 0u) ? COMPOSITOR_SHADOW_UNSHADOWED
-                                                                          : COMPOSITOR_SHADOW_TAKES,
-                           SCENE_CASTER_CUTOFF, REDDO2D_LAYERS_ALL, REDDO2D_RENDERING_DEFAULT, 0};
+    DrawRole role = tiles->role;
+    role.shadow =
+        ((bits & draw->scene->shadow_bit[file]) != 0u) ? COMPOSITOR_SHADOW_UNSHADOWED : COMPOSITOR_SHADOW_TAKES;
     const Reddo2dMapTileset *const tileset = &map->tilesets[at];
     // the finish gives each gid of a tileset its place in the table
     const embed_u32 animated = map->gid_animation[gid];
-    const unsigned long long time = (draw->world->step * 1000ULL) / draw->world->game->speed;
-    const unsigned int local = (animated != 0u) ? draw_frame_tile(tileset, &tileset->animations[animated - 1u], time)
-                                                : (gid - tileset->first_gid);
+    const unsigned int local = (animated != 0u)
+                                   ? draw_frame_tile(tileset, &tileset->animations[animated - 1u], tiles->time)
+                                   : (gid - tileset->first_gid);
     // the scale of a window is a small whole number
     const unsigned int scale = (unsigned int)draw->scale;
     const Reddo2dSceneFrame frame = {
@@ -287,18 +405,19 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
                            (diagonal ? COMPOSITOR_FLIP_DIAGONAL : 0u);
     // the tiles of a tileset are inside 32767 pixels
     const embed_i32 high = (embed_i32)(diagonal ? tileset->tile_width : tileset->tile_height);
-    draw_region(draw, layer, x + tileset->offset_x, (bottom + tileset->offset_y) - REDDO2D_FIXED(high), 0, 0, &frame,
-                light, flip, role);
+    draw_region(draw, tiles->layer, x + tileset->offset_x, (bottom + tileset->offset_y) - REDDO2D_FIXED(high), 0, 0,
+                &frame, tiles->light, flip, role);
 }
 
-// The tiles of the layer `at` of `map` that the view shows, line after line of its grid. A cell outside the view counts
-// where the reach of the largest tile of the map can bring its tile into the view
+// The tiles of the layer `at` of `map` that the view shows, line after line of its grid, in the order of the layer. A
+// cell outside the view counts where the reach of the layer can bring its tile into the view
 static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file, unsigned int at)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
-    const embed_i64 *const reach = draw->scene->reach[file];
     Reddo2dGridForm form;
     EMBED_CALL(reddo2d_grid.formed, Reddo2dGridCfg, .map_read = map, .form_out = &form);
+    const DrawTilemap tiles = draw_tilemap(draw, map, &form, file, at);
+    const embed_i64 *const reach = tiles.reach;
     embed_i64 origin_x = 0;
     embed_i64 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
@@ -308,28 +427,29 @@ static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file
     const embed_i64 below = ((embed_i64)draw->height - 1 - origin_y) + reach[REDDO2D_REACH_UP];
     const embed_i32 first = draw_places(above, form.line_pitch, (embed_i32)form.lines);
     const embed_i32 last = draw_places(below, form.line_pitch, (embed_i32)form.lines);
-    const embed_u32 place = draw->scene->layer_place[file][at];
-    const embed_u32 light = draw_layer_light(layer);
-    for (embed_i32 line = first; line < last; line += 1)
+    for (embed_i32 turn = 0; turn < (last - first); turn += 1)
     {
+        const embed_i32 line = tiles.up ? (last - 1 - turn) : (first + turn);
         Reddo2dGridLine row;
         // a line of the grid, as the count of the lines is the most of `last`
         EMBED_CALL(reddo2d_grid.line, Reddo2dGridCfg, .map_read = map, .form_read = &form, .line = (unsigned int)line,
                    .line_out = &row);
         const embed_i64 left = origin_x + row.x;
-        const embed_i64 bottom = origin_y + row.y + form.cell_height;
+        const embed_i64 bottom = origin_y + row.y + form.cell_height + tiles.move_y;
         const embed_i64 before = -left - form.cell_width - reach[REDDO2D_REACH_RIGHT];
         const embed_i64 inside = ((embed_i64)draw->width - 1 - left) + reach[REDDO2D_REACH_LEFT];
         // a line has 65535 cells at most, which an int holds
         const embed_i32 from = draw_places(before, form.cell_pitch, (embed_i32)row.count);
         const embed_i32 to = draw_places(inside, form.cell_pitch, (embed_i32)row.count);
-        for (embed_i32 cell = from; cell < to; cell += 1)
+        const embed_i64 start = left + tiles.move_x;
+        for (embed_i32 way = 0; way < (to - from); way += 1)
         {
+            const embed_i32 cell = tiles.back ? (to - 1 - way) : (from + way);
             // a place inside the gids of the layer, which the grid gives
             const embed_u32 raw = map->gids[layer->first + (unsigned int)((embed_i32)row.first + (cell * row.step))];
             if ((raw & REDDO2D_MAP_GID) != 0u)
             {
-                draw_tile(draw, map, file, raw, left + ((embed_i64)cell * form.cell_pitch), bottom, place, light);
+                draw_tile(draw, map, file, raw, start + ((embed_i64)cell * form.cell_pitch), bottom, &tiles);
             }
         }
     }

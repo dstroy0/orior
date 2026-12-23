@@ -163,12 +163,25 @@ layer that the map does not hold, and a second `tilemap` of a layer, stop the ga
 | `animation_frame_rate` | a multiple of the rate of the animations of the map file, 0 or more | 1 |
 | `tile_anchor_x` | the place of a tile in its cell from the left, 0.5 for the middle | 0.5 |
 | `tile_anchor_y` | the place of a tile in its cell from the bottom, 0.5 for the middle | 0.5 |
-| `sort_order` | the corner whose tiles draw first: `bottom_left`, `bottom_right`, `top_left` or `top_right` | `top_left` |
+| `sort_order` | the corner whose tiles draw first: `bottom_left`, `bottom_right`, `top_left` or `top_right` | the `renderorder` of the map |
 | `material` | the material of the tiles: `lit` takes the light of the lights, and `unlit` shows its own colors (Lights) | `lit` |
 | `rendering_layers` | the rendering layers of the tiles, from 0 to 31, with a comma between two (Lights) | 0 |
 | `detect_chunk_culling_bounds` | `auto` finds the bounds of the tiles, and `manual` takes them from the two next keys | `auto` |
 | `chunk_culling_bounds_x` | the pixels past a cell to the left and the right that the draw still shows its tile for | 0 |
 | `chunk_culling_bounds_y` | the pixels past a cell up and down that the draw still shows its tile for | 0 |
+
+The anchor moves each tile by its way from the middle of the cell. In an orthogonal map, an anchor of 1 moves a tile by
+half a cell, to the right for `tile_anchor_x` and up for `tile_anchor_y`. The two anchors of an isometric or a staggered
+map go along the two axes of the cell. More `tile_anchor_x` goes to the right and up, and more `tile_anchor_y` to the
+left and up. The same move on both goes straight up. The anchors of a hexagonal map go by the step from a column to the
+next and from a row to the next.
+
+A layer with no `sort_order` draws in the `renderorder` of its map file. `right-down` is `top_left`, `right-up` is
+`bottom_left`, `left-down` is `top_right`, and `left-up` is `bottom_right`. A map with no `renderorder`, and a map that
+is not orthogonal, draw as `top_left`.
+
+A tile whose cell is out of the view draws where the bounds reach the view. The `auto` bounds come from the size, the
+offset and the anchor of the tiles. A tile past the `manual` bounds does not draw, though its image can reach the view.
 
 ## Sounds
 
@@ -627,9 +640,9 @@ four corners of its box, as Unity takes it at the vertices of the mesh of the li
 box with no new unit length. The box of a sprite light is its sprite.
 
 The `rendering_layers` of a light and of a sprite are the rendering layers of Unity. Layer 0 is the Default layer. A
-light lights a sprite only where the two share a rendering layer. A tile is on the Default layer. A `global` light and
-the light of a light in empty space light every rendering layer. A layer from 32 on, or a layer that comes twice, stops
-the game at its line.
+light lights a sprite only where the two share a rendering layer. A tile is on the Default layer, or on the
+`rendering_layers` of its `tilemap`. A `global` light and the light of a light in empty space light every rendering
+layer. A layer from 32 on, or a layer that comes twice, stops the game at its line.
 
 A sprite with the `unlit` material takes no light and reads no normal map, as the Sprite-Unlit material of Unity draws
 it.

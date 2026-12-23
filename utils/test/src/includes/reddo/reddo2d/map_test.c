@@ -6,8 +6,8 @@
 // tables.
 //
 // The data of a layer reads the same in base64 with no compression, zlib, gzip and zstd. An isometric, a staggered and
-// a hexagonal map each read with their grid. An animated tile has its frames, from each form of a tileset. Each
-// refusal comes with its line.
+// a hexagonal map each read with their grid. Each order of the draw reads. An animated tile has its frames, from each
+// form of a tileset. Each refusal comes with its line.
 //
 // A number reads in each form that the files have, and groups read at any depth. A map reads after a byte order mark.
 // Each cut of a map gives back its cells
@@ -322,6 +322,34 @@ static void orientations_checked(void)
 
 // A layer with a tint in a group with a tint, then a layer with none, in TMX and in TMJ. The tint of the first is
 // 128, 255, 128, 64 times 255, 128, 128, 128, each product over 255
+// whether the map `text` reads with the order `order` of the draw of its tiles
+static int order_reads(const char *text, unsigned int order)
+{
+    unsigned int line = 0u;
+    const int read = (read_of(&s_map, text, &line) == REDDO2D_READ) && (s_map.render_order == order);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    return read;
+}
+
+// a map of one cell with the attribute `order`
+#define CHECK_ORDER(order) "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\" " order "/>"
+
+static void orders_checked(void)
+{
+    cli_check(order_reads(CHECK_ORDER("renderorder=\"right-down\""), REDDO2D_MAP_RIGHT_DOWN) &&
+                  order_reads(CHECK_ORDER("renderorder=\"right-up\""), REDDO2D_MAP_RIGHT_UP) &&
+                  order_reads(CHECK_ORDER("renderorder=\"left-down\""), REDDO2D_MAP_LEFT_DOWN) &&
+                  order_reads(CHECK_ORDER("renderorder=\"left-up\""), REDDO2D_MAP_LEFT_UP),
+              "each order of the draw of Tiled reads");
+    cli_check(order_reads("{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8, \"renderorder\": "
+                          "\"left-up\", \"layers\": []}",
+                          REDDO2D_MAP_LEFT_UP),
+              "the order of the draw reads from a map in TMJ");
+    cli_check(order_reads(CHECK_ORDER(""), REDDO2D_MAP_RIGHT_DOWN) &&
+                  order_reads(CHECK_ORDER("renderorder=\"spiral\""), REDDO2D_MAP_RIGHT_DOWN),
+              "a map with no order, or with a word that Tiled does not have, draws to the right and then down");
+}
+
 static void tints_checked(void)
 {
     static const char *const texts[2] = {
@@ -690,6 +718,7 @@ int program_main(int word_count, char **words)
     tmj_checked();
     base64_checked();
     orientations_checked();
+    orders_checked();
     solids_checked();
     tints_checked();
     offsets_checked();
