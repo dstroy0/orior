@@ -119,6 +119,7 @@ static void vertices_kept(const Reddo2dAttachment *attachment)
 void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
+    skeleton_editor_camera_followed(skeleton);
     skeleton_editor_deform_followed();
     skeleton_editor_mesh_followed(skeleton);
     skeleton_editor_resize_followed(skeleton);

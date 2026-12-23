@@ -132,6 +132,18 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args);
     }
+    // F puts the selection in the middle of the viewport, or the whole frame with no selection
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "F", .cap = 16ULL}))
+    {
+        R2dSkeletonEditorShown shown;
+        SkeletonviewLaid laid;
+        EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+        Position cursor = {0ULL, 0ULL};
+        const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown.key, .cursor = &cursor);
+        EMBED_CALL(skeletonview_camera_framed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid,
+                   .lit = placed ? (cursor.line + 1ULL) : 0ULL);
+        return WORK_TAKEN;
+    }
     const int removes = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Delete", .cap = 16ULL}) ||
                         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
     if (removes)

@@ -191,6 +191,13 @@
 #define R2D_SKELETONVIEW_OPTIONS 0x1700000u
 #define R2D_SKELETONVIEW_OPTION_GROUND 9u
 #define R2D_SKELETONVIEW_OPTION_PARTS 10u
+// The zoom of the viewport from R2D_SKELETONVIEW_CAMERA: the button of the rulers, the slider, and the ground of their
+// panel
+#define R2D_SKELETONVIEW_CAMERA 0x1900000u
+#define R2D_SKELETONVIEW_CAMERA_RULER 0u
+#define R2D_SKELETONVIEW_CAMERA_SLIDER 1u
+#define R2D_SKELETONVIEW_CAMERA_GROUND 2u
+#define R2D_SKELETONVIEW_CAMERA_PARTS 3u
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

@@ -1017,6 +1017,11 @@ int skeleton_editor_transforms_asking(void);
 int skeleton_editor_bone_pointing(void);
 // the place and the grip of the pointer on the viewport, or NULL while it is off (skeleton_editor_bone.c)
 const R2dSkeletonEditorCfg *skeleton_editor_bone_pointer(void);
+// The camera of the viewport, its zoom cleared for another skeleton, and the place of the frame in the world taken from
+// `skeleton` (skeleton_editor_camera.c)
+R2dSkeletonCamera skeleton_editor_camera(void);
+void skeleton_editor_camera_cleared(void);
+void skeleton_editor_camera_followed(const Reddo2dSkeleton *skeleton);
 // The viewport options that are on, each at its bit. Then whether the option `column` of the kind `kind` is on, and
 // the kind of the attachment type `type` (skeleton_editor_options.c)
 unsigned int skeleton_editor_options(void);

@@ -144,6 +144,8 @@ typedef struct
     Rect resize_parts[R2D_SKELETONVIEW_RESIZE_PARTS];
     Rect paste_parts[R2D_SKELETONVIEW_PASTE_PARTS];
     Rect options[R2D_SKELETONVIEW_OPTION_PARTS];
+    Rect camera[R2D_SKELETONVIEW_CAMERA_PARTS];
+    Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
 } SkeletonviewLaid;
 
@@ -663,6 +665,39 @@ unsigned int skeletonview_values_wheel(const SkeletonviewCtx *args);
 // over the bones (skeletonview_handles.c)
 unsigned int skeletonview_handle_found(const SkeletonviewCtx *args);
 void skeletonview_handles_draw(const SkeletonviewCtx *args);
+// The place of the pointer in the pixels of the window, and 1 where it is on the viewport
+typedef struct
+{
+    int x;
+    int y;
+    int inside;
+} SkeletonviewPointer;
+
+// The box of the frame in the viewport. With no zoom picked, it stands at the largest whole zoom that fits, and
+// R2D_SKELETONVIEW_ZOOM at most. A frame larger than the viewport shrinks to fit it (skeletonview_camera.c). The next
+// eleven are there too
+void skeletonview_camera_boxed(const SkeletonviewCtx *args);
+// the panel of the zoom laid out at the foot of the viewport, on its left, after the panel of the viewport options
+void skeletonview_camera_laid(const SkeletonviewCtx *args);
+int skeletonview_camera_hit(const SkeletonviewCtx *args);
+// the answer of a press on a part of the panel, or WORK_PASSED
+unsigned int skeletonview_camera_press(const SkeletonviewCtx *args);
+// the wheel over the viewport as a zoom round the pointer: 1, or 0 with the pointer off the viewport
+int skeletonview_camera_wheel(const SkeletonviewCtx *args);
+// a press of the right button on the viewport, which its next moves turn into a pan
+void skeletonview_camera_right_press(const SkeletonviewCtx *args);
+// a move with a button down: 1 where the camera holds the press
+int skeletonview_camera_moved(const SkeletonviewCtx *args);
+// the end of the press: 1 where it was a click of the right button with no pan
+int skeletonview_camera_released(void);
+void skeletonview_camera_pointed(const SkeletonviewCtx *args, int inside);
+SkeletonviewPointer skeletonview_camera_pointer(void);
+// the selection in the middle of the viewport, or the whole frame with no selection. `lit` is the line of the cursor
+void skeletonview_camera_framed(const SkeletonviewCtx *args);
+void skeletonview_camera_draw(const SkeletonviewCtx *args);
+// the rulers laid out at the edges of the viewport, which gives them their room, and drawn (skeletonview_rulers.c)
+void skeletonview_rulers_laid(const SkeletonviewCtx *args);
+void skeletonview_rulers_draw(const SkeletonviewCtx *args);
 // The panel of the viewport options laid out at the foot of the viewport (skeletonview_options.c). The next three are
 // in that file too
 void skeletonview_options_laid(const SkeletonviewCtx *args);

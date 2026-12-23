@@ -184,6 +184,7 @@ const IconShape icons_shapes[] = {
     {"reverse", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M12 2.5v11L3 8z"},
     {"review", {"M2.5 3h11v7.5H7.6l-3.1 2.6v-2.6h-2z", "M5 5.8h6M5 8h4", NULL}, NULL, 0u, 0},
     {"rotate", {"M13 8a5 5 0 1 1-1.5-3.6", "M13 2.4v3.2H9.8", "M8 7.9v.2"}, NULL, 0u, 0},
+    {"ruler", {"M2 5h12v6H2z", "M5 5v2.6M8 5v3.6M11 5v2.6", NULL}, NULL, 0u, 0},
     {"run", {"M2 13.5h12", "M3.2 10.8 6.4 7.3l2.7 2.2 3.7-4.8", NULL}, NULL, 0u, 0},
     {"runs", {"M1.5 8.5h2.8l1.6-4.2 2.7 7.4 1.6-3.2h4.3", NULL, NULL}, NULL, 0u, 0},
     {"scale", {"M2.5 9h4.5v4.5H2.5z", "M8.5 7.5l5-5M9.8 2.5h3.7v3.7", NULL}, NULL, 0u, 0},

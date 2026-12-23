@@ -389,7 +389,14 @@ Open As `skeleton` opens the tab of a `.skeleton` as its skeleton editor, over t
 gives the text back. The tab stays a view of the text, and each edit of the editor writes that text.
 
 The viewport fills the editor left of the tree. The frame of the setup pose stands in its middle, at the largest whole
-zoom that fits, 8 at most. The editor draws each bone over the frame, as a line from its origin to its tip. The bake
+zoom that fits, 8 at most. The wheel over the viewport zooms it round the pointer, and a drag with the right button
+pans it. The slider at the foot of the viewport, on its left, zooms round the middle. The key F puts the selection in
+the middle, and with no selection it shows the whole frame.
+
+The button above the slider shows the rulers. They count in the units of the world, and a red line with its number
+shows the place of the pointer on each. The text keeps no trace of the zoom, the pan and the rulers.
+
+The editor draws each bone over the frame, as a line from its origin to its tip. The bake
 gives the place of each bone in each frame (`bake.h`). The bone whose statement holds the cursor is lit. A press on a
 bone puts the cursor on its statement.
 

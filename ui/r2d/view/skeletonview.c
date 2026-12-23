@@ -32,34 +32,7 @@ const char *const r2d_skeletonview_icons[R2D_SKELETONVIEW_CONTROLS] = {"first", 
 const char *const r2d_skeletonview_tabs[R2D_SKELETONVIEW_TABS] = {"Dopesheet", "Graph"};
 const char *const r2d_skeletonview_plot_words[R2D_SKELETONVIEW_PLOT_WORDS] = {"Frame", "Auto"};
 
-// The box of the frame in the viewport, at the largest whole zoom that fits and R2D_SKELETONVIEW_ZOOM at most. A frame
-// larger than the viewport shrinks to fit it
-EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
-{
-    SkeletonviewLaid *const laid = args->laid_out;
-    const R2dSheetHead *const head = args->shown->head;
-    laid->box = (Rect){0, 0, 0, 0};
-    laid->units = 1.0f;
-    if ((head->puts == 0ULL) || (head->refusal_length != 0u) || !args->shown->framed || (head->width == 0u) ||
-        (head->height == 0u))
-    {
-        return;
-    }
-    const Rect room = laid->viewport;
-    const int most =
-        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_ZOOM);
-    // a frame is inside a page, a few thousand pixels a side, and a zoom of it is far inside a float
-    const float across = (float)room.width / (float)head->width;
-    const float down = (float)room.height / (float)head->height;
-    const float fits = arith_min_f32(across, down);
-    const float whole = arith_floor_f32(fits);
-    laid->units = (fits >= 1.0f) ? arith_min_f32(whole, (float)most) : fits;
-    // the box of the frame is inside the viewport
-    const int width = (int)((float)head->width * laid->units);
-    const int height = (int)((float)head->height * laid->units);
-    laid->box = (Rect){room.x + ((room.width - width) / 2), room.y + ((room.height - height) / 2), width, height};
-}
-
+// the view laid out from its rectangle, the zoom of the window and what the editor shows
 void skeletonview_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -93,18 +66,20 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     const int high = (scene.height > toolbar) ? (scene.height - toolbar) : 0;
     laid->bar = (Rect){scene.x, scene.y + high, scene.width, scene.height - high};
     laid->viewport = (Rect){scene.x, scene.y, scene.width, high};
+    EMBED_CALL(skeletonview_rulers_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_strip_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_filter_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_preview_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
-    EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_camera_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paste_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_options_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_camera_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
 void skeletonview_read(const SkeletonviewCtx *args)
@@ -238,7 +213,8 @@ static int skeletonview_hit(const WorkCfg *args)
     {
         return 1;
     }
-    if (EMBED_CALL(skeletonview_options_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
+    if (EMBED_CALL(skeletonview_camera_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_options_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
     {
         return 1;
     }
@@ -291,6 +267,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (optioned != WORK_PASSED)
     {
         return optioned;
+    }
+    const unsigned int zoomed =
+        EMBED_CALL(skeletonview_camera_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (zoomed != WORK_PASSED)
+    {
+        return zoomed;
     }
     const unsigned int resized = EMBED_CALL(skeletonview_resize_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (resized != WORK_PASSED)
@@ -462,7 +444,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
 
 // The wheel over a number field of the toolbar changes its number.
 // The wheel over the tree scrolls its rows, no further than its last row at its foot. The wheel over the rows of the
-// Dopesheet scrolls them. The view takes the wheel elsewhere and does nothing
+// Dopesheet scrolls them. The wheel over the viewport zooms it. The view takes the wheel elsewhere and does nothing
 static unsigned int skeletonview_wheel(const WorkCfg *args)
 {
     EMBED_CALL(skeletonview_half_taken, SkeletonviewCtx, .work = args);
@@ -479,6 +461,7 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
         r2d_consoleview_wheel(args, &laid.panels) ||
         (graph ? EMBED_CALL(skeletonview_graph_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
                : EMBED_CALL(skeletonview_sheet_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)) ||
+        EMBED_CALL(skeletonview_camera_wheel, SkeletonviewCtx, .work = args, .laid = &laid) ||
         !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
     {
         return WORK_TAKEN;
@@ -494,7 +477,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    if (EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &laid.panels) ||
+    if (EMBED_CALL(skeletonview_camera_moved, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &laid.panels) ||
         EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
@@ -533,8 +517,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
 // Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. On the
-// visibility dot of a bone it takes each dot under it too. In the viewport it picks the tool before, as in Spine, and
-// in Edit Path it changes the tool of the path. Elsewhere the view passes it
+// visibility dot of a bone it takes each dot under it too. In the viewport it holds the viewport for a pan
+// (skeletonview_camera.c). Elsewhere the view passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     if (args->index == R2D_SKELETONVIEW_FILTERING)
@@ -559,17 +543,9 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
                    .every = 1);
         return WORK_TAKEN;
     }
-    // in Edit Path and Edit Mesh, a right press in the viewport changes the tool, as in Spine
-    if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && ((shown.path_editing | shown.mesh.editing) != 0u))
-    {
-        void (*const switched)(const R2dSkeletonEditorCfg *) =
-            (shown.mesh.editing != 0u) ? r2d_skeleton_mesh.switched : r2d_skeleton_paths.switched;
-        EMBED_CALL(switched, R2dSkeletonEditorCfg, .key = NULL);
-        return WORK_TAKEN;
-    }
     if (args->index == R2D_SKELETONVIEW_VIEWPORT)
     {
-        EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = shown.tool_last, .axes = shown.axes);
+        EMBED_CALL(skeletonview_camera_right_press, SkeletonviewCtx, .work = args, .laid = &laid);
         return WORK_TAKEN;
     }
     return (shown.tab == R2D_SKELETON_EDITOR_GRAPH)
@@ -577,11 +553,32 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
                : EMBED_CALL(skeletonview_sheet_right_press, SkeletonviewCtx, .work = args, .laid = &laid);
 }
 
+// A click of the right button in the viewport picks the tool before, as in Spine. In Edit Path and Edit Mesh it changes
+// the tool of the path or the mesh
+static void skeletonview_right_clicked(void)
+{
+    R2dSkeletonEditorShown shown;
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
+    if ((shown.path_editing | shown.mesh.editing) != 0u)
+    {
+        void (*const switched)(const R2dSkeletonEditorCfg *) =
+            (shown.mesh.editing != 0u) ? r2d_skeleton_mesh.switched : r2d_skeleton_paths.switched;
+        EMBED_CALL(switched, R2dSkeletonEditorCfg, .key = NULL);
+        return;
+    }
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = shown.tool_last, .axes = shown.axes);
+}
+
 static void skeletonview_released(const WorkCfg *args)
 {
+    const int clicked = skeletonview_camera_released();
     if (EMBED_CALL(r2d_view_panels.released, R2dViewPanelsCfg, .work = args))
     {
         return;
+    }
+    if (clicked)
+    {
+        skeletonview_right_clicked();
     }
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
@@ -598,6 +595,7 @@ static void skeletonview_pointed(const WorkCfg *args)
     under.index_out = &index;
     const int inside = skeletonview_hit(&under) && (index == R2D_SKELETONVIEW_VIEWPORT) &&
                        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box);
+    skeletonview_camera_pointed(&(SkeletonviewCtx){.work = args}, inside);
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
     EMBED_CALL(r2d_skeleton_origin.pointed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip,
                .at = inside ? 1u : 0u);

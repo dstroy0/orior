@@ -1164,6 +1164,14 @@ void raster_line(const RasterColorX0Cfg *args)
         EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->clip)
             ? whole
             : EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip, .other = whole);
+    // a line with both ends past one side of the clip draws nothing
+    const int misses = ((args->x0 < on.x) && (args->x1 < on.x)) || ((args->y0 < on.y) && (args->y1 < on.y)) ||
+                       ((args->x0 >= on.x + on.width) && (args->x1 >= on.x + on.width)) ||
+                       ((args->y0 >= on.y + on.height) && (args->y1 >= on.y + on.height));
+    if (misses)
+    {
+        return;
+    }
     const unsigned int alpha = ALPHA_OF(args->color);
     const int step_x = (args->x1 > args->x0) ? 1 : -1;
     const int step_y = (args->y1 > args->y0) ? 1 : -1;

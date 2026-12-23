@@ -91,6 +91,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     skeleton_editor_mesh_dropped();
     r2d_skeleton_editor_released(args);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->path, .src = path, .cap = PATH_MAX_LEN);
+    skeleton_editor_camera_cleared();
     editor->head = (R2dSheetHead){0};
     editor->frame = (R2dSheetFrame){0};
     editor->rows = 0u;
@@ -313,6 +314,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .vertex_picks = editor->vertex_picks,
         .origin = skeleton_editor_origin(),
         .origin_circled = skeleton_editor_origin_circled(),
+        .camera = skeleton_editor_camera(),
         .handles = skeleton_editor_handles(),
         .handle_lit = skeleton_editor_handle_lit(),
         .bone_tip = skeleton_editor_bone_tip(),

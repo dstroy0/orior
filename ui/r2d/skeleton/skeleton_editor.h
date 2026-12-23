@@ -465,6 +465,19 @@ typedef struct
     char skin[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonTreeRow;
 
+// The camera of the viewport: the pixels of one unit of the pose, 0 where the whole frame fits the viewport. Then the
+// place at the middle of the viewport in the units of the frame. Then the place of the start of the frame in the world.
+// Last, 1 while the rulers show
+typedef struct
+{
+    float zoom;
+    float x;
+    float y;
+    float left;
+    float top;
+    int rulers;
+} R2dSkeletonCamera;
+
 // What the editor shows: the key of the view on show, the head of the sheet, the frame on show, and its bones. Then the
 // tool and the axes of the main toolbar, and the rows of the tree and their count. The head has puts of 0 before the
 // first bake of the text.
@@ -644,6 +657,7 @@ typedef struct
     int framed;
     // whether Pixels is on
     int pixels;
+    R2dSkeletonCamera camera;
     // the bit `at` of each viewport option that is on, and the name tags on show
     unsigned int options;
     const R2dSkeletonTag *tags;
@@ -863,6 +877,7 @@ struct R2dSkeletonEditorCfg
     unsigned int keep;
     int every;
     int on;
+    float zoom;
 };
 
 typedef struct
@@ -1348,6 +1363,23 @@ typedef struct
 EMBED_TABLE_LAYOUT(R2dSkeletonResizeNs, answered);
 EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
     .answered = r2d_skeleton_resize_answered,
+};
+
+// The viewport at the zoom `zoom`, with the place `x`, `y` of the frame at its middle. A zoom of 0 fits the whole frame
+// (skeleton_editor_camera.c)
+void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args);
+// the rulers of the viewport turned on or off (skeleton_editor_camera.c)
+void r2d_skeleton_camera_ruled(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*placed)(const R2dSkeletonEditorCfg *args);
+    void (*ruled)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonCameraNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonCameraNs, placed, ruled);
+EMBED_TABLE_STORAGE R2dSkeletonCameraNs r2d_skeleton_camera EMBED_UNUSED = {
+    .placed = r2d_skeleton_camera_placed,
+    .ruled = r2d_skeleton_camera_ruled,
 };
 
 // The viewport option `at` turned on or off: a kind times R2D_SKELETON_OPTION_COLUMNS, and then the column

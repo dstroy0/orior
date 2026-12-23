@@ -4727,6 +4727,103 @@ static void handles_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// whether the camera of the viewport has the zoom `zoom`, with the place `x`, `y` of the frame at the middle
+static int camera_at(float zoom, float x, float y)
+{
+    const R2dSkeletonCamera camera = shown_read().camera;
+    return near(camera.zoom, zoom) && near(camera.x, x) && near(camera.y, y);
+}
+
+// The zoom, the pan and the rulers of Spine. The wheel zooms round the pointer, a drag with the right button pans, and
+// a click of it picks the tool before. The slider zooms round the middle, and F frames the selection
+static void camera_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    static const char s_lens[] = "skeleton lens\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root length 4\n";
+    file_written("skel/lens.skeleton", s_lens);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/lens.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/lens.skeleton", s_lens, 1ULL);
+    (void)editor_stepped(key, "skel/lens.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_PARENT);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_PARENT);
+    const R2dSkeletonCamera begun = shown_read().camera;
+    cli_check((begun.zoom == 0.0f) && near(begun.left, -8.0f) && near(begun.top, -8.0f) && !begun.rulers,
+              "a skeleton opens with its whole frame in the viewport and no rulers");
+    const Rect box = arm_box(frame);
+    const int middle_x = arm_pixel(box, 0.0f);
+    const int middle_y = arm_row(box, 0.0f);
+    // the pointer 40 pixels right of the middle is on the place 13 of the frame, at the zooms 8 and 10 alike
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = middle_x + 40,
+                     .y = middle_y, .rows = -1);
+    cli_check(camera_at(10.0f, 9.0f, 8.0f), "the wheel up zooms in, and the place under the pointer stays");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_VIEWPORT, .x = middle_x + 10, .y = middle_y);
+    (void)moved_to(work, frame, glyphs, middle_x + 30, middle_y, 0u);
+    cli_check(view_holds(key, "bone root length 4 x 2 y 0\n"), "a drag counts in the zoom of the viewport");
+    arm_undone(work, frame, glyphs, key);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = middle_x + 40,
+                     .y = middle_y, .rows = 1);
+    cli_check(camera_at(8.0f, 8.0f, 8.0f), "the wheel down zooms out the same way");
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_VIEWPORT, .x = middle_x, .y = middle_y);
+    (void)moved_to(work, frame, glyphs, middle_x + 16, middle_y - 8, 0u);
+    cli_check(camera_at(8.0f, 6.0f, 9.0f), "a drag with the right button pans");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().tool == REDDO2D_TOOL_TRANSLATE, "a pan picks no tool");
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_VIEWPORT, .x = middle_x, .y = middle_y);
+    (void)moved_to(work, frame, glyphs, middle_x + 2, middle_y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((shown_read().tool == REDDO2D_TOOL_ROTATE) && camera_at(8.0f, 6.0f, 9.0f),
+              "a click of the right button picks the tool before and pans nothing");
+    int x = 0;
+    int y = 0;
+    const unsigned int slider = R2D_SKELETONVIEW_CAMERA + R2D_SKELETONVIEW_CAMERA_SLIDER;
+    const int slides = part_found(work, frame, glyphs, slider, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = slider,
+                     .x = x, .y = y);
+    cli_check(slides && camera_at(64.0f, 6.0f, 9.0f), "the top of the slider is the largest zoom, round the middle");
+    (void)moved_to(work, frame, glyphs, x, y + 400, 0u);
+    cli_check(camera_at(0.125f, 6.0f, 9.0f), "the foot of the slider is the smallest zoom");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    // the bone is 4 long from the middle of the frame, and the largest zoom of a frame of the selection is 16
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    (void)editor_stepped(key, "skel/lens.skeleton");
+    cli_check((key_typed(work, frame, glyphs, "F") == (int)WORK_TAKEN) && camera_at(16.0f, 10.0f, 8.0f),
+              "F puts the selected bone in the middle of the viewport");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)editor_stepped(key, "skel/lens.skeleton");
+    (void)key_typed(work, frame, glyphs, "F");
+    cli_check(shown_read().camera.zoom == 0.0f, "F with no selection shows the whole frame");
+    (void)pressed(work, frame, glyphs, (int)(R2D_SKELETONVIEW_CAMERA + R2D_SKELETONVIEW_CAMERA_RULER));
+    const Rect scene = panel_body(frame, R2D_PANEL_SCENE);
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = middle_x + 21,
+               .y = middle_y);
+    drawn(raster, work, frame, glyphs, palette);
+    const unsigned int over = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                                         .x = middle_x, .y = scene.y + 2);
+    cli_check(shown_read().camera.rulers && (over != R2D_SKELETONVIEW_VIEWPORT),
+              "the button above the slider shows the rulers, and a ruler is no part of the viewport");
+    cli_check((pixel_at(raster, middle_x + 21, scene.y + 1) == palette->dot_failed) &&
+                  (pixel_at(raster, scene.x + 1, middle_y) == palette->dot_failed),
+              "a red line on each ruler shows the place of the pointer");
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = -1, .y = -1);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(pixel_at(raster, middle_x + 21, scene.y + 1) != palette->dot_failed,
+              "the red line goes with the pointer off the viewport");
+    (void)pressed(work, frame, glyphs, (int)(R2D_SKELETONVIEW_CAMERA + R2D_SKELETONVIEW_CAMERA_RULER));
+    cli_check(!shown_read().camera.rulers, "a second press takes the rulers away");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // A skeleton with bones and no image. The viewport shows its bones, and a press selects one
 static void unimaged_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
@@ -5406,6 +5503,7 @@ int program_main(int word_count, char **words)
     options_checked(&work, &frame, &glyphs);
     unimaged_checked(&work, &frame, &glyphs);
     handles_checked(&work, &frame, &glyphs);
+    camera_checked(&raster, &work, &frame, &glyphs, palette);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

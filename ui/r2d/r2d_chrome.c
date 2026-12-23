@@ -15,6 +15,7 @@
 #include "../../includes/window/lights.h"
 #include "../gui/src/statusbar.h"
 #include "console.h"
+#include "game/game_camera.h"
 #include "r2d.h"
 #include "view/gameview_play.h"
 #include "view/viewpanels.h"
@@ -382,6 +383,13 @@ int r2d_command_run(const R2dCfg *args)
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_SAVE, .cap = LABEL_MAX_LEN))
     {
         return r2d_view_saved(r2d);
+    }
+    // the skeleton view frames its selection with its key F (ui/r2d/view/skeletonview_keys.c)
+    if (!r2d->game &&
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
+    {
+        return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
+                          .name = "F") != (int)WORK_PASSED;
     }
     if (chrome_panel_run(name) || r2d_toolbar_run(args) ||
         EMBED_CALL(r2d_game_camera.commanded, R2dGameEditorCfg, .name = name))

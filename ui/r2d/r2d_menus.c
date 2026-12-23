@@ -8,6 +8,7 @@
 // Alt with the first letter of a title opens its menu, and the arrows, Enter and Escape work in an open menu. A row
 // that is of no use to the file on show does nothing and shows faded
 #include "../gui/src/thread.h"
+#include "game/game_camera.h"
 #include "r2d.h"
 
 // the open menus placed under their titles or beside their rows, and a frame owed
@@ -53,6 +54,12 @@ int r2d_command_named(const R2dCfg *args)
 
 int r2d_item_disabled(const CommandLineItem *item)
 {
+    // a skeleton takes Frame Selected too (r2d_chrome.c)
+    if (!g_r2d.game &&
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
+    {
+        return 0;
+    }
     return !EMBED_CALL(r2d_command_named, R2dCfg, .text = item->command) ||
            EMBED_CALL(r2d_toolbar_off, R2dCfg, .r2d = &g_r2d, .text = item->command) ||
            EMBED_CALL(r2d_game_selection.barred, R2dGameEditorCfg, .name = item->command);
