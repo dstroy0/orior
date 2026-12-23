@@ -266,9 +266,16 @@ static const char *const s_member_c[] = {"includes/file_defs/qry/writer/*.c",
                                          "includes/file_defs/ksg/ksg_writing.c",
                                          NULL};
 
-// the regular expressions the table's tools read their texts by (table_regexp.h)
-static const char *const s_regexp_c[] = {"includes/regexp/*.c",
-                                         "src/cu/transpiler/lstar/protocol/table/table_regexp_cells.c", NULL};
+// The regular expressions that the table's tools read their texts by (table_regexp.h). The tools take their cells from
+// table_regexp_cells.c. The CLI has regexp_cells.c for its own pool, and that file is not in this list
+static const char *const s_regexp_c[] = {"includes/regexp/regexp_atoms.c",
+                                         "includes/regexp/regexp_characters.c",
+                                         "includes/regexp/regexp_match.c",
+                                         "includes/regexp/regexp_names.c",
+                                         "includes/regexp/regexp_read.c",
+                                         "includes/regexp/regexp_walk.c",
+                                         "src/cu/transpiler/lstar/protocol/table/table_regexp_cells.c",
+                                         NULL};
 
 static const char *const s_klq_write[] = {"includes/file_defs/klq/klq_write/klq_write.cu", NULL};
 
