@@ -311,7 +311,8 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 // A game with lights gives the compositor its lamps, its blend styles and the edges of its shadow casters before the
 // record (scene_light.c). They take their cell from `owner` at their counts. A region on a layer that a lamp lights
 // then reads its normal map and its mask, where its image has them. The draw shows the view `seen`, or the view of the
-// world where it is NULL.
+// world where it is NULL. The view of the world shows `margin_x` and `margin_y` more whole pixels of the room past each
+// side. Each thing stands where the view of the world has it.
 //
 // The answer is the count of the commands that the compositor refused, 0 for a whole draw. It also counts each lamp and
 // edge that the compositor refused. Where the pool has no cell for them, it counts each lamp and edge of the draw, and
@@ -357,6 +358,8 @@ struct Reddo2dSceneCfg
     Reddo2dSceneFrame *frame_out;
     const Raster *images;
     const Reddo2dSceneView *seen;
+    unsigned int margin_x;
+    unsigned int margin_y;
 };
 
 typedef struct

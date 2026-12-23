@@ -6,7 +6,8 @@
 // composes the scene into the raster of the view, copies that raster into the frame, and presents the frame.
 //
 // The raster of the view is the view of the game times the largest whole scale that the window holds. Its sprites and
-// tiles draw at the pixels of that scale.
+// tiles draw at the pixels of that scale. A crop of the game that is open, or its upscale, shows the picture that the
+// runner makes from that raster.
 //
 // A record puts the inputs and the digest of each step into a replay file as the game ends. A play again takes the
 // inputs from a replay file in place of the window. It stops at the first step whose digest differs.
@@ -76,8 +77,13 @@ void game_paced(void *context);
 // The cells of the play of `game` given back, then the play made again from its files and the world begun again, as
 // a new run. The call says a refusal, and the refusal sets `refused` (main.c)
 void game_restarted(GameCompositor *game);
-// The view of `game`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale` of
-// the window. The world goes on. The call says a refusal, and the refusal sets `refused` (main.c)
+// The size of the window of `game` for the scale and the fit of its view, into `width` and `height`. It is the frame,
+// no larger than the largest monitor. Before the window has a size it is 0 by 0, as the window then opens as a window
+// box (main.c)
+void game_window(const GameCompositor *game, unsigned int *width, unsigned int *height);
+// The view of `game`, its compositor, the drawn set of its play and its texts made again. They take the whole scale
+// `scale` and the size of the window. The world goes on. The call says a refusal, and the refusal sets `refused`
+// (main.c)
 void game_rescaled(GameCompositor *game, unsigned int scale);
 
 #endif

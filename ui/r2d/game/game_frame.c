@@ -5,7 +5,8 @@
 // The frame lives as long as the game of the editor, as the view of the runner does.
 //
 // A Scene with a zoom below 1 has a second raster, which holds the mean of each square of the frame. Both rasters take
-// their cells at the room that the runner has. Thus a panel that grows by a few pixels takes no new cell
+// their cells at the room that the runner has. Thus a panel that grows by a few pixels takes no new cell. A game with
+// an upscale shows its picture in place of its view, and the frame then takes the pixels of that picture
 #include "game_frame.h"
 
 #include "game_editor.h"
@@ -107,10 +108,12 @@ static void frame_averaged(CompositorRect box, unsigned int shrink)
 int game_frame_drawn(const GameFrameCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;
-    const Raster *const view = &runner->view;
+    const Raster *const view = runner->shown;
     const unsigned int shrink = args->shrink;
     const CompositorLimitsCfg *const limits = &runner->compositor.limits;
-    const unsigned long long room = (unsigned long long)limits->width_max * limits->height_max;
+    const unsigned long long cells = (unsigned long long)limits->width_max * limits->height_max;
+    const unsigned long long pixels = (unsigned long long)view->width * view->height;
+    const unsigned long long room = (cells > pixels) ? cells : pixels;
     const int resized = (s_frame.raster.pixels == NULL) || (s_frame.raster.width != view->width) ||
                         (s_frame.raster.height != view->height) ||
                         ((shrink > 1u) && (s_mean.raster.width != view->width / shrink));

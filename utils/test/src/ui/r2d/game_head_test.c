@@ -5,7 +5,7 @@
 //
 // With no selection, the inspector shows the rows of the line of each given head statement. It shows one empty row for
 // each head statement that no line gives. Enter on such a row writes its line after the statement `game`, and one undo
-// takes the line back
+// takes the line back. The last row is the Current Pixel Ratio, which takes no edit
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
@@ -165,7 +165,7 @@ static void head_checked(const WindowFrame *frame)
 {
     R2dGameEditorShown shown;
     shown_read(frame, &shown);
-    cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == 12u),
+    cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == 13u),
               "with no selection the inspector shows the rows of the head");
     cli_check(row_holds(0u, "blend_style 0", "", 0u) && row_holds(5u, "blend_style 2", "", 0u) &&
                   row_holds(6u, "blend_style 3", "", 0u) && row_holds(8u, "light_render_scale", "", 0u),
@@ -177,6 +177,12 @@ static void head_checked(const WindowFrame *frame)
     cli_check(row_holds(9u, "crop_frame", "", 0u) && row_holds(10u, "grid_snapping", "", 0u) &&
                   row_holds(11u, "filter_mode", "", 0u),
               "the statements of the camera come after the light render scale");
+    char scale[16];
+    VerbaLinea text = mmgr_line_over(scale, sizeof(scale));
+    mmgr_line_decimal(&text, shown.scale, 1u);
+    (void)mmgr_line_finish(&text);
+    cli_check((shown.scale > 1u) && row_holds(12u, "Current Pixel Ratio", scale, 0u),
+              "the Current Pixel Ratio is the whole scale of the frame");
 }
 
 // Enter on the row of the crop writes its line. The line then has a section with the word of the statement as its head,
@@ -190,7 +196,7 @@ static void crop_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
               "Enter on the row of the crop writes its line");
     R2dGameEditorShown shown;
     shown_read(frame, &shown);
-    cli_check((shown.rows == 12u) && row_holds(9u, "mode", "letterbox", 1u), "the given crop shows its mode");
+    cli_check((shown.rows == 13u) && row_holds(9u, "mode", "letterbox", 1u), "the given crop shows its mode");
     R2dGameSectionLine line = {0};
     const unsigned int at = line_of(9u);
     cli_check((at > 0u) && EMBED_CALL(r2d_game_sections.line, R2dGameSectionsCfg, .at = at - 1u, .line_out = &line) &&
@@ -245,12 +251,16 @@ int program_main(int word_count, char **words)
     R2dGameEditorShown shown;
     cli_check(editor_stepped(key), "the step reads the new blend style");
     shown_read(&frame, &shown);
-    cli_check((shown.rows == 15u) && row_holds(5u, "index", "2", 1u) && row_holds(6u, "mode", "multiply", 1u),
+    cli_check((shown.rows == 16u) && row_holds(5u, "index", "2", 1u) && row_holds(6u, "mode", "multiply", 1u),
               "the new blend style shows the keys of its line");
     cli_check(undone(key) && view_holds(key, "game head\nview 32 24\n") && editor_stepped(key),
               "one undo takes the line back");
     head_checked(&frame);
     crop_checked(&work, &frame, &glyphs, key);
+    row_pressed(&work, &frame, &glyphs, 12u);
+    shown_read(&frame, &shown);
+    cli_check((shown.editing == R2D_GAME_EDITOR_NONE) && !text_sent(&work, &frame, &glyphs, "2"),
+              "the Current Pixel Ratio takes no edit");
     row_pressed(&work, &frame, &glyphs, 8u);
     cli_check(key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_TAKEN,
               "an empty field on a head statement that no line gives writes nothing");

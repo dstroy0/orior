@@ -102,13 +102,20 @@ static int game_words_read(GameCompositor *game, int word_count, char **words, c
     return read;
 }
 
-// The room of the view of `game` into `width` and `height`. It is the frame of the window. Before the window has a
+void game_window(const GameCompositor *game, unsigned int *width, unsigned int *height)
+{
+    *width = (game->frame.width < game->monitor_width) ? game->frame.width : game->monitor_width;
+    *height = (game->frame.height < game->monitor_height) ? game->frame.height : game->monitor_height;
+}
+
+// The room of the view of `game` into `width` and `height`. It is the size of its window. Before the window has a
 // size, it is three quarters of the largest monitor, which the window opens at
 static void game_room(const GameCompositor *game, unsigned int *width, unsigned int *height)
 {
+    game_window(game, width, height);
     const int sized = game->frame.width != 0u;
-    *width = sized ? game->frame.width : ((game->monitor_width * 3u) / 4u);
-    *height = sized ? game->frame.height : ((game->monitor_height * 3u) / 4u);
+    *width = sized ? *width : ((game->monitor_width * 3u) / 4u);
+    *height = sized ? *height : ((game->monitor_height * 3u) / 4u);
 }
 
 // The largest whole scale of the view of `game` in its room, 1 at least
@@ -128,10 +135,14 @@ static unsigned int game_begun(GameCompositor *game, const char **path_out, unsi
     unsigned int width = 0u;
     unsigned int height = 0u;
     game_room(game, &width, &height);
+    unsigned int window_width = 0u;
+    unsigned int window_height = 0u;
+    game_window(game, &window_width, &window_height);
     unsigned int answer =
         EMBED_CALL(reddo2d_runner.begun, Reddo2dRunnerCfg, .runner = &game->runner, .path = game->game_file,
-                   .owner = g_game_owner, .width = width, .height = height, .width_max = game->monitor_width,
-                   .height_max = game->monitor_height, .path_out = path_out, .line_out = line_out);
+                   .owner = g_game_owner, .width = width, .height = height, .window_width = window_width,
+                   .window_height = window_height, .width_max = game->monitor_width, .height_max = game->monitor_height,
+                   .path_out = path_out, .line_out = line_out);
     const Reddo2dGame *const read = &game->runner.play.game;
     if ((answer == REDDO2D_READ) && (game->replay_mode == GAME_REPLAY_PLAY))
     {
@@ -256,9 +267,12 @@ void game_restarted(GameCompositor *game)
 void game_rescaled(GameCompositor *game, unsigned int scale)
 {
     const Reddo2dPlay *const play = &game->runner.play;
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &game->runner, .scale = scale,
-                   .width_max = game->monitor_width, .height_max = game->monitor_height);
+    unsigned int width = 0u;
+    unsigned int height = 0u;
+    game_window(game, &width, &height);
+    const unsigned int answer = EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &game->runner,
+                                           .scale = scale, .window_width = width, .window_height = height,
+                                           .width_max = game->monitor_width, .height_max = game->monitor_height);
     game->refused = (answer != REDDO2D_READ) ? (unsigned int)game_refused(play->path, play->line, answer) : 0u;
     if ((game->refused != 0u) && (game->replay_mode == GAME_REPLAY_RECORD))
     {

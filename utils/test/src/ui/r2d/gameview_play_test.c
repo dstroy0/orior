@@ -12,7 +12,7 @@
 //
 // The bar of the Game sets the scale of the frame, and a drag moves a frame larger than its panel. The bar sets the
 // mode of Play. Maximized gives the Game the whole work until a pause. Unfocused leaves the keys with the editor. The
-// check turns Mute Audio, Unity Shortcuts, Stats and Gizmos on and off
+// check turns Mute Audio, Unity Shortcuts, Stats and Gizmos on and off. Last, the Game shows the picture of an upscale
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/reddo/audio/audio.h"
 #include "../../../../../includes/window/block.h"
@@ -463,6 +463,39 @@ static void bar_states_checked(void)
               "Gizmos puts the handle of the hero over the Game");
 }
 
+// The upscale gives the Game a picture at the scale of the frame. The hero stands at the same place in it, and in the
+// Scene too. A crop opens no side, as the editor has no window for the game
+static void upscale_checked(void)
+{
+    (void)command_run("r2d-game");
+    const unsigned int before = hero_left();
+    R2dGameEditorShown first;
+    view_drawn(&first);
+    char error_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    static const char lines[] = "crop_frame none\ngrid_snapping upscale_render_texture\n";
+    const ViewInput replaced = {.type = VIEW_REPLACE,
+                                .text = lines,
+                                .length = sizeof(lines) - 1u,
+                                .from = {1ULL, 0ULL},
+                                .to = {1ULL, 0ULL},
+                                .drag = VIEW_DRAG_NONE};
+    cli_check(
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_check.key, .input = &replaced, .err_msg = &why) &&
+            EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path),
+        "the step reads the upscale");
+    R2dGameEditorShown shown;
+    view_drawn(&shown);
+    cli_check((shown.refusal_length == 0u) && (shown.scale > 1u) && (shown.width == (320u * shown.scale)) &&
+                  (shown.height == (180u * shown.scale)) && (shown.width == first.width),
+              "the frame of the Game keeps its size with the upscale");
+    cli_check((before < PIXELS) && (hero_left() == before), "the hero stands at its place in the picture");
+    (void)command_run("r2d-scene");
+    cli_check(hero_left() == before, "and at the same place in the Scene");
+    (void)command_run("r2d-game");
+    cli_check(hero_left() == before, "the Game takes its picture again after the Scene");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -515,6 +548,7 @@ int program_main(int word_count, char **words)
     bar_scale_checked();
     bar_play_checked();
     bar_states_checked();
+    upscale_checked();
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     return cli_on_check();
 }

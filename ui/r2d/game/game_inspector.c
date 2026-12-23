@@ -40,7 +40,7 @@ typedef struct
 
 // The inspector: its rows and their count, then the row of the edit, R2D_GAME_EDITOR_NONE for none. Last, the field of
 // the edit and its bytes, and the answer of reddo2d that the field last refused with, REDDO2D_READ for none. Then the
-// instance whose line has the first rows, REDDO2D_NONE for none
+// instance whose line has the first rows, REDDO2D_NONE for none, and the whole scale of the last frame
 typedef struct
 {
     GameInspectorRow rows[R2D_GAME_EDITOR_ROWS];
@@ -50,6 +50,7 @@ typedef struct
     unsigned int field_length;
     unsigned int refused;
     unsigned int instance;
+    unsigned int scale;
 } GameInspector;
 
 // The write of an edit, laid against its line inside the call that reads the text. First the row, then the text that
@@ -75,7 +76,8 @@ static const char s_follows[] = "\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8A\x8
 static const char s_gaps[] = " \t\r\n";
 
 _Static_assert(REDDO2D_STYLES == 4u, "the words of the head rows name four blend styles");
-_Static_assert(R2D_GAME_EDITOR_ROWS >= (REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS), "the rows hold each head statement");
+_Static_assert(R2D_GAME_EDITOR_ROWS >= ((REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS) + 1u),
+               "the rows hold each head statement and the Current Pixel Ratio");
 _Static_assert(R2D_GAME_EDITOR_ROWS >= (4u * REDDO2D_GAME_KEYS), "the rows hold the four lines of a selection");
 
 // the words before the value of each head statement that the inspector shows, at its REDDO2D_HEAD_* code
@@ -198,7 +200,7 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
 
 // The rows of the head of the game, from the `length` bytes at `text`. A head statement that a line gives shows the
 // rows of its line. A head statement that no line gives shows one row with no head over it, whose write adds its line
-// after the statement `game`
+// after the statement `game`. Last comes the Current Pixel Ratio of the camera, which takes no edit
 static void inspector_head_read(const Reddo2dGame *game, const char *text, unsigned long long length)
 {
     const Reddo2dHeadPlace *const named = &game->head[REDDO2D_HEAD_GAME];
@@ -229,6 +231,14 @@ static void inspector_head_read(const Reddo2dGame *game, const char *text, unsig
                    .row = s_inspector.count);
         s_inspector.count += 1u;
     }
+    s_inspector.rows[s_inspector.count] = (GameInspectorRow){
+        .shown = {.key = "Current Pixel Ratio", .line = named->line, .kind = R2D_GAME_EDITOR_ROW_VALUE},
+        .line_at = named->at,
+        .at = named_end,
+        .from = REDDO2D_NONE,
+        .end = named_end};
+    EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_NONE, .row = s_inspector.count);
+    s_inspector.count += 1u;
 }
 
 // the count of the rows: those of the game, then those of the layers
@@ -237,12 +247,20 @@ static unsigned int inspector_rows(void)
     return s_inspector.count + game_layer_rows_count(&(GameLayerRowsCfg){.index = 0u});
 }
 
-// The row `index` into `row`. 1, or 0 past the rows
+// The row `index` into `row`. The row of the Current Pixel Ratio takes the whole scale of the last frame. 1, or 0 past
+// the rows
 static int inspector_row(unsigned int index, R2dGameEditorRow *row)
 {
     if (index < s_inspector.count)
     {
         *row = s_inspector.rows[index].shown;
+        if (row->kind == R2D_GAME_EDITOR_ROW_VALUE)
+        {
+            VerbaLinea value = mmgr_line_over(row->value, R2D_GAME_EDITOR_VALUE_BYTES);
+            mmgr_line_decimal(&value, s_inspector.scale, 1u);
+            // the digits of a scale are far below the bound of a value
+            row->length = (unsigned int)mmgr_line_finish(&value);
+        }
         const GameLiveRowsCfg live = {.index = s_inspector.instance, .row = index, .row_out = row};
         if (game_live_rows_lives(&live))
         {
@@ -361,6 +379,7 @@ int game_inspector_renamed(const GameInspectorCfg *args)
 void game_inspector_shown(const GameInspectorCfg *args)
 {
     R2dGameEditorShown *const shown = args->shown_out;
+    s_inspector.scale = shown->scale;
     shown->rows = inspector_rows();
     shown->editing = s_inspector.editing;
     shown->renaming =
@@ -398,7 +417,7 @@ int r2d_game_editor_row_pressed(const R2dGameEditorCfg *args)
         return game_batch_pressed(&batch);
     }
     R2dGameEditorRow row;
-    if (!inspector_row(args->index, &row) || (row.refused != 0u))
+    if (!inspector_row(args->index, &row) || (row.refused != 0u) || (row.kind == R2D_GAME_EDITOR_ROW_VALUE))
     {
         return 0;
     }

@@ -569,11 +569,16 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     const GameLens lens = editor_lens();
     const Reddo2dWorld *const world = &s_editor.runner.world;
     const int runs = s_editor.running != 0u;
-    shown->width = runs ? (s_editor.runner.view.width / lens.shrink) : 0u;
-    shown->height = runs ? (s_editor.runner.view.height / lens.shrink) : 0u;
+    shown->width = runs ? (s_editor.runner.shown->width / lens.shrink) : 0u;
+    shown->height = runs ? (s_editor.runner.shown->height / lens.shrink) : 0u;
     shown->shrink = runs ? lens.shrink : 1u;
     shown->view = runs ? editor_framed(&lens, world->view_x, world->view_y, world->view_width, world->view_height)
                        : (CompositorRect){0, 0, 0, 0};
+    const long long margin_x = 2LL * REDDO2D_FIXED((int)s_editor.runner.fit.margin_x);
+    const long long margin_y = 2LL * REDDO2D_FIXED((int)s_editor.runner.fit.margin_y);
+    shown->visible = runs ? editor_framed(&lens, world->view_x - (margin_x / 2LL), world->view_y - (margin_y / 2LL),
+                                          world->view_width + margin_x, world->view_height + margin_y)
+                          : (CompositorRect){0, 0, 0, 0};
     shown->room =
         runs ? editor_framed(&lens, 0LL, 0LL, world->room_width, world->room_height) : (CompositorRect){0, 0, 0, 0};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown->refusal, .src = s_editor.refusal, .bytes = s_editor.refusal_length);

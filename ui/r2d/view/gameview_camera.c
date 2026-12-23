@@ -22,6 +22,9 @@
 // the pixels that the pointer goes with the right button before the press is a drag
 #define CAMERA_STILL 4
 
+// the pixels of a dot of a dotted outline, and of the gap after it
+#define CAMERA_DOT 2
+
 // the pixels that an arrow key moves the camera, and the times that Shift makes them more
 #define CAMERA_KEY 32
 #define CAMERA_FAST 4
@@ -148,8 +151,33 @@ int gameview_camera_keyed(const GameviewCameraCfg *args)
     return 0;
 }
 
+// The part of the side `side` of an outline inside the Scene, in `color`. A dotted side has a dot at its start, and
+// each dot stays at its place where the Scene cuts the side
+static void camera_side_draw(const WorkCfg *work, Rect side, Color color, int dotted)
+{
+    const Rect cut = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = side, .other = work->rect);
+    if (!dotted)
+    {
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster, .rect = cut, .color = color);
+        return;
+    }
+    const int across = side.height == 1;
+    const int step = 2 * CAMERA_DOT;
+    const int skipped = (across ? (cut.x - side.x) : (cut.y - side.y)) / step;
+    const int length = across ? cut.width : cut.height;
+    for (int at = 0; at <= (length + step); at += step)
+    {
+        const int way = (skipped * step) + at;
+        const Rect dot =
+            across ? (Rect){side.x + way, side.y, CAMERA_DOT, 1} : (Rect){side.x, side.y + way, 1, CAMERA_DOT};
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = dot, .other = cut),
+                   .color = color);
+    }
+}
+
 // the outline of `box` of the frame at `place`, in `color`, no further than the Scene
-static void camera_outline_draw(const WorkCfg *work, Rect place, CompositorRect box, Color color)
+static void camera_outline_draw(const WorkCfg *work, Rect place, CompositorRect box, Color color, int dotted)
 {
     const int left = place.x + box.x;
     const int top = place.y + box.y;
@@ -161,15 +189,16 @@ static void camera_outline_draw(const WorkCfg *work, Rect place, CompositorRect 
                            {right, top, 1, box.height}};
     for (unsigned int edge = 0u; edge < 4u; edge += 1u)
     {
-        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
-                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = edges[edge], .other = work->rect),
-                   .color = color);
+        camera_side_draw(work, edges[edge], color, dotted);
     }
 }
 
 void gameview_camera_draw(const GameviewCameraCfg *args)
 {
     const Palette *const palette = args->work->palette;
-    camera_outline_draw(args->work, args->place, args->shown->room, palette->guide);
-    camera_outline_draw(args->work, args->place, args->shown->view, palette->text_2);
+    // the green of a mark, as the axis of the gizmo that goes up has it
+    const Color green = palette->mark[1];
+    camera_outline_draw(args->work, args->place, args->shown->room, palette->guide, 0);
+    camera_outline_draw(args->work, args->place, args->shown->visible, green, 0);
+    camera_outline_draw(args->work, args->place, args->shown->view, green, 1);
 }

@@ -5,10 +5,12 @@
 // last wake, at most REDDO2D_RUNNER_STEPS_CAP. Then the runner draws the scene between the last two steps and composes
 // the view.
 //
-// The view is at the pixels of the window. The box of its dirty tiles goes into the frame, and the texts draw over it.
-// The system shows that box. A wake after a save begins the game again first, and a wake while the files refuse does
-// nothing
+// The view is at the pixels of the window, and the crop of the game can open it past its sides (runner.h). The box of
+// its dirty tiles goes into the frame, and the texts draw over it. The system shows that box. A wake after a save
+// begins the game again first, and a wake while the files refuse does nothing
 #include "game_compositor.h"
+
+#include "memoria_operor/memoria_operor.h"
 
 // the pause of the pacer where the system has no refresh to wait for
 #define GAME_PAUSE_MS 16ULL
@@ -70,6 +72,16 @@ static unsigned int game_stepped(GameCompositor *game)
     return ((ended == 0u) && (going != 0u) && !past) ? 1u : 0u;
 }
 
+// 1 where the view of `game` and its texts have the whole scale `scale` and the fit of a window of `width` by `height`
+static int game_fitted(const GameCompositor *game, unsigned int scale, unsigned int width, unsigned int height)
+{
+    Reddo2dFit fit;
+    EMBED_CALL(reddo2d_runner.fitted, Reddo2dRunnerCfg, .game_read = &game->runner.play.game, .scale = scale,
+               .window_width = width, .window_height = height, .fit_out = &fit);
+    return (scale == game->runner.play.scene.text_scale) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &fit, .other = &game->runner.fit, .bytes = sizeof(fit)) == 0);
+}
+
 // The view composed and shown in the frame, with the texts over it. The texts lay first, and a change of their glyphs
 // marks the box of the old and the new texts dirty. Only the dirty tiles of the view compose, and only their box
 // goes into the frame. The texts draw inside that box, and the system shows its rows alone. A start, or a change of
@@ -79,14 +91,16 @@ static void game_shown(GameCompositor *game)
     Raster *const frame = &game->frame;
     const unsigned int width = game->runner.play.game.view_width;
     const unsigned int height = game->runner.play.game.view_height;
-    const unsigned int across = (frame->width >= width) ? (frame->width / width) : 0u;
-    const unsigned int down = (frame->height >= height) ? (frame->height / height) : 0u;
-    const unsigned int scale = (across < down) ? across : down;
-    if (scale == 0u)
+    unsigned int across = 0u;
+    unsigned int down = 0u;
+    game_window(game, &across, &down);
+    if ((across < width) || (down < height))
     {
         return;
     }
-    if ((scale != game->runner.play.scene.drawn_scale) || (scale != game->runner.play.scene.text_scale))
+    const unsigned int scale = EMBED_CALL(reddo2d_runner.scale, Reddo2dRunnerCfg, .runner_read = &game->runner,
+                                          .width = across, .height = down);
+    if (!game_fitted(game, scale, across, down))
     {
         game_rescaled(game, scale);
         game->whole = 1u;
@@ -95,11 +109,14 @@ static void game_shown(GameCompositor *game)
     {
         return;
     }
-    const Raster *const view = &game->runner.view;
+    const Raster *const view = game->runner.shown;
     // the sides of a frame and a view are far inside an int
-    const embed_i32 left = (embed_i32)((frame->width - view->width) / 2u);
-    const embed_i32 top = (embed_i32)((frame->height - view->height) / 2u);
-    const CompositorRect clip = {left, top, (embed_i32)view->width, (embed_i32)view->height};
+    const CompositorRect clip = {(embed_i32)((frame->width - view->width) / 2u),
+                                 (embed_i32)((frame->height - view->height) / 2u), (embed_i32)view->width,
+                                 (embed_i32)view->height};
+    // the texts stand in the view of the game, which is in the middle of the picture
+    const embed_i32 left = clip.x + (embed_i32)((view->width - (width * scale)) / 2u);
+    const embed_i32 top = clip.y + (embed_i32)((view->height - (height * scale)) / 2u);
     const int whole = game->whole != 0u;
     CompositorRect texts = {0, 0, 0, 0};
     CompositorRect made = {0, 0, 0, 0};

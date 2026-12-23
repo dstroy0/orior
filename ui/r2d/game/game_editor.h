@@ -23,8 +23,8 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 #define R2D_GAME_EDITOR_VALUE_BYTES REDDO2D_CHAIN_BYTES
 
 // The rows of the inspector: the keys of an instance, then those of its object, its light and its selected point. For
-// the room, they are the keys of each statement of the head but `game`
-#define R2D_GAME_EDITOR_ROWS (REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS)
+// the room, they are the keys of each statement of the head but `game`, and the row of the Current Pixel Ratio
+#define R2D_GAME_EDITOR_ROWS ((REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS) + 1u)
 
 // the answers of a key to the editor: it passes on, the editor takes it, or the text of the view changed
 #define R2D_GAME_EDITOR_PASSED 0
@@ -39,6 +39,8 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 #define R2D_GAME_EDITOR_ROW_PARTS 3u
 // a time or a count of the 2D profiler, while it is open
 #define R2D_GAME_EDITOR_ROW_PROFILE 4u
+// a value that the editor shows and that no line of the game gives. It takes no edit
+#define R2D_GAME_EDITOR_ROW_VALUE 5u
 
 // the frames that the 2D profiler keeps
 #define R2D_GAME_EDITOR_SAMPLES 120u
@@ -49,7 +51,7 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 //
 // A value past R2D_GAME_EDITOR_VALUE_BYTES is a refusal. Then `refused` is 1 and `value` holds the reason in its place.
 //
-// `kind` is a R2D_GAME_EDITOR_ROW_* kind. The key of a batch or a lamp is its name, and it has no line
+// `kind` is a R2D_GAME_EDITOR_ROW_* kind. The key of a batch, a lamp or a value is its name, and it has no line
 typedef struct
 {
     const char *key;
@@ -85,7 +87,8 @@ typedef struct
 // shows, its width and height in the pixels of the window, and its scale. A Scene with a zoom below 1 has the
 // scale 1. One pixel of its frame then covers `shrink` pixels of the room on each side.
 //
-// Then come the view of the game and the room on the frame. Then the count of the handles and the selected handle,
+// Then come the view of the game, the area that its window shows and the room, on the frame. The editor has no window
+// for the game, and thus that area is the view of the game. Then the count of the handles and the selected handle,
 // R2D_GAME_EDITOR_NONE for none. Then the text of the refusal and its bytes, 0 where none.
 //
 // Then come the rows of the inspector and the row of the edit, R2D_GAME_EDITOR_NONE for none. Then the text of the
@@ -108,6 +111,7 @@ typedef struct
     unsigned int scale;
     unsigned int shrink;
     CompositorRect view;
+    CompositorRect visible;
     CompositorRect room;
     unsigned int handles;
     unsigned int selected;
@@ -243,9 +247,9 @@ void r2d_game_editor_released(const R2dGameEditorCfg *args);
 // The row `index` of the inspector into `row_out`, or that of the light batches or of the 2D profiler while one of them
 // is open. 1, or 0 where it has no such row
 int r2d_game_editor_inspected(const R2dGameEditorCfg *args);
-// An edit of the row `index` begun, its field the value of the row. A refused row takes no edit. 1 where the edit
-// began. While the light batches or the 2D profiler are open, no edit begins. The row of a lamp or of the profiler
-// selects it, and the answer is 1 where the selection changed
+// An edit of the row `index` begun, its field the value of the row. A refused row takes no edit, and a row with a value
+// of the editor takes none. 1 where the edit began. While the light batches or the 2D profiler are open, no edit
+// begins. The row of a lamp or of the profiler selects it, and the answer is 1 where the selection changed
 int r2d_game_editor_row_pressed(const R2dGameEditorCfg *args);
 // The `length` bytes of `text` added to the field of the edit. A text past the field is a refusal. So is a text with a
 // blank, where the value is no text. Then the field stays as it was and holds the reason. 1 where the field changed

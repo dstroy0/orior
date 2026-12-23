@@ -35,8 +35,9 @@ int gameview_camera_ended(const GameviewCameraCfg *args);
 void gameview_camera_wheel(const GameviewCameraCfg *args);
 // the key `name`, where it is an arrow. 1 where it moved the camera, else 0
 int gameview_camera_keyed(const GameviewCameraCfg *args);
-// The outline of the room, and the outline of the view of the game over it, on the frame at `place` of the editor
-// `shown`
+// The outline of the room on the frame at `place` of the editor `shown`. Then a solid green outline of the area that
+// the window of the game shows. A dotted green outline shows its Reference Resolution, as Unity draws the two. Where
+// the two areas are one, the solid outline shows
 void gameview_camera_draw(const GameviewCameraCfg *args);
 
 struct GameviewCameraCfg

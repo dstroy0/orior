@@ -17,6 +17,7 @@
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/gameview.h"
+#include "../../../../../ui/r2d/view/gameview_camera.h"
 #include "../../../../../ui/r2d/view/projectview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -217,18 +218,49 @@ static void frame_checked(Raster *raster, const Work *work, const WindowFrame *f
         pixel_at(raster, frame_left(frame, &shown) + (wide / 2) + 3, frame_top(frame, &shown) + (tall / 2) + 3);
     cli_check((middle != palette->well) && (middle != 0u), "the hero's square stands at the middle of the frame");
     cli_check(pixel_at(raster, rect.x + 2, rect.y + 2) == palette->well, "the well stays round the frame");
-    // the color of the outline lets a part of the ground through
     const Color line = pixel_at(raster, frame_left(frame, &shown), frame_top(frame, &shown) + tall - 5);
     cli_check(
-        (line != palette->well) && (line != palette->guide) &&
+        (line == palette->mark[1]) &&
             (pixel_at(raster, frame_left(frame, &shown) + 1, frame_top(frame, &shown) + tall - 5) == palette->well) &&
             (pixel_at(raster, frame_left(frame, &shown) - 1, frame_top(frame, &shown) + tall - 5) == palette->well),
-        "an outline shows the view of the game");
+        "a green outline shows the view of the game");
     const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
     const int edge = tree.x + tree.width - 2;
     cli_check((pixel_at(raster, edge, tree.y + 2) == palette->selection_idle) &&
                   (pixel_at(raster, edge, tree.y + GUI_PANE_ROW + 2) == palette->surface),
               "the row of the room is lit in the Hierarchy, and the next row is not");
+}
+
+// The two outlines of a game whose window shows more than its view. The area on show has a solid green outline, and the
+// Reference Resolution has a dotted one inside it. A Scene that cuts the dotted side leaves each dot at its place
+static void outlines_checked(Raster *raster, const WindowFrame *frame, const Palette *palette)
+{
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
+    WorkCfg work = {.frame = frame, .rect = rect, .raster = raster, .palette = palette};
+    const R2dGameEditorShown shown = {
+        .view = {60, 60, 40, 40}, .visible = {40, 60, 80, 40}, .room = {20, 20, 200, 200}};
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = rect, .color = palette->well);
+    EMBED_CALL(gameview_camera.draw, GameviewCameraCfg, .work = &work, .place = rect, .shown = &shown);
+    const Color green = palette->mark[1];
+    unsigned int solid = 0u;
+    unsigned int dotted = 0u;
+    for (int at = 0; at < 38; at += 1)
+    {
+        solid += (pixel_at(raster, rect.x + 40, rect.y + 61 + at) == green) ? 1u : 0u;
+        const Color dot = pixel_at(raster, rect.x + 60, rect.y + 60 + at);
+        dotted += (dot == ((((at % 4) < 2) || (at == 0)) ? green : palette->well)) ? 1u : 0u;
+    }
+    cli_check((solid == 38u) && (dotted == 38u),
+              "the area on show has a solid green outline, and the Reference Resolution has a dotted one");
+    work.rect = (Rect){rect.x, rect.y + 71, rect.width, rect.height - 71};
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = rect, .color = palette->well);
+    EMBED_CALL(gameview_camera.draw, GameviewCameraCfg, .work = &work, .place = rect, .shown = &shown);
+    cli_check((pixel_at(raster, rect.x + 60, rect.y + 70) == palette->well) &&
+                  (pixel_at(raster, rect.x + 60, rect.y + 71) == palette->well) &&
+                  (pixel_at(raster, rect.x + 60, rect.y + 72) == green) &&
+                  (pixel_at(raster, rect.x + 60, rect.y + 73) == green) &&
+                  (pixel_at(raster, rect.x + 60, rect.y + 74) == palette->well),
+              "a cut leaves each dot at its place");
 }
 
 // the text of a view copied into the text of the context, cut at its room
@@ -304,7 +336,7 @@ static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
                      .x = x - (10 * scale), .y = y);
     shown_read(frame, &shown);
-    cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == REDDO2D_HEAD_GAME),
+    cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == (REDDO2D_HEAD_GAME + 1u)),
               "a press on no handle selects nothing, and the inspector shows a row for each head statement");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
 }
@@ -728,6 +760,7 @@ int program_main(int word_count, char **words)
     cli_check(editor_stepped(key, "room/lit.game"), "the first step reads the game");
     cli_check(!editor_stepped(key, "room/lit.game"), "a step with no change reads nothing");
     frame_checked(&raster, &work, &frame, &glyphs, palette);
+    outlines_checked(&raster, &frame, palette);
     drag_checked(&work, &frame, &glyphs, key);
     rows_checked(&work, &frame, &glyphs, key);
     fields_checked(&work, &frame, &glyphs, key);

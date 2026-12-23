@@ -117,9 +117,16 @@ Reference Resolution. Each statement takes one word and comes once at most.
 | `retro_aa` | bilinear: the edges of the pixels are softer, and the picture shimmers less |
 | `point` | the nearest pixel: the pixels stay sharp |
 
-The window shows each `crop_frame` as `windowbox`. Thus `filter_mode` changes no pixel, and `upscale_render_texture`
-shows as `none`. The snap of `pixel_snapping` also moves the view and each layer of the map to a whole pixel. The
-lights stay at their places in the room.
+An open side shows more of the room, up to the edge of the window. The view of the world stays the Reference
+Resolution. Thus `view.follow`, `outside_view` and each step are the same with each crop. The texts keep their places in
+the view, and a text past its edge shows on an open side.
+
+The upscale puts each thing at a whole pixel of the view, and each pixel of the view is a square in the window. The texts
+draw at the pixels of the window.
+
+The window shows `stretch_fill` as `windowbox`. Thus `filter_mode` changes no pixel. The snap of `pixel_snapping` also
+moves the view and each layer of the map to a whole pixel. The lights stay at their places in the room. The Game view of
+the editor has no window of its own, and it shows each crop as `windowbox`.
 
 ## Maps
 
@@ -247,8 +254,8 @@ view, and its opacity and its offset apply. A tile can flip across and down, and
 tile that turns is as high as it was wide, and its bottom stays on the bottom of its cell. A tileset needs an image
 of its own. The image is a PNG file or an SVG file.
 
-The sprites and the tiles draw at the pixels of the window. The view shows at the largest whole scale that fits the
-window. Each skeleton bakes again at that scale, and each SVG paints at that scale. A PNG takes each pixel as a square
+The sprites and the tiles draw at the pixels of the window, or at the scale 1 with the upscale of `grid_snapping`. The
+view shows at the largest whole scale that fits the window. Each skeleton bakes again at that scale, and each SVG paints at that scale. A PNG takes each pixel as a square
 of that side. A PNG page with the `Linear` filter keeps its pixels, and the window blends them at that scale. The game does this work once at its start, and again where the scale changes.
 
 The boxes of the sprites
@@ -880,7 +887,7 @@ the view shows each of its pixels as a square.
 
 Each glyph of a text bakes once into the atlas of the compositor, as the
 game starts. It bakes again where the window changes its size and the scale changes with it. A text past the edge of
-the view does not draw.
+the picture does not draw.
 
 ## The answers
 

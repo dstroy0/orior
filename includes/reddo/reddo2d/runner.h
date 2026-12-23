@@ -6,7 +6,10 @@
 //
 // The draw of a frame poses the scene between the last two steps and composes the dirty tiles of the view. The texts
 // of the game do not compose, and the caller draws them where it shows the view. The game compositor and the preview
-// of TABVLA each run a game through this one record (runner.c)
+// of TABVLA each run a game through this one record.
+//
+// A crop of the game that is open past the view, or an upscale, needs a second raster at the size that the window
+// shows. The runner makes this picture from its view in each draw (runner.c)
 #ifndef REDDO2D_RUNNER_H
 #define REDDO2D_RUNNER_H
 #include "../../compositor/compositor.h"
@@ -88,10 +91,29 @@ typedef struct
     Color clear;
 } Reddo2dRunnerSeen;
 
+// The rasters of a view for a window. `drawn` is the whole scale that the compositor draws at, 1 for the upscale. The
+// margins are the whole pixels of the view that the draw adds past each side. The picture is the size that the window
+// shows. `left`, `top` are its place in the drawn view, in pixels of the window. `pictured` is 1 where the picture is a
+// raster of its own, or 0 where the drawn view is the picture
+typedef struct
+{
+    unsigned int drawn;
+    unsigned int margin_x;
+    unsigned int margin_y;
+    unsigned int width;
+    unsigned int height;
+    unsigned int left;
+    unsigned int top;
+    unsigned int pictured;
+} Reddo2dFit;
+
 // A runner. It holds the play, the world and the pads. It holds the compositor of the view with its block, and the
-// raster of the view at its whole scale. Then it holds the clock of the steps, its last read, and the steps since the
-// start. Then it holds the mixer of the sounds of the play, the device that plays it, and the owner of the cells of
-// the runner.
+// raster of the view at the scale that it draws at. Then come the picture, with no pixels where the view is the
+// picture, and `shown`, the one of the two that a window shows. Then come the fit of both, and the pixels that their
+// one cell holds. `scale` is the whole scale of the view in the window.
+//
+// Then it holds the clock of the steps, its last read, and the steps since the start. Then it holds the mixer of the
+// sounds of the play, the device that plays it, and the owner of the cells of the runner.
 //
 // Then comes the profile that the steps and the draw fill, NULL for none. A begin sets it to NULL. Last is the view of
 // an editor, whose width is 0 while the runner shows the view of the game
@@ -103,6 +125,10 @@ typedef struct
     Compositor compositor;
     void *compositor_block;
     Raster view;
+    Raster picture;
+    const Raster *shown;
+    Reddo2dFit fit;
+    unsigned long long cell_pixels;
     unsigned int scale;
     PhysicsClock clock;
     unsigned long long clock_ns;
@@ -119,14 +145,17 @@ typedef struct
 // REDDO2D_READ, or a refusal with its file in `path_out` and its line in `line_out`, 0 for none. A refusal gives back
 // each cell that the call took.
 //
+// `window_width` by `window_height` is the window that shows the view, as reddo2d_runner_fitted takes it. A picture
+// larger than `width_max` by `height_max` is a refusal.
+//
 // Where `text` is not NULL, its `length` bytes are the game in place of its file. Where
 // `open_texts` is not NULL, the text files of the game read through it, as reddo2d_play_made reads them. Where `seen`
 // is not NULL, the runner begins with that view at the scale `scale`. A
 // scale of 0 is the largest whole scale of the view of the game that fits `width` by `height`
 unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args);
-// The view of `runner`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale`.
-// The world goes on. The answer is REDDO2D_READ, or a refusal of the play, and a refusal gives back each cell of the
-// runner.
+// The view of `runner`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale`
+// for the window `window_width` by `window_height`. The world goes on. The answer is REDDO2D_READ, or a refusal of the
+// play, and a refusal gives back each cell of the runner.
 //
 // Where `seen` is not NULL, the runner shows that view of the room in place of the view of the game. The world keeps
 // its own view, and no step changes. A view that moves at the same scale takes no cell. A view of
@@ -139,6 +168,10 @@ unsigned int reddo2d_runner_rescaled(const Reddo2dRunnerCfg *args);
 int reddo2d_runner_moved(const Reddo2dRunnerCfg *args);
 // the largest whole scale of the view of `runner_read` that fits `width` by `height`, 1 at least
 unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args);
+// The fit of the view of `game_read` at the whole scale `scale` in a window of `window_width` by `window_height`, into
+// `fit_out`. An open side of the crop of the game goes to the edge of the window. A window that is smaller than the
+// view opens no side. Thus a caller with no window gives 0 by 0, and its picture is a window box
+void reddo2d_runner_fitted(const Reddo2dRunnerCfg *args);
 // The clock of `runner` begun at `speed` steps a second, else at the speed of its game, with no step yet. Then the
 // mixer begins on the sounds of the play and the device of the system opens. A system with no device gives no sound
 void reddo2d_runner_started(const Reddo2dRunnerCfg *args);
@@ -157,16 +190,20 @@ void reddo2d_runner_input(const Reddo2dRunnerCfg *args);
 // ends, else 0
 unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args);
 // The scene of `runner` posed between its last two steps. Its texts lay at `left`, `top` inside `clip` of the raster
-// that shows them, at the scale of the view. The box of the old and the new texts goes into `box_out`. Where
-// `whole` is 0, that box marks the view dirty. Then the dirty tiles of the view compose, and their box goes into
-// `made_out`.
+// that shows them, at the scale of the view. That place is the top left of the view of the game, inside its margins.
+// The clip is the place of the picture. The box of the old and the new texts goes into `box_out`. Where `whole` is 0,
+// that box marks the view dirty.
+//
+// Then the dirty tiles of the view compose. Their box goes into the picture and into `made_out`, in the pixels of
+// `shown`. Where `whole` is 1 and the runner has a picture, that box is the whole picture.
 //
 // The view of an editor draws without what `hidden` hides, NULL for nothing. The view of the game draws everything
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args);
 // The share of the way from the last step of `runner_read` to its next step, in 16.16 and below 1. The draw of a frame
 // poses the scene there
 embed_i32 reddo2d_runner_share(const Reddo2dRunnerCfg *args);
-// each cell of `runner` given back: the device of the sounds closes first, then the view, the compositor and the play
+// Each cell of `runner` given back. The device of the sounds closes first. Then the view goes with its picture, and
+// then the compositor and the play
 void reddo2d_runner_ended(const Reddo2dRunnerCfg *args);
 
 struct Reddo2dRunnerCfg
@@ -182,6 +219,10 @@ struct Reddo2dRunnerCfg
     unsigned int height;
     unsigned int width_max;
     unsigned int height_max;
+    unsigned int window_width;
+    unsigned int window_height;
+    const Reddo2dGame *game_read;
+    Reddo2dFit *fit_out;
     unsigned int scale;
     unsigned int speed;
     unsigned int sound;
@@ -213,9 +254,10 @@ typedef struct
     void (*sounded)(const Reddo2dRunnerCfg *args);
     int (*moved)(const Reddo2dRunnerCfg *args);
     embed_i32 (*share)(const Reddo2dRunnerCfg *args);
+    void (*fitted)(const Reddo2dRunnerCfg *args);
 } Reddo2dRunnerNs;
 EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended, sounded,
-                   moved, share);
+                   moved, share, fitted);
 EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .begun = reddo2d_runner_begun,
     .rescaled = reddo2d_runner_rescaled,
@@ -230,6 +272,7 @@ EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .sounded = reddo2d_runner_sounded,
     .moved = reddo2d_runner_moved,
     .share = reddo2d_runner_share,
+    .fitted = reddo2d_runner_fitted,
 };
 
 #endif

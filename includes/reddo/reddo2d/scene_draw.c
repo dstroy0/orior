@@ -696,7 +696,12 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
     const Reddo2dSceneView own = {(embed_i32)draw_snapped(world->game, own_x),
                                   (embed_i32)draw_snapped(world->game, own_y), world->view_width, world->view_height,
                                   NULL};
-    const Reddo2dSceneView *const seen = (args->seen != NULL) ? args->seen : &own;
+    // a margin is inside a window, far below 32768 pixels
+    const embed_i32 margin_x = REDDO2D_FIXED((embed_i32)args->margin_x);
+    const embed_i32 margin_y = REDDO2D_FIXED((embed_i32)args->margin_y);
+    const Reddo2dSceneView open = {own.x - margin_x, own.y - margin_y, own.width + (2 * margin_x),
+                                   own.height + (2 * margin_y), NULL};
+    const Reddo2dSceneView *const seen = (args->seen != NULL) ? args->seen : &open;
     SceneDraw draw = {args->scene, world, args->compositor, args->surface, seen->x, seen->y, alpha,
                       // the scale of a window is a small whole number
                       (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u, 0u, seen->width,

@@ -16,7 +16,7 @@ typedef struct GameInspectorCfg GameInspectorCfg;
 // - a light has the rows of its line, whether an object carries it or not.
 // - a layer of the map of the room `room` of `play_read` has its own rows (game_layer_rows.h).
 // - the room has the rows of the head, then the rows of each layer. Each blend style and scale that a line gives shows
-//   its rows, and each other shows one row.
+//   its rows, and each other shows one row. The last row of the head is the Current Pixel Ratio.
 // The rows of the line `point_line` at `point_at` come after those of an instance, where that line is not 0. An edit
 // ends where its row no longer stands
 void game_inspector_read(const GameInspectorCfg *args);
@@ -28,7 +28,8 @@ int game_inspector_renamed(const GameInspectorCfg *args);
 // The state `active_self` of the selected instance turned round, in the text of the view `key`, or in the world while
 // the game plays. The key goes out of the line where the state is then that of the object. 1 where the state changed
 int game_inspector_toggled(const GameInspectorCfg *args);
-// the count of the rows, the edit and its field into `shown_out`
+// The count of the rows, the edit and its field into `shown_out`. The Current Pixel Ratio takes the scale that
+// `shown_out` has
 void game_inspector_shown(const GameInspectorCfg *args);
 // The key `name` to the edit of the view `key`, as r2d_game_editor_keyed gives it. Where no edit is open, the answer
 // gives R2D_GAME_EDITOR_PASSED
