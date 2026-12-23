@@ -12,6 +12,7 @@
 #include "gameview_inspector.h"
 #include "gameview_play.h"
 #include "gameview_profile.h"
+#include "gameview_snap.h"
 #include "gameview_tool.h"
 #include "gameview_tree.h"
 #include "viewpanels.h"
@@ -211,6 +212,7 @@ static void gameview_middle_draw(const WorkCfg *scene, Rect place, const R2dGame
                .source = (WindowImage){0u, 0u, 0u, shown->width, shown->height}, .row = r2d_game_editor_row);
     if (!game)
     {
+        EMBED_CALL(gameview_snap.lines, GameviewSnapCfg, .work = scene, .place = place);
         EMBED_CALL(gameview_camera.draw, GameviewCameraCfg, .work = scene, .place = place, .shown = shown);
     }
     if (shown->profiling != 0u)
@@ -268,6 +270,7 @@ static void gameview_drawn(const WorkCfg *args)
     else if ((place.width != 0) && (shown.refusal_length == 0u))
     {
         EMBED_CALL(gameview_tool.draw, GameviewToolCfg, .work = &scene, .panel = scene.rect);
+        EMBED_CALL(gameview_snap.draw, GameviewSnapCfg, .work = &scene, .panel = scene.rect);
     }
 }
 
@@ -306,7 +309,8 @@ static int gameview_hit(const WorkCfg *args)
         return 1;
     }
     if ((panels.middle_on != R2D_MIDDLE_GAME) && (place.width != 0) &&
-        EMBED_CALL(gameview_tool.hit, GameviewToolCfg, .work = args, .panel = gameview_room(args, &panels)))
+        (EMBED_CALL(gameview_tool.hit, GameviewToolCfg, .work = args, .panel = gameview_room(args, &panels)) ||
+         EMBED_CALL(gameview_snap.hit, GameviewSnapCfg, .work = args, .panel = gameview_room(args, &panels))))
     {
         return 1;
     }
@@ -332,6 +336,11 @@ static int gameview_hit(const WorkCfg *args)
 // the keys where they are
 static unsigned int gameview_press(const WorkCfg *args)
 {
+    // each press ends the open number of Grid and Snap, and a press on a number opens it
+    if (EMBED_CALL(gameview_snap.pressed, GameviewSnapCfg, .work = args))
+    {
+        return WORK_TAKEN;
+    }
     const int game = EMBED_CALL(r2d_view_panels.middle, R2dViewPanelsCfg, .at = 0u) == R2D_MIDDLE_GAME;
     const int tabbed = (args->index >= R2D_GAMEVIEW_TABS) && (args->index < R2D_GAMEVIEW_TABS + R2D_MIDDLES);
     const int barred =
@@ -430,6 +439,7 @@ static unsigned int gameview_moved(const WorkCfg *args)
     const Rect place = gameview_laid(args, &shown);
     const int written = EMBED_CALL(r2d_game_editor.moved, R2dGameEditorCfg, .key = shown.key, .x = args->x - place.x,
                                    .y = args->y - place.y, .even = (args->mods & MOD_SHIFT) != 0u,
+                                   .stepped = (args->mods & MOD_CONTROL) != 0u,
                                    .size = EMBED_CALL(gameview_tool.size, GameviewToolCfg, .work = args));
     return (written != 0) ? WORK_EDITED : WORK_TAKEN;
 }
@@ -486,7 +496,8 @@ static unsigned int gameview_wheel(const WorkCfg *args)
 // the keys of r2d. A key of a game that plays with the keys goes to no part of the editor
 static unsigned int gameview_key(const WorkCfg *args)
 {
-    if (EMBED_CALL(gameview_play.keyed, GameviewPlayCfg, .name = args->name))
+    if (EMBED_CALL(gameview_play.keyed, GameviewPlayCfg, .name = args->name) ||
+        EMBED_CALL(gameview_snap.keyed, GameviewSnapCfg, .name = args->name))
     {
         return WORK_TAKEN;
     }
@@ -507,6 +518,10 @@ static unsigned int gameview_key(const WorkCfg *args)
 // a typed text goes to the field while one is open, and passes on while none is open
 static unsigned int gameview_text_typed(const WorkCfg *args)
 {
+    if (EMBED_CALL(gameview_snap.typed, GameviewSnapCfg, .work = args))
+    {
+        return WORK_TAKEN;
+    }
     R2dGameEditorShown shown;
     (void)gameview_laid(args, &shown);
     if (shown.editing == R2D_GAME_EDITOR_NONE)

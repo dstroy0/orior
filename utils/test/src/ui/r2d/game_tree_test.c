@@ -447,10 +447,10 @@ static void play_checked(void)
     (void)editor_stepped();
 }
 
-// a view so low that the rows pass the foot of the Hierarchy
+// A view so low that the rows pass the foot of the Hierarchy. It is so wide that the room stands clear of the overlays
 static void scroll_checked(void)
 {
-    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &s_check.frame, .width = 1440u, .height = 260u,
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &s_check.frame, .width = 2200u, .height = 260u,
                .scale = 100);
     const Rect body = panel_body(R2D_PANEL_HIERARCHY);
     // the height of a body is not negative

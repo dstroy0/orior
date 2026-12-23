@@ -224,8 +224,11 @@ int r2d_game_editor_created(const R2dGameEditorCfg *args);
 int r2d_game_editor_barred(const R2dGameEditorCfg *args);
 // A move of the pointer to `x`, `y` on the frame while a press holds a part of the gizmo or a point. A place moves by
 // the whole pixels of the game that the pointer moved. A corner of the box of Rect keeps the shape of the sprite where
-// `even` is 1. The view `key` takes the new values as a replace of the statement. The first replace of a drag begins a
-// step of the undo, and each later one joins it. 1 where the text changed
+// `even` is 1. The drag goes by the increments of Grid and Snap where `stepped` is 1.
+//
+// The view `key` takes the new
+// values as a replace of the statement. The first replace of a drag begins a step of the undo, and each later one joins
+// it. 1 where the text changed
 int r2d_game_editor_moved(const R2dGameEditorCfg *args);
 // the press let go, and the selection kept
 void r2d_game_editor_released(const R2dGameEditorCfg *args);
@@ -329,6 +332,7 @@ struct R2dGameEditorCfg
     int steps;
     int size;
     int even;
+    int stepped;
 };
 
 typedef struct

@@ -115,6 +115,14 @@ EMBED_TABLE_STORAGE R2dSceneToolNs r2d_scene_tool EMBED_UNUSED = {
 #define GAME_TOOL_ANGLE 4u
 #define GAME_TOOL_VALUES 5u
 
+// where an instance is: its place and the middle of its gizmo in pixels of the room, and its turn in degrees
+typedef struct
+{
+    double place[2];
+    double middle[2];
+    double angle;
+} GameToolPlace;
+
 // The gizmo of the instance `index` of the game of `runner` into `gizmo_out`, through the lens `lens`, with axes of
 // `size` pixels. 1, or 0 where the game has no such instance
 int game_tool_gizmo(const GameToolCfg *args);
@@ -123,9 +131,14 @@ unsigned int game_tool_grip(const GameToolCfg *args);
 // The drag of the part `grip` of that gizmo begun by a press at `x`, `y`
 void game_tool_taken(const GameToolCfg *args);
 // The drag moved to `x`, `y`, from the values of the instance at the press. The corners of the box keep the shape of
-// the sprite where `even` is 1. The first write of a drag begins a step of the undo in the view `key`, and each later
-// write goes into that step. 1 where the text changed
+// the sprite where `even` is 1. The drag goes by increments where `stepped` is 1. The first write of a drag begins a
+// step of the undo in the view `key`, and each later write goes into that step. 1 where the text changed
 int game_tool_moved(const GameToolCfg *args);
+// where the instance `index` is into `place_out`. 1, or 0 where the game has no such instance
+int game_tool_placed(const GameToolCfg *args);
+// The command `command` of Grid and Snap (game_snap.h) run on the instance `index`, on the axes of `parts` for a push.
+// 1 where the grid or the text in the view `key` changed (game_tool_snap.c)
+int game_tool_snapped(const GameToolCfg *args);
 // the drag ended
 void game_tool_released(const GameToolCfg *args);
 // The values `value` of the instance `index` written over its line in the view `key`, with the drag `drag` of view.h.
@@ -143,6 +156,10 @@ struct GameToolCfg
     int y;
     unsigned int grip;
     int even;
+    int stepped;
+    unsigned int command;
+    unsigned int parts;
+    GameToolPlace *place_out;
     const char *key;
     R2dSceneGizmo *gizmo_out;
     const double *value;

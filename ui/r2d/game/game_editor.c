@@ -17,10 +17,12 @@
 #include "game_play.h"
 #include "game_profile.h"
 #include "game_shape.h"
+#include "game_snap.h"
 #include "game_texts.h"
 #include "game_tool.h"
 #include "game_tree.h"
 
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/document.h"
 #include "../../../includes/editor/view.h"
 #include "../../../includes/reddo/reddo2d/answer.h"
@@ -325,6 +327,7 @@ int r2d_game_editor_opened(const R2dGameEditorCfg *args)
     }
     editor_ended();
     editor_camera_cleared();
+    game_snap_cleared(&(GameSnapCfg){.runner = NULL});
     game_profile_cleared(&(GameProfileCfg){.runner = NULL});
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.key, .src = args->key, .cap = NAME_MAX_LEN);
     s_editor.read = 0u;
@@ -734,9 +737,97 @@ static GameCreateCfg editor_create(const char *name)
     return create;
 }
 
+// 1 where the command `command` of Grid and Snap runs on the selected instance
+static int editor_snap_picks(unsigned int command)
+{
+    return (command == R2D_SNAP_PUSH) || (command == R2D_SNAP_ALIGN) ||
+           ((command >= R2D_SNAP_TO_HANDLE) && (command <= R2D_SNAP_TURN_TO_OBJECT));
+}
+
+// 1 where the Scene shows the gizmo of an instance, which those commands need
+static int editor_snaps(void)
+{
+    return (s_editor.running != 0u) && !editor_listed() && (s_editor.selected != R2D_GAME_EDITOR_NONE) &&
+           (editor_picked().off == 0u);
+}
+
+int r2d_scene_snap_run(const R2dSceneSnapCfg *args)
+{
+    R2dSceneSnap snap;
+    EMBED_CALL(r2d_scene_snap.read, R2dSceneSnapCfg, .snap_out = &snap);
+    GameToolCfg tool = editor_tool(s_editor.key, 0);
+    tool.command = args->at;
+    tool.parts = args->parts;
+    switch (args->at)
+    {
+    case R2D_SNAP_SETTINGS:
+        EMBED_CALL(r2d_scene_snap.switched, R2dSceneSnapCfg, .at = R2D_SNAP_OPEN);
+        return 1;
+    case R2D_SNAP_TOGGLE:
+        EMBED_CALL(r2d_scene_snap.switched, R2dSceneSnapCfg, .at = R2D_SNAP_GRIDDED);
+        return 1;
+    case R2D_SNAP_GROW:
+    case R2D_SNAP_SHRINK:
+        for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+        {
+            const double times = (args->at == R2D_SNAP_GROW) ? 2.0 : 0.5;
+            EMBED_CALL(r2d_scene_snap.valued, R2dSceneSnapCfg, .at = R2D_SNAP_GRID_X + axis,
+                       .value = snap.value[R2D_SNAP_GRID_X + axis] * times);
+        }
+        return 1;
+    case R2D_SNAP_WORLD:
+        game_snap_world(&(GameSnapCfg){.runner = NULL});
+        return 1;
+    case R2D_SNAP_CUSTOM:
+        game_snap_custom(&(GameSnapCfg){.runner = NULL});
+        return snap.custom;
+    default:
+        return editor_snap_picks(args->at) && editor_snaps() && game_tool_snapped(&tool);
+    }
+}
+
+int r2d_scene_snap_grid(const R2dSceneSnapCfg *args)
+{
+    if (s_editor.running == 0u)
+    {
+        return 0;
+    }
+    game_snap_begun(&(GameSnapCfg){.runner = &s_editor.runner});
+    R2dSceneSnap snap;
+    EMBED_CALL(r2d_scene_snap.read, R2dSceneSnapCfg, .snap_out = &snap);
+    const GameLens lens = editor_lens();
+    if (!snap.on[R2D_SNAP_SHOWN] || (lens.scale == 0u) || (lens.shrink == 0u))
+    {
+        return 0;
+    }
+    const double pixels = (double)lens.scale / (double)lens.shrink;
+    const double turn = snap.value[R2D_SNAP_TURN] * ARITH_PI / 180.0;
+    double size[2] = {snap.value[R2D_SNAP_GRID_X] * pixels, snap.value[R2D_SNAP_GRID_Y] * pixels};
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        // a size is an eighth of a pixel at least, and a share is a small whole number, thus the doubles are few
+        while (size[axis] < R2D_SNAP_LEAST)
+        {
+            size[axis] *= 2.0;
+        }
+    }
+    // a place of the lens is far below 2^50, and a double holds it whole
+    *args->grid_out = (R2dSceneGrid){.x = (snap.value[R2D_SNAP_PLACE_X] - ((double)lens.x / 65536.0)) * pixels,
+                                     .y = (snap.value[R2D_SNAP_PLACE_Y] - ((double)lens.y / 65536.0)) * pixels,
+                                     .across = {size[0] * arith_cos(turn), -size[0] * arith_sin(turn)},
+                                     .down = {size[1] * arith_sin(turn), size[1] * arith_cos(turn)}};
+    return 1;
+}
+
 int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
 {
     const R2dGameTreeRow row = editor_picked();
+    const unsigned int snap = game_snap_command(&(GameSnapCfg){.name = args->name});
+    if (snap != R2D_SNAP_COMMANDS)
+    {
+        (void)EMBED_CALL(r2d_scene_snap.run, R2dSceneSnapCfg, .at = snap, .parts = 3u);
+        return 1;
+    }
     return game_camera_commanded(&(GameCameraCfg){.runner = (s_editor.running != 0u) ? &s_editor.runner : NULL,
                                                   .name = args->name,
                                                   .kind = row.kind,
@@ -747,6 +838,11 @@ int r2d_game_editor_barred(const R2dGameEditorCfg *args)
 {
     const GameCreateCfg create = editor_create(args->name);
     const int camera = game_camera_named(&(GameCameraCfg){.name = args->name});
+    const unsigned int snap = game_snap_command(&(GameSnapCfg){.name = args->name});
+    if (snap != R2D_SNAP_COMMANDS)
+    {
+        return (s_editor.running == 0u) || (editor_snap_picks(snap) && !editor_snaps());
+    }
     return camera ? (s_editor.running == 0u) : (game_create_named(&create) && !game_create_offered(&create));
 }
 
@@ -780,6 +876,7 @@ int r2d_game_editor_moved(const R2dGameEditorCfg *args)
     tool.x = args->x;
     tool.y = args->y;
     tool.even = args->even;
+    tool.stepped = args->stepped;
     return (s_editor.running != 0u) && (s_editor.selected != R2D_GAME_EDITOR_NONE) && game_tool_moved(&tool);
 }
 
