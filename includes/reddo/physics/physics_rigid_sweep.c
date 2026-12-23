@@ -16,7 +16,7 @@
 
 // The ways of the fast bodies. `x` and `y` are the places of the rows before the step. `least` is the bound of the move
 // of a fast row in 16.16, and `fraction` is the part of its move in 2.30 that it keeps. `box` holds the boxes of the
-// whole moves of its pieces, and `boxed` tells their pieces
+// whole moves of its pieces, and `boxed` names their pieces
 typedef struct
 {
     embed_i32 x[PHYSICS_RIGID_BODIES];
@@ -158,15 +158,19 @@ static void sweep_met(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
 // the hits of the moves against the `count` boxes of `boxes`, whose pieces are in `boxed`
 static void sweep_crossed(PhysicsRigid *rigid, const PhysicsBox *boxes, const RigidBoxed *boxed, unsigned int count)
 {
-    unsigned int found = 0u;
-    (void)EMBED_CALL(physics_sweep.crossed, PhysicsCfg, .boxes = s_ways.box, .count = s_ways.count, .fixed = boxes,
-                     .fixed_count = count, .pairs_out = rigid->pairs, .room = PHYSICS_RIGID_CONTACTS,
-                     .pairs_count_out = &found);
-    const unsigned int pairs = (found < PHYSICS_RIGID_CONTACTS) ? found : PHYSICS_RIGID_CONTACTS;
-    rigid->refused += found - pairs;
-    for (unsigned int at = 0u; at < pairs; at += 1u)
+    PhysicsSweepPlace place = {0};
+    unsigned int answer = PHYSICS_FULL;
+    // the sweep stops at each full room of pairs, and thus each pair has its cast
+    while (answer == PHYSICS_FULL)
     {
-        sweep_met(rigid, s_ways.boxed[rigid->pairs[at].one], boxed[rigid->pairs[at].other]);
+        unsigned int found = 0u;
+        answer = EMBED_CALL(physics_sweep.crossed, PhysicsCfg, .boxes = s_ways.box, .count = s_ways.count,
+                            .fixed = boxes, .fixed_count = count, .pairs_out = rigid->pairs,
+                            .room = PHYSICS_RIGID_CONTACTS, .pairs_count_out = &found, .place = &place);
+        for (unsigned int at = 0u; at < found; at += 1u)
+        {
+            sweep_met(rigid, s_ways.boxed[rigid->pairs[at].one], boxed[rigid->pairs[at].other]);
+        }
     }
 }
 

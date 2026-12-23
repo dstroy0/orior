@@ -32,15 +32,26 @@ void physics_sweep_sorted(const PhysicsCfg *args)
 unsigned int physics_sweep_pairs(const PhysicsCfg *args)
 {
     PhysicsBox *const boxes = args->boxes;
-    physics_sweep_sorted(args);
+    const PhysicsSweepPlace from = (args->place != NULL) ? *args->place : (PhysicsSweepPlace){0};
+    if ((from.at | from.next) == 0u)
+    {
+        physics_sweep_sorted(args);
+    }
     unsigned int found = 0u;
     // the store of a pair that does not overlap, or of a pair past the room
     PhysicsPair spare;
-    for (unsigned int at = 0u; at < args->count; at += 1u)
+    for (unsigned int at = from.at; at < args->count; at += 1u)
     {
         const PhysicsBox *const box = &boxes[at];
-        for (unsigned int next = at + 1u; (next < args->count) && (boxes[next].left < box->right); next += 1u)
+        const unsigned int first = ((at == from.at) && (from.next != 0u)) ? from.next : (at + 1u);
+        for (unsigned int next = first; (next < args->count) && (boxes[next].left < box->right); next += 1u)
         {
+            if ((args->place != NULL) && (found == args->room))
+            {
+                *args->place = (PhysicsSweepPlace){.at = at, .next = next};
+                *args->pairs_count_out = found;
+                return PHYSICS_FULL;
+            }
             const PhysicsBox *const other = &boxes[next];
             const unsigned int overlap = sweep_overlaps(box, other);
             const unsigned int lower = (unsigned int)(box->body < other->body);
@@ -57,9 +68,11 @@ unsigned int physics_sweep_crossed(const PhysicsCfg *args)
 {
     const PhysicsBox *const boxes = args->boxes;
     const PhysicsBox *const fixed = args->fixed;
+    const PhysicsSweepPlace from = (args->place != NULL) ? *args->place : (PhysicsSweepPlace){0};
     unsigned int found = 0u;
-    unsigned int at = 0u;
-    unsigned int fixed_at = 0u;
+    unsigned int at = from.at;
+    unsigned int fixed_at = from.fixed_at;
+    unsigned int resumed = from.next;
     // the store of a pair that does not overlap, or of a pair past the room
     PhysicsPair spare;
     // where one list ends, no box of it starts past a box that stays in the other list
@@ -70,9 +83,16 @@ unsigned int physics_sweep_crossed(const PhysicsCfg *args)
         const PhysicsBox *const box = (moves != 0u) ? &boxes[at] : &fixed[fixed_at];
         const PhysicsBox *const others = (moves != 0u) ? fixed : boxes;
         const unsigned int others_count = (moves != 0u) ? args->fixed_count : args->count;
-        for (unsigned int next = (moves != 0u) ? fixed_at : at;
-             (next < others_count) && (others[next].left < box->right); next += 1u)
+        const unsigned int first = (resumed != 0u) ? resumed : ((moves != 0u) ? fixed_at : at);
+        resumed = 0u;
+        for (unsigned int next = first; (next < others_count) && (others[next].left < box->right); next += 1u)
         {
+            if ((args->place != NULL) && (found == args->room))
+            {
+                *args->place = (PhysicsSweepPlace){.at = at, .fixed_at = fixed_at, .next = next};
+                *args->pairs_count_out = found;
+                return PHYSICS_FULL;
+            }
             const PhysicsBox *const other = &others[next];
             const unsigned int overlap = sweep_overlaps(box, other);
             PhysicsPair *const to = ((overlap != 0u) && (found < args->room)) ? &args->pairs_out[found] : &spare;

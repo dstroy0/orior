@@ -17,6 +17,8 @@
 #define CHECK_TABLES 11u
 #define CHECK_BOXES 200u
 #define CHECK_PAIRS 4096u
+// the largest room of a sweep in parts
+#define CHECK_ROOM 64u
 // the boxes of each of the two lists of a crossed sweep
 #define CHECK_LISTED 64u
 #define CHECK_PIXELS(pixels_) ((embed_i32)(pixels_) * PHYSICS_ONE)
@@ -120,6 +122,34 @@ static int boxes_overlap(const PhysicsBox *one, const PhysicsBox *other)
            (other->top < one->bottom);
 }
 
+// Whether the sweep `swept` gives the `found` pairs of the table again, in the same order, in rooms of 1 pair, 5 pairs
+// and 64 pairs. The boxes and the fixed boxes are `count` each, in the order of their left edges
+static int parts_same(unsigned int (*swept)(const PhysicsCfg *args), unsigned int count, unsigned int found)
+{
+    static const unsigned int s_rooms[3] = {1u, 5u, CHECK_ROOM};
+    PhysicsPair part[CHECK_ROOM];
+    int same = 1;
+    for (unsigned int each = 0u; each < 3u; each += 1u)
+    {
+        PhysicsSweepPlace place = {0};
+        unsigned int answer = PHYSICS_FULL;
+        unsigned int whole = 0u;
+        while (same && (answer == PHYSICS_FULL))
+        {
+            unsigned int written = 0u;
+            answer = EMBED_CALL(swept, PhysicsCfg, .boxes = s_boxes, .scratch = s_scratch, .count = count,
+                                .fixed = s_fixed, .fixed_count = count, .pairs_out = part, .room = s_rooms[each],
+                                .pairs_count_out = &written, .place = &place);
+            same = (written <= s_rooms[each]) && ((whole + written) <= found) &&
+                   ((written == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = part, .other = &s_pairs[whole],
+                                                   .bytes = written * sizeof(PhysicsPair)) == 0));
+            whole += written;
+        }
+        same = same && (whole == found);
+    }
+    return same;
+}
+
 static void sweep_checked(void)
 {
     for (unsigned int at = 0u; at < CHECK_BOXES; at += 1u)
@@ -154,6 +184,8 @@ static void sweep_checked(void)
     }
     cli_check((answer == PHYSICS_SWEPT) && (expected > 0u) && (found == expected) && each_overlaps,
               "the sweep finds the pairs that a test of every pair finds");
+    cli_check(parts_same(physics_sweep.pairs, CHECK_BOXES, found),
+              "a sweep in parts gives each pair one time, in the same order");
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_boxes, .src = s_first, .bytes = sizeof(s_boxes));
     cli_check((EMBED_CALL(physics_sweep.pairs, PhysicsCfg, .boxes = s_boxes, .scratch = s_scratch, .count = CHECK_BOXES,
                           .pairs_out = s_pairs, .room = 1u, .pairs_count_out = &found) == PHYSICS_FULL) &&
@@ -239,6 +271,8 @@ static void crossed_checked(void)
     }
     cli_check((answer == PHYSICS_SWEPT) && (expected > 0u) && (found == expected) && each_once,
               "the sweep of two lists of 64 finds each pair of a double loop once");
+    cli_check(parts_same(physics_sweep.crossed, CHECK_LISTED, found),
+              "a sweep of two lists in parts gives each pair one time, in the same order");
 }
 
 // a grid of 8 by 8 tiles of 16 pixels: a wall down column 4 above the floor, and a floor along row 7

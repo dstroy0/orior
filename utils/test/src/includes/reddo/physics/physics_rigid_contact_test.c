@@ -16,7 +16,9 @@
 #define CHECK_GRAVITY 17858
 #define CHECK_CONTACT_SPEED CHECK_PIXELS(5)
 #define CHECK_SURFACES 8u
-#define CHECK_PIECES 32u
+#define CHECK_PIECES 256u
+// the circles of a crowd at one place. Their 9730 pairs pass the table of the contacts
+#define CHECK_CROWD 140u
 #define CHECK_FIXED (PHYSICS_RIGID_PIECES + 1u)
 #define CHECK_ALL_LAYERS 0xffffffffu
 // the bodies of the scene that each order of the rows gives the same bytes
@@ -626,6 +628,38 @@ static void bounds_checked(void)
     cli_check(past && (s_rigid.contacts == 0u), "a body past 32768 pixels wraps and meets nothing");
 }
 
+// two circles that touch, far to the right of a crowd, and one step. The answer is 1 where the two have their contact
+// and no pair stays out
+static int crowd_passed(void)
+{
+    (void)row_made(PHYSICS_RIGID_DYNAMIC, circle_of(10), 0u, CHECK_PIXELS(1000), 0);
+    (void)row_made(PHYSICS_RIGID_DYNAMIC, circle_of(10), 0u, CHECK_PIXELS(1015), 0);
+    stepped(1u);
+    return (s_rigid.contacts == 1u) && ((s_rigid.contact[0].state & PHYSICS_CONTACT_TOUCHES) != 0u) &&
+           (s_rigid.refused == 0u);
+}
+
+static void crowds_checked(void)
+{
+    world_begun(0);
+    const unsigned int row = row_made(PHYSICS_RIGID_DYNAMIC, circle_of(10), 0u, 0, 0);
+    for (unsigned int at = 1u; at < CHECK_CROWD; at += 1u)
+    {
+        s_pieces[s_pieces_count] = s_pieces[0];
+        s_pieces_count += 1u;
+    }
+    s_rigid.piece_count[row] = CHECK_CROWD;
+    cli_check(crowd_passed(), "the pieces of one body take no place of a contact");
+    world_begun(0);
+    s_surfaces[1].layer = 1u;
+    s_rigid.rules.matrix[1] = ~2u;
+    for (unsigned int at = 0u; at < CHECK_CROWD; at += 1u)
+    {
+        (void)row_made(PHYSICS_RIGID_DYNAMIC, circle_of(10), 1u, 0, 0);
+    }
+    cli_check(crowd_passed(), "the bodies of a layer that does not hit itself take no place of a contact");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -644,5 +678,6 @@ int program_main(int word_count, char **words)
     seams_checked();
     replays_checked();
     bounds_checked();
+    crowds_checked();
     return cli_on_check();
 }

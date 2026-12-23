@@ -112,11 +112,20 @@ typedef struct
     unsigned int other;
 } PhysicsPair;
 
+// The place where a sweep stops at a full room. It has the box of each list, and the box that the test comes to
+// next. All are 0 for a sweep that begins
+typedef struct
+{
+    unsigned int at;
+    unsigned int fixed_at;
+    unsigned int next;
+} PhysicsSweepPlace;
+
 // A grid of tiles, `columns` across and `rows` down. `solid` holds a byte for each tile row by row, and `solid_down`
 // holds the same bytes column by column. The reader of the map fills both as it reads each tile. A byte of 0 is open,
 // and any other byte is solid. `size` is the side of a tile in 16.16, above 0.
 //
-// The grid starts at the place 0, 0. `edges` is PHYSICS_EDGES_OPEN or PHYSICS_EDGES_CLAMPED, and it tells the tiles
+// The grid starts at the place 0, 0. `edges` is PHYSICS_EDGES_OPEN or PHYSICS_EDGES_CLAMPED, and it gives the tiles
 // of a place outside the grid
 typedef struct
 {
@@ -257,7 +266,10 @@ void physics_motion_pulled(const PhysicsCfg *args);
 // first go in the order of their left edges, which `scratch`, with room for `count` boxes, helps sort. Then one sweep
 // across them tests each box against the boxes that start before its right edge. The count of the pairs goes into
 // `pairs_count_out`. The answer is PHYSICS_SWEPT, or PHYSICS_FULL where the count passes the room. A full sweep writes
-// the pairs up to the room
+// the pairs up to the room.
+//
+// With a `place`, the sweep begins there and stops at a full room. It then puts its place into `place`, gives the count
+// of the pairs that it wrote, and answers PHYSICS_FULL. Thus a call after each PHYSICS_FULL gives each pair one time
 unsigned int physics_sweep_pairs(const PhysicsCfg *args);
 // The pairs of a box of `boxes` with a box of `fixed`, both lists sorted by their left edges, into `pairs_out` as
 // physics_sweep_pairs gives them. `one` of each pair is the body of the box of `boxes`, and `other` that of the box of
@@ -435,6 +447,7 @@ struct PhysicsCfg
     embed_i32 *spans_out;
     const PhysicsBox *fixed;
     unsigned int fixed_count;
+    PhysicsSweepPlace *place;
 };
 
 typedef struct

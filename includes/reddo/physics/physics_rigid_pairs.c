@@ -221,17 +221,24 @@ static RigidPair rigid_pair_of(const PhysicsRigid *rigid, RigidBoxed box, RigidB
                        .piece_other = other.piece};
 }
 
-// the pair of the two boxed pieces into the table where the filter lets it stay
+// The pair of the two boxed pieces into the table where the filter lets it stay. A pair past the table counts in
+// `refused`
 static void rigid_pair_taken(PhysicsRigid *rigid, RigidBoxed box, RigidBoxed other_box)
 {
     const RigidPair pair = rigid_pair_of(rigid, box, other_box);
     const PhysicsSurface *const surface = &rigid->surfaces[rigid_piece(rigid, pair.one, pair.piece_one)->surface];
     const PhysicsSurface *const other = &rigid->surfaces[rigid_piece(rigid, pair.other, pair.piece_other)->surface];
-    if (rigid_filtered(rigid, pair.one, pair.other, surface, other) != 0u)
+    if (rigid_filtered(rigid, pair.one, pair.other, surface, other) == 0u)
     {
-        s_pairs.pair[s_pairs.count] = pair;
-        s_pairs.count += 1u;
+        return;
     }
+    if (s_pairs.count >= PHYSICS_RIGID_CONTACTS)
+    {
+        rigid->refused += 1u;
+        return;
+    }
+    s_pairs.pair[s_pairs.count] = pair;
+    s_pairs.count += 1u;
 }
 
 // the order of two keys: the first serial, then the second, then the pieces
@@ -255,31 +262,34 @@ static int rigid_pair_order(const void *left, const void *right)
 }
 
 // The pairs of the step into the table, in the order of their keys. The pairs with a fixed box come first out of the
-// sweep, and thus a full table keeps the ground
+// sweep, and thus a full table keeps the ground. The sweep stops at each full room of pairs, and the filter goes over
+// that room before the sweep goes on. Thus pairs with no contact take no place of one
 static void rigid_swept(PhysicsRigid *rigid)
 {
-    unsigned int found = 0u;
-    unsigned int moving = 0u;
     EMBED_CALL(physics_sweep.sorted, PhysicsCfg, .boxes = rigid->boxes, .scratch = rigid->boxes_spare,
                .count = s_boxes.moving_count);
     EMBED_CALL(physics_sweep.sorted, PhysicsCfg, .boxes = s_boxes.box, .scratch = s_boxes.spare,
                .count = s_boxes.fixed_count);
-    (void)EMBED_CALL(physics_sweep.crossed, PhysicsCfg, .boxes = rigid->boxes, .count = s_boxes.moving_count,
-                     .fixed = s_boxes.box, .fixed_count = s_boxes.fixed_count, .pairs_out = rigid->pairs,
-                     .room = PHYSICS_RIGID_CONTACTS, .pairs_count_out = &found);
-    const unsigned int first = (found < PHYSICS_RIGID_CONTACTS) ? found : PHYSICS_RIGID_CONTACTS;
-    const unsigned int room = PHYSICS_RIGID_CONTACTS - first;
-    (void)EMBED_CALL(physics_sweep.pairs, PhysicsCfg, .boxes = rigid->boxes, .scratch = rigid->boxes_spare,
-                     .count = s_boxes.moving_count, .pairs_out = &rigid->pairs[first], .room = room,
-                     .pairs_count_out = &moving);
-    const unsigned int second = (moving < room) ? moving : room;
-    rigid->refused += (found - first) + (moving - second);
     s_pairs.count = 0u;
-    for (unsigned int at = 0u; at < (first + second); at += 1u)
+    for (unsigned int list = 0u; list < 2u; list += 1u)
     {
-        const PhysicsPair pair = rigid->pairs[at];
-        rigid_pair_taken(rigid, s_boxes.moving[pair.one],
-                         (at < first) ? s_boxes.fixed[pair.other] : s_boxes.moving[pair.other]);
+        const RigidBoxed *const others = (list == 0u) ? s_boxes.fixed : s_boxes.moving;
+        unsigned int (*const swept)(const PhysicsCfg *args) =
+            (list == 0u) ? physics_sweep.crossed : physics_sweep.pairs;
+        PhysicsSweepPlace place = {0};
+        unsigned int answer = PHYSICS_FULL;
+        while (answer == PHYSICS_FULL)
+        {
+            unsigned int found = 0u;
+            answer = EMBED_CALL(swept, PhysicsCfg, .boxes = rigid->boxes, .scratch = rigid->boxes_spare,
+                                .count = s_boxes.moving_count, .fixed = s_boxes.box, .fixed_count = s_boxes.fixed_count,
+                                .pairs_out = rigid->pairs, .room = PHYSICS_RIGID_CONTACTS, .pairs_count_out = &found,
+                                .place = &place);
+            for (unsigned int at = 0u; at < found; at += 1u)
+            {
+                rigid_pair_taken(rigid, s_boxes.moving[rigid->pairs[at].one], others[rigid->pairs[at].other]);
+            }
+        }
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_pairs.pair, .scratch = s_pairs.spare, .count = s_pairs.count,
                      .bytes = sizeof(RigidPair), .order = rigid_pair_order);

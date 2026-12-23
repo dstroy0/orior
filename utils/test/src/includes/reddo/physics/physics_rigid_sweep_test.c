@@ -15,7 +15,9 @@
 #define CHECK_GRAVITY 17858
 #define CHECK_CONTACT_SPEED CHECK_PIXELS(5)
 #define CHECK_SURFACES 2u
-#define CHECK_PIECES 8u
+#define CHECK_PIECES 256u
+// the shots of a crowd at one place. Their pairs pass the table of the pairs
+#define CHECK_CROWD 140u
 #define CHECK_SEGMENTS 40u
 #define CHECK_ALL_LAYERS 0xffffffffu
 // the gap that a cast leaves at the surface is 1/64 pixel at most
@@ -243,6 +245,26 @@ static void slides_checked(void)
     cli_check(near_to(s_rigid.y[box], CHECK_PIXELS(-20), CHECK_NEAR), "a fast box that falls on a seam stops there");
 }
 
+// a crowd of shots at one place, on a layer that does not hit itself, against a body that moves
+static void crowds_checked(void)
+{
+    world_begun(0);
+    s_rigid.rules.matrix[0] = ~1u;
+    for (unsigned int at = 0u; at < CHECK_CROWD; at += 1u)
+    {
+        const unsigned int row = row_made(PHYSICS_RIGID_DYNAMIC, circle_of(5), 0u, 0, 0);
+        s_rigid.hspeed[row] = CHECK_PIXELS(200);
+    }
+    (void)row_made(PHYSICS_RIGID_DYNAMIC, box_of(100, -200, 104, 200), 1u, 0, 0);
+    stepped(1u);
+    unsigned int stopped = 0u;
+    for (unsigned int row = 0u; row < CHECK_CROWD; row += 1u)
+    {
+        stopped += near_to(s_rigid.x[row], CHECK_PIXELS(95), CHECK_NEAR) ? 1u : 0u;
+    }
+    cli_check((stopped == CHECK_CROWD) && (s_rigid.refused == 0u), "each shot of a crowd stops at a body on its way");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -252,5 +274,6 @@ int program_main(int word_count, char **words)
     nearest_checked();
     thin_checked();
     slides_checked();
+    crowds_checked();
     return cli_on_check();
 }
