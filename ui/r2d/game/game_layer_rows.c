@@ -9,6 +9,7 @@
 // to the place of another layer with the same parent. The text of the span goes into one cell on the temporary tier,
 // and the write gives the cell back
 #include "game_layer_rows.h"
+#include "game_sections.h"
 
 #include "../../../includes/editor/document.h"
 #include "../../../includes/editor/view.h"
@@ -32,18 +33,11 @@
 
 _Static_assert(REDDO2D_MAP_LAYERS <= 100u, "an order of a layer fits GAME_LAYER_ROWS_ORDER_DIGITS digits");
 
-// A row of a layer: the row as the window shows it, then its name, the name of the layer and of its key
-typedef struct
-{
-    R2dGameEditorRow shown;
-    char name[R2D_GAME_EDITOR_VALUE_BYTES];
-} GameLayerRowsRow;
-
 // The rows of the layers, the first row on show and the count of those on show. Then the place of each key and of each
 // layer in the text of the map, and the layer after each layer among its siblings. Last, the whole path of the map
 typedef struct
 {
-    GameLayerRowsRow rows[GAME_LAYER_ROWS_ROWS];
+    R2dGameEditorRow rows[GAME_LAYER_ROWS_ROWS];
     unsigned int first;
     unsigned int count;
     Reddo2dMapKey keys[REDDO2D_MAP_LAYERS * REDDO2D_MAP_KEYS];
@@ -108,26 +102,11 @@ static Position layers_place(const char *text, unsigned int byte)
     return (Position){line, game_inspector_units(text + start, byte - start)};
 }
 
-// The name of the row `row`: the name of the layer `layer`, a blank and the name `key`. A layer of NULL leaves the
-// name `key` alone. 1, or 0 past its bound
-static int layers_named(GameLayerRowsRow *row, const char *layer, const char *key)
+// The row `row` of the key `key` of a layer, read from the text of the map at `text`. A value past its bound refuses
+// the row, and its value holds the reason
+static void layers_row_read(R2dGameEditorRow *row, const Reddo2dMapKey *key, const char *text)
 {
-    VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
-    if (layer != NULL)
-    {
-        mmgr_line_put(&name, layer);
-        mmgr_line_ch(&name, ' ');
-    }
-    mmgr_line_put(&name, key);
-    return mmgr_line_finish(&name) != 0u;
-}
-
-// The row `row` of the key `key` of the layer named `layer`, read from the text of the map at `text`. A name or a value
-// past its bound refuses the row, and its value holds the reason
-static void layers_row_read(GameLayerRowsRow *row, const Reddo2dMapKey *key, const char *layer, const char *text)
-{
-    const int named = layers_named(row, layer, key->key);
-    const int fits = named && (key->length < R2D_GAME_EDITOR_VALUE_BYTES);
+    const int fits = key->length < R2D_GAME_EDITOR_VALUE_BYTES;
     const char *const reason =
         EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_TEXT_LONG, .game = 1u);
     const char *const value = fits ? text + key->at : reason;
@@ -137,26 +116,24 @@ static void layers_row_read(GameLayerRowsRow *row, const Reddo2dMapKey *key, con
                                                                .cap = R2D_GAME_EDITOR_VALUE_BYTES - 1u);
     // the place of a key is inside the text of the map, whose line count is far inside an unsigned int
     const unsigned int line = (unsigned int)layers_place(text, key->given ? key->at : key->from).line + 1u;
-    row->shown = (R2dGameEditorRow){
-        .key = named ? row->name : key->key, .line = line, .given = key->given, .keyed = 1u, .refused = fits ? 0u : 1u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row->shown.value, .src = value, .bytes = bytes);
-    row->shown.value[bytes] = '\0';
-    row->shown.length = bytes;
+    *row =
+        (R2dGameEditorRow){.key = key->key, .line = line, .given = key->given, .keyed = 1u, .refused = fits ? 0u : 1u};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row->value, .src = value, .bytes = bytes);
+    row->value[bytes] = '\0';
+    row->length = bytes;
 }
 
-// The row `row` of the order of the layer named `layer` at `place`, read from the text of the map at `text`. Its value
+// The row `row` of the order of the layer at `place`, read from the text of the map at `text`. Its value
 // is the place of the layer among its siblings
-static void layers_order_read(GameLayerRowsRow *row, const Reddo2dMapLayerPlace *place, const char *layer,
-                              const char *text)
+static void layers_order_read(R2dGameEditorRow *row, const Reddo2dMapLayerPlace *place, const char *text)
 {
-    const int named = layers_named(row, layer, "order");
     // the place of a layer is inside the text of the map, whose line count is far inside an unsigned int
     const unsigned int line = (unsigned int)layers_place(text, place->from).line + 1u;
-    row->shown = (R2dGameEditorRow){.key = named ? row->name : "order", .line = line, .given = 1u, .keyed = 1u};
-    VerbaLinea value = mmgr_line_over(row->shown.value, sizeof(row->shown.value));
+    *row = (R2dGameEditorRow){.key = "order", .line = line, .given = 1u, .keyed = 1u};
+    VerbaLinea value = mmgr_line_over(row->value, sizeof(row->value));
     mmgr_line_decimal(&value, place->place, 1u);
     // the digits of a place below REDDO2D_MAP_LAYERS
-    row->shown.length = (unsigned int)mmgr_line_finish(&value);
+    row->length = (unsigned int)mmgr_line_finish(&value);
 }
 
 void game_layer_rows_read(const GameLayerRowsCfg *args)
@@ -184,12 +161,11 @@ void game_layer_rows_read(const GameLayerRowsCfg *args)
     const unsigned int shown = ((answer == REDDO2D_READ) && (layers == map->layers_count)) ? layers : 0u;
     for (unsigned int layer = 0u; layer < shown; layer += 1u)
     {
-        const char *const name = (args->layer == REDDO2D_NONE) ? map->layers[layer].name : NULL;
-        GameLayerRowsRow *const rows = &s_layer_rows.rows[layer * GAME_LAYER_ROWS_EACH];
-        layers_order_read(&rows[0], &s_layer_rows.places[layer], name, text);
+        R2dGameEditorRow *const rows = &s_layer_rows.rows[layer * GAME_LAYER_ROWS_EACH];
+        layers_order_read(&rows[0], &s_layer_rows.places[layer], text);
         for (unsigned int key = 0u; key < REDDO2D_MAP_KEYS; key += 1u)
         {
-            layers_row_read(&rows[1u + key], &s_layer_rows.keys[(layer * REDDO2D_MAP_KEYS) + key], name, text);
+            layers_row_read(&rows[1u + key], &s_layer_rows.keys[(layer * REDDO2D_MAP_KEYS) + key], text);
         }
         s_layer_rows.after[layer] = REDDO2D_NONE;
         const unsigned int before = s_layer_rows.places[layer].before;
@@ -201,6 +177,16 @@ void game_layer_rows_read(const GameLayerRowsCfg *args)
     const int alone = args->layer < shown;
     s_layer_rows.first = alone ? (args->layer * GAME_LAYER_ROWS_EACH) : 0u;
     s_layer_rows.count = (alone ? 1u : ((args->layer == REDDO2D_NONE) ? shown : 0u)) * GAME_LAYER_ROWS_EACH;
+    for (unsigned int at = 0u; at < s_layer_rows.count; at += GAME_LAYER_ROWS_EACH)
+    {
+        const unsigned int layer = (s_layer_rows.first + at) / GAME_LAYER_ROWS_EACH;
+        const char *const name = map->layers[layer].name;
+        // the name of a layer is far inside an unsigned int
+        const unsigned int bytes =
+            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof(map->layers[layer].name));
+        EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_LAYER + layer,
+                   .row = args->first + at, .text = name, .length = bytes);
+    }
     g_platform_guard->buf_release(text, g_game_editor_owner);
 }
 
@@ -222,7 +208,7 @@ int game_layer_rows_row(const GameLayerRowsCfg *args)
     {
         return 0;
     }
-    *args->row_out = s_layer_rows.rows[s_layer_rows.first + args->index].shown;
+    *args->row_out = s_layer_rows.rows[s_layer_rows.first + args->index];
     return 1;
 }
 
@@ -420,7 +406,7 @@ int game_layer_rows_entered(const GameLayerRowsCfg *args)
         return layers_moved(key, layer, args->field, args->field_length);
     }
     GameLayerRowsEntry entry = {
-        .key = found, .shown = &s_layer_rows.rows[row].shown, .field = args->field, .field_length = args->field_length};
+        .key = found, .shown = &s_layer_rows.rows[row], .field = args->field, .field_length = args->field_length};
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = layers_entry_read, .context = &entry);
     return entry.ready ? layers_replaced(key, entry.put, entry.length, entry.from, entry.to) : 0;
 }

@@ -12,9 +12,10 @@
 typedef struct GameLayerRowsCfg GameLayerRowsCfg;
 
 // The rows of the layers of the map of the room `room` of `play_read`: the order of each layer and its
-// REDDO2D_MAP_KEYS keys. Where `layer` is not REDDO2D_NONE, the rows are those of that layer alone, and their names
-// leave out the name of the layer. The text of the map comes from its view where one is open, else from the disk. A
-// play with no map, or a text that does not read, leaves no rows
+// REDDO2D_MAP_KEYS keys. Where `layer` is not REDDO2D_NONE, the rows are those of that layer alone.
+// Each layer is a section of the inspector from its first row (game_sections.h). The text of the map comes from its
+// view where one is open, else from the disk. A play with no map, or a text that does not read, leaves no rows. `first`
+// is the row of the inspector of the first of them
 void game_layer_rows_read(const GameLayerRowsCfg *args);
 // the rows gone
 void game_layer_rows_cleared(const GameLayerRowsCfg *args);
@@ -32,6 +33,7 @@ struct GameLayerRowsCfg
     const Reddo2dPlay *play_read;
     unsigned int room;
     unsigned int layer;
+    unsigned int first;
     unsigned int index;
     R2dGameEditorRow *row_out;
     const char *field;

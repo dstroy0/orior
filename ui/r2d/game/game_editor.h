@@ -192,6 +192,9 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args);
 // The row `index` of those on show in the Hierarchy (game_tree.h) selected, and the rows of the inspector read for it.
 // An open edit of a row ends. This selects while the game plays too. 1, or 0 where the Hierarchy has no such row
 int r2d_game_editor_chosen(const R2dGameEditorCfg *args);
+// The section `index` of the inspector (game_sections.h) closed or opened, with each section where `every` is not 0. An
+// open edit of a row that no longer shows ends with nothing written
+void r2d_game_editor_folded(const R2dGameEditorCfg *args);
 // A move of the pointer to `x`, `y` on the frame while a press holds a handle or a point. It moves by the whole pixels
 // of the game that the pointer moved. The view `key` takes the new place as a replace of its statement. The first
 // replace of a drag begins a step of the undo, and each later one joins it. 1 where the text changed
@@ -255,6 +258,7 @@ struct R2dGameEditorCfg
     unsigned int height;
     R2dGameEditorShown *shown_out;
     unsigned int index;
+    int every;
     R2dGameEditorHandle *handle_out;
     int x;
     int y;
@@ -320,14 +324,16 @@ EMBED_TABLE_STORAGE R2dGameEditorNs r2d_game_editor EMBED_UNUSED = {
     .sample = r2d_game_editor_sample,
 };
 
-// the selection of the editor by a row of its Hierarchy
+// the selection of the editor by a row of its Hierarchy, and the sections of the inspector
 typedef struct
 {
     int (*chosen)(const R2dGameEditorCfg *args);
+    void (*folded)(const R2dGameEditorCfg *args);
 } R2dGameSelectionNs;
-EMBED_TABLE_LAYOUT(R2dGameSelectionNs, chosen);
+EMBED_TABLE_LAYOUT(R2dGameSelectionNs, chosen, folded);
 EMBED_TABLE_STORAGE R2dGameSelectionNs r2d_game_selection EMBED_UNUSED = {
     .chosen = r2d_game_editor_chosen,
+    .folded = r2d_game_editor_folded,
 };
 
 // the play of the editor (game_play.c)

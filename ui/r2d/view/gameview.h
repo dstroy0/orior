@@ -8,7 +8,8 @@
 // whole scale that fits. A text that the read refuses shows its refusal at the top left in place of the frame, in the
 // signal color.
 //
-// The inspector shows a row for each key of the selection, its key at the left and its value at the right. A press on
+// The inspector shows a section for each statement of the selection, with a head that closes and opens it
+// (gameview_inspector.c). A section has a row for each key, its key at the left and its value at the right. A press on
 // a row opens its value as a field. The field takes the typed text, and Enter writes it into the text of the view.
 // Each other key passes on while no field is open. Thus undo and redo go to the keys of r2d (gameview.c).
 //

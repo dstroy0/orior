@@ -8,21 +8,16 @@
 #include "../game/game_editor.h"
 #include "../game/game_tree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "gameview.h"
+#include "gameview_inspector.h"
+#include "viewpanels.h"
 
 // the width of the box of an arrow, in unscaled pixels
 #define GAMEVIEW_TREE_TWISTY 16
 
-// `pixels` of the page at the scale of the frame
-static int tree_scaled(const WorkCfg *args, int pixels)
-{
-    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = pixels, .scale = args->frame->scale);
-}
-
 // the height of a row, 1 at least
 static int tree_row_height(const WorkCfg *args)
 {
-    const int height = tree_scaled(args, GUI_PANE_ROW);
+    const int height = gameview_scaled(args, GUI_PANE_ROW);
     return (height > 0) ? height : 1;
 }
 
@@ -53,8 +48,9 @@ static unsigned int tree_first(const WorkCfg *args, Rect body)
 static Rect tree_arrow(const WorkCfg *args, Rect line, unsigned int depth)
 {
     // the depth of a row is 2 at most
-    return (Rect){line.x + tree_scaled(args, GUI_PANE_PAD_LEFT) + ((int)depth * tree_scaled(args, GUI_PANE_GUIDE)),
-                  line.y, tree_scaled(args, GAMEVIEW_TREE_TWISTY), line.height};
+    return (Rect){line.x + gameview_scaled(args, GUI_PANE_PAD_LEFT) +
+                      ((int)depth * gameview_scaled(args, GUI_PANE_GUIDE)),
+                  line.y, gameview_scaled(args, GAMEVIEW_TREE_TWISTY), line.height};
 }
 
 // the part of `rect` inside the body filled with `color`
@@ -68,8 +64,8 @@ static void tree_fill(const WorkCfg *args, Rect rect, Color color)
 // One row at `line`: the line of each row over it, then its arrow where rows stand under it, then its name
 static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *row)
 {
-    const int one = tree_scaled(args, 1);
-    const int side = tree_scaled(args, GUI_PANE_ARROW);
+    const int one = gameview_scaled(args, 1);
+    const int side = gameview_scaled(args, GUI_PANE_ARROW);
     if (row->lit != 0u)
     {
         tree_fill(args, line, args->palette->selection_idle);
@@ -86,16 +82,10 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
                    .y = box.y + ((box.height - side) / 2), .side = side, .open = row->closed == 0u,
                    .color = args->palette->text_2, .clip = args->rect);
     }
-    // a text size is far inside an int and stays positive at any scale
-    const unsigned int size = (unsigned int)tree_scaled(args, (int)R2D_GAMEVIEW_TEXT_SIZE);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)(box.x + box.width),
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                     .face = FACE_HEAD, .size = size, .top = line.y, .pixel_height = line.height),
-                     .text = row->name,
-                     .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = sizeof(row->name)),
-                     .color = args->palette->text,
-                     .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = args->rect));
+    const int name_x = box.x + box.width;
+    gameview_text_draw(args, (Rect){name_x, line.y, line.x + line.width - name_x, line.height}, row->name,
+                       EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = sizeof(row->name)),
+                       args->palette->text, args->rect);
 }
 
 void gameview_tree_draw(const WorkCfg *args, Rect body)

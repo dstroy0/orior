@@ -10,9 +10,11 @@
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_sections.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
+#include "../../../../../ui/r2d/view/gameview_inspector.h"
 #include "../../../../../ui/r2d/view/gameview_tree.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -262,7 +264,7 @@ static void selection_checked(void)
               "a press on the row of a carried light selects its instance and shows the keys of the light");
     row_pressed(2u);
     cli_check((shown_read().rows == TREE_LAYER_ROWS) && key_holds(0u, "order", "1") && key_holds(1u, "offsetx", ""),
-              "a press on the row of a layer shows its rows alone, with no name of the layer");
+              "a press on the row of a layer shows its rows alone");
     row_pressed(0u);
     cli_check((shown_read().rows > (2u * TREE_LAYER_ROWS)) && (lit_at() == 0u),
               "a press on the row of the room shows the rows of the head and of each layer");
@@ -270,14 +272,59 @@ static void selection_checked(void)
     cli_check((shown_read().selected == 2u) && (lit_at() == 7u), "a press on a handle lights the row of its instance");
 }
 
+// A press on the line `at` of the inspector, which starts at its first line, with the keys `mods` down. The answer is
+// the number of the hit
+static unsigned int line_pressed(unsigned int at, unsigned int mods)
+{
+    const Rect inspector = panel_body(R2D_PANEL_INSPECTOR);
+    // the text size and a line of the check are far inside an int
+    const int height = 2 * (int)R2D_GAMEVIEW_TEXT_SIZE;
+    return pressed(inspector.x + (inspector.width / 2),
+                   inspector.y + R2D_GAMEVIEW_PAD + ((int)at * height) + (height / 2), mods);
+}
+
+// whether the line at the place `at` of the inspector is the head `text`
+static int head_is(unsigned int at, const char *text)
+{
+    R2dGameSectionLine line;
+    return EMBED_CALL(r2d_game_sections.line, R2dGameSectionsCfg, .at = at, .line_out = &line) && (line.head != 0u) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = line.text, .other = text, .cap = R2D_GAME_SECTION_BYTES});
+}
+
+// the count of the lines of the inspector
+static unsigned int lines_seen(void)
+{
+    return EMBED_CALL(r2d_game_sections.lines, R2dGameSectionsCfg, .at = 0u);
+}
+
+// The hero has a section for its instance, for its object and for its light. A press on a head closes its section, and
+// the section stays closed for the next selection
+static void sections_checked(void)
+{
+    row_pressed(4u);
+    const unsigned int rows = shown_read().rows;
+    cli_check((lines_seen() == rows + 3u) && head_is(0u, "instance hero") && head_is(4u, "object hero"),
+              "each statement of the instance has a head with its words");
+    cli_check((line_pressed(1u, 0u) == 1u) && (shown_read().editing == 0u), "a press on a row under a head opens it");
+    cli_check((line_pressed(0u, 0u) == R2D_GAMEVIEW_SECTIONS) && (lines_seen() == rows) && head_is(1u, "object hero") &&
+                  (shown_read().editing == R2D_GAME_EDITOR_NONE),
+              "a press on a head closes its section, and an open edit under it ends");
+    row_pressed(6u);
+    cli_check(head_is(0u, "instance crate") && head_is(1u, "object crate"),
+              "the section stays closed for the next instance");
+    (void)line_pressed(0u, MOD_ALT);
+    cli_check(lines_seen() == shown_read().rows + 2u, "Alt on a head opens each section");
+    row_pressed(3u);
+    cli_check(head_is(0u, "light sun"), "a free light is one section");
+    row_pressed(2u);
+    cli_check(head_is(0u, "things"), "a layer is one section with its name");
+}
+
 // an edit of the row of the second layer goes into that layer
 static void layer_checked(void)
 {
     row_pressed(2u);
-    const Rect inspector = panel_body(R2D_PANEL_INSPECTOR);
-    // the text size is far inside an int
-    const int height = 2 * (int)R2D_GAMEVIEW_TEXT_SIZE;
-    (void)pressed(inspector.x + (inspector.width / 2), inspector.y + R2D_GAMEVIEW_PAD + height + (height / 2), 0u);
+    (void)line_pressed(2u, 0u);
     (void)EMBED_CALL(window_work.text, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
                      .glyphs = &s_check.glyphs, .text = "3", .length = 1ULL);
     cli_check((EMBED_CALL(window_work.key, WorkCfg, .work = &s_check.work, .frame = &s_check.frame,
@@ -394,6 +441,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
     rows_checked();
     selection_checked();
+    sections_checked();
     layer_checked();
     folds_checked();
     edits_checked();

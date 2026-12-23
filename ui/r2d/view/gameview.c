@@ -3,9 +3,10 @@
 // gameview.c: the game view over the model of the game editor of r2d (gameview.h). The draw gives the model the room
 // inside the pad, and the model lays its frame at the largest whole scale that fits. The frame then goes over the well
 // one pixel of the frame to one pixel of the window. The shape of the draw copies the viewport of the skeleton view
-// (skeletonview_draw.c). The rows of the inspector copy the fields of the print form (printform.c)
+// (skeletonview_draw.c)
 #include "gameview.h"
 #include "gameview_batch.h"
+#include "gameview_inspector.h"
 #include "gameview_profile.h"
 #include "gameview_tree.h"
 #include "viewpanels.h"
@@ -13,42 +14,6 @@
 #include "../../../includes/window/image.h"
 #include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-
-// the first row of the inspector that shows, as the wheel moved it
-static unsigned int s_top;
-
-// `pixels` of the page at the frame's scale
-static int gameview_scaled(const WorkCfg *args, int pixels)
-{
-    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = pixels, .scale = args->frame->scale);
-}
-
-// the text size at the frame's scale
-static unsigned int gameview_size(const WorkCfg *args)
-{
-    // a text size is far inside an int and stays positive at any scale
-    return (unsigned int)gameview_scaled(args, (int)R2D_GAMEVIEW_TEXT_SIZE);
-}
-
-// the height of a row of the inspector
-static int gameview_row_height(const WorkCfg *args)
-{
-    // a text size is far inside an int
-    return (int)gameview_size(args) * 2;
-}
-
-// the `length` bytes of `text` drawn in `color` on the line `line`, from its left, no further than `clip`
-static void gameview_text_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length, Color color,
-                               Rect clip)
-{
-    const unsigned int size = gameview_size(args);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)line.x,
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                     .face = FACE_HEAD, .size = size, .top = line.y, .pixel_height = line.height),
-                     .text = text, .length = length, .color = color,
-                     .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = clip));
-}
 
 // the refusal `text` of `length` bytes drawn at the top left of the view, inside the pad, in the signal color
 static void gameview_refusal_draw(const WorkCfg *args, const char *text, unsigned int length)
@@ -65,14 +30,6 @@ static R2dViewPanels gameview_panels(const WorkCfg *args)
     R2dViewPanels panels;
     EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = args, .laid_out = &panels, .shows = R2D_GAMEVIEW_PANELS);
     return panels;
-}
-
-// the rows of the inspector in its panel, inside the pad
-static Rect gameview_inspector(const WorkCfg *args)
-{
-    const Rect rect = gameview_panels(args).body[R2D_PANEL_INSPECTOR];
-    const int pad = gameview_scaled(args, R2D_GAMEVIEW_PAD);
-    return (Rect){rect.x + pad, rect.y + pad, rect.width - (2 * pad), rect.height - (2 * pad)};
 }
 
 // The frame laid for the room of the Scene, inside the pad, with the editor into `shown`. The
@@ -94,14 +51,6 @@ static Rect gameview_laid(const WorkCfg *args, R2dGameEditorShown *shown)
     const int width = (int)shown->width;
     const int height = (int)shown->height;
     return (Rect){rect.x + pad + ((across - width) / 2), rect.y + pad + ((down - height) / 2), width, height};
-}
-
-// the rows of the inspector that its height holds, with a row kept at its foot for the refusal of the field
-static unsigned int gameview_rows_held(const WorkCfg *args)
-{
-    const int rows = (gameview_inspector(args).height / gameview_row_height(args)) - 1;
-    // a count of rows is far inside an unsigned int
-    return (rows > 0) ? (unsigned int)rows : 0u;
 }
 
 // the outline of a square of the side `side` round `x`, `y` in `color`, no further than the view
@@ -206,86 +155,6 @@ static void gameview_points_draw(const WorkCfg *args, Rect place, const R2dGameE
     }
 }
 
-// One row of the inspector at `line`. The key stands at the left in the quiet color. The value stands at the right,
-// in the signal color where it is a refusal. The row of the edit shows the field on the ground of a selection, with
-// the caret after its last character.
-//
-// The name of a light batch takes the signal color. A lamp that a batch beside its batch lacks takes the link color.
-// The row of the selected lamp, or of the chart of the 2D profiler, stands on the ground of a selection
-static void gameview_row_draw(const WorkCfg *args, Rect line, unsigned int index, const R2dGameEditorShown *shown)
-{
-    R2dGameEditorRow row;
-    if (EMBED_CALL(r2d_game_editor.inspected, R2dGameEditorCfg, .index = index, .row_out = &row) == 0)
-    {
-        return;
-    }
-    const Palette *const palette = args->palette;
-    if (row.kind != R2D_GAME_EDITOR_ROW_KEY)
-    {
-        const int apart = (line.width * 2) / 5;
-        const Rect name = {line.x, line.y, apart, line.height};
-        const Rect counts = {line.x + apart, line.y, line.width - apart, line.height};
-        if ((index == shown->batch_row) || (index == shown->profile_row))
-        {
-            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = args->rect),
-                       .color = palette->selection);
-        }
-        const Color color = (row.kind == R2D_GAME_EDITOR_ROW_PARTS) ? palette->link : palette->text;
-        gameview_text_draw(args, name, row.key,
-                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row.key, .cap = R2D_GAME_EDITOR_VALUE_BYTES),
-                           (row.kind == R2D_GAME_EDITOR_ROW_BATCH) ? palette->signal : color, name);
-        gameview_text_draw(args, counts, row.value, row.length, color, counts);
-        return;
-    }
-    const int half = line.width / 2;
-    const Rect key = {line.x, line.y, half, line.height};
-    const Rect value = {line.x + half, line.y, line.width - half, line.height};
-    const unsigned long long key_length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row.key, .cap = R2D_GAME_EDITOR_VALUE_BYTES);
-    gameview_text_draw(args, key, row.key, key_length, palette->status_quiet, key);
-    if (index != shown->editing)
-    {
-        gameview_text_draw(args, value, row.value, row.length, (row.refused != 0u) ? palette->signal : palette->text,
-                           value);
-        return;
-    }
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = value, .other = args->rect),
-               .color = palette->selection);
-    gameview_text_draw(args, value, shown->field, shown->field_length, palette->editor_text, value);
-    const float width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
-                   .size = gameview_size(args), .text = shown->field, .length = shown->field_length);
-    // the width of a field is far inside the view, and so inside an int
-    const Rect caret = {value.x + (int)width, value.y + (value.height / 6), 1, (value.height * 2) / 3};
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = value),
-               .color = palette->caret);
-}
-
-// The inspector: each row that its height holds from the first that shows. The reason that the field
-// refused its last text stands at its foot
-static void gameview_inspector_draw(const WorkCfg *args, const R2dGameEditorShown *shown)
-{
-    const Rect inspector = gameview_inspector(args);
-    const int height = gameview_row_height(args);
-    const unsigned int held = gameview_rows_held(args);
-    for (unsigned int shown_row = 0u; (shown_row < held) && ((s_top + shown_row) < shown->rows); shown_row += 1u)
-    {
-        // a row of the inspector is far inside an int
-        const Rect line = {inspector.x, inspector.y + ((int)shown_row * height), inspector.width, height};
-        gameview_row_draw(args, line, s_top + shown_row, shown);
-    }
-    if (shown->field_refusal != NULL)
-    {
-        const Rect foot = {inspector.x, inspector.y + inspector.height - height, inspector.width, height};
-        gameview_text_draw(args, foot, shown->field_refusal,
-                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shown->field_refusal, .cap = 256u),
-                           args->palette->signal, foot);
-    }
-}
-
 // The view drawn: the panels, then the frame in the middle of the Scene with its handles, or the refusal in its place.
 // While the light batches are open, the tiles and the edges of the selected lamp stand in place of the handles. While
 // the 2D profiler is open, its chart stands there. While the game plays, no handle shows. No part of them goes past the
@@ -298,9 +167,8 @@ static void gameview_drawn(const WorkCfg *args)
     scene.rect = panels.body[R2D_PANEL_SCENE];
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
-    s_top = (s_top < shown.rows) ? s_top : 0u;
     gameview_tree_draw(args, panels.body[R2D_PANEL_HIERARCHY]);
-    gameview_inspector_draw(args, &shown);
+    gameview_inspector_draw(args, panels.body[R2D_PANEL_INSPECTOR], &shown);
     if (shown.refusal_length != 0u)
     {
         gameview_refusal_draw(&scene, shown.refusal, shown.refusal_length);
@@ -333,8 +201,9 @@ static void gameview_drawn(const WorkCfg *args)
 }
 
 // Each point of a space between two panels is on that space. Each point of the frame is on the frame, which is 0. Each
-// row of the inspector that shows is 1 past its place among the rows. A row of the Hierarchy and its arrow have the
-// numbers of gameview_tree.h. Each other point is on nothing
+// row of the inspector that shows is 1 past its place among the rows. The head of a section has the numbers of
+// gameview_inspector.h, and a row of the Hierarchy and its arrow have those of gameview_tree.h. Each other point is on
+// nothing
 static int gameview_hit(const WorkCfg *args)
 {
     const R2dViewPanels panels = gameview_panels(args);
@@ -357,22 +226,12 @@ static int gameview_hit(const WorkCfg *args)
         *args->index_out = 0u;
         return 1;
     }
-    const Rect inspector = gameview_inspector(args);
-    const int inside = (args->x >= inspector.x) && (args->x < inspector.x + inspector.width) &&
-                       (args->y >= inspector.y) && (args->y < inspector.y + inspector.height);
-    // a point inside the inspector is at or below its top
-    const unsigned int shown_row = inside ? (unsigned int)((args->y - inspector.y) / gameview_row_height(args)) : 0u;
-    const unsigned int row = s_top + shown_row;
-    if (!inside || (shown_row >= gameview_rows_held(args)) || (row >= shown.rows))
-    {
-        return 0;
-    }
-    *args->index_out = 1u + row;
-    return 1;
+    return gameview_inspector_hit(args, panels.body[R2D_PANEL_INSPECTOR], &shown);
 }
 
 // A press on the frame selects the nearest handle and holds it, and the row of the selection comes into the Hierarchy.
-// A press on a row of the Hierarchy selects it, and a press on a row of the inspector opens its field
+// A press on a row of the Hierarchy selects it, and a press on a row of the inspector opens its field. A
+// press on the head of a section closes or opens it
 static unsigned int gameview_press(const WorkCfg *args)
 {
     if (args->index >= R2D_PANEL_SPACES)
@@ -390,7 +249,7 @@ static unsigned int gameview_press(const WorkCfg *args)
     const Rect place = gameview_laid(args, &shown);
     if (args->index != 0u)
     {
-        (void)EMBED_CALL(r2d_game_editor.row_pressed, R2dGameEditorCfg, .index = args->index - 1u);
+        gameview_inspector_pressed(args);
         return WORK_TAKEN;
     }
     (void)EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = args->x - place.x, .y = args->y - place.y);
@@ -423,8 +282,7 @@ static void gameview_released(const WorkCfg *args)
     EMBED_CALL(r2d_game_editor.released, R2dGameEditorCfg, .key = NULL);
 }
 
-// The wheel over the Hierarchy moves its rows. Elsewhere it moves the rows of the inspector, from the first row to the
-// last
+// The wheel over the Hierarchy moves its rows. Elsewhere it moves the lines of the inspector
 static unsigned int gameview_wheel(const WorkCfg *args)
 {
     if (gameview_tree_wheel(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]))
@@ -433,10 +291,7 @@ static unsigned int gameview_wheel(const WorkCfg *args)
     }
     R2dGameEditorShown shown;
     (void)gameview_laid(args, &shown);
-    const long long top = (long long)s_top + (long long)args->rows;
-    const long long last = (shown.rows > 0u) ? ((long long)shown.rows - 1LL) : 0LL;
-    // the top lies from 0 to the last row, inside an unsigned int
-    s_top = (unsigned int)((top < 0LL) ? 0LL : ((top > last) ? last : top));
+    gameview_inspector_wheel(args, &shown);
     return WORK_TAKEN;
 }
 

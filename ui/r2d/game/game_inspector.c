@@ -14,6 +14,7 @@
 #include "../../../includes/reddo/reddo2d/answer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_layer_rows.h"
+#include "game_sections.h"
 #include "memoria_operor/memoria_operor.h"
 
 // a key and its value, a gap before each, and the 0 at the end
@@ -107,9 +108,29 @@ static void inspector_edit_ended(void)
     s_inspector.refused = REDDO2D_READ;
 }
 
-// The rows of the statement on the line `line` that begins at `at` of the `length` bytes at `text`. A line whose keys
-// do not read adds no rows, as the read of the game refuses it first
-static void inspector_line_read(const char *text, unsigned long long length, unsigned int at, unsigned int line)
+// The bytes of the head of the section of the line that begins at `at` of the `length` bytes at `text`. They are the
+// first word of the line, and its second word too where `named` is not 0. The gaps between the words stay
+static unsigned int inspector_head_bytes(const char *text, unsigned long long length, unsigned int at, int named)
+{
+    const char *const line = text + at;
+    const unsigned long long room = length - at;
+    unsigned long long bytes = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = room, .other = s_gaps,
+                                          .other_cap = sizeof(s_gaps) - 1u);
+    if (named)
+    {
+        bytes += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + bytes, .cap = room - bytes, .other = s_gaps,
+                            .other_cap = 2u);
+        bytes += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line + bytes, .cap = room - bytes, .other = s_gaps,
+                            .other_cap = sizeof(s_gaps) - 1u);
+    }
+    // a line is inside the text of a game, whose length is an unsigned int
+    return (unsigned int)bytes;
+}
+
+// The rows of the statement on the line `line` that begins at `at` of the `length` bytes at `text`, as a section of the
+// kind `kind`. A line whose keys do not read adds no rows, as the read of the game refuses it first
+static void inspector_line_read(const char *text, unsigned long long length, unsigned int at, unsigned int line,
+                                unsigned int kind)
 {
     unsigned int count = 0u;
     // the read of the game took the text, which is at most REDDO2D_FILE_BYTES
@@ -153,12 +174,17 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
     {
         s_inspector.rows[first + key].end = end;
     }
+    // the second word of a scale is its value, and that of each other statement is its name
+    const int named = (kind != (R2D_GAME_SECTION_HEAD + REDDO2D_HEAD_HDR)) &&
+                      (kind != (R2D_GAME_SECTION_HEAD + REDDO2D_HEAD_LIGHT_SCALE));
+    EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = kind, .row = first, .text = text + at,
+               .length = inspector_head_bytes(text, length, at, named));
     s_inspector.count = first + count;
 }
 
 // The rows of the head of the game, from the `length` bytes at `text`. A head statement that a line gives shows the
-// rows of its line. A head statement that no line gives shows one row, whose write adds its line after the statement
-// `game`
+// rows of its line. A head statement that no line gives shows one row with no head over it, whose write adds its line
+// after the statement `game`
 static void inspector_head_read(const Reddo2dGame *game, const char *text, unsigned long long length)
 {
     const Reddo2dHeadPlace *const named = &game->head[REDDO2D_HEAD_GAME];
@@ -175,7 +201,7 @@ static void inspector_head_read(const Reddo2dGame *game, const char *text, unsig
         const Reddo2dHeadPlace *const place = &game->head[head];
         if (place->line != 0u)
         {
-            inspector_line_read(text, length, place->at, place->line);
+            inspector_line_read(text, length, place->at, place->line, R2D_GAME_SECTION_HEAD + head);
             continue;
         }
         GameInspectorRow *const row = &s_inspector.rows[s_inspector.count];
@@ -185,6 +211,8 @@ static void inspector_head_read(const Reddo2dGame *game, const char *text, unsig
                                   .from = REDDO2D_NONE,
                                   .end = named_end,
                                   .added = 1u};
+        EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_NONE,
+                   .row = s_inspector.count);
         s_inspector.count += 1u;
     }
 }
@@ -212,22 +240,23 @@ static void inspector_instance_read(const GameInspectorCfg *args)
     const Reddo2dGame *const game = args->game;
     const Reddo2dPlacement *const placement = &game->placements[args->index];
     const Reddo2dObject *const object = &game->objects[placement->object];
-    inspector_line_read(args->text, args->length, placement->at, placement->line);
-    inspector_line_read(args->text, args->length, object->at, object->line);
+    inspector_line_read(args->text, args->length, placement->at, placement->line, R2D_GAME_SECTION_INSTANCE);
+    inspector_line_read(args->text, args->length, object->at, object->line, R2D_GAME_SECTION_OBJECT);
     if (object->lamp != REDDO2D_NONE)
     {
         const Reddo2dLight *const light = &game->lights[object->lamp];
-        inspector_line_read(args->text, args->length, light->at, light->line);
+        inspector_line_read(args->text, args->length, light->at, light->line, R2D_GAME_SECTION_LIGHT);
     }
     if (args->point_line != 0u)
     {
-        inspector_line_read(args->text, args->length, args->point_at, args->point_line);
+        inspector_line_read(args->text, args->length, args->point_at, args->point_line, R2D_GAME_SECTION_POINT);
     }
 }
 
 void game_inspector_read(const GameInspectorCfg *args)
 {
     s_inspector.count = 0u;
+    EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
     game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
     const int fits = args->length <= REDDO2D_FILE_BYTES;
     if (fits && (args->kind == R2D_GAME_TREE_ROOM))
@@ -239,6 +268,7 @@ void game_inspector_read(const GameInspectorCfg *args)
         game_layer_rows_read(
             &(GameLayerRowsCfg){.play_read = args->play_read,
                                 .room = args->room,
+                                .first = s_inspector.count,
                                 .layer = (args->kind == R2D_GAME_TREE_LAYER) ? args->index : REDDO2D_NONE});
     }
     if (fits && (args->kind == R2D_GAME_TREE_INSTANCE))
@@ -252,9 +282,21 @@ void game_inspector_read(const GameInspectorCfg *args)
         const unsigned int lamp = (args->kind == R2D_GAME_TREE_LIGHT)
                                       ? args->index
                                       : game->objects[game->placements[args->index].object].lamp;
-        inspector_line_read(args->text, args->length, game->lights[lamp].at, game->lights[lamp].line);
+        inspector_line_read(args->text, args->length, game->lights[lamp].at, game->lights[lamp].line,
+                            R2D_GAME_SECTION_LIGHT);
     }
+    EMBED_CALL(r2d_game_sections.ended, R2dGameSectionsCfg, .row = inspector_rows());
     if ((s_inspector.editing != R2D_GAME_EDITOR_NONE) && (s_inspector.editing >= inspector_rows()))
+    {
+        inspector_edit_ended();
+    }
+}
+
+void r2d_game_editor_folded(const R2dGameEditorCfg *args)
+{
+    EMBED_CALL(r2d_game_sections.turned, R2dGameSectionsCfg, .index = args->index, .every = args->every);
+    if ((s_inspector.editing != R2D_GAME_EDITOR_NONE) &&
+        !EMBED_CALL(r2d_game_sections.shows, R2dGameSectionsCfg, .row = s_inspector.editing))
     {
         inspector_edit_ended();
     }
@@ -264,6 +306,7 @@ void game_inspector_cleared(const GameInspectorCfg *args)
 {
     (void)args;
     s_inspector.count = 0u;
+    EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
     game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
     inspector_edit_ended();
 }

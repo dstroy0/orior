@@ -10,6 +10,7 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_sections.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
@@ -150,6 +151,19 @@ static int text_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const
                       .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = R2D_GAME_EDITOR_VALUE_BYTES}));
 }
 
+// the line of the inspector that shows the row `row`
+static unsigned int line_of(unsigned int row)
+{
+    R2dGameSectionLine line;
+    unsigned int at = 0u;
+    while (EMBED_CALL(r2d_game_sections.line, R2dGameSectionsCfg, .at = at, .line_out = &line) &&
+           ((line.head != 0u) || (line.index != row)))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
 // a press on the row `row` of the inspector, which the view shows from its first row
 static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row)
 {
@@ -157,7 +171,7 @@ static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, un
     const int height = 2 * (int)R2D_GAMEVIEW_TEXT_SIZE;
     // a row of the check is far inside an int
     const int x = rect.x + (rect.width / 2);
-    const int y = rect.y + R2D_GAMEVIEW_PAD + ((int)row * height) + (height / 2);
+    const int y = rect.y + R2D_GAMEVIEW_PAD + ((int)line_of(row) * height) + (height / 2);
     const unsigned int index =
         EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
     cli_check(index == (1u + row), "the row of the inspector takes a press");
@@ -174,14 +188,13 @@ static void layers_checked(const WindowFrame *frame)
     shown_read(frame, &shown);
     cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == (LAYERS_HEAD_ROWS + (2u * LAYERS_EACH))),
               "with no selection the rows of the layers come after the rows of the head");
-    cli_check(row_holds(LAYERS_HEAD_ROWS, "ground order", "0", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 1u, "ground offsetx", "4", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 2u, "ground offsety", "", 0u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 6u, "ground visible", "", 0u),
+    cli_check(row_holds(LAYERS_HEAD_ROWS, "order", "0", 1u) && row_holds(LAYERS_HEAD_ROWS + 1u, "offsetx", "4", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + 2u, "offsety", "", 0u) &&
+                  row_holds(LAYERS_HEAD_ROWS + 6u, "visible", "", 0u),
               "the tile layer shows its order, its keys, and the offset that the map gives");
-    cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH, "things order", "1", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 1u, "things offsetx", "", 0u) &&
-                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 5u, "things opacity", "", 0u),
+    cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH, "order", "1", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 1u, "offsetx", "", 0u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 5u, "opacity", "", 0u),
               "the object group shows its order and its keys");
 }
 
@@ -198,9 +211,9 @@ static void order_moved(Work *work, const WindowFrame *frame, Glyphs *glyphs, co
     R2dGameEditorShown shown;
     (void)editor_stepped(key);
     shown_read(frame, &shown);
-    cli_check(row_holds(LAYERS_HEAD_ROWS, "things order", "0", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH, "ground order", "1", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 1u, "ground offsetx", "4", 1u),
+    cli_check(row_holds(LAYERS_HEAD_ROWS, "order", "0", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH, "order", "1", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 1u, "offsetx", "4", 1u),
               "the step reads the layers in their new order");
     cli_check(undone(map_key) && view_holds(map_key, s_map) && editor_stepped(key),
               "one undo in the view of the map takes the move back");
@@ -273,8 +286,8 @@ int program_main(int word_count, char **words)
     R2dGameEditorShown shown;
     (void)editor_stepped(key);
     shown_read(&frame, &shown);
-    cli_check(row_holds(LAYERS_HEAD_ROWS + 2u, "ground offsety", "8", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 1u, "ground offsetx", "4", 1u),
+    cli_check(row_holds(LAYERS_HEAD_ROWS + 2u, "offsety", "8", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + 1u, "offsetx", "4", 1u),
               "the step reads the map from its view and shows the new key");
     row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 1u);
     (void)key_sent(&work, &frame, &glyphs, "Backspace");
