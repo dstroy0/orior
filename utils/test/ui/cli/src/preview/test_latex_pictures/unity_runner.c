@@ -9,6 +9,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_picture_reads_at_the_size_of_its_file_with_no_clear_pixel(void);
 extern void test_a_jpeg_reads_as_a_picture_and_fits_its_place(void);
+extern void test_a_page_of_a_pdf_draws_at_the_size_of_its_place(void);
 extern void test_a_file_that_is_no_png_gives_no_picture(void);
 extern void test_a_shown_picture_fits_its_place_and_goes_when_no_draw_takes_it(void);
 
@@ -84,6 +85,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_jpeg_reads_as_a_picture_and_fits_its_place");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_of_a_pdf_draws_at_the_size_of_its_place");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_that_is_no_png_gives_no_picture");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_shown_picture_fits_its_place_and_goes_when_no_draw_takes_it");
@@ -96,8 +99,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/ui/cli/src/preview/test_latex_pictures/test_latex_pictures.c");
   run_test(test_a_picture_reads_at_the_size_of_its_file_with_no_clear_pixel, "test_a_picture_reads_at_the_size_of_its_file_with_no_clear_pixel", 24);
   run_test(test_a_jpeg_reads_as_a_picture_and_fits_its_place, "test_a_jpeg_reads_as_a_picture_and_fits_its_place", 39);
-  run_test(test_a_file_that_is_no_png_gives_no_picture, "test_a_file_that_is_no_png_gives_no_picture", 56);
-  run_test(test_a_shown_picture_fits_its_place_and_goes_when_no_draw_takes_it, "test_a_shown_picture_fits_its_place_and_goes_when_no_draw_takes_it", 64);
+  run_test(test_a_page_of_a_pdf_draws_at_the_size_of_its_place, "test_a_page_of_a_pdf_draws_at_the_size_of_its_place", 56);
+  run_test(test_a_file_that_is_no_png_gives_no_picture, "test_a_file_that_is_no_png_gives_no_picture", 76);
+  run_test(test_a_shown_picture_fits_its_place_and_goes_when_no_draw_takes_it, "test_a_shown_picture_fits_its_place_and_goes_when_no_draw_takes_it", 84);
 
   return UNITY_END();
 }

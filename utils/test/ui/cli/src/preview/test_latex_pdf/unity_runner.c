@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/formats/pdf/pdf.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/preview/latex_pdf.h"
 
@@ -14,6 +15,7 @@ extern void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(v
 extern void test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels(void);
 extern void test_a_png_goes_out_as_an_image_once_for_each_file(void);
 extern void test_a_jpeg_goes_out_as_the_bytes_of_its_file(void);
+extern void test_a_page_of_a_pdf_goes_out_as_a_form_that_draws(void);
 extern void test_each_research_paper_of_the_tree_goes_out_as_a_pdf(void);
 
 
@@ -96,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_jpeg_goes_out_as_the_bytes_of_its_file");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_of_a_pdf_goes_out_as_a_form_that_draws");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_each_research_paper_of_the_tree_goes_out_as_a_pdf");
       UNITY_PRINT_EOL();
       return 0;
@@ -104,13 +108,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/preview/test_latex_pdf/test_latex_pdf.c");
-  run_test(test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated, "test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated", 110);
-  run_test(test_a_text_longer_than_a_page_goes_out_on_as_many_pages, "test_a_text_longer_than_a_page_goes_out_on_as_many_pages", 137);
-  run_test(test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf, "test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf", 163);
-  run_test(test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels, "test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels", 192);
-  run_test(test_a_png_goes_out_as_an_image_once_for_each_file, "test_a_png_goes_out_as_an_image_once_for_each_file", 215);
-  run_test(test_a_jpeg_goes_out_as_the_bytes_of_its_file, "test_a_jpeg_goes_out_as_the_bytes_of_its_file", 245);
-  run_test(test_each_research_paper_of_the_tree_goes_out_as_a_pdf, "test_each_research_paper_of_the_tree_goes_out_as_a_pdf", 319);
+  run_test(test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated, "test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated", 111);
+  run_test(test_a_text_longer_than_a_page_goes_out_on_as_many_pages, "test_a_text_longer_than_a_page_goes_out_on_as_many_pages", 138);
+  run_test(test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf, "test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf", 164);
+  run_test(test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels, "test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels", 193);
+  run_test(test_a_png_goes_out_as_an_image_once_for_each_file, "test_a_png_goes_out_as_an_image_once_for_each_file", 216);
+  run_test(test_a_jpeg_goes_out_as_the_bytes_of_its_file, "test_a_jpeg_goes_out_as_the_bytes_of_its_file", 246);
+  run_test(test_a_page_of_a_pdf_goes_out_as_a_form_that_draws, "test_a_page_of_a_pdf_goes_out_as_a_form_that_draws", 278);
+  run_test(test_each_research_paper_of_the_tree_goes_out_as_a_pdf, "test_each_research_paper_of_the_tree_goes_out_as_a_pdf", 360);
 
   return UNITY_END();
 }

@@ -285,7 +285,7 @@ EMBED_INLINE void preview_picture_draw(const PreviewCtx *args)
     // a place with a part on the raster has a width and a height
     const Raster *const picture =
         (mmgr_line_finish(&line) != 0ULL)
-            ? latex_picture_shown(path, (unsigned int)place.width, (unsigned int)place.height)
+            ? latex_picture_shown(path, args->item->page, (unsigned int)place.width, (unsigned int)place.height)
             : NULL;
     if (picture == NULL)
     {

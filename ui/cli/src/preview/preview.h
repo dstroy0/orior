@@ -52,7 +52,7 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 
 // The types of item: a run of text, a box, a rule, and a block's rectangle. Also a line segment, from its corner across
 // its width and height. The window draws the rectangle only while it has the mark. Last, a picture, whose text is the
-// path of its PNG file and which fills its rectangle
+// path of its PNG, JPEG or PDF file and which fills its rectangle
 #define CLI_PREVIEW_ITEM_TEXT 0u
 #define CLI_PREVIEW_ITEM_BOX 1u
 #define CLI_PREVIEW_ITEM_RULE 2u
@@ -106,8 +106,10 @@ extern const unsigned short g_cli_preview_advance[95];
 // One item, a row of the items cell: its type, and its rectangle in unscaled pixels from the preview's top left. A
 // segment's rectangle is its run across and down. Also a run's text, `length` bytes from `text` in the text cell, its
 // face, and its size in unscaled pixels. Then its color role, a box's stroke role and its corners' radius, and its
-// flags. Then the source line that its block starts on. Last, the address that a link goes to, `link_length` bytes from
-// `link` in the text cell, none where 0
+// flags.
+//
+// Then the source line that its block starts on. Then the address that a link goes to, `link_length` bytes from
+// `link` in the text cell, none where 0. Last, the page of its file that a picture shows, counted from 0
 typedef struct
 {
     unsigned int type;
@@ -126,6 +128,7 @@ typedef struct
     unsigned int line;
     unsigned int link;
     unsigned int link_length;
+    unsigned int page;
 } CliPreviewItem;
 
 // One block of the preview, a row after the items in the items cell, in the order of the tops. It holds the line it

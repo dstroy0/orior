@@ -207,6 +207,10 @@ for source in "$TOP/includes/codecs/inflate"/*.c; do
     SOURCES+=("$source")
 done
 SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/codecs/zip/zip_crc.c")
+# the pages of a PDF file, which the preview draws
+for source in "$TOP/includes/formats/pdf"/pdf_*.c; do
+    SOURCES+=("$source")
+done
 # the base64 of the data url of an SVG image and of the data of a layer of a Tiled map
 SOURCES+=("$TOP/includes/codecs/base64/base64.c")
 # the deflate that the pages of an atlas of reddo2d go through as PNG files

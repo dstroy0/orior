@@ -52,8 +52,8 @@ typedef struct
 } PdfFile;
 
 // The state of one write: the PDF, the offsets of its objects, the files and the marks of their glyphs. Then the items
-// and their text read out of its cell. Last, the row of the first item of each picture, their count, and their first
-// object
+// and their text read out of its cell. Then the row of the first item of each picture. `sheet` has one more than the count of the objects that a page of a PDF needs, 0 for any other picture. Then the count of the pictures, their first object, and the first of the
+// objects of those pages
 typedef struct
 {
     PlatformText out;
@@ -63,8 +63,11 @@ typedef struct
     const CliPreviewItems *items;
     const char *text;
     unsigned int *picture;
+    unsigned int *sheet;
     unsigned int pictures;
     unsigned int first_picture;
+    unsigned int first_sheet;
+    unsigned int sheets_end;
 } PdfWrite;
 
 // the 16 bits of the font at `at`, high byte first
@@ -753,13 +756,13 @@ static void pdf_run(const PdfWrite *write, const CliPreviewItem *item, const lon
     mmgr_line_put(annots, ") >> >>\n");
 }
 
-// the place of the picture `item` among the pictures of the write, their count where none has its path
+// the place of the picture `item` among the pictures of the write, their count where none has its path and its page
 static unsigned int pdf_picture_of(const PdfWrite *write, const CliPreviewItem *item)
 {
     for (unsigned int at = 0u; at < write->pictures; at += 1u)
     {
         const CliPreviewItem other = pdf_item(write->items, write->picture[at]);
-        if ((other.length == item->length) &&
+        if ((other.length == item->length) && (other.page == item->page) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = write->text + other.text, .other = write->text + item->text, .bytes = item->length}) == 0))
         {
@@ -769,8 +772,45 @@ static unsigned int pdf_picture_of(const PdfWrite *write, const CliPreviewItem *
     return write->pictures;
 }
 
-// The pictures of the items listed, each path once. The rows go in a cell of their count. 1, or 0 where the pool cannot
-// meet it
+// the path of the picture at the place `at` into `path`. 1, or 0 where it does not fit
+static int pdf_picture_path(const PdfWrite *write, unsigned int at, char path[PATH_MAX_LEN])
+{
+    const CliPreviewItem item = pdf_item(write->items, write->picture[at]);
+    VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
+    (void)mmgr_line_put_n(&line, write->text + item.text, item.length);
+    return mmgr_line_finish(&line) != 0ULL;
+}
+
+// an object of a page of a PDF begun in the write `context`. One past those counted has no offset to record
+static void pdf_sheet_begun(void *context, unsigned int number)
+{
+    PdfWrite *const write = context;
+    if (number < write->sheets_end)
+    {
+        pdf_object(write, number);
+    }
+}
+
+// The page of the PDF file that the picture at the place `at` shows, put as a form with its objects from `first`. Their
+// count goes into `objects`. A `first` of 0 counts them alone. 1, or 0 where the file is no PDF that reads
+static int pdf_sheet(PdfWrite *write, unsigned int at, unsigned int first, unsigned int *objects)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    *objects = 0u;
+    unsigned char *const bytes = pdf_picture_path(write, at, path) ? latex_picture_pdf(path, &size) : NULL;
+    const int read =
+        (bytes != NULL) &&
+        (EMBED_CALL(formats_pdf.form, PdfCfg, .bytes = bytes, .size = size,
+                    .page = pdf_item(write->items, write->picture[at]).page, .number = write->first_picture + at,
+                    .first = first, .objects = objects, .out = (first != 0u) ? &write->out.line : NULL,
+                    .begun = pdf_sheet_begun, .context = write, .owner = g_preview_owner) == PDF_READ);
+    g_platform_guard->buf_release(bytes, g_preview_owner);
+    return read;
+}
+
+// The pictures of the items listed, each path and page once. The rows go in a cell of their count, with one more than the
+// count of the objects of each page of a PDF. 1, or 0 where the pool cannot meet it
 static int pdf_pictures_listed(PdfWrite *write)
 {
     unsigned int count = 0u;
@@ -778,12 +818,13 @@ static int pdf_pictures_listed(PdfWrite *write)
     {
         count += (pdf_item(write->items, at).type == CLI_PREVIEW_ITEM_PICTURE) ? 1u : 0u;
     }
-    write->picture =
-        g_platform_guard->temporary_buf_alloc(((unsigned long long)count + 1ULL) * sizeof(unsigned int), g_preview_owner);
+    write->picture = g_platform_guard->temporary_buf_alloc(
+        ((unsigned long long)count + 1ULL) * 2ULL * sizeof(unsigned int), g_preview_owner);
     if (write->picture == NULL)
     {
         return 0;
     }
+    write->sheet = write->picture + count + 1u;
     for (unsigned int at = 0u; at < write->items->items; at += 1u)
     {
         const CliPreviewItem item = pdf_item(write->items, at);
@@ -792,6 +833,11 @@ static int pdf_pictures_listed(PdfWrite *write)
             write->picture[write->pictures] = at;
             write->pictures += 1u;
         }
+    }
+    for (unsigned int at = 0u; at < write->pictures; at += 1u)
+    {
+        unsigned int objects = 0u;
+        write->sheet[at] = pdf_sheet(write, at, 0u, &objects) ? objects + 1u : 0u;
     }
     return 1;
 }
@@ -831,15 +877,18 @@ static int pdf_jpeg(PdfWrite *write, unsigned int number, const char *path, cons
     return read;
 }
 
-// The picture at the place `at` as an image of the PDF, at the size of its file. A file that does not read gives one
-// white pixel. 1, or 0 where the pool cannot meet the cells
-static int pdf_picture(PdfWrite *write, unsigned int at)
+// The picture at the place `at` as an image of the PDF, at the size of its file. The page of a PDF goes in as a form,
+// with its objects from `first`. A file that does not read gives one white pixel. 1, or 0 where the pool cannot meet the
+// cells, or where a file changed under the write
+static int pdf_picture(PdfWrite *write, unsigned int at, unsigned int first)
 {
-    const CliPreviewItem item = pdf_item(write->items, write->picture[at]);
     char path[PATH_MAX_LEN];
-    VerbaLinea line = {path, sizeof(path), 0ULL};
-    (void)mmgr_line_put_n(&line, write->text + item.text, item.length);
-    const int named_whole = mmgr_line_finish(&line) != 0ULL;
+    const int named_whole = pdf_picture_path(write, at, path);
+    if (write->sheet[at] != 0u)
+    {
+        unsigned int objects = 0u;
+        return pdf_sheet(write, at, first, &objects) && ((objects + 1u) == write->sheet[at]);
+    }
     JpegHead head = {0};
     if (named_whole && latex_picture_jpeg(path, &head) && pdf_jpeg(write, write->first_picture + at, path, &head))
     {
@@ -878,7 +927,7 @@ static int pdf_picture(PdfWrite *write, unsigned int at)
 }
 
 // The page `page` drawn into `content`, each item that stands on it at its place, and its links into `annots`
-static void pdf_page(PdfWrite *write, unsigned int page, VerbaLinea *content, VerbaLinea *annots)
+static void pdf_page_put(PdfWrite *write, unsigned int page, VerbaLinea *content, VerbaLinea *annots)
 {
     const CliPreviewItems *const items = write->items;
     // the page's foot down the column, the origin of the PDF's page
@@ -980,7 +1029,7 @@ static int pdf_pages(PdfWrite *write, unsigned int first_page, const char *resou
     {
         platform_text_reset(&content);
         platform_text_reset(&annots);
-        pdf_page(write, page, &content.line, &annots.line);
+        pdf_page_put(write, page, &content.line, &annots.line);
         put = mmgr_line_ok(&content.line) && mmgr_line_ok(&annots.line);
         const unsigned int number = first_page + (2u * page);
         pdf_object(write, number);
@@ -1030,7 +1079,8 @@ static int pdf_document(PdfWrite *write, const char *title)
     const CliPreviewItems *const items = write->items;
     VerbaLinea *const out = &write->out.line;
     // 1 is the catalog, 2 the page tree and 3 the information. Five objects follow for each file that a run uses,
-    // and one for each picture. Then come a page and its contents for each page
+    // and one for each picture. Then come the objects of the pages of a PDF among the pictures. Last come a page and its
+    // contents for each page
     unsigned int fonts = 0u;
     char resources[16u * LATEX_FILES];
     VerbaLinea named = {resources, sizeof(resources), 0ULL};
@@ -1050,7 +1100,13 @@ static int pdf_document(PdfWrite *write, const char *title)
     }
     (void)mmgr_line_finish(&named);
     write->first_picture = 4u + (5u * fonts);
-    const unsigned int first_page = write->first_picture + write->pictures;
+    write->first_sheet = write->first_picture + write->pictures;
+    write->sheets_end = write->first_sheet;
+    for (unsigned int at = 0u; at < write->pictures; at += 1u)
+    {
+        write->sheets_end += (write->sheet[at] != 0u) ? write->sheet[at] - 1u : 0u;
+    }
+    const unsigned int first_page = write->sheets_end;
     const unsigned int objects = first_page - 1u + (2u * items->pages);
     write->offsets = g_platform_guard->temporary_buf_alloc((unsigned long long)objects * sizeof(unsigned long long),
                                                            g_preview_owner);
@@ -1081,9 +1137,11 @@ static int pdf_document(PdfWrite *write, const char *title)
     {
         put = !write->files[file].used || pdf_font(write, file);
     }
+    unsigned int sheet = write->first_sheet;
     for (unsigned int at = 0u; put && (at < write->pictures); at += 1u)
     {
-        put = pdf_picture(write, at);
+        put = pdf_picture(write, at, sheet);
+        sheet += (write->sheet[at] != 0u) ? write->sheet[at] - 1u : 0u;
     }
     put = put && pdf_pages(write, first_page, resources);
     const unsigned long long xref = platform_text_size(&write->out);

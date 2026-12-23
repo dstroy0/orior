@@ -47,10 +47,30 @@ void test_a_jpeg_reads_as_a_picture_and_fits_its_place(void)
     TEST_ASSERT_EQUAL_UINT(438u, picture.width);
     TEST_ASSERT_EQUAL_UINT(316u, picture.height);
     latex_picture_released(&picture);
-    const Raster *const small = latex_picture_shown(s_photograph, 219u, 158u);
+    const Raster *const small = latex_picture_shown(s_photograph, 0u, 219u, 158u);
     TEST_ASSERT_NOT_NULL(small);
     TEST_ASSERT_EQUAL_UINT(219u, small->width);
     TEST_ASSERT_EQUAL_UINT(158u, small->height);
+}
+
+void test_a_page_of_a_pdf_draws_at_the_size_of_its_place(void)
+{
+    static const char s_paper[] = "../../theory/theory/quantum/quantum.pdf";
+    PdfHead head = {0};
+    TEST_ASSERT_EQUAL_INT(1, latex_picture_page(s_paper, 9u, &head));
+    TEST_ASSERT_EQUAL_UINT(20u, head.pages);
+    TEST_ASSERT_EQUAL_INT(0, latex_picture_page(s_paper, 20u, &head));
+    TEST_ASSERT_EQUAL_INT(0, latex_picture_page(PICTURE_PATH, 0u, &head));
+    const Raster *const sheet = latex_picture_shown(s_paper, 9u, 300u, 424u);
+    TEST_ASSERT_NOT_NULL(sheet);
+    TEST_ASSERT_EQUAL_UINT(300u, sheet->width);
+    TEST_ASSERT_EQUAL_UINT(424u, sheet->height);
+    const Color *const pixels = sheet->pixels;
+    // each page of a file has a row of its own
+    const unsigned int kept = latex_pictures_kept();
+    TEST_ASSERT_TRUE(latex_picture_shown(s_paper, 10u, 300u, 424u)->pixels != pixels);
+    TEST_ASSERT_EQUAL_UINT(kept + 1u, latex_pictures_kept());
+    TEST_ASSERT_EQUAL_PTR(pixels, latex_picture_shown(s_paper, 9u, 300u, 424u)->pixels);
 }
 
 void test_a_file_that_is_no_png_gives_no_picture(void)
@@ -58,19 +78,19 @@ void test_a_file_that_is_no_png_gives_no_picture(void)
     Raster picture = {0};
     TEST_ASSERT_EQUAL_INT(0, latex_picture_read("../../README.md", &picture));
     TEST_ASSERT_NULL(picture.pixels);
-    TEST_ASSERT_NULL(latex_picture_shown("no_such_picture.png", 20u, 20u));
+    TEST_ASSERT_NULL(latex_picture_shown("no_such_picture.png", 0u, 20u, 20u));
 }
 
 void test_a_shown_picture_fits_its_place_and_goes_when_no_draw_takes_it(void)
 {
-    const Raster *const small = latex_picture_shown(PICTURE_PATH, 40u, 40u);
+    const Raster *const small = latex_picture_shown(PICTURE_PATH, 0u, 40u, 40u);
     TEST_ASSERT_NOT_NULL(small);
     TEST_ASSERT_TRUE((small->width <= 40u) && (small->height <= 40u));
     TEST_ASSERT_TRUE((small->width == 40u) || (small->height == 40u));
     const Color *const pixels = small->pixels;
     // the same place takes the same pixels, and another place reads the file again
-    TEST_ASSERT_EQUAL_PTR(pixels, latex_picture_shown(PICTURE_PATH, 40u, 40u)->pixels);
-    TEST_ASSERT_TRUE(latex_picture_shown(PICTURE_PATH, 60u, 60u)->width > 40u);
+    TEST_ASSERT_EQUAL_PTR(pixels, latex_picture_shown(PICTURE_PATH, 0u, 40u, 40u)->pixels);
+    TEST_ASSERT_TRUE(latex_picture_shown(PICTURE_PATH, 0u, 60u, 60u)->width > 40u);
     // the first layout keeps what a draw took, and the next lets go of what no draw took since
     latex_pictures_followed();
     TEST_ASSERT_NOT_EQUAL_UINT(0u, latex_pictures_kept());

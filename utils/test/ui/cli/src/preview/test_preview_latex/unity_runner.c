@@ -66,6 +66,7 @@ extern void test_a_long_table_keeps_its_head_and_its_first_row_on_one_page(void)
 extern void test_a_length_keeps_the_decimals_of_its_number(void);
 extern void test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it(void);
 extern void test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it(void);
+extern void test_a_page_of_a_pdf_sets_as_a_picture_of_its_box(void);
 extern void test_a_png_sets_as_a_picture_of_its_size_and_its_scale(void);
 
 
@@ -242,6 +243,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_of_a_pdf_sets_as_a_picture_of_its_box");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_png_sets_as_a_picture_of_its_size_and_its_scale");
       UNITY_PRINT_EOL();
       return 0;
@@ -303,7 +306,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_length_keeps_the_decimals_of_its_number, "test_a_length_keeps_the_decimals_of_its_number", 1894);
   run_test(test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it, "test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it", 1944);
   run_test(test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it, "test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it", 1981);
-  run_test(test_a_png_sets_as_a_picture_of_its_size_and_its_scale, "test_a_png_sets_as_a_picture_of_its_size_and_its_scale", 2017);
+  run_test(test_a_page_of_a_pdf_sets_as_a_picture_of_its_box, "test_a_page_of_a_pdf_sets_as_a_picture_of_its_box", 2024);
+  run_test(test_a_png_sets_as_a_picture_of_its_size_and_its_scale, "test_a_png_sets_as_a_picture_of_its_size_and_its_scale", 2041);
 
   return UNITY_END();
 }

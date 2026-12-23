@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG or JPEG file. latex_faces.c gives the shape of the
-// table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in a cell of their
+// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG, JPEG or PDF file. latex_faces.c gives the
+// shape of the table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in a cell of their
 // count, and the file's bytes in a temporary cell that the read gives back
 #include "latex_pictures.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
@@ -12,13 +12,16 @@
 // the bytes of a PNG file up to the end of its size, and the largest side of a raster that the window stretches
 #define PICTURE_HEAD 24u
 #define PICTURE_SIDE 16384u
+// the most bytes of a PDF file, and the most pixels that one of its pages draws in
+#define PICTURE_PDF_BYTES 0x4000000ULL
+#define PICTURE_PDF_PIXELS (1ULL << 24u)
 
-// One picture that the window keeps: its path, the time of its file's last write, and the size of the place that it
-// reads for. Then its raster, with no pixels where the file does not read, and whether a draw took it since the last
+// One picture that the window keeps: its path, its page there, and the time of its file's last write. Then the size of the place that it reads for. Then its raster, with no pixels where the file does not read, and whether a draw took it since the last
 // layout
 typedef struct
 {
     char path[PATH_MAX_LEN];
+    unsigned int page;
     unsigned long long modified;
     unsigned int width;
     unsigned int height;
@@ -71,6 +74,62 @@ int latex_picture_jpeg(const char *path, JpegHead *head)
         (bytes != NULL) && platform_file_read(path, bytes, size, &got) &&
         (EMBED_CALL(formats_jpeg.head, JpegCfg, .bytes = bytes, .size = got, .head = head) == JPEG_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
+    return read;
+}
+
+unsigned char *latex_picture_pdf(const char *path, unsigned long long *size)
+{
+    unsigned char mark[5] = {0u};
+    unsigned long long got = 0ULL;
+    unsigned long long whole = 0ULL;
+    if (!platform_file_size(path, &whole) || (whole > PICTURE_PDF_BYTES) ||
+        !platform_file_read_at(path, 0ULL, mark, sizeof(mark), &got) || (got < sizeof(mark)) ||
+        (memor.cmp(&(MemoriaCfg){.src = mark, .other = "%PDF-", .bytes = sizeof(mark)}) != 0))
+    {
+        return NULL;
+    }
+    unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(whole, g_preview_owner);
+    if ((bytes == NULL) || !platform_file_read(path, bytes, whole, size))
+    {
+        g_platform_guard->buf_release(bytes, g_preview_owner);
+        return NULL;
+    }
+    return bytes;
+}
+
+int latex_picture_page(const char *path, unsigned int page, PdfHead *head)
+{
+    unsigned long long size = 0ULL;
+    unsigned char *const bytes = latex_picture_pdf(path, &size);
+    const int read = (bytes != NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .page = page,
+                                                    .head = head, .owner = g_preview_owner) == PDF_READ);
+    g_platform_guard->buf_release(bytes, g_preview_owner);
+    return read;
+}
+
+// The page `page` of the PDF file at `path` drawn into `picture` over a place `width` by `height` pixels. The pixels go
+// in a persistent cell, as each frame of the window draws from them and no call holds their lifetime. A place of too
+// many pixels takes half of each side, and the window stretches it. 1, or 0 with the cell given back
+static int picture_page_drawn(const char *path, unsigned int page, Raster *picture, unsigned int width,
+                              unsigned int height)
+{
+    *picture = (Raster){.width = width, .height = height};
+    while (((unsigned long long)picture->width * picture->height) > PICTURE_PDF_PIXELS)
+    {
+        picture->width = (picture->width + 1u) / 2u;
+        picture->height = (picture->height + 1u) / 2u;
+    }
+    picture->pixels = g_platform_guard->persistent_buf_alloc(
+        (unsigned long long)picture->width * picture->height * sizeof(Color), g_preview_owner);
+    unsigned long long size = 0ULL;
+    unsigned char *const bytes = (picture->pixels != NULL) ? latex_picture_pdf(path, &size) : NULL;
+    const int read = (bytes != NULL) && (EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = bytes, .size = size, .page = page,
+                                                    .raster = picture, .owner = g_preview_owner) == PDF_READ);
+    g_platform_guard->buf_release(bytes, g_preview_owner);
+    if (!read)
+    {
+        latex_picture_released(picture);
+    }
     return read;
 }
 
@@ -156,7 +215,7 @@ void latex_picture_released(Raster *picture)
     *picture = (Raster){0};
 }
 
-const Raster *latex_picture_shown(const char *path, unsigned int width, unsigned int height)
+const Raster *latex_picture_shown(const char *path, unsigned int page, unsigned int width, unsigned int height)
 {
     if ((width == 0u) || (height == 0u))
     {
@@ -164,7 +223,8 @@ const Raster *latex_picture_shown(const char *path, unsigned int width, unsigned
     }
     unsigned int at = 0u;
     while ((at < s_picture_count) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = s_pictures[at].path, .other = path, .cap = PATH_MAX_LEN}))
+           ((s_pictures[at].page != page) ||
+            !cellul.eq(&(CatenaFinitaCfg){.src = s_pictures[at].path, .other = path, .cap = PATH_MAX_LEN})))
     {
         at += 1u;
     }
@@ -182,7 +242,7 @@ const Raster *latex_picture_shown(const char *path, unsigned int width, unsigned
     const int held = at < s_picture_count;
     if (!held)
     {
-        *picture = (LatexPicture){0};
+        *picture = (LatexPicture){.page = page};
         VerbaLinea line = {picture->path, sizeof(picture->path), 0ULL};
         mmgr_line_put(&line, path);
         if (mmgr_line_finish(&line) == 0ULL)
@@ -198,8 +258,10 @@ const Raster *latex_picture_shown(const char *path, unsigned int width, unsigned
         picture->height = height;
         picture->modified = 0ULL;
         (void)platform_file_modified(path, &picture->modified);
-        (void)picture_read_at(path, &picture->raster, (width < PICTURE_SIDE) ? width : PICTURE_SIDE,
-                              (height < PICTURE_SIDE) ? height : PICTURE_SIDE, 1);
+        const unsigned int across = (width < PICTURE_SIDE) ? width : PICTURE_SIDE;
+        const unsigned int down = (height < PICTURE_SIDE) ? height : PICTURE_SIDE;
+        (void)(picture_page_drawn(path, page, &picture->raster, across, down) ||
+               picture_read_at(path, &picture->raster, across, down, 1));
     }
     picture->drawn = 1;
     return (picture->raster.pixels != NULL) ? &picture->raster : NULL;

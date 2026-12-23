@@ -6511,45 +6511,12 @@ static unsigned long long graphic_word(const unsigned char *bytes)
            ((unsigned long long)bytes[2] << 8u) | (unsigned long long)bytes[3];
 }
 
-// A number of a PDF read from `bytes` of `size` at the place `at`, past the blanks and the bracket before it. The
-// result is in thousandths, and `at` moves past the number
-static long long graphic_pdf_number(const char *bytes, unsigned long long size, unsigned long long *at)
-{
-    unsigned long long place = *at;
-    place += cellul.span(&(CatenaFinitaCfg){.src = bytes + place, .cap = size - place, .other = " \t\r\n["});
-    const int negative = (place < size) && (bytes[place] == '-');
-    place += negative ? 1u : 0u;
-    unsigned long long end = place;
-    const unsigned long long whole =
-        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = bytes, .at = place, .size = size, .end = &end);
-    long long value = (long long)whole * 1000LL;
-    if ((end < size) && (bytes[end] == '.'))
-    {
-        unsigned long long digits_end = end + 1u;
-        unsigned long long fraction = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = bytes, .at = end + 1u,
-                                                 .size = size, .end = &digits_end);
-        // the fraction's digits past the third add nothing to a thousandth
-        for (unsigned long long digits = digits_end - (end + 1u); digits > 3u; digits -= 1u)
-        {
-            fraction /= 10u;
-        }
-        for (unsigned long long digits = digits_end - (end + 1u); digits < 3u; digits += 1u)
-        {
-            fraction *= 10u;
-        }
-        value += (long long)fraction;
-        end = digits_end;
-    }
-    *at = end;
-    return negative ? -value : value;
-}
-
 // The natural size of the graphic file at `path`, in the layout's unit, into `width_out` and `height_out`. A PNG gives
 // its pixels at the resolution of its pHYs chunk, as xdvipdfmx reads it. With no pHYs chunk it gives 72 to the inch.
-// A JPEG gives its pixels at the density of its JFIF marker in the same way. A PDF gives its first CropBox, or its first
-// MediaBox, in big points. The result is LAY_GRAPHIC_PNG, LAY_GRAPHIC_JPEG or LAY_GRAPHIC_PDF, or 0 where the file
-// gives no size
-static int graphic_file_size(const char *path, int *width_out, int *height_out)
+// A JPEG gives its pixels at the density of its JFIF marker in the same way. A PDF gives the box of its page `page`,
+// counted from 0, in big points. The result is LAY_GRAPHIC_PNG, LAY_GRAPHIC_JPEG or LAY_GRAPHIC_PDF, or 0 where the
+// file gives no size
+static int graphic_file_size(const char *path, unsigned int page, int *width_out, int *height_out)
 {
     unsigned char head[LAY_GRAPHIC_HEAD];
     unsigned long long got = 0ULL;
@@ -6606,49 +6573,27 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
         *height_out = fits ? (int)tall : 0;
         return fits ? LAY_GRAPHIC_JPEG : 0;
     }
-    unsigned long long size = 0ULL;
-    if ((memor.cmp(&(MemoriaCfg){.src = head, .other = "%PDF", .bytes = 4u}) != 0) ||
-        !platform_file_size(path, &size) || (size >= 0x4000000ULL))
+    PdfHead sheet = {0};
+    if (!latex_picture_page(path, page, &sheet))
     {
         return 0;
     }
-    char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
-    if ((bytes == NULL) || !platform_file_read(path, bytes, size + 1ULL, &got))
-    {
-        g_platform_guard->buf_release(bytes, g_preview_owner);
-        return 0;
-    }
-    const char *box = cellul.find(&(CatenaFinitaCfg){.src = bytes, .cap = got, .other = "/CropBox", .other_cap = 8u});
-    box = (box != NULL)
-              ? box + 8u
-              : cellul.find(&(CatenaFinitaCfg){.src = bytes, .cap = got, .other = "/MediaBox", .other_cap = 9u});
-    box = ((box != NULL) && (*box == '/')) ? box + 9u : box;
-    int found = 0;
-    if (box != NULL)
-    {
-        unsigned long long at = (unsigned long long)(box - bytes);
-        const long long left = graphic_pdf_number(bytes, got, &at);
-        const long long bottom = graphic_pdf_number(bytes, got, &at);
-        const long long right = graphic_pdf_number(bytes, got, &at);
-        const long long top = graphic_pdf_number(bytes, got, &at);
-        // a big point is 72.27/72 of a point, and the numbers are in thousandths
-        const long long wide = ((right - left) * 7227LL * LAY_PT) / 7200000LL;
-        const long long tall = ((top - bottom) * 7227LL * LAY_PT) / 7200000LL;
-        // a graphic is a page wide at most, far inside an int
-        *width_out = (int)wide;
-        *height_out = (int)tall;
-        found = ((wide > 0) && (tall > 0) && (wide < LAY_FILL) && (tall < LAY_FILL)) ? LAY_GRAPHIC_PDF : 0;
-    }
-    g_platform_guard->buf_release(bytes, g_preview_owner);
-    return found;
+    // a big point is 72.27/72 of a point, and the sides of a page are a few thousand of them
+    const long long wide = ((long long)((sheet.width * 1000.0f) + 0.5f) * 7227LL * LAY_PT) / 7200000LL;
+    const long long tall = ((long long)((sheet.height * 1000.0f) + 0.5f) * 7227LL * LAY_PT) / 7200000LL;
+    const int fits = (wide > 0) && (tall > 0) && (wide < LAY_FILL) && (tall < LAY_FILL);
+    // the bound keeps each side inside an int
+    *width_out = fits ? (int)wide : 0;
+    *height_out = fits ? (int)tall : 0;
+    return fits ? LAY_GRAPHIC_PDF : 0;
 }
 
 // The natural size of the graphic that the name from `from` to before `to` names, into `width_out` and `height_out`.
 // The call looks in the folder of the text's file, then in each folder of \graphicspath, as graphicx looks. A name
-// with no ending takes .pdf, .png, .jpg and .jpeg in turn. The path of the file goes into `path`. The result is the kind of
-// the first file that gives a size, or 0
-static int graphic_natural(unsigned int from, unsigned int to, char path[PATH_MAX_LEN], int *width_out,
-                           int *height_out)
+// with no ending takes .pdf, .png, .jpg and .jpeg in turn. `page` is the page of a PDF. The path of the file goes into
+// `path`. The result is the kind of the first file that gives a size, or 0
+static int graphic_natural(unsigned int from, unsigned int to, unsigned int page, char path[PATH_MAX_LEN],
+                           int *width_out, int *height_out)
 {
     static const char *const s_endings[4] = {".pdf", ".png", ".jpg", ".jpeg"};
     const char *const text = g_cli_latex.text;
@@ -6676,7 +6621,7 @@ static int graphic_natural(unsigned int from, unsigned int to, char path[PATH_MA
             }
             (void)mmgr_line_put_n(&line, text + from, length);
             mmgr_line_put(&line, ended ? "" : s_endings[ending]);
-            const int kind = (mmgr_line_finish(&line) != 0ULL) ? graphic_file_size(path, width_out, height_out) : 0;
+            const int kind = (mmgr_line_finish(&line) != 0ULL) ? graphic_file_size(path, page, width_out, height_out) : 0;
             if (kind != 0)
             {
                 return kind;
@@ -6686,8 +6631,9 @@ static int graphic_natural(unsigned int from, unsigned int to, char path[PATH_MA
     return 0;
 }
 
-// A graphic set on a line of its own, of the size that the options from `option_from` to before `option_to` give. A PNG
-// and a JPEG go as pictures. Any other file goes as a box with its name in it
+// A graphic set on a line of its own, of the size that the options from `option_from` to before `option_to` give. A
+// file that gives its size goes as a picture. The option page names the page of a PDF. Any other file goes as a box with
+// its name in it
 static void graphic_set(unsigned int option_from, unsigned int option_to, unsigned int name_from, unsigned int name_to,
                         unsigned int at)
 {
@@ -6723,7 +6669,18 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     int natural_width = 0;
     int natural_height = 0;
     char path[PATH_MAX_LEN];
-    const int kind = graphic_natural(name_from, name_to, path, &natural_width, &natural_height);
+    unsigned int page = 0u;
+    const char *const paged = cellul.find(&(CatenaFinitaCfg){
+        .src = text + option_from, .cap = option_to - option_from, .other = "page=", .other_cap = 5u});
+    if (paged != NULL)
+    {
+        const unsigned long long number =
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = (unsigned long long)(paged - text) + 5ULL,
+                       .size = option_to, .end = NULL);
+        // the option counts from 1, and a page past the last has no size
+        page = ((number > 0ULL) && (number < 0x7fffffffULL)) ? (unsigned int)(number - 1ULL) : 0u;
+    }
+    const int kind = graphic_natural(name_from, name_to, page, path, &natural_width, &natural_height);
     if (kind != 0)
     {
         const int wide = (width > 0) && (widthed != NULL);
@@ -6749,7 +6706,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     const long long baseline = vertical_line(height, 0);
     const int top = px(baseline - height);
     const unsigned int block = block_put(line, top, 0);
-    if ((kind == LAY_GRAPHIC_PNG) || (kind == LAY_GRAPHIC_JPEG))
+    if (kind != 0)
     {
         // a path is below PATH_MAX_LEN bytes
         const unsigned int bytes = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
@@ -6763,7 +6720,8 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
                                          .length = bytes,
                                          .role = CLI_PREVIEW_ROLE_LINE,
                                          .stroke = CLI_PREVIEW_ROLE_NONE,
-                                         .line = line});
+                                         .line = line,
+                                         .page = page});
         item_height_put(block, px(height));
         return;
     }

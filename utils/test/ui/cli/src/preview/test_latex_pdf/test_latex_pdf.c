@@ -7,6 +7,7 @@
 // A LaTeX text goes out as a PDF with a page for each page of its layout. Its faces go in as embedded TrueType subsets,
 // and a ToUnicode CMap maps them back to the text. Its links go in as link annotations. The PDF closes with its
 // cross-reference table and its end
+#include "includes/formats/pdf/pdf.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/preview/latex_pdf.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -272,6 +273,46 @@ void test_a_jpeg_goes_out_as_the_bytes_of_its_file(void)
     TEST_ASSERT_EQUAL_UINT64(12039ULL, bytes);
     TEST_ASSERT_EQUAL_MEMORY(s_photograph, image + sizeof(s_head) - 1u, bytes);
     TEST_ASSERT_TRUE(page_holds(" cm /I0 Do Q\n"));
+}
+
+void test_a_page_of_a_pdf_goes_out_as_a_form_that_draws(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n\\usepackage{graphicx}\n\\pagestyle{empty}\n"
+                                 "\\begin{document}\n\\noindent\\includegraphics[width=300pt]{corpus-derivation}\n"
+                                 "\\end{document}\n";
+    // the file stands beside the suite's folder, which the next case empties
+    static const char s_path[] = "sheet.pdf";
+    static Color s_pixels[1224u * 1584u];
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text,
+                                   .length = CLI_UNITY_LENGTH(s_text), .path = s_path, .title = "sheet",
+                                   .folder = "../../theory/theory/Salishan/chapters", .plugin = "tex",
+                                   .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
+    s_pdf_bytes = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(s_path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    s_pdf[s_pdf_bytes] = '\0';
+    TEST_ASSERT_TRUE(pdf_holds("/Subtype /Form /BBox [ 0.000000000 0.000000000 972.000000000 "));
+    TEST_ASSERT_TRUE(page_holds(" cm /I0 Do Q\n"));
+    // the PDF reads back, and the plot on its page has its inks: the green, the red and the blue of its marks
+    Raster raster = {.pixels = s_pixels, .width = 1224u, .height = 1584u};
+    TEST_ASSERT_EQUAL_UINT(PDF_READ, EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = (const unsigned char *)s_pdf,
+                                                .size = s_pdf_bytes, .raster = &raster, .owner = g_preview_owner));
+    unsigned int inks[3] = {0u};
+    for (unsigned int at = 0u; at < (1224u * 1584u); at += 1u)
+    {
+        const unsigned int red = RED_OF(s_pixels[at]);
+        const unsigned int green = GREEN_OF(s_pixels[at]);
+        const unsigned int blue = BLUE_OF(s_pixels[at]);
+        inks[0] += ((green > (red + 60u)) && (green > (blue + 30u))) ? 1u : 0u;
+        inks[1] += ((red > (green + 90u)) && (red > (blue + 90u))) ? 1u : 0u;
+        inks[2] += ((blue > (red + 80u)) && (blue > (green + 30u))) ? 1u : 0u;
+    }
+    TEST_ASSERT_TRUE(inks[0] > 40u);
+    TEST_ASSERT_TRUE(inks[1] > 40u);
+    TEST_ASSERT_TRUE(inks[2] > 40u);
 }
 
 // The paper in `folder` written as a PDF in the suite's folder. Its name is its folder under theory/, with each / as _
