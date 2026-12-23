@@ -333,7 +333,7 @@ static int entry_lattice_lowered(const EngineStream *stream, int *coefficients, 
     const int planed = compression_plane_extent(stream->extent, planes, plane);
     const unsigned long long plane_lanes = planed ? entry_lanes(plane) : 0ULL;
     const unsigned long long lower_begun = platform_clock_ns();
-    int ok = ENGINE_CHECK(planed, stream, error, ENGINE_ERROR_REQUEST);
+    int ok = entry_going(error) && ENGINE_CHECK(planed, stream, error, ENGINE_ERROR_REQUEST);
     if ((ok != 0) && (entry_on_device() != 0))
     {
         unsigned long long differ = 0ULL;
@@ -746,7 +746,7 @@ static int entry_lattice_lifted(const unsigned short *lanes, const int *values, 
     unsigned long long plane[4];
     const int planed = compression_plane_extent(extent, planes, plane);
     const unsigned long long plane_lanes = planed ? entry_lanes(plane) : 0ULL;
-    int ok = ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
+    int ok = entry_going(error) && ENGINE_CHECK(coefficients != NULL, &coefficients, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(planed, &planes, error, ENGINE_ERROR_REQUEST);
     // each plane of the parent's element lifts as a tower of its own (compression.h). The floors are the most of any
     *floors = 0u;

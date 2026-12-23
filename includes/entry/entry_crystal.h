@@ -198,6 +198,17 @@ extern "C"
     int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side, const unsigned char *elements,
                              unsigned long long count, EntryMemberEach each, void *context, EngineError *error);
 
+    // The run asked to stop. A handler of an interrupt can call it, as it only stores one atomic word
+    void entry_stop_ask(void);
+
+    // 1 once entry_stop_ask ran
+    int entry_stop_asked(void);
+
+    // 1 where the run goes on, or 0 with the error set once the program asked it to stop. Each lift and each lower
+    // starts with it, and each tile of a grid has one of them. The run then ends as after any error, and each cell and
+    // each launch ends in its order
+    int entry_going(EngineError *error);
+
     // 1 where the program reaches a device. A host with none lifts, lowers and seals on the host. A program with no
     // part of the device links a version that gives 0
     int entry_on_device(void);

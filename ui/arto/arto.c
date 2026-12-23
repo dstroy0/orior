@@ -1132,6 +1132,14 @@ static void arto_phases_said(unsigned long long total)
     arto_say(1, &line);
 }
 
+// The interrupt of the terminal. It asks the run to stop, and the run then ends through the close of the platform. The
+// device thus stops before the pages of the pool go back
+static void arto_interrupted(int number)
+{
+    (void)number;
+    entry_stop_ask();
+}
+
 int program_main(int argc, char **argv)
 {
     ArtoArgs args;
@@ -1141,6 +1149,11 @@ int program_main(int argc, char **argv)
         return 2;
     }
     const unsigned long long begun = platform_clock_ns();
+    // a mount serves until its system unmounts it, and its interrupt stays with the system
+    if (args.mode != ARTO_MOUNT)
+    {
+        (void)platform_signal_handled(PLATFORM_SIGNAL_INTERRUPT, arto_interrupted);
+    }
     // The budget of the run, and the pool of the device at it where the program reaches one. With no -M and no
     // device, the budget is the host's pool. A source past it thus goes into tiles
     args.memory = entry_memory_budget(args.memory);
@@ -1178,6 +1191,10 @@ int program_main(int argc, char **argv)
     if (args.phases != 0)
     {
         arto_phases_said(platform_clock_ns() - begun);
+    }
+    if (entry_stop_asked() != 0)
+    {
+        platform_terminal_write(1, "arto: stopped by an interrupt\n", 30u);
     }
     // A run that refuses its source early can come here while the worker still starts the device. The worker pins
     // pages of the pool, and the close frees them. This call waits for the worker, and so the close comes after it
