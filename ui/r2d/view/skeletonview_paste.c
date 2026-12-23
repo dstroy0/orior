@@ -94,7 +94,11 @@ unsigned int skeletonview_paste_key(const SkeletonviewCtx *args)
     {
         // over the Dopesheet the keys go first, and over the viewport or in setup mode the transforms do
         const int keys = (shown.mode == R2D_SKELETON_EDITOR_ANIMATE) && !shown.pointed;
-        if (!(keys && EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL)) &&
+        const int keyed = keys && EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL);
+        // a picked constraint gives its settings
+        const int constrained =
+            EMBED_CALL(r2d_skeleton_constraint.copied, R2dSkeletonEditorCfg, .key = NULL, .on = !keyed);
+        if (!keyed && !constrained &&
             !EMBED_CALL(r2d_skeleton_transform.copied, R2dSkeletonEditorCfg, .key = shown.key))
         {
             (void)EMBED_CALL(r2d_skeleton_clip.copied, R2dSkeletonEditorCfg, .key = NULL);
@@ -102,6 +106,12 @@ unsigned int skeletonview_paste_key(const SkeletonviewCtx *args)
         return WORK_TAKEN;
     }
     const int pastes = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->work->name, .other = "Mod+V", .cap = 16ULL);
+    const unsigned int settings = pastes ? EMBED_CALL(r2d_skeleton_constraint.pasted, R2dSkeletonEditorCfg, .key = NULL)
+                                         : R2D_SKELETON_PASTE_NONE;
+    if (settings != R2D_SKELETON_PASTE_NONE)
+    {
+        return (settings == R2D_SKELETON_PASTE_WRITTEN) ? WORK_EDITED : WORK_TAKEN;
+    }
     return (pastes && EMBED_CALL(r2d_skeleton_transform.asked, R2dSkeletonEditorCfg, .key = shown.key)) ? WORK_TAKEN
                                                                                                         : WORK_PASSED;
 }

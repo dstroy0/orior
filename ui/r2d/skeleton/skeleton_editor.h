@@ -1690,6 +1690,14 @@ int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
 // mode. 1 where the text changed (skeleton_editor_constraint_order.c). The next one is Reset, in that file too
 int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args);
+// Copy of the settings of the picked constraint, 1 where there is one. With `on` 0 the copy goes, as another copy is
+// newer. The paste gives them to the picked constraint of the same kind, with its bones, its target and its order kept.
+// The answer is one of R2D_SKELETON_PASTE_*: NONE with nothing copied, or whether the text changed
+int r2d_skeleton_constraint_copied(const R2dSkeletonEditorCfg *args);
+#define R2D_SKELETON_PASTE_NONE 0u
+#define R2D_SKELETON_PASTE_TAKEN 1u
+#define R2D_SKELETON_PASTE_WRITTEN 2u
+unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1699,8 +1707,10 @@ typedef struct
     int (*globaled)(const R2dSkeletonEditorCfg *args);
     int (*ordered)(const R2dSkeletonEditorCfg *args);
     int (*settled)(const R2dSkeletonEditorCfg *args);
+    int (*copied)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*pasted)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonConstraintNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled);
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled, copied, pasted);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED = {
     .pressed = r2d_skeleton_constraint_pressed,
     .named = r2d_skeleton_constraint_named,
@@ -1708,6 +1718,8 @@ EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED
     .globaled = r2d_skeleton_constraint_globaled,
     .ordered = r2d_skeleton_constraint_ordered,
     .settled = r2d_skeleton_constraint_settled,
+    .copied = r2d_skeleton_constraint_copied,
+    .pasted = r2d_skeleton_constraint_pasted,
 };
 
 // What the next press on a bone or on a `slot` gives a constraint. It is the target of a new one, a target, its bones,

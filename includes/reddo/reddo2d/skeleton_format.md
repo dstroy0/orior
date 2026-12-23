@@ -740,6 +740,9 @@ The tree shows the constraints in the order in which they apply, and a new one a
 a constraint up or down in the list, and the row Constraints has Reset. Reset puts a constraint after those that move
 its target or a bone over its bones. Both write the keys `order`.
 
+Ctrl+C copies the settings of the picked constraint, and Ctrl+V gives them to another one of the same kind. That one
+keeps its bones, its target and its order. In animate mode the pasted values are changes, which Auto Key or K keys.
+
 The pencil next to a name chooses another bone or target with the next press. The pencil of the bones of a transform or of
 a path constraint takes each press. The order of the presses is the order along the path. A second press on a
 bone takes it out. The button next to Child takes the second bone of an ik out. Space and Escape end the mode.

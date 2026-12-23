@@ -6776,6 +6776,73 @@ static void choose_checked(Raster *raster, Work *work, const WindowFrame *frame,
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Copy and paste of the settings between two constraints of a kind, as Spine has them: the bones, the target and the
+// order stay. In animate mode a paste is a change that K keys. A constraint of another kind takes nothing
+static void settings_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                             const Palette *palette)
+{
+    static const char s_hatch[] = "skeleton hatch\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root\n"
+                                  "bone root.arm length 4\n"
+                                  "bone root.hand x 4 length 2\n"
+                                  "bone root.goal y 6 length 1\n"
+                                  "transform copy bones root.arm target root.goal x 3 mixX 0.5 mixY 0.25 local true\n"
+                                  "transform twin bones root.hand target root.goal order 1\n"
+                                  "physics sway bone root.arm order 2 inertia 0.5 inertiaGlobal true\n"
+                                  "physics other bone root.hand order 3\n"
+                                  "animation go\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    file_written("skel/hatch.skeleton", s_hatch);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/hatch.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/hatch.skeleton", s_hatch, 1ULL);
+    (void)editor_stepped(key, "skel/hatch.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "copy");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(key_typed(work, frame, glyphs, "Mod+C") == (int)WORK_TAKEN, "Ctrl+C copies the settings of a constraint");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "twin");
+    cli_check(
+        (key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_EDITED) &&
+            view_holds(key,
+                       "transform twin bones root.hand target root.goal order 1 local true x 3 mixX 0.5 mixY 0.25\n") &&
+            constraint_shows("Translate X", "3") && constraint_shows("Translate X Mix", "50"),
+        "Ctrl+V gives them to another one, which keeps its bones, its target and its order");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "transform twin bones root.hand target root.goal order 1\n"),
+              "one undo takes back each pasted setting");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "other");
+    cli_check((key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_TAKEN) &&
+                  view_holds(key, "physics other bone root.hand order 3\n"),
+              "a constraint of another kind takes nothing");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "sway");
+    (void)key_typed(work, frame, glyphs, "Mod+C");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "other");
+    cli_check((key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_EDITED) &&
+                  view_holds(key, "physics other bone root.hand order 3 inertia 0.5 inertiaGlobal true\n"),
+              "the checks Global go with the settings");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "go"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/hatch.skeleton");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "other");
+    cli_check((shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) &&
+                  (key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_TAKEN) && constraint_shows("Inertia", "50"),
+              "in animate mode a paste is a change that no key holds");
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "other.inertia(0.5)\n"), "K keys the pasted change");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -6896,6 +6963,7 @@ int program_main(int word_count, char **words)
     events_checked(&raster, &work, &frame, &glyphs, palette);
     constraints_checked(&raster, &work, &frame, &glyphs, palette);
     choose_checked(&raster, &work, &frame, &glyphs, palette);
+    settings_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
