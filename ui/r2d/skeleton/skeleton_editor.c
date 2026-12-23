@@ -124,6 +124,8 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->event_picked = REDDO2D_NONE;
     editor->event_row = REDDO2D_NONE;
     editor->event_name[0] = '\0';
+    editor->constraint_picked = REDDO2D_NONE;
+    editor->constraint_name[0] = '\0';
     editor->slot_picked = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->slot_drawn = 0;
@@ -364,6 +366,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_bone_keys_shown(&args->shown_out->bone);
     skeleton_editor_slot_shown(&args->shown_out->slot);
     skeleton_editor_event_shown(&args->shown_out->event);
+    skeleton_editor_constraint_shown(&args->shown_out->constraint);
     skeleton_editor_picker_shown(&args->shown_out->bone, &args->shown_out->slot, &args->shown_out->picker);
     skeleton_editor_split_shown(&args->shown_out->split);
     args->shown_out->bone_look_count = skeleton_editor_bone_looks(&args->shown_out->bone_looks);

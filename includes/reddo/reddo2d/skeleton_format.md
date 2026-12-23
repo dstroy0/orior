@@ -714,6 +714,19 @@ A playback shows the name of each event that it meets for 0.6 seconds, at the to
 of the event hides the name. The name hides too where the filters of the Dopesheet and of the Graph both leave out the
 events.
 
+A constraint shows its properties in the Inspector, in the words of Spine (`skeleton_editor_constraint.c`). A press on
+the name of a bone or of the target selects it. A mix and each other share shows from 0 to 100, and the statement holds
+it from 0 to 1. An ik of two bones has Positive and Softness, and an ik of one bone has Compress.
+
+Match of a transform constraint sets the offsets, so that they hold the first bone at its place on show. Link sliders
+moves each mix with one of them. A path constraint has the words of its modes under its spacing, its position and its
+rotate mix. Global of a physics constraint takes the value from the skeleton.
+
+In setup mode a change writes the statement of the constraint, and a value at its default has no key there. In animate
+mode a value with a timeline takes a change that no key holds. Its key button, `K` and Auto Key key each value of the
+timeline. Reset of a physics constraint has a key button alone. The wheel moves the rows where the Inspector has no room
+for them.
+
 Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. The
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
 attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder. A

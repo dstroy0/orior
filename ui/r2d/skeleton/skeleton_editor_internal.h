@@ -123,6 +123,9 @@ typedef struct
     unsigned int event_picked;
     char event_name[REDDO2D_CHAIN_BYTES];
     unsigned int event_row;
+    // the constraint that the last press picked with its name, REDDO2D_NONE for none
+    unsigned int constraint_picked;
+    char constraint_name[REDDO2D_CHAIN_BYTES];
     // The name of the skin that the last press in the tree picked, empty for none, and its row. Then come whether the
     // pane of Duplicate is open, the options that the skin has a use for, and the options that are on
     char skin_picked[REDDO2D_CHAIN_BYTES];
@@ -881,6 +884,25 @@ void skeleton_editor_event_keyed(int written);
 void skeleton_editor_event_passed(unsigned long long now_ms);
 int skeleton_editor_event_faded(unsigned long long now_ms);
 unsigned long long skeleton_editor_event_deadline(void);
+// The properties of the picked constraint into `shown_out` (skeleton_editor_constraint.c). The next calls are in that
+// file too
+void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_out);
+// The text of the number in the row `at`, NULL where it takes no change. The two calls after it put the text of the
+// open field, and step the number. Each gives 1 where the text of the view changed
+const char *skeleton_editor_constraint_text(unsigned int at);
+int skeleton_editor_constraint_typed(unsigned int at, const char *text, unsigned long long length);
+int skeleton_editor_constraint_stepped(unsigned int at, float steps);
+// the changes that no key holds put on the values of the constraints of `pose`
+void skeleton_editor_constraint_posed(Reddo2dPose *pose);
+// 1 where a constraint has a change that no key holds, and those changes lost
+int skeleton_editor_constraint_held(void);
+void skeleton_editor_constraint_cleared(void);
+// Each change then takes a key at the next put of keys. The next two put those keys and end the put, as the calls for
+// the events do
+void skeleton_editor_constraint_keying(void);
+int skeleton_editor_constraint_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
+                                   unsigned int *any);
+void skeleton_editor_constraint_keyed(int written);
 // The properties of the picked `slot` into `shown_out` (skeleton_editor_slot.c). The next calls are in that file too
 void skeleton_editor_slot_shown(R2dSkeletonSlotShown *shown_out);
 // The color 0xRRGGBBAA of the picked `slot`, or its dark color 0xRRGGBB where `dark` is 1. Setup mode writes it, and

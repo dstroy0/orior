@@ -25,17 +25,17 @@
 
 #include "../../../includes/window/input_event.h"
 
-// the record of a bone or an attachment whose statement is at the line `line` picked in the tree of `shown`.
-// The bones stand before the skins, and so the first row of that line is the record itself. A record with no row ends
+// the bones stand before the skins, and so the first row of the line is the record itself. A record with no row ends
 // the pick
-static void bones_row_picked(const R2dSkeletonEditorShown *shown, unsigned long long line)
+void skeletonview_line_picked(const SkeletonviewCtx *args)
 {
+    const R2dSkeletonEditorShown *const shown = args->shown;
     unsigned int found = shown->rows;
     for (unsigned int at = 0u; (found == shown->rows) && (at < shown->rows); at += 1u)
     {
         const unsigned int kind = shown->tree[at].kind;
-        const int own = (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_ATTACHMENT);
-        found = (own && (shown->tree[at].line == line)) ? at : found;
+        const int own = (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_ATTACHMENT);
+        found = (own && (shown->tree[at].line == args->line)) ? at : found;
     }
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = found);
 }
@@ -69,7 +69,7 @@ static unsigned long long bones_line_picked(const R2dSkeletonEditorShown *shown,
         EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line, .adds = adds);
     if (kept != 0ULL)
     {
-        bones_row_picked(shown, kept);
+        EMBED_CALL(skeletonview_line_picked, SkeletonviewCtx, .shown = shown, .line = kept);
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = kept);
     }
@@ -150,7 +150,7 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         {
             return WORK_TAKEN;
         }
-        bones_row_picked(shown, added);
+        EMBED_CALL(skeletonview_line_picked, SkeletonviewCtx, .shown = shown, .line = added);
         return EMBED_CALL(r2d_skeleton_editor.skin_linked, R2dSkeletonEditorCfg, .key = shown->key) ? WORK_EDITED
                                                                                                     : WORK_TAKEN;
     }

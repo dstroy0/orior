@@ -321,6 +321,45 @@ typedef struct
     const char *names[R2D_SKELETON_EVENT_NAMES];
 } R2dSkeletonEventShown;
 
+// The types of a row of the properties of a constraint. They are a name of a bone or a `slot`, a check, a number, a
+// choice of words, and a button. Then come the key button of Reset, and Link sliders. The most rows of a constraint
+// follow, and the most words of a choice
+#define R2D_SKELETON_CONSTRAINT_NAME 0u
+#define R2D_SKELETON_CONSTRAINT_CHECK 1u
+#define R2D_SKELETON_CONSTRAINT_NUMBER 2u
+#define R2D_SKELETON_CONSTRAINT_WORDS 3u
+#define R2D_SKELETON_CONSTRAINT_ACT 4u
+#define R2D_SKELETON_CONSTRAINT_KEY 5u
+#define R2D_SKELETON_CONSTRAINT_LINK 6u
+#define R2D_SKELETON_CONSTRAINT_ROWS 20u
+#define R2D_SKELETON_CONSTRAINT_CHOICES 4u
+
+// A row of those properties: its label, its type and its text. `lit` is 1 for a check that is on, and for a choice it
+// is the place of its word. `state` is the state of its key button, one of R2D_SKELETON_EDITOR_KEY_*.
+//
+// `global` is 0 for a row with no check Global, 1 for the check off, and 2 for it on. `locked` is 1 where the row takes
+// no change, and `beside` where it shares the line of the row before it. `words` are those of a choice, NULL past the
+// last
+typedef struct
+{
+    const char *label;
+    unsigned int type;
+    const char *text;
+    unsigned int lit;
+    unsigned int state;
+    unsigned int global;
+    int locked;
+    int beside;
+    const char *const *words;
+} R2dSkeletonConstraintRow;
+
+// the properties of the picked constraint, with 0 rows where the selection is no constraint
+typedef struct
+{
+    unsigned int rows;
+    R2dSkeletonConstraintRow row[R2D_SKELETON_CONSTRAINT_ROWS];
+} R2dSkeletonConstraintShown;
+
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar:
 // one for Rotate, and two for each of Translate, Scale and Shear. Their count follows. Last come the digits of a field
@@ -340,6 +379,8 @@ typedef struct
 #define R2D_SKELETON_FIELD_SPLIT (R2D_SKELETON_FIELD_COLOR + 1u)
 // the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor_event.c)
 #define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_SPLIT + 1u)
+// the fields of the rows of a constraint (skeleton_editor_constraint.c)
+#define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
 // the bytes of the string and of the audio path of an event, with the end
@@ -803,6 +844,7 @@ typedef struct
     R2dSkeletonBoneShown bone;
     R2dSkeletonSlotShown slot;
     R2dSkeletonEventShown event;
+    R2dSkeletonConstraintShown constraint;
     R2dSkeletonPickerShown picker;
     R2dSkeletonSplitShown split;
     // the look of each bone of the text, in its order, and their count
@@ -1623,6 +1665,32 @@ EMBED_TABLE_LAYOUT(R2dSkeletonEventNs, made, keyed);
 EMBED_TABLE_STORAGE R2dSkeletonEventNs r2d_skeleton_event EMBED_UNUSED = {
     .made = r2d_skeleton_event_made,
     .keyed = r2d_skeleton_event_keyed,
+};
+
+// A press on the row `at` of the properties of the picked constraint: a check, the word `to` of a choice, Match, or
+// Link sliders. 1 where the text changed (skeleton_editor_constraint.c). The next three are in that file too
+int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args);
+// The bones or the target of the name in the row `at`. The bones become the selection. The answer is the line of the
+// first one from 1, 0 for none
+unsigned long long r2d_skeleton_constraint_named(const R2dSkeletonEditorCfg *args);
+// The timeline of the row `at` keyed at the frame on show with its values on show. 1 where the text changed
+int r2d_skeleton_constraint_keyed(const R2dSkeletonEditorCfg *args);
+// Global of the row `at` turned in the statement. 1 where the text changed
+int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*pressed)(const R2dSkeletonEditorCfg *args);
+    unsigned long long (*named)(const R2dSkeletonEditorCfg *args);
+    int (*keyed)(const R2dSkeletonEditorCfg *args);
+    int (*globaled)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonConstraintNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled);
+EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED = {
+    .pressed = r2d_skeleton_constraint_pressed,
+    .named = r2d_skeleton_constraint_named,
+    .keyed = r2d_skeleton_constraint_keyed,
+    .globaled = r2d_skeleton_constraint_globaled,
 };
 
 // The `slot` of the row `at` under Draw Order put into the gap `to` of the list, 0 over its first row. Setup mode

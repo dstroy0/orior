@@ -1738,7 +1738,9 @@ static Rect part_room(const WindowFrame *frame, unsigned int index)
         {R2D_SKELETONVIEW_PROPERTIES, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_BONE_KEYS, R2D_SKELETONVIEW_BONE_PARTS, R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_SLOT_KEYS, R2D_SKELETONVIEW_SLOT_PARTS, R2D_PANEL_INSPECTOR},
-        {R2D_SKELETONVIEW_EVENT, R2D_SKELETON_EVENT_FIELDS, R2D_PANEL_INSPECTOR}};
+        {R2D_SKELETONVIEW_EVENT, R2D_SKELETON_EVENT_FIELDS, R2D_PANEL_INSPECTOR},
+        {R2D_SKELETONVIEW_CONSTRAINT, R2D_SKELETON_CONSTRAINT_ROWS * R2D_SKELETONVIEW_CONSTRAINT_PARTS,
+         R2D_PANEL_INSPECTOR}};
     for (unsigned long long at = 0ULL; at < (sizeof(firsts) / sizeof(firsts[0])); at += 1ULL)
     {
         if ((index >= firsts[at][0]) && (index < (firsts[at][0] + firsts[at][1])))
@@ -6421,6 +6423,205 @@ static void events_checked(Raster *raster, Work *work, const WindowFrame *frame,
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the row of the properties of the constraint on show whose label is `label`, or the count of the rows
+static unsigned int constraint_row(const char *label)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    unsigned int found = shown.constraint.rows;
+    for (unsigned int at = 0u; (found == shown.constraint.rows) && (at < shown.constraint.rows); at += 1u)
+    {
+        found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.constraint.row[at].label, .other = label,
+                           .cap = REDDO2D_CHAIN_BYTES)
+                    ? at
+                    : found;
+    }
+    return found;
+}
+
+// 1 where the row with the label `label` shows the text `text`
+static int constraint_shows(const char *label, const char *text)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    const unsigned int at = constraint_row(label);
+    return (at < shown.constraint.rows) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.constraint.row[at].text,
+                                                      .other = text, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// a press on the part `part` of the row with the label `label`
+static int constraint_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *label,
+                              unsigned int part)
+{
+    const int answer =
+        pressed(work, frame, glyphs,
+                R2D_SKELETONVIEW_CONSTRAINT + (constraint_row(label) * R2D_SKELETONVIEW_CONSTRAINT_PARTS) + part);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return answer;
+}
+
+// the text `text` typed into the field of the row with the label `label`, and put
+static int constraint_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *label, const char *text)
+{
+    (void)constraint_pressed(work, frame, glyphs, label, 0u);
+    (void)field_typed(work, frame, glyphs, text);
+    return key_typed(work, frame, glyphs, "Enter");
+}
+
+// The properties of a constraint of each kind, as Spine gives them. Setup mode writes them into the statement. Animate
+// mode holds a value with a timeline as a change, and a key button and K key it
+static void constraints_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                                const Palette *palette)
+{
+    static const char s_winch[] =
+        "skeleton winch\n"
+        "x -8\n"
+        "y -8\n"
+        "size 48 32\n"
+        "fps 2\n"
+        "bone root\n"
+        "bone root.arm length 10\n"
+        "bone root.arm.hand x 10 length 8\n"
+        "bone root.goal x 12 y 6\n"
+        "bone root.tail x 4 length 6\n"
+        "bone root.hook x 2 length 6\n"
+        "slot root.line attachment line\n"
+        "ik reach bones root.arm root.arm.hand target root.goal\n"
+        "transform copy bones root.tail target root.goal mixRotate 0 mixX 0 mixScaleX 0 mixShearY 0\n"
+        "path follow bones root.hook target root.line\n"
+        "physics sway bone root.hook\n"
+        "skin default\n"
+        "attachment root.line.line path\n"
+        "vertices 0 0 0 0 0 10 0 20 0 30 0 30\n"
+        "end\n"
+        "end\n"
+        "animation pull\n"
+        "time 0\n"
+        "root.arm.rotate(deg 0)\n"
+        "time 1\n"
+        "root.arm.rotate(deg 90)\n"
+        "end\n";
+    file_written("skel/winch.skeleton", s_winch);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/winch.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/winch.skeleton", s_winch, 1ULL);
+    (void)editor_stepped(key, "skel/winch.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "pull"));
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "reach"));
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(constraint_shows("Parent", "arm") && constraint_shows("Child", "hand") &&
+                  constraint_shows("Target", "goal") && constraint_shows("Softness", "0") &&
+                  constraint_shows("Mix", "100") && (constraint_row("Compress") == shown_read().constraint.rows) &&
+                  (shown_read().constraint.row[constraint_row("Positive")].lit == 1u),
+              "an ik of two bones shows its bones, its target, Positive, Softness and Mix, and no Compress");
+    cli_check((constraint_typed(work, frame, glyphs, "Mix", "50") == (int)WORK_EDITED) &&
+                  view_holds(key, "target root.goal mix 0.5\n") && constraint_shows("Mix", "50"),
+              "a mix on show is 100 times the mix of the statement");
+    cli_check((constraint_typed(work, frame, glyphs, "Mix", "900") == (int)WORK_EDITED) &&
+                  view_holds(key, "ik reach bones root.arm root.arm.hand target root.goal\n") &&
+                  constraint_shows("Mix", "100"),
+              "a mix is 100 at most, and at its default it has no key");
+    cli_check((constraint_pressed(work, frame, glyphs, "Positive", 0u) == (int)WORK_EDITED) &&
+                  view_holds(key, "target root.goal bendPositive false\n") &&
+                  (shown_read().constraint.row[constraint_row("Positive")].lit == 0u),
+              "Positive turns the bend of the ik");
+    arm_undone(work, frame, glyphs, key);
+    (void)constraint_pressed(work, frame, glyphs, "Target", 0u);
+    Position cursor = {0ULL, 0ULL};
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    cli_check((shown_read().constraint.rows == 0u) && shown_read().bone.offered && (cursor.line == 8ULL),
+              "a press on the name of the target selects that bone");
+
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "copy"));
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((constraint_pressed(work, frame, glyphs, "Match", 0u) == (int)WORK_EDITED) &&
+                  view_holds(key, "mixShearY 0 x -8 y -6\n") && constraint_shows("Translate X", "-8"),
+              "Match sets the offsets to the place of the first bone from the target");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "mixScaleX 0 mixShearY 0\n"), "one undo takes the offsets of Match back");
+    (void)constraint_pressed(work, frame, glyphs, "Link sliders", 0u);
+    cli_check((constraint_typed(work, frame, glyphs, "Rotate Mix", "40") == (int)WORK_EDITED) &&
+                  view_holds(key, "mixRotate 0.4 mixX 0.4 mixScaleX 0.4 mixShearY 0.4 mixY 0.4 mixScaleY 0.4\n"),
+              "Link sliders moves each mix with one of them");
+    arm_undone(work, frame, glyphs, key);
+    (void)constraint_pressed(work, frame, glyphs, "Link sliders", 0u);
+    cli_check((constraint_typed(work, frame, glyphs, "Translate X Mix", "20") == (int)WORK_EDITED) &&
+                  view_holds(key, "mixRotate 0 mixX 0.2 mixScaleX 0 mixShearY 0 mixY 0\n"),
+              "a mix of x alone leaves the mix of y as it is");
+    arm_undone(work, frame, glyphs, key);
+
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "follow"));
+    drawn(raster, work, frame, glyphs, palette);
+    const unsigned int modes = R2D_SKELETONVIEW_CONSTRAINT +
+                               ((constraint_row("Spacing") + 1u) * R2D_SKELETONVIEW_CONSTRAINT_PARTS) +
+                               R2D_SKELETONVIEW_CONSTRAINT_CHOICE;
+    cli_check(constraint_shows("Bones", "hook") && constraint_shows("Target", "line") &&
+                  (pressed(work, frame, glyphs, modes + 2u) == (int)WORK_EDITED) &&
+                  view_holds(key, "target root.line spacingMode percent\n"),
+              "a press on Percent sets the mode of the spacing");
+    cli_check((constraint_typed(work, frame, glyphs, "Position", "50") == (int)WORK_EDITED) &&
+                  view_holds(key, "spacingMode percent position 0.5\n") && constraint_shows("Position", "50"),
+              "a position in percent is a share of the path in the statement");
+
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "sway"));
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((constraint_typed(work, frame, glyphs, "Gravity", "4") == (int)WORK_EDITED) &&
+                  (constraint_pressed(work, frame, glyphs, "Gravity", R2D_SKELETONVIEW_CONSTRAINT_GLOBAL) ==
+                   (int)WORK_EDITED) &&
+                  view_holds(key, "physics sway bone root.hook gravity 4 gravityGlobal true\n") &&
+                  (shown_read().constraint.row[constraint_row("Gravity")].global == 2u),
+              "a physics constraint takes its gravity, and Global of it");
+    cli_check(constraint_pressed(work, frame, glyphs, "Gravity", R2D_SKELETONVIEW_CONSTRAINT_KEYING) !=
+                  (int)WORK_EDITED,
+              "setup mode has no key button");
+
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/winch.skeleton");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(
+        (constraint_pressed(work, frame, glyphs, "Reset", R2D_SKELETONVIEW_CONSTRAINT_KEYING) == (int)WORK_EDITED) &&
+            view_holds(key, "root.arm.rotate(deg 0)\nsway.reset()\ntime 1\n") &&
+            (shown_read().constraint.row[constraint_row("Reset")].state == R2D_SKELETON_EDITOR_KEY_KEYED),
+        "the key button of Reset puts a reset key");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "reach"));
+    (void)editor_stepped(key, "skel/winch.skeleton");
+    cli_check((shown_read().constraint.row[constraint_row("Mix")].state == R2D_SKELETON_EDITOR_KEY_NONE) &&
+                  shown_read().constraint.row[constraint_row("Uniform")].locked,
+              "animate mode has a key button for the mix, and Uniform takes no change");
+    cli_check((constraint_typed(work, frame, glyphs, "Mix", "25") != (int)WORK_EDITED) &&
+                  constraint_shows("Mix", "25") &&
+                  (shown_read().constraint.row[constraint_row("Mix")].state == R2D_SKELETON_EDITOR_KEY_CHANGED),
+              "a mix in animate mode is a change that no key holds");
+    cli_check(
+        (constraint_pressed(work, frame, glyphs, "Mix", R2D_SKELETONVIEW_CONSTRAINT_KEYING) == (int)WORK_EDITED) &&
+            view_holds(key, "root.arm.rotate(deg 0)\nreach.mix(0.25 0 true false false)\ntime 1\n") &&
+            (shown_read().constraint.row[constraint_row("Mix")].state == R2D_SKELETON_EDITOR_KEY_KEYED),
+        "the key button keys each value of the mix of an ik");
+    cli_check((shown_read().sheet_rows >= 2u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().sheet[1].name, .other = "reach",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "the Dopesheet has a row for the constraint");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(constraint_shows("Mix", "100"), "setup mode shows the mix of the statement");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    cli_check(constraint_shows("Mix", "25"), "animate mode shows the mix of the key");
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
+    (void)constraint_typed(work, frame, glyphs, "Mix", "75");
+    cli_check((k_typed(work, frame, glyphs) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nreach.mix(0.75 0 true false false)\n"),
+              "K keys the change of a constraint");
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
+    (void)constraint_typed(work, frame, glyphs, "Mix", "60");
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 1u);
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
+    cli_check(constraint_shows("Mix", "25"), "a change of the frame on show loses a change that no key holds");
+    drawn(raster, work, frame, glyphs, palette);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -6539,6 +6740,7 @@ int program_main(int word_count, char **words)
     slot_keys_checked(&raster, &work, &frame, &glyphs, palette);
     draw_order_checked(&raster, &work, &frame, &glyphs, palette);
     events_checked(&raster, &work, &frame, &glyphs, palette);
+    constraints_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

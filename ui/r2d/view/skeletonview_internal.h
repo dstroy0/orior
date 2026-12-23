@@ -149,6 +149,7 @@ typedef struct
     Rect bone_pane[R2D_SKELETONVIEW_BONE_PANE_PARTS];
     Rect slot_keys[R2D_SKELETONVIEW_SLOT_PARTS];
     Rect event[R2D_SKELETON_EVENT_FIELDS];
+    Rect constraint[R2D_SKELETON_CONSTRAINT_ROWS * R2D_SKELETONVIEW_CONSTRAINT_PARTS];
     Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -742,6 +743,21 @@ int skeletonview_event_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_event_press(const SkeletonviewCtx *args);
 void skeletonview_event_draw(const SkeletonviewCtx *args);
 void skeletonview_event_names_draw(const SkeletonviewCtx *args);
+
+// The height of the lines of a constraint in the Inspector, 0 where none shows (skeletonview_constraint.c). The next
+// five lay the rows out, give the part under the pointer, press it, move the lines for the wheel, and draw them
+int skeletonview_constraint_height(const SkeletonviewCtx *args);
+void skeletonview_constraint_laid(const SkeletonviewCtx *args);
+int skeletonview_constraint_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_constraint_press(const SkeletonviewCtx *args);
+int skeletonview_constraint_wheel(const SkeletonviewCtx *args);
+void skeletonview_constraint_draw(const SkeletonviewCtx *args);
+// the word `text` of a property that takes no change drawn in `rect`, on the idle selection where it is `lit`
+// (skeletonview_slot_keys.c)
+void skeletonview_word_locked_draw(const SkeletonviewCtx *args);
+// The record of a bone, a `slot` or an attachment whose statement is at the line `line` picked in the tree of `shown`
+// (skeletonview_bones.c)
+void skeletonview_line_picked(const SkeletonviewCtx *args);
 void skeletonview_clear_draw(const SkeletonviewCtx *args);
 // The open pane of the Inspector laid out (skeletonview_bone_pane.c). The next five find its part under the pointer,
 // take a press, a move and a key, and draw it. They are in that file too

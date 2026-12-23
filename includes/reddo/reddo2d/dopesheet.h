@@ -388,6 +388,7 @@ struct Reddo2dDopesheetCfg
     const float *numbers_read;
     const unsigned int *order_read;
     unsigned int event;
+    unsigned int constraint;
     const double *amounts_read;
     const char *string_read;
     unsigned int string_length;
@@ -448,6 +449,23 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .ordered = reddo2d_dopesheet_ordered,
     .reordered = reddo2d_dopesheet_reordered,
     .evented = reddo2d_dopesheet_evented,
+};
+
+// A key of the constraint `constraint` on the timeline `timeline`, put among the `entries_count` keys at `entries` of a
+// take at the frame `frame`. The values at `amounts_read` go into it in the order of its statement, a truth as 1 or 0.
+// The rest goes as for a key of an event.
+//
+// The answer is 1. It is 0 where there is no such constraint, its kind has no such timeline, or a room is full
+// (dopesheet_constraint.c)
+int reddo2d_dopesheet_constrained(const Reddo2dDopesheetCfg *args);
+
+typedef struct
+{
+    int (*keyed)(const Reddo2dDopesheetCfg *args);
+} Reddo2dDopesheetConstraintNs;
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetConstraintNs, keyed);
+EMBED_TABLE_STORAGE Reddo2dDopesheetConstraintNs reddo2d_dopesheet_constraint EMBED_UNUSED = {
+    .keyed = reddo2d_dopesheet_constrained,
 };
 
 #endif

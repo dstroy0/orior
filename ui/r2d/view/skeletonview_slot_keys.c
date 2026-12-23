@@ -204,17 +204,10 @@ void skeletonview_clear_draw(const SkeletonviewCtx *args)
     }
 }
 
-// the word `text` of a property in `rect`, lit where it is on. A property with a lock stands in the second text color
-static void slot_word_draw(const SkeletonviewCtx *args)
+void skeletonview_word_locked_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const Palette *const palette = work->palette;
-    if (!args->shown->slot.locked)
-    {
-        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = args->rect, .text = args->text,
-                   .lit = args->lit);
-        return;
-    }
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect,
                .color = (args->lit != 0ULL) ? palette->selection_idle : palette->surface);
@@ -222,6 +215,17 @@ static void slot_word_draw(const SkeletonviewCtx *args)
                .text = args->text,
                .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = REDDO2D_CHAIN_BYTES),
                .color = palette->text_3);
+}
+
+// the word `text` of a property in `rect`, lit where it is on. A property with a lock stands in the third text color
+static void slot_word_draw(const SkeletonviewCtx *args)
+{
+    if (args->shown->slot.locked)
+    {
+        skeletonview_word_locked_draw(args);
+        return;
+    }
+    skeletonview_word_draw(args);
 }
 
 void skeletonview_slot_keys_draw(const SkeletonviewCtx *args)

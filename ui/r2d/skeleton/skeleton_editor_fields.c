@@ -34,7 +34,13 @@ static unsigned int field_number(unsigned int field)
 // 1 where the field `field` is one of an event
 static int field_evented(unsigned int field)
 {
-    return field >= R2D_SKELETON_FIELD_EVENT;
+    return (field >= R2D_SKELETON_FIELD_EVENT) && (field < R2D_SKELETON_FIELD_CONSTRAINT);
+}
+
+// 1 where the field `field` is one of a constraint
+static int field_constrained(unsigned int field)
+{
+    return field >= R2D_SKELETON_FIELD_CONSTRAINT;
 }
 
 // 1 where the field `field` has a text of an event, which takes each byte but a quote and a control byte
@@ -64,6 +70,10 @@ static void field_value_opened(unsigned int field)
     else if (field_evented(field))
     {
         text = skeleton_editor_event_text(field - R2D_SKELETON_FIELD_EVENT);
+    }
+    else if (field_constrained(field))
+    {
+        text = skeleton_editor_constraint_text(field - R2D_SKELETON_FIELD_CONSTRAINT);
     }
     else
     {
@@ -165,6 +175,11 @@ static int field_put(void)
     {
         return skeleton_editor_event_typed(field - R2D_SKELETON_FIELD_EVENT, editor->field_text, editor->field_length);
     }
+    if (field_constrained(field))
+    {
+        return skeleton_editor_constraint_typed(field - R2D_SKELETON_FIELD_CONSTRAINT, editor->field_text,
+                                                editor->field_length);
+    }
     if (field >= R2D_SKELETON_FIELD_VALUES)
     {
         return skeleton_editor_value_typed(field - R2D_SKELETON_FIELD_VALUES, editor->field_text, editor->field_length);
@@ -213,6 +228,10 @@ static int field_stepped(const char *name)
             if (field_evented(field))
             {
                 changed = skeleton_editor_event_stepped(field - R2D_SKELETON_FIELD_EVENT, share);
+            }
+            else if (field_constrained(field))
+            {
+                changed = skeleton_editor_constraint_stepped(field - R2D_SKELETON_FIELD_CONSTRAINT, share);
             }
             else
             {

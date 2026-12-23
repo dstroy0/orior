@@ -221,6 +221,14 @@
 #define R2D_SKELETONVIEW_SPLIT_PARTS 7u
 // the fields of an event in the Inspector from R2D_SKELETONVIEW_EVENT, in the order of R2D_SKELETON_EVENT_*
 #define R2D_SKELETONVIEW_EVENT 0x1E00000u
+// The parts of the rows of a constraint in the Inspector from R2D_SKELETONVIEW_CONSTRAINT, and the count of the parts
+// of a row. Its property comes first, then its key button and Global. The words of its choice follow, and then its
+// label
+#define R2D_SKELETONVIEW_CONSTRAINT 0x1F00000u
+#define R2D_SKELETONVIEW_CONSTRAINT_KEYING 1u
+#define R2D_SKELETONVIEW_CONSTRAINT_GLOBAL 2u
+#define R2D_SKELETONVIEW_CONSTRAINT_CHOICE 3u
+#define R2D_SKELETONVIEW_CONSTRAINT_PARTS 8u
 // The properties of a `slot` in the Inspector from R2D_SKELETONVIEW_SLOT_KEYS. First come the check Alpha of Separate,
 // the button of the color with its alpha, and the key button beside it. With Separate on, the button of the color with
 // no alpha follows. Then come the button of the dark color, the key button of the color, Tint Black, and Blending
