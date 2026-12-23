@@ -1931,3 +1931,48 @@ void test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it(void)
     TEST_ASSERT_GREATER_THAN_UINT(0u, paragraphs_parted("0"));
     TEST_ASSERT_EQUAL_UINT(0u, paragraphs_parted("10000"));
 }
+
+// the first picture that `options` sets the test's PNG with, copied into `picture`, and the count of the pictures
+static unsigned int pictures_set(const char *options, CliPreviewItem *picture)
+{
+    char whole[512];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics");
+    mmgr_line_put(&line, options);
+    mmgr_line_put(&line, "{twiddle_group_in_field}\n\\end{document}\n");
+    const unsigned long long length = mmgr_line_finish(&line);
+    TEST_ASSERT_TRUE(length != 0ULL);
+    CliPreviewItems items = {0};
+    // the suite runs in build/cli_unit, two folders under the tree's top
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = whole, .length = length,
+                                        .folder = "../../theory/theory/cryptography/twiddle_constants",
+                                        .plugin = "tex", .items = &items));
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        if (item.type == CLI_PREVIEW_ITEM_PICTURE)
+        {
+            *picture = (count == 0u) ? item : *picture;
+            count += 1u;
+        }
+    }
+    released(&items);
+    return count;
+}
+
+void test_a_png_sets_as_a_picture_of_its_size_and_its_scale(void)
+{
+    CliPreviewItem natural = {0};
+    CliPreviewItem half = {0};
+    CliPreviewItem wide = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, pictures_set("", &natural));
+    TEST_ASSERT_TRUE(natural.length > 0u);
+    TEST_ASSERT_EQUAL_UINT(1u, pictures_set("[scale=0.5]", &half));
+    TEST_ASSERT_INT_WITHIN(1, natural.width / 2, half.width);
+    TEST_ASSERT_INT_WITHIN(1, natural.height / 2, half.height);
+    // a width in points is in the items' hundredths, and the height keeps the file's proportions
+    TEST_ASSERT_EQUAL_UINT(1u, pictures_set("[width=100pt]", &wide));
+    TEST_ASSERT_EQUAL_INT(10000, wide.width);
+    TEST_ASSERT_INT_WITHIN(1, (int)((10000LL * natural.height) / natural.width), wide.height);
+}

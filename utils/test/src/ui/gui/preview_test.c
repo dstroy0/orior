@@ -6,13 +6,16 @@
 // further than the last item fills the rectangle; nothing is drawn outside the rectangle, the draw starting at the item
 // the CLI finds for the top; a press on a link passes the CLI's answer on and a press elsewhere does nothing; the
 // cursor's line draws its block's mark; and a scroll of the editor moves the preview's top with no scroll going back to
-// the editor
+// the editor. A picture of a LaTeX text draws its pixels, whole and cut by the rectangle
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"
 
 static char s_root[PATH_MAX_LEN];
+
+// a PNG of 8 by 8 pixels, its left half red and its right half blue
+static const unsigned char s_picture[] = {0x89u, 0x50u, 0x4eu, 0x47u, 0x0du, 0x0au, 0x1au, 0x0au, 0x00u, 0x00u, 0x00u, 0x0du, 0x49u, 0x48u, 0x44u, 0x52u, 0x00u, 0x00u, 0x00u, 0x08u, 0x00u, 0x00u, 0x00u, 0x08u, 0x08u, 0x02u, 0x00u, 0x00u, 0x00u, 0x4bu, 0x6du, 0x29u, 0xdcu, 0x00u, 0x00u, 0x00u, 0x14u, 0x49u, 0x44u, 0x41u, 0x54u, 0x78u, 0xdau, 0x63u, 0xf8u, 0xcfu, 0xc0u, 0x00u, 0x47u, 0x48u, 0xccu, 0xffu, 0x0cu, 0x43u, 0x4bu, 0x02u, 0x00u, 0xe9u, 0x30u, 0x3fu, 0xc1u, 0xc8u, 0x38u, 0x46u, 0xb3u, 0x00u, 0x00u, 0x00u, 0x00u, 0x49u, 0x45u, 0x4eu, 0x44u, 0xaeu, 0x42u, 0x60u, 0x82u};
 
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
@@ -34,6 +37,21 @@ static unsigned int drawn_in(const Raster *raster, Rect rect)
         {
             // the rectangle is inside the raster
             count += (raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x] != 0u) ? 1u : 0u;
+        }
+    }
+    return count;
+}
+
+// how many pixels of `raster` in the rectangle `rect` have the color `color`
+static unsigned int colored_in(const Raster *raster, Rect rect, Color color)
+{
+    unsigned int count = 0u;
+    for (int y = rect.y; y < rect.y + rect.height; y += 1)
+    {
+        for (int x = rect.x; x < rect.x + rect.width; x += 1)
+        {
+            // the rectangle is inside the raster
+            count += (raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x] == color) ? 1u : 0u;
         }
     }
     return count;
@@ -255,6 +273,42 @@ int program_main(int word_count, char **words)
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(key, &frame, now_ms);
     cli_check(editor_view_top(&(ViewAtCfg){.key = key}) == 30ULL, "and no scroll goes back to the editor");
+
+    // a PNG of a LaTeX text draws its own pixels on its place
+    char picture_path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes/halves.png",
+               .joined = picture_path);
+    cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = picture_path,
+                         .bytes = (const char *)(const void *)s_picture, .size = sizeof(s_picture)),
+              "the picture is written");
+    file_written("notes/picture.tex", "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+                                      "\\includegraphics[width=200pt]{halves}\n\\newpage\nSecond\n\\newpage\nThird\n\\end{document}\n");
+    why.at = 0ULL;
+    const int tex_place = view_file_open(s_root, "notes/picture.tex", 40u, 120u, NULL, &why);
+    char tex_key[NAME_MAX_LEN];
+    cli_check((tex_place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)tex_place, .key_out = tex_key}),
+              "the LaTeX text opens as a view");
+    now_ms += CLI_PREVIEW_LOOK_MS;
+    (void)EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = tex_key, .root = s_root, .now_ms = now_ms,
+                     .width_px = frame.preview.width, .height_px = frame.preview.height, .scale = frame.scale);
+    drawn(&raster, &glyphs, palette, &frame);
+    const Color red = FORMATS_RGB(0xffu, 0u, 0u);
+    const Color blue = FORMATS_RGB(0u, 0u, 0xffu);
+    const unsigned int reds = colored_in(&raster, frame.preview, red);
+    const unsigned int blues = colored_in(&raster, frame.preview, blue);
+    cli_check((reds > 1000u) && (blues > 1000u), "a picture of a LaTeX text draws both of its halves");
+    cli_check(((reds > blues) ? reds - blues : blues - reds) <= reds / 20u, "and its halves are of one size");
+    // the picture scrolled over the top of the rectangle draws the part that shows, and nothing over the top
+    unsigned int rows = 0u;
+    while ((colored_in(&raster, frame.preview, red) > ((reds / 4u) * 3u)) && (rows < 40u))
+    {
+        (void)EMBED_CALL(gui_preview.wheel, GuiPreviewCfg, .frame = &frame, .rows = 1);
+        drawn(&raster, &glyphs, palette, &frame);
+        rows += 1u;
+    }
+    const unsigned int left = colored_in(&raster, frame.preview, red);
+    cli_check((left > 0u) && (left <= ((reds / 4u) * 3u)) && (drawn_in(&raster, over) == 0u),
+              "a picture cut by the top of the rectangle draws the rest of it");
 
     raster.pixels = NULL;
     EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);

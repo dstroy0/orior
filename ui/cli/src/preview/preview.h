@@ -50,13 +50,15 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_SHARE_KEY "preview.share"
 #define CLI_PREVIEW_LOOK_MS 200ULL
 
-// the types of item: a run of text, a box, a rule, and a block's rectangle. Also a line segment, from its corner across
-// its width and height. The window draws the rectangle only while it has the mark
+// The types of item: a run of text, a box, a rule, and a block's rectangle. Also a line segment, from its corner across
+// its width and height. The window draws the rectangle only while it has the mark. Last, a picture, whose text is the
+// path of its PNG file and which fills its rectangle
 #define CLI_PREVIEW_ITEM_TEXT 0u
 #define CLI_PREVIEW_ITEM_BOX 1u
 #define CLI_PREVIEW_ITEM_RULE 2u
 #define CLI_PREVIEW_ITEM_SEGMENT 3u
 #define CLI_PREVIEW_ITEM_BLOCK 4u
+#define CLI_PREVIEW_ITEM_PICTURE 5u
 
 // the faces that a run uses: the interface's sans, the code face and the math face of the tree. Then the serif of the
 // LaTeX preview's roman text. A run of the math face has its baseline at the foot of its rectangle. Also the flags of

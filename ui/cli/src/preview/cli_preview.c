@@ -822,7 +822,7 @@ const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args)
     s_row = (CliPreviewItem){0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(args->at), .dst = &s_row, .bytes = sizeof(s_row)});
-    if (s_row.type == CLI_PREVIEW_ITEM_TEXT)
+    if ((s_row.type == CLI_PREVIEW_ITEM_TEXT) || (s_row.type == CLI_PREVIEW_ITEM_PICTURE))
     {
         s_row.length = (s_row.length < CLI_PREVIEW_ROW_TEXT) ? s_row.length : CLI_PREVIEW_ROW_TEXT;
         if (s_row.length != 0u)

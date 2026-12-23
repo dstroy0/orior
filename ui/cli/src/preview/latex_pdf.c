@@ -11,6 +11,7 @@
 #include "latex_pdf.h"
 
 #include "latex_faces.h"
+#include "latex_pictures.h"
 #include "preview_latex.h"
 
 #include "../../../../includes/editor/document.h"
@@ -51,7 +52,8 @@ typedef struct
 } PdfFile;
 
 // The state of one write: the PDF, the offsets of its objects, the files and the marks of their glyphs. Then the items
-// and their text read out of its cell
+// and their text read out of its cell. Last, the row of the first item of each picture, their count, and their first
+// object
 typedef struct
 {
     PlatformText out;
@@ -60,6 +62,9 @@ typedef struct
     unsigned int *marks;
     const CliPreviewItems *items;
     const char *text;
+    unsigned int *picture;
+    unsigned int pictures;
+    unsigned int first_picture;
 } PdfWrite;
 
 // the 16 bits of the font at `at`, high byte first
@@ -180,10 +185,10 @@ static void pdf_object(PdfWrite *write, unsigned int number)
     mmgr_line_put(&write->out.line, " 0 obj\n");
 }
 
-// The object `number` as a stream of `size` bytes of `data`, in a zlib stream where the deflate fits. `length1` goes in
-// its dictionary as /Length1 where it is not 0. 1, or 0 where the pool cannot meet the deflate's cell
+// The object `number` as a stream of `size` bytes of `data`, in a zlib stream where the deflate fits. The entries
+// `entries` go in its dictionary after the length. 1, or 0 where the pool cannot meet the deflate's cell
 static int pdf_stream(PdfWrite *write, unsigned int number, const unsigned char *data, unsigned long long size,
-                      unsigned long long length1)
+                      const char *entries)
 {
     // the fixed codes take 9 bits at most for each byte, and the zlib stream adds 2 bytes before and 4 after
     const unsigned long long capacity = size + (size / 8ULL) + 64ULL;
@@ -213,11 +218,7 @@ static int pdf_stream(PdfWrite *write, unsigned int number, const unsigned char 
     {
         mmgr_line_decimal(out, size, 1u);
     }
-    if (length1 != 0ULL)
-    {
-        mmgr_line_put(out, " /Length1 ");
-        mmgr_line_decimal(out, length1, 1u);
-    }
+    mmgr_line_put(out, entries);
     mmgr_line_put(out, " >>\nstream\n");
     // a stream's bytes go in as they are, each a char of the PDF
     (void)mmgr_line_put_n(out, (deflated != 0ULL) ? (const char *)packed : (const char *)data,
@@ -588,7 +589,7 @@ static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int numbe
     mmgr_line_put(out, "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
     const int whole = mmgr_line_ok(out);
     const int put =
-        whole && pdf_stream(write, number, (const unsigned char *)cmap.cell, platform_text_size(&cmap), 0ULL);
+        whole && pdf_stream(write, number, (const unsigned char *)cmap.cell, platform_text_size(&cmap), "");
     platform_text_ended(&cmap);
     return put;
 }
@@ -688,7 +689,12 @@ static int pdf_font(PdfWrite *write, unsigned int file)
         }
         memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = size});
         (void)pdf_subset(font, marks, cell);
-        put = pdf_stream(write, first + 3u, cell, size, size);
+        char entries[40];
+        VerbaLinea line = {entries, sizeof(entries), 0ULL};
+        mmgr_line_put(&line, " /Length1 ");
+        mmgr_line_decimal(&line, size, 1u);
+        (void)mmgr_line_finish(&line);
+        put = pdf_stream(write, first + 3u, cell, size, entries);
         g_platform_guard->buf_release(cell, g_preview_owner);
     }
     else
@@ -747,6 +753,89 @@ static void pdf_run(const PdfWrite *write, const CliPreviewItem *item, const lon
     mmgr_line_put(annots, ") >> >>\n");
 }
 
+// the place of the picture `item` among the pictures of the write, their count where none has its path
+static unsigned int pdf_picture_of(const PdfWrite *write, const CliPreviewItem *item)
+{
+    for (unsigned int at = 0u; at < write->pictures; at += 1u)
+    {
+        const CliPreviewItem other = pdf_item(write->items, write->picture[at]);
+        if ((other.length == item->length) &&
+            (memor.cmp(&(MemoriaCfg){
+                 .src = write->text + other.text, .other = write->text + item->text, .bytes = item->length}) == 0))
+        {
+            return at;
+        }
+    }
+    return write->pictures;
+}
+
+// The pictures of the items listed, each path once. The rows go in a cell of their count. 1, or 0 where the pool cannot
+// meet it
+static int pdf_pictures_listed(PdfWrite *write)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < write->items->items; at += 1u)
+    {
+        count += (pdf_item(write->items, at).type == CLI_PREVIEW_ITEM_PICTURE) ? 1u : 0u;
+    }
+    write->picture =
+        g_platform_guard->temporary_buf_alloc(((unsigned long long)count + 1ULL) * sizeof(unsigned int), g_preview_owner);
+    if (write->picture == NULL)
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < write->items->items; at += 1u)
+    {
+        const CliPreviewItem item = pdf_item(write->items, at);
+        if ((item.type == CLI_PREVIEW_ITEM_PICTURE) && (pdf_picture_of(write, &item) == write->pictures))
+        {
+            write->picture[write->pictures] = at;
+            write->pictures += 1u;
+        }
+    }
+    return 1;
+}
+
+// The picture at the place `at` as an image of the PDF, at the size of its file. A file that does not read gives one
+// white pixel. 1, or 0 where the pool cannot meet the cells
+static int pdf_picture(PdfWrite *write, unsigned int at)
+{
+    const CliPreviewItem item = pdf_item(write->items, write->picture[at]);
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    (void)mmgr_line_put_n(&line, write->text + item.text, item.length);
+    Raster picture = {0};
+    const int read = (mmgr_line_finish(&line) != 0ULL) && latex_picture_read(path, &picture);
+    const unsigned int width = read ? picture.width : 1u;
+    const unsigned int height = read ? picture.height : 1u;
+    const unsigned long long pixels = (unsigned long long)width * height;
+    unsigned char *const samples = g_platform_guard->temporary_buf_alloc(pixels * 3ULL, g_preview_owner);
+    int put = 0;
+    if (samples != NULL)
+    {
+        for (unsigned long long pixel = 0ULL; pixel < pixels; pixel += 1ULL)
+        {
+            const Color color = read ? picture.pixels[pixel] : FORMATS_RGB(0xffu, 0xffu, 0xffu);
+            // each channel is a byte
+            samples[3ULL * pixel] = (unsigned char)RED_OF(color);
+            samples[(3ULL * pixel) + 1ULL] = (unsigned char)GREEN_OF(color);
+            samples[(3ULL * pixel) + 2ULL] = (unsigned char)BLUE_OF(color);
+        }
+        char entries[128];
+        VerbaLinea named = {entries, sizeof(entries), 0ULL};
+        mmgr_line_put(&named, " /Type /XObject /Subtype /Image /Width ");
+        mmgr_line_decimal(&named, width, 1u);
+        mmgr_line_put(&named, " /Height ");
+        mmgr_line_decimal(&named, height, 1u);
+        mmgr_line_put(&named, " /ColorSpace /DeviceRGB /BitsPerComponent 8");
+        put = (mmgr_line_finish(&named) != 0ULL) &&
+              pdf_stream(write, write->first_picture + at, samples, pixels * 3ULL, entries);
+    }
+    g_platform_guard->buf_release(samples, g_preview_owner);
+    latex_picture_released(&picture);
+    return put;
+}
+
 // The page `page` drawn into `content`, each item that stands on it at its place, and its links into `annots`
 static void pdf_page(PdfWrite *write, unsigned int page, VerbaLinea *content, VerbaLinea *annots)
 {
@@ -786,6 +875,21 @@ static void pdf_page(PdfWrite *write, unsigned int page, VerbaLinea *content, Ve
             pdf_rectangle(content, place[0] + (border / 2LL), place[1] + (border / 2LL), place[2] - place[0] - border,
                           place[3] - place[1] - border);
             mmgr_line_put(content, " re S\n");
+        }
+        if (item.type == CLI_PREVIEW_ITEM_PICTURE)
+        {
+            // an image fills the unit square, which the matrix lays on the item's place
+            mmgr_line_put(content, "q ");
+            pdf_number(content, place[2] - place[0]);
+            mmgr_line_put(content, " 0 0 ");
+            pdf_number(content, place[3] - place[1]);
+            mmgr_line_ch(content, ' ');
+            pdf_number(content, place[0]);
+            mmgr_line_ch(content, ' ');
+            pdf_number(content, place[1]);
+            mmgr_line_put(content, " cm /I");
+            mmgr_line_decimal(content, pdf_picture_of(write, &item), 1u);
+            mmgr_line_put(content, " Do Q\n");
         }
         if (item.type == CLI_PREVIEW_ITEM_SEGMENT)
         {
@@ -845,7 +949,21 @@ static int pdf_pages(PdfWrite *write, unsigned int first_page, const char *resou
         pdf_number(out, pdf_milli(items->page_height));
         mmgr_line_put(out, "] /Resources << /Font << ");
         mmgr_line_put(out, resources);
-        mmgr_line_put(out, ">> >> /Contents ");
+        mmgr_line_put(out, ">> ");
+        if (write->pictures != 0u)
+        {
+            mmgr_line_put(out, "/XObject << ");
+            for (unsigned int picture = 0u; picture < write->pictures; picture += 1u)
+            {
+                mmgr_line_put(out, "/I");
+                mmgr_line_decimal(out, picture, 1u);
+                mmgr_line_ch(out, ' ');
+                mmgr_line_decimal(out, write->first_picture + picture, 1u);
+                mmgr_line_put(out, " 0 R ");
+            }
+            mmgr_line_put(out, ">> ");
+        }
+        mmgr_line_put(out, ">> /Contents ");
         mmgr_line_decimal(out, number + 1u, 1u);
         mmgr_line_put(out, " 0 R");
         const unsigned long long links = platform_text_size(&annots);
@@ -857,21 +975,21 @@ static int pdf_pages(PdfWrite *write, unsigned int first_page, const char *resou
         }
         mmgr_line_put(out, " >>\nendobj\n");
         put = put &&
-              pdf_stream(write, number + 1u, (const unsigned char *)content.cell, platform_text_size(&content), 0ULL);
+              pdf_stream(write, number + 1u, (const unsigned char *)content.cell, platform_text_size(&content), "");
     }
     platform_text_ended(&annots);
     platform_text_ended(&content);
     return put;
 }
 
-// The PDF of `items` written into the write's text: the catalog, the page tree, the information, the fonts, then the
-// pages. 1, or 0 where the pool cannot meet the cells
+// The PDF of `items` written into the write's text: the catalog, the page tree, the information, the fonts, the
+// pictures, then the pages. 1, or 0 where the pool cannot meet the cells
 static int pdf_document(PdfWrite *write, const char *title)
 {
     const CliPreviewItems *const items = write->items;
     VerbaLinea *const out = &write->out.line;
     // 1 is the catalog, 2 the page tree and 3 the information. Five objects follow for each file that a run uses,
-    // then a page and its contents for each page
+    // and one for each picture. Then come a page and its contents for each page
     unsigned int fonts = 0u;
     char resources[16u * LATEX_FILES];
     VerbaLinea named = {resources, sizeof(resources), 0ULL};
@@ -890,7 +1008,8 @@ static int pdf_document(PdfWrite *write, const char *title)
         mmgr_line_put(&named, " 0 R ");
     }
     (void)mmgr_line_finish(&named);
-    const unsigned int first_page = 4u + (5u * fonts);
+    write->first_picture = 4u + (5u * fonts);
+    const unsigned int first_page = write->first_picture + write->pictures;
     const unsigned int objects = first_page - 1u + (2u * items->pages);
     write->offsets = g_platform_guard->temporary_buf_alloc((unsigned long long)objects * sizeof(unsigned long long),
                                                            g_preview_owner);
@@ -920,6 +1039,10 @@ static int pdf_document(PdfWrite *write, const char *title)
     for (unsigned int file = 0u; put && (file < LATEX_FILES); file += 1u)
     {
         put = !write->files[file].used || pdf_font(write, file);
+    }
+    for (unsigned int at = 0u; put && (at < write->pictures); at += 1u)
+    {
+        put = pdf_picture(write, at);
     }
     put = put && pdf_pages(write, first_page, resources);
     const unsigned long long xref = platform_text_size(&write->out);
@@ -993,7 +1116,9 @@ static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *
                 pdf_components(write->files[file].font, marks + write->files[file].base);
             }
         }
-        written = pdf_document(write, (args->title != NULL) ? args->title : "") && mmgr_line_ok(&write->out.line);
+        written = pdf_pictures_listed(write) && pdf_document(write, (args->title != NULL) ? args->title : "") &&
+                  mmgr_line_ok(&write->out.line);
+        g_platform_guard->buf_release(write->picture, g_preview_owner);
     }
     const char *const bytes = written ? platform_text_bytes(&write->out) : NULL;
     if (bytes == NULL)

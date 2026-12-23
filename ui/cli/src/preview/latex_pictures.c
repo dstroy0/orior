@@ -1,0 +1,188 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG file. latex_faces.c gives the shape of the
+// table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in a cell of their
+// count, and the file's bytes in a temporary cell that the read gives back
+#include "latex_pictures.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/formats/png/png.h"
+
+#include "preview.h"
+
+// the bytes of a PNG file up to the end of its size, and the largest side of a raster that the window stretches
+#define PICTURE_HEAD 24u
+#define PICTURE_SIDE 16384u
+
+// One picture that the window keeps: its path, the time of its file's last write, and the size of the place that it
+// reads for. Then its raster, with no pixels where the file does not read, and whether a draw took it since the last
+// layout
+typedef struct
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long modified;
+    unsigned int width;
+    unsigned int height;
+    Raster raster;
+    int drawn;
+} LatexPicture;
+
+static LatexPicture s_pictures[LATEX_PICTURES];
+static unsigned int s_picture_count;
+
+// the number of four bytes at `bytes`, the first the highest, as PNG writes it
+static unsigned int picture_word(const unsigned char *bytes)
+{
+    return ((unsigned int)bytes[0] << 24u) | ((unsigned int)bytes[1] << 16u) | ((unsigned int)bytes[2] << 8u) |
+           (unsigned int)bytes[3];
+}
+
+// Each pixel of `picture` put on white by its alpha. Each pixel is then opaque
+static void picture_on_white(Raster *picture)
+{
+    const unsigned long long count = (unsigned long long)picture->width * picture->height;
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        const Color color = picture->pixels[at];
+        const unsigned int alpha = ALPHA_OF(color);
+        if (alpha != 0xffu)
+        {
+            // a channel by its alpha with the white by the rest is 255 times 255 at most
+            const unsigned int white = (0xffu * (0xffu - alpha)) + 127u;
+            picture->pixels[at] =
+                FORMATS_RGB(((RED_OF(color) * alpha) + white) / 0xffu, ((GREEN_OF(color) * alpha) + white) / 0xffu,
+                            ((BLUE_OF(color) * alpha) + white) / 0xffu);
+        }
+    }
+}
+
+// The PNG file at `path` read into `picture`, inside `width_max` by `height_max`. Its pixels go in a persistent cell
+// where `kept`, as each frame of the window draws from them and no call holds their lifetime. Else they go in a
+// temporary cell. 1, or 0 with each cell given back
+static int picture_read_at(const char *path, Raster *picture, unsigned int width_max, unsigned int height_max, int kept)
+{
+    *picture = (Raster){0};
+    unsigned char head[PICTURE_HEAD];
+    unsigned long long got = 0ULL;
+    unsigned long long size = 0ULL;
+    if (!platform_file_size(path, &size) || !platform_file_read_at(path, 0ULL, head, sizeof(head), &got) ||
+        (got < sizeof(head)) ||
+        (memor.cmp(&(MemoriaCfg){.src = head, .other = "\x89PNG\r\n\x1a\n", .bytes = 8u}) != 0))
+    {
+        return 0;
+    }
+    const unsigned int across = picture_word(head + 16u);
+    const unsigned int down = picture_word(head + 20u);
+    if ((across == 0u) || (down == 0u) || (across > PNG_SIDE_MAX) || (down > PNG_SIDE_MAX))
+    {
+        return 0;
+    }
+    const unsigned int width = (width_max < across) ? width_max : across;
+    const unsigned int height = (height_max < down) ? height_max : down;
+    const unsigned long long capacity = (unsigned long long)width * height;
+    const unsigned long long pixel_bytes = capacity * sizeof(Color);
+    // the pixels' cell comes before the file's, thus the file's goes back first
+    picture->pixels = kept ? g_platform_guard->persistent_buf_alloc(pixel_bytes, g_preview_owner)
+                           : g_platform_guard->temporary_buf_alloc(pixel_bytes, g_preview_owner);
+    unsigned char *const bytes =
+        (picture->pixels != NULL) ? g_platform_guard->temporary_buf_alloc(size, g_preview_owner) : NULL;
+    const int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got) &&
+                     (EMBED_CALL(formats_png.read, PngCfg, .bytes = bytes, .size = got, .raster = picture,
+                                 .capacity = capacity, .width_max = width, .height_max = height,
+                                 .owner = g_preview_owner) == PNG_READ);
+    g_platform_guard->buf_release(bytes, g_preview_owner);
+    if (!read)
+    {
+        latex_picture_released(picture);
+        return 0;
+    }
+    picture_on_white(picture);
+    return 1;
+}
+
+int latex_picture_read(const char *path, Raster *picture)
+{
+    return picture_read_at(path, picture, PNG_SIDE_MAX, PNG_SIDE_MAX, 0);
+}
+
+void latex_picture_released(Raster *picture)
+{
+    g_platform_guard->buf_release(picture->pixels, g_preview_owner);
+    *picture = (Raster){0};
+}
+
+const Raster *latex_picture_shown(const char *path, unsigned int width, unsigned int height)
+{
+    if ((width == 0u) || (height == 0u))
+    {
+        return NULL;
+    }
+    unsigned int at = 0u;
+    while ((at < s_picture_count) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = s_pictures[at].path, .other = path, .cap = PATH_MAX_LEN}))
+    {
+        at += 1u;
+    }
+    if (at == LATEX_PICTURES)
+    {
+        // a full table lets each picture go, and those that still draw read again
+        for (unsigned int one = 0u; one < s_picture_count; one += 1u)
+        {
+            latex_picture_released(&s_pictures[one].raster);
+        }
+        s_picture_count = 0u;
+        at = 0u;
+    }
+    LatexPicture *const picture = &s_pictures[at];
+    const int held = at < s_picture_count;
+    if (!held)
+    {
+        *picture = (LatexPicture){0};
+        VerbaLinea line = {picture->path, sizeof(picture->path), 0ULL};
+        mmgr_line_put(&line, path);
+        if (mmgr_line_finish(&line) == 0ULL)
+        {
+            return NULL;
+        }
+        s_picture_count += 1u;
+    }
+    if (!held || (picture->width != width) || (picture->height != height))
+    {
+        latex_picture_released(&picture->raster);
+        picture->width = width;
+        picture->height = height;
+        picture->modified = 0ULL;
+        (void)platform_file_modified(path, &picture->modified);
+        (void)picture_read_at(path, &picture->raster, (width < PICTURE_SIDE) ? width : PICTURE_SIDE,
+                              (height < PICTURE_SIDE) ? height : PICTURE_SIDE, 1);
+    }
+    picture->drawn = 1;
+    return (picture->raster.pixels != NULL) ? &picture->raster : NULL;
+}
+
+void latex_pictures_followed(void)
+{
+    unsigned int kept = 0u;
+    for (unsigned int at = 0u; at < s_picture_count; at += 1u)
+    {
+        LatexPicture *const picture = &s_pictures[at];
+        unsigned long long modified = 0ULL;
+        (void)platform_file_modified(picture->path, &modified);
+        if (!picture->drawn || (modified != picture->modified))
+        {
+            latex_picture_released(&picture->raster);
+            continue;
+        }
+        picture->drawn = 0;
+        if (kept != at)
+        {
+            s_pictures[kept] = *picture;
+        }
+        kept += 1u;
+    }
+    s_picture_count = kept;
+}
+
+unsigned int latex_pictures_kept(void)
+{
+    return s_picture_count;
+}

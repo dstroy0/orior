@@ -260,3 +260,33 @@ void test_each_research_paper_of_the_tree_goes_out_as_a_pdf(void)
     cli_unity_papers(paper_written, &papers);
     TEST_ASSERT_TRUE(papers > 0u);
 }
+
+void test_a_png_goes_out_as_an_image_once_for_each_file(void)
+{
+    // the suite runs in build/cli_unit, two folders under the tree's top
+    static const char s_folder_of[] = "../../theory/theory/cryptography/twiddle_constants";
+    static const char s_text[] = "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+                                 "\\includegraphics[width=100pt]{twiddle_group_in_field.png}\n\n"
+                                 "\\includegraphics[width=50pt]{twiddle_group_in_field.png}\n\\end{document}\n";
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, s_folder);
+    mmgr_line_put(&line, "/picture.pdf");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text,
+                                   .length = CLI_UNITY_LENGTH(s_text), .path = path, .title = "picture",
+                                   .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
+    s_pdf_bytes = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    s_pdf[s_pdf_bytes] = '\0';
+    const char *const image = bytes_found(s_pdf, s_pdf_bytes, "/Subtype /Image /Width ");
+    TEST_ASSERT_NOT_NULL(image);
+    TEST_ASSERT_NULL(bytes_found(image + 1, s_pdf_bytes - (unsigned long long)(image + 1 - s_pdf), "/Subtype /Image "));
+    TEST_ASSERT_TRUE(pdf_holds("/XObject << /I0 "));
+    TEST_ASSERT_FALSE(pdf_holds("/I1 "));
+    TEST_ASSERT_TRUE(page_holds(" cm /I0 Do Q\n"));
+}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_preview.c: the preview's items drawn as the CLI lays them out, each type in the raster's own strokes. That is a
 // run of text in its face and size, struck through or underlined by its flags. Also a box filled in its role and
-// bordered in its stroke, a rule and a line segment. Last, a block that the cursor's line marks, outlined
+// bordered in its stroke, a rule, a line segment and a picture. Last, a block that the cursor's line marks, outlined
 // in the signal. Every color is a role that the palette gives. Every place is an unscaled pixel that the frame's scale
 // lays out.
 //
@@ -12,6 +12,7 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../cli/src/preview/latex_faces.h"
+#include "../../cli/src/preview/latex_pictures.h"
 
 // The changes of the LaTeX preview's faces that the glyphs drew from last. The glyphs are those of the one window
 static unsigned int s_faces_changes;
@@ -262,6 +263,48 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     }
 }
 
+// The picture whose file the item's text names, put on `place`, no further than `clip`. A file that does not read gives
+// the border of its place
+EMBED_INLINE void preview_picture_draw(const PreviewCtx *args)
+{
+    const GuiPreviewCfg *const preview = args->preview;
+    Raster *const raster = preview->raster;
+    const Rect place = args->place;
+    // the sides of a raster are far inside an int
+    const Rect whole = {0, 0, (int)raster->width, (int)raster->height};
+    const Rect cut =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .other = whole,
+                   .one = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = place, .other = args->clip));
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = cut))
+    {
+        return;
+    }
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    (void)mmgr_line_put_n(&line, args->text, args->item->length);
+    // a place with a part on the raster has a width and a height
+    const Raster *const picture =
+        (mmgr_line_finish(&line) != 0ULL)
+            ? latex_picture_shown(path, (unsigned int)place.width, (unsigned int)place.height)
+            : NULL;
+    if (picture == NULL)
+    {
+        EMBED_CALL(preview_border, PreviewCtx, .preview = preview, .place = place, .clip = args->clip,
+                   .color = args->color);
+        return;
+    }
+    // the part of the picture under the cut, in 16.16 of its pixels. A side of a picture is at most 16384 pixels
+    const long long across = (long long)picture->width * 65536LL;
+    const long long down = (long long)picture->height * 65536LL;
+    const embed_i32 from_width = (embed_i32)((across * cut.width) / place.width);
+    const embed_i32 from_height = (embed_i32)((down * cut.height) / place.height);
+    (void)EMBED_CALL(raster_scale.stretched, RasterStretchedCfg, .target = raster, .source = picture,
+                     .from_x = (embed_i32)((across * (cut.x - place.x)) / place.width),
+                     .from_y = (embed_i32)((down * (cut.y - place.y)) / place.height),
+                     .from_width = (from_width > 0) ? from_width : 1,
+                     .from_height = (from_height > 0) ? from_height : 1, .place = cut, .linear = 1u);
+}
+
 // the item drawn at `place` as its type, no further than `clip`
 EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
 {
@@ -307,6 +350,10 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
         EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = preview->raster, .x0 = args->place.x,
                    .y0 = args->place.y, .x1 = args->place.x + args->place.width,
                    .y1 = args->place.y + args->place.height, .color = color, .clip = args->clip);
+        return;
+    case CLI_PREVIEW_ITEM_PICTURE:
+        EMBED_CALL(preview_picture_draw, PreviewCtx, .preview = preview, .item = item, .text = args->text,
+                   .place = args->place, .clip = args->clip, .color = color);
         return;
     default:
         if ((item->flags & CLI_PREVIEW_HERE) != 0u)

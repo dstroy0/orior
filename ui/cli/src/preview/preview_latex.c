@@ -21,6 +21,7 @@
 // Every place is in the layout's unit until an item takes it: a thousandth of a hundredth of a point. An item's places and
 // sizes are in hundredths of a point
 #include "latex_internal.h"
+#include "latex_pictures.h"
 
 #include "../../../../includes/text/text.h"
 #include "../text/sort.h"
@@ -69,6 +70,9 @@
 // The most folders of \graphicspath, and how many bytes of a graphic file the call reads for its size
 #define LAY_GRAPHIC_PATHS 8u
 #define LAY_GRAPHIC_HEAD 512u
+// the kinds of a graphic file that gives a size
+#define LAY_GRAPHIC_PNG 1
+#define LAY_GRAPHIC_PDF 2
 
 // The bits of a float's placement as LaTeX keeps them: here, the top, the foot and a page of floats. The bit of the
 // limits is on where no ! comes, and LaTeX's fractions then hold. The float package's H sets the float where it comes
@@ -6533,7 +6537,8 @@ static long long graphic_pdf_number(const char *bytes, unsigned long long size, 
 
 // The natural size of the graphic file at `path`, in the layout's unit, into `width_out` and `height_out`. A PNG gives
 // its pixels at the resolution of its pHYs chunk, as xdvipdfmx reads it. With no pHYs chunk it gives 72 to the inch. A
-// PDF gives its first CropBox, or its first MediaBox, in big points. The result is 1 where the file gives a size
+// PDF gives its first CropBox, or its first MediaBox, in big points. The result is LAY_GRAPHIC_PNG or LAY_GRAPHIC_PDF,
+// or 0 where the file gives no size
 static int graphic_file_size(const char *path, int *width_out, int *height_out)
 {
     unsigned char head[LAY_GRAPHIC_HEAD];
@@ -6571,7 +6576,7 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
         // a graphic is a page wide at most, far inside an int
         *width_out = (int)wide;
         *height_out = (int)tall;
-        return (wide > 0) && (tall > 0);
+        return ((wide > 0) && (tall > 0) && (wide < LAY_FILL) && (tall < LAY_FILL)) ? LAY_GRAPHIC_PNG : 0;
     }
     unsigned long long size = 0ULL;
     if ((memor.cmp(&(MemoriaCfg){.src = head, .other = "%PDF", .bytes = 4u}) != 0) ||
@@ -6604,7 +6609,7 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
         // a graphic is a page wide at most, far inside an int
         *width_out = (int)wide;
         *height_out = (int)tall;
-        found = (wide > 0) && (tall > 0);
+        found = ((wide > 0) && (tall > 0) && (wide < LAY_FILL) && (tall < LAY_FILL)) ? LAY_GRAPHIC_PDF : 0;
     }
     g_platform_guard->buf_release(bytes, g_preview_owner);
     return found;
@@ -6612,8 +6617,10 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
 
 // The natural size of the graphic that the name from `from` to before `to` names, into `width_out` and `height_out`.
 // The call looks in the folder of the text's file, then in each folder of \graphicspath, as graphicx looks. A name
-// with no ending takes .pdf, .png and .jpg in turn. The result is 1 where a file gives a size
-static int graphic_natural(unsigned int from, unsigned int to, int *width_out, int *height_out)
+// with no ending takes .pdf, .png and .jpg in turn. The path of the file goes into `path`. The result is the kind of
+// the first file that gives a size, or 0
+static int graphic_natural(unsigned int from, unsigned int to, char path[PATH_MAX_LEN], int *width_out,
+                           int *height_out)
 {
     static const char *const s_endings[3] = {".pdf", ".png", ".jpg"};
     const char *const text = g_cli_latex.text;
@@ -6631,8 +6638,7 @@ static int graphic_natural(unsigned int from, unsigned int to, int *width_out, i
     {
         for (unsigned int ending = 0u; ending < (ended ? 1u : 3u); ending += 1u)
         {
-            char path[PATH_MAX_LEN];
-            VerbaLinea line = {path, sizeof(path), 0ULL};
+            VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
             mmgr_line_put(&line, g_cli_latex.folder);
             mmgr_line_ch(&line, '/');
             if (folder > 0u)
@@ -6642,16 +6648,18 @@ static int graphic_natural(unsigned int from, unsigned int to, int *width_out, i
             }
             (void)mmgr_line_put_n(&line, text + from, length);
             mmgr_line_put(&line, ended ? "" : s_endings[ending]);
-            if ((mmgr_line_finish(&line) != 0ULL) && graphic_file_size(path, width_out, height_out))
+            const int kind = (mmgr_line_finish(&line) != 0ULL) ? graphic_file_size(path, width_out, height_out) : 0;
+            if (kind != 0)
             {
-                return 1;
+                return kind;
             }
         }
     }
     return 0;
 }
 
-// a graphic's place, a box with its file's name in it, of the size that the options from `from` to before `to` give
+// A graphic set on a line of its own, of the size that the options from `option_from` to before `option_to` give. A PNG
+// goes as a picture. Any other file goes as a box with its name in it
 static void graphic_set(unsigned int option_from, unsigned int option_to, unsigned int name_from, unsigned int name_to,
                         unsigned int at)
 {
@@ -6682,23 +6690,55 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
                                                           .text = text, .at = value, .size = option_to, .set = ",");
         height = latex_length_read(value, end);
     }
-    // A file's own size gives the side that the options leave out, at the file's proportions, as graphicx scales
+    // A file's own size gives the side that the options leave out, at the file's proportions, as graphicx scales. The
+    // option scale multiplies the file's size where the options give no side
     int natural_width = 0;
     int natural_height = 0;
-    if (graphic_natural(name_from, name_to, &natural_width, &natural_height))
+    char path[PATH_MAX_LEN];
+    const int kind = graphic_natural(name_from, name_to, path, &natural_width, &natural_height);
+    if (kind != 0)
     {
         const int wide = (width > 0) && (widthed != NULL);
         const int tall = (height > 0) && (heighted != NULL);
+        const char *const scaled = cellul.find(&(CatenaFinitaCfg){
+            .src = text + option_from, .cap = option_to - option_from, .other = "scale=", .other_cap = 6u});
+        if (!wide && !tall && (scaled != NULL))
+        {
+            const unsigned int value = (unsigned int)(scaled - text) + 6u;
+            const int scale = thousandths_read(value, option_to);
+            natural_width = (scale > 0) ? length_share(natural_width, scale) : natural_width;
+            natural_height = (scale > 0) ? length_share(natural_height, scale) : natural_height;
+        }
         width = wide ? width : (tall ? (int)(((long long)height * natural_width) / natural_height) : natural_width);
         height = tall ? height : (int)(((long long)width * natural_height) / natural_width);
     }
-    width = ((width <= 0) || (width > s_lay.scope.width)) ? s_lay.scope.width / 2 : width;
+    // a file that gives its size keeps it past the margin, as TeX keeps an overfull box
+    const int past = (kind == 0) && (width > s_lay.scope.width);
+    width = ((width <= 0) || past) ? s_lay.scope.width / 2 : width;
     height = (height <= 0) ? (width * 3) / 5 : height;
     const int left = s_lay.scope.left + ((s_lay.scope.align == LAY_CENTER) ? (s_lay.scope.width - width) / 2 : 0);
     const unsigned int line = line_at(at);
     const long long baseline = vertical_line(height, 0);
     const int top = px(baseline - height);
     const unsigned int block = block_put(line, top, 0);
+    if (kind == LAY_GRAPHIC_PNG)
+    {
+        // a path is below PATH_MAX_LEN bytes
+        const unsigned int bytes = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
+        const unsigned int named = text_put(path, bytes);
+        (void)item_put(&(CliPreviewItem){.type = CLI_PREVIEW_ITEM_PICTURE,
+                                         .x = px(left),
+                                         .y = top,
+                                         .width = px(width),
+                                         .height = px(height),
+                                         .text = named,
+                                         .length = bytes,
+                                         .role = CLI_PREVIEW_ROLE_LINE,
+                                         .stroke = CLI_PREVIEW_ROLE_NONE,
+                                         .line = line});
+        item_height_put(block, px(height));
+        return;
+    }
     (void)item_put(&(CliPreviewItem){.type = CLI_PREVIEW_ITEM_BOX,
                                      .x = px(left),
                                      .y = top,
@@ -11562,6 +11602,7 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     g_cli_latex.plugin = args->plugin;
     rules_loaded();
     latex_hyphens_loaded();
+    latex_pictures_followed();
     // the files that the text reads go in the places of their commands, before the definitions read it
     unsigned int source_length = whole_length;
     char *const joined = latex_joined(args->text, whole_length, args->folder, &source_length);
