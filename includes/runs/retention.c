@@ -242,7 +242,7 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
     const unsigned int runs = list_entries.count;
     char (*const names)[QUERY_PATH_MAX_LEN] =
         (runs > 0u)
-            ? g_platform_guard->persistent_buf_alloc((unsigned long long)runs * QUERY_PATH_MAX_LEN, g_query_owner)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)runs * QUERY_PATH_MAX_LEN, g_query_owner)
             : NULL;
     double *const rates_of =
         (names != NULL)
@@ -436,7 +436,7 @@ int query_retention_run(const QueryLoopCfg *args)
                    .root = context->root, .found = NULL, .capacity = 0u);
     char (*const folders_found)[QUERY_PATH_MAX_LEN] =
         (counted > 0u)
-            ? g_platform_guard->persistent_buf_alloc((unsigned long long)counted * QUERY_PATH_MAX_LEN, g_query_owner)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)counted * QUERY_PATH_MAX_LEN, g_query_owner)
             : NULL;
     const unsigned int folders =
         (folders_found != NULL)

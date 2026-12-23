@@ -264,10 +264,16 @@ def cmd_source_analyze(a):
 
 
 def cmd_source_syntax(a):
+    """Each source checked by the compiler alone. A .cu or a .cpp source goes through the C++ compiler as host code with
+    no device, as the build of its program gives it. EMBED_CALL leaves out each member that is zero, and so the C++
+    check gives no warning for that. The folders of a.include go to the compiler before its own."""
     status = 0
     warns = ["-W" + named for named in a.warn]
+    folders = [word for folder in a.include for word in ("-I", os.path.join(ROOT, *folder.split("/")))]
     for source in a.sources:
-        said = subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", *warns, "-fsyntax-only", *MMGR_FLAGS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
+        cxx = source.endswith((".cu", ".cpp"))
+        words = ["c++", "-std=c++20", "-DPLATFORM_DEVICE_ABSENT", "-Wno-missing-field-initializers", "-x", "c++"] if cxx else ["cc", "-std=c11"]
+        said = subprocess.run([*words, "-Wall", "-Wextra", *warns, "-fsyntax-only", *folders, *MMGR_FLAGS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
         text = said.stdout + said.stderr
         if said.returncode == 0 and not text.strip():
             print("%s: clean" % source)
@@ -604,8 +610,11 @@ def family_of(path, files):
     return folder if folder + ".js" in files else stem
 
 
-CELL_TAKE = re.compile(r"persistent_buf_alloc\(")
-CELL_RELEASE = re.compile(r"\bbuf_release\(\s*(?:\(void \*\)\s*(?:\(uintptr_t\)\s*)?)?([A-Za-z_][\w>.\[\]-]*)")
+CELL_TAKE = re.compile(r"persistent_buf_alloc\(|\bplatform_cell_(?:taken|cleared)\(")
+CELL_RELEASE = re.compile(r"\b(?:buf_release|platform_cell_released)\(\s*(?:\(void \*\)\s*(?:\(uintptr_t\)\s*)?)?([A-Za-z_][\w>.\[\]-]*)")
+# the lines that a take of the platform has at max, its tier among them
+CELL_TAKE_LINES = 5
+CELL_SOURCES = (".c", ".cpp", ".cu", ".h")
 CELL_OWNER = re.compile(r"(g_\w+_owner|args->owner|owner)\s*\)")
 CELL_FUNCTION = re.compile(r"^(?:static |EMBED_INLINE |[A-Za-z_][\w *]*\b)[\w *]*?\b([A-Za-z_]\w*)\s*\([^;]*$")
 CELL_ASSIGN = re.compile(r"(?<![=!<>])=(?!=)")
@@ -641,6 +650,23 @@ def cell_functions(lines):
     return found
 
 
+def cell_persistent(lines, at):
+    """1 where line `at` begins a persistent take: a take of the guard, or a take of the platform whose call names
+    PLATFORM_TIER_PERSISTENT. A comment and a declaration are no take."""
+    match = CELL_TAKE.search(lines[at])
+    if match is None or lines[at].lstrip().startswith(("//", "*", "/*")):
+        return False
+    if match.group(0).startswith("persistent"):
+        return True
+    call = "\n".join(lines[at:at + CELL_TAKE_LINES])[match.end():]
+    depth = 1
+    for place, letter in enumerate(call):
+        depth += (letter == "(") - (letter == ")")
+        if depth == 0:
+            return "PLATFORM_TIER_PERSISTENT" in call[:place]
+    return False
+
+
 def cell_target(lines, at):
     """The target of the take at line `at`: the text before the `=` on that line or the lines above, without its
     declaration. The target is `literal` for a take in a brace initializer. It is `` for a take that goes straight
@@ -654,7 +680,7 @@ def cell_target(lines, at):
         joined = text + " " + joined
         if (back > 0) and (CELL_ASSIGN.search(text) or text.endswith(",")):
             break
-    head = joined.split("persistent_buf_alloc(")[0]
+    head = CELL_TAKE.split(joined)[0]
     if "return " in head:
         return "return"
     assigned = CELL_ASSIGN.search(head)
@@ -687,7 +713,7 @@ def cell_type(body, target):
     released = any(match.group(1) == target for text in body for match in CELL_RELEASE.finditer(text))
     name = re.escape(target)
     store = re.compile(CELL_STORE % name)
-    others = [text for text in body if "persistent_buf_alloc" not in text and not re.search(r"\bbuf_release\b", text)]
+    others = [text for text in body if not CELL_TAKE.search(text) and not re.search(r"\b(?:buf_release|platform_cell_released)\b", text)]
     returned = any(re.search(r"return\s+\(?\s*" + name + r"\b", text) or store.search(text) or re.search(r"EXCHANGE\w*\(.*\b" + name + r"\s*\)", text) for text in others)
     if returned:
         return "returned"
@@ -703,14 +729,14 @@ def cmd_source_cells(a):
     function releases the target, and the escape class of the cell. The rows go to build/harness/out/cells.tsv, and
     the call counts the classes."""
     root = os.path.join(ROOT, *a.folder.split("/"))
-    files = sorted(os.path.join(folder, name) for folder, _, names in os.walk(root) for name in names if name.endswith(".c"))
+    files = sorted(os.path.join(folder, name) for folder, _, names in os.walk(root) for name in names if name.endswith(CELL_SOURCES))
     rows = []
     for path in files:
         with open(path, encoding="utf-8", errors="replace") as source:
             lines = source.read().split("\n")
         functions = cell_functions(lines)
-        for at, text in enumerate(lines):
-            if not CELL_TAKE.search(text):
+        for at in range(len(lines)):
+            if not cell_persistent(lines, at):
                 continue
             function = next(((name, start, end) for name, start, end in functions if start <= at <= end), ("", at, at))
             body = lines[function[1]:function[2] + 1]
@@ -991,9 +1017,10 @@ def register(sub):
 
     group = sub.add_parser("source", help="the C sources read by the compiler and the linker's tools")
     source = group.add_subparsers(dest="command", required=True)
-    p = source.add_parser("syntax", help="each C source checked by the compiler alone, nothing built")
+    p = source.add_parser("syntax", help="each C, C++ or CUDA source checked by the compiler alone, nothing built")
     p.add_argument("sources", nargs="+", help="repository-relative")
     p.add_argument("--warn", action="append", default=[], help="a warning more, as conversion for -Wconversion, each finding written in full")
+    p.add_argument("--include", action="append", default=[], metavar="FOLDER", help="a folder of headers, from the top of the tree")
     p.set_defaults(fn=cmd_source_syntax)
     p = source.add_parser("tests-syntax", help="every ui test's C file checked, the errors to build/harness/out/tests_syntax.txt")
     p.set_defaults(fn=cmd_source_tests_syntax)

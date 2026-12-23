@@ -63,7 +63,7 @@ int program_main(int argc, char **argv)
     }
     const unsigned int place = platform_place_g_program_owner;
     EntropyTestCase *const one =
-        (EntropyTestCase *)platform_cell_cleared(1ULL, sizeof(EntropyTestCase), place, PLATFORM_TIER_PERSISTENT);
+        (EntropyTestCase *)platform_cell_cleared(1ULL, sizeof(EntropyTestCase), place, PLATFORM_TIER_TEMPORARY);
     if (one == NULL)
     {
         return 2;

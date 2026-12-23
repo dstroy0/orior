@@ -273,7 +273,7 @@ static void krs_labels(const Ruleset *rules, const KrsForm *forms, unsigned int 
             {
                 const size_t length = (size_t)platform_text_size(text);
                 const char *const bytes = platform_text_bytes(text);
-                if (!krs_has_instruction(bytes, length) &&
+                if ((bytes != NULL) && !krs_has_instruction(bytes, length) &&
                     (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = bytes, .cap = length, .byte = ':') != NULL))
                 {
                     (void)mmgr_line_put_n(&preamble->line, bytes, length);
@@ -316,7 +316,7 @@ static unsigned int krs_form_assembles(const Ruleset *rules, const SassMachine *
         unsigned int walk = assignment;
         for (unsigned int place = 0u; place < parameters; place += 1u)
         {
-            const unsigned int type = (place < KRS_PARAMETERS_SEARCHED) ? (walk % KRS_TYPES) : KRS_REGISTER;
+            const unsigned int type = (place < KRS_PARAMETERS_SEARCHED) ? (walk % KRS_TYPES) : (unsigned int)KRS_REGISTER;
             walk = (place < KRS_PARAMETERS_SEARCHED) ? (walk / KRS_TYPES) : walk;
             given[place] = krs_argument(type, place, wide, values[place]);
         }
@@ -326,6 +326,10 @@ static unsigned int krs_form_assembles(const Ruleset *rules, const SassMachine *
         }
         const size_t length = (size_t)platform_text_size(wrote);
         const char *const bytes = platform_text_bytes(wrote);
+        if (bytes == NULL)
+        {
+            return KRS_NOT_WRITTEN;
+        }
         if (!krs_has_instruction(bytes, length))
         {
             return KRS_NO_INSTRUCTION;
@@ -344,10 +348,10 @@ static unsigned int krs_form_assembles(const Ruleset *rules, const SassMachine *
     return outcome;
 }
 
-// a text of the run begun, empty
+// a text of the run begun, empty. It grows across the forms: the movable tier
 static void krs_text_begun(PlatformText *text)
 {
-    platform_text_begun(text, KRS_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    platform_text_begun(text, KRS_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
 }
 
 int program_main(int count, char **arguments)

@@ -116,11 +116,13 @@ static int pipe_forms_read(CarrierPiece file, IdentityForms *forms)
             continue;
         }
         IdentityForm *const form = form_added(forms);
-        form->links = (form != NULL) ? (TablePattern *)platform_cell_cleared(1ULL, sizeof(TablePattern),
-                                                                             platform_place_g_program_owner,
-                                                                             PLATFORM_TIER_PERSISTENT)
-                                     : NULL;
-        if ((form == NULL) || (form->links == NULL))
+        if (form == NULL)
+        {
+            return 0;
+        }
+        form->links = (TablePattern *)platform_cell_cleared(1ULL, sizeof(TablePattern), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_PERSISTENT);
+        if (form->links == NULL)
         {
             return 0;
         }
@@ -146,6 +148,7 @@ static int pipe_forms_read(CarrierPiece file, IdentityForms *forms)
 
 int forms_read(int count, char **files, IdentityForms *forms)
 {
+    // the run reads the forms by their addresses to its end, past this call: the persistent tier
     platform_array_begun(&forms->forms, sizeof(IdentityForm), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     static char s_paths[RULESET_PATHS_MAX][PLATFORM_PATH_BYTES];
     for (int given = 0; given < count; given += 1)
@@ -189,7 +192,15 @@ int forms_read(int count, char **files, IdentityForms *forms)
             platform_line_out_ended();
             return 0;
         }
-        int whole = 1;
+        // the forms of the file counted first, so that the forms take their room once, before the links of any form
+        const unsigned long long held = forms->forms.count;
+        unsigned long long entries = 0ULL;
+        for (unsigned int at = 0u; at < set.relations.entry_count; at += 1u)
+        {
+            entries += (set.relations.entries[at].type == RULESET_CORE_ENTRY_FORM) ? 1ULL : 0ULL;
+        }
+        int whole =
+            platform_array_counted(&forms->forms, held + entries) && platform_array_counted(&forms->forms, held);
         for (unsigned int at = 0u; whole && (at < set.relations.entry_count); at += 1u)
         {
             const RulesetCoreEntry *const entry = &set.relations.entries[at];

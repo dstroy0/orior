@@ -125,9 +125,9 @@ int query_runs_alloc(const QueryFolderRunsCtx *args)
     {
         return 1;
     }
-    runs->number = g_platform_guard->persistent_buf_alloc(
+    runs->number = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)counting.count * sizeof(unsigned long long), g_query_owner);
-    runs->path = (runs->number != NULL) ? g_platform_guard->persistent_buf_alloc(
+    runs->path = (runs->number != NULL) ? g_platform_guard->temporary_buf_alloc(
                                               (unsigned long long)counting.count * QUERY_PATH_MAX_LEN, g_query_owner)
                                         : NULL;
     if (runs->path == NULL)

@@ -1040,9 +1040,10 @@ int program_main(int argc, char **argv)
     }
     place.work = argv[1];
     place.bench = argv[2];
-    // the Yosys script, the same for every job, which each job's folder receives
+    // The Yosys script, the same for every job, which each job's folder receives. This call writes it before the first
+    // job and gives it back after the last: the temporary tier
     PlatformText script;
-    platform_text_begun(&script, VHDL_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    platform_text_begun(&script, VHDL_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (place.synthesis != 0)
     {
         YosysScript *const yosys = yosys_script();

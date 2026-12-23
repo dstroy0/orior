@@ -157,6 +157,7 @@ static void each_sift(const BenchEachCfg *args)
 // the row "sift whole"
 static void bench_sift_file(unsigned long long whole)
 {
+    // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned char *const text = g_platform_guard->persistent_buf_alloc(whole + 1ULL, g_checks_owner);
     if (text == NULL)
     {
@@ -263,6 +264,7 @@ BenchMeasure bench_colored(const char *key, const BenchFile *files, unsigned int
         const unsigned int lines = (text != NULL) ? lines_parted(text, files[at].size, NULL) : 0u;
         most = (lines > most) ? lines : most;
     }
+    // the corpus gives the size, which can pass the room of a region: the persistent tier
     BenchColoring coloring = {
         key,
         g_platform_guard->persistent_buf_alloc(largest + 1ULL, g_checks_owner),
@@ -455,6 +457,7 @@ static BenchMeasure bench_json(BenchMeasure *write)
 static BenchMeasure bench_sorted(void)
 {
     BenchMeasure measure = {0ULL, ~0ULL};
+    // the corpus gives the size, which can pass the room of a region: the persistent tier
     char (*const copy)[PATH_MAX_LEN] =
         g_platform_guard->persistent_buf_alloc((unsigned long long)s_count * PATH_MAX_LEN, g_checks_owner);
     for (unsigned int round = 0u; round < s_repeat; round += 1u)
@@ -538,6 +541,7 @@ int main(int argc, char **argv)
     bench_row("utf8", bench_pass(each_utf8, NULL));
     unsigned long long sum = 0ULL;
     bench_row("units", bench_pass(each_units, &sum));
+    // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned int *const characters =
         g_platform_guard->persistent_buf_alloc((largest + 1ULL) * sizeof(unsigned int), g_checks_owner);
     bench_row("characters", bench_pass(each_characters, characters));

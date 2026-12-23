@@ -80,7 +80,7 @@ int program_main(int count, char **arguments)
     const unsigned int given_count = (unsigned int)(count - 2);
     const RulesetNamedScratch scratch = {read_one_scratch, NULL};
     PlatformText text;
-    platform_text_begun(&text, READ_ONE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    platform_text_begun(&text, READ_ONE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (ruleset_form_written(rules, arguments[1], given, given_count, &scratch, &text.line) == 0)
     {
         {

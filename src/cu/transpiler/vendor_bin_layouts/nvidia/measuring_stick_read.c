@@ -136,11 +136,12 @@ static const StickManifest *manifest_of(const StickManifest *manifest, unsigned 
     return ((low < count) && (stick_text_order(manifest[low].name, name) == 0)) ? &manifest[low] : NULL;
 }
 
-// `count` counts of the persistent tier, one for each name of the table, each 0
+// the counts, one for each name of the table, each 0. The caller gives them back before it returns: the temporary
+// tier
 static unsigned int *counts_taken(void)
 {
     return (unsigned int *)stick_allocated(platform_cell_cleared(
-        s_names + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        s_names + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
 }
 
 // 1 where the kernel's line of the engine's run answers
@@ -347,7 +348,7 @@ int program_main(int argc, char **argv)
     stick_names_made();
     // each operation a form of the ruleset writes
     unsigned char *const operations = (unsigned char *)stick_allocated(
-        platform_cell_cleared(s_names + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        platform_cell_cleared(s_names + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (unsigned int at = 0u; at < s_ruleset.count; at += 1u)
     {
         operations[s_ruleset.operation[at].number] = 1u;
@@ -373,7 +374,7 @@ int program_main(int argc, char **argv)
     unsigned int *const missing = counts_taken();
     unsigned int *const missing_first = counts_taken();
     unsigned char *const written = (unsigned char *)stick_allocated(
-        platform_cell_cleared(s_names + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        platform_cell_cleared(s_names + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned int *const count = counts_taken();
     unsigned int *const other = counts_taken();
     unsigned int instructions = 0u;
@@ -493,6 +494,12 @@ int program_main(int argc, char **argv)
     const char *const bytes = platform_text_bytes(&s_record);
     const int filed = whole && (bytes != NULL) && qry_member_filed(argv[4], bytes, platform_text_size(&s_record));
     platform_text_ended(&s_record);
+    platform_cell_released(other, platform_place_g_program_owner);
+    platform_cell_released(count, platform_place_g_program_owner);
+    platform_cell_released(written, platform_place_g_program_owner);
+    platform_cell_released(missing_first, platform_place_g_program_owner);
+    platform_cell_released(missing, platform_place_g_program_owner);
+    platform_cell_released(operations, platform_place_g_program_owner);
     if (!filed)
     {
         EngineNote engine_note;

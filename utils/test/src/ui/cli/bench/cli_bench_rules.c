@@ -173,6 +173,7 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
                                 .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                    .json_read = &json, .object = grammar, .name = "ignoreCase"),
                                 .type = CFG_JSON_TRUE);
+    // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned int *const characters =
         g_platform_guard->persistent_buf_alloc((largest + 1ULL) * sizeof(unsigned int), g_checks_owner);
     for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,

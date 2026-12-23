@@ -520,7 +520,11 @@ static void pairs_rounds(PairPut *pairs, unsigned long long pair_count, unsigned
             in_flight += (queued->count == 0ULL) ? 0u : 1u;
             for (unsigned long long query = 0ULL; query < queued->count; query += 1ULL)
             {
-                (void)platform_array_appended(&carried, platform_array_at(queued, query));
+                CarriedQuery passed;
+                if (platform_array_read(queued, query, &passed))
+                {
+                    (void)platform_array_appended(&carried, &passed);
+                }
             }
             (void)platform_array_counted(queued, 0ULL);
         }
@@ -720,7 +724,8 @@ int identity_pair(const char *engine, const char *answers, const char *ksc, cons
     }
     // the pairs and their questions, each in one cell for the run, so that no pointer to one moves. The cell of the
     // questions holds the records and then the rows of each, at the max count of cases. Both stall_cases and
-    // whole_cases fill the rows before they know the count
+    // whole_cases fill the rows before they know the count. The thread of each pair reads both to the end of the run.
+    // The rows can pass the room of a region: the persistent tier
     const unsigned long long pair_cells = (pair_count != 0ULL) ? pair_count : 1ULL;
     PairPut *const pairs = (PairPut *)platform_cell_cleared(pair_cells, sizeof(PairPut), platform_place_g_program_owner,
                                                             PLATFORM_TIER_PERSISTENT);
@@ -744,21 +749,22 @@ int identity_pair(const char *engine, const char *answers, const char *ksc, cons
     }
     const unsigned long long settled = pairs_read(work, engine_read_hashed(work), pairs, questions);
     // Each pair put in a thread of its own, run only in its turn. Every worker and every list of the round is in place
-    // before the first thread starts, and none moves while a thread runs
+    // before the first thread starts, and none moves while a thread runs. This call gives them back after the last
+    // thread ends: the temporary tier. The list of a pair grows across the rounds, in its thread: the movable tier
     platform_array_begun(&s_round_queries, sizeof(CarriedQueries), platform_place_g_program_owner,
-                         PLATFORM_TIER_PERSISTENT);
+                         PLATFORM_TIER_TEMPORARY);
     (void)platform_array_counted(&s_round_queries, pair_count);
     for (unsigned long long at = 0ULL; at < s_round_queries.count; at += 1ULL)
     {
         platform_array_begun((CarriedQueries *)platform_array_at(&s_round_queries, at), sizeof(CarriedQuery),
-                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                             platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     }
     PlatformWorker *const workers =
         (PlatformWorker *)platform_cell_cleared((pair_count != 0ULL) ? pair_count : 1ULL, sizeof(PlatformWorker),
-                                                platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PairThread *const threads =
         (PairThread *)platform_cell_cleared((pair_count != 0ULL) ? pair_count : 1ULL, sizeof(PairThread),
-                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     for (unsigned long long at = 0ULL; (workers != NULL) && (threads != NULL) && (at < pair_count); at += 1ULL)
     {
         if (pairs[at].put_whole)

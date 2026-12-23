@@ -276,7 +276,7 @@ void test_the_path_a_step_runs_with_begins_with_the_folders_append_ahead_each_on
     char ahead[2][PATH_MAX_LEN];
     cli_unity_folder("toolchains_ahead", ahead[0]);
     memor.cpy(&(MemoriaCfg){.dst = ahead[1], .src = ahead[0], .bytes = sizeof(ahead[0])});
-    char *const path = g_platform_guard->persistent_buf_alloc(PATH_TEXT, g_checks_owner);
+    char *const path = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_checks_owner);
     TEST_ASSERT_NOT_NULL(path);
     EMBED_CALL(toolchains_count_path.run_path_with, ToolchainsCountPathCfg,
                .ahead = (const char (*)[PATH_MAX_LEN])ahead, .count = 2u, .path = path, .size = PATH_TEXT);

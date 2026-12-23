@@ -12,16 +12,18 @@ source "$PLATFORM_TOP/../../ui/cli/toolchain_where.sh"
 
 # `platform_device_choice "$@"` reads where a script's run goes from its words: --host, or --device, which is also
 # the choice of no word. PLATFORM_RUN_HOST is 1 for the host. A host run leaves out each program that measures the
-# device. A device run starts them, and each says to run with --host where the machine has no device
+# device. A device run starts them, and each says to run with --host where the machine has no device.
+# PLATFORM_WORDS holds the other words, in their order, for a script that reads names
 platform_device_choice()
 {
     PLATFORM_RUN_HOST=0
+    PLATFORM_WORDS=()
     local word
     for word in "$@"; do
         case "$word" in
             --host) PLATFORM_RUN_HOST=1 ;;
             --device) PLATFORM_RUN_HOST=0 ;;
-            *) ;;
+            *) PLATFORM_WORDS+=("$word") ;;
         esac
     done
 }

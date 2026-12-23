@@ -43,7 +43,8 @@ done
 "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$BINARY" "${OBJECTS[@]}" -static "${EXACT_TYPES_LIBRARIES[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: the test did not link"; exit 1; }
 
-"$BINARY" "$@"
+platform_device_choice "$@"
+"$BINARY" "${PLATFORM_WORDS[@]+"${PLATFORM_WORDS[@]}"}"
 STATUS=$?
 echo "  ruleset read test exit $STATUS"
 exit "$STATUS"

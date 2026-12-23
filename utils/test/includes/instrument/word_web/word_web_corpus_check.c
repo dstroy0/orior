@@ -121,6 +121,7 @@ int program_main(int argc, char **argv)
     {
         lines += (bytes[at] == '\n') ? 1ULL : 0ULL;
     }
+    // the corpus gives the size, which can pass the room of a region: the persistent tier
     WordWebRow *const rows =
         (WordWebRow *)platform_cell_cleared(lines, sizeof(WordWebRow), CHECK_PLACE, PLATFORM_TIER_PERSISTENT);
     // a file of `size` bytes holds no more than `size` numbers
@@ -147,6 +148,7 @@ int program_main(int argc, char **argv)
     {
         room += web.forms[web.edges[edge].first].length + web.forms[web.edges[edge].second].length + 40ULL;
     }
+    // the corpus gives the size, which can pass the room of a region: the persistent tier
     unsigned char *const out = (unsigned char *)platform_cell_taken(room, CHECK_PLACE, PLATFORM_TIER_PERSISTENT);
     if (out == NULL)
     {

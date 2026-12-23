@@ -140,6 +140,11 @@ done < <(find "$WINDOW" "${VIEW[@]}" -name '*.c' | sort)
 # a name is a check, `<name>_test.c`, or a program of its own here, `<name>.c`, as the frame bench is
 TESTS=()
 for named in "$@"; do
+    # the place of a run is no name: a check of the window runs on the host alone
+    case "$named" in
+        --host | --device) continue ;;
+        *) ;;
+    esac
     if [ -f "$CHECKS/$named.c" ]; then
         TESTS+=("$CHECKS/$named.c")
     else

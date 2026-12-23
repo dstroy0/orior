@@ -166,26 +166,30 @@ static void device_why(DeviceWhat *what, int ok, const char *error)
 
 // Where the device's text first leaves the code generator's, onto `what`: the byte, and a few lines of each from the
 // line it is on. Nothing where the two are the same
-static void device_text_differ(DeviceWhat *what, const PlatformText *host, const PlatformText *device)
+static void device_text_differ(DeviceWhat *what, PlatformText *host, PlatformText *device)
 {
-    const char *const host_text = host->cell;
-    const char *const device_text = device->cell;
+    const char *const host_text = platform_text_bytes(host);
+    const char *const device_text = platform_text_bytes(device);
+    if ((host_text == NULL) || (device_text == NULL))
+    {
+        return;
+    }
     const unsigned long long host_length = platform_text_size(host);
     const unsigned long long device_length = platform_text_size(device);
-    unsigned long long at = 0ULL;
-    while ((at < host_length) && (at < device_length) && (host_text[at] == device_text[at]))
-    {
-        at += 1ULL;
-    }
+    const size_t shorter = (size_t)((host_length < device_length) ? host_length : device_length);
+    const unsigned long long at =
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = host_text, .cap = shorter, .other = device_text,
+                   .ci = EMBED_FALSE);
     if ((at == host_length) && (at == device_length))
     {
         return;
     }
-    unsigned long long from = at;
-    while ((from > 0ULL) && (host_text[from - 1ULL] != '\n'))
-    {
-        from -= 1ULL;
-    }
+    // the line that holds the byte begins after the last newline before it
+    const char *const newline =
+        (at == 0ULL)
+            ? NULL
+            : EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = host_text, .cap = (size_t)at, .byte = '\n');
+    const unsigned long long from = (newline == NULL) ? 0ULL : ((unsigned long long)(newline - host_text) + 1ULL);
     VerbaLinea *const line = &what->line;
     mmgr_line_put(line, " (");
     mmgr_line_decimal(line, host_length, 1u);
@@ -220,20 +224,24 @@ static const char *device_why_text(DeviceWhy *why)
     return why->text;
 }
 
-// a text begun for a lane
-// The text lasts past this call until the caller ends it. No call below the caller holds that life: the persistent
-// tier
+// A text begun for a lane. It grows after this call returns, until the caller ends it: the movable tier
 static void device_text_begun(PlatformText *text)
 {
-    platform_text_begun(text, DEVICE_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    platform_text_begun(text, DEVICE_TEST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
 }
 
 // 1 where two texts hold the same bytes
-static int device_texts_same(const PlatformText *left, const PlatformText *right)
+static int device_texts_same(PlatformText *left, PlatformText *right)
 {
     const unsigned long long length = platform_text_size(left);
-    return (length == platform_text_size(right)) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->cell, .other = right->cell, .bytes = (size_t)length) == 0);
+    if (length != platform_text_size(right))
+    {
+        return 0;
+    }
+    const char *const left_text = platform_text_bytes(left);
+    const char *const right_text = platform_text_bytes(right);
+    return (left_text != NULL) && (right_text != NULL) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left_text, .other = right_text, .bytes = (size_t)length) == 0);
 }
 
 // the cells of one language's lane of a program, each given back as the lane ends

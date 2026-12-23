@@ -289,7 +289,7 @@ static void answered_now(void)
         return;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_answer);
-    char *const cell = g_platform_guard->persistent_buf_alloc(size + 1ULL, g_debug_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_debug_owner);
     TEST_ASSERT_NOT_NULL(cell);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_answer, .bytes = size + 1ULL});
     if (!EMBED_CALL(dap_response, DapCtx, .dap = s_dap, .message = cell, .size = size))
