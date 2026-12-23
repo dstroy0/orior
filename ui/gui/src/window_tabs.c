@@ -39,11 +39,17 @@ void window_panels_hide(const GuiWindowCtx *args)
 }
 
 // Whether the editor takes the keys, set as `on` asks, and never while no view is on display. The claim comes or goes
-// with it
+// with it. The pages of a PDF file have no text to write, thus the chrome stays around them
 void window_editing(const GuiWindowCtx *args)
 {
-    args->window->editing = args->on && (editor_view_displayed() >= 0);
-    EMBED_CALL(window_autohide, GuiWindowCtx, .window = args->window, .on = args->window->editing);
+    const int displayed = editor_view_displayed();
+    char path[PATH_MAX_LEN];
+    args->window->editing = args->on && (displayed >= 0);
+    // a view on display has a place that is not below 0
+    const int pages = args->window->editing &&
+                      view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) &&
+                      (EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = path) == CLI_PREVIEW_PDF);
+    EMBED_CALL(window_autohide, GuiWindowCtx, .window = args->window, .on = args->window->editing && !pages);
     args->window->pending = 1;
 }
 

@@ -450,6 +450,36 @@ void test_a_shading_goes_along_its_axis_between_its_circles_and_by_its_place(voi
     pixel_is(90u, 65u, 0xffffffu, 0);
 }
 
+void test_a_mesh_shades_its_triangles_its_lattice_and_its_patches(void)
+{
+    // the number of a coordinate is its place in points, and each stream is in hex digits
+    file_made("/Shading << /T 5 0 R /L 6 0 R /P 7 0 R >>", "/T sh /L sh /P sh",
+              "5 0 obj << /ShadingType 4 /ColorSpace /DeviceRGB /BitsPerCoordinate 8 /BitsPerComponent 8 /BitsPerFlag 8 "
+              "/Decode [0 255 0 255 0 1 0 1 0 1] /Filter /ASCIIHexDecode /Length 52 >> stream\n"
+              "000A0AFF0000 00320AFF0000 000A32FF0000 0132320000FF>\nendstream endobj\n"
+              "6 0 obj << /ShadingType 5 /ColorSpace /DeviceRGB /BitsPerCoordinate 8 /BitsPerComponent 8 "
+              "/VerticesPerRow 2 /Decode [0 255 0 255 0 1] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] "
+              "/C1 [0 0 1] /N 1 >> /Filter /ASCIIHexDecode /Length 28 >> stream\n"
+              "0A3C00 323CFF 0A5A00 325AFF>\nendstream endobj\n"
+              "7 0 obj << /ShadingType 6 /ColorSpace /DeviceRGB /BitsPerCoordinate 8 /BitsPerComponent 8 /BitsPerFlag 8 "
+              "/Decode [0 255 0 255 0 1 0 1 0 1] /Filter /ASCIIHexDecode /Length 75 >> stream\n"
+              "003C0A3C143C1E3C28462850285A285A1E5A145A0A500A460AFF000000FF000000FFFFFFFF>\nendstream endobj\n");
+    TEST_ASSERT_EQUAL_UINT(PDF_READ, page_drawn(0u));
+    // the second triangle goes on from the last edge of the first one, to its blue corner
+    pixel_is(15u, 84u, 0xff0000u, 1);
+    pixel_is(45u, 55u, 0x4000bfu, 4);
+    pixel_is(55u, 70u, 0xffffffu, 0);
+    // no pixel is empty on the edge between the two
+    pixel_is(30u, 70u, 0xf90006u, 8);
+    // the lattice takes its colors through its function
+    pixel_is(30u, 25u, 0x7c0083u, 3);
+    pixel_is(30u, 5u, 0xffffffu, 0);
+    // the patch mixes the colors of its four corners
+    pixel_is(61u, 88u, 0xf2180du, 4);
+    pixel_is(75u, 75u, 0x848084u, 6);
+    pixel_is(58u, 75u, 0xffffffu, 0);
+}
+
 void test_the_tiles_of_a_pattern_fill_and_stroke_a_path(void)
 {
     file_made("/ColorSpace << /U [/Pattern /DeviceRGB] >> /Pattern << /T 5 0 R /S 6 0 R >>",

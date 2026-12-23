@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pdf_patterns.c: the shadings of a page, as section 8.7.4 of ISO 32000 gives them. A shading by a function of the
 // place, one along an axis and one between two circles read here. The colors of each go into a table once, and a pixel
-// takes its color from the table. A shading by a mesh does not read, and paints nothing
+// takes its color from the table. A shading by a mesh draws into pixels of its own first (pdf_mesh.c)
 #include "pdf_internal.h"
 
 #include "../../arith/arith.h"
@@ -11,6 +11,8 @@
 #define SHADING_COLORS 512u
 #define SHADING_STEPS 128u
 #define SHADING_NODES (SHADING_STEPS + 1u)
+// the last kind of a shading in the file
+#define SHADING_KINDS 7LL
 
 // the color that the function of `shading` gives for the `inputs` numbers of `in`, into `color`. 1, or 0 for no color
 static int shading_sampled(PdfDocument *document, const PdfShading *shading, const float *in, unsigned int inputs,
@@ -49,15 +51,16 @@ static int shading_colored(PdfDocument *document, PdfShading *shading)
 }
 
 int pdf_shading_read(PdfDocument *document, PdfValue resources, PdfValue dictionary, const float *matrix,
-                     PdfShading *shading)
+                     const PdfClip *clip, PdfShading *shading)
 {
     memor.set(&(MemoriaCfg){.dst = shading, .val = 0, .bytes = sizeof(*shading)});
     const long long kind = pdf_whole(pdf_key(document, dictionary, "ShadingType"), 0LL);
-    if ((kind < (long long)PDF_SHADING_PLACE) || (kind > (long long)PDF_SHADING_CIRCLES))
+    if ((kind < (long long)PDF_SHADING_PLACE) || (kind > SHADING_KINDS))
     {
         return 0;
     }
-    shading->kind = (unsigned int)kind;
+    shading->kind = (kind > (long long)PDF_SHADING_MESH) ? PDF_SHADING_MESH : (unsigned int)kind;
+    shading->pixels_box = *clip;
     shading->space = pdf_space(document, resources, pdf_key(document, dictionary, "ColorSpace"));
     shading->function = pdf_key(document, dictionary, "Function");
     shading->domain[1] = 1.0f;
@@ -79,12 +82,28 @@ int pdf_shading_read(PdfDocument *document, PdfValue resources, PdfValue diction
         (void)pdf_numbers(document, pdf_key(document, dictionary, "Matrix"), own, 6u);
         return pdf_matrix_back(own, shading->place) && shading_colored(document, shading);
     }
+    if (shading->kind == PDF_SHADING_MESH)
+    {
+        float decode[6] = {0.0f};
+        // a mesh with a function has one number at each corner, whose range is the last one of the decode array
+        const int parts = pdf_numbers(document, pdf_key(document, dictionary, "Decode"), decode, 6u) == 6u;
+        shading->domain[0] = decode[4];
+        shading->domain[1] = decode[5];
+        return parts && ((shading->function.bytes == NULL) || shading_colored(document, shading)) &&
+               pdf_mesh_read(document, dictionary, matrix, shading);
+    }
     const unsigned int wanted = (shading->kind == PDF_SHADING_AXIS) ? 4u : 6u;
     const PdfValue extends = pdf_key(document, dictionary, "Extend");
     shading->extends[0] = pdf_worded(pdf_item(document, extends, 0u), "true");
     shading->extends[1] = pdf_worded(pdf_item(document, extends, 1u), "true");
     return (pdf_numbers(document, pdf_key(document, dictionary, "Coords"), shading->place, wanted) == wanted) &&
            shading_colored(document, shading);
+}
+
+Color pdf_shading_table_color(const PdfShading *shading, float part)
+{
+    // the clamp keeps the place in the table
+    return shading->table[(unsigned int)((arith_clamp_f32(part, 0.0f, 1.0f) * (float)(SHADING_COLORS - 1u)) + 0.5f)];
 }
 
 // the color of the table at the part `part` of the axis, or the ground past an end that does not extend
@@ -94,8 +113,7 @@ static Color axis_color(const PdfShading *shading, float part)
     {
         return shading->ground;
     }
-    // the clamp keeps the place in the table
-    return shading->table[(unsigned int)((arith_clamp_f32(part, 0.0f, 1.0f) * (float)(SHADING_COLORS - 1u)) + 0.5f)];
+    return pdf_shading_table_color(shading, part);
 }
 
 // The color between two circles at `point`. The point is on the edge of a circle between them. Where it is on two such
@@ -187,6 +205,18 @@ Color pdf_shading_color(const void *source, int x, int y)
                            (point[1] < shading->box[1]) || (point[1] > shading->box[3])))
     {
         return 0u;
+    }
+    if (shading->kind == PDF_SHADING_MESH)
+    {
+        const PdfClip *const box = &shading->pixels_box;
+        if ((x < box->left) || (x >= box->right) || (y < box->top) || (y >= box->bottom))
+        {
+            return shading->ground;
+        }
+        // the place is inside the box
+        const Color color = shading->pixels[((unsigned long long)(y - box->top) * (unsigned int)(box->right - box->left)) +
+                                            (unsigned int)(x - box->left)];
+        return (color != 0u) ? color : shading->ground;
     }
     if (shading->kind == PDF_SHADING_PLACE)
     {

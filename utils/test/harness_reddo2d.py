@@ -277,13 +277,16 @@ def changed_files():
 
 
 def cmd_prose(a):
-    """The comment check of utils/maint/prose run over the tree. The run prints each finding in a changed file, or in
-    a file that `files` names"""
+    """The comment check of utils/maint/prose run over the files that `files` names, or over the tree for the changed
+    files. The run prints each finding in those files. A check that stops before its count is a failure"""
     files = a.files or changed_files()
-    done = subprocess.run([sys.executable, DOCS_CHECK], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    ends = tuple("/" + name.replace("\\", "/") + ":" for name in files)
-    found = [line for line in (done.stdout + done.stderr).splitlines()
-             if any(end in line.replace("\\", "/") for end in ends)]
+    done = subprocess.run([sys.executable, DOCS_CHECK, *(os.path.join(ROOT, name) for name in a.files)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if "file(s) checked" not in done.stdout + done.stderr:
+        print("prose: the check stopped with exit %d\n%s" % (done.returncode, done.stderr[-2000:]), flush=True)
+        return 1
+    # a finding names its file and one line of it, and a block that the check leaves out has a range of lines
+    ends = re.compile("/(?:" + "|".join(re.escape(name.replace("\\", "/")) for name in files) + r"):\d+: ")
+    found = [line for line in (done.stdout + done.stderr).splitlines() if ends.search(line.replace("\\", "/"))]
     for line in found:
         print(line, flush=True)
     print("prose: %d files, %d findings" % (len(files), len(found)), flush=True)

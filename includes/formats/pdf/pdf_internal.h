@@ -5,7 +5,7 @@
 // The values are in pdf_values.c, the objects and the pages in pdf_places.c, and the streams in pdf_filters.c. The
 // paths are in pdf_scan.c, and the colors and the functions in pdf_colors.c. A compact font is in pdf_cff.c, and a font
 // of Type 1 in pdf_type1.c. The names of the glyphs are in pdf_names.c, and the glyph of each code in pdf_fonts.c. The
-// images are in pdf_images.c, the shadings in pdf_patterns.c, and the content of a page in pdf_page.c. The paint of its
+// images are in pdf_images.c, the shadings in pdf_patterns.c and pdf_mesh.c, and the content of a page in pdf_page.c. The paint of its
 // paths is in pdf_paint.c, and the copy of a page for another PDF in pdf_form.c.
 //
 // One document lives for one call. Its cells stand in the order of their takes, and go back from the last to the first
@@ -286,17 +286,20 @@ int pdf_matrix_back(const float *matrix, float *out);
 
 // ---- the shadings ----
 
-// The kinds of a shading: a function of the place, colors along an axis, and colors between two circles
+// The kinds of a shading: a function of the place, colors along an axis, and colors between two circles. The four kinds
+// of the file that have a mesh are one here
 #define PDF_SHADING_PLACE 1u
 #define PDF_SHADING_AXIS 2u
 #define PDF_SHADING_CIRCLES 3u
+#define PDF_SHADING_MESH 4u
 
 // A shading (pdf_patterns.c). It holds its space and its function, and the table of its colors. `back` takes a pixel to
 // the units of the shading. `place` has the axis, or the two circles, or the matrix from those units to the inputs of a
 // function of the place.
 //
 // `domain` bounds the inputs of the function, and `box` the shading where `boxed` is 1. `extends` says whether the
-// first color and the last one go on past their ends. `ground` is the color of a place with none, 0 for no color
+// first color and the last one go on past their ends. `ground` is the color of a place with none, 0 for no color. A
+// mesh has `pixels` of its own over the box of `pixels_box`, 0 where it has no color
 typedef struct
 {
     unsigned int kind;
@@ -310,12 +313,19 @@ typedef struct
     float back[6];
     Color ground;
     const Color *table;
+    const Color *pixels;
+    PdfClip pixels_box;
 } PdfShading;
 
-// The shading of `dictionary` read, with `matrix` from its units to pixels. 1, or 0 where it does not read. Its table
-// is a cell of the document
+// The shading of `dictionary` read, with `matrix` from its units to pixels, for a paint inside `clip`. 1, or 0 where
+// it does not read. Its table and its pixels are cells of the document
 int pdf_shading_read(PdfDocument *document, PdfValue resources, PdfValue dictionary, const float *matrix,
-                     PdfShading *shading);
+                     const PdfClip *clip, PdfShading *shading);
+// the color of the table of `shading` at the part `part` of its way, 0 to 1
+Color pdf_shading_table_color(const PdfShading *shading, float part);
+// The mesh of `dictionary` drawn into pixels of `shading`, which has its space, its table and its box. 1, or 0
+// where it does not read (pdf_mesh.c)
+int pdf_mesh_read(PdfDocument *document, PdfValue dictionary, const float *matrix, PdfShading *shading);
 // the color of the shading `source` at the pixel at `x` and `y`, as a PdfPaint asks for it
 Color pdf_shading_color(const void *source, int x, int y);
 

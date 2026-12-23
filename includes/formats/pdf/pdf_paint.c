@@ -137,7 +137,7 @@ static void shape_inked(PageRun *run, const PdfPath *path, int even, const PdfPe
         float matrix[6] = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
         (void)pdf_numbers(document, pdf_key(document, ink->pattern, "Matrix"), matrix, 6u);
         pdf_matrix_joined(matrix, run->base, matrix);
-        if (!pdf_shading_read(document, (PdfValue){0}, pdf_key(document, ink->pattern, "Shading"), matrix, &shading))
+        if (!pdf_shading_read(document, (PdfValue){0}, pdf_key(document, ink->pattern, "Shading"), matrix, &state->clip, &shading))
         {
             pdf_let(document, cells);
             return;
@@ -163,7 +163,7 @@ void pdf_shading_painted(PageRun *run, PdfValue resources, PdfValue dictionary)
     const PageState *const state = page_state(run);
     const unsigned int cells = document->cells;
     PdfShading shading;
-    if (pdf_shading_read(document, resources, dictionary, state->matrix, &shading))
+    if (pdf_shading_read(document, resources, dictionary, state->matrix, &state->clip, &shading))
     {
         // the operator paints no ground around the shading
         shading.ground = 0u;

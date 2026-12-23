@@ -87,6 +87,8 @@ A file too large to read whole opens at your last line in it, and reads outward 
 | fold | the arrow in the gutter; Ctrl+K Ctrl+0 folds everything and Ctrl+K Ctrl+J unfolds it |
 | grow the selection | Shift+Alt+Right takes in the word, then the string or brackets around it, the line and each block out from there; Shift+Alt+Left gives each step back |
 | see a file twice | View, Split Right (Ctrl+\) or Split Down, or a tab's menu: a second editor on the file beside the first or under it, the text the same in both and the cursor and place each its own. The menus act on the one last pressed in. View, Join All Editor Groups, the × over it, or closing the file's tab closes it. |
+| see a LaTeX or a Markdown file as its pages | View, Open Preview to the Side (Ctrl+K V). The pages follow the text while you type, and show the PNG, JPEG and PDF graphics that the text names. |
+| read a PDF file | Open it as you open any file. The editor shows its pages, and shows them again each time the file changes. |
 
 In C, C++ and CUDA the editor asks clangd, from File, Toolchains, what the code means; in Rust it asks rust-analyzer, and in Python Pyright. A wavy line marks each error in red and each warning in yellow, and a hover over it says what is wrong. Problems on the tool strip lists them, and F8 and Shift+F8 step to the next and the previous. A hover over a name shows its type and its declaration. Ctrl+Space completes from what the code declares, and F12 or a click with Ctrl pressed goes to a definition.
 
