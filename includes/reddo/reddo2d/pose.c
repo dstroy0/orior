@@ -4,6 +4,7 @@
 // Bone.updateWorldTransform of the runtimes of Spine, and its applied values follow Bone.updateAppliedTransform. The
 // skeleton is at a scale of 1. The world takes each matrix in the order of the bones, and a parent comes before its
 // child. Then each constraint applies, and each bone under a bone that it moved takes its matrix again
+#include "constraint_order.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pose_internal.h"
 
@@ -40,25 +41,6 @@ unsigned int pose_attachment_found(const Reddo2dPose *pose, unsigned int slot, c
                            .skin = REDDO2D_SKELETON_INDEX(place), .slot = slot, .name = name);
     }
     return found;
-}
-
-// a constraint and its `order`, for the sort of the setup
-typedef struct
-{
-    double order;
-    unsigned int constraint;
-} PoseOrder;
-
-// the order of two constraints: by `order`, then by their place in the file
-static int pose_order(const void *left, const void *right)
-{
-    const PoseOrder *const one = (const PoseOrder *)left;
-    const PoseOrder *const other = (const PoseOrder *)right;
-    if (one->order != other->order)
-    {
-        return (one->order < other->order) ? -1 : 1;
-    }
-    return (one->constraint < other->constraint) ? -1 : ((one->constraint > other->constraint) ? 1 : 0);
 }
 
 void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
@@ -98,8 +80,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
         put->deform_share = 0.0f;
         pose->order[at] = at;
     }
-    PoseOrder orders[REDDO2D_CONSTRAINTS];
-    PoseOrder spare[REDDO2D_CONSTRAINTS];
+
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
         for (unsigned int value = 0u; value < REDDO2D_CONSTRAINT_VALUES; value += 1u)
@@ -107,14 +88,8 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
             // the values of a constraint are far inside the range of a float
             pose->constraint[at][value] = (float)skeleton->constraints[at].value[value];
         }
-        orders[at] = (PoseOrder){.order = skeleton->constraints[at].value[REDDO2D_CONSTRAINT_ORDER], .constraint = at};
     }
-    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = orders, .bytes = sizeof(PoseOrder), .scratch = spare,
-                     .count = skeleton->count.constraints, .order = pose_order);
-    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
-    {
-        pose->constraints[at] = orders[at].constraint;
-    }
+    constraint_order_read(skeleton, pose->constraints);
     pose_skin_activated(pose, args->every_bone != 0u);
 }
 

@@ -4,6 +4,7 @@
 // is there. Each kind has its statement, and the bones and the target that it refuses. Each statement goes back into
 // the text at its line, and the text must read
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/constraint_order.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
 
@@ -101,6 +102,84 @@ static int named_matches(const char *statement, const unsigned int *bones, unsig
                : (named && cellul.eq(&(CatenaFinitaCfg){.src = put, .other = changed, .cap = CHECK_TEXT}));
 }
 
+// three constraints under the head, with an order that is not the order of their lines
+#define CHECK_THREE                                                                                                    \
+    "ik a bones root.arm target \"far goal\" order 2\ntransform b bones \"far goal\" target root\n"                    \
+    "physics c bone root.arm.palm order 1\n"
+
+// 1 where the order `order` gives the three constraints the statements `changed`. An empty text stands for a refusal
+static int ordered_matches(const unsigned int *order, const char *changed)
+{
+    static const char s_three[] = CHECK_HEAD CHECK_THREE CHECK_TAIL;
+    if (!text_read(s_three, sizeof(s_three) - 1u))
+    {
+        return 0;
+    }
+    char put[CHECK_TEXT] = {0};
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    unsigned int places[2] = {0u, 0u};
+    const int made =
+        EMBED_CALL(reddo2d_edit_constraint.ordered, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .order_read = order,
+                   .text = s_three, .length = (unsigned int)(sizeof(s_three) - 1u), .out = &out, .places_out = places);
+    if (changed[0] == '\0')
+    {
+        return !made;
+    }
+    char text[CHECK_TEXT] = {0};
+    VerbaLinea whole = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&whole, CHECK_HEAD);
+    mmgr_line_put(&whole, put);
+    mmgr_line_put(&whole, CHECK_TAIL);
+    unsigned int now[REDDO2D_CONSTRAINTS] = {0u};
+    const int read = made && (places[0] == CHECK_EVENT_LINE) && (places[1] == (CHECK_EVENT_LINE + 3u)) &&
+                     cellul.eq(&(CatenaFinitaCfg){.src = put, .other = changed, .cap = CHECK_TEXT}) &&
+                     text_read(text, whole.at) && (s_skeleton.count.constraints == 3u);
+    if (read)
+    {
+        constraint_order_read(&s_skeleton, now);
+    }
+    return read && (now[0] == order[0]) && (now[1] == order[1]) && (now[2] == order[2]);
+}
+
+// The order of the constraints: the read of it, the one that Reset gives, a new one, and the place of a new constraint
+static void order_checked(void)
+{
+    static const char s_three[] = CHECK_HEAD CHECK_THREE CHECK_TAIL;
+    unsigned int now[REDDO2D_CONSTRAINTS] = {0u};
+    unsigned int settled[REDDO2D_CONSTRAINTS] = {0u};
+    const int read = text_read(s_three, sizeof(s_three) - 1u);
+    if (read)
+    {
+        constraint_order_read(&s_skeleton, now);
+        constraint_order_settled(&s_skeleton, settled);
+    }
+    cli_check(read && (now[0] == 1u) && (now[1] == 2u) && (now[2] == 0u),
+              "constraints apply by `order`, and one with no `order` has 0");
+    cli_check(read && (settled[0] == 1u) && (settled[1] == 0u) && (settled[2] == 2u),
+              "Reset puts a constraint after those that move its target or a bone over its bones");
+    static const unsigned int s_reset[3] = {1u, 0u, 2u};
+    static const unsigned int s_lines[3] = {0u, 1u, 2u};
+    static const unsigned int s_twice[3] = {1u, 1u, 2u};
+    cli_check(ordered_matches(s_reset, "ik a bones root.arm target \"far goal\" order 1\ntransform b bones \"far "
+                                       "goal\" target root\nphysics c bone root.arm.palm order 2\n") &&
+                  ordered_matches(s_lines, "ik a bones root.arm target \"far goal\" order 0\ntransform b bones \"far "
+                                           "goal\" target root order 1\nphysics c bone root.arm.palm order 2\n") &&
+                  ordered_matches(s_twice, ""),
+              "a new order changes the statements that need it alone, and each constraint is in it once");
+    char block[CHECK_TEXT] = {0};
+    VerbaLinea out = mmgr_line_over(block, sizeof(block));
+    unsigned int line = 0u;
+    static const unsigned int s_arm[1] = {CHECK_ARM};
+    const int made = text_read(s_three, sizeof(s_three) - 1u) &&
+                     EMBED_CALL(reddo2d_edit_constraint.made, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
+                                .kind = REDDO2D_CONSTRAINT_IK, .bones = s_arm, .count = 1u, .target = CHECK_GOAL,
+                                .out = &out, .lines_out = &line);
+    cli_check(made && (line == (CHECK_EVENT_LINE + 3u)) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = block, .other = "ik ik bones root.arm target \"far goal\" order 2\n", .cap = CHECK_TEXT}),
+              "a new constraint applies after each of the others");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -133,5 +212,6 @@ int program_main(int word_count, char **words)
                             "physics sway bone \"far goal\" wind 3") &&
                   named_matches("ik reach bones root.arm target \"far goal\"", s_apart, 2u, CHECK_GOAL, ""),
               "a physics constraint takes a new bone, and a refusal changes nothing");
+    order_checked();
     return cli_on_check();
 }

@@ -478,6 +478,8 @@ struct Reddo2dEditCfg
     unsigned int kind;
     unsigned int target;
     unsigned int constraint;
+    // the constraint at each place of a new order
+    const unsigned int *order_read;
     unsigned int vertex;
     unsigned int keep;
     unsigned int line;
@@ -618,18 +620,24 @@ int reddo2d_edit_constraint_made(const Reddo2dEditCfg *args);
 // The statement at `text`, `length` bytes, of the constraint `constraint` onto `out`, with the same as its bones and
 // its target. 1, or 0 where the constraint does not take them or `out` is full
 int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args);
+// The order `order_read` as the keys `order` of the constraints of the `length` bytes at `text`. The change goes onto
+// `out` as one run of the text. The first line goes into `places_out`, and then the line after the last. 1, or 0 where
+// each constraint has its place now, `order_read` does not hold each one once or `out` is full
+int reddo2d_edit_constraint_ordered(const Reddo2dEditCfg *args);
 
 typedef struct
 {
     int (*allowed)(const Reddo2dEditCfg *args);
     int (*made)(const Reddo2dEditCfg *args);
     int (*named)(const Reddo2dEditCfg *args);
+    int (*ordered)(const Reddo2dEditCfg *args);
 } Reddo2dEditConstraintNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditConstraintNs, allowed, made, named);
+EMBED_TABLE_LAYOUT(Reddo2dEditConstraintNs, allowed, made, named, ordered);
 EMBED_TABLE_STORAGE Reddo2dEditConstraintNs reddo2d_edit_constraint EMBED_UNUSED = {
     .allowed = reddo2d_edit_constraint_allowed,
     .made = reddo2d_edit_constraint_made,
     .named = reddo2d_edit_constraint_named,
+    .ordered = reddo2d_edit_constraint_ordered,
 };
 
 // the paste of a transform and of vertices

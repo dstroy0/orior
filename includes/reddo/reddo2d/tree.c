@@ -9,6 +9,8 @@
 // The bones and the constraints of the active skin and of each opened skin show under it
 #include "tree.h"
 
+#include "constraint_order.h"
+
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the titles of the groups, as Spine names them, and the words of the kinds
@@ -319,9 +321,17 @@ static unsigned int tree_record_line(const Reddo2dSkeleton *skeleton, unsigned i
 static void tree_group_put(TreeWalk *walk, unsigned int group, unsigned int kind, unsigned int count)
 {
     tree_put(walk, REDDO2D_TREE_GROUP, group, 0u, (count > 0u) ? tree_record_line(walk->skeleton, kind, 0u) : 0u);
-    for (unsigned int at = 0u; at < count; at += 1u)
+    // the constraints stand in the order in which they apply
+    const int ordered = kind == REDDO2D_TREE_CONSTRAINT;
+    unsigned int order[REDDO2D_CONSTRAINTS] = {0u};
+    if (ordered)
     {
-        if ((kind != REDDO2D_TREE_CONSTRAINT) || tree_shown(walk->constraints_shown, at))
+        constraint_order_read(walk->skeleton, order);
+    }
+    for (unsigned int place = 0u; place < count; place += 1u)
+    {
+        const unsigned int at = ordered ? order[place] : place;
+        if (!ordered || tree_shown(walk->constraints_shown, at))
         {
             tree_put(walk, kind, at, 1u, tree_record_line(walk->skeleton, kind, at));
         }

@@ -1,0 +1,116 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// constraint_order.c: the order in which the constraints of a skeleton apply, and the order that Reset of Spine gives.
+// A constraint that moves a bone gives each bone under it a new matrix. Thus the bones under it lose the change of a
+// constraint before it. Reset puts each constraint after those that it waits for. Two that wait for each other keep
+// their order
+#include "constraint_order.h"
+
+#include "memoria_operor/memoria_operor.h"
+
+// a constraint and its `order`, for the sort
+typedef struct
+{
+    double order;
+    unsigned int constraint;
+} ConstraintPlace;
+
+// the order of two constraints: by `order`, then by their place in the file
+static int constraint_place_order(const void *left, const void *right)
+{
+    const ConstraintPlace *const one = (const ConstraintPlace *)left;
+    const ConstraintPlace *const other = (const ConstraintPlace *)right;
+    if (one->order != other->order)
+    {
+        return (one->order < other->order) ? -1 : 1;
+    }
+    return (one->constraint < other->constraint) ? -1 : ((one->constraint > other->constraint) ? 1 : 0);
+}
+
+void constraint_order_read(const Reddo2dSkeleton *skeleton, unsigned int *order_out)
+{
+    ConstraintPlace places[REDDO2D_CONSTRAINTS];
+    ConstraintPlace spare[REDDO2D_CONSTRAINTS];
+    const unsigned int count = skeleton->count.constraints;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        places[at] =
+            (ConstraintPlace){.order = skeleton->constraints[at].value[REDDO2D_CONSTRAINT_ORDER], .constraint = at};
+    }
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = places, .bytes = sizeof(ConstraintPlace), .scratch = spare,
+                     .count = count, .order = constraint_place_order);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        order_out[at] = places[at].constraint;
+    }
+}
+
+// 1 where the constraint `other` moves the bone `bone` or a bone over it
+static int constraint_moves(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *other, unsigned int bone)
+{
+    int moves = 0;
+    while ((bone != REDDO2D_NONE) && !moves)
+    {
+        for (unsigned int link = 0u; link < other->links; link += 1u)
+        {
+            moves |= REDDO2D_SKELETON_INDEX(skeleton->links[other->first_link + link]) == bone;
+        }
+        bone = skeleton->bones[bone].parent;
+    }
+    return moves;
+}
+
+// 1 where the constraint `one` goes after `other`
+static int constraint_waits(const Reddo2dSkeleton *skeleton, const Reddo2dConstraint *one,
+                            const Reddo2dConstraint *other)
+{
+    unsigned int target = REDDO2D_NONE;
+    if (one->kind != REDDO2D_CONSTRAINT_PHYSICS)
+    {
+        const unsigned int place = REDDO2D_SKELETON_INDEX(one->target);
+        target = (one->kind == REDDO2D_CONSTRAINT_PATH) ? skeleton->slots[place].bone : place;
+    }
+    int waits = constraint_moves(skeleton, other, target);
+    for (unsigned int link = 0u; (link < one->links) && !waits; link += 1u)
+    {
+        const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[one->first_link + link]);
+        waits = constraint_moves(skeleton, other, skeleton->bones[bone].parent);
+    }
+    return waits;
+}
+
+void constraint_order_settled(const Reddo2dSkeleton *skeleton, unsigned int *order_out)
+{
+    _Static_assert(REDDO2D_CONSTRAINTS <= 64u, "constraint_order.c: a word holds a bit for each constraint");
+    const unsigned int count = skeleton->count.constraints;
+    unsigned int now[REDDO2D_CONSTRAINTS];
+    unsigned long long waits[REDDO2D_CONSTRAINTS] = {0ULL};
+    constraint_order_read(skeleton, now);
+    // a bit for each place of the order now that the constraint at a place waits for
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        for (unsigned int other = 0u; other < count; other += 1u)
+        {
+            const int after = (other != at) && constraint_waits(skeleton, &skeleton->constraints[now[at]],
+                                                                &skeleton->constraints[now[other]]);
+            // a truth is 1 or 0
+            waits[at] |= (unsigned long long)after << other;
+        }
+    }
+    unsigned long long left = (count >= 64u) ? ~0ULL : ((1ULL << count) - 1ULL);
+    for (unsigned int put = 0u; put < count; put += 1u)
+    {
+        // the first one left that waits for none of those left, or else the first one left
+        unsigned int first = REDDO2D_NONE;
+        unsigned int ready = REDDO2D_NONE;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            const int stays = ((left >> at) & 1ULL) != 0ULL;
+            first = (stays && (first == REDDO2D_NONE)) ? at : first;
+            ready = (stays && (ready == REDDO2D_NONE) && ((waits[at] & left) == 0ULL)) ? at : ready;
+        }
+        const unsigned int next = (ready != REDDO2D_NONE) ? ready : first;
+        order_out[put] = now[next];
+        left &= ~(1ULL << next);
+    }
+}

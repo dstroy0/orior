@@ -733,7 +733,8 @@ is the target. A path constraint takes a `slot` or a path, and a physics constra
 or a bone and its child.
 
 A press in empty space makes a new bone there as the target. For an ik, a press on a constrained bone makes the target
-at the tip of that bone. The new bone and the constraint undo as one step. A target is not under a constrained bone of
+at the tip of that bone. The new bone and the constraint undo as one step. A new constraint applies after each of the others, and the tree shows
+the constraints in the order in which they apply. A target is not under a constrained bone of
 an ik or of a transform constraint.
 
 The pencil next to a name chooses another bone or target with the next press. The pencil of the bones of a transform or of

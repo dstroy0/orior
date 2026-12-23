@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_constraint.c: a new constraint of Spine, and new bones or a new target for one that is there. A new constraint
 // takes the word of its kind as its name, or that word and the first number from 2 that no other thing has. Its
-// statement has its bones and its target alone, and thus each value takes its default.
+// statement has its bones and its target, and each value takes its default. Where a constraint has an `order` over 0,
+// the new one takes the greatest, and thus it applies last.
 //
 // The statement goes after the last constraint. A skeleton with no constraint takes it before its first event or
 // animation, and one with none of them at the end.
@@ -97,6 +98,18 @@ int reddo2d_edit_constraint_made(const Reddo2dEditCfg *args)
         mmgr_line_put(args->out, " target");
         constraint_target_put(args);
     }
+    double greatest = 0.0;
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        const double order = skeleton->constraints[at].value[REDDO2D_CONSTRAINT_ORDER];
+        greatest = (order > greatest) ? order : greatest;
+    }
+    if (greatest > 0.0)
+    {
+        mmgr_line_put(args->out, " order");
+        // an `order` is a small whole number, and a float holds it
+        edit_number_put(args->out, (float)greatest, 1.0);
+    }
     mmgr_line_ch(args->out, '\n');
     // the read gives the records of each kind in the order of their lines
     const unsigned int event = (skeleton->count.events != 0u) ? skeleton->events[0].line : 0u;
@@ -106,6 +119,95 @@ int reddo2d_edit_constraint_made(const Reddo2dEditCfg *args)
     *args->lines_out =
         (constraints != 0u) ? (skeleton->constraints[constraints - 1u].line + 1u) : (events_first ? event : animation);
     return mmgr_line_ok(args->out) ? 1 : 0;
+}
+
+// the statement `line` of the constraint with the value `place` of its key `order` onto the line of `args`. A statement
+// with no such key takes it after its last word. 1, or 0 where the words do not split
+static int constraint_order_put(const Reddo2dEditCfg *args, StatementLine line, unsigned int links, unsigned int place)
+{
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    if ((statement_words_split(line.text, line.length, words, &count) != REDDO2D_READ) || (count < 2u))
+    {
+        return 0;
+    }
+    const char *const end = line.text + line.length;
+    unsigned int found = REDDO2D_NONE;
+    // each key but the list of the bones has one word after it
+    for (unsigned int at = 2u; (at + 1u) < count;)
+    {
+        const int bones = statement_word_is(words[at], "bones") || statement_word_is(words[at], "bone");
+        found = statement_word_is(words[at], "order") ? at : found;
+        at += (bones ? links : 1u) + 1u;
+    }
+    const int keyed = found != REDDO2D_NONE;
+    const char *const head = statement_word_end(end, words[keyed ? found : (count - 1u)]);
+    const char *const tail = keyed ? statement_word_end(end, words[found + 1u]) : head;
+    (void)mmgr_line_put_n(args->out, line.text, (size_t)(head - line.text));
+    if (!keyed)
+    {
+        mmgr_line_put(args->out, " order");
+    }
+    // a place is under REDDO2D_CONSTRAINTS, and a float holds it whole
+    edit_number_put(args->out, (float)place, 1.0);
+    (void)mmgr_line_put_n(args->out, tail, (size_t)(end - tail));
+    mmgr_line_ch(args->out, '\n');
+    return 1;
+}
+
+int reddo2d_edit_constraint_ordered(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const unsigned int count = skeleton->count.constraints;
+    unsigned int place[REDDO2D_CONSTRAINTS];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        place[at] = REDDO2D_NONE;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if ((args->order_read[at] >= count) || (place[args->order_read[at]] != REDDO2D_NONE))
+        {
+            return 0;
+        }
+        place[args->order_read[at]] = at;
+    }
+    unsigned int first = REDDO2D_NONE;
+    unsigned int last = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
+        const int changes = constraint->value[REDDO2D_CONSTRAINT_ORDER] != (double)place[at];
+        first = (changes && (constraint->line < first)) ? constraint->line : first;
+        last = (changes && (constraint->line > last)) ? constraint->line : last;
+    }
+    if (first == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    // the read gives the constraints in the order of their lines, and thus one pass meets each of them
+    unsigned int next = 0u;
+    unsigned int at = 0u;
+    int split = 1;
+    for (unsigned int number = 1u; (at < args->length) && (number <= last) && split; number += 1u)
+    {
+        const StatementLine line = statement_line(args->text, args->length, at);
+        const int own = (next < count) && (skeleton->constraints[next].line == number);
+        const int changes = own && (skeleton->constraints[next].value[REDDO2D_CONSTRAINT_ORDER] != (double)place[next]);
+        if (changes)
+        {
+            split = constraint_order_put(args, line, skeleton->constraints[next].links, place[next]);
+        }
+        else if (number >= first)
+        {
+            (void)mmgr_line_put_n(args->out, args->text + at, line.next - at);
+        }
+        next += own ? 1u : 0u;
+        at = line.next;
+    }
+    args->places_out[0] = first;
+    args->places_out[1] = last + 1u;
+    return split && (mmgr_line_ok(args->out) != EMBED_FALSE);
 }
 
 int reddo2d_edit_constraint_named(const Reddo2dEditCfg *args)
