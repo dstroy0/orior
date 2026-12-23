@@ -121,6 +121,61 @@ static void shape_dragged(const char *key, unsigned int tool, const float *from,
     mesh_let_go(key);
 }
 
+// 1 where the crosshair of the origin stands at `x`, `y` of the frame
+static int origin_at(float x, float y)
+{
+    return (s_shown.origin != NULL) &&
+           ((arith_abs_f32(s_shown.origin[0] - x) + arith_abs_f32(s_shown.origin[1] - y)) < 0.01f);
+}
+
+// a press on the crosshair at `x`, `y`
+static int origin_pressed(float x, float y)
+{
+    return EMBED_CALL(r2d_skeleton_origin.pressed, R2dSkeletonEditorCfg, .x = x, .y = y, .grip = 0.5f);
+}
+
+// The origin of Rotate and Scale on the mesh, whose corners stand from 6, 6 to 12, 10 of the frame
+static void origin_checked(const char *key)
+{
+    text_put(key, s_mesh);
+    baked_again(key);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    cli_check(mesh_row_pressed(key) && origin_at(9.0f, 8.0f), "Rotate shows its origin at the centroid of the mesh");
+    EMBED_CALL(r2d_skeleton_origin.pointed, R2dSkeletonEditorCfg, .x = 9.2f, .y = 8.0f, .grip = 0.5f, .at = 1u);
+    stepped(key);
+    const int circled = s_shown.origin_circled;
+    EMBED_CALL(r2d_skeleton_origin.pointed, R2dSkeletonEditorCfg, .x = 7.0f, .y = 8.0f, .grip = 0.5f, .at = 1u);
+    stepped(key);
+    cli_check(circled && !s_shown.origin_circled, "a circle shows round the origin while the pointer is on it");
+    cli_check(!origin_pressed(7.0f, 8.0f) && origin_pressed(9.0f, 8.0f) && !mesh_moved(key, 10.0f, 9.0f) &&
+                  origin_at(10.0f, 9.0f) && s_shown.origin_circled,
+              "a drag of the crosshair moves the origin, and the text stays");
+    (void)mesh_moved(key, 11.8f, 6.1f);
+    mesh_let_go(key);
+    cli_check(origin_at(12.0f, 6.0f) && !s_shown.origin_circled, "the drag snaps to a vertex");
+    static const float s_turns[2][2] = {{14.0f, 6.0f}, {12.0f, 8.0f}};
+    shape_dragged(key, REDDO2D_TOOL_ROTATE, s_turns[0], s_turns[1]);
+    cli_check(view_holds(key, "\nvertices 4 -8 4 -2 0 -2 0 -8\n"), "Rotate goes round the moved origin");
+    baked_again(key);
+    cli_check(origin_at(12.0f, 6.0f), "the origin stays after Rotate");
+    static const float s_moves[2][2] = {{9.0f, 14.0f}, {10.0f, 14.0f}};
+    shape_dragged(key, REDDO2D_TOOL_TRANSLATE, s_moves[0], s_moves[1]);
+    baked_again(key);
+    cli_check(s_shown.origin == NULL, "Translate has no origin");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_SCALE,
+               .axes = REDDO2D_AXES_LOCAL);
+    stepped(key);
+    cli_check(origin_at(11.0f, 3.0f), "Translate puts the origin back at the centroid");
+    (void)EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = key, .x = 13.0f, .y = 6.0f,
+                     .grip = 0.5f);
+    mesh_let_go(key);
+    cli_check(origin_at(13.0f, 6.0f) && !origin_pressed(13.0f, 6.0f), "one selected vertex takes the press on it");
+    mesh_let_go(key);
+    cli_check(EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = key),
+              "the selection of the vertex ends");
+}
+
 // The mesh as the selection of the viewport, outside of Edit Mesh. Its corners stand from 6, 6 to 12, 10 of the frame
 static void shape_checked(const char *key)
 {
@@ -210,6 +265,7 @@ int program_main(int word_count, char **words)
     mesh_checked(key);
     edit_checked(key);
     edit_words_checked(key);
+    origin_checked(key);
     shape_checked(key);
     border_checked(key);
     return cli_on_check();

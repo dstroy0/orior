@@ -168,6 +168,11 @@ int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
     {
         return skeleton_editor_paths_new_dragged(args->key, args->x, args->y);
     }
+    if (skeleton_editor_origin_held())
+    {
+        skeleton_editor_origin_dragged(args->x, args->y, args->grip);
+        return 0;
+    }
     if (skeleton_editor_vertices_held())
     {
         return skeleton_editor_vertices_dragged(args->key, args->x, args->y, args->keep);
@@ -179,9 +184,9 @@ int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     Reddo2dPoseValues values;
-    const unsigned int changed = EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &s_skeleton_drag.drag,
-                                            .x = args->x, .y = args->y, .grip = args->grip, .keep = args->keep,
-                                            .values_out = &values);
+    const unsigned int changed =
+        EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &s_skeleton_drag.drag, .x = args->x, .y = args->y,
+                   .grip = args->grip, .keep = args->keep, .values_out = &values);
     const unsigned int drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
     if (s_skeleton_drag.chained)
     {
@@ -235,6 +240,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     s_skeleton_drag.written = 0;
     skeleton_editor_picks_released();
     skeleton_editor_vertices_released();
+    skeleton_editor_origin_released();
     skeleton_editor_paths_new_released();
     skeleton_editor_mesh_released();
     g_skeleton_editor.plot_hold = 0;

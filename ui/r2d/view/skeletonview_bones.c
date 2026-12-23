@@ -54,6 +54,12 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
                                                                                                     : WORK_TAKEN;
     }
     const int adds = (work->mods & MOD_CONTROL) != 0u;
+    // the crosshair of Rotate and Scale stands over the vertices
+    if (!adds &&
+        EMBED_CALL(r2d_skeleton_origin.pressed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip))
+    {
+        return WORK_TAKEN;
+    }
     const unsigned long long own = EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = shown->key,
                                               .x = place.x, .y = place.y, .grip = place.grip, .adds = adds, .at = 0u);
     if (own != 0ULL)

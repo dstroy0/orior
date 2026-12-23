@@ -211,6 +211,35 @@ static void tools_checked(void)
               "a selected knot takes its handles with it");
 }
 
+// The origin of Rotate and Scale on the square, in place of its centroid
+static void origin_checked(void)
+{
+    const unsigned long long none[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
+    const float corner[2] = {10.0f, 20.0f};
+    (void)EMBED_CALL(reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = &s_pose, .slot = CHECK_HIT,
+                     .vertex_picks = none, .places_read = corner, .x = 20.0f, .y = 20.0f, .vertex_drag = &s_drag);
+    EMBED_CALL(reddo2d_edit_vertices.transformed, Reddo2dEditCfg, .vertex_drag_read = &s_drag, .pose_read = &s_pose,
+               .tool = REDDO2D_TOOL_ROTATE, .x = 10.0f, .y = 30.0f, .grip = 0.5f, .vertices_out = &s_made);
+    cli_check(placed(&s_made, 0u, 10.0f, 20.0f) && placed(&s_made, 2u, 6.0f, 24.0f),
+              "Rotate turns each vertex round the origin that the drag gives");
+    EMBED_CALL(reddo2d_edit_vertices.transformed, Reddo2dEditCfg, .vertex_drag_read = &s_drag, .pose_read = &s_pose,
+               .tool = REDDO2D_TOOL_SCALE, .axes = REDDO2D_AXES_WORLD, .x = 30.0f, .y = 20.0f, .grip = 0.5f,
+               .vertices_out = &s_made);
+    cli_check(placed(&s_made, 0u, 10.0f, 20.0f) && placed(&s_made, 2u, 18.0f, 24.0f),
+              "Scale stretches from the origin that the drag gives");
+    float center[2] = {0.0f, 0.0f};
+    const unsigned long long knot[REDDO2D_EDIT_VERTEX_WORDS] = {2ULL};
+    cli_check((EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = s_drag.press.world,
+                          .count = s_drag.press.vertices, .options = REDDO2D_ATTACHMENT_BOUNDINGBOX,
+                          .vertex_picks = none, .transform_out = center) == 4u) &&
+                  (arith_abs_f32(center[0] - 12.0f) < 0.01f) && (arith_abs_f32(center[1] - 22.0f) < 0.01f),
+              "with no selection the centroid is that of each vertex");
+    cli_check(
+        (EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = s_drag.press.world, .count = 3u,
+                    .options = REDDO2D_ATTACHMENT_PATH, .vertex_picks = knot, .transform_out = center) == 3u),
+        "a selected knot of a path counts with its handles");
+}
+
 // Create and Delete on the path, and Delete on the polygon
 static void knots_checked(void)
 {
@@ -409,6 +438,7 @@ int program_main(int word_count, char **words)
     taken_checked();
     moved_checked();
     tools_checked();
+    origin_checked();
     (void)EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = CHECK_LINE,
                      .vertices_out = &s_taken);
     knots_checked();

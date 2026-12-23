@@ -424,8 +424,13 @@ knot by the same angle. With Alt, the handle moves alone, and with Shift, it kee
 the place of the vertex on each of its bones. The writes of one drag undo as one step.
 
 Rotate, Translate and Scale take the selected attachment too. A drag from empty space changes the selected vertices, or
-each vertex where the selection has none. Rotate and Scale go round the centroid of those vertices, and with Shift, Rotate turns by
-steps of 15 degrees. A press in empty space with no drag deselects the vertices.
+each vertex where the selection has none. With Shift, Rotate turns by steps of 15 degrees. A press in empty space with
+no drag deselects the vertices.
+
+Rotate and Scale go round an origin, and a crosshair shows it, as in Spine. The origin is the centroid of the vertices
+that the tool takes. A circle shows round the crosshair while the pointer is on it, and a drag then moves the origin. The
+drag snaps to the vertices of the selection. Another selection or a move of the vertices puts the origin back at the
+centroid. A selected vertex under the crosshair takes the press, until a drag moves the origin.
 
 While a path is the selection, Edit Path, Closed and Constant Speed of Spine stand at the foot of the tree. Closed and
 Constant Speed are lit while they are on, and a press turns the key in the statement of the path. A path whose speed

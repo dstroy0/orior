@@ -165,6 +165,10 @@ int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = drag->picks, .src = args->vertex_picks, .bytes = sizeof(drag->picks));
     drag->from_x = args->x;
     drag->from_y = args->y;
+    const int given = args->places_read != NULL;
+    drag->origin_given = given ? 1u : 0u;
+    drag->origin[0] = given ? args->places_read[0] : 0.0f;
+    drag->origin[1] = given ? args->places_read[1] : 0.0f;
     return EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = args->pose_read, .slot = args->slot,
                       .vertices_out = &drag->press);
 }

@@ -300,6 +300,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .shape_closed = editor->shape_closed,
         .shape_constant = editor->shape_constant,
         .vertex_picks = editor->vertex_picks,
+        .origin = skeleton_editor_origin(),
+        .origin_circled = skeleton_editor_origin_circled(),
         // Edit Path shows only in setup mode, with a path, a `boundingbox` or a clip as the selection
         .path_editing =
             (editor->path_editing && (editor->shape != 0u) && (editor->mode == R2D_SKELETON_EDITOR_SETUP)) ? 1u : 0u,

@@ -3064,6 +3064,39 @@ static const char s_rope_bend[] = "skeleton rope\n"
                                   "root.rotate(deg 0)\n"
                                   "end\n";
 
+// the pointer moved to the place `x`, `y` of the pose with no press, and whether the origin then has its circle
+static int origin_circled_at(Work *work, const WindowFrame *frame, Glyphs *glyphs, float x, float y)
+{
+    const Rect box = arm_box(frame);
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = arm_pixel(box, x),
+               .y = arm_row(box, y));
+    return shown_read().origin_circled;
+}
+
+// The crosshair of Rotate on the rope in the viewport. The pointer on it gives it a circle, and a press and a drag
+// move it
+static void origin_view_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = key, .line = shown_read().tree[2].line);
+    const float *const origin = shown_read().origin;
+    cli_check(origin != NULL, "the crosshair of Rotate stands on the selected path");
+    if (origin == NULL)
+    {
+        return;
+    }
+    // the places of the frame count from its corner, and those of the check from the root
+    const float x = origin[0] - 8.0f;
+    const float y = origin[1] - 8.0f;
+    cli_check(origin_circled_at(work, frame, glyphs, x, y) && !origin_circled_at(work, frame, glyphs, x + 2.0f, y),
+              "the pointer on the crosshair gives it a circle");
+    const unsigned int taken = arm_pressed(work, frame, glyphs, x, y, 0u);
+    const unsigned int moved = arm_moved(work, frame, glyphs, x + 1.0f, y + 5.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((taken == WORK_TAKEN) && (moved != WORK_EDITED) && near(shown_read().origin[0], x + 9.0f) &&
+                  near(shown_read().origin[1], y + 13.0f),
+              "a press and a drag in the viewport move the crosshair, and the text stays");
+}
+
 // The deform of Spine on the rope in animate mode. The row of the path in the tree has a key button, and a press on it
 // keys the path as the frame shows it. A drag of a knot shows the new path with no key, and the button turns orange.
 // K keys it at the frame on show. With Auto Key, each move of the drag keys it, and one undo takes back the drag
@@ -3075,6 +3108,7 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
     baked("skel/rope_bend.skeleton", s_rope_bend, 1ULL);
     (void)editor_stepped(key, "skel/rope_bend.skeleton");
+    origin_view_checked(work, frame, glyphs, key);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE + 1u);
     // the rows of the tree: root, the slot line, and then the path
     const unsigned int button = R2D_SKELETONVIEW_ROW_BUTTONS + 2u;

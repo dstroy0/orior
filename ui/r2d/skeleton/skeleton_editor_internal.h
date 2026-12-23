@@ -423,6 +423,20 @@ int skeleton_editor_vertices_held(void);
 int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned int keep);
 // the drag of vertices ended
 void skeleton_editor_vertices_released(void);
+// The place of the origin of Rotate and Scale on the vertices of the selection, two numbers in the units of the pose.
+// NULL with another tool, with no attachment as the selection, or in Edit Path and Edit Mesh (skeleton_editor_origin.c)
+const float *skeleton_editor_origin(void);
+// the origin that a drag of the crosshair gave the selection, or NULL for the centroid (skeleton_editor_origin.c)
+const float *skeleton_editor_origin_given(void);
+// 1 where the pointer is on the crosshair or a press holds it (skeleton_editor_origin.c)
+int skeleton_editor_origin_circled(void);
+// 1 while a press holds the crosshair (skeleton_editor_origin.c)
+int skeleton_editor_origin_held(void);
+// the crosshair dragged to `x`, `y`, or to a vertex of the selection inside `grip` of it (skeleton_editor_origin.c)
+void skeleton_editor_origin_dragged(float x, float y, float grip);
+// the press on the crosshair ended, and the origin put back at the centroid (skeleton_editor_origin.c)
+void skeleton_editor_origin_released(void);
+void skeleton_editor_origin_dropped(void);
 // The frame on show and its bones read from the store. In animate mode it is the frame of the active animation, and
 // else the frame of the setup pose. None where the sheet has no such frame (skeleton_editor.c)
 void skeleton_editor_frame_read(void);

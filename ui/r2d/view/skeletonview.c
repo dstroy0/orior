@@ -515,6 +515,22 @@ static void skeletonview_released(const WorkCfg *args)
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 
+// The pointer moved with no press. A circle shows round the crosshair of Rotate and Scale while the pointer is on it
+static void skeletonview_pointed(const WorkCfg *args)
+{
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    unsigned int index = WORK_NOTHING;
+    WorkCfg under = *args;
+    under.index_out = &index;
+    const int inside = skeletonview_hit(&under) && (index == R2D_SKELETONVIEW_VIEWPORT) &&
+                       !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box);
+    const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
+    EMBED_CALL(r2d_skeleton_origin.pointed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip,
+               .at = inside ? 1u : 0u);
+}
+
 const WorkTable r2d_skeletonview_table = {
     .name = "skeleton",
     .draw = skeletonview_drawn,
@@ -526,4 +542,5 @@ const WorkTable r2d_skeletonview_table = {
     .moved = skeletonview_moved,
     .released = skeletonview_released,
     .right_press = skeletonview_right_press,
+    .pointed = skeletonview_pointed,
 };

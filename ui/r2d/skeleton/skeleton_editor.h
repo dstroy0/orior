@@ -580,6 +580,9 @@ typedef struct
     unsigned int shape_closed;
     unsigned int shape_constant;
     const unsigned long long *vertex_picks;
+    // the origin of Rotate and Scale on the vertices, NULL for none, and whether a circle shows round it
+    const float *origin;
+    int origin_circled;
     unsigned int path_editing;
     unsigned int path_tool;
     const float *shape_places;
@@ -1409,6 +1412,23 @@ EMBED_TABLE_STORAGE R2dSkeletonVerticesNs r2d_skeleton_vertices EMBED_UNUSED = {
     .keyed = r2d_skeleton_vertices_keyed,
     .tooled = r2d_skeleton_vertices_tooled,
     .emptied = r2d_skeleton_vertices_emptied,
+};
+
+// A press at `x`, `y` on the crosshair of the origin of Rotate and Scale, inside `grip` of it. A drag then moves the
+// origin. 1, or 0 where the press is not on it (skeleton_editor_origin.c)
+int r2d_skeleton_origin_pressed(const R2dSkeletonEditorCfg *args);
+// The pointer moved to `x`, `y` with no press, and `at` is 1 where it is on the viewport (skeleton_editor_origin.c)
+void r2d_skeleton_origin_pointed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*pressed)(const R2dSkeletonEditorCfg *args);
+    void (*pointed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonOriginNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonOriginNs, pressed, pointed);
+EMBED_TABLE_STORAGE R2dSkeletonOriginNs r2d_skeleton_origin EMBED_UNUSED = {
+    .pressed = r2d_skeleton_origin_pressed,
+    .pointed = r2d_skeleton_origin_pointed,
 };
 
 // The tools of Edit Path of Spine. New makes the path again from new knots. Create puts a knot on a curve, and Delete

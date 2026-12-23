@@ -146,11 +146,20 @@ void work_released(const WorkCfg *args)
     }
 }
 
+void work_pointed(const WorkCfg *args)
+{
+    const WorkTable *const open = args->work->open;
+    if ((open != NULL) && (open->pointed != NULL))
+    {
+        const WorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
+        open->pointed(&positioned);
+    }
+}
+
 unsigned int work_right_press(const WorkCfg *args)
 {
     const WorkTable *const open = args->work->open;
-    if ((open == NULL) || (open->right_press == NULL) || (args->index == WORK_NOTHING) ||
-        (args->index == WORK_OUTSIDE))
+    if ((open == NULL) || (open->right_press == NULL) || (args->index == WORK_NOTHING) || (args->index == WORK_OUTSIDE))
     {
         return WORK_PASSED;
     }

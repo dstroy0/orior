@@ -120,6 +120,8 @@ const IconShape icons_shapes[] = {
     {"minimize", {"M3.5 8h9", NULL, NULL}, NULL, 0u, 0},
     {"more", {NULL, NULL, NULL}, s_more_dots, 3u, 0},
     {"next", {"M6 3.5 10.5 8 6 12.5", NULL, NULL}, NULL, 0u, 0},
+    {"origin", {"M8 3v10M3 8h10", NULL, NULL}, NULL, 0u, 0},
+    {"origin_held", {"M8 3v10M3 8h10", "M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2z", NULL}, NULL, 0u, 0},
     {"paperclip",
      {"M12.9 7.4 7.7 12.6a3 3 0 0 1-4.2-4.2l5.3-5.3a2 2 0 0 1 2.8 2.8l-5.2 5.2a1 1 0 0 1-1.4-1.4l4.6-4.6", NULL, NULL},
      NULL,

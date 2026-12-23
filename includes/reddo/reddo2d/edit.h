@@ -120,12 +120,14 @@ typedef struct
 } Reddo2dEditVertices;
 
 // A drag of the selected vertices of an attachment. It holds a bit for each selected vertex, the place of the press,
-// and the vertices at the press
+// and the vertices at the press. Where `origin_given` is 1, Rotate and Scale go round `origin` in place of the centroid
 typedef struct
 {
     unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS];
     float from_x;
     float from_y;
+    unsigned int origin_given;
+    float origin[2];
     Reddo2dEditVertices press;
 } Reddo2dEditVertexDrag;
 
@@ -169,7 +171,8 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args);
 // (edit_vertex.c)
 unsigned int reddo2d_edit_vertex_found(const Reddo2dEditCfg *args);
 // The drag of the vertices of the `slot` `slot` of `pose_read` begun into `vertex_drag`, at the place `x`, `y`. The
-// bits of `vertex_picks` name the selected vertices. 1, or 0 where the take refuses (edit_vertex.c)
+// bits of `vertex_picks` name the selected vertices. Where `places_read` is not NULL, it is the origin of Rotate and
+// Scale. 1, or 0 where the take refuses (edit_vertex.c)
 int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args);
 // The move of `vertex_drag_read` to the place `x`, `y`, with the new vertices into `vertices_out`. The bones of
 // `pose_read` take the move back into the numbers of each vertex, and the bits of `keep` name the keys of the move.
@@ -180,12 +183,16 @@ int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args);
 void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args);
 // The tool `tool` on the vertices of `vertex_drag_read`, from its press to the place `x`, `y`, with the new vertices
 // into `vertices_out`. It takes the selected vertices, or each vertex where the drag selects none. Rotate and Scale go
-// round the centroid of them.
+// round the origin of the drag, or round the centroid of them where the drag has none.
 //
 // Scale stretches along the axes of the bone of the `slot`, and with REDDO2D_AXES_WORLD in `axes` along those of the
-// world. An axis along which the press is within `grip` of the centroid keeps its scale. With REDDO2D_EDIT_ANGLE in
+// world. An axis along which the press is within `grip` of the origin keeps its scale. With REDDO2D_EDIT_ANGLE in
 // `keep`, Rotate turns by steps of 15 degrees. Shear changes nothing (edit_vertex_tool.c)
 void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args);
+// The centroid of the vertices that a tool takes, two numbers into `transform_out`. `places_read` has the places of the
+// `count` vertices of an attachment of the type `options`, and the bits of `vertex_picks` name the selected ones. The
+// answer is the count of the vertices that the tool takes (edit_vertex_tool.c)
+unsigned int reddo2d_edit_vertices_centered(const Reddo2dEditCfg *args);
 // A new knot on the path of `vertices_read` at the place on its curves nearest `x`, `y`, into `vertices_out`. The knot
 // splits its curve, and the curve keeps its shape. The new knot takes the bones and the weights of the nearer knot of
 // its curve. A polygon takes one new vertex on its nearest edge in the same way. 1, or 0 where no curve or edge is
@@ -387,10 +394,12 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
 typedef struct
 {
     void (*transformed)(const Reddo2dEditCfg *args);
+    unsigned int (*centered)(const Reddo2dEditCfg *args);
 } Reddo2dEditVerticesNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed);
+EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed, centered);
 EMBED_TABLE_STORAGE Reddo2dEditVerticesNs reddo2d_edit_vertices EMBED_UNUSED = {
     .transformed = reddo2d_edit_vertices_transformed,
+    .centered = reddo2d_edit_vertices_centered,
 };
 
 #endif

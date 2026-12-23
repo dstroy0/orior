@@ -47,7 +47,8 @@ typedef struct
 // - the press let go. NULL for none;
 // - the control or row `index` pressed with the right button, which gives one of the answers above. A view that takes
 //   it holds the press until the release, as a press of the left button does. WORK_PASSED leaves the press to the
-//   menu of the view. NULL for none.
+//   menu of the view. NULL for none;
+// - the pointer moved to x, y with no press on the view. NULL for none.
 struct WorkTable
 {
     const char *name;
@@ -62,6 +63,7 @@ struct WorkTable
     unsigned int (*moved)(const WorkCfg *args);
     void (*released)(const WorkCfg *args);
     unsigned int (*right_press)(const WorkCfg *args);
+    void (*pointed)(const WorkCfg *args);
 };
 
 // The calls of the host:
@@ -88,6 +90,8 @@ struct WorkTable
 // the release of that press. Last comes the control or row `index` pressed with the right button. It gives the view's
 // answer, and WORK_PASSED with no view open, off the view, or where the view has no call for it.
 //
+// The move of the pointer to x, y with no press goes to the open view too, and it has no answer.
+//
 // A press and a move hold the modifier keys down in `mods`, as GUI_MOD_* bits. A press also holds the count of the
 // presses in a row in `clicks`, 2 for a double press
 void window_work_init(const WorkCfg *args);
@@ -104,6 +108,7 @@ int work_menu(const WorkCfg *args);
 unsigned int work_moved(const WorkCfg *args);
 void work_released(const WorkCfg *args);
 unsigned int work_right_press(const WorkCfg *args);
+void work_pointed(const WorkCfg *args);
 struct WorkCfg
 {
     Work *work;
@@ -144,9 +149,10 @@ typedef struct
     unsigned int (*moved)(const WorkCfg *args);
     void (*released)(const WorkCfg *args);
     unsigned int (*right_press)(const WorkCfg *args);
+    void (*pointed)(const WorkCfg *args);
 } WorkNs;
 EMBED_TABLE_LAYOUT(WorkNs, init, open, close, is_open, draw, hit, press, wheel, key, text, menu, moved, released,
-                   right_press);
+                   right_press, pointed);
 EMBED_TABLE_STORAGE WorkNs window_work EMBED_UNUSED = {
     .init = window_work_init,
     .open = work_open,
@@ -162,6 +168,7 @@ EMBED_TABLE_STORAGE WorkNs window_work EMBED_UNUSED = {
     .moved = work_moved,
     .released = work_released,
     .right_press = work_right_press,
+    .pointed = work_pointed,
 };
 
 #endif

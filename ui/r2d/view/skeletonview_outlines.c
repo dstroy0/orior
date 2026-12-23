@@ -15,6 +15,8 @@
 
 // the straight lines of each curve of a path, enough for a smooth curve at the zoom of the viewport
 #define OUTLINES_STEPS 16u
+// the pixels of the crosshair of the origin of Rotate and Scale, across and down, at the scale 100
+#define OUTLINES_ORIGIN 21
 
 // a color 0xRRGGBBAA of an attachment as a color of the raster, alpha first
 static Color outlines_color(unsigned int color)
@@ -128,6 +130,32 @@ static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutl
     }
 }
 
+// the crosshair of the origin of Rotate and Scale, with its circle where a press takes it
+static void outlines_origin(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    const SkeletonviewLaid *const laid = args->laid;
+    if ((shown->origin == NULL) || (work->icons == NULL))
+    {
+        return;
+    }
+    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = OUTLINES_ORIGIN);
+    const RasterMask *const icon = EMBED_CALL(
+        window_icons.icon, IconsCfg, .icons = work->icons, .name = shown->origin_circled ? "origin_held" : "origin",
+        // the side of the crosshair is far inside an int and stays positive at any scale
+        .size = (unsigned int)side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
+    if (icon != NULL)
+    {
+        const int x = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = shown->origin[0],
+                                 .start = laid->box.x);
+        const int y = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = shown->origin[1],
+                                 .start = laid->box.y);
+        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
+                   .x = x - (side / 2), .y = y - (side / 2), .color = work->palette->text, .clip = laid->viewport);
+    }
+}
+
 void skeletonview_outlines_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
@@ -165,6 +193,7 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
         }
     }
     skeletonview_mesh_edges_draw(args);
+    outlines_origin(args);
 }
 
 // The paperclip icon `at` of R2D_SKELETON_TREE_CLIP_* in `rect`. It stands in the text color for the attachment that

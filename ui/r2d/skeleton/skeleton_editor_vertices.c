@@ -267,10 +267,10 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
                                                (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_PATH));
     if (read->begins && moves)
     {
-        s_vertex_drag.held =
-            EMBED_CALL(reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose,
-                       .slot = g_skeleton_editor.shape - 1u, .vertex_picks = g_skeleton_editor.vertex_picks,
-                       .x = read->x, .y = read->y, .vertex_drag = &s_vertex_drag.drag);
+        s_vertex_drag.held = EMBED_CALL(
+            reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose, .slot = g_skeleton_editor.shape - 1u,
+            .vertex_picks = g_skeleton_editor.vertex_picks, .places_read = skeleton_editor_origin_given(), .x = read->x,
+            .y = read->y, .vertex_drag = &s_vertex_drag.drag);
         // the vertices of a linked mesh go to its parent
         const Reddo2dAttachment *const source = &skeleton->attachments[s_vertex_drag.drag.press.attachment];
         s_vertex_drag.line = source->line;
@@ -447,6 +447,10 @@ int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned
         return 0;
     }
     s_vertex_drag.moved = 1;
+    if (!s_vertex_drag.tooled || (g_skeleton_editor.tool == REDDO2D_TOOL_TRANSLATE))
+    {
+        skeleton_editor_origin_dropped();
+    }
     SkeletonVertexRead read = {.use = vertices_moved, .x = x, .y = y, .keep = keep};
     s_vertex_write.made = 0;
     skeleton_editor_vertices_each(key, &read);
