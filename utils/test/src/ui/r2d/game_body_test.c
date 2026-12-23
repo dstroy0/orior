@@ -10,6 +10,8 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_live.h"
+#include "../../../../../ui/r2d/game/game_options.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
@@ -120,6 +122,50 @@ static int body_found(const R2dGameEditorShown *shown, unsigned int kind, const 
     return found;
 }
 
+// one step of the world by the button Step, which the clock gives after a wait
+static void world_step(const WindowFrame *frame, const char *key, const char *path)
+{
+    R2dGameEditorShown shown;
+    EMBED_CALL(r2d_game_play.stepped, R2dGameEditorCfg, .key = key);
+    int took = 0;
+    for (unsigned int wait = 0u; (wait < 200u) && !took; wait += 1u)
+    {
+        platform_paused(4ULL);
+        took = EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
+    }
+    cli_check(took, "the world takes a step");
+    shown_read(frame, &shown);
+}
+
+// The instance put 5 pixels across and 3 pixels up while the game plays. Its bones go along at once, and the next step
+// does not throw them
+static void played_checked(const WindowFrame *frame, const char *key, const char *path)
+{
+    EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = key);
+    (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
+    world_step(frame, key, path);
+    cli_check(game_live_written(&(GameLiveCfg){.index = 0u, .variable = REDDO2D_VARIABLE_X, .value = 21.0}) &&
+                  game_live_written(&(GameLiveCfg){.index = 0u, .variable = REDDO2D_VARIABLE_Y, .value = 9.0}),
+              "the world takes the new place");
+    EMBED_CALL(r2d_scene_options.switched, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT);
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    const int scale = (int)shown.scale;
+    const int arm[4] = {21 * scale, 9 * scale, 29 * scale, 9 * scale};
+    const int box[4] = {19 * scale, 3 * scale, 23 * scale, 9 * scale};
+    cli_check(body_found(&shown, R2D_GAME_EDITOR_BONE, arm, scale) &&
+                  body_found(&shown, R2D_GAME_EDITOR_BOX, box, scale / 2),
+              "the arm and the box go with the instance at once");
+    world_step(frame, key, path);
+    shown_read(frame, &shown);
+    cli_check(body_found(&shown, R2D_GAME_EDITOR_BONE, arm, 2 * scale), "the next step does not throw the arm");
+    EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = key);
+    (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
+    shown_read(frame, &shown);
+    const int start[4] = {16 * scale, 12 * scale, 24 * scale, 12 * scale};
+    cli_check(body_found(&shown, R2D_GAME_EDITOR_BONE, start, scale / 2), "the end of the play puts the arm back");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -192,6 +238,7 @@ int program_main(int word_count, char **words)
     const Color middle =
         raster.pixels[((unsigned int)(top + (12 * scale)) * raster.width) + (unsigned int)(left + (20 * scale))];
     cli_check(middle == palette->link, "the view draws the bone of the arm in the link color");
+    played_checked(&frame, key, path);
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
     shown_read(&frame, &shown);
     cli_check(shown.bodies == 0u, "a close keeps no body");

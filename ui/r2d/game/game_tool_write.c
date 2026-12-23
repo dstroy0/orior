@@ -4,6 +4,7 @@
 // reddo2d (game_keys.c) gives the words of the line. The write goes from the first word that changes to the last word
 // of the line, and it copies each other word. The replace is that of the shapes (game_shape_write.c)
 #include "game_inspector.h"
+#include "game_live.h"
 #include "game_replace.h"
 #include "game_tool.h"
 
@@ -137,8 +138,30 @@ static void tool_line_read(const EachTextLengthCfg *args)
                                    .ready = !same};
 }
 
+// The variable of each value of a drag, by its GAME_TOOL_* number
+static const unsigned int s_variables[GAME_TOOL_VALUES] = {REDDO2D_VARIABLE_X, REDDO2D_VARIABLE_Y,
+                                                           REDDO2D_VARIABLE_IMAGE_XSCALE, REDDO2D_VARIABLE_IMAGE_YSCALE,
+                                                           REDDO2D_VARIABLE_IMAGE_ANGLE};
+
+// the new values of `args` written into the instance in the world. 1 where the world took one
+static int tool_live_written(const GameToolCfg *args)
+{
+    int taken = 0;
+    for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
+    {
+        const GameLiveCfg live = {.index = args->index, .variable = s_variables[value], .value = args->value[value]};
+        const int put = (((args->written >> value) & 1u) != 0u) && game_live_written(&live);
+        taken = taken || put;
+    }
+    return taken;
+}
+
 int game_tool_written(const GameToolCfg *args)
 {
+    if (game_live_plays(&(GameLiveCfg){.index = args->index}))
+    {
+        return tool_live_written(args);
+    }
     const Reddo2dGame *const game = &args->runner->play.game;
     const Reddo2dPlacement *const placement = &game->placements[args->index];
     GameToolEntry entry = {.placement = placement,

@@ -14,7 +14,10 @@ typedef struct GameBodyCfg GameBodyCfg;
 
 // no body kept
 void game_body_cleared(const GameBodyCfg *args);
-// The bodies of `world` kept, after each ragdoll takes the pose of its instance. A body past the table is not kept
+// The bodies of `world` kept, after each ragdoll takes the pose of its instance. A body past the table is not kept.
+//
+// Where `live` is 1, the world plays, and each ragdoll keeps its pose. The frame shows the share `share` of the way
+// from the last step to the next, and each body goes there
 void game_body_read(const GameBodyCfg *args);
 // The body `index` into `body_out`, on the frame through the lens `lens`. 1, or 0 where no such body is kept
 int game_body_body(const GameBodyCfg *args);
@@ -24,6 +27,8 @@ void game_body_shown(const GameBodyCfg *args);
 struct GameBodyCfg
 {
     Reddo2dWorld *world;
+    int live;
+    embed_i32 share;
     GameLens lens;
     unsigned int index;
     R2dGameEditorBody *body_out;

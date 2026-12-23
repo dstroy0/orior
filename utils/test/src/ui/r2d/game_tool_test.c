@@ -436,7 +436,7 @@ static void center_checked(void)
               "with Pivot a turn keeps the place");
 }
 
-// A row whose hand is off shows no gizmo and takes no drag, and a game that plays shows none
+// A row whose hand is off shows no gizmo and takes no drag. A game that plays shows the gizmo of the selection
 static void barred_checked(void)
 {
     (void)key_sent("W");
@@ -450,11 +450,11 @@ static void barred_checked(void)
     selected(HERO);
     EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
     stepped();
-    cli_check((shown_read().playing != 0u) && (gizmo_read().tool == R2D_SCENE_TOOLS),
-              "a game that plays shows no gizmo");
+    cli_check((shown_read().playing != 0u) && (gizmo_read().tool == R2D_SCENE_TOOL_MOVE),
+              "a game that plays shows the gizmo");
     EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = s_check.key);
     stepped();
-    cli_check(gizmo_read().tool == R2D_SCENE_TOOL_MOVE, "the gizmo comes back after the play");
+    cli_check(gizmo_read().tool == R2D_SCENE_TOOL_MOVE, "the gizmo stays after the play");
 }
 
 // With View a drag of the left button moves the camera, and no gizmo takes the press

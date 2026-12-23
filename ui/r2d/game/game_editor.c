@@ -14,6 +14,7 @@
 #include "game_frame.h"
 #include "game_handle.h"
 #include "game_inspector.h"
+#include "game_live.h"
 #include "game_options.h"
 #include "game_play.h"
 #include "game_profile.h"
@@ -72,9 +73,9 @@ static GameEditor s_editor = {.made_kind = R2D_GAME_EDITOR_NONE};
 // the lens of the frame: that of the camera while the runner shows the Scene, and else that of the view of the world
 static GameLens editor_lens(void)
 {
-    const Reddo2dRunner *const runner = &s_editor.runner;
-    return (runner->seen.width != 0u) ? s_editor.lens
-                                      : (GameLens){runner->world.view_x, runner->world.view_y, runner->scale, 1u};
+    GameLens view;
+    game_live_lens(&(GameLiveCfg){.lens_out = &view});
+    return (s_editor.runner.seen.width != 0u) ? s_editor.lens : view;
 }
 
 // the shapes of the selection as the game and the frame of the editor give them, for the view `key`
@@ -180,6 +181,7 @@ static void editor_refused(const char *path, unsigned int line, unsigned int ans
 static void editor_stopped(void)
 {
     s_editor.running = 0u;
+    game_live_begun(&(GameLiveCfg){.runner = NULL});
     game_frame_cleared(&(GameFrameCfg){.runner = NULL});
     game_batch_cleared(&(GameBatchCfg){.runner = NULL});
     game_body_cleared(&(GameBodyCfg){.world = NULL});
@@ -277,6 +279,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
     {
         s_editor.running = 1u;
         s_editor.owed = 1u;
+        game_live_begun(&(GameLiveCfg){.runner = &s_editor.runner});
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
         if (EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL))
         {
@@ -385,6 +388,7 @@ static int editor_moved(void)
     }
     s_editor.owed = 1u;
     s_editor.read = (ended != 0u) ? 0u : s_editor.read;
+    game_live_owed(&(GameLiveCfg){.runner = NULL});
     editor_room_followed();
     return 1;
 }
@@ -503,6 +507,15 @@ static void editor_rescaled(const R2dGameEditorCfg *args)
 static void editor_drawn(void)
 {
     s_editor.owed = 0u;
+    // the handles and the bodies of a play lie where this frame shows their instances
+    game_live_owed(&(GameLiveCfg){.runner = NULL});
+    if (game_live_plays(&(GameLiveCfg){.runner = NULL}))
+    {
+        game_body_read(&(GameBodyCfg){
+            .world = &s_editor.runner.world,
+            .live = 1,
+            .share = EMBED_CALL(reddo2d_runner.share, Reddo2dRunnerCfg, .runner_read = &s_editor.runner)});
+    }
     const int lit = EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT);
     Reddo2dSceneHidden hidden = {.room = s_editor.room, .unlit = lit ? 0u : 1u};
     const int hides = EMBED_CALL(r2d_game_tree.hides, R2dGameTreeCfg, .hidden_out = &hidden) || !lit;
@@ -572,11 +585,10 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     shown->playing = (unsigned int)EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
 }
 
-// 1 where no handle shows: the light batches or the 2D profiler are open, or the game plays. Else 0
+// 1 where no handle shows, as the light batches or the 2D profiler are open. Else 0
 static int editor_listed(void)
 {
-    return game_batch_open(&(GameBatchCfg){.runner = NULL}) || game_profile_open(&(GameProfileCfg){.runner = NULL}) ||
-           EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
+    return game_batch_open(&(GameBatchCfg){.runner = NULL}) || game_profile_open(&(GameProfileCfg){.runner = NULL});
 }
 
 // The open edit of a row ended with nothing written, as the key Escape ends it, and the drag let go
@@ -675,7 +687,9 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     // the Scene changes no row whose hand is off, and a gizmo that does not show takes no press
     const int handed =
         (editor_picked().off == 0u) && EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS);
-    const int shaped = handed && EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_SHAPES);
+    // the points of a shape are of the text, and a play shows none of them
+    const int shaped = handed && !game_live_plays(&(GameLiveCfg){.runner = NULL}) &&
+                       EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_SHAPES);
     GameToolCfg tool = editor_tool(s_editor.key, args->size);
     tool.x = args->x;
     tool.y = args->y;
@@ -752,6 +766,13 @@ static int editor_snap_picks(unsigned int command)
            ((command >= R2D_SNAP_TO_HANDLE) && (command <= R2D_SNAP_TURN_TO_OBJECT));
 }
 
+// The answer `taken` of a write by a tool or a row. The world of a play that took it owes a frame
+static int editor_taken(int taken)
+{
+    s_editor.owed = (taken && game_live_plays(&(GameLiveCfg){.runner = NULL})) ? 1u : s_editor.owed;
+    return taken;
+}
+
 // 1 where the Scene shows the gizmo of an instance, which those commands need
 static int editor_snaps(void)
 {
@@ -790,7 +811,7 @@ int r2d_scene_snap_run(const R2dSceneSnapCfg *args)
         game_snap_custom(&(GameSnapCfg){.runner = NULL});
         return snap.custom;
     default:
-        return editor_snap_picks(args->at) && editor_snaps() && game_tool_snapped(&tool);
+        return editor_snap_picks(args->at) && editor_snaps() && editor_taken(game_tool_snapped(&tool));
     }
 }
 
@@ -876,7 +897,7 @@ int r2d_game_editor_moved(const R2dGameEditorCfg *args)
     GameShapeCfg shape = editor_shape(s_editor.key);
     shape.x = args->x;
     shape.y = args->y;
-    if (game_shape_moved(&shape))
+    if (!game_live_plays(&(GameLiveCfg){.runner = NULL}) && game_shape_moved(&shape))
     {
         return 1;
     }
@@ -885,7 +906,8 @@ int r2d_game_editor_moved(const R2dGameEditorCfg *args)
     tool.y = args->y;
     tool.even = args->even;
     tool.stepped = args->stepped;
-    return (s_editor.running != 0u) && (s_editor.selected != R2D_GAME_EDITOR_NONE) && game_tool_moved(&tool);
+    return (s_editor.running != 0u) && (s_editor.selected != R2D_GAME_EDITOR_NONE) &&
+           editor_taken(game_tool_moved(&tool));
 }
 
 int r2d_scene_tool_gizmo(const R2dSceneToolCfg *args)
@@ -965,6 +987,7 @@ int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
 {
     const int inspected = game_inspector_keyed(
         &(GameInspectorCfg){.game = &s_editor.runner.play.game, .key = args->key, .name = args->name});
+    (void)editor_taken(inspected == R2D_GAME_EDITOR_WRITTEN);
     if ((inspected != R2D_GAME_EDITOR_PASSED) || editor_listed())
     {
         return inspected;
@@ -986,5 +1009,5 @@ int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
     }
     GameShapeCfg shape = editor_shape(args->key);
     shape.name = args->name;
-    return game_shape_keyed(&shape);
+    return game_live_plays(&(GameLiveCfg){.runner = NULL}) ? R2D_GAME_EDITOR_PASSED : game_shape_keyed(&shape);
 }

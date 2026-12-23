@@ -14,6 +14,7 @@
 #include "../../../includes/reddo/reddo2d/answer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_layer_rows.h"
+#include "game_live_rows.h"
 #include "game_sections.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -34,7 +35,8 @@ typedef struct
 } GameInspectorRow;
 
 // The inspector: its rows and their count, then the row of the edit, R2D_GAME_EDITOR_NONE for none. Last, the field of
-// the edit and its bytes, and the answer of reddo2d that the field last refused with, REDDO2D_READ for none
+// the edit and its bytes, and the answer of reddo2d that the field last refused with, REDDO2D_READ for none. Then the
+// instance whose line has the first rows, REDDO2D_NONE for none
 typedef struct
 {
     GameInspectorRow rows[R2D_GAME_EDITOR_ROWS];
@@ -43,6 +45,7 @@ typedef struct
     char field[R2D_GAME_EDITOR_VALUE_BYTES];
     unsigned int field_length;
     unsigned int refused;
+    unsigned int instance;
 } GameInspector;
 
 // The write of an edit, laid against its line inside the call that reads the text. First the row, then the text that
@@ -75,7 +78,7 @@ _Static_assert(R2D_GAME_EDITOR_ROWS >= (4u * REDDO2D_GAME_KEYS), "the rows hold 
 static const char *const s_head_words[REDDO2D_HEAD_GAME] = {
     "blend_style 0", "blend_style 1", "blend_style 2", "blend_style 3", "hdr_emulation_scale", "light_render_scale"};
 
-static GameInspector s_inspector = {.editing = R2D_GAME_EDITOR_NONE};
+static GameInspector s_inspector = {.editing = R2D_GAME_EDITOR_NONE, .instance = REDDO2D_NONE};
 static Reddo2dGameKey s_keys[REDDO2D_GAME_KEYS];
 
 // The UTF-16 units of the `bytes` bytes of UTF-8 at `text`. Each first byte of a character is one unit. A character of
@@ -229,6 +232,11 @@ static int inspector_row(unsigned int index, R2dGameEditorRow *row)
     if (index < s_inspector.count)
     {
         *row = s_inspector.rows[index].shown;
+        const GameLiveRowsCfg live = {.index = s_inspector.instance, .row = index, .row_out = row};
+        if (game_live_rows_lives(&live))
+        {
+            game_live_rows_shown(&live);
+        }
         return 1;
     }
     return game_layer_rows_row(&(GameLayerRowsCfg){.index = index - s_inspector.count, .row_out = row});
@@ -241,6 +249,7 @@ static void inspector_instance_read(const GameInspectorCfg *args)
     const Reddo2dPlacement *const placement = &game->placements[args->index];
     const Reddo2dObject *const object = &game->objects[placement->object];
     inspector_line_read(args->text, args->length, placement->at, placement->line, R2D_GAME_SECTION_INSTANCE);
+    s_inspector.instance = args->index;
     inspector_line_read(args->text, args->length, object->at, object->line, R2D_GAME_SECTION_OBJECT);
     if (object->lamp != REDDO2D_NONE)
     {
@@ -256,6 +265,7 @@ static void inspector_instance_read(const GameInspectorCfg *args)
 void game_inspector_read(const GameInspectorCfg *args)
 {
     s_inspector.count = 0u;
+    s_inspector.instance = REDDO2D_NONE;
     EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
     game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
     const int fits = args->length <= REDDO2D_FILE_BYTES;
@@ -306,6 +316,7 @@ void game_inspector_cleared(const GameInspectorCfg *args)
 {
     (void)args;
     s_inspector.count = 0u;
+    s_inspector.instance = REDDO2D_NONE;
     EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
     game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
     inspector_edit_ended();
@@ -481,6 +492,26 @@ static int inspector_entered(const char *key)
     return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
 }
 
+// The field written to the place of its row. A row of an instance that plays goes to the world, and a row of a layer
+// goes to its map. Each other row goes to the view `key`. 1 where one of them took it
+static int inspector_written(const char *key)
+{
+    const GameLiveRowsCfg live = {.index = s_inspector.instance,
+                                  .row = s_inspector.editing,
+                                  .field = s_inspector.field,
+                                  .field_length = s_inspector.field_length};
+    if (game_live_rows_lives(&live))
+    {
+        s_inspector.refused = game_live_rows_entered(&live);
+        return s_inspector.refused == REDDO2D_READ;
+    }
+    return (s_inspector.editing < s_inspector.count)
+               ? inspector_entered(key)
+               : game_layer_rows_entered(&(GameLayerRowsCfg){.index = s_inspector.editing - s_inspector.count,
+                                                             .field = s_inspector.field,
+                                                             .field_length = s_inspector.field_length});
+}
+
 int game_inspector_keyed(const GameInspectorCfg *args)
 {
     if (s_inspector.editing == R2D_GAME_EDITOR_NONE)
@@ -501,12 +532,7 @@ int game_inspector_keyed(const GameInspectorCfg *args)
     {
         return R2D_GAME_EDITOR_TAKEN;
     }
-    const int written =
-        (s_inspector.editing < s_inspector.count)
-            ? inspector_entered(args->key)
-            : game_layer_rows_entered(&(GameLayerRowsCfg){.index = s_inspector.editing - s_inspector.count,
-                                                          .field = s_inspector.field,
-                                                          .field_length = s_inspector.field_length});
+    const int written = inspector_written(args->key);
     if (s_inspector.refused != REDDO2D_READ)
     {
         return R2D_GAME_EDITOR_TAKEN;

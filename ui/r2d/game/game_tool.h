@@ -143,7 +143,8 @@ int game_tool_snapped(const GameToolCfg *args);
 void game_tool_released(const GameToolCfg *args);
 // The values `value` of the instance `index` written over its line in the view `key`, with the drag `drag` of view.h.
 // `written` has a bit for each value that goes in. A key that the line does not have goes in at the end of the line,
-// where its value is not that of the object. 1 where the text changed (game_tool_write.c)
+// where its value is not that of the object. While the game plays, the values go to the instance in the world, and the
+// text does not change. 1 where the text or the world changed (game_tool_write.c)
 int game_tool_written(const GameToolCfg *args);
 
 struct GameToolCfg

@@ -41,8 +41,16 @@ static void body_kept(const GameBody *body)
     }
 }
 
-// The bones and the limits of the ragdoll of the row `row` of `world`. A ragdoll that has no pose gives none
-static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row)
+// the place at the share `share` of the way from `before` to `after`
+static embed_i32 body_between(embed_i32 before, embed_i32 after, embed_i32 share)
+{
+    // the share is below 65536, and thus the place lies between two numbers of 32 bits
+    return before + (embed_i32)((((embed_i64)after - before) * share) / REDDO2D_FIXED(1));
+}
+
+// The bones and the limits of the ragdoll of the row `row` of `world`, at the share `share` of its step. A ragdoll that
+// has no pose gives none
+static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row, embed_i32 share)
 {
     const unsigned int at = world->ragdoll[row];
     if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL))
@@ -62,14 +70,19 @@ static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row)
         {
             continue;
         }
-        const embed_i32 joint_x = ragdoll->x[parent];
-        const embed_i32 joint_y = ragdoll->y[parent];
-        body_kept(&(GameBody){joint_x, joint_y, ragdoll->x[point], ragdoll->y[point], R2D_GAME_EDITOR_BONE, placement});
+        const embed_i32 joint_x = body_between(ragdoll->x_previous[parent], ragdoll->x[parent], share);
+        const embed_i32 joint_y = body_between(ragdoll->y_previous[parent], ragdoll->y[parent], share);
+        const embed_i32 end_x = body_between(ragdoll->x_previous[point], ragdoll->x[point], share);
+        const embed_i32 end_y = body_between(ragdoll->y_previous[point], ragdoll->y[point], share);
+        body_kept(&(GameBody){joint_x, joint_y, end_x, end_y, R2D_GAME_EDITOR_BONE, placement});
         if (((ragdoll->limited >> point) & 1u) != 0u)
         {
+            // the limits go with their joint, whose way in one step fits 32 bits
             const embed_i32 *const span = &spans[4u * point];
-            body_kept(&(GameBody){joint_x, joint_y, span[0], span[1], R2D_GAME_EDITOR_LIMIT, placement});
-            body_kept(&(GameBody){joint_x, joint_y, span[2], span[3], R2D_GAME_EDITOR_LIMIT, placement});
+            const embed_i32 x = joint_x - ragdoll->x[parent];
+            const embed_i32 y = joint_y - ragdoll->y[parent];
+            body_kept(&(GameBody){joint_x, joint_y, span[0] + x, span[1] + y, R2D_GAME_EDITOR_LIMIT, placement});
+            body_kept(&(GameBody){joint_x, joint_y, span[2] + x, span[3] + y, R2D_GAME_EDITOR_LIMIT, placement});
         }
     }
 }
@@ -84,7 +97,11 @@ void game_body_read(const GameBodyCfg *args)
 {
     Reddo2dWorld *const world = args->world;
     s_bodies.count = 0u;
-    EMBED_CALL(reddo2d_world.posed, Reddo2dWorldCfg, .world = world);
+    const embed_i32 share = args->live ? args->share : REDDO2D_FIXED(1);
+    if (!args->live)
+    {
+        EMBED_CALL(reddo2d_world.posed, Reddo2dWorldCfg, .world = world);
+    }
     for (unsigned int row = 0u; row < world->count; row += 1u)
     {
         if ((world->flags[row] & REDDO2D_ALIVE) == 0u)
@@ -92,14 +109,15 @@ void game_body_read(const GameBodyCfg *args)
             continue;
         }
         PhysicsBox box;
-        EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = row, .x = world->x[row],
-                   .y = world->y[row], .box_out = &box);
+        EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = row,
+                   .x = body_between(world->xprevious[row], world->x[row], share),
+                   .y = body_between(world->yprevious[row], world->y[row], share), .box_out = &box);
         if ((box.right > box.left) && (box.bottom > box.top))
         {
             body_kept(
                 &(GameBody){box.left, box.top, box.right, box.bottom, R2D_GAME_EDITOR_BOX, world->placement[row]});
         }
-        body_ragdoll_kept(world, row);
+        body_ragdoll_kept(world, row, share);
     }
 }
 

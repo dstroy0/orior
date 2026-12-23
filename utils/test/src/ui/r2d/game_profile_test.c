@@ -246,10 +246,14 @@ static void play_checked(const WindowFrame *frame, const char *key, const char *
     const int moved = world_moves(frame, key, path, &shown) && world_moves(frame, key, path, &shown);
     cli_check(moved && (shown.playing != 0u) && (shown.profiling == 0u) && middle_moved(&shown),
               "the world of a game that plays moves, with no profiler");
-    // the scale is far inside an int
-    cli_check(!EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = shown.view.x + (172 * (int)shown.scale),
-                          .y = shown.view.y + (100 * (int)shown.scale)),
-              "a press on the frame takes no handle while the game plays");
+    R2dGameEditorHandle hero = {0};
+    (void)EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = 0u, .handle_out = &hero);
+    cli_check(EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = hero.x, .y = hero.y),
+              "a press on the frame takes the handle at its place in the world");
+    r2d_game_editor.released(&(R2dGameEditorCfg){.key = key});
+    // a press on the corner of the frame, far from each handle, selects the room again
+    (void)EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = 0, .y = 0);
+    r2d_game_editor.released(&(R2dGameEditorCfg){.key = key});
     cli_check((command_run("r2d-pause") == 1) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL) &&
                   !EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
               "Pause holds the play");

@@ -6,6 +6,7 @@
 // The camera keeps the place of the room at the middle of the Scene. Thus a new size of the panel shows more of the
 // room on each side alike. The top left of the frame is a whole pixel of the raster, and no line of the room blurs
 #include "game_camera.h"
+#include "game_live.h"
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/command_line/commands.h"
@@ -145,18 +146,19 @@ static int camera_box(const Reddo2dWorld *world, unsigned int kind, unsigned int
         box[3] = world->room_height;
         return 1;
     }
-    if ((index >= world->count) || ((world->flags[index] & REDDO2D_ALIVE) == 0u))
+    const unsigned int row = game_live_row(&(GameLiveCfg){.index = index});
+    if (row == REDDO2D_NONE)
     {
         return 0;
     }
     PhysicsBox mask;
-    EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = index, .x = world->x[index],
-               .y = world->y[index], .box_out = &mask);
+    EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = row, .x = world->x[row],
+               .y = world->y[row], .box_out = &mask);
     const int masked = (mask.right > mask.left) && (mask.bottom > mask.top);
-    box[0] = masked ? (long long)mask.left : ((long long)world->x[index] - CAMERA_POINT);
-    box[1] = masked ? (long long)mask.top : ((long long)world->y[index] - CAMERA_POINT);
-    box[2] = masked ? (long long)mask.right : ((long long)world->x[index] + CAMERA_POINT);
-    box[3] = masked ? (long long)mask.bottom : ((long long)world->y[index] + CAMERA_POINT);
+    box[0] = masked ? (long long)mask.left : ((long long)world->x[row] - CAMERA_POINT);
+    box[1] = masked ? (long long)mask.top : ((long long)world->y[row] - CAMERA_POINT);
+    box[2] = masked ? (long long)mask.right : ((long long)world->x[row] + CAMERA_POINT);
+    box[3] = masked ? (long long)mask.bottom : ((long long)world->y[row] + CAMERA_POINT);
     return 1;
 }
 

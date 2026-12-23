@@ -4,6 +4,7 @@
 // those at the press, in doubles and in pixels of the room. The state is one static record, as that of the camera is
 // (game_camera.c)
 #include "game_tool.h"
+#include "game_live.h"
 #include "game_snap.h"
 
 #include "../../../includes/arith/arith.h"
@@ -130,10 +131,15 @@ static void tool_back(const GameToolPose *pose, double x, double y, double out[2
 // the pose of the instance `index` of the game of `args` at the start of the game
 static GameToolPose tool_pose(const GameToolCfg *args)
 {
-    const Reddo2dGame *const game = &args->runner->play.game;
     const Reddo2dWorld *const world = &args->runner->world;
-    const Reddo2dPlacement *const placement = &game->placements[args->index];
-    const unsigned int sprite = world->object_sprite[placement->object];
+    Reddo2dPlacement live;
+    const Reddo2dPlacement *const placement = &live;
+    (void)game_live_placement(&(GameLiveCfg){.index = args->index, .drawn = 1, .placement_out = &live});
+    // the instance of a game that plays shows the sprite that the world gives it
+    const unsigned int row = game_live_plays(&(GameLiveCfg){.index = args->index})
+                                 ? game_live_row(&(GameLiveCfg){.index = args->index})
+                                 : REDDO2D_NONE;
+    const unsigned int sprite = (row != REDDO2D_NONE) ? world->sprite[row] : world->object_sprite[placement->object];
     GameToolPose pose = {.place = {tool_value(placement->x), tool_value(placement->y)},
                          .scale = {tool_value(placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE]),
                                    tool_value(placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE])},
@@ -163,9 +169,16 @@ static GameToolPose tool_pose(const GameToolCfg *args)
     return pose;
 }
 
+// 1 where the game has the instance of `args`, and the world has it still while the game plays. Else 0
+static int tool_lives(const GameToolCfg *args)
+{
+    Reddo2dPlacement live;
+    return game_live_placement(&(GameLiveCfg){.index = args->index, .placement_out = &live});
+}
+
 int game_tool_placed(const GameToolCfg *args)
 {
-    if (args->index >= args->runner->play.game.count.placements)
+    if (!tool_lives(args))
     {
         return 0;
     }
@@ -201,7 +214,7 @@ int game_tool_gizmo(const GameToolCfg *args)
 {
     R2dSceneGizmo *const gizmo = args->gizmo_out;
     *gizmo = (R2dSceneGizmo){.tool = s_tool.tool, .grip = s_tool.grip};
-    if (args->index >= args->runner->play.game.count.placements)
+    if (!tool_lives(args))
     {
         return 0;
     }
@@ -527,7 +540,7 @@ static int tool_fits(const double value[GAME_TOOL_VALUES])
 
 int game_tool_moved(const GameToolCfg *args)
 {
-    if ((s_tool.grip == R2D_SCENE_GRIP_NONE) || (args->index >= args->runner->play.game.count.placements))
+    if ((s_tool.grip == R2D_SCENE_GRIP_NONE) || !tool_lives(args))
     {
         return 0;
     }

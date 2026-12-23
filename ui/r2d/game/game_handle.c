@@ -3,6 +3,7 @@
 // game_handle.c: the handles of the instances on the frame (game_handle.h). A place of the room goes onto the frame
 // through the lens of the editor
 #include "game_handle.h"
+#include "game_live.h"
 #include "game_place.h"
 #include "game_tree.h"
 
@@ -13,7 +14,9 @@ int game_handle_of(const GameHandleCfg *args)
     {
         return 0;
     }
-    const Reddo2dPlacement *const placement = &game->placements[args->index];
+    Reddo2dPlacement live;
+    const Reddo2dPlacement *const placement = &live;
+    const int lives = game_live_placement(&(GameLiveCfg){.index = args->index, .drawn = 1, .placement_out = &live});
     const Reddo2dObject *const object = &game->objects[placement->object];
     const int x = game_lens_across(&args->lens, placement->x);
     const int y = game_lens_down(&args->lens, placement->y);
@@ -33,7 +36,7 @@ int game_handle_of(const GameHandleCfg *args)
         .light_x = game_lens_across(&args->lens, placement->x + light[0]),
         .light_y = game_lens_down(&args->lens, placement->y + light[1]),
         .lit = lit ? 1u : 0u,
-        .hidden = EMBED_CALL(r2d_game_tree.unseen, R2dGameTreeCfg, .index = args->index) ? 1u : 0u,
+        .hidden = (!lives || EMBED_CALL(r2d_game_tree.unseen, R2dGameTreeCfg, .index = args->index)) ? 1u : 0u,
     };
     return 1;
 }

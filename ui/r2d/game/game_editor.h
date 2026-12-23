@@ -205,7 +205,7 @@ int r2d_game_editor_point(const R2dGameEditorCfg *args);
 // the body `index` of the physics of the room into `body_out`. 1, or 0 where the room has no such body
 int r2d_game_editor_body(const R2dGameEditorCfg *args);
 // A press at `x`, `y` on the frame, in the pixels of the window. 1 where the selection or the text changed. While the
-// light batches or the 2D profiler are open, or the game plays, no handle shows, and the press does nothing. Else the
+// light batches or the 2D profiler are open, no handle shows, and the press does nothing. Else the
 // press goes to the first of these that it finds:
 // - a point of the shapes of the selection inside R2D_GAME_EDITOR_GRIP, which it selects and holds until the release.
 // - a part of the gizmo of the tool of the Scene, whose axes are `size` pixels long. It holds that part

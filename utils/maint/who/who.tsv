@@ -4094,3 +4094,4 @@ number	source
 0x1000	utils/test/src/ui/r2d/game_tool_test.c
 0x1001	utils/test/src/ui/r2d/game_snap_test.c
 0x1002	utils/test/src/ui/r2d/game_options_test.c
+0x1003	utils/test/src/ui/r2d/game_live_test.c
