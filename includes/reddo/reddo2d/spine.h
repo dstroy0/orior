@@ -50,9 +50,12 @@ unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args);
 // The box of the setup pose of the skeleton at `text_out`, put at the end of that text as `x`, `y` and `size`. The text
 // holds that skeleton alone. A read of a skeleton takes the last line of each of the three.
 //
-// A skeleton with no region and no mesh of a size gets `size 1 1`. The cell comes from `owner` on the temporary tier,
-// and goes back before the call returns. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or a refusal of the read of the
-// skeleton, with its line in `line_out`. A refusal leaves the text as it is (spine_box.c)
+// A skeleton with no region and no mesh of a size gets `size 1 1`. So does a box with a side below a half of one
+// hundredth, as the head keeps two decimals. The cell comes from `owner` on the temporary tier, and goes back before
+// the call returns.
+//
+// The answer is REDDO2D_READ, REDDO2D_NO_CELL, or a refusal of the read of the skeleton with its line in `line_out`. It
+// is REDDO2D_RANGE for a box whose numbers that read does not take. A refusal leaves the text as it is (spine_box.c)
 unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args);
 // The image `name` of Spine put into `file_out`, REDDO2D_CHAIN_BYTES bytes, as the path of its PNG file in the folder
 // of the art, with no `.png`. Where nothing but digits follows the last `_` of the name, that `_` becomes `-`, as the

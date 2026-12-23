@@ -12,37 +12,57 @@
 // pose are floats, and the round drops the small error of their turns
 #define SPINE_BOX_PARTS 100.0
 
-// a side of the box put on `out` with the parts that the head keeps
-static void spine_box_side_put(VerbaLinea *out, double side)
+// The bound of a number of the head on each side of 0. The read of a skeleton takes a number of 31 bytes at most
+// (statement.c). A large number goes out with a sign, its digits, a dot and 12 decimals, and so it has 17 digits at
+// most
+#define SPINE_BOX_MOST 1.0e17
+
+// the side `side` of the box with the parts that the head keeps
+static double spine_box_side(double side)
 {
-    spine_number_put(out, arith_round(side * SPINE_BOX_PARTS) / SPINE_BOX_PARTS);
+    return arith_round(side * SPINE_BOX_PARTS) / SPINE_BOX_PARTS;
+}
+
+// whether the read of a skeleton takes the number `side` of the head. An infinity and a value that is no number fail
+static int spine_box_held(double side)
+{
+    return (side > -SPINE_BOX_MOST) && (side < SPINE_BOX_MOST);
 }
 
 // The box of the setup pose of `skeleton` put on `out` as `x`, `y` and `size`. `pose` takes the pose, and `places` has
-// room for `room` numbers
-static void spine_box_put(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, float *places, unsigned int room,
-                          VerbaLinea *out)
+// room for `room` numbers. A head holds no size of 0, and a side that rounds to 0 thus gives no box. The answer is
+// REDDO2D_READ, or REDDO2D_RANGE for a box past SPINE_BOX_MOST
+static unsigned int spine_box_put(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, float *places, unsigned int room,
+                                  VerbaLinea *out)
 {
     float box[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
-    if (!EMBED_CALL(reddo2d_pose.boxed, Reddo2dPoseCfg, .pose_read = pose, .positions_out = places, .room = room,
-                    .box_out = box))
-    {
-        mmgr_line_put(out, "size 1 1\n");
-        return;
-    }
+    const int boxed = EMBED_CALL(reddo2d_pose.boxed, Reddo2dPoseCfg, .pose_read = pose, .positions_out = places,
+                                 .room = room, .box_out = box);
     // a double holds each float as it is
     const double left = (double)box[0];
     const double top = (double)box[1];
+    const double width = spine_box_side((double)box[2] - left);
+    const double height = spine_box_side((double)box[3] - top);
+    if (!spine_box_held(left) || !spine_box_held(top) || !spine_box_held(width) || !spine_box_held(height))
+    {
+        return REDDO2D_RANGE;
+    }
+    if (!boxed || (width <= 0.0) || (height <= 0.0))
+    {
+        mmgr_line_put(out, "size 1 1\n");
+        return REDDO2D_READ;
+    }
     mmgr_line_put(out, "x");
-    spine_box_side_put(out, left);
+    spine_number_put(out, spine_box_side(left));
     mmgr_line_put(out, "\ny");
-    spine_box_side_put(out, top);
+    spine_number_put(out, spine_box_side(top));
     mmgr_line_put(out, "\nsize");
-    spine_box_side_put(out, (double)box[2] - left);
-    spine_box_side_put(out, (double)box[3] - top);
+    spine_number_put(out, width);
+    spine_number_put(out, height);
     mmgr_line_ch(out, '\n');
+    return REDDO2D_READ;
 }
 
 unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args)
@@ -73,14 +93,14 @@ unsigned int reddo2d_spine_boxed(const Reddo2dSpineCfg *args)
     }
     Reddo2dSkeleton skeleton;
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
-    const unsigned int answer = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
-                                           .skeleton = &skeleton, .owner = args->owner, .line_out = args->line_out);
+    unsigned int answer = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
+                                     .skeleton = &skeleton, .owner = args->owner, .line_out = args->line_out);
     if (answer == REDDO2D_READ)
     {
         // the tables end at the alignment of a double, which is that of a pose, and a pose ends at that of a float
         Reddo2dPose *const pose = (Reddo2dPose *)(void *)(cell + tables);
         float *const places = (float *)(void *)(cell + tables + sizeof(Reddo2dPose));
-        spine_box_put(&skeleton, pose, places, counts.numbers, &args->text_out->line);
+        answer = spine_box_put(&skeleton, pose, places, counts.numbers, &args->text_out->line);
     }
     g_platform_guard->buf_release(cell, args->owner);
     return answer;

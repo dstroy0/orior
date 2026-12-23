@@ -270,6 +270,31 @@ static int box_closed(const char *json, const char *tail)
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = &s_text[size - bytes], .other = tail, .cap = CHECK_TEXT);
 }
 
+// whether the box of the setup pose of the JSON `json` is past its range, and the text of its import stays as it is
+static int box_refused(const char *json)
+{
+    PlatformText text;
+    unsigned int line = 0u;
+    unsigned int placed = 1u;
+    platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = json, .cap = CHECK_TEXT);
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = json, .length = length, .name = "wide",
+                   .text_out = &text, .owner = g_view_owner, .line_out = &line, .boxed_out = &placed);
+    const unsigned long long size = platform_text_size(&text);
+    const unsigned int closed =
+        EMBED_CALL(reddo2d_spine.boxed, Reddo2dSpineCfg, .text_out = &text, .owner = g_view_owner, .line_out = &line);
+    const unsigned long long after = platform_text_size(&text);
+    platform_text_ended(&text);
+    return (answer == REDDO2D_READ) && (closed == REDDO2D_RANGE) && (after == size);
+}
+
+// A skeleton of version 3.7 with no place, whose bone has the keys `bone_` and whose region is `width_` across
+#define CHECK_WIDE(bone_, width_)                                                                                      \
+    "{\"skeleton\":{\"spine\":\"3.7.94\"},\"bones\":[{\"name\":\"root\"," bone_ "}],\"slots\":[{\"name\":\"body\","    \
+    "\"bone\":\"root\",\"attachment\":\"art\"}],\"skins\":{\"default\":{\"body\":{\"art\":{\"width\":" width_          \
+    ",\"height\":40}}}}}"
+
 // The place and the size of the head, by the version of the file and by the box of the setup pose
 static void head_checked(void)
 {
@@ -293,6 +318,11 @@ static void head_checked(void)
     cli_check(box_closed(s_early, "x -10\ny -100\nsize 40 100\n"), "the box of the setup pose closes a head");
     cli_check(box_closed(s_flat, "x -10\ny -100\nsize 40 100\n"), "the box closes a head whose width is 0");
     cli_check(box_closed(s_empty, "bone root\nsize 1 1\n"), "a skeleton with no box gets a size of 1");
+    cli_check(box_closed(CHECK_WIDE("\"scaleX\":0.00001", "100"), "end\nsize 1 1\n"),
+              "a box with a side that the head rounds to 0 is no box");
+    cli_check(box_refused(CHECK_WIDE("\"scaleX\":1e15", "1e15")) &&
+                  box_refused(CHECK_WIDE("\"scaleX\":1e15", "1e15,\"scaleX\":1e15")),
+              "a box past the numbers of a skeleton is a refusal, and the text stays");
     PlatformText text;
     platform_text_begun(&text, CHECK_TEXT, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     mmgr_line_put(&text.line, "skeleton broken\nbones\n");
