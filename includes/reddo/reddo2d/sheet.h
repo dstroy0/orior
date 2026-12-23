@@ -82,9 +82,12 @@ void reddo2d_sheet_pose_ended(const Reddo2dSheetCfg *args);
 // The name and the head of the skeleton, and the pages of the atlas, stay for the caller to name
 void reddo2d_sheet_ended(const Reddo2dSheetCfg *args);
 // The sheet of the `length` bytes at `text` made and written into the folder `out`, which is there. Each page is a PNG
-// of its name, as the bake gives it. The atlas is `<skeleton>.atlas` after the last page. The cells of the sheet go
-// back before the call returns. The answer is REDDO2D_READ, the refusal of the make, or REDDO2D_UNWRITTEN for a file
-// that does not write, with the step REDDO2D_SHEET_BAKE (sheet_write.c)
+// of its name, as the bake gives it. Where the art has normals or masks, the page `<name>.png` has them in
+// `<name>_n.png` and `<name>_m.png` beside it, as a game reads them (scene.h).
+//
+// The atlas is `<skeleton>.atlas` after the last page. The cells of the sheet go back before the call returns. The
+// answer is REDDO2D_READ, the refusal of the make, or REDDO2D_UNWRITTEN for a file that does not write, with the step
+// REDDO2D_SHEET_BAKE (sheet_write.c)
 unsigned int reddo2d_sheet_written(const Reddo2dSheetCfg *args);
 // The refusal `answer` at `line` of the step `step` put on `text_out`, as a compiler gives a fault: the path, the line
 // where it is not 0, and the reason. The path is `path`, the path of the skeleton. A refusal of the art takes the

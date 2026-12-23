@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // sheet_write.c: a sheet written to the disk. Each page becomes a PNG in one cell at the bound of its size, as the bake
-// gives it, and goes to its file. The atlas then grows on a text of the movable tier, as each file of a run does. It
-// goes to its file whole
+// gives it, and goes to its file. The normals and the mask of a page go to files beside it. The atlas then grows on a
+// text of the movable tier, as each file of a run does. It goes to its file whole
 #include "../../platform/platform.h"
 #include "../../platform/platform_pool.h"
 #include "answer.h"
@@ -20,24 +20,30 @@ typedef struct
     unsigned int answer;
 } SheetWrite;
 
-// The path of the file `name` in the folder `out` into `path`, REDDO2D_ART_PATH bytes. 1, or 0 where it does not fit
-static int sheet_path(const char *out, const char *name, const char *end, char *path)
+// the ends of the files of the companions of a page, the normals and then the mask, as a scene names them (scene.c)
+static const char *const s_companion_ends[REDDO2D_COMPANIONS] = {"_n.png", "_m.png"};
+
+// The path of the file of the first `length` bytes of `name` and then `end`, in the folder `out`, into `path` of
+// REDDO2D_ART_PATH bytes. 1, or 0 where it does not fit
+static int sheet_path(const char *out, const char *name, unsigned long long length, const char *end, char *path)
 {
     VerbaLinea line = {path, REDDO2D_ART_PATH, 0ULL};
     mmgr_line_put(&line, out);
     mmgr_line_ch(&line, '/');
-    mmgr_line_put(&line, name);
+    mmgr_line_put_n(&line, name, length);
     mmgr_line_put(&line, end);
     return mmgr_line_finish(&line) ? 1 : 0;
 }
 
-// The page `page` of the bake written as a PNG of the name that the atlas gives it
-static void sheet_page_written(void *context, unsigned int page, const Raster *raster)
+// The raster `raster` of the bake written as a PNG. Its name is the first `length` bytes of the name that the atlas
+// gives the page `page`, and then `end`
+static void sheet_raster_written(SheetWrite *write, unsigned int page, unsigned long long length, const char *end,
+                                 const Raster *raster)
 {
-    SheetWrite *const write = (SheetWrite *)context;
     const Reddo2dSheetCfg *const args = write->args;
     char path[REDDO2D_ART_PATH];
-    if ((write->answer != REDDO2D_READ) || !sheet_path(args->out, args->sheet->atlas.pages[page].name, "", path))
+    if ((write->answer != REDDO2D_READ) ||
+        !sheet_path(args->out, args->sheet->atlas.pages[page].name, length, end, path))
     {
         write->answer = (write->answer != REDDO2D_READ) ? write->answer : REDDO2D_TEXT_LONG;
         return;
@@ -62,12 +68,36 @@ static void sheet_page_written(void *context, unsigned int page, const Raster *r
     g_platform_guard->buf_release(file, args->owner);
 }
 
+// the page `page` of the bake written under the name that the atlas gives it
+static void sheet_page_written(void *context, unsigned int page, const Raster *raster)
+{
+    SheetWrite *const write = (SheetWrite *)context;
+    const char *const name = write->args->sheet->atlas.pages[page].name;
+    sheet_raster_written(write, page, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES),
+                         "", raster);
+}
+
+// The companion `kind` of the page `page` written beside it. Its name is that of the page up to the dot of its
+// extension, and then the end of the kind. The bake gives each page a name with that dot (bake_pack.c)
+static void sheet_companion_written(void *context, unsigned int kind, unsigned int page, const Raster *raster)
+{
+    SheetWrite *const write = (SheetWrite *)context;
+    const char *const name = write->args->sheet->atlas.pages[page].name;
+    const char *const dot =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
+    // the dot is inside the name, at or past its start
+    sheet_raster_written(write, page, (dot != NULL) ? (unsigned long long)(dot - name) : 0ULL, s_companion_ends[kind],
+                         raster);
+}
+
 // The atlas of the sheet written into `<skeleton>.atlas`. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG for a path
 // that does not fit, REDDO2D_NO_CELL, or REDDO2D_UNWRITTEN
 static unsigned int sheet_atlas_written(const Reddo2dSheetCfg *args)
 {
     char path[REDDO2D_ART_PATH];
-    if (!sheet_path(args->out, args->sheet->skeleton.name, ".atlas", path))
+    const char *const name = args->sheet->skeleton.name;
+    if (!sheet_path(args->out, name, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES),
+                    ".atlas", path))
     {
         return REDDO2D_TEXT_LONG;
     }
@@ -117,10 +147,11 @@ void reddo2d_sheet_refusal_put(const Reddo2dSheetCfg *args)
 unsigned int reddo2d_sheet_written(const Reddo2dSheetCfg *args)
 {
     SheetWrite write = {args, REDDO2D_READ};
-    unsigned int answer = EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = args->length,
-                                     .folder = args->folder, .page_side = args->page_side, .budget = args->budget,
-                                     .page_put = sheet_page_written, .context = &write, .sheet = args->sheet,
-                                     .owner = args->owner, .line_out = args->line_out, .step_out = args->step_out);
+    unsigned int answer =
+        EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = args->length,
+                   .folder = args->folder, .page_side = args->page_side, .budget = args->budget,
+                   .page_put = sheet_page_written, .companion_put = sheet_companion_written, .context = &write,
+                   .sheet = args->sheet, .owner = args->owner, .line_out = args->line_out, .step_out = args->step_out);
     if (answer != REDDO2D_READ)
     {
         return answer;

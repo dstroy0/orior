@@ -7,11 +7,14 @@
 //
 // A pose bake draws one pose at a time, and a new pose clears the old one.
 //
+// A written sheet has a file for the normals and a file for the mask of each page where its art gives them.
+//
 // A refusal of the read gives its line and its step. A refusal of the art names its step. A folder that is not there
 // is a file that does not write
 #include "../../../../../../includes/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_pool.h"
+#include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/sheet.h"
 #include "../../../ui/cli/cli_check.h"
 
@@ -71,6 +74,15 @@ static const char s_long[] = "skeleton dot\n"
 // a skeleton with a word that the grammar does not hold at its line 2, and one whose art is not there
 static const char s_bad[] = "skeleton bad\nwobble 3\n";
 static const char s_lost[] = "skeleton lost\nsize 16 16\nfps 2\nimages gone.svg\n";
+
+// a skeleton with an image of 4 by 4 pixels from the folder `faces`
+static const char s_faces[] = "skeleton face\nx -4\ny -4\nsize 8 8\nfps 1\nimages faces\nbone root\n"
+                              "slot root.body attachment face\nskin default\n"
+                              "attachment root.body.face region width 4 height 4\n"
+                              "end\nanimation still\ntime 0\nend\n";
+// a normal to the right, and a mask with an alpha below 255
+#define CHECK_RIGHT 0xffff8080u
+#define CHECK_MASK 0x40806020u
 
 // the length of a terminated text of the check
 static unsigned int length_of(const char *text)
@@ -272,6 +284,77 @@ static void written_checked(void)
               "a folder that is not there is a file that does not write");
 }
 
+// the image `relative` of 4 by 4 pixels of `color` written into the folder of the check
+static void image_written(const char *relative, Color color)
+{
+    static Color s_pixels[16];
+    for (unsigned int at = 0u; at < 16u; at += 1u)
+    {
+        s_pixels[at] = color;
+    }
+    const Raster raster = {.width = 4u, .height = 4u, .pixels = s_pixels};
+    unsigned long long size = 0ULL;
+    (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 4u, .height = 4u, .raster = &raster, .out = s_file,
+                     .room = sizeof(s_file), .size_out = &size, .owner = g_view_owner);
+    char path[PATH_MAX_LEN];
+    path_of(relative, path);
+    (void)platform_file_written(path, s_file, size);
+}
+
+// whether the file `relative` is an image of the size of the one page of the sheet, with the pixel `color` at its
+// middle
+static int image_is(const char *relative, Color color)
+{
+    unsigned long long size = 0ULL;
+    Raster image = {0};
+    const int read =
+        file_read(relative, &size) && (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_file, .size = size,
+                                                  .raster_out = &image, .owner = g_view_owner) == REDDO2D_READ);
+    const int same = read && (image.width == 4u) && (image.height == 4u) && (image.pixels[5] == color);
+    if (image.pixels != NULL)
+    {
+        g_platform_guard->buf_release(image.pixels, g_view_owner);
+    }
+    return same;
+}
+
+// the sheet of the image `face` written into the folder `folder` of the check: the answer
+static unsigned int faces_written(const char *folder)
+{
+    char out[PATH_MAX_LEN];
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    path_of(folder, out);
+    (void)platform_folder_made(out);
+    return sheet_of(s_faces, out, &line, &step);
+}
+
+// The normals and the mask of a page go into files beside it, under the names that a game reads. A sheet whose art has
+// neither writes neither. One that does not write stops the sheet
+static void companions_checked(void)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    path_of("faces", path);
+    (void)platform_folder_made(path);
+    image_written("faces/face.png", 0xff0000ffu);
+    cli_check((faces_written("plain") == REDDO2D_READ) && image_is("plain/face.png", 0xff0000ffu) &&
+                  !file_read("plain/face_n.png", &size) && !file_read("plain/face_m.png", &size),
+              "a sheet whose art has no companion writes its page alone");
+    image_written("faces/face_n.png", CHECK_RIGHT);
+    image_written("faces/face_m.png", CHECK_MASK);
+    cli_check((faces_written("lit") == REDDO2D_READ) && image_is("lit/face.png", 0xff0000ffu),
+              "a sheet whose art has companions writes its page");
+    cli_check(image_is("lit/face_n.png", CHECK_RIGHT), "the normals of the page go into the file with _n");
+    cli_check(image_is("lit/face_m.png", CHECK_MASK), "the mask goes into the file with _m, with its four channels");
+    path_of("closed/face_n.png", path);
+    char folder[PATH_MAX_LEN];
+    path_of("closed", folder);
+    (void)platform_folder_made(folder);
+    (void)platform_folder_made(path);
+    cli_check(faces_written("closed") == REDDO2D_UNWRITTEN, "normals that do not write stop the sheet");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -283,5 +366,6 @@ int program_main(int word_count, char **words)
     setup_checked();
     pose_bake_checked();
     written_checked();
+    companions_checked();
     return cli_on_check();
 }

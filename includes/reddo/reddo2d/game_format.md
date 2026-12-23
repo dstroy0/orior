@@ -585,6 +585,8 @@ its normal map in the image `<path>_n` and its mask in the image `<path>_m`. Eac
 file, as the image is. An image of that art with no such image shows the flat normal and white. A skeleton of strokes
 alone has none.
 
+A bake that writes an atlas writes the two beside each page, under the names above.
+
 | Key | Value | Default |
 |---|---|---|
 | `color` | 6 hex digits of red, green and blue | `ffffff` |

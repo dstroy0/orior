@@ -4136,3 +4136,6 @@ number	source
 0x102a	utils/test/src/cu/transpiler/lstar/protocol/table/concept_product_test.cu
 0x102b	utils/test/src/includes/reddo/reddo2d/dopesheet_color_test.c
 0x102c	utils/test/src/ui/r2d/game_nest_test.c
+0x102d	includes/raster/raster_stretched.c
+0x102e	includes/reddo/reddo2d/bake_companion.c
+0x102f	utils/test/src/includes/reddo/reddo2d/bake_companion_test.c
