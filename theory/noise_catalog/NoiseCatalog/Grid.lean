@@ -2,6 +2,7 @@
 orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 -/
+import NoiseCatalog.Crc
 import NoiseCatalog.Head
 
 /-!
@@ -24,6 +25,8 @@ the count that sizes the table of open chunks, and the table itself. It holds fo
 - `chunk_filled`: after the tiles, each element of a chunk is the array's own, or the fill value past the array's end.
 - `array_filled`: the same of an image in one run. The tiles give the whole array back.
 - `fits_places` and `fits_filled`: the places of `fits_shard_tile` are those, and its tiles give the image back.
+- `fits_crc`: the fold over the pieces of the tiles gives the CRC-32 of the file up to the image's end.
+- `fits_pieces_once`: one row of one tile sets each entry that the fold reads.
 
 The chunks of a side are distinct chunks of the grid, and a store may lack some. A chunk that streams to its coder has
 no model yet. The C puts the last entry in the place of an entry that goes, and the order of the table is thus free
@@ -1567,6 +1570,117 @@ theorem fits_filled {E : Type} (outer rows columns side : Nat) (ho : 0 < outer) 
     simp only [fitsAxes, List.mem_cons, List.not_mem_nil, or_false] at ha
     unfold Axis.Ok
     rcases ha with rfl | rfl | rfl <;> simp only <;> omega
+
+/-! ## The CRC of a FITS grid -/
+
+/-- Cuts of `side` elements each, one after the other, give a list back. -/
+theorem cuts_whole {E : Type} (l : List E) (side n : Nat) (h : l.length ≤ n * side) :
+    (List.range n).flatMap (fun o => (l.drop (o * side)).take side) = l := by
+  have key : ∀ m, (List.range m).flatMap (fun o => (l.drop (o * side)).take side) = l.take (m * side) := by
+    intro m
+    induction m with
+    | zero => simp
+    | succ m ih => simp [List.range_succ, ih, Nat.add_mul, List.take_add]
+  rw [key, List.take_of_length_le h]
+
+/-- The piece of the image's line `line` in the tiles `over` along x, whose CRC `piece_crc` keeps. -/
+def piece {E : Type} (image : List E) (columns side line over : Nat) : List E :=
+  (((image.drop (line * columns)).take columns).drop (over * side)).take side
+
+theorem piece_length {E : Type} (image : List E) (lines columns side line over : Nat)
+    (hi : image.length = lines * columns) (hl : line < lines) :
+    (piece image columns side line over).length = min (columns - over * side) side := by
+  have := Nat.mul_le_mul_right columns (Nat.succ_le_of_lt hl)
+  rw [Nat.succ_mul] at this
+  simp only [piece, List.length_take, List.length_drop, hi]
+  omega
+
+theorem flatMap_length {E B : Type} (enc : E → List B) (width : Nat) (he : ∀ e, (enc e).length = width) (l : List E) :
+    (l.flatMap enc).length = l.length * width := by
+  induction l with
+  | nil => simp
+  | cons e l ih => rw [List.flatMap_cons, List.length_append, he, ih, List.length_cons, Nat.succ_mul, Nat.add_comm]
+
+/-- The fold at the end of `fits_shard_tile` starts at the CRC of the bytes before the image. It takes the CRC of each
+piece in turn, and gives the CRC of the file up to the image's end. `enc` gives the bytes of an element. -/
+theorem fits_crc {E : Type} (enc : E → List Crc.Byte) (width : Nat) (he : ∀ e, (enc e).length = width)
+    (before : List Crc.Byte) (image : List E) (lines columns side : Nat) (hs : 0 < side)
+    (hi : image.length = lines * columns) :
+    (List.range lines).foldl (fun c line => (List.range ((columns + side - 1) / side)).foldl (fun c over =>
+        Crc.combined c (Crc.crc 0#32 ((piece image columns side line over).flatMap enc))
+          (min (columns - over * side) side * width)) c) (Crc.crc 0#32 before) =
+      Crc.crc 0#32 (before ++ image.flatMap enc) := by
+  have hw : columns ≤ (columns + side - 1) / side * side := by
+    have := Nat.div_add_mod (columns + side - 1) side
+    have := Nat.mod_lt (columns + side - 1) hs
+    rw [Nat.mul_comm]
+    omega
+  have line_is : ∀ line, line < lines → ∀ b, (List.range ((columns + side - 1) / side)).foldl (fun c over =>
+      Crc.combined c (Crc.crc 0#32 ((piece image columns side line over).flatMap enc))
+        (min (columns - over * side) side * width)) (Crc.crc 0#32 b) =
+          Crc.crc 0#32 (b ++ ((image.drop (line * columns)).take columns).flatMap enc) := by
+    intro line hl b
+    have h1 := Crc.folded b ((List.range ((columns + side - 1) / side)).map fun over =>
+      (piece image columns side line over).flatMap enc)
+    rw [List.foldl_map] at h1
+    simp only [flatMap_length enc width he, piece_length image lines columns side line _ hi hl] at h1
+    rw [h1, ← List.flatMap_def, ← List.flatMap_assoc]
+    unfold piece
+    rw [cuts_whole _ side _ (Nat.le_trans (List.length_take_le _ _) hw)]
+  have key : ∀ m, m ≤ lines → (List.range m).foldl (fun c line => (List.range ((columns + side - 1) / side)).foldl
+      (fun c over => Crc.combined c (Crc.crc 0#32 ((piece image columns side line over).flatMap enc))
+        (min (columns - over * side) side * width)) c) (Crc.crc 0#32 before) =
+          Crc.crc 0#32 (before ++ ((List.range m).flatMap fun line =>
+            (image.drop (line * columns)).take columns).flatMap enc) := by
+    intro m
+    induction m with
+    | zero => simp
+    | succ m ih =>
+      intro hm
+      rw [List.range_succ, List.foldl_append, ih (by omega), List.foldl_cons, List.foldl_nil, line_is m (by omega),
+        List.flatMap_append, List.flatMap_append, List.append_assoc]
+      simp
+  rw [key lines (Nat.le_refl _), cuts_whole image columns lines (by omega)]
+
+/-- Each entry of `piece_crc` takes one row of one tile. The line and the place along x name the tile, the plane and the
+row down the tile, and no other row writes that entry. The fold thus reads no entry that a tile left unset. -/
+theorem fits_pieces_once (outer rows columns side line over : Nat) (hs : 0 < side) (hl : line < outer * rows)
+    (ho : over < (columns + side - 1) / side) (T plane down : Nat) :
+    let across := (columns + side - 1) / side
+    (T < (rows + side - 1) / side * across ∧ plane < outer ∧ down < min (rows - T / across * side) side ∧
+        plane * rows + T / across * side + down = line ∧ T % across = over) ↔
+      T = line % rows / side * across + over ∧ plane = line / rows ∧ down = line % rows % side := by
+  intro across
+  have hR : 0 < rows := by
+    rcases Nat.eq_zero_or_pos rows with h0 | h0
+    · rw [h0] at hl
+      omega
+    · exact h0
+  have hX : 0 < across := Nat.lt_of_le_of_lt (Nat.zero_le _) ho
+  constructor
+  · rintro ⟨_, _, h3, h4, h5⟩
+    have e1 := two_digits plane (T / across * side + down) rows (by omega)
+    rw [← Nat.add_assoc, h4] at e1
+    have e2 := two_digits (T / across) down side (by omega)
+    rw [e1.1, e1.2, e2.1, e2.2]
+    refine ⟨?_, rfl, rfl⟩
+    have := Nat.div_add_mod T across
+    rw [Nat.mul_comm, h5] at this
+    exact this.symm
+  · rintro ⟨rfl, rfl, rfl⟩
+    have e1 := two_digits (line % rows / side) over across ho
+    have h1 := Nat.div_add_mod line rows
+    have h2 := Nat.div_add_mod (line % rows) side
+    have h3 := Nat.mod_lt line hR
+    have h4 := Nat.mod_lt (line % rows) hs
+    rw [Nat.mul_comm] at h1 h2
+    rw [e1.1, e1.2]
+    refine ⟨digits_lt _ _ _ _ ?_ ho, (Nat.div_lt_iff_lt_mul hR).mpr hl, by omega, by omega, rfl⟩
+    rw [Nat.div_lt_iff_lt_mul hs]
+    have h5 := Nat.div_add_mod (rows + side - 1) side
+    have h6 := Nat.mod_lt (rows + side - 1) hs
+    rw [Nat.mul_comm] at h5
+    omega
 
 /-! ## Rows -/
 

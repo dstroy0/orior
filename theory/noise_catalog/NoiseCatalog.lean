@@ -26,4 +26,5 @@ import NoiseCatalog.Workers
 import NoiseCatalog.Shard
 import NoiseCatalog.Construction
 import NoiseCatalog.Bridge
+import NoiseCatalog.Crc
 import NoiseCatalog.Grid

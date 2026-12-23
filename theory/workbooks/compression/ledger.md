@@ -5025,3 +5025,36 @@ and no run compares the two. The CRC of a FITS file, which the writer folds from
 TIFF writer codes its chunks again from the tiles, and has no model here.
 
 Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
+
+## The CRC-32 of a file and of a FITS grid in Lean (host)
+
+The entry before this one left two gaps in the FITS part: the CRC had no model, and no run compared the C. Crc.lean now
+models zip_crc.c, and Grid.lean models the fold of a FITS grid. Both hold for any count of bytes, and for any grid.
+
+| theorem | says |
+|---|---|
+| fast_is | the loop of eight bytes a step through the tables gives the CRC of its bytes |
+| continue_is | a file read in parts takes the CRC of the whole |
+| shift_is | the squares of zip_crc_shift give x to the power of eight times the count |
+| combined_is | the CRC of two runs of bytes comes from the CRC of each and the length of the second |
+| fits_crc | the fold over the rows of the tiles gives the CRC of the file up to the end of the image |
+| fits_pieces_once | one row of one tile sets each entry that the fold reads |
+
+The tables of the C are data, and a proof cannot read them. The run compares each entry with the model. It also drives
+fits_shard_tile over small grids. Some tiles have one value, and an element has one byte or two. The run
+compares each call of the sink in turn, the image and the CRC. A control folds a whole side for the last piece of a row.
+
+| | count |
+|---|---:|
+| entries of the tables | 2,048 |
+| sample CRCs of bytes | 400 |
+| sample CRCs of two runs | 400 |
+| grids | 600 |
+| tiles | 1,764 |
+| bytes that differ, the C | 0 |
+| grids with a wrong CRC, the control | 400 |
+
+The turn of the elements into the byte order of the file has no proof, and the run covers it for two bytes. The flip of
+the top bit was off in the run. FITS tiles with a codec of their own have no model yet.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The run against the C is scratch code.
