@@ -4,12 +4,15 @@
 // Gaussian, as the central limit says. The widths of the boxes come from the sigma (Kovesi, "Fast Almost-Gaussian
 // Filtering"). A box keeps a running sum. Thus each pixel is one add and one subtract, whatever the width.
 //
-// The boxes go across each row first. The last box across writes each row as a column of the work. The boxes down then
-// read each column as a row of the work. The vector form holds the four channels of a pixel in four lanes. Both
+// The boxes go across each row first, in place. The boxes down then take BLUR_COLUMNS columns at a time. Each column of
+// such a block is a row of the work, and the block goes back after its boxes. The vector form holds the four channels of a pixel in four lanes. Both
 // forms take the same sums and give the same pixels
 #include "compositor_internal.h"
 
 #include "../arith/arith.h"
+
+// the columns that the boxes down take at a time, four lines of a cache of pixels
+#define BLUR_COLUMNS 64u
 
 // The boxes of a blur. The divide of a sum by the width of a box is a multiply by `scale`, its reciprocal in 16.16, and
 // a shift. For a box of 255 at most, it gives each channel of 255 at most
@@ -23,7 +26,6 @@ typedef struct
     const embed_u32 *from;
     embed_u32 *to;
     embed_u32 count;
-    embed_u32 to_step;
     embed_u32 width;
 } BoxCtx;
 
@@ -46,13 +48,12 @@ EMBED_INLINE CompositorWords blur_box_span(const BoxCtx *args, CompositorWords s
     const embed_u32 reach = args->width >> 1u;
     const embed_u32 scale = (65536u + reach) / args->width;
     const embed_u32 *const from = args->from;
-    const embed_u64 step = args->to_step;
-    embed_u32 *to = args->to + ((embed_u64)first * step);
+    embed_u32 *to = args->to + first;
     for (embed_u32 at = first; at < end; at += 1u)
     {
         const BlurPixel made = __builtin_convertvector(((sum * scale) + 32768u) >> 16u, BlurPixel);
         __builtin_memcpy(to, &made, sizeof(made));
-        to += step;
+        to += 1u;
         sum = enters ? (sum + blur_spread(from[at + reach + 1u])) : sum;
         sum = leaves ? (sum - blur_spread(from[at - reach])) : sum;
     }
@@ -87,7 +88,7 @@ EMBED_INLINE void blur_box_four(const BoxCtx *args)
 }
 #endif
 
-// A box of `width` over `count` pixels of a line, into `to` at `to_step` apart. Each pixel is the mean of the `width`
+// A box of `width` over `count` pixels of a line, into `to`. Each pixel is the mean of the `width`
 // pixels round it, the pixels past the ends clear. The sum of each channel is 65025 at most
 EMBED_INLINE void blur_box(const BoxCtx *args)
 {
@@ -108,7 +109,7 @@ EMBED_INLINE void blur_box(const BoxCtx *args)
         {
             made |= (((sum[channel] * scale) + 32768u) >> 16u) << (channel * 8u);
         }
-        args->to[(embed_u64)at * args->to_step] = made;
+        args->to[at] = made;
         for (embed_u32 channel = 0u; channel < 4u; channel += 1u)
         {
             const embed_u32 shift = channel * 8u;
@@ -152,7 +153,42 @@ static int blur_boxes(BlurBoxes *boxes, float sigma)
 embed_u64 compositor_blur_bytes(const CompositorBlurCfg *args)
 {
     const embed_u64 longest = (args->width > args->height) ? args->width : args->height;
-    return (((embed_u64)args->width * args->height) + (2ULL * longest)) * sizeof(embed_u32);
+    const embed_u64 columns = (args->width < BLUR_COLUMNS) ? args->width : BLUR_COLUMNS;
+    return ((columns * args->height) + (2ULL * longest)) * sizeof(embed_u32);
+}
+
+// A line of pixels that the boxes blur in place: its pixels, the two spare lines of `longest` pixels, its count, and 1
+// for the vector form
+typedef struct
+{
+    embed_u32 *pixels;
+    embed_u32 *spare;
+    embed_u32 count;
+    embed_u32 longest;
+    int vector;
+} BlurLine;
+
+// the three boxes over a line, from its pixels through the two spare lines and back
+static void blur_line(const BlurLine *line, const BlurBoxes *boxes)
+{
+    embed_u32 *const first = line->spare;
+    embed_u32 *const second = first + line->longest;
+    const BoxCtx box[3] = {
+        {.from = line->pixels, .to = first, .count = line->count, .width = boxes->width[0]},
+        {.from = first, .to = second, .count = line->count, .width = boxes->width[1]},
+        {.from = second, .to = line->pixels, .count = line->count, .width = boxes->width[2]},
+    };
+    for (embed_u32 at = 0u; at < 3u; at += 1u)
+    {
+#if COMPOSITOR_VECTOR
+        if (line->vector)
+        {
+            blur_box_four(&box[at]);
+            continue;
+        }
+#endif
+        blur_box(&box[at]);
+    }
 }
 
 // The blur of the field, in the vector form where `vector` is 1
@@ -166,51 +202,46 @@ static int blur_run(const CompositorBlurCfg *args, int vector)
     {
         return 0;
     }
-    // a box of 1 copies each pixel, and a way of such boxes only turns the field
+    // a box of 1 copies each pixel
     if ((ways[0].width[2] == 1u) && (ways[1].width[2] == 1u))
     {
         return 1;
     }
     const embed_u32 longest = (args->width > args->height) ? args->width : args->height;
+    const embed_u32 height = args->height;
+    const embed_u32 columns = (args->width < BLUR_COLUMNS) ? args->width : BLUR_COLUMNS;
     embed_u32 *const turned = args->work;
-    embed_u32 *const first = turned + ((embed_u64)args->width * args->height);
-    embed_u32 *const second = first + longest;
-    // one pass for each way: from the field, and from the turned work
-    for (embed_u32 way = 0u; way < 2u; way += 1u)
+    embed_u32 *const spare = turned + ((embed_u64)columns * height);
+    for (embed_u32 y = 0u; y < height; y += 1u)
     {
-        const embed_u32 lines = (way == 0u) ? args->height : args->width;
-        const embed_u32 count = (way == 0u) ? args->width : args->height;
-        const BlurBoxes boxes = ways[way];
-        for (embed_u32 line = 0u; line < lines; line += 1u)
+        const BlurLine line = {args->pixels + ((embed_u64)y * args->stride), spare, args->width, longest, vector};
+        blur_line(&line, &ways[0]);
+    }
+    for (embed_u32 left = 0u; left < args->width; left += columns)
+    {
+        const embed_u32 rest = args->width - left;
+        const embed_u32 count = (rest < columns) ? rest : columns;
+        embed_u32 *const block = args->pixels + left;
+        for (embed_u32 y = 0u; y < height; y += 1u)
         {
-            const BoxCtx box[3] = {
-                {.from = (way == 0u) ? (args->pixels + ((embed_u64)line * args->stride))
-                                     : (turned + ((embed_u64)line * args->height)),
-                 .to = first,
-                 .count = count,
-                 .to_step = 1u,
-                 .width = boxes.width[0]},
-                {.from = first, .to = second, .count = count, .to_step = 1u, .width = boxes.width[1]},
-                {.from = second,
-                 .to = (way == 0u) ? (turned + line) : (args->pixels + line),
-                 .count = count,
-                 .to_step = (way == 0u) ? args->height : args->stride,
-                 .width = boxes.width[2]},
-            };
-            for (embed_u32 at = 0u; at < 3u; at += 1u)
+            for (embed_u32 x = 0u; x < count; x += 1u)
             {
-#if COMPOSITOR_VECTOR
-                if (vector)
-                {
-                    blur_box_four(&box[at]);
-                    continue;
-                }
-#endif
-                blur_box(&box[at]);
+                turned[((embed_u64)x * height) + y] = block[((embed_u64)y * args->stride) + x];
+            }
+        }
+        for (embed_u32 x = 0u; x < count; x += 1u)
+        {
+            const BlurLine line = {turned + ((embed_u64)x * height), spare, height, longest, vector};
+            blur_line(&line, &ways[1]);
+        }
+        for (embed_u32 y = 0u; y < height; y += 1u)
+        {
+            for (embed_u32 x = 0u; x < count; x += 1u)
+            {
+                block[((embed_u64)y * args->stride) + x] = turned[((embed_u64)x * height) + y];
             }
         }
     }
-    (void)vector;
     return 1;
 }
 

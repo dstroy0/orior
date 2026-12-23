@@ -295,7 +295,7 @@ unsigned int bake_packed(Bake *bake)
         }
         answer = pack_frame_placed(&pack, frame);
     }
-    answer = (answer == REDDO2D_READ) ? pack_atlas_made(bake, &pack) : answer;
+    // the pages read the extents alone, and the draw of a page needs the room of these tables
     g_platform_guard->buf_release(pack.cell, bake->args->owner);
-    return answer;
+    return (answer == REDDO2D_READ) ? pack_atlas_made(bake, &pack) : answer;
 }
