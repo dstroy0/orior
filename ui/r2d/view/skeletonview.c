@@ -74,6 +74,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_preview_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_camera_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_bone_keys_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_slot_keys_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_bone_pane_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -219,6 +220,7 @@ static int skeletonview_hit(const WorkCfg *args)
         return 1;
     }
     if (EMBED_CALL(skeletonview_bone_keys_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_slot_keys_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_camera_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_options_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
     {
@@ -291,6 +293,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (boned != WORK_PASSED)
     {
         return boned;
+    }
+    const unsigned int slotted =
+        EMBED_CALL(skeletonview_slot_keys_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (slotted != WORK_PASSED)
+    {
+        return slotted;
     }
     const unsigned int zoomed =
         EMBED_CALL(skeletonview_camera_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

@@ -485,6 +485,18 @@ Icon opens the icons of Spine, and Color opens a picker with the saturation, the
 tree shows the icon of each bone in its color. The viewport draws the bone in its color, with its icon at its origin. A
 bone with no length and no icon draws as a crosshair.
 
+A press on the row of a `slot` in the tree shows the properties of the `slot` in the Inspector, as in Spine. Color opens
+the picker with a bar for the alpha, and its field takes eight hex digits. The left half of its button shows the color
+with its alpha, and the right half shows the color alone.
+
+Tint Black gives the `slot` a `dark` color with a button of its own. It changes the color keys of the `slot` in each
+animation too, `rgba` to `rgba2` and `rgb` to `rgb2`, and back (`dopesheet_tint.c`). Blending opens the four blends. Tint
+Black and Blending belong to the setup pose, and animate mode locks them.
+
+In animate mode a new color is a change that no key holds. The key button next to the color keys it, and so do `K` and
+Auto Key (`dopesheet_color.c`). With Alpha of Separate on, the color and the alpha take keys apart, `rgb` and `alpha`. Two
+color buttons then show, each with its key button: the left for the alpha and the right for the color.
+
 The names of the icons are `circle`, `square`, `triangle`, `diamond`, `romanII`, `ik`, `gear`, `arrowLeftRight`,
 `arrows`, `arrowUpDown`, `handLeft`, `handRight`, `eye`, `muzzleFlash`, `particles`, `mouth`, `warning`, `arrowsB`,
 `diamondB`, `spiral`, `star` and `asterisk`. The text keeps another name, and the bone then shows the shape of a bone.

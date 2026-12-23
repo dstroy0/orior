@@ -5837,8 +5837,8 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
     (void)field_typed(work, frame, glyphs, "00ff00");
     cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
                   view_holds(key, "bone root x -6 y -6 length 4 color 00ff00ff\n") &&
-                  near(shown_read().bone.hue, 1.0f / 3.0f) && near(shown_read().bone.saturation, 1.0f) &&
-                  near(shown_read().bone.value, 1.0f),
+                  near(shown_read().picker.hue, 1.0f / 3.0f) && near(shown_read().picker.saturation, 1.0f) &&
+                  near(shown_read().picker.value, 1.0f),
               "a typed color goes to the bone, and the picker follows it");
     // the corner at the lower left of the square is black, and the hue of the bar stays
     int left = 0;
@@ -5848,7 +5848,7 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
                      .index = pane + R2D_SKELETONVIEW_BONE_PANE_SQUARE, .x = left, .y = top + 40);
     (void)moved_to(work, frame, glyphs, left, top + 400, 0u);
     cli_check(view_holds(key, "bone root x -6 y -6 length 4 color 000000ff\n") &&
-                  near(shown_read().bone.hue, 1.0f / 3.0f),
+                  near(shown_read().picker.hue, 1.0f / 3.0f),
               "a drag past the foot of the square stops at black, and the hue stays");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     (void)moved_to(work, frame, glyphs, left + 40, top, 0u);
@@ -5889,6 +5889,180 @@ static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
     bone_inherit_checked(work, frame, glyphs, key);
     bone_separate_checked(work, frame, glyphs, key);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+}
+
+// The color of a `slot` in animate mode: a change that the viewport shows, its key, and Separate of the color and the
+// alpha. The `slot` has white as its color at the start
+static void slot_color_keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                                    const Palette *palette, const char *key)
+{
+    const unsigned int first = R2D_SKELETONVIEW_SLOT_KEYS;
+    const unsigned int pane = R2D_SKELETONVIEW_BONE_PANE;
+    int x = 0;
+    int y = 0;
+    const R2dSkeletonSlotShown begun = shown_read().slot;
+    cli_check(begun.offered && begun.animates && begun.locked && !begun.separate && (begun.color == 0xffffffffu) &&
+                  (begun.states[R2D_SKELETON_SLOT_COLOR] == R2D_SKELETON_EDITOR_KEY_NONE) &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_SEPARATE, &x, &y) &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_KEYING, &x, &y),
+              "animate mode shows Alpha of Separate and one key button, and locks Tint Black and Blending");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_TINT);
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_BLEND);
+    cli_check(!part_found(work, frame, glyphs, pane + 1u, &x, &y) && !shown_read().slot.tinted,
+              "a press on a locked property of a slot changes nothing");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_COLOR);
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_FIELD);
+    (void)field_typed(work, frame, glyphs, "ff0000");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_TAKEN) && !view_holds(key, "rgba") &&
+                  (shown_read().slot.color == 0xff0000ffu) &&
+                  (shown_read().slot.states[R2D_SKELETON_SLOT_COLOR] == R2D_SKELETON_EDITOR_KEY_CHANGED),
+              "a typed color is a change that no key holds, and six digits keep the alpha");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)editor_stepped(key, "skel/latch.skeleton");
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check(pixel_at(raster, arm_pixel(box, 5.0f), arm_row(box, 5.0f)) == 0xffff0000u,
+              "the viewport shows the change");
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_KEYING) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\nroot.hand.rgba(ff0000ff)\nend\n") &&
+                  (shown_read().slot.states[R2D_SKELETON_SLOT_COLOR] == R2D_SKELETON_EDITOR_KEY_KEYED),
+              "the key button keys the color with its alpha");
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_SEPARATE) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.hand.rgb(ff0000)\nroot.hand.alpha(1)\nend\n") && shown_read().slot.separate &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_KEYING_COLOR, &x, &y) &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_OPAQUE, &x, &y),
+              "Separate splits the key, and each part has a button of its own");
+    // the middle of the bar of the alpha
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_OPAQUE);
+    drawn(raster, work, frame, glyphs, palette);
+    int left = 0;
+    int top = 0;
+    (void)part_found(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_ALPHA, &left, &top);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = pane + R2D_SKELETONVIEW_BONE_PANE_ALPHA, .x = left, .y = top);
+    (void)moved_to(work, frame, glyphs, left, top + 400, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const R2dSkeletonSlotShown faded = shown_read().slot;
+    cli_check((faded.color == 0xff000000u) &&
+                  (faded.states[R2D_SKELETON_SLOT_ALPHA] == R2D_SKELETON_EDITOR_KEY_CHANGED) &&
+                  (faded.states[R2D_SKELETON_SLOT_COLOR] == R2D_SKELETON_EDITOR_KEY_KEYED),
+              "a drag to the foot of the bar of the alpha changes the alpha alone");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check(EMBED_CALL(r2d_skeleton_key.changes, R2dSkeletonEditorCfg, .key = NULL) &&
+                  view_holds(key, "root.hand.rgb(ff0000)\nroot.hand.alpha(0)\nend\n"),
+              "K keys the alpha alone");
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_SEPARATE) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\nroot.hand.rgba(ff000000)\nend\n") && !shown_read().slot.separate,
+              "Separate off joins the two keys");
+    // Auto Key keys each move of a drag, and the whole drag is one step of undo
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_COLOR);
+    (void)part_found(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_ALPHA, &left, &top);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = pane + R2D_SKELETONVIEW_BONE_PANE_ALPHA, .x = left, .y = top + 60);
+    (void)moved_to(work, frame, glyphs, left, top + 30, 0u);
+    (void)moved_to(work, frame, glyphs, left, top - 400, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_key.automatic, R2dSkeletonEditorCfg, .key = NULL);
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check(view_holds(key, "root.hand.rgba(ff0000ff)\nend\n"), "Auto Key keys the drag of a color");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "root.hand.rgba(ff000000)\nend\n") && (shown_read().slot.color == 0xff000000u),
+              "one undo takes the whole drag back, and the color follows the text");
+}
+
+// The properties of a `slot` in the Inspector, as Spine gives them: Color, Tint Black and Blending. Setup mode writes
+// them into the statement of the `slot`
+static void slot_keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                              const Palette *palette)
+{
+    static const char s_latch[] = "skeleton latch\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root\n"
+                                  "slot root.hand attachment square\n"
+                                  "skin default\n"
+                                  "attachment root.hand.square region\n"
+                                  "rect 3 3 4 4 color ffffffff\n"
+                                  "end\n"
+                                  "end\n"
+                                  "animation wave\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    const unsigned int first = R2D_SKELETONVIEW_SLOT_KEYS;
+    const unsigned int pane = R2D_SKELETONVIEW_BONE_PANE;
+    file_written("skel/latch.skeleton", s_latch);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/latch.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/latch.skeleton", s_latch, 1ULL);
+    (void)editor_stepped(key, "skel/latch.skeleton");
+    int x = 0;
+    int y = 0;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "wave"));
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(!shown_read().slot.offered &&
+                  !part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_COLOR, &x, &y),
+              "the row of an animation shows no properties of a slot");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "hand"));
+    (void)editor_stepped(key, "skel/latch.skeleton");
+    const R2dSkeletonSlotShown begun = shown_read().slot;
+    cli_check(begun.offered && !shown_read().bone.offered && !begun.locked && !begun.tinted &&
+                  (begun.color == 0xffffffffu) && (begun.blend == REDDO2D_BLEND_NORMAL) &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_COLOR, &x, &y) &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_TINT, &x, &y) &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_BLEND, &x, &y) &&
+                  !part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_KEYING, &x, &y) &&
+                  !part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_DARK, &x, &y),
+              "the row of a slot shows Color, Tint Black and Blending, with the defaults of Spine");
+    drawn(raster, work, frame, glyphs, palette);
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_COLOR);
+    drawn(raster, work, frame, glyphs, palette);
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_FIELD);
+    (void)field_typed(work, frame, glyphs, "00ff0080");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.hand attachment square color 00ff0080\n") &&
+                  near(shown_read().picker.hue, 1.0f / 3.0f) && near(shown_read().picker.alpha, 128.0f / 255.0f),
+              "eight typed digits give the slot its color and its alpha");
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_FIELD);
+    (void)field_typed(work, frame, glyphs, "ffffffff");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "slot root.hand attachment square\n"), "white with a whole alpha has no key");
+    // a press off the pane closes it, and goes on to its own part
+    cli_check((pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_TINT) == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.hand attachment square dark 000000\n") && shown_read().slot.tinted &&
+                  part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_DARK, &x, &y),
+              "Tint Black on gives the slot a black dark color and a second button");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_DARK);
+    cli_check(!part_found(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_ALPHA, &x, &y),
+              "the picker of the dark color has no alpha");
+    (void)pressed(work, frame, glyphs, pane + R2D_SKELETONVIEW_BONE_PANE_FIELD);
+    (void)field_typed(work, frame, glyphs, "102030");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.hand attachment square dark 102030\n"),
+              "a typed color goes to the dark color");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_TINT);
+    cli_check(view_holds(key, "slot root.hand attachment square\n") && !shown_read().slot.tinted,
+              "Tint Black off takes the dark color out");
+    (void)pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_SLOT_BLEND);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((pressed(work, frame, glyphs, pane + 1u + REDDO2D_BLEND_SCREEN) == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.hand attachment square blend screen\n") &&
+                  (shown_read().slot.blend == REDDO2D_BLEND_SCREEN) &&
+                  !part_found(work, frame, glyphs, pane + 1u, &x, &y),
+              "Blending opens the blends, and a press gives one to the slot and closes them");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "slot root.hand attachment square\n"), "one undo takes the blend back");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/latch.skeleton");
+    slot_color_keys_checked(raster, work, frame, glyphs, palette, key);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check((shown_read().slot.color == 0xffffffffu) && !shown_read().slot.animates,
+              "setup mode shows the color of the setup pose");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
 int program_main(int word_count, char **words)
@@ -6006,6 +6180,7 @@ int program_main(int word_count, char **words)
     handles_checked(&work, &frame, &glyphs);
     camera_checked(&raster, &work, &frame, &glyphs, palette);
     bone_keys_checked(&raster, &work, &frame, &glyphs, palette);
+    slot_keys_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

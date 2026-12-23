@@ -216,7 +216,7 @@ void skeletonview_bone_keys_draw(const SkeletonviewCtx *args)
     // the button of the open pane is lit
     const Rect icon = laid->bone_keys[R2D_SKELETONVIEW_BONE_ICON];
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = icon,
-               .color = (shown->bone.pane == R2D_SKELETON_BONE_PANE_ICON) ? palette->selection : palette->well);
+               .color = (shown->picker.pane == R2D_SKELETON_BONE_PANE_ICON) ? palette->selection : palette->well);
     EMBED_CALL(skeletonview_bone_icon_draw, SkeletonviewCtx, .work = work, .rect = icon, .text = shown->bone.icon,
                .color = palette->text);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->bone_keys[R2D_SKELETONVIEW_BONE_COLOR],

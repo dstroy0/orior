@@ -353,6 +353,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .bone_parents = skeleton_editor_bone_parents() ? 1u : 0u};
     args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
     skeleton_editor_bone_keys_shown(&args->shown_out->bone);
+    skeleton_editor_slot_shown(&args->shown_out->slot);
+    skeleton_editor_picker_shown(&args->shown_out->bone, &args->shown_out->slot, &args->shown_out->picker);
     skeleton_editor_split_shown(&args->shown_out->split);
     args->shown_out->bone_look_count = skeleton_editor_bone_looks(&args->shown_out->bone_looks);
     skeleton_editor_preview_shown(&args->shown_out->preview);

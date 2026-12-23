@@ -200,13 +200,15 @@
 #define R2D_SKELETONVIEW_BONE_KEYING 8u
 #define R2D_SKELETONVIEW_BONE_SEPARATE 9u
 #define R2D_SKELETONVIEW_BONE_PARTS 12u
-// The open pane of a bone from R2D_SKELETONVIEW_BONE_PANE. Its ground comes first, and then the icons. The picker has
-// the square, the bar of the hue and the field in their place
+// The open pane of the Inspector from R2D_SKELETONVIEW_BONE_PANE. Its ground comes first, and then the icons. The
+// picker has the square, the bar of the hue, the field and the bar of the alpha in their place. The blends stand
+// there too, in the order of their codes
 #define R2D_SKELETONVIEW_BONE_PANE 0x1B00000u
 #define R2D_SKELETONVIEW_BONE_ICONS 23u
 #define R2D_SKELETONVIEW_BONE_PANE_SQUARE 1u
 #define R2D_SKELETONVIEW_BONE_PANE_HUE 2u
 #define R2D_SKELETONVIEW_BONE_PANE_FIELD 3u
+#define R2D_SKELETONVIEW_BONE_PANE_ALPHA 4u
 #define R2D_SKELETONVIEW_BONE_PANE_PARTS 24u
 // The pane of Split from R2D_SKELETONVIEW_SPLIT: the ground, the slider and the field of the number, the two options,
 // then OK and Cancel
@@ -217,6 +219,19 @@
 #define R2D_SKELETONVIEW_SPLIT_FIBONACCI 4u
 #define R2D_SKELETONVIEW_SPLIT_OK 5u
 #define R2D_SKELETONVIEW_SPLIT_PARTS 7u
+// The properties of a `slot` in the Inspector from R2D_SKELETONVIEW_SLOT_KEYS. First come the check Alpha of Separate,
+// the button of the color with its alpha, and the key button beside it. With Separate on, the button of the color with
+// no alpha follows. Then come the button of the dark color, the key button of the color, Tint Black, and Blending
+#define R2D_SKELETONVIEW_SLOT_KEYS 0x1D00000u
+#define R2D_SKELETONVIEW_SLOT_SEPARATE 0u
+#define R2D_SKELETONVIEW_SLOT_COLOR 1u
+#define R2D_SKELETONVIEW_SLOT_KEYING 2u
+#define R2D_SKELETONVIEW_SLOT_OPAQUE 3u
+#define R2D_SKELETONVIEW_SLOT_DARK 4u
+#define R2D_SKELETONVIEW_SLOT_KEYING_COLOR 5u
+#define R2D_SKELETONVIEW_SLOT_TINT 6u
+#define R2D_SKELETONVIEW_SLOT_BLEND 7u
+#define R2D_SKELETONVIEW_SLOT_PARTS 8u
 // The zoom of the viewport from R2D_SKELETONVIEW_CAMERA: the button of the rulers, the slider, and the ground of their
 // panel
 #define R2D_SKELETONVIEW_CAMERA 0x1900000u

@@ -147,6 +147,7 @@ typedef struct
     Rect camera[R2D_SKELETONVIEW_CAMERA_PARTS];
     Rect bone_keys[R2D_SKELETONVIEW_BONE_PARTS];
     Rect bone_pane[R2D_SKELETONVIEW_BONE_PANE_PARTS];
+    Rect slot_keys[R2D_SKELETONVIEW_SLOT_PARTS];
     Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -722,8 +723,18 @@ void skeletonview_bone_keys_laid(const SkeletonviewCtx *args);
 int skeletonview_bone_keys_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_keys_press(const SkeletonviewCtx *args);
 void skeletonview_bone_keys_draw(const SkeletonviewCtx *args);
-// The pane of the icons or of the color of a bone laid out (skeletonview_bone_pane.c). The next five find its part
-// under the pointer, take a press, a move and a key, and draw it. They are in that file too
+// The height of the rows of the properties of a `slot` in the Inspector, 0 where none shows (skeletonview_slot_keys.c).
+// The next four lay them out, find the part under the pointer, take a press, and draw them. Then come the word of the
+// blend `at`, and the color `color` with the alpha `at` over the squares of a clear ground in `rect`
+int skeletonview_slot_keys_height(const SkeletonviewCtx *args);
+void skeletonview_slot_keys_laid(const SkeletonviewCtx *args);
+int skeletonview_slot_keys_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_slot_keys_press(const SkeletonviewCtx *args);
+void skeletonview_slot_keys_draw(const SkeletonviewCtx *args);
+const char *skeletonview_slot_blend(const SkeletonviewCtx *args);
+void skeletonview_clear_draw(const SkeletonviewCtx *args);
+// The open pane of the Inspector laid out (skeletonview_bone_pane.c). The next five find its part under the pointer,
+// take a press, a move and a key, and draw it. They are in that file too
 void skeletonview_bone_pane_laid(const SkeletonviewCtx *args);
 int skeletonview_bone_pane_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args);

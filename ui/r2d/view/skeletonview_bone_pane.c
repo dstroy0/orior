@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_bone_pane.c: the panes of Icon and Color of a bone. A pane stands over the viewport, beside its button
-// in the Inspector. The icons stand in the order of Spine, and the icon of the bone is lit. The picker of a color has
-// the square, the bar of the hue, and the field of the digits under them.
+// skeletonview_bone_pane.c: the panes of Icon and Color of a bone, and of the colors and Blending of a `slot`. A pane
+// stands over the viewport, beside its button in the Inspector. The icons stand in the order of Spine, and the icon of
+// the bone is lit. The picker of a color has the square, the bar of the hue, and the field of the digits under them.
+// The color of a `slot` has a bar of the alpha too. The blends stand in a column, and the blend of the `slot` is lit.
 //
 // A press on an icon gives it to each selected bone. A press outside the pane closes it, and the press then goes on
 #include "skeletonview_internal.h"
@@ -26,11 +27,48 @@ _Static_assert((R2D_SKELETONVIEW_BONE_ICONS <= (PANE_COLUMNS * PANE_ROWS)) &&
 // the button of the open pane, or an empty rectangle
 static Rect pane_button(const SkeletonviewCtx *args)
 {
-    const unsigned int pane = args->shown->bone.offered ? args->shown->bone.pane : R2D_SKELETON_BONE_PANE_NONE;
-    const Rect none = {0, 0, 0, 0};
-    const Rect color =
-        (pane == R2D_SKELETON_BONE_PANE_COLOR) ? args->laid->bone_keys[R2D_SKELETONVIEW_BONE_COLOR] : none;
-    return (pane == R2D_SKELETON_BONE_PANE_ICON) ? args->laid->bone_keys[R2D_SKELETONVIEW_BONE_ICON] : color;
+    const Rect buttons[R2D_SKELETON_BONE_PANE_BLEND + 1u] = {
+        [R2D_SKELETON_BONE_PANE_ICON] = args->laid->bone_keys[R2D_SKELETONVIEW_BONE_ICON],
+        [R2D_SKELETON_BONE_PANE_COLOR] = args->laid->bone_keys[R2D_SKELETONVIEW_BONE_COLOR],
+        [R2D_SKELETON_BONE_PANE_SLOT] = args->laid->slot_keys[R2D_SKELETONVIEW_SLOT_COLOR],
+        [R2D_SKELETON_BONE_PANE_DARK] = args->laid->slot_keys[R2D_SKELETONVIEW_SLOT_DARK],
+        [R2D_SKELETON_BONE_PANE_BLEND] = args->laid->slot_keys[R2D_SKELETONVIEW_SLOT_BLEND]};
+    return buttons[args->shown->picker.pane];
+}
+
+// whether the part `index` of the view is a button that opens a pane
+static int pane_opener(unsigned int index)
+{
+    return (index == (R2D_SKELETONVIEW_BONE_KEYS + R2D_SKELETONVIEW_BONE_ICON)) ||
+           (index == (R2D_SKELETONVIEW_BONE_KEYS + R2D_SKELETONVIEW_BONE_COLOR)) ||
+           (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_COLOR)) ||
+           (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_OPAQUE)) ||
+           (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_DARK)) ||
+           (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_BLEND));
+}
+
+// the blends laid in a column beside the button `button`
+static void pane_blends_laid(const SkeletonviewCtx *args, Rect button)
+{
+    const WorkCfg *const work = args->work;
+    SkeletonviewLaid *const laid = args->laid_out;
+    const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
+    int wide = button.width;
+    for (unsigned int at = 0u; at < R2D_SKELETON_SLOT_BLENDS; at += 1u)
+    {
+        const int own = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                   .text = EMBED_CALL(skeletonview_slot_blend, SkeletonviewCtx, .at = at));
+        wide = (own > wide) ? own : wide;
+    }
+    const int left = laid->inspector.x - wide - (3 * pad);
+    const int x = (left > work->rect.x) ? left : work->rect.x;
+    // the count of the blends is a small number, far inside an int
+    laid->bone_pane[0] = (Rect){x, button.y, wide + (2 * pad), ((int)R2D_SKELETON_SLOT_BLENDS * bar) + (2 * pad)};
+    for (unsigned int at = 0u; at < R2D_SKELETON_SLOT_BLENDS; at += 1u)
+    {
+        laid->bone_pane[at + 1u] = (Rect){x + pad, button.y + pad + ((int)at * bar), wide, bar};
+    }
 }
 
 void skeletonview_bone_pane_laid(const SkeletonviewCtx *args)
@@ -46,14 +84,22 @@ void skeletonview_bone_pane_laid(const SkeletonviewCtx *args)
     {
         return;
     }
+    if (args->shown->picker.pane == R2D_SKELETON_BONE_PANE_BLEND)
+    {
+        pane_blends_laid(args, button);
+        return;
+    }
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const int square = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = PANE_SQUARE);
     const int hue = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = PANE_BAR);
-    const int icons = args->shown->bone.pane == R2D_SKELETON_BONE_PANE_ICON;
+    const int icons = args->shown->picker.pane == R2D_SKELETON_BONE_PANE_ICON;
+    const int alphas = args->shown->picker.alphas;
+    // the bars of the picker with the gap before each
+    const int bars = (alphas ? 2 : 1) * (gap + hue);
     const int high = bar - (2 * gap);
-    const int width = (icons ? (PANE_COLUMNS * bar) : (square + gap + hue)) + (2 * pad);
+    const int width = (icons ? (PANE_COLUMNS * bar) : (square + bars)) + (2 * pad);
     const int height = (icons ? (PANE_ROWS * bar) : (square + gap + high)) + (2 * pad);
     // the pane stands before the Inspector, inside the view
     const int left = laid->inspector.x - width - pad;
@@ -72,7 +118,9 @@ void skeletonview_bone_pane_laid(const SkeletonviewCtx *args)
         laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_SQUARE] = (Rect){x + pad, y + pad, square, square};
         laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_HUE] = (Rect){x + pad + square + gap, y + pad, hue, square};
         laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_FIELD] =
-            (Rect){x + pad, y + pad + square + gap, square + gap + hue, high};
+            (Rect){x + pad, y + pad + square + gap, square + bars, high};
+        laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_ALPHA] =
+            alphas ? (Rect){x + pad + square + (2 * gap) + hue, y + pad, hue, square} : (Rect){0, 0, 0, 0};
     }
 }
 
@@ -104,18 +152,17 @@ static unsigned int pane_dragged(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args)
 {
-    const unsigned int pane = args->shown->bone.pane;
+    const unsigned int pane = args->shown->picker.pane;
     const unsigned int index = args->work->index;
-    if (!args->shown->bone.offered || (pane == R2D_SKELETON_BONE_PANE_NONE))
+    if (pane == R2D_SKELETON_BONE_PANE_NONE)
     {
         return WORK_PASSED;
     }
     if ((index < R2D_SKELETONVIEW_BONE_PANE) ||
         (index >= (R2D_SKELETONVIEW_BONE_PANE + R2D_SKELETONVIEW_BONE_PANE_PARTS)))
     {
-        // the two buttons of the panes turn them, and each other press closes the open one
-        if ((index != (R2D_SKELETONVIEW_BONE_KEYS + R2D_SKELETONVIEW_BONE_ICON)) &&
-            (index != (R2D_SKELETONVIEW_BONE_KEYS + R2D_SKELETONVIEW_BONE_COLOR)))
+        // the buttons of the panes turn them, and each other press closes the open one
+        if (!pane_opener(index))
         {
             EMBED_CALL(r2d_skeleton_bone_color.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_BONE_PANE_NONE);
         }
@@ -132,14 +179,20 @@ unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args)
                    ? WORK_EDITED
                    : WORK_TAKEN;
     }
+    if (pane == R2D_SKELETON_BONE_PANE_BLEND)
+    {
+        EMBED_CALL(r2d_skeleton_bone_color.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_BONE_PANE_NONE);
+        return EMBED_CALL(r2d_skeleton_slot.blended, R2dSkeletonEditorCfg, .at = part - 1u) ? WORK_EDITED : WORK_TAKEN;
+    }
     if (part == R2D_SKELETONVIEW_BONE_PANE_FIELD)
     {
         EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_COLOR);
         return WORK_TAKEN;
     }
+    const unsigned int barred =
+        (part == R2D_SKELETONVIEW_BONE_PANE_ALPHA) ? R2D_SKELETON_BONE_COLOR_ALPHA : R2D_SKELETON_BONE_COLOR_SQUARE;
     EMBED_CALL(r2d_skeleton_bone_color.pressed, R2dSkeletonEditorCfg,
-               .at = (part == R2D_SKELETONVIEW_BONE_PANE_HUE) ? R2D_SKELETON_BONE_COLOR_HUE
-                                                              : R2D_SKELETON_BONE_COLOR_SQUARE);
+               .at = (part == R2D_SKELETONVIEW_BONE_PANE_HUE) ? R2D_SKELETON_BONE_COLOR_HUE : barred);
     return pane_dragged(&(SkeletonviewCtx){.work = args->work, .laid = args->laid, .at = part});
 }
 
@@ -149,18 +202,20 @@ unsigned int skeletonview_bone_pane_moved(const SkeletonviewCtx *args)
     {
         return WORK_PASSED;
     }
-    const int hue = args->shown->bone.held == R2D_SKELETON_BONE_COLOR_HUE;
+    const unsigned int held = args->shown->picker.held;
+    const unsigned int barred =
+        (held == R2D_SKELETON_BONE_COLOR_ALPHA) ? R2D_SKELETONVIEW_BONE_PANE_ALPHA : R2D_SKELETONVIEW_BONE_PANE_SQUARE;
     return pane_dragged(
         &(SkeletonviewCtx){.work = args->work,
                            .laid = args->laid,
-                           .at = hue ? R2D_SKELETONVIEW_BONE_PANE_HUE : R2D_SKELETONVIEW_BONE_PANE_SQUARE});
+                           .at = (held == R2D_SKELETON_BONE_COLOR_HUE) ? R2D_SKELETONVIEW_BONE_PANE_HUE : barred});
 }
 
 unsigned int skeletonview_bone_pane_key(const SkeletonviewCtx *args)
 {
     R2dSkeletonEditorShown shown;
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-    if (shown.bone.offered && (shown.bone.pane != R2D_SKELETON_BONE_PANE_NONE) &&
+    if ((shown.picker.pane != R2D_SKELETON_BONE_PANE_NONE) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->work->name, .other = "Escape", .cap = 16ULL))
     {
         EMBED_CALL(r2d_skeleton_bone_color.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_BONE_PANE_NONE);
@@ -199,11 +254,41 @@ void skeletonview_bone_icon_draw(const SkeletonviewCtx *args)
     }
 }
 
+// The bar of the alpha of the picker. The color has a whole alpha at the top and is clear at the foot. A line stands
+// at the alpha of the color
+static void pane_alpha_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const R2dSkeletonPickerShown *const picker = &args->shown->picker;
+    const Rect bar = args->laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_ALPHA];
+    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = PANE_CELL);
+    const Color color = EMBED_CALL(r2d_skeleton_bone_color.made, R2dSkeletonEditorCfg, .place = picker->hue,
+                                   .x = picker->saturation, .y = picker->value);
+    for (int y = 0; y < bar.height; y += 2 * side)
+    {
+        const int high = ((y + (2 * side)) < bar.height) ? (2 * side) : (bar.height - y);
+        // a share from 0 to 1 gives a byte
+        const unsigned int alpha = (unsigned int)((1.0f - ((float)y / (float)bar.height)) * 255.0f);
+        EMBED_CALL(skeletonview_clear_draw, SkeletonviewCtx, .work = work,
+                   .rect = (Rect){bar.x, bar.y + y, bar.width, high}, .color = color, .at = alpha);
+    }
+    // a share of a side is inside the side, far inside an int
+    const int place = bar.y + (int)((1.0f - picker->alpha) * (float)(bar.height - 1));
+    const Color marks[2] = {0xff000000u, 0xffffffffu};
+    for (int at = 0; at < 2; at += 1)
+    {
+        const Rect line = {bar.x, place - 1 + at, bar.width, 3 - (2 * at)};
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = bar),
+                   .color = marks[at]);
+    }
+}
+
 // The square and the bar of the picker as cells of one color each, and a frame round the place of the color
 static void pane_picker_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    const R2dSkeletonBoneShown *const bone = &args->shown->bone;
+    const R2dSkeletonPickerShown *const picker = &args->shown->picker;
     const Rect square = args->laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_SQUARE];
     const Rect hue = args->laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_HUE];
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = PANE_CELL);
@@ -216,7 +301,7 @@ static void pane_picker_draw(const SkeletonviewCtx *args)
         {
             const int wide = ((x + side) < square.width) ? side : (square.width - x);
             const Color color =
-                0xff000000u | EMBED_CALL(r2d_skeleton_bone_color.made, R2dSkeletonEditorCfg, .place = bone->hue,
+                0xff000000u | EMBED_CALL(r2d_skeleton_bone_color.made, R2dSkeletonEditorCfg, .place = picker->hue,
                                          .x = (float)x / (float)square.width, .y = 1.0f - down);
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                        .rect = (Rect){square.x + x, square.y + y, wide, high}, .color = color);
@@ -227,9 +312,9 @@ static void pane_picker_draw(const SkeletonviewCtx *args)
                    .color = turned);
     }
     // a share of a side is inside the side, far inside an int
-    const int x = square.x + (int)(bone->saturation * (float)(square.width - 1));
-    const int y = square.y + (int)((1.0f - bone->value) * (float)(square.height - 1));
-    const int turn = hue.y + (int)(bone->hue * (float)(hue.height - 1));
+    const int x = square.x + (int)(picker->saturation * (float)(square.width - 1));
+    const int y = square.y + (int)((1.0f - picker->value) * (float)(square.height - 1));
+    const int turn = hue.y + (int)(picker->hue * (float)(hue.height - 1));
     // a light mark on a dark one shows on each color
     const Color marks[2] = {0xff000000u, 0xffffffffu};
     for (int at = 0; at < 2; at += 1)
@@ -264,7 +349,19 @@ void skeletonview_bone_pane_draw(const SkeletonviewCtx *args)
         return;
     }
     EMBED_CALL(skeletonview_panel_draw, SkeletonviewCtx, .work = work, .rect = laid->bone_pane[0]);
-    if (shown->bone.pane == R2D_SKELETON_BONE_PANE_ICON)
+    for (unsigned int at = 0u; (shown->picker.pane == R2D_SKELETON_BONE_PANE_BLEND) && (at < R2D_SKELETON_SLOT_BLENDS);
+         at += 1u)
+    {
+        // a blend is on or off, and so 1 or 0
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->bone_pane[at + 1u],
+                   .text = EMBED_CALL(skeletonview_slot_blend, SkeletonviewCtx, .at = at),
+                   .lit = (unsigned long long)(shown->slot.blend == at));
+    }
+    if (shown->picker.pane == R2D_SKELETON_BONE_PANE_BLEND)
+    {
+        return;
+    }
+    if (shown->picker.pane == R2D_SKELETON_BONE_PANE_ICON)
     {
         for (unsigned int at = 0u; at < R2D_SKELETONVIEW_BONE_ICONS; at += 1u)
         {
@@ -280,8 +377,12 @@ void skeletonview_bone_pane_draw(const SkeletonviewCtx *args)
         return;
     }
     pane_picker_draw(args);
+    if (shown->picker.alphas)
+    {
+        pane_alpha_draw(args);
+    }
     const int open = shown->field_open && (shown->field == R2D_SKELETON_FIELD_COLOR);
-    const char *const text = open ? shown->field_text : shown->bone.color_text;
+    const char *const text = open ? shown->field_text : shown->picker.text;
     const unsigned long long length =
         open ? (unsigned long long)shown->field_length
              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_BYTES);

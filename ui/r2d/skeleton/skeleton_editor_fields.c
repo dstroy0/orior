@@ -98,8 +98,8 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     const int valued = (editor->field >= R2D_SKELETON_FIELD_VALUES) && (editor->field != R2D_SKELETON_FIELD_SPLIT);
     const int colored = editor->field == R2D_SKELETON_FIELD_COLOR;
     const unsigned int numbers = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
-    // a color has six digits
-    const unsigned int room = colored ? 6u : numbers;
+    // a color has its own count of digits
+    const unsigned int room = colored ? skeleton_editor_bone_color_digits() : numbers;
     const unsigned long long digits = cellul.span(
         &(CatenaFinitaCfg){.src = args->text,
                            .cap = args->length,

@@ -154,12 +154,18 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
                                                                        SKELETON_EDITOR_AXIS(key->timeline))
                                                 : editor->marks[0];
         editor->names[at] = (SkeletonEditorKeyName){key->line, SHEET_NAME(key->target, key->timeline, frame)};
-        // a key of a bone adds its mark, a deform key adds the mark of the path that it keys, and another key adds
-        // nothing
+        // A key of a bone adds its mark. A deform key adds the mark of the path that it keys, and a color key that of
+        // its `slot`
         marks += (unsigned int)(bone && room);
         const int deform =
             (key->timeline == REDDO2D_TIMELINE_DEFORM) && (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_SLOT);
         marks = deform ? sheet_deform_marked(skeleton, key, frame, marks) : marks;
+        const int color = (key->timeline >= REDDO2D_TIMELINE_RGBA) && (key->timeline <= REDDO2D_TIMELINE_RGB2);
+        if (color && (marks < R2D_SKELETON_EDITOR_SHEET_KEYS))
+        {
+            editor->marks[marks] = SKELETON_EDITOR_SLOT_MARK(REDDO2D_SKELETON_INDEX(key->target), frame, key->timeline);
+            marks += 1u;
+        }
     }
     unsigned long long *const spare =
         (marks > 1u)

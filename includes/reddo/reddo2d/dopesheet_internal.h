@@ -26,6 +26,12 @@ unsigned int dopesheet_bone_group(const Reddo2dDopesheetCfg *args);
 // The statement of a key of the tool, the axis and the bone of `args` onto `out`, with its line end. `numbers` has its
 // X and its Y. 1, or 0 where `out` is full
 int dopesheet_bone_statement(const Reddo2dDopesheetCfg *args, const double *numbers, VerbaLinea *out);
+// The statement of a color key of the timeline `timeline` of the `slot` of `args` onto `out`, with its line end.
+// `values` has a value for each curve of the key, and each takes the value of its digits. 1, or 0 where `out` is full
+// (dopesheet_color.c). The next one is in that file too
+int dopesheet_color_statement(const Reddo2dDopesheetCfg *args, unsigned int timeline, float *values, VerbaLinea *out);
+// the group of the keys of the color timeline `timeline` of the `slot` of `args`, as `dopesheet_bone_group` gives one
+unsigned int dopesheet_color_group(const Reddo2dDopesheetCfg *args, unsigned int timeline);
 // The statement of the key `entry` onto `out`, with its curve of its own after its brackets, and its line end. The
 // statement is the line `statement`. The key is at the time `time` after the write. `next` is the next key of its
 // timeline after the write, at the time `next_time`, and NULL where none is (dopesheet_curve.c)

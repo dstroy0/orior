@@ -10,6 +10,7 @@
 // its last key up to that frame, or else from its setup pose
 #include "skeleton_editor_internal.h"
 
+#include "../../../includes/editor/view.h"
 #include "memoria_operor/memoria_operor.h"
 
 // an `inherit` key of the active animation: its bone, its frame, its place in the text order, and its code
@@ -223,7 +224,7 @@ int skeleton_editor_inherit_changed(const unsigned long long *picks, const unsig
     }
     if (keying)
     {
-        return skeleton_editor_visible_key();
+        return skeleton_editor_visible_key(VIEW_DRAG_NONE);
     }
     skeleton_editor_frame_read();
     return 0;

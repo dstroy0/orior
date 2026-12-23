@@ -200,13 +200,23 @@ typedef struct
 #define R2D_SKELETON_BONE_NAME 3u
 #define R2D_SKELETON_BONE_SELECT 4u
 #define R2D_SKELETON_BONE_TURNS 5u
-// the pane open for the bones: none, the icons, or the picker of a color. Then the parts of the picker that a press
+// The pane open in the Inspector: none, the icons of a bone, or the picker of a color of a bone. Then come the picker
+// of the color of a `slot`, the picker of its dark color, and its blends. Last are the parts of the picker that a press
 // holds
 #define R2D_SKELETON_BONE_PANE_NONE 0u
 #define R2D_SKELETON_BONE_PANE_ICON 1u
 #define R2D_SKELETON_BONE_PANE_COLOR 2u
+#define R2D_SKELETON_BONE_PANE_SLOT 3u
+#define R2D_SKELETON_BONE_PANE_DARK 4u
+#define R2D_SKELETON_BONE_PANE_BLEND 5u
 #define R2D_SKELETON_BONE_COLOR_SQUARE 0u
 #define R2D_SKELETON_BONE_COLOR_HUE 1u
+#define R2D_SKELETON_BONE_COLOR_ALPHA 2u
+// the parts of the color of a `slot` with keys of their own under Separate, their count, and the count of the blends
+#define R2D_SKELETON_SLOT_COLOR 0u
+#define R2D_SKELETON_SLOT_ALPHA 1u
+#define R2D_SKELETON_SLOT_PARTS 2u
+#define R2D_SKELETON_SLOT_BLENDS 4u
 
 // the color 0xRRGGBBAA of a bone, and its icon, empty for the shape of a bone
 typedef struct
@@ -230,17 +240,44 @@ typedef struct
     unsigned int separate;
     const char *length;
     int length_locked;
-    // the color 0xRRGGBBAA with its six digits, the icon, the open pane, and the numbers of the picker from 0 to 1.
-    // Last is the part of the picker that a press holds
+    // the color 0xRRGGBBAA, and the icon
     unsigned int color;
-    const char *color_text;
     const char *icon;
+} R2dSkeletonBoneShown;
+
+// The properties of the picked `slot`. `offered` is 0 where the selection has no `slot`. `animates` is 1 where the
+// color takes keys, and `locked` is 1 where Tint Black and Blending take no press.
+//
+// Then come 1 with Separate on, the
+// color 0xRRGGBBAA and the dark color 0xRRGGBB. Then come 1 with Tint Black on, and the blend, a code of
+// REDDO2D_BLEND_*. Last are the states of the key buttons of the color and of the alpha, each one of
+// R2D_SKELETON_EDITOR_KEY_*. With Separate off, the button of the color is for both
+typedef struct
+{
+    int offered;
+    int animates;
+    int locked;
+    int separate;
+    unsigned int color;
+    unsigned int dark;
+    int tinted;
+    unsigned int blend;
+    unsigned int states[R2D_SKELETON_SLOT_PARTS];
+} R2dSkeletonSlotShown;
+
+// The open pane of the Inspector, one of R2D_SKELETON_BONE_PANE_*. Then come 1 where its picker has an alpha, the
+// digits of the color, and the numbers of the picker from 0 to 1. Last is the part of the picker that a press holds
+typedef struct
+{
     unsigned int pane;
+    int alphas;
+    const char *text;
     float hue;
     float saturation;
     float value;
+    float alpha;
     unsigned int held;
-} R2dSkeletonBoneShown;
+} R2dSkeletonPickerShown;
 
 // Split of a bone. First come whether it shows for the selected bones and whether its pane is open. Then come the
 // options that are on, bits of REDDO2D_SPLIT_*, and the number of bones with its text. Last come the share of the
@@ -731,6 +768,8 @@ typedef struct
     // whether Pixels is on
     int pixels;
     R2dSkeletonBoneShown bone;
+    R2dSkeletonSlotShown slot;
+    R2dSkeletonPickerShown picker;
     R2dSkeletonSplitShown split;
     // the look of each bone of the text, in its order, and their count
     const R2dSkeletonBoneLook *bone_looks;
@@ -1503,6 +1542,33 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneKeysNs r2d_skeleton_bone_keys EMBED_UNUSED = 
     .turned = r2d_skeleton_bone_keys_turned,
     .keyed = r2d_skeleton_bone_keys_keyed,
     .separated = r2d_skeleton_bone_keys_separated,
+};
+
+// The part `at` of the color of the picked `slot` keyed at the frame on show, R2D_SKELETON_SLOT_COLOR or _ALPHA. With
+// Separate off, one key holds both. 1 where the text changed (skeleton_editor_slot.c)
+int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args);
+// Tint Black of the picked `slot` turned on or off, with its color keys in each animation, as one step of undo. 1 where
+// the text changed (skeleton_editor_slot.c)
+int r2d_skeleton_slot_tinted(const R2dSkeletonEditorCfg *args);
+// The blend `at` of REDDO2D_BLEND_* given to the picked `slot`. 1 where the text changed (skeleton_editor_slot.c)
+int r2d_skeleton_slot_blended(const R2dSkeletonEditorCfg *args);
+// Separate of the color and the alpha of the picked `slot` turned on or off, for the active animation. 1 where the text
+// changed (skeleton_editor_separate.c)
+int r2d_skeleton_slot_separated(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*keyed)(const R2dSkeletonEditorCfg *args);
+    int (*tinted)(const R2dSkeletonEditorCfg *args);
+    int (*blended)(const R2dSkeletonEditorCfg *args);
+    int (*separated)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonSlotNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonSlotNs, keyed, tinted, blended, separated);
+EMBED_TABLE_STORAGE R2dSkeletonSlotNs r2d_skeleton_slot EMBED_UNUSED = {
+    .keyed = r2d_skeleton_slot_keyed,
+    .tinted = r2d_skeleton_slot_tinted,
+    .blended = r2d_skeleton_slot_blended,
+    .separated = r2d_skeleton_slot_separated,
 };
 
 // The pane `at` of R2D_SKELETON_BONE_PANE_* opened, or closed where it is open (skeleton_editor_bone_color.c). The next

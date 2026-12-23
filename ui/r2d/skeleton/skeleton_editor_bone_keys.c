@@ -306,9 +306,9 @@ void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
 {
     const unsigned int lead = skeleton_editor_bone_lead();
     *shown_out = (R2dSkeletonBoneShown){.length = NULL};
-    if (lead == REDDO2D_NONE)
+    // a picked `slot` shows its own properties
+    if ((lead == REDDO2D_NONE) || (g_skeleton_editor.slot_picked != REDDO2D_NONE))
     {
-        skeleton_editor_bone_color_shown(shown_out);
         return;
     }
     const BoneKeysRead *const read = &s_bone_keys[lead];
@@ -331,7 +331,6 @@ void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
     shown_out->length_locked = !setup;
     shown_out->color = s_bone_looks[lead].color;
     shown_out->icon = s_bone_looks[lead].icon;
-    skeleton_editor_bone_color_shown(shown_out);
 }
 _Static_assert((REDDO2D_EDIT_ROTATION == (1u << R2D_SKELETON_BONE_ROTATION)) &&
                    (REDDO2D_EDIT_SCALE == (1u << R2D_SKELETON_BONE_SCALE)) &&

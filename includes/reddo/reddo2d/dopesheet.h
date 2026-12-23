@@ -208,6 +208,25 @@ int reddo2d_dopesheet_attached(const Reddo2dDopesheetCfg *args);
 // inherits by the code `inherit` of REDDO2D_INHERIT_* from that key on. The key goes among the keys of a take as an
 // attachment key goes. The answer is 1, or 0 where the keys or the text have no room (dopesheet_inherit.c)
 int reddo2d_dopesheet_inherited(const Reddo2dDopesheetCfg *args);
+// The color key of the `slot` `slot` of `skeleton_read`, at the frame `frame` of the animation `animation`. The
+// timeline `timeline` is one of REDDO2D_TIMELINE_RGBA to REDDO2D_TIMELINE_RGB2, and it says which channels the key
+// holds. `numbers_read` has seven channels from 0 to 1: red, green, blue, alpha, then the dark red, green and blue. The
+// key goes among the keys of a take as an attachment key goes. A key that holds the alpha with the color takes the
+// place of each color key of the `slot` at the frame. The answer is 1, or 0 where the keys or the text have no room
+// (dopesheet_color.c)
+int reddo2d_dopesheet_colored(const Reddo2dDopesheetCfg *args);
+// Separate of Spine for the color keys of the `slot` `slot`, as `separated` does it for the keys of a bone. With
+// `separate` at 1, the color and the alpha take keys of their own. With 0, one key holds both of them
+// (dopesheet_separate.c)
+int reddo2d_dopesheet_faded(const Reddo2dDopesheetCfg *args);
+// Tint Black of Spine for the `slot` `slot` of `skeleton_read`, on where `tint` is 1. The `length` bytes at `text` are
+// the text of the skeleton. The `slot` statement takes a black `dark`, or loses its `dark`. Each color key of the
+// `slot` takes the dark color too, or loses it.
+//
+// The changed lines go onto `out` as one run with the lines between them.
+// The first line of the run goes into `lines_out`, and the line after its last one follows it there. The answer is 1,
+// or 0 where `out` has no room (dopesheet_tint.c)
+int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args);
 // The curve `value` of the key `entry` of the `entries_count` keys at `entries` of a take set to `number`, in the unit
 // of the curve. The `length` bytes at `text_out` are the bytes of the take. The lines of the key go after them, with
 // the new value in its statement, inside `text_room` bytes. The new length goes into `length_out`.
@@ -319,6 +338,7 @@ struct Reddo2dDopesheetCfg
     unsigned int tool;
     unsigned int axis;
     unsigned int separate;
+    unsigned int tint;
     unsigned int frame;
     const Reddo2dPoseValues *values_read;
     char *text_out;
@@ -364,9 +384,12 @@ typedef struct
     int (*attached)(const Reddo2dDopesheetCfg *args);
     int (*inherited)(const Reddo2dDopesheetCfg *args);
     int (*separated)(const Reddo2dDopesheetCfg *args);
+    int (*colored)(const Reddo2dDopesheetCfg *args);
+    int (*faded)(const Reddo2dDopesheetCfg *args);
+    int (*tinted)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset, adjusted, deformed, attached, inherited, separated);
+                   pasted, offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -386,6 +409,9 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .attached = reddo2d_dopesheet_attached,
     .inherited = reddo2d_dopesheet_inherited,
     .separated = reddo2d_dopesheet_separated,
+    .colored = reddo2d_dopesheet_colored,
+    .faded = reddo2d_dopesheet_faded,
+    .tinted = reddo2d_dopesheet_tinted,
 };
 
 #endif

@@ -272,16 +272,19 @@ void skeleton_editor_visible_keyed(int written)
     }
 }
 
-// The read of a press in setup mode: the run of the text that it changes, the `slot`, and the attachment to show,
-// REDDO2D_NONE for none
+// A change of the statement of a `slot` in setup mode: the run of the text that it changes, and the `slot`. Then comes
+// the attachment to show, REDDO2D_NONE for none. Where `key_word` is not NULL, that key takes the value `word` in place
+// of the attachment, and NULL takes the key out
 typedef struct
 {
     SkeletonEditorRun run;
     unsigned int slot;
     unsigned int attachment;
+    const char *key_word;
+    const char *word;
 } VisibleRead;
 
-// the statement of the `slot` of the read with its new `attachment`, or without the key where the `slot` shows none
+// the statement of the `slot` of the read with its new value, or without the key where the value is none
 static void visible_slot_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     VisibleRead *const read = (VisibleRead *)context;
@@ -320,10 +323,12 @@ static void visible_slot_put(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     VerbaLinea out = mmgr_line_over(read->run.cell, room);
+    const char *const shown = (read->attachment != REDDO2D_NONE) ? name : NULL;
+    const int keyed = read->key_word != NULL;
     // a statement is under REDDO2D_FILE_BYTES, and its length fits an unsigned int
     const int put = EMBED_CALL(reddo2d_edit.keyed, Reddo2dEditCfg, .text = from, .length = (unsigned int)(stop - from),
-                               .key_word = "attachment", .value_word = (read->attachment != REDDO2D_NONE) ? name : NULL,
-                               .out = &out);
+                               .key_word = keyed ? read->key_word : "attachment",
+                               .value_word = keyed ? read->word : shown, .out = &out);
     mmgr_line_ch(&out, '\n');
     const int fits = put && (mmgr_line_ok(&out) != EMBED_FALSE);
     const unsigned int places[2] = {line, line + 1u};
@@ -339,15 +344,14 @@ static void visible_text_read(const EachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = visible_slot_put, .context = read});
 }
 
-// The attachment `attachment` of the `slot` `slot` on show in the text of the view `key`, as one step of undo. The
-// cursor stays, and so does the pick of the tree. 1 where the text changed
-static int visible_written(const char *key, unsigned int slot, unsigned int attachment)
+// The change `read` put into the text of the view `key`. The cursor stays, and so does the pick of the tree. 1 where
+// the text changed
+static int visible_written(const char *key, VisibleRead *read)
 {
     Position cursor = {0ULL, 0ULL};
     const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
-    VisibleRead read = {.slot = slot, .attachment = attachment};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = visible_text_read, .context = &read);
-    if (skeleton_editor_run_put(key, &read.run) == 0u)
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = visible_text_read, .context = read);
+    if (skeleton_editor_run_put(key, &read->run) == 0u)
     {
         return 0;
     }
@@ -368,6 +372,14 @@ static int visible_written(const char *key, unsigned int slot, unsigned int atta
     return 1;
 }
 
+int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char *key_word, const char *word,
+                                  unsigned int drag)
+{
+    VisibleRead read = {
+        .run = {.drag = drag}, .slot = slot, .attachment = REDDO2D_NONE, .key_word = key_word, .word = word};
+    return visible_written(key, &read);
+}
+
 int r2d_skeleton_visible_turned(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
@@ -380,7 +392,8 @@ int r2d_skeleton_visible_turned(const R2dSkeletonEditorCfg *args)
     const unsigned int next = (visible_shown(slot) == place) ? REDDO2D_NONE : place;
     if (editor->mode == R2D_SKELETON_EDITOR_SETUP)
     {
-        return visible_written(args->key, slot, next);
+        VisibleRead read = {.slot = slot, .attachment = next};
+        return visible_written(args->key, &read);
     }
     if (editor->span.frames == 0u)
     {
@@ -393,7 +406,7 @@ int r2d_skeleton_visible_turned(const R2dSkeletonEditorCfg *args)
     if (editor->auto_key)
     {
         s_visible.keying[slot / 64u] |= 1ULL << (slot % 64u);
-        return skeleton_editor_visible_key();
+        return skeleton_editor_visible_key(VIEW_DRAG_NONE);
     }
     skeleton_editor_frame_read();
     return 0;
@@ -415,5 +428,5 @@ int r2d_skeleton_visible_keyed(const R2dSkeletonEditorCfg *args)
         ((editor->change_count != 0u) || skeleton_editor_visible_held()) ? editor->change_at : editor->at;
     s_visible.changed[slot / 64u] |= bit;
     s_visible.keying[slot / 64u] |= bit;
-    return skeleton_editor_visible_key();
+    return skeleton_editor_visible_key(VIEW_DRAG_NONE);
 }

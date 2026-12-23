@@ -295,8 +295,14 @@ _Static_assert((SKELETON_EDITOR_AXIS(REDDO2D_TIMELINE_TRANSLATE) == 0u) &&
 // each key of a bone
 #define SKELETON_EDITOR_DEFORM_MARK(attachment_, frame_)                                                               \
     ((1ULL << 63u) | ((unsigned long long)(attachment_) << 40u) | ((unsigned long long)(frame_) << 2u))
-_Static_assert((REDDO2D_ATTACHMENTS < (1u << 23u)) && (REDDO2D_BONES < (1u << 23u)),
-               "skeleton_editor_internal.h: the marks of a path and of a bone fit below the top bit");
+// The mark of a color key of the `slot` `slot_` at the frame `frame_`, of the timeline `timeline_`. The bit under the
+// top one keeps it apart from the other marks
+#define SKELETON_EDITOR_SLOT_MARK(slot_, frame_, timeline_)                                                            \
+    ((1ULL << 62u) | ((unsigned long long)(slot_) << 40u) | ((unsigned long long)(frame_) << 5u) |                     \
+     (unsigned long long)(timeline_))
+_Static_assert((REDDO2D_ATTACHMENTS < (1u << 22u)) && (REDDO2D_BONES < (1u << 22u)) && (REDDO2D_SLOTS < (1u << 22u)) &&
+                   (REDDO2D_TIMELINE_RGB2 < (1u << 5u)),
+               "skeleton_editor_internal.h: the marks of a path, of a bone and of a slot stand apart");
 
 extern SkeletonEditor g_skeleton_editor;
 
@@ -399,10 +405,13 @@ void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out);
 int skeleton_editor_bone_key_put(const char *key_word, const char *word, unsigned int drag);
 // the look of each bone of the text, and their count (skeleton_editor_bone_keys.c)
 unsigned int skeleton_editor_bone_looks(const R2dSkeletonBoneLook **looks_out);
-// The open pane and the numbers of the picker into `shown_out`, which has the color. The next three are the digits for
-// the field, the typed digits put, and the end of a drag (skeleton_editor_bone_color.c)
-void skeleton_editor_bone_color_shown(R2dSkeletonBoneShown *shown_out);
+// The open pane and the numbers of the picker into `shown_out`. They come from the bone `bone` or the `slot` `slot` on
+// show. The next four are the digits for the field, their count, the typed digits put, and the end of a drag
+// (skeleton_editor_bone_color.c)
+void skeleton_editor_picker_shown(const R2dSkeletonBoneShown *bone, const R2dSkeletonSlotShown *slot,
+                                  R2dSkeletonPickerShown *shown_out);
 const char *skeleton_editor_bone_color_text(void);
+unsigned int skeleton_editor_bone_color_digits(void);
 int skeleton_editor_bone_color_typed(const char *text, unsigned long long length);
 void skeleton_editor_bone_color_released(void);
 // The state of Split into `shown_out`, and the text of its number for the field. The next three put typed digits, move
@@ -803,9 +812,9 @@ int skeleton_editor_deform_automatic(unsigned int drag);
 // the deform that the editor holds keyed at the frame on show, as one step of undo. 1 where the text changed
 // (skeleton_editor_pose.c)
 int skeleton_editor_deform_key(void);
-// The attachments of the slots and the inherits of the bones that wait for a key take it at the frame on show. This is
-// one step of undo. 1 where the text changed (skeleton_editor_pose.c)
-int skeleton_editor_visible_key(void);
+// Each attachment and each color of a `slot`, and each inherit of a bone, that waits for a key takes it. The key
+// goes at the frame on show, with the step of undo `drag`. 1 where the text changed (skeleton_editor_pose.c)
+int skeleton_editor_visible_key(unsigned int drag);
 // the `slot` of each attachment of `skeleton` read, and the attachment of each `slot` in its setup pose
 // (skeleton_editor_visible.c)
 void skeleton_editor_visible_setup(const Reddo2dSkeleton *skeleton);
@@ -828,6 +837,26 @@ int skeleton_editor_visible_put(const Reddo2dSkeleton *skeleton, unsigned int an
                                 unsigned int *any);
 // The put of keys ended. The changes that it keyed go where `written` is 1 (skeleton_editor_visible.c)
 void skeleton_editor_visible_keyed(int written);
+// The value `word` for the key `key_word` of the statement of the `slot` `slot` in the text of the view `key`, NULL to
+// take the key out. `drag` is the step of undo. 1 where the text changed (skeleton_editor_visible.c)
+int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char *key_word, const char *word,
+                                  unsigned int drag);
+// The properties of the picked `slot` into `shown_out` (skeleton_editor_slot.c). The next calls are in that file too
+void skeleton_editor_slot_shown(R2dSkeletonSlotShown *shown_out);
+// The color 0xRRGGBBAA of the picked `slot`, or its dark color 0xRRGGBB where `dark` is 1. Setup mode writes it, and
+// animate mode holds it as a change or keys it with Auto Key. `drag` is the step of undo. 1 where the text changed
+int skeleton_editor_slot_colored(unsigned int color, int dark, unsigned int drag);
+// 1 where the color of a `slot` has a change that no key holds, and each such change lost
+int skeleton_editor_slot_held(void);
+void skeleton_editor_slot_cleared(void);
+// the changes of the colors put into the slots of `pose`
+void skeleton_editor_slot_posed(Reddo2dPose *pose);
+// Each change of a color then takes a key at the next put of keys. The next two put those keys from `pose` and end the
+// put, as the calls for the attachments do
+void skeleton_editor_slot_keying(void);
+int skeleton_editor_slot_put(const Reddo2dSkeleton *skeleton, unsigned int animation, const Reddo2dPose *pose,
+                             SkeletonKeysTake *take, unsigned int *any);
+void skeleton_editor_slot_keyed(int written);
 // The `inherit` keys of the animation `animation` of `skeleton` read (skeleton_editor_inherit.c). The next calls are in
 // that file too
 void skeleton_editor_inherit_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);
@@ -858,6 +887,8 @@ void skeleton_editor_separate_read(const Reddo2dSkeleton *skeleton, unsigned int
 void skeleton_editor_separate_cleared(void);
 // a bit for each tool whose keys hold X and Y apart for the bone `bone`
 unsigned int skeleton_editor_separate_tools(unsigned int bone);
+// 1 where the color keys of the `slot` `slot` hold the color and the alpha apart
+int skeleton_editor_separate_faded(unsigned int slot);
 // 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_sheet.c)
 int skeleton_editor_mark_held(unsigned long long mark);
 // the state of the key button of the deform of each row of the tree that is a path (skeleton_editor_deform.c)
