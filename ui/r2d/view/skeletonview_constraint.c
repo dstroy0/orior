@@ -105,7 +105,7 @@ static int constraint_property_laid(const SkeletonviewCtx *args)
                           : EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = row->label);
     parts[CONSTRAINT_LABEL] = (Rect){args->start, line.y, label, line.height};
     int right = line.x + line.width;
-    if (row->state != R2D_SKELETON_EDITOR_KEY_OFF)
+    if ((row->state != R2D_SKELETON_EDITOR_KEY_OFF) || (row->edits != 0u))
     {
         parts[R2D_SKELETONVIEW_CONSTRAINT_KEYING] = (Rect){right - line.height, line.y, line.height, line.height};
         right -= line.height + gap;
@@ -116,6 +116,11 @@ static int constraint_property_laid(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_constraint_global);
         parts[R2D_SKELETONVIEW_CONSTRAINT_GLOBAL] = (Rect){right - width, line.y, width, line.height};
         right -= width + gap;
+    }
+    if (row->edits == 2u)
+    {
+        parts[R2D_SKELETONVIEW_CONSTRAINT_CLEAR] = (Rect){right - line.height, line.y, line.height, line.height};
+        right -= line.height + gap;
     }
     const int left = args->start + label;
     int width = right - left;
@@ -202,6 +207,14 @@ unsigned int skeletonview_constraint_press(const SkeletonviewCtx *args)
     }
     const unsigned int at = place / R2D_SKELETONVIEW_CONSTRAINT_PARTS;
     const unsigned int part = place % R2D_SKELETONVIEW_CONSTRAINT_PARTS;
+    if ((shown->row[at].edits != 0u) &&
+        ((part == R2D_SKELETONVIEW_CONSTRAINT_PENCIL) || (part == R2D_SKELETONVIEW_CONSTRAINT_CLEAR)))
+    {
+        return (EMBED_CALL(r2d_skeleton_choose.turned, R2dSkeletonEditorCfg, .key = args->shown->key, .at = at,
+                           .on = part == R2D_SKELETONVIEW_CONSTRAINT_CLEAR) != 0u)
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
+    }
     if (part == R2D_SKELETONVIEW_CONSTRAINT_KEYING)
     {
         return EMBED_CALL(r2d_skeleton_constraint.keyed, R2dSkeletonEditorCfg, .at = at) ? WORK_EDITED : WORK_TAKEN;
@@ -339,6 +352,14 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
                        .text = row->text,
                        .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->text, .cap = REDDO2D_CHAIN_BYTES),
                        .color = palette->text);
+        }
+        if (row->edits != 0u)
+        {
+            EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work,
+                       .rect = parts[R2D_SKELETONVIEW_CONSTRAINT_PENCIL], .text = "pencil", .lit = row->lit);
+            // a name with no button to clear it has an empty place there, and nothing draws in it
+            EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work,
+                       .rect = parts[R2D_SKELETONVIEW_CONSTRAINT_CLEAR], .text = "close");
         }
         if (row->global != 0u)
         {

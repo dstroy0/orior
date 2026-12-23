@@ -203,6 +203,7 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     const int attached = inside && (editor->tree[args->at].kind == REDDO2D_TREE_ATTACHMENT);
     editor->attachment_row = attached ? args->at : REDDO2D_NONE;
     editor->parenting = 0;
+    skeleton_editor_choose_ended();
     skeleton_editor_link_picked(args->at);
     // the Dopesheet shows the record of the draw order with Draw Order as the selection
     if (ordered != (editor->group_picked == REDDO2D_TREE_DRAW_ORDER))

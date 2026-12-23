@@ -727,6 +727,19 @@ mode a value with a timeline takes a change that no key holds. Its key button, `
 timeline. Reset of a physics constraint has a key button alone. The wheel moves the rows where the Inspector has no room
 for them.
 
+New IK Constraint, New Transform Constraint, New Path Constraint and New Physics Constraint stand in the Inspector for
+the selected bones in setup mode (`skeleton_editor_choose.c`). The next press on a bone, in the tree or in the viewport,
+is the target. A path constraint takes a `slot` or a path, and a physics constraint has no target. An ik takes one bone,
+or a bone and its child.
+
+A press in empty space makes a new bone there as the target. For an ik, a press on a constrained bone makes the target
+at the tip of that bone. The new bone and the constraint undo as one step. A target is not under a constrained bone of
+an ik or of a transform constraint.
+
+The pencil next to a name chooses another bone or target with the next press. The pencil of the bones of a transform or of
+a path constraint takes each press. The order of the presses is the order along the path. A second press on a
+bone takes it out. The button next to Child takes the second bone of an ik out. Space and Escape end the mode.
+
 Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. The
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
 attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder. A

@@ -588,6 +588,13 @@ void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_out)
                                           .state = constraint_state(rule),
                                           .locked = constraint_locked(rule),
                                           .beside = (rule->flags & CONSTRAINT_BESIDE) != 0u};
+        if (named && (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP))
+        {
+            const int clears = (rule->value == CONSTRAINT_CHILD) && (read->links == 2u);
+            row->edits = clears ? 2u : 1u;
+            // the pencil of the mode on now is lit
+            row->lit = (unsigned int)(skeleton_editor_choosing() == skeleton_editor_constraint_choice(at));
+        }
         if (rule->type == R2D_SKELETON_CONSTRAINT_WORDS)
         {
             row->lit = (unsigned int)read->values[rule->value];
@@ -599,6 +606,23 @@ void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_out)
             row->global = (read->values[value] != 0.0) ? 2u : 1u;
         }
     }
+}
+
+unsigned int skeleton_editor_constraint_choice(unsigned int at)
+{
+    static const unsigned int s_choices[CONSTRAINT_NAMES] = {R2D_SKELETON_CHOOSE_BONES, R2D_SKELETON_CHOOSE_CHILD,
+                                                             R2D_SKELETON_CHOOSE_TARGET};
+    const int named = (at < s_constraint.row_count) && (s_constraint.rows[at]->type == R2D_SKELETON_CONSTRAINT_NAME);
+    return named ? s_choices[s_constraint.rows[at]->value] : R2D_SKELETON_CHOOSE_NONE;
+}
+
+int skeleton_editor_constraint_path(void)
+{
+    const unsigned int mode = skeleton_editor_choosing();
+    const int news = (mode == R2D_SKELETON_CHOOSE_NEW) && (skeleton_editor_choose_kind() == REDDO2D_CONSTRAINT_PATH);
+    const int own = (mode == R2D_SKELETON_CHOOSE_TARGET) && s_constraint.read.found &&
+                    (s_constraint.read.kind == REDDO2D_CONSTRAINT_PATH);
+    return news || own;
 }
 
 const char *skeleton_editor_constraint_text(unsigned int at)

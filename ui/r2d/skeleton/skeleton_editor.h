@@ -350,6 +350,8 @@ typedef struct
     unsigned int global;
     int locked;
     int beside;
+    // 1 for a name with a pencil, 2 for one with a pencil and a button that clears it, and else 0
+    unsigned int edits;
     const char *const *words;
 } R2dSkeletonConstraintRow;
 
@@ -862,6 +864,12 @@ typedef struct
     int pointed;
     // what Set Parent takes the next press for, one of R2D_SKELETON_PARENTING_*, 0 while it is off
     unsigned int parenting;
+    // The mode of the next press for a constraint, one of R2D_SKELETON_CHOOSE_*, and the kind of a new constraint. Then
+    // come 1 where the press takes a path, and a bit for each kind of constraint that New can make
+    unsigned int choosing;
+    unsigned int choosing_kind;
+    int choosing_path;
+    unsigned int constraint_kinds;
     // 1 where Set Parent of a bone shows
     unsigned int bone_parents;
     unsigned int parent_offered;
@@ -1691,6 +1699,41 @@ EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED
     .named = r2d_skeleton_constraint_named,
     .keyed = r2d_skeleton_constraint_keyed,
     .globaled = r2d_skeleton_constraint_globaled,
+};
+
+// What the next press on a bone or on a `slot` gives a constraint. It is the target of a new one, a target, its bones,
+// or the second bone of an ik. The last one takes that second bone out, with no press
+#define R2D_SKELETON_CHOOSE_NONE 0u
+#define R2D_SKELETON_CHOOSE_NEW 1u
+#define R2D_SKELETON_CHOOSE_TARGET 2u
+#define R2D_SKELETON_CHOOSE_BONES 3u
+#define R2D_SKELETON_CHOOSE_CHILD 4u
+#define R2D_SKELETON_CHOOSE_CLEARED 5u
+// New of a constraint of the kind `at`, REDDO2D_CONSTRAINT_*, for the selected bones of the view `key`. The next press
+// is its target, and a second call ends the mode. A physics constraint goes into the text at once. The answer is the
+// line of its statement, 0 while the text does not change (skeleton_editor_choose.c). The next three are in that file
+unsigned int r2d_skeleton_choose_begun(const R2dSkeletonEditorCfg *args);
+// The pencil of the name in the row `at` of the properties turned on or off. With `on` 1 the name goes out of the
+// constraint at once. The answer is as for a new constraint
+unsigned int r2d_skeleton_choose_turned(const R2dSkeletonEditorCfg *args);
+// A press in the mode, on the statement at the line `line` from 1, 0 for none. With `on` 1 the press is in the viewport
+// at `x`, `y`, and one on no bone makes the target there. The answer is as for a new constraint
+unsigned int r2d_skeleton_choose_put(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_choose_ended(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned int (*begun)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*turned)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*put)(const R2dSkeletonEditorCfg *args);
+    void (*ended)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonChooseNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonChooseNs, begun, turned, put, ended);
+EMBED_TABLE_STORAGE R2dSkeletonChooseNs r2d_skeleton_choose EMBED_UNUSED = {
+    .begun = r2d_skeleton_choose_begun,
+    .turned = r2d_skeleton_choose_turned,
+    .put = r2d_skeleton_choose_put,
+    .ended = r2d_skeleton_choose_ended,
 };
 
 // The `slot` of the row `at` under Draw Order put into the gap `to` of the list, 0 over its first row. Setup mode

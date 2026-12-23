@@ -305,6 +305,11 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
     const unsigned int row = args->at;
+    const unsigned int chosen = skeletonview_choose_row_press(args);
+    if (chosen != WORK_PASSED)
+    {
+        return chosen;
+    }
     if (shown->parenting != 0u)
     {
         const unsigned int moved =

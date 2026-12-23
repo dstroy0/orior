@@ -19,6 +19,11 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
         (void)EMBED_CALL(r2d_skeleton_editor.skin_added, R2dSkeletonEditorCfg, .key = shown.key);
         return WORK_TAKEN;
     }
+    if (shown.choosing != R2D_SKELETON_CHOOSE_NONE)
+    {
+        EMBED_CALL(r2d_skeleton_choose.ended, R2dSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
     if (shown.parenting != 0u)
     {
         EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);

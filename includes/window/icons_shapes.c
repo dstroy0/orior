@@ -254,6 +254,7 @@ const IconShape icons_shapes[] = {
      0u,
      0},
     {"pause", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M4 3h3v10H4zM9 3h3v10H9z"},
+    {"pencil", {"M11 2.8l2.2 2.2-7.8 7.8-3 .8 .8-3zM9.6 4.2l2.2 2.2", NULL, NULL}, NULL, 0u, 0},
     {"pipeline", {"M1.5 6h3.2v4H1.5zM6.4 6h3.2v4H6.4zM11.3 6h3.2v4h-3.2z", "M4.7 8h1.7M9.6 8h1.7", NULL}, NULL, 0u, 0},
     {"play", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M4 2.5v11L13 8z"},
     {"plugins",

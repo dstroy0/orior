@@ -142,6 +142,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->link_skin = REDDO2D_NONE;
     editor->attachment_row = REDDO2D_NONE;
     editor->parenting = 0;
+    skeleton_editor_choose_ended();
     editor->skins_opened = 0ULL;
     editor->bones_skinned = 0;
     editor->skin_plain = REDDO2D_NONE;
@@ -358,6 +359,10 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .bone_hovered = skeleton_editor_bone_hovered(),
         .pasting = skeleton_editor_transforms_asking(),
         .pointed = skeleton_editor_bone_pointing(),
+        .choosing = skeleton_editor_choosing(),
+        .choosing_kind = skeleton_editor_choose_kind(),
+        .choosing_path = skeleton_editor_constraint_path(),
+        .constraint_kinds = skeleton_editor_choose_offered(),
         .parenting = skeleton_editor_parenting()
                          ? R2D_SKELETON_PARENTING_ATTACHMENT
                          : (skeleton_editor_bone_parenting() ? R2D_SKELETON_PARENTING_BONE : 0u),

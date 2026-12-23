@@ -894,6 +894,16 @@ int skeleton_editor_constraint_typed(unsigned int at, const char *text, unsigned
 int skeleton_editor_constraint_stepped(unsigned int at, float steps);
 // the changes that no key holds put on the values of the constraints of `pose`
 void skeleton_editor_constraint_posed(Reddo2dPose *pose);
+// what the pencil of the row `at` gives the constraint, one of R2D_SKELETON_CHOOSE_*, NONE for a row with no pencil
+unsigned int skeleton_editor_constraint_choice(unsigned int at);
+// 1 where the next press gives a path constraint its target
+int skeleton_editor_constraint_path(void);
+// The mode of the next press for a constraint, and the kind of a new one (skeleton_editor_choose.c). The next one ends
+// the mode. The last one gives a bit for each kind that New can make for the selected bones
+unsigned int skeleton_editor_choosing(void);
+unsigned int skeleton_editor_choose_kind(void);
+void skeleton_editor_choose_ended(void);
+unsigned int skeleton_editor_choose_offered(void);
 // 1 where a constraint has a change that no key holds, and those changes lost
 int skeleton_editor_constraint_held(void);
 void skeleton_editor_constraint_cleared(void);

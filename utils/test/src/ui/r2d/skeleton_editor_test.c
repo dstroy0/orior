@@ -1740,7 +1740,8 @@ static Rect part_room(const WindowFrame *frame, unsigned int index)
         {R2D_SKELETONVIEW_SLOT_KEYS, R2D_SKELETONVIEW_SLOT_PARTS, R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_EVENT, R2D_SKELETON_EVENT_FIELDS, R2D_PANEL_INSPECTOR},
         {R2D_SKELETONVIEW_CONSTRAINT, R2D_SKELETON_CONSTRAINT_ROWS * R2D_SKELETONVIEW_CONSTRAINT_PARTS,
-         R2D_PANEL_INSPECTOR}};
+         R2D_PANEL_INSPECTOR},
+        {R2D_SKELETONVIEW_CHOOSE, R2D_SKELETONVIEW_CHOOSE_WORDS, R2D_PANEL_INSPECTOR}};
     for (unsigned long long at = 0ULL; at < (sizeof(firsts) / sizeof(firsts[0])); at += 1ULL)
     {
         if ((index >= firsts[at][0]) && (index < (firsts[at][0] + firsts[at][1])))
@@ -6622,6 +6623,135 @@ static void constraints_checked(Raster *raster, Work *work, const WindowFrame *f
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the bones of the rows `first` and `second` selected with presses in the tree, `second` empty for the first alone
+static void bones_selected(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *first, const char *second)
+{
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, first));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    if (second[0] != '\0')
+    {
+        row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_BONE, second));
+        EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    }
+}
+
+// a press on the row of the kind `kind` with the name `name` in the tree
+static int row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind, const char *name)
+{
+    const int answer = pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(kind, name));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return answer;
+}
+
+// New of each kind of constraint and the pencils of its names, as Spine gives them. New waits for a press on the target
+// in the tree or in the viewport. A press in empty space, and one on a constrained bone of an ik, makes the target
+static void choose_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    static const char s_hoist[] = "skeleton hoist\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root\n"
+                                  "bone root.arm length 4\n"
+                                  "bone root.arm.hand x 4 length 2\n"
+                                  "bone root.goal y 6 length 1\n"
+                                  "slot root.line attachment line\n"
+                                  "skin default\n"
+                                  "attachment root.line.line path\n"
+                                  "vertices 7 -7 7 -7 7 -4 7 0 7 4 7 4\n"
+                                  "end\n"
+                                  "end\n";
+    file_written("skel/hoist.skeleton", s_hoist);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/hoist.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/hoist.skeleton", s_hoist, 1ULL);
+    (void)editor_stepped(key, "skel/hoist.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+
+    bones_selected(work, frame, glyphs, "arm", "hand");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(shown_read().constraint_kinds == ((1u << REDDO2D_CONSTRAINT_IK) | (1u << REDDO2D_CONSTRAINT_TRANSFORM) |
+                                                (1u << REDDO2D_CONSTRAINT_PATH)),
+              "two bones have New for each kind but physics");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_IK) == (int)WORK_TAKEN) &&
+                  (shown_read().choosing == R2D_SKELETON_CHOOSE_NEW),
+              "New IK Constraint waits for its target");
+    cli_check((row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "goal") == (int)WORK_EDITED) &&
+                  view_holds(key, "end\nend\nik ik bones root.arm root.arm.hand target root.goal\n") &&
+                  constraint_shows("Child", "hand") && (shown_read().choosing == R2D_SKELETON_CHOOSE_NONE),
+              "a press on a bone in the tree makes the ik, and its properties show");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(
+        (constraint_pressed(work, frame, glyphs, "Child", R2D_SKELETONVIEW_CONSTRAINT_CLEAR) == (int)WORK_EDITED) &&
+            view_holds(key, "ik ik bones root.arm target root.goal\n") && constraint_shows("Child", ""),
+        "the button next to Child takes the second bone out");
+    cli_check(
+        (constraint_pressed(work, frame, glyphs, "Child", R2D_SKELETONVIEW_CONSTRAINT_PENCIL) == (int)WORK_TAKEN) &&
+            (row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "root") == (int)WORK_TAKEN) &&
+            (shown_read().choosing == R2D_SKELETON_CHOOSE_CHILD) &&
+            (row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand") == (int)WORK_EDITED) &&
+            view_holds(key, "ik ik bones root.arm root.arm.hand target root.goal\n"),
+        "the pencil of Child takes a child of the first bone alone");
+    (void)constraint_pressed(work, frame, glyphs, "Target", R2D_SKELETONVIEW_CONSTRAINT_PENCIL);
+    cli_check((arm_pressed(work, frame, glyphs, -6.0f, -6.0f, 0u) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.bone x -6 y -6\n") &&
+                  view_holds(key, "ik ik bones root.arm root.arm.hand target root.bone\n") &&
+                  constraint_shows("Target", "bone"),
+              "the pencil of the target makes a new bone in empty space");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, "bone root.bone") && view_holds(key, "root.arm.hand target root.goal\n"),
+              "one undo takes back the new bone and the target");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, "ik ik"), "one undo takes back the new ik");
+
+    bones_selected(work, frame, glyphs, "arm", "hand");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_IK);
+    cli_check((row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.bone x 6 y 0\n") &&
+                  view_holds(key, "ik ik bones root.arm root.arm.hand target root.bone\n"),
+              "a press on a constrained bone makes the target at its tip");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, "root.bone"), "the ik and its new target undo as one step");
+
+    bones_selected(work, frame, glyphs, "hand", "goal");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_PATH);
+    cli_check((row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "root") == (int)WORK_TAKEN) &&
+                  (row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "line") == (int)WORK_EDITED) &&
+                  view_holds(key, "path path bones root.arm.hand root.goal target root.line\n"),
+              "a path constraint takes the `slot` of a path, and no bone");
+    (void)constraint_pressed(work, frame, glyphs, "Bones", R2D_SKELETONVIEW_CONSTRAINT_PENCIL);
+    cli_check((row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "goal") == (int)WORK_EDITED) &&
+                  view_holds(key, "path path bones root.goal target root.line\n") &&
+                  (row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "arm") == (int)WORK_EDITED) &&
+                  view_holds(key, "path path bones root.goal root.arm target root.line\n") &&
+                  (row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "goal") == (int)WORK_EDITED) &&
+                  view_holds(key, "path path bones root.arm target root.line\n"),
+              "the pencil of the bones takes each press, in the order of the presses");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check((shown_read().choosing == R2D_SKELETON_CHOOSE_NONE) && constraint_shows("Bones", "arm"),
+              "Escape ends the mode, and the constraint stays the selection");
+
+    bones_selected(work, frame, glyphs, "arm", "");
+    cli_check(
+        (pressed(work, frame, glyphs, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_PHYSICS) == (int)WORK_EDITED) &&
+            view_holds(key, "target root.line\nphysics physics bone root.arm\n") && constraint_shows("Bone", "arm"),
+        "New Physics Constraint needs no target, and goes after the last constraint");
+    bones_selected(work, frame, glyphs, "arm", "");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CHOOSE + REDDO2D_CONSTRAINT_TRANSFORM);
+    cli_check((row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "hand") == (int)WORK_TAKEN) &&
+                  !view_holds(key, "transform transform"),
+              "a target is not under a constrained bone");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    cli_check((shown_read().constraint_kinds == 0u) && (shown_read().choosing == R2D_SKELETON_CHOOSE_NONE),
+              "animate mode makes no constraint");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, glyphs, palette);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -6741,6 +6871,7 @@ int program_main(int word_count, char **words)
     draw_order_checked(&raster, &work, &frame, &glyphs, palette);
     events_checked(&raster, &work, &frame, &glyphs, palette);
     constraints_checked(&raster, &work, &frame, &glyphs, palette);
+    choose_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

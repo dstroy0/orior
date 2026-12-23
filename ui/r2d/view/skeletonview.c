@@ -79,6 +79,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_constraint_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_bone_pane_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_choose_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_split_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -225,6 +226,7 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_slot_keys_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_event_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_constraint_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_choose_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_camera_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_options_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
     {
@@ -315,6 +317,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (constrained != WORK_PASSED)
     {
         return constrained;
+    }
+    const unsigned int chosen = EMBED_CALL(skeletonview_choose_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (chosen != WORK_PASSED)
+    {
+        return chosen;
     }
     const unsigned int zoomed =
         EMBED_CALL(skeletonview_camera_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
@@ -473,6 +480,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         if (parented != WORK_PASSED)
         {
             return parented;
+        }
+        const unsigned int taken = EMBED_CALL(skeletonview_choose_viewport_press, SkeletonviewCtx, .work = args,
+                                              .shown = &shown, .laid = &laid);
+        if (taken != WORK_PASSED)
+        {
+            return taken;
         }
     }
     // Edit Path and Edit Mesh take each press in the viewport, a double press too

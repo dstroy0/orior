@@ -150,6 +150,7 @@ typedef struct
     Rect slot_keys[R2D_SKELETONVIEW_SLOT_PARTS];
     Rect event[R2D_SKELETON_EVENT_FIELDS];
     Rect constraint[R2D_SKELETON_CONSTRAINT_ROWS * R2D_SKELETONVIEW_CONSTRAINT_PARTS];
+    Rect choose[R2D_SKELETONVIEW_CHOOSE_WORDS];
     Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -752,6 +753,16 @@ int skeletonview_constraint_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_constraint_press(const SkeletonviewCtx *args);
 int skeletonview_constraint_wheel(const SkeletonviewCtx *args);
 void skeletonview_constraint_draw(const SkeletonviewCtx *args);
+
+// The words of a new constraint laid out under the other properties (skeletonview_choose.c). The next calls give the
+// word under the pointer, press it and draw the words. While the choose mode is on, one of them takes a press on the
+// row `at` of the tree, and one a press in the viewport. Each gives WORK_PASSED while the mode is off
+void skeletonview_choose_laid(const SkeletonviewCtx *args);
+int skeletonview_choose_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_choose_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_choose_row_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_choose_viewport_press(const SkeletonviewCtx *args);
+void skeletonview_choose_draw(const SkeletonviewCtx *args);
 // the word `text` of a property that takes no change drawn in `rect`, on the idle selection where it is `lit`
 // (skeletonview_slot_keys.c)
 void skeletonview_word_locked_draw(const SkeletonviewCtx *args);
