@@ -811,7 +811,7 @@ int skeleton_editor_visible_key(void);
 void skeleton_editor_visible_setup(const Reddo2dSkeleton *skeleton);
 // the attachment keys of the animation `animation` of `skeleton` read (skeleton_editor_visible.c)
 void skeleton_editor_visible_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);
-// The paperclip icons of the attachments in the tree and the key buttons of the slots, at the frame on show. They go
+// The paperclip icons of the attachments in the tree, and the key buttons of the slots and of the bones. They go
 // after the key buttons of the deforms (skeleton_editor_visible.c)
 void skeleton_editor_visible_states(void);
 // 1 where the attachment of a `slot` has a change that no key holds, and each such change lost

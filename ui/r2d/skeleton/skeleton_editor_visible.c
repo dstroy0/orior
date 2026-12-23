@@ -7,7 +7,8 @@
 // In setup mode a press writes `attachment` of the `slot` statement. In animate mode it is a change that no key holds,
 // and the viewport shows it. Auto Key keys it at once, and K keys it with the other changes. The row of a `slot` has a
 // key button there, which keys the attachment that the `slot` shows. The button shows red where a key stands at the
-// frame on show, orange where a change waits for a key, and green else.
+// frame on show, orange where a change waits for a key, and green else. The row of a bone has the button only while a
+// change of its transform waits for a key (skeleton_editor_pose.c).
 //
 // A read of the tree gives the attachment of each `slot` in the setup pose. A read of the Dopesheet gives the
 // attachment keys of the active animation. The attachment on show at a frame comes from the last key of the `slot` up
@@ -196,6 +197,11 @@ void skeleton_editor_visible_states(void)
         const int shown = attached && (visible_shown(s_visible.slot_of[place]) == place);
         const unsigned int clip = shown ? R2D_SKELETON_TREE_CLIP_ON : R2D_SKELETON_TREE_CLIP_OFF;
         held->clip = attached ? clip : R2D_SKELETON_TREE_CLIP_NONE;
+        if (animate && (held->kind == REDDO2D_TREE_BONE) && (place < REDDO2D_BONES))
+        {
+            held->key_state =
+                (editor->changed[place] != 0u) ? R2D_SKELETON_EDITOR_KEY_CHANGED : R2D_SKELETON_EDITOR_KEY_OFF;
+        }
         if (animate && (held->kind == REDDO2D_TREE_SLOT) && (place < s_visible.slots))
         {
             const VisibleKey *const key = visible_key(place);

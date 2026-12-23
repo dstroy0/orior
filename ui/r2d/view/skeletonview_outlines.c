@@ -291,9 +291,11 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
         (void)EMBED_CALL(r2d_skeleton_editor.skinned, R2dSkeletonEditorCfg, .at = row);
         return WORK_TAKEN;
     }
+    const unsigned int kind = (row < shown->rows) ? shown->tree[row].kind : REDDO2D_TREE_ATTACHMENT;
     int (*const keyed)(const R2dSkeletonEditorCfg *) =
-        ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_SLOT)) ? r2d_skeleton_visible.keyed
-                                                                              : r2d_skeleton_key.deformed;
+        (kind == REDDO2D_TREE_SLOT)
+            ? r2d_skeleton_visible.keyed
+            : ((kind == REDDO2D_TREE_BONE) ? r2d_skeleton_key.boned : r2d_skeleton_key.deformed);
     return EMBED_CALL(keyed, R2dSkeletonEditorCfg, .key = shown->key, .at = row) ? WORK_EDITED : WORK_TAKEN;
 }
 

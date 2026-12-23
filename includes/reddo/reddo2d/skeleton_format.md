@@ -969,7 +969,8 @@ bone and its art move, and the text stays. The first move reads the text and the
 the frame with the changes (`sheet.h`). A change of the frame on show loses it, and so does a change of the
 mode.
 
-A press on a key button keys its tool on the lit bone, with its values at the frame on show. K keys each change.
+A press on a key button keys its tool on the lit bone, with its values at the frame on show. K keys each change. The row
+of a bone in the tree has an orange key button while a change of its transform waits. A press on it keys that bone alone.
 With Auto Key on, each move of a drag keys its change, and one undo takes back the whole drag.
 
 Key shown, in the bar of the Graph, or Ctrl+Shift+L, keys what the Graph or the Dopesheet shows. Each bone with a key

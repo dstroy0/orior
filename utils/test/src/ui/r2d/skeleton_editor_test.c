@@ -5686,6 +5686,18 @@ static void bone_separate_checked(Work *work, const WindowFrame *frame, Glyphs *
     cli_check(view_holds(key, "root.turn.translatex(px 3)\nroot.turn.translatey(px 0)\nend\n") &&
                   (shown_read().bone.separate == bit),
               "one undo splits the key again, and the check follows the text");
+    // the button in the row of the bone, with a change of X
+    const unsigned int row = tree_row_found(REDDO2D_TREE_BONE, "turn");
+    const unsigned int still = shown_read().tree[row].key_state;
+    (void)pressed(work, frame, glyphs, across);
+    (void)field_typed(work, frame, glyphs, "+2");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check((still == R2D_SKELETON_EDITOR_KEY_OFF) &&
+                  (shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + row) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.turn.translatex(px 5)\nroot.turn.translatey(px 0)\nend\n") &&
+                  (shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_OFF),
+              "a bone with a change has a key button in the tree, and a press keys the change");
 }
 
 // The properties of the bones in the Inspector. The bone `reach` is of an IK constraint, and thus has a lock on its

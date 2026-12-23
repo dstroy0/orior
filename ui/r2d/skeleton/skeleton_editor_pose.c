@@ -397,6 +397,20 @@ int r2d_skeleton_key_set(const R2dSkeletonEditorCfg *args)
     return pose_keyed(tools, NULL, 0u, 0, VIEW_DRAG_NONE);
 }
 
+int r2d_skeleton_key_boned(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const int boned = (args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_BONE);
+    const unsigned int bone = boned ? editor->tree_places[args->at] : REDDO2D_NONE;
+    if ((bone >= REDDO2D_BONES) || (editor->changed[bone] == 0u))
+    {
+        return 0;
+    }
+    unsigned int tools[REDDO2D_BONES] = {0u};
+    tools[bone] = pose_timelines(bone, editor->changed[bone]);
+    return pose_keyed(tools, NULL, 0u, 0, VIEW_DRAG_NONE);
+}
+
 int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
 {
     (void)args;

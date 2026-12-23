@@ -1080,6 +1080,9 @@ int r2d_skeleton_key_shown(const R2dSkeletonEditorCfg *args);
 // key holds takes the key, else the vertices of the path at the frame on show. The path must be the attachment that
 // its `slot` shows there. 1 where the text changed
 int r2d_skeleton_key_deformed(const R2dSkeletonEditorCfg *args);
+// The key button of the bone of the row `at` of the tree used. Each change of its transform that no key holds takes a
+// key. 1 where the text changed (skeleton_editor_pose.c)
+int r2d_skeleton_key_boned(const R2dSkeletonEditorCfg *args);
 
 // the calls of the keys of the skeleton editor
 typedef struct
@@ -1089,14 +1092,16 @@ typedef struct
     int (*changes)(const R2dSkeletonEditorCfg *args);
     int (*shown)(const R2dSkeletonEditorCfg *args);
     int (*deformed)(const R2dSkeletonEditorCfg *args);
+    int (*boned)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonKeyNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonKeyNs, automatic, set, changes, shown, deformed);
+EMBED_TABLE_LAYOUT(R2dSkeletonKeyNs, automatic, set, changes, shown, deformed, boned);
 EMBED_TABLE_STORAGE R2dSkeletonKeyNs r2d_skeleton_key EMBED_UNUSED = {
     .automatic = r2d_skeleton_key_automatic,
     .set = r2d_skeleton_key_set,
     .changes = r2d_skeleton_key_changes,
     .shown = r2d_skeleton_key_shown,
     .deformed = r2d_skeleton_key_deformed,
+    .boned = r2d_skeleton_key_boned,
 };
 
 // Each option of Compensation that the bits `at` of REDDO2D_COMPENSATE_* name turned on or off
