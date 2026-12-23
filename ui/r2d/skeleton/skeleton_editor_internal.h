@@ -867,6 +867,17 @@ const char *skeleton_editor_resize_shown(void);
 // The numbers of the transform tools read again, where the text, the cursor, the frame or a change of a bone moved. 1
 // where what the fields show changed. The next five are in skeleton_editor_values.c too
 int skeleton_editor_values_followed(void);
+// The matrices of the selection that the number fields show, NULL for none. `attached` takes 0 for a bone, and one of
+// R2D_SKELETON_HANDLE_* for an attachment
+#define R2D_SKELETON_HANDLE_REGION 1u
+#define R2D_SKELETON_HANDLE_VERTICES 2u
+const Reddo2dEditDrag *skeleton_editor_values_drag(unsigned int *attached);
+// The numbers of the handles of the tool, or NULL, and the handle that is lit, from 1. Then a place moved onto the line
+// of the handle under the press, and the end of the press (skeleton_editor_handles.c)
+const float *skeleton_editor_handles(void);
+unsigned int skeleton_editor_handle_lit(void);
+void skeleton_editor_handle_placed(float *x, float *y);
+void skeleton_editor_handle_released(void);
 // the text of each number field in the picked axes into `texts`, NULL for each where no bone is the selection
 void skeleton_editor_values_shown(const char **texts);
 // the text of the number that a change of the field `at` works on, NULL where the toolbar does not show the field

@@ -318,6 +318,9 @@ static void toolbar_checked(Raster *raster, Work *work, const WindowFrame *frame
                   (EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = palette->text,
                               .back = palette->selection_idle, .background_fill = palette->surface) >= 45u),
               "the text on both grounds of the selection has a contrast of 4.5 at least");
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = palette->well,
+                         .back = palette->dot_stopping, .background_fill = palette->surface) >= 45u,
+              "the text on the orange ground has a contrast of 4.5 at least");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = R2D_SKELETONVIEW_WORD + 1u);
     R2dSkeletonEditorShown shown;
@@ -4632,6 +4635,98 @@ static void options_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The press on the end of the handle `at` from 1, and the move from there by `x`, `y` in the units of the pose. An undo
+// comes after it (arm_undone)
+static void handle_dragged(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int at, float x, float y)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    if (shown.handles == NULL)
+    {
+        cli_check(0, "the viewport shows the handles");
+        return;
+    }
+    // a handle is 56 pixels long, at the zoom of 8
+    const float end[2] = {shown.handles[0] + (7.0f * shown.handles[2u * at]) - 8.0f,
+                          shown.handles[1] + (7.0f * shown.handles[(2u * at) + 1u]) - 8.0f};
+    (void)arm_pressed(work, frame, glyphs, end[0], end[1], 0u);
+    (void)arm_moved(work, frame, glyphs, end[0] + x, end[1] + y);
+}
+
+// The handles of Spine. A drag from the X or the Y handle of Translate and Scale changes that axis alone. It does so
+// for a bone and for a region. A handle of Shear turns its axis, and Rotate has none
+static void handles_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_grip[] = "skeleton grip\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root x -4 y -4 length 2\n"
+                                 "bone root.arm x 1 y 1 rotation 90 length 2\n"
+                                 "slot root.tile attachment tile\n"
+                                 "skin default\n"
+                                 "attachment root.tile.tile region x 2 y 2 width 4 height 4\n"
+                                 "rect -2 -2 4 4 color ff0000ff\n"
+                                 "end\n"
+                                 "end\n";
+    file_written("skel/grip.skeleton", s_grip);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/grip.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/grip.skeleton", s_grip, 1ULL);
+    (void)editor_stepped(key, "skel/grip.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_PARENT);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    (void)editor_stepped(key, "skel/grip.skeleton");
+    cli_check(shown_read().handles == NULL, "Rotate shows no handles");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_PARENT);
+    handle_dragged(work, frame, glyphs, 1u, 2.0f, 1.0f);
+    cli_check(view_holds(key, "bone root x -2 y -4 length 2\n"),
+              "the X handle of Translate moves a bone along X alone");
+    arm_undone(work, frame, glyphs, key);
+    handle_dragged(work, frame, glyphs, 2u, 2.0f, 1.0f);
+    cli_check(view_holds(key, "bone root x -4 y -3 length 2\n"),
+              "the Y handle of Translate moves a bone along Y alone");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    (void)editor_stepped(key, "skel/grip.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    handle_dragged(work, frame, glyphs, 1u, 2.0f, 1.0f);
+    cli_check(view_holds(key, "bone root.arm x 1 y 2 rotation 90 length 2\n"),
+              "in Local the X handle moves a bone the way that it points");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_SCALE,
+               .axes = REDDO2D_AXES_WORLD);
+    handle_dragged(work, frame, glyphs, 1u, 1.0f, 7.0f);
+    cli_check(view_holds(key, "bone root.arm x 1 y 1 rotation 90 length 2 scaleX 2 scaleY 1\n"),
+              "the X handle of Scale scales the axis X of the bone alone");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_SHEAR,
+               .axes = REDDO2D_AXES_LOCAL);
+    handle_dragged(work, frame, glyphs, 2u, 0.0f, 1.0f);
+    cli_check(view_holds(key, " shearY ") && !view_holds(key, " shearX "), "the Y handle of Shear turns the axis Y");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_PARENT);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "tile"));
+    (void)editor_stepped(key, "skel/grip.skeleton");
+    handle_dragged(work, frame, glyphs, 1u, 2.0f, 1.0f);
+    cli_check(view_holds(key, "tile.tile region x 4 y 2 width 4 height 4\n"),
+              "the X handle of Translate moves a region along X alone");
+    arm_undone(work, frame, glyphs, key);
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    (void)editor_stepped(key, "skel/grip.skeleton");
+    handle_dragged(work, frame, glyphs, 1u, 2.0f, 1.0f);
+    cli_check(view_holds(key, "bone root.arm x 3 y 1 rotation 90 length 2\n") &&
+                  view_holds(key, "tile.tile region x 4 y 2 width 4 height 4\n"),
+              "the X handle moves each selected thing along X alone");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // A skeleton with bones and no image. The viewport shows its bones, and a press selects one
 static void unimaged_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
@@ -5310,6 +5405,7 @@ int program_main(int word_count, char **words)
     pixels_checked(&work, &frame, &glyphs);
     options_checked(&work, &frame, &glyphs);
     unimaged_checked(&work, &frame, &glyphs);
+    handles_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

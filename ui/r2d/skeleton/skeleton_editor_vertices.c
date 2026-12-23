@@ -450,7 +450,10 @@ int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    (void)vertices_grabbed(args->key, args->x, args->y, 1, 0);
+    float x = args->x;
+    float y = args->y;
+    skeleton_editor_handle_placed(&x, &y);
+    (void)vertices_grabbed(args->key, x, y, 1, 0);
     s_vertex_drag.tooled = s_vertex_drag.held;
     s_vertex_drag.grip = args->grip;
     return s_vertex_drag.held || skeleton_editor_region_held();

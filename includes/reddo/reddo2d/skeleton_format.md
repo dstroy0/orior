@@ -487,6 +487,11 @@ selection. The middle button draws a box over a selection too. With a bone or an
 space works on it. Page Up and Page Down go back and forward through the last selections. Ctrl and a digit keep the
 selection as a group, and the digit alone selects the group again.
 
+Translate, Scale and Shear have a red X handle and a green Y handle at the origin of the selection. The handles of
+Translate lie along the picked axes, and those of Scale and Shear along the axes of the bone or the attachment. A drag
+from the end of a handle changes that axis alone. While a field of Rotate is open in World, the word World is orange.
+While a field of Scale is open in World, the word Local is orange.
+
 Rotate, Translate, Scale and Shear work on each selected bone and attachment together. In the axes Local or Parent each
 one takes the same amount along its own axes. In World each goes the same way in the world. Each turns round its own
 origin. In the number fields, a plain number goes onto each one, and `+`, `*` and `/` work on the number of each.

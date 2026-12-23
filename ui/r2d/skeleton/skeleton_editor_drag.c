@@ -135,16 +135,20 @@ static void drag_text_read(const EachTextLengthCfg *args)
 int r2d_skeleton_editor_grabbed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonDragRead read = {args->x, args->y, args->grip, args->line, 0, 0};
+    skeleton_editor_handle_placed(&read.x, &read.y);
     s_skeleton_drag.held = 0;
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = drag_text_read,
                      .context = &read);
     s_skeleton_drag.held = read.begun;
     s_skeleton_drag.chained = read.chained;
     s_skeleton_drag.written = 0;
-    s_skeleton_drag.x = args->x;
-    s_skeleton_drag.y = args->y;
+    s_skeleton_drag.x = read.x;
+    s_skeleton_drag.y = read.y;
     return read.begun;
 }
+
+// the move of the pointer to the place of `args` given to what the press holds, 1 where the view changed
+static int drag_moved(const R2dSkeletonEditorCfg *args);
 
 // The statement at the line of the write found in the text of the view, and its new line written. The view takes the
 // line after the walk of its text ends
@@ -180,6 +184,14 @@ static void drag_line_written(const EachTextLengthCfg *args)
 }
 
 int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
+{
+    // a handle under a press keeps the pointer on its line
+    R2dSkeletonEditorCfg placed = *args;
+    skeleton_editor_handle_placed(&placed.x, &placed.y);
+    return drag_moved(&placed);
+}
+
+static int drag_moved(const R2dSkeletonEditorCfg *args)
 {
     if (skeleton_editor_bone_held())
     {
@@ -274,6 +286,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     skeleton_editor_vertices_released();
     skeleton_editor_region_released();
     skeleton_editor_origin_released();
+    skeleton_editor_handle_released();
     skeleton_editor_paths_new_released();
     skeleton_editor_mesh_released();
     g_skeleton_editor.plot_hold = 0;

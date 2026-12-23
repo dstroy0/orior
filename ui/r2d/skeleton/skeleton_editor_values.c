@@ -44,7 +44,8 @@ _Static_assert((REDDO2D_TOOL_ROTATE == 0u) && ((2u * REDDO2D_TOOLS) - 1u == R2D_
 // First come the marks of the last read, whether the selection has numbers, and its kind of VALUES_*. The line of its
 // statement from 0 and the selected vertices follow, then its numbers in each of the axes, with their texts. Then comes
 // the drag of a field: the field from 1, 0 for none, and the place of the press in pixels. Then come the value at the
-// press, the steps that the drag made, whether it moved, and whether it wrote
+// press, the steps that the drag made, whether it moved, and whether it wrote. Last come the matrices of the selection
+// for the handles of the tools
 typedef struct
 {
     unsigned long long marks[VALUES_MARKS];
@@ -60,6 +61,7 @@ typedef struct
     float steps;
     int moved;
     int written;
+    Reddo2dEditDrag drag;
 } SkeletonValues;
 
 static SkeletonValues s_values;
@@ -150,6 +152,7 @@ static void values_text_put(unsigned int at, float number, char *text)
 // the numbers of the bone of `drag` in each of the axes, with their texts
 static void values_kept(const Reddo2dPose *pose, Reddo2dEditDrag *drag)
 {
+    s_values.drag = *drag;
     for (unsigned int axes = 0u; axes < VALUES_AXES; axes += 1u)
     {
         for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
@@ -358,6 +361,16 @@ int skeleton_editor_values_followed(void)
     s_values.kind = read.kind;
     s_values.line = cursor.line;
     return changes;
+}
+
+const Reddo2dEditDrag *skeleton_editor_values_drag(unsigned int *attached)
+{
+    // the kinds of a selection with numbers are those of the handles
+    _Static_assert((VALUES_BONE == 0u) && (VALUES_REGION == R2D_SKELETON_HANDLE_REGION) &&
+                       (VALUES_VERTICES == R2D_SKELETON_HANDLE_VERTICES),
+                   "skeleton_editor_values.c: the kinds are the attachments of the handles");
+    *attached = s_values.kind;
+    return s_values.present ? &s_values.drag : NULL;
 }
 
 // 1 where the toolbar shows the field `at`. An attachment has no shear

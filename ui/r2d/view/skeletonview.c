@@ -601,6 +601,10 @@ static void skeletonview_pointed(const WorkCfg *args)
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
     EMBED_CALL(r2d_skeleton_origin.pointed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip,
                .at = inside ? 1u : 0u);
+    const unsigned int handle =
+        inside ? EMBED_CALL(skeletonview_handle_found, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
+               : 0u;
+    EMBED_CALL(r2d_skeleton_handle.pointed, R2dSkeletonEditorCfg, .at = handle);
     EMBED_CALL(r2d_skeleton_bone.pointed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip,
                .at = inside ? 1u : 0u);
 }

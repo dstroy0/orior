@@ -23,6 +23,18 @@ EMBED_INLINE void skeletonview_key_draw(const SkeletonviewCtx *args)
                .rect = (Rect){args->rect.x + inset, args->rect.y + inset, side, side}, .color = colors[args->at & 3u]);
 }
 
+// the word `text` in `rect` on the orange ground, in the color of the well
+EMBED_INLINE void skeletonview_orange_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect,
+               .color = work->palette->dot_stopping);
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = args->rect, .x = args->rect.x + pad,
+               .text = args->text, .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text),
+               .color = work->palette->well);
+}
+
 // The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the ground of
 // the selection. In animate mode a key button follows each tool, and Auto Key stands on the ground of the selection
 // where it is on
@@ -40,11 +52,24 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->creating,
                .text = r2d_skeletonview_create,
                .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_CREATE));
+    // While a field of Rotate is open in World, World reminds of it. A field of Scale in World works on the scale of
+    // the bone, and Local reminds of that
+    const int typing = args->shown->field_open && (args->shown->axes == REDDO2D_AXES_WORLD);
+    const unsigned int typed = typing ? (args->shown->field - R2D_SKELETON_FIELD_VALUES) : R2D_SKELETON_VALUES;
+    const unsigned int scaled = (typed == 3u) || (typed == 4u) ? REDDO2D_AXES_LOCAL : REDDO2D_AXES;
+    const unsigned int reminds = (typed == 0u) ? REDDO2D_AXES_WORLD : scaled;
+
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
     {
         // Pose and Create have numbers past the tools of this row, and light no word of it
         const int picked = ((at < R2D_SKELETONVIEW_TOOLS) && (at == args->shown->tool)) ||
-                           (at == R2D_SKELETONVIEW_TOOLS + args->shown->axes);
+                           ((at == R2D_SKELETONVIEW_TOOLS + args->shown->axes) && (args->shown->axes != reminds));
+        if ((reminds != REDDO2D_AXES) && (at == R2D_SKELETONVIEW_TOOLS + reminds))
+        {
+            EMBED_CALL(skeletonview_orange_draw, SkeletonviewCtx, .work = work, .rect = laid->words[at],
+                       .text = r2d_skeletonview_words[at]);
+            continue;
+        }
         // a pick is 1 or 0
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->words[at],
                    .text = r2d_skeletonview_words[at], .lit = (unsigned long long)picked);
@@ -60,11 +85,13 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
         // the ground of a word that acts is the color of a change that no key holds
         if (acts)
         {
-            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->dot_stopping);
+            EMBED_CALL(skeletonview_orange_draw, SkeletonviewCtx, .work = work, .rect = rect,
+                       .text = r2d_skeletonview_compensate[at]);
+            continue;
         }
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = rect,
                    .text = r2d_skeletonview_compensate[at],
-                   .lit = acts ? 0ULL : (unsigned long long)((args->shown->compensate >> at) & 1u));
+                   .lit = (unsigned long long)((args->shown->compensate >> at) & 1u));
     }
     if (args->shown->mode != R2D_SKELETON_EDITOR_ANIMATE)
     {
@@ -481,6 +508,10 @@ void skeletonview_drawn(const WorkCfg *args)
     EMBED_CALL(r2d_view_panels.draw, R2dViewPanelsCfg, .work = args, .laid = &laid.panels);
     r2d_consoleview_draw(args, &laid.panels);
     EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box))
+    {
+        EMBED_CALL(skeletonview_handles_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    }
     EMBED_CALL(skeletonview_bones_box_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_options_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

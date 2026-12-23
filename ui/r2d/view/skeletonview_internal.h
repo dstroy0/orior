@@ -659,6 +659,10 @@ void skeletonview_values_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_values_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_values_dragged(const SkeletonviewCtx *args);
 unsigned int skeletonview_values_wheel(const SkeletonviewCtx *args);
+// The handle of the tool whose end is under the pointer of `work`, 1 for X and 2 for Y, or 0. Then the handles drawn
+// over the bones (skeletonview_handles.c)
+unsigned int skeletonview_handle_found(const SkeletonviewCtx *args);
+void skeletonview_handles_draw(const SkeletonviewCtx *args);
 // The panel of the viewport options laid out at the foot of the viewport (skeletonview_options.c). The next three are
 // in that file too
 void skeletonview_options_laid(const SkeletonviewCtx *args);

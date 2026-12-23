@@ -615,6 +615,9 @@ typedef struct
     // the origin of Rotate and Scale on the vertices, NULL for none, and whether a circle shows round it
     const float *origin;
     int origin_circled;
+    // the numbers of the handles of the tool, NULL for none, and the handle that is lit, from 1
+    const float *handles;
+    unsigned int handle_lit;
     // the tip of a selected bone under the pointer, which a press takes for its length, and NULL for none
     const float *bone_tip;
     // the tool before the one on now, which a press of the right button in the viewport picks
@@ -1639,6 +1642,26 @@ EMBED_TABLE_LAYOUT(R2dSkeletonOriginNs, pressed, pointed);
 EMBED_TABLE_STORAGE R2dSkeletonOriginNs r2d_skeleton_origin EMBED_UNUSED = {
     .pressed = r2d_skeleton_origin_pressed,
     .pointed = r2d_skeleton_origin_pointed,
+};
+
+// The numbers of the handles of Translate, Scale and Shear: the origin, the way of X and the way of Y, each x and y
+#define R2D_SKELETON_HANDLE_NUMBERS 6u
+
+// A press on the handle `at`, 1 for X and 2 for Y. The tool that begins next follows the line of the handle until the
+// release. 1, or 0 where no handles show (skeleton_editor_handles.c)
+int r2d_skeleton_handle_pressed(const R2dSkeletonEditorCfg *args);
+// the pointer moved onto the handle `at` with no press, or off the handles for 0 (skeleton_editor_handles.c)
+void r2d_skeleton_handle_pointed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*pressed)(const R2dSkeletonEditorCfg *args);
+    void (*pointed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonHandleNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonHandleNs, pressed, pointed);
+EMBED_TABLE_STORAGE R2dSkeletonHandleNs r2d_skeleton_handle EMBED_UNUSED = {
+    .pressed = r2d_skeleton_handle_pressed,
+    .pointed = r2d_skeleton_handle_pointed,
 };
 
 // The keys of a press of the Create tool. Alt of Spine puts the selected bone in a new place, and Shift keeps the

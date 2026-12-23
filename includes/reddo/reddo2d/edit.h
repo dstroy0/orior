@@ -390,6 +390,9 @@ int reddo2d_edit_bone_stretched(const Reddo2dEditCfg *args);
 // `grip` and `keep` are those of the move. The new values go into `values_out`, and the answer has the bits of those
 // that the move changes (edit_bone.c)
 unsigned int reddo2d_edit_bone_followed(const Reddo2dEditCfg *args);
+// The ways of X and Y that the tool of `drag_read` counts along in its axes, each of the length 1, as four numbers into
+// `transform_out`. 1, or 0 where an axis has no length (edit_bone.c)
+int reddo2d_edit_bone_axed(const Reddo2dEditCfg *args);
 // The statements of the bones of `pose_read` that `changed_read` names onto `out`, each with its values of the pose. It
 // is one run of the `length` bytes at `text`, from the first of them to the last. The first line goes into
 // `places_out`, and then the line after the last, 0 for the end of the text. 1, or 0 with no bone named or a full `out`
@@ -558,15 +561,17 @@ typedef struct
     unsigned int (*drawn)(const Reddo2dEditCfg *args);
     int (*stretched)(const Reddo2dEditCfg *args);
     unsigned int (*followed)(const Reddo2dEditCfg *args);
+    int (*axed)(const Reddo2dEditCfg *args);
     int (*written)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, drawn, stretched, followed, written);
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, drawn, stretched, followed, axed, written);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .slotted = reddo2d_edit_bone_slotted,
     .drawn = reddo2d_edit_bone_drawn,
     .stretched = reddo2d_edit_bone_stretched,
     .followed = reddo2d_edit_bone_followed,
+    .axed = reddo2d_edit_bone_axed,
     .written = reddo2d_edit_bone_written,
 };
 

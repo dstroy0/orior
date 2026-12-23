@@ -11,6 +11,7 @@
 // A press on the image of a region or a mesh then selects it. A drag of the tool begins on it at once, as in Spine.
 // Another press in empty space begins a drag of the tool on the selected attachment or bone. With no selection, or with
 // Ctrl, it begins a box. The middle button always begins one.
+// A press on the end of a handle of Translate, Scale or Shear begins a drag along that axis (skeletonview_handles.c).
 //
 // With Create, each press makes a bone under the selected bone (skeleton_editor_bone.c). With no bone selected, a press
 // selects one. With Rotate, Translate or Scale, a press on the tip of a selected bone takes its length first.
@@ -106,6 +107,31 @@ static unsigned int bones_item_pressed(const SkeletonviewCtx *args, Skeletonview
     return WORK_CURSOR;
 }
 
+// A drag of the tool begun at `place` on the selection: on the selected attachment, or on the bone of the cursor. 1, or
+// 0 where nothing is the selection
+static int bones_tooled(const R2dSkeletonEditorShown *shown, SkeletonviewPlace place)
+{
+    const unsigned long long lit = bones_lit_line(shown);
+    const unsigned long long cursor = bones_cursor_line(shown);
+    if (shown->shape_slot != REDDO2D_NONE)
+    {
+        // the whole selection takes the drag, or else the one attachment
+        if ((cursor == 0ULL) || !EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = shown->key,
+                                            .line = cursor - 1ULL, .x = place.x, .y = place.y, .grip = place.grip))
+        {
+            (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
+                             .y = place.y, .grip = place.grip);
+        }
+        return 1;
+    }
+    if (lit != 0ULL)
+    {
+        (void)EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = shown->key, .line = lit - 1ULL,
+                         .x = place.x, .y = place.y, .grip = place.grip);
+    }
+    return lit != 0ULL;
+}
+
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -152,6 +178,15 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
     {
         return WORK_TAKEN;
     }
+    // a handle of the tool stands over the bones and the vertices
+    const unsigned int handle =
+        adds ? 0u
+             : EMBED_CALL(skeletonview_handle_found, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid);
+    if ((handle != 0u) && EMBED_CALL(r2d_skeleton_handle.pressed, R2dSkeletonEditorCfg, .at = handle))
+    {
+        (void)bones_tooled(shown, place);
+        return WORK_TAKEN;
+    }
     const unsigned long long own = EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = shown->key,
                                               .x = place.x, .y = place.y, .grip = place.grip, .adds = adds, .at = 0u);
     if (own != 0ULL)
@@ -179,25 +214,7 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
             {
                 return bones_item_pressed(args, place, image, adds);
             }
-            const unsigned long long lit = bones_lit_line(shown);
-            const unsigned long long cursor = bones_cursor_line(shown);
-            if (!adds && (shown->shape_slot != REDDO2D_NONE))
-            {
-                // the whole selection takes the drag, or else the one attachment
-                if ((cursor == 0ULL) ||
-                    !EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = shown->key,
-                                .line = cursor - 1ULL, .x = place.x, .y = place.y, .grip = place.grip))
-                {
-                    (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = shown->key,
-                                     .x = place.x, .y = place.y, .grip = place.grip);
-                }
-            }
-            else if (!adds && (lit != 0ULL))
-            {
-                (void)EMBED_CALL(r2d_skeleton_editor.grabbed, R2dSkeletonEditorCfg, .key = shown->key,
-                                 .line = lit - 1ULL, .x = place.x, .y = place.y, .grip = place.grip);
-            }
-            else
+            if (adds || !bones_tooled(shown, place))
             {
                 // the box takes the vertices of a selected mesh, and else the bones
                 EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);

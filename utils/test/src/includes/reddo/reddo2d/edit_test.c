@@ -159,6 +159,30 @@ static void scale_checked(void)
               "Scale goes along the axes of the bone in Local, Parent and World");
 }
 
+// whether the ways of X and Y of the bone `name` with `tool` in `axes` are those of the turn `degrees`
+static int axes_are(const char *name, unsigned int tool, unsigned int axes, float degrees)
+{
+    const Reddo2dEditDrag drag = begun(name, tool, axes, 0.0f, 0.0f);
+    const float turn = degrees * (float)ARITH_PI / 180.0f;
+    float way[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    return EMBED_CALL(reddo2d_edit_bone.axed, Reddo2dEditCfg, .drag_read = &drag, .transform_out = way) &&
+           near(way[0], arith_cos_f32(turn)) && near(way[1], arith_sin_f32(turn)) &&
+           near(way[2], -arith_sin_f32(turn)) && near(way[3], arith_cos_f32(turn));
+}
+
+// the ways of the handles of each tool in each of the axes, on the hand that lies along the arm
+static void axed_checked(void)
+{
+    cli_check(axes_are("root.slant", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_LOCAL, 30.0f) &&
+                  axes_are("root.slant", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_PARENT, 0.0f) &&
+                  axes_are("root.arm.hand", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_PARENT, 90.0f) &&
+                  axes_are("root.arm.hand", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_WORLD, 0.0f),
+              "Translate counts along the bone, its parent or the world");
+    cli_check(axes_are("root.slant", REDDO2D_TOOL_SCALE, REDDO2D_AXES_WORLD, 30.0f) &&
+                  axes_are("root.slant", REDDO2D_TOOL_SHEAR, REDDO2D_AXES_PARENT, 30.0f),
+              "Scale and Shear count along the bone in each of the axes");
+}
+
 static void shear_checked(void)
 {
     Reddo2dPoseValues values;
@@ -478,6 +502,7 @@ int program_main(int word_count, char **words)
     rotate_checked();
     translate_checked();
     scale_checked();
+    axed_checked();
     shear_checked();
     numbers_checked();
     written_checked();

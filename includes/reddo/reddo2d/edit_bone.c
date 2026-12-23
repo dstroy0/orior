@@ -134,12 +134,12 @@ unsigned int reddo2d_edit_bone_drawn(const Reddo2dEditCfg *args)
 }
 
 // The axes that the tool of `drag` counts a way along: those of the bone, of its parent, or of the world. Translate
-// counts along the turn of the bone in the units of its parent, and Scale always along the axes of the bone. Axes
-// with no inverse give way to those of the world
+// counts along the turn of the bone in the units of its parent. Scale and Shear always count along the axes of the
+// bone. Axes with no inverse give way to those of the world
 static PoseMatrix bone_axes(const Reddo2dEditDrag *drag)
 {
     const PoseMatrix plain = {.a = 1.0f, .d = 1.0f};
-    const int scales = drag->tool == REDDO2D_TOOL_SCALE;
+    const int scales = drag->tool >= REDDO2D_TOOL_SCALE;
     const int local = scales || (drag->axes == REDDO2D_AXES_LOCAL);
     const int translates = drag->tool == REDDO2D_TOOL_TRANSLATE;
     const Reddo2dEditMatrix *const from = (local && !translates) ? &drag->world : &drag->parent;
@@ -151,6 +151,21 @@ static PoseMatrix bone_axes(const Reddo2dEditDrag *drag)
                              .d = (from->d * cosine) - (from->c * sine)};
     const int whole = arith_abs_f32((axes.a * axes.d) - (axes.b * axes.c)) > BONE_SMALL;
     return (whole && (scales || (drag->axes != REDDO2D_AXES_WORLD))) ? axes : plain;
+}
+
+int reddo2d_edit_bone_axed(const Reddo2dEditCfg *args)
+{
+    const PoseMatrix axes = bone_axes(args->drag_read);
+    const float along[2] = {arith_hypot_f32(axes.a, axes.c), arith_hypot_f32(axes.b, axes.d)};
+    if ((along[0] < BONE_SMALL) || (along[1] < BONE_SMALL))
+    {
+        return 0;
+    }
+    args->transform_out[0] = axes.a / along[0];
+    args->transform_out[1] = axes.c / along[0];
+    args->transform_out[2] = axes.b / along[1];
+    args->transform_out[3] = axes.d / along[1];
+    return 1;
 }
 
 // the way `across`, `down` in the world as two numbers along `axes`, into `way`
