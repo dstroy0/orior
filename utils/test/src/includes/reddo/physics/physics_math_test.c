@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_math_test.c: the check of the wide product and of the unit of a line, against numbers worked out by hand. The
 // product keeps each bit past 64 bits and goes toward 0. The unit of a line has the same bits for a short line and for
-// a long line
+// a long line. A turn holds the ways inside it and not its own two ways
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_internal.h"
 #include "../../../ui/cli/cli_check.h"
@@ -46,6 +46,23 @@ static void unit_checked(void)
               "a long line keeps its length and its unit");
 }
 
+static void between_checked(void)
+{
+    // clockwise on the screen: right, down, left, up
+    cli_check((physics_between(1, 0, 0, 1, 1, 1) == 1u) && (physics_between(1, 0, 0, 1, -1, -1) == 0u) &&
+                  (physics_between(1, 0, 0, 1, 1, 0) == 0u) && (physics_between(1, 0, 0, 1, 0, 1) == 0u),
+              "a turn from right to down holds right and down, and neither of its two ways");
+    cli_check((physics_between(0, 1, 1, 0, -1, -1) == 1u) && (physics_between(0, 1, 1, 0, 1, 1) == 0u) &&
+                  (physics_between(0, 1, 1, 0, 1, 0) == 0u) && (physics_between(0, 1, 1, 0, 0, 1) == 0u),
+              "a turn from down round to right holds the other three quarters");
+    cli_check((physics_between(1, 0, -1, 0, 0, 1) == 1u) && (physics_between(1, 0, -1, 0, 0, -1) == 0u) &&
+                  (physics_between(1, 0, -1, 0, -2, 0) == 0u),
+              "a half turn holds one side");
+    cli_check((physics_between(1, 0, 2, 0, -1, 0) == 1u) && (physics_between(1, 0, 2, 0, 0, -1) == 1u) &&
+                  (physics_between(1, 0, 2, 0, 3, 0) == 0u),
+              "a whole turn holds each way but its own");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -53,5 +70,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     scaled_checked();
     unit_checked();
+    between_checked();
     return cli_on_check();
 }

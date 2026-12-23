@@ -3,7 +3,7 @@
 // physics_internal.h: the integer math that the motion, the ragdoll and the body share. The whole root is
 // arith_root_whole. The inverse takes the quotient of the doubles as its first guess, and one correction down and one
 // up make it exact. The sine is a series in 2.30. A wide product takes 128 bits, and the unit of a line keeps the bits
-// of a short line. Thus each target gives the same values
+// of a short line. Three cross products tell whether a way lies inside a turn, and so each target gives the same values
 #ifndef PHYSICS_INTERNAL_H
 #define PHYSICS_INTERNAL_H
 #include "../../arith/arith.h"
@@ -122,6 +122,24 @@ static inline embed_i64 physics_unit(embed_i64 across, embed_i64 down, embed_i64
     unit[0] = (wide_x * (1LL << PHYSICS_FINE_SHIFT)) / divisor;
     unit[1] = (wide_y * (1LL << PHYSICS_FINE_SHIFT)) / divisor;
     return length / (1LL << up);
+}
+
+// 1 where the way `x`, `y` lies inside the clockwise turn on the screen from the way `from_x`, `from_y` to the way
+// `to_x`, `to_y`, else 0. A way along one of the two is not inside. Two that go the same way have a whole turn between
+// them. Each side is inside 2^31, and no way has a length of 0
+static inline unsigned int physics_between(embed_i64 from_x, embed_i64 from_y, embed_i64 to_x, embed_i64 to_y,
+                                           embed_i64 x, embed_i64 y)
+{
+    // each product is below 2^62, and each sum of two fits 63 bits
+    const embed_i64 turn = (from_x * to_y) - (from_y * to_x);
+    const embed_i64 past = (from_x * y) - (from_y * x);
+    const embed_i64 left = (x * to_y) - (y * to_x);
+    if ((turn == 0) && (((from_x * to_x) + (from_y * to_y)) > 0))
+    {
+        return (unsigned int)((past != 0) || (((from_x * x) + (from_y * y)) < 0));
+    }
+    // a turn past a half one leaves out the turn from the end back to the start
+    return (turn >= 0) ? (unsigned int)((past > 0) && (left > 0)) : (unsigned int)((past > 0) || (left > 0));
 }
 
 #endif
