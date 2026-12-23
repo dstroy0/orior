@@ -9,9 +9,11 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-// The names of the panels, as the Unity editor names them. The foot has the names of the panels that it holds
-static const char *const s_names[R2D_PANELS] = {"Hierarchy", "Inspector", "", "Scene"};
+// The names of the panels, as the Unity editor names them. The foot and the middle have the names of the panels that
+// they hold
+static const char *const s_names[R2D_PANELS] = {"Hierarchy", "Inspector", "", ""};
 static const char *const s_foot_names[R2D_FOOTS] = {"Project", "Console", "Animation"};
+static const char *const s_middle_names[R2D_MIDDLES] = {"Scene", "Game"};
 #define R2D_PANEL_NAME_BYTES 16ULL
 
 // the size of each panel that a drag sizes, in unscaled pixels
@@ -19,6 +21,21 @@ static int s_size[R2D_PANEL_SIZED] = {R2D_PANEL_HIERARCHY_WIDTH, R2D_PANEL_INSPE
 
 // the panel of the foot that a person chose last
 static unsigned int s_foot = R2D_FOOT_ANIMATION;
+
+// the panel of the middle that a person or a play chose last
+static unsigned int s_middle = R2D_MIDDLE_SCENE;
+
+// A row of tabs. It has its head, the bit of its first tab in a set of panels, and the count of its tabs with their
+// names. Then it has the last choice of a person or a play, and the place of each tab
+typedef struct
+{
+    Rect head;
+    unsigned int bit;
+    unsigned int count;
+    const char *const *names;
+    unsigned int chosen;
+    Rect *tabs;
+} PanelsRow;
 
 // The drag: its panel, or R2D_PANELS for none, then the place of its press and the size of the panel there. The place
 // is in the pixels of the window, along the side that the panel sizes
@@ -72,25 +89,26 @@ static Rect panels_grip(const WorkCfg *work, const R2dViewPanels *laid, unsigned
     return ((space.width > 0) && (space.height > 0)) ? grip : (Rect){0, 0, 0, 0};
 }
 
-// The tabs of the foot laid side by side in its row, for each panel that the set `shows` has. The panel on show is
-// the panel that a person chose, or the first of the set
-static void panels_foot_laid(const R2dViewPanelsCfg *args)
+// The tabs of `row` laid side by side in its head, for each panel that the set `shows` has. The answer is the panel on
+// show: the last choice, or the first of the set. It is the count of the tabs where no tab is in the
+// head
+static unsigned int panels_row_laid(const WorkCfg *work, const PanelsRow *row, unsigned int shows)
 {
-    R2dViewPanels *const laid = args->laid_out;
-    const Rect head = laid->head[R2D_PANEL_FOOT];
-    int x = head.x;
-    for (unsigned int foot = 0u; foot < R2D_FOOTS; foot += 1u)
+    unsigned int on = row->count;
+    int x = row->head.x;
+    for (unsigned int tab = 0u; tab < row->count; tab += 1u)
     {
-        const int left = head.x + head.width - x;
-        if (((args->shows & R2D_FOOT_BIT(foot)) == 0u) || (left <= 0))
+        const int left = row->head.x + row->head.width - x;
+        if (((shows & (row->bit << tab)) == 0u) || (left <= 0))
         {
             continue;
         }
-        const int wide = panels_tab_width(args->work, s_foot_names[foot]);
-        laid->foot[foot] = (Rect){x, head.y, (wide < left) ? wide : left, head.height};
-        laid->foot_on = ((laid->foot_on == R2D_FOOTS) || (foot == s_foot)) ? foot : laid->foot_on;
+        const int wide = panels_tab_width(work, row->names[tab]);
+        row->tabs[tab] = (Rect){x, row->head.y, (wide < left) ? wide : left, row->head.height};
+        on = ((on == row->count) || (tab == row->chosen)) ? tab : on;
         x += wide;
     }
+    return on;
 }
 
 void r2d_view_panels_laid(const R2dViewPanelsCfg *args)
@@ -144,12 +162,17 @@ void r2d_view_panels_laid(const R2dViewPanelsCfg *args)
             continue;
         }
         const int high = (row < one.height) ? row : one.height;
-        const int wide = (panel != R2D_PANEL_FOOT) ? panels_tab_width(work, s_names[panel]) : 0;
+        const int wide = (panel < R2D_PANEL_FOOT) ? panels_tab_width(work, s_names[panel]) : 0;
         laid->head[panel] = (Rect){one.x, one.y, one.width, high};
         laid->tab[panel] = (Rect){one.x, one.y, (wide < one.width) ? wide : one.width, high};
         laid->body[panel] = (Rect){one.x, one.y + high, one.width, one.height - high};
     }
-    panels_foot_laid(args);
+    const PanelsRow foots = {laid->head[R2D_PANEL_FOOT], R2D_FOOT_BIT(0u), R2D_FOOTS, s_foot_names, s_foot, laid->foot};
+    laid->foot_on = panels_row_laid(work, &foots, args->shows);
+    const PanelsRow middles = {
+        laid->head[R2D_PANEL_SCENE], R2D_MIDDLE_BIT(0u), R2D_MIDDLES, s_middle_names, s_middle, laid->middle};
+    const unsigned int middle = panels_row_laid(work, &middles, args->shows | R2D_MIDDLE_BIT(R2D_MIDDLE_SCENE));
+    laid->middle_on = (middle < R2D_MIDDLES) ? middle : R2D_MIDDLE_SCENE;
 }
 
 // `rect` filled with `color`, no further than the view
@@ -201,7 +224,7 @@ void r2d_view_panels_draw(const R2dViewPanelsCfg *args)
         panels_fill(work, laid->body[panel], (panel == R2D_PANEL_SCENE) ? palette->well : palette->surface);
         panels_fill(work, head, palette->well);
         panels_fill(work, (Rect){head.x, head.y + head.height - 1, head.width, 1}, palette->line);
-        if (panel != R2D_PANEL_FOOT)
+        if (panel < R2D_PANEL_FOOT)
         {
             panels_tab_draw(work, laid->tab[panel], s_names[panel], 1);
         }
@@ -211,6 +234,13 @@ void r2d_view_panels_draw(const R2dViewPanelsCfg *args)
         if (laid->foot[foot].width > 0)
         {
             panels_tab_draw(work, laid->foot[foot], s_foot_names[foot], foot == laid->foot_on);
+        }
+    }
+    for (unsigned int middle = 0u; middle < R2D_MIDDLES; middle += 1u)
+    {
+        if (laid->middle[middle].width > 0)
+        {
+            panels_tab_draw(work, laid->middle[middle], s_middle_names[middle], middle == laid->middle_on);
         }
     }
 }
@@ -301,4 +331,15 @@ void r2d_view_panels_size_set(const R2dViewPanelsCfg *args)
 void r2d_view_panels_footed(const R2dViewPanelsCfg *args)
 {
     s_foot = (args->at < R2D_FOOTS) ? args->at : s_foot;
+}
+
+void r2d_view_panels_middled(const R2dViewPanelsCfg *args)
+{
+    s_middle = (args->at < R2D_MIDDLES) ? args->at : s_middle;
+}
+
+unsigned int r2d_view_panels_middle(const R2dViewPanelsCfg *args)
+{
+    (void)args;
+    return s_middle;
 }

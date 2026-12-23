@@ -92,8 +92,12 @@ down the left holds its tools: Setup, Animate, Dopesheet, Graph and Play. The st
 state of the editor.
 
 The toolbar under the menus has Play, Pause and Step, as in the Unity editor. Their keys are Ctrl+P,
-Ctrl+Shift+P and Ctrl+Alt+P. On a `.game` file, Play runs the game in the editor with no input. Play again
+Ctrl+Shift+P and Ctrl+Alt+P. On a `.game` file, Play runs the game in the editor. Play again
 ends it, and the world begins again. On a skeleton, they move its animation.
+
+The middle has the tabs Scene (Ctrl+1) and Game (Ctrl+2). The Scene has the handles. The Game shows the
+frame as the player sees it. Play shows the Game and gives it the keys, and the end of the play shows the
+Scene again. A press outside the frame takes the keys back to the editor.
 
 On a `.game` file, r2d shows the room as the game draws it. A press selects an instance or a light, and
 its handles move it. The Hierarchy at the left shows the room with its layers, its lights and its instances,

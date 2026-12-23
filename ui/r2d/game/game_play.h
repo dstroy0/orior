@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_play.h: the play of the game editor, inside the editor alone (game_editor.h). It has the Play, the Pause and
-// the Step of the Unity editor. While the game plays, its world takes the steps that its clock owes, with no input and
-// no sound. A pause stops the clock, and a step then moves the world by one step (game_play.c)
+// the Step of the Unity editor. While the game plays, its world takes the steps that its clock owes, with no sound. The
+// view gives it the keys (../view/gameview_play.h). A pause stops the clock, and a step then moves the world by one
+// step (game_play.c)
 #ifndef R2D_GAME_PLAY_H
 #define R2D_GAME_PLAY_H
 #include "../../../includes/reddo/reddo2d/runner.h"

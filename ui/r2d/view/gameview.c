@@ -8,6 +8,7 @@
 #include "consoleview.h"
 #include "gameview_batch.h"
 #include "gameview_inspector.h"
+#include "gameview_play.h"
 #include "gameview_profile.h"
 #include "gameview_tree.h"
 #include "viewpanels.h"
@@ -158,8 +159,8 @@ static void gameview_points_draw(const WorkCfg *args, Rect place, const R2dGameE
 
 // The view drawn: the panels, then the frame in the middle of the Scene with its handles, or the refusal in its place.
 // While the light batches are open, the tiles and the edges of the selected lamp stand in place of the handles. While
-// the 2D profiler is open, its chart stands there. While the game plays, no handle shows. No part of them goes past the
-// Scene
+// the 2D profiler is open, its chart stands there. While the game plays or the Game is on show, no handle shows. No
+// part of them goes past the Scene
 static void gameview_drawn(const WorkCfg *args)
 {
     const R2dViewPanels panels = gameview_panels(args);
@@ -187,6 +188,10 @@ static void gameview_drawn(const WorkCfg *args)
         gameview_profile_draw(&scene, place, &shown);
         return;
     }
+    if (panels.middle_on == R2D_MIDDLE_GAME)
+    {
+        return;
+    }
     if (shown.batching != 0u)
     {
         gameview_batch_draw(&scene, place, &shown);
@@ -202,10 +207,11 @@ static void gameview_drawn(const WorkCfg *args)
     gameview_points_draw(&scene, place, &shown);
 }
 
-// Each point of a space between two panels is on that space. Each point of the frame is on the frame, which is 0. Each
+// Each point of a space between two panels is on that space, and each point of a tab of the middle is on that tab. Each
+// point of the frame is on the frame, which is 0. Each
 // row of the inspector that shows is 1 past its place among the rows. The head of a section has the numbers of
 // gameview_inspector.h, and a row of the Hierarchy and its arrow have those of gameview_tree.h. Each other point is on
-// nothing
+// nothing, or on the ground while the game has the keys
 static int gameview_hit(const WorkCfg *args)
 {
     const R2dViewPanels panels = gameview_panels(args);
@@ -219,6 +225,15 @@ static int gameview_hit(const WorkCfg *args)
     {
         return 1;
     }
+    for (unsigned int tab = 0u; tab < R2D_MIDDLES; tab += 1u)
+    {
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = panels.middle[tab], .x = args->x,
+                       .y = args->y))
+        {
+            *args->index_out = R2D_GAMEVIEW_TABS + tab;
+            return 1;
+        }
+    }
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
     const int framed = (args->x >= place.x) && (args->x < place.x + place.width) && (args->y >= place.y) &&
@@ -228,14 +243,33 @@ static int gameview_hit(const WorkCfg *args)
         *args->index_out = 0u;
         return 1;
     }
-    return gameview_inspector_hit(args, panels.body[R2D_PANEL_INSPECTOR], &shown);
+    if (gameview_inspector_hit(args, panels.body[R2D_PANEL_INSPECTOR], &shown))
+    {
+        return 1;
+    }
+    *args->index_out = R2D_GAMEVIEW_GROUND;
+    return EMBED_CALL(gameview_play.listens, GameviewPlayCfg, .name = NULL);
 }
 
 // A press on the frame selects the nearest handle and holds it, and the row of the selection comes into the Hierarchy.
 // A press on a row of the Hierarchy selects it, and a press on a row of the inspector opens its field. A
-// press on the head of a section closes or opens it
+// press on the head of a section closes or opens it. A press on a tab of the middle puts its panel on show. A press on
+// the frame of the Game selects nothing, and gives the keys to a game that plays
 static unsigned int gameview_press(const WorkCfg *args)
 {
+    const int game = EMBED_CALL(r2d_view_panels.middle, R2dViewPanelsCfg, .at = 0u) == R2D_MIDDLE_GAME;
+    const int tabbed = (args->index >= R2D_GAMEVIEW_TABS) && (args->index < R2D_GAMEVIEW_TABS + R2D_MIDDLES);
+    EMBED_CALL(gameview_play.focused, GameviewPlayCfg, .on = game && (args->index == 0u));
+    if (tabbed)
+    {
+        EMBED_CALL(r2d_view_panels.middled, R2dViewPanelsCfg, .at = args->index - R2D_GAMEVIEW_TABS);
+        EMBED_CALL(gameview_play.focused, GameviewPlayCfg, .on = args->index == R2D_GAMEVIEW_TABS + R2D_MIDDLE_GAME);
+        return WORK_TAKEN;
+    }
+    if ((args->index == R2D_GAMEVIEW_GROUND) || (game && (args->index == 0u)))
+    {
+        return WORK_TAKEN;
+    }
     if (args->index >= R2D_PANEL_SPACES)
     {
         const R2dViewPanels panels = gameview_panels(args);
@@ -299,9 +333,14 @@ static unsigned int gameview_wheel(const WorkCfg *args)
 }
 
 // A key goes to the field while one is open, and Enter writes the field into the text. Each key passes on while no
-// field is open. Thus undo and redo go to the keys of r2d
+// field is open. Thus undo and redo go to the keys of r2d. A key of a game that plays with the keys goes to no part of
+// the editor
 static unsigned int gameview_key(const WorkCfg *args)
 {
+    if (EMBED_CALL(gameview_play.keyed, GameviewPlayCfg, .name = args->name))
+    {
+        return WORK_TAKEN;
+    }
     R2dGameEditorShown shown;
     (void)gameview_laid(args, &shown);
     const int answer = EMBED_CALL(r2d_game_editor.keyed, R2dGameEditorCfg, .key = shown.key, .name = args->name);

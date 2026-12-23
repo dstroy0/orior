@@ -459,6 +459,14 @@ int r2d_game_editor_moving(const R2dGameEditorCfg *args)
     return (s_editor.running != 0u) && game_play_moving(&(GamePlayCfg){.runner = NULL});
 }
 
+void r2d_game_editor_given(const R2dGameEditorCfg *args)
+{
+    if (s_editor.running != 0u)
+    {
+        EMBED_CALL(reddo2d_runner.input, Reddo2dRunnerCfg, .runner = &s_editor.runner, .input = args->input);
+    }
+}
+
 int r2d_game_editor_handle(const R2dGameEditorCfg *args)
 {
     return (s_editor.running != 0u) && game_handle_of(&(GameHandleCfg){

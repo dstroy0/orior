@@ -5,8 +5,8 @@
 // the view.
 //
 // The foot holds the Project and the Console, and the Animation panel for a skeleton in animate mode, each with its
-// tab. One of them is
-// on show. Each other panel has a tab with its name at its head. A drag of the space between two panels sizes the panel
+// tab. The middle holds the Scene, and the Game beside it for a game. One panel of the foot and one of the middle is on
+// show. Each other panel has a tab with its name at its head. A drag of the space between two panels sizes the panel
 // that the space belongs to. The sizes stay until the program ends, and the program can read and set them
 // (viewpanels.c)
 #ifndef R2D_VIEWPANELS_H
@@ -32,6 +32,13 @@
 #define R2D_FOOTS 3u
 #define R2D_FOOT_BIT(foot_) (1u << (R2D_PANELS + (foot_)))
 
+// The panels that the middle can hold, in the order of their tabs, and the bit of each in a set of panels. Each set has
+// the Scene
+#define R2D_MIDDLE_SCENE 0u
+#define R2D_MIDDLE_GAME 1u
+#define R2D_MIDDLES 2u
+#define R2D_MIDDLE_BIT(middle_) (1u << (R2D_PANELS + R2D_FOOTS + (middle_)))
+
 // The sizes in unscaled pixels: the height of the row of a tab, the padding of its name, and the space between two
 // panels. Then how far past that space a drag reaches, and the least side of a panel and of the Scene. Then the sizes
 // that the panels start with
@@ -50,8 +57,8 @@
 #define R2D_PANEL_SPACES 0x7F000000u
 
 // The panels laid out: the row at the head of each, its tab, and the room under that row. Then the space that sizes
-// each panel. All of them are empty for a panel that does not show. Last come the tabs of the foot, and the panel that
-// is on show there, R2D_FOOTS for none
+// each panel. All of them are empty for a panel that does not show. Then come the tabs of the foot, and the panel that
+// is on show there, R2D_FOOTS for none. Last come the tabs of the middle, and the panel that is on show there
 typedef struct
 {
     Rect head[R2D_PANELS];
@@ -60,6 +67,8 @@ typedef struct
     Rect space[R2D_PANEL_SIZED];
     Rect foot[R2D_FOOTS];
     unsigned int foot_on;
+    Rect middle[R2D_MIDDLES];
+    unsigned int middle_on;
 } R2dViewPanels;
 
 typedef struct R2dViewPanelsCfg R2dViewPanelsCfg;
@@ -84,6 +93,10 @@ int r2d_view_panels_size(const R2dViewPanelsCfg *args);
 void r2d_view_panels_size_set(const R2dViewPanelsCfg *args);
 // The panel `at` of the foot put on show. While a set of panels does not have it, the foot shows the first that it has
 void r2d_view_panels_footed(const R2dViewPanelsCfg *args);
+// The panel `at` of the middle put on show. While a set of panels does not have it, the Scene is on show
+void r2d_view_panels_middled(const R2dViewPanelsCfg *args);
+// the panel of the middle that was last put on show, R2D_MIDDLE_SCENE at the start
+unsigned int r2d_view_panels_middle(const R2dViewPanelsCfg *args);
 
 struct R2dViewPanelsCfg
 {
@@ -110,8 +123,11 @@ typedef struct
     int (*size)(const R2dViewPanelsCfg *args);
     void (*size_set)(const R2dViewPanelsCfg *args);
     void (*footed)(const R2dViewPanelsCfg *args);
+    void (*middled)(const R2dViewPanelsCfg *args);
+    unsigned int (*middle)(const R2dViewPanelsCfg *args);
 } R2dViewPanelsNs;
-EMBED_TABLE_LAYOUT(R2dViewPanelsNs, laid, draw, hit, held, moved, released, pointed, size, size_set, footed);
+EMBED_TABLE_LAYOUT(R2dViewPanelsNs, laid, draw, hit, held, moved, released, pointed, size, size_set, footed, middled,
+                   middle);
 EMBED_TABLE_STORAGE R2dViewPanelsNs r2d_view_panels EMBED_UNUSED = {
     .laid = r2d_view_panels_laid,
     .draw = r2d_view_panels_draw,
@@ -123,5 +139,7 @@ EMBED_TABLE_STORAGE R2dViewPanelsNs r2d_view_panels EMBED_UNUSED = {
     .size = r2d_view_panels_size,
     .size_set = r2d_view_panels_size_set,
     .footed = r2d_view_panels_footed,
+    .middled = r2d_view_panels_middled,
+    .middle = r2d_view_panels_middle,
 };
 #endif

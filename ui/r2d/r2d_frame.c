@@ -11,6 +11,7 @@
 // (r2d_preferences.c). Last it tells the pacer the next wake
 #include "../cli/src/editor/files.h"
 #include "r2d.h"
+#include "view/gameview_play.h"
 
 // the time and the distance of a double press, those of the main window of tab
 #define R2D_DOUBLE_CLICK_MS 500ULL
@@ -363,7 +364,7 @@ static void r2d_input(const EachInputCfg *args)
         cli_files_explorer_refresh();
         r2d->preferences_view.pending = 1;
     }
-    else
+    else if (!r2d->game || (menus_levels() != 0u) || !EMBED_CALL(gameview_play.given, GameviewPlayCfg, .input = input))
     {
         return;
     }

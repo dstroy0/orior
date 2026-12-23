@@ -14,6 +14,7 @@
 #include "../../../includes/compositor/compositor.h"
 #include "../../../includes/reddo/reddo2d/game.h"
 #include "../../../includes/window/image.h"
+#include "../../../includes/window/input_event.h"
 
 typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 
@@ -248,6 +249,8 @@ void r2d_game_editor_played(const R2dGameEditorCfg *args);
 void r2d_game_editor_paused(const R2dGameEditorCfg *args);
 // one step of the world of a game that plays, with the pause put on
 void r2d_game_editor_stepped(const R2dGameEditorCfg *args);
+// The input `input` given to the world of the game that runs, as a key or a pad. A blur lets each key go
+void r2d_game_editor_given(const R2dGameEditorCfg *args);
 // 1 where the game plays, with a pause or not, else 0
 int r2d_game_editor_playing(const R2dGameEditorCfg *args);
 // 1 where the pause is on, else 0
@@ -275,6 +278,7 @@ struct R2dGameEditorCfg
     R2dGameEditorPoint *point_out;
     R2dGameEditorBody *body_out;
     unsigned long long *sample_out;
+    const Input *input;
 };
 
 typedef struct
@@ -354,14 +358,16 @@ typedef struct
     void (*stepped)(const R2dGameEditorCfg *args);
     int (*playing)(const R2dGameEditorCfg *args);
     int (*pausing)(const R2dGameEditorCfg *args);
+    void (*given)(const R2dGameEditorCfg *args);
 } R2dGamePlayNs;
-EMBED_TABLE_LAYOUT(R2dGamePlayNs, played, paused, stepped, playing, pausing);
+EMBED_TABLE_LAYOUT(R2dGamePlayNs, played, paused, stepped, playing, pausing, given);
 EMBED_TABLE_STORAGE R2dGamePlayNs r2d_game_play EMBED_UNUSED = {
     .played = r2d_game_editor_played,
     .paused = r2d_game_editor_paused,
     .stepped = r2d_game_editor_stepped,
     .playing = r2d_game_editor_playing,
     .pausing = r2d_game_editor_pausing,
+    .given = r2d_game_editor_given,
 };
 
 #endif

@@ -16,6 +16,7 @@
 #include "../gui/src/statusbar.h"
 #include "console.h"
 #include "r2d.h"
+#include "view/gameview_play.h"
 #include "view/viewpanels.h"
 
 // The items of the status bar, from the right: the frame on show, then the active animation
@@ -322,6 +323,47 @@ static int r2d_view_saved(R2d *r2d)
     return 1;
 }
 
+// a command that puts a panel on show: its command, whether the panel is one of the middle, and the place of the panel
+typedef struct
+{
+    const char *command;
+    int middle;
+    unsigned int at;
+} ChromePanel;
+
+static const ChromePanel s_panels[] = {
+    {R2D_COMMAND_CONSOLE, 0, R2D_FOOT_CONSOLE},
+    {R2D_COMMAND_PROJECT, 0, R2D_FOOT_PROJECT},
+    {R2D_COMMAND_SCENE, 1, R2D_MIDDLE_SCENE},
+    {R2D_COMMAND_GAME, 1, R2D_MIDDLE_GAME},
+};
+#define CHROME_PANELS ((unsigned int)(sizeof(s_panels) / sizeof(s_panels[0])))
+
+// the panel of the command `name` put on show. 1, or 0 where `name` is no such command
+static int chrome_panel_run(const char *name)
+{
+    unsigned int at = 0u;
+    while ((at < CHROME_PANELS) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = s_panels[at].command, .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    if (at == CHROME_PANELS)
+    {
+        return 0;
+    }
+    if (s_panels[at].middle)
+    {
+        EMBED_CALL(r2d_view_panels.middled, R2dViewPanelsCfg, .at = s_panels[at].at);
+        EMBED_CALL(gameview_play.focused, GameviewPlayCfg, .on = s_panels[at].at == R2D_MIDDLE_GAME);
+    }
+    else
+    {
+        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = s_panels[at].at);
+    }
+    return 1;
+}
+
 int r2d_command_run(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -341,17 +383,7 @@ int r2d_command_run(const R2dCfg *args)
     {
         return r2d_view_saved(r2d);
     }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_CONSOLE, .cap = LABEL_MAX_LEN))
-    {
-        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_CONSOLE);
-        return 1;
-    }
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_PROJECT, .cap = LABEL_MAX_LEN))
-    {
-        EMBED_CALL(r2d_view_panels.footed, R2dViewPanelsCfg, .at = R2D_FOOT_PROJECT);
-        return 1;
-    }
-    if (r2d_toolbar_run(args))
+    if (chrome_panel_run(name) || r2d_toolbar_run(args))
     {
         return 1;
     }

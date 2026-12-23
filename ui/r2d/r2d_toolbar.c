@@ -10,6 +10,7 @@
 #include "../../includes/window/icons.h"
 #include "../gui/src/reader_bar.h"
 #include "r2d.h"
+#include "view/gameview_play.h"
 
 // the buttons, from the left
 #define TOOLBAR_PLAY 0u
@@ -75,7 +76,9 @@ int r2d_toolbar_off(const R2dCfg *args)
     const unsigned int at = toolbar_place(args->text);
     if (at == TOOLBAR_BUTTONS)
     {
-        return r2d_tool_foreign(args);
+        const int gamed =
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_GAME, .cap = LABEL_MAX_LEN);
+        return (gamed && !r2d->game) || r2d_tool_foreign(args);
     }
     if (r2d->game)
     {
@@ -188,6 +191,7 @@ int r2d_toolbar_run(const R2dCfg *args)
     else if (at == TOOLBAR_PLAY)
     {
         EMBED_CALL(r2d_game_play.played, R2dGameEditorCfg, .key = NULL);
+        EMBED_CALL(gameview_play.turned, GameviewPlayCfg, .name = NULL);
     }
     else if (at == TOOLBAR_PAUSE)
     {

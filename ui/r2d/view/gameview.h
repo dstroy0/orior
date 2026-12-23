@@ -3,6 +3,9 @@
 // gameview.h: a .game as its editor over the text, the view of the game editor of r2d in the work host of r2d
 // (game/game_editor.h).
 //
+// The middle has the tabs Scene and Game, as the Unity editor has. The Scene shows the room with its handles. The Game
+// shows the frame alone, as the player sees it, and Play puts it on show (gameview_play.h).
+//
 // The Hierarchy stands at the left, and a press on one of its rows selects it (gameview_tree.c). The inspector stands
 // at the right inside the pad. The frame of the room stands in the middle of the Scene between them, at the largest
 // whole scale that fits. A text that the read refuses shows its refusal at the top left in place of the frame, in the
@@ -31,7 +34,12 @@
 // the panels of the game view beside the Scene, with the Project and the Console at the foot (consoleview.h)
 #define R2D_GAMEVIEW_PANELS                                                                                            \
     (R2D_PANEL_BIT(R2D_PANEL_HIERARCHY) | R2D_PANEL_BIT(R2D_PANEL_INSPECTOR) | R2D_FOOT_BIT(R2D_FOOT_PROJECT) |        \
-     R2D_FOOT_BIT(R2D_FOOT_CONSOLE))
+     R2D_FOOT_BIT(R2D_FOOT_CONSOLE) | R2D_MIDDLE_BIT(R2D_MIDDLE_GAME))
+
+// what a hit answers on a tab of the middle, with its place added. It is before the numbers of the foot
+#define R2D_GAMEVIEW_TABS 0x7D000000u
+// what a hit answers on the ground of the view while the game has the keys. A press there takes them back
+#define R2D_GAMEVIEW_GROUND 0x7D000100u
 
 // the table of the game view
 extern const WorkTable r2d_gameview_table;
