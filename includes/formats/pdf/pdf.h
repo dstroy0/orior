@@ -13,6 +13,13 @@
 
 typedef struct PdfCfg PdfCfg;
 
+// The style of a face that a page asks its caller for, as a sum of these. A face with none of them is a plain sans
+#define PDF_FACE_BOLD 1u
+#define PDF_FACE_ITALIC 2u
+#define PDF_FACE_SERIF 4u
+#define PDF_FACE_FIXED 8u
+#define PDF_FACE_MATH 16u
+
 // The answers of a read. The first is a read that did its work. Then a file that is no PDF that the call reads, a file
 // under a password, and a page that the file does not have. Last, a read with no cell for its work
 #define PDF_READ 0u
@@ -36,7 +43,11 @@ typedef struct
 unsigned int pdf_head(const PdfCfg *args);
 // The page `page` of the file drawn over the whole of `raster`, whose size and pixels the caller gives. Each pixel is
 // opaque. The call takes its cells from `owner` and gives them back before it returns. The answer is PDF_READ, or why
-// not
+// not.
+//
+// A file can name a font and not hold it. The page then draws the text with the TrueType file that `face` gives for the
+// style, at its size in bytes. The bytes stay as they are to the end of the call. Where `face` is NULL, or gives NULL,
+// that text does not draw
 unsigned int pdf_page(const PdfCfg *args);
 // The page `page` put into `out` as the form object `number` of another PDF. The form draws the page over the unit
 // square, as an image does. The objects that it needs follow with the numbers from `first`, and their count goes into
@@ -59,6 +70,7 @@ struct PdfCfg
     VerbaLinea *out;
     void (*begun)(void *context, unsigned int number);
     void *context;
+    const unsigned char *(*face)(unsigned int style, unsigned long long *size);
     const CellOwner *owner;
 };
 

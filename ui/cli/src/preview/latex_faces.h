@@ -40,6 +40,9 @@ typedef struct
 //
 // A family that the text names in `named` comes before the plugin's families, where its regular file is there
 void latex_faces_chosen(const LatexFaceNames *named);
+// The faces of the language plugin of the id `plugin`, chosen for pages with no LaTeX text, as a PDF file has. NULL
+// takes the system's own
+void latex_faces_of(const char *plugin);
 // how many times the choice changed, for a caller that keeps what it read of the files
 unsigned int latex_faces_changes(void);
 // the path of the file `file`, empty where the system has none

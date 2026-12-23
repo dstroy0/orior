@@ -667,7 +667,7 @@ PdfSpace pdf_space(PdfDocument *document, PdfValue resources, PdfValue value)
     }
     if (pdf_named(name, "Pattern"))
     {
-        return (PdfSpace){.kind = PDF_SPACE_PATTERN};
+        return (PdfSpace){.kind = PDF_SPACE_PATTERN, .function = pdf_item(document, array, 1u)};
     }
     // an array that holds a device space alone, and the calibrated spaces, which take the device space of their count
     return pdf_space(document, (PdfValue){0}, name);

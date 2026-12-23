@@ -7,6 +7,7 @@
 #include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/formats/png/png.h"
 
+#include "latex_faces.h"
 #include "preview.h"
 
 // the bytes of a PNG file up to the end of its size, and the largest side of a raster that the window stretches
@@ -109,6 +110,18 @@ int latex_picture_page(const char *path, unsigned int page, PdfHead *head)
     return read;
 }
 
+// the file of the preview's faces that stands for a face of the style `style`, which a PDF names and does not hold
+static const unsigned char *picture_face(unsigned int style, unsigned long long *size)
+{
+    const unsigned int face = ((style & PDF_FACE_MATH) != 0u)    ? CLI_PREVIEW_FACE_MATH
+                              : ((style & PDF_FACE_FIXED) != 0u) ? CLI_PREVIEW_FACE_CODE
+                              : ((style & PDF_FACE_SERIF) != 0u) ? CLI_PREVIEW_FACE_SERIF
+                                                                 : CLI_PREVIEW_FACE_SANS;
+    const unsigned int flags = (((style & PDF_FACE_BOLD) != 0u) ? CLI_PREVIEW_BOLD : 0u) |
+                               (((style & PDF_FACE_ITALIC) != 0u) ? CLI_PREVIEW_ITALIC : 0u);
+    return latex_file_bytes(latex_file_of(face, flags), size);
+}
+
 // The page `page` of the PDF file at `path` drawn into `picture` over a place `width` by `height` pixels. The pixels go
 // in a persistent cell, as each frame of the window draws from them and no call holds their lifetime. A place of too
 // many pixels takes half of each side, and the window stretches it. 1, or 0 with the cell given back
@@ -126,7 +139,7 @@ static int picture_page_drawn(const char *path, unsigned int page, Raster *pictu
     unsigned long long size = 0ULL;
     unsigned char *const bytes = (picture->pixels != NULL) ? latex_picture_pdf(path, &size) : NULL;
     const int read = (bytes != NULL) && (EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = bytes, .size = size, .page = page,
-                                                    .raster = picture, .owner = g_preview_owner) == PDF_READ);
+                                                    .raster = picture, .face = picture_face, .owner = g_preview_owner) == PDF_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     if (!read)
     {

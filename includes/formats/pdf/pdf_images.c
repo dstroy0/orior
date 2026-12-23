@@ -5,6 +5,7 @@
 // decodes by jpeg.c
 #include "pdf_internal.h"
 
+#include "../../arith/arith.h"
 #include "../jpeg/jpeg.h"
 
 // the most pixels of an image's side
@@ -276,4 +277,94 @@ int pdf_image(PdfDocument *document, PdfValue resources, PdfValue dictionary, co
         image_masked(document, stencil, 0, image);
     }
     return 1;
+}
+
+// ---- the paint ----
+
+// What an image paints: its pixels, and the matrix from the pixels of the raster to its own. `reach` is the half of
+// the box that one pixel of the raster covers there. A stencil takes `color`
+typedef struct
+{
+    const PdfImage *image;
+    float back[6];
+    float reach[2];
+    Color color;
+} ImageSource;
+
+// The mean of the image under the pixel at `x` and `y`, by the share of each of its pixels
+static Color source_color(const void *source, int x, int y)
+{
+    const ImageSource *const from = source;
+    const PdfImage *const image = from->image;
+    float middle[2];
+    pdf_matrix_point(from->back, (float)x + 0.5f, (float)y + 0.5f, middle);
+    const float side[2] = {(float)image->width, (float)image->height};
+    float least[2];
+    float most[2];
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        // a pixel at the edge takes the nearest part of the image
+        const float at = arith_clamp_f32(middle[axis], 0.0f, side[axis] - 0.001f);
+        least[axis] = arith_clamp_f32(at - from->reach[axis], 0.0f, side[axis]);
+        most[axis] = arith_clamp_f32(at + from->reach[axis], 0.0f, side[axis]);
+    }
+    float sum[4] = {0.0f};
+    float whole = 0.0f;
+    // the clamps keep each place in the image
+    for (unsigned int row = (unsigned int)least[1]; (row < image->height) && ((float)row < most[1]); row += 1u)
+    {
+        const float down = arith_min_f32(most[1], (float)row + 1.0f) - arith_max_f32(least[1], (float)row);
+        for (unsigned int column = (unsigned int)least[0]; (column < image->width) && ((float)column < most[0]);
+             column += 1u)
+        {
+            const float across =
+                arith_min_f32(most[0], (float)column + 1.0f) - arith_max_f32(least[0], (float)column);
+            const Color color = image->pixels[((unsigned long long)row * image->width) + column];
+            const float share = across * down;
+            const float alpha = share * (float)ALPHA_OF(color);
+            sum[0] += alpha * (float)RED_OF(color);
+            sum[1] += alpha * (float)GREEN_OF(color);
+            sum[2] += alpha * (float)BLUE_OF(color);
+            sum[3] += alpha;
+            whole += share;
+        }
+    }
+    if ((whole <= 0.0f) || (sum[3] <= 0.0f))
+    {
+        return 0u;
+    }
+    // each mean is at most 255
+    const unsigned int alpha = (unsigned int)((sum[3] / whole) + 0.5f);
+    if (image->stencil)
+    {
+        return (from->color & 0x00ffffffu) | ((Color)alpha << 24u);
+    }
+    return RGBA((unsigned int)((sum[0] / sum[3]) + 0.5f), (unsigned int)((sum[1] / sum[3]) + 0.5f),
+                (unsigned int)((sum[2] / sum[3]) + 0.5f), alpha);
+}
+
+void pdf_image_drawn(PdfCanvas *canvas, const PdfImage *image, const float *matrix, const PdfClip *clip,
+                     const PdfPaint *ink)
+{
+    ImageSource source = {.image = image, .color = ink->color};
+    // the image's first row is at the top of the square
+    const float place[6] = {1.0f / (float)image->width, 0.0f, 0.0f, -1.0f / (float)image->height, 0.0f, 1.0f};
+    float joined[6];
+    pdf_matrix_joined(place, matrix, joined);
+    if (!pdf_matrix_back(joined, source.back))
+    {
+        return;
+    }
+    source.reach[0] = (arith_abs_f32(source.back[0]) + arith_abs_f32(source.back[2])) / 2.0f;
+    source.reach[1] = (arith_abs_f32(source.back[1]) + arith_abs_f32(source.back[3])) / 2.0f;
+    static const float s_corners[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
+    unsigned char step[5] = {PDF_MOVE, PDF_LINE, PDF_LINE, PDF_LINE, PDF_CLOSE};
+    float point[4][2];
+    for (unsigned int corner = 0u; corner < 4u; corner += 1u)
+    {
+        pdf_matrix_point(matrix, s_corners[corner][0], s_corners[corner][1], point[corner]);
+    }
+    const PdfPath path = {.step = step, .point = point, .steps = 5u, .points = 4u, .steps_max = 5u, .points_max = 4u};
+    const PdfPaint paint = {.alpha = ink->alpha, .blend = ink->blend, .at = source_color, .source = &source};
+    pdf_path_filled(canvas, &path, 0, clip, &paint);
 }

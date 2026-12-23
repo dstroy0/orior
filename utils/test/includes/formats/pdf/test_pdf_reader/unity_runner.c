@@ -18,6 +18,9 @@ extern void test_an_alpha_and_a_blend_mode_mix_with_the_ground(void);
 extern void test_a_form_and_an_image_draw_in_their_places(void);
 extern void test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text(void);
 extern void test_a_font_of_type_1_draws_its_glyphs_its_flex_and_its_accents(void);
+extern void test_a_shading_goes_along_its_axis_between_its_circles_and_by_its_place(void);
+extern void test_the_tiles_of_a_pattern_fill_and_stroke_a_path(void);
+extern void test_a_font_that_the_file_does_not_hold_draws_with_a_face_of_the_caller(void);
 extern void test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses(void);
 extern void test_a_page_copied_as_a_form_draws_the_same_in_another_pdf(void);
 extern void test_pages_of_the_research_papers_draw(void);
@@ -110,6 +113,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_font_of_type_1_draws_its_glyphs_its_flex_and_its_accents");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shading_goes_along_its_axis_between_its_circles_and_by_its_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tiles_of_a_pattern_fill_and_stroke_a_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_font_that_the_file_does_not_hold_draws_with_a_face_of_the_caller");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_page_copied_as_a_form_draws_the_same_in_another_pdf");
@@ -132,9 +141,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_form_and_an_image_draw_in_their_places, "test_a_form_and_an_image_draw_in_their_places", 205);
   run_test(test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text, "test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text", 235);
   run_test(test_a_font_of_type_1_draws_its_glyphs_its_flex_and_its_accents, "test_a_font_of_type_1_draws_its_glyphs_its_flex_and_its_accents", 326);
-  run_test(test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses, "test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses", 411);
-  run_test(test_a_page_copied_as_a_form_draws_the_same_in_another_pdf, "test_a_page_copied_as_a_form_draws_the_same_in_another_pdf", 441);
-  run_test(test_pages_of_the_research_papers_draw, "test_pages_of_the_research_papers_draw", 517);
+  run_test(test_a_shading_goes_along_its_axis_between_its_circles_and_by_its_place, "test_a_shading_goes_along_its_axis_between_its_circles_and_by_its_place", 411);
+  run_test(test_the_tiles_of_a_pattern_fill_and_stroke_a_path, "test_the_tiles_of_a_pattern_fill_and_stroke_a_path", 453);
+  run_test(test_a_font_that_the_file_does_not_hold_draws_with_a_face_of_the_caller, "test_a_font_that_the_file_does_not_hold_draws_with_a_face_of_the_caller", 507);
+  run_test(test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses, "test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses", 535);
+  run_test(test_a_page_copied_as_a_form_draws_the_same_in_another_pdf, "test_a_page_copied_as_a_form_draws_the_same_in_another_pdf", 565);
+  run_test(test_pages_of_the_research_papers_draw, "test_pages_of_the_research_papers_draw", 641);
 
   return UNITY_END();
 }

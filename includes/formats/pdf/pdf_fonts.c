@@ -8,8 +8,12 @@
 
 // the CIDs of a font at most
 #define FONT_CIDS 65536u
-// the flag of a font whose glyphs are symbols of its own
+// The flags of a font: one width for all glyphs, serifs, glyphs that are symbols of its own, a slant, and a weight
+#define FONT_FIXED 1LL
+#define FONT_SERIF 2LL
 #define FONT_SYMBOLIC 4LL
+#define FONT_ITALIC 64LL
+#define FONT_BOLD 262144LL
 
 // ---- the character maps of a TrueType font ----
 
@@ -197,6 +201,42 @@ static void file_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font, Pdf
     font->kind = ((font->truetype.units > 0.0f) && (font->truetype.glyphs != 0u)) ? PDF_FONT_TRUETYPE : PDF_FONT_NONE;
 }
 
+// ---- the faces of the caller ----
+
+// whether the name of the font has the word `part` in it
+static int name_holds(PdfValue name, const char *part)
+{
+    return (name.bytes != NULL) && (pdf_found(name.bytes, name.at, name.end, part) < name.end);
+}
+
+// The face of the caller read for a font that the file does not hold, by the flags of `descriptor` and by its name. The
+// result is the font of symbols that it stands for, 0 for one of letters
+static unsigned int face_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font, PdfValue descriptor)
+{
+    const PdfValue name = pdf_key(document, font->dictionary, "BaseFont");
+    const long long flags = pdf_whole(pdf_key(document, descriptor, "Flags"), 0LL);
+    const unsigned int symbols = name_holds(name, "Symbol")     ? PDF_SYMBOLS_GREEK
+                                 : name_holds(name, "Dingbats") ? PDF_SYMBOLS_DINGBATS
+                                                                : 0u;
+    unsigned int style = 0u;
+    style |= (((flags & FONT_BOLD) != 0LL) || name_holds(name, "Bold")) ? PDF_FACE_BOLD : 0u;
+    style |= (((flags & FONT_ITALIC) != 0LL) || name_holds(name, "Italic") || name_holds(name, "Oblique"))
+                 ? PDF_FACE_ITALIC
+                 : 0u;
+    style |= (((flags & FONT_SERIF) != 0LL) || name_holds(name, "Times")) ? PDF_FACE_SERIF : 0u;
+    style |= (((flags & FONT_FIXED) != 0LL) || name_holds(name, "Courier")) ? PDF_FACE_FIXED : 0u;
+    style = (symbols == PDF_SYMBOLS_GREEK) ? PDF_FACE_MATH : ((symbols != 0u) ? 0u : style);
+    unsigned long long size = 0ULL;
+    const unsigned char *const bytes = (document->face != NULL) ? document->face(style, &size) : NULL;
+    if ((bytes != NULL) && EMBED_CALL(font_data.read, FontDataCfg, .font_out = &font->truetype, .data = bytes,
+                                      .size = size, .ranges = fonts->ranges))
+    {
+        font->kind = PDF_FONT_TRUETYPE;
+        font->faced = 1;
+    }
+    return symbols;
+}
+
 // ---- the encodings ----
 
 // the name of each code of a font of one byte, as the values of /Differences or the names of a base encoding
@@ -293,6 +333,31 @@ static unsigned int truetype_glyph(const Font *font, const FontNames *names, int
     return (glyph != 0u) ? glyph : truetype_code(font, 0u, 3u, character);
 }
 
+// The glyph of `code` in the face of the caller that stands for the font. The width of the glyph goes over the width that
+// the file gives, or takes its place where the file gives none
+static unsigned int faced_glyph(PdfFont *font, const FontNames *names, unsigned int symbols, int wide,
+                                unsigned int code)
+{
+    const char *name = NULL;
+    const unsigned int length = name_of(names, code, &name);
+    const int own = (symbols != 0u) && (names->different[code].bytes == NULL);
+    const unsigned int character =
+        own ? pdf_symbol_character(symbols, code) : ((length != 0u) ? pdf_name_character(name, length) : 0u);
+    const unsigned int glyph =
+        (character != 0u) ? EMBED_CALL(font_character.glyph, FontCfg, .font = &font->truetype, .character = character)
+                          : 0u;
+    const float advance =
+        (EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = &font->truetype, .glyph = glyph) * 1000.0f) /
+        font->truetype.units;
+    if (!wide && (code < font->advances))
+    {
+        font->advance[code] = (glyph != 0u) ? advance : 0.0f;
+    }
+    const float place = (code < font->advances) ? font->advance[code] : 0.0f;
+    font->narrowed[code] = ((place > 0.0f) && (advance > place)) ? place / advance : 1.0f;
+    return glyph;
+}
+
 // ---- the three forms of a font ----
 
 // a font of one byte whose glyphs are in a font file
@@ -301,12 +366,14 @@ static void simple_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font)
     const PdfValue dictionary = font->dictionary;
     const PdfValue descriptor = pdf_key(document, dictionary, "FontDescriptor");
     file_read(document, fonts, font, descriptor);
+    const unsigned int symbols = (font->kind == PDF_FONT_NONE) ? face_read(document, fonts, font, descriptor) : 0u;
     if (!widths_taken(document, font, 256u, pdf_number(pdf_key(document, descriptor, "MissingWidth"), 0.0f)))
     {
         return;
     }
     const long long first = pdf_whole(pdf_key(document, dictionary, "FirstChar"), 0LL);
-    PdfValue cursor = pdf_walk(pdf_key(document, dictionary, "Widths"));
+    const PdfValue widths = pdf_key(document, dictionary, "Widths");
+    PdfValue cursor = pdf_walk(widths);
     PdfValue value;
     for (long long code = first; cursor.bytes != NULL; code += 1LL)
     {
@@ -319,11 +386,17 @@ static void simple_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font)
     }
     FontNames names;
     names_read(document, pdf_key(document, dictionary, "Encoding"), &names);
+    // a face stands for a font of letters in the standard encoding where the file names no other
+    names.based = names.based || font->faced;
     const int symbolic = (pdf_whole(pdf_key(document, descriptor, "Flags"), 0LL) & FONT_SYMBOLIC) != 0LL;
     for (unsigned int code = 0u; code < 256u; code += 1u)
     {
         unsigned int glyph = 0u;
-        if (font->kind == PDF_FONT_TRUETYPE)
+        if (font->faced)
+        {
+            glyph = faced_glyph(font, &names, symbols, widths.bytes != NULL, code);
+        }
+        else if (font->kind == PDF_FONT_TRUETYPE)
         {
             glyph = truetype_glyph(&font->truetype, &names, symbolic, code);
         }
@@ -534,7 +607,8 @@ unsigned int pdf_font_glyph(const PdfFont *font, unsigned int code, unsigned int
     return (font->kind == PDF_FONT_CFF) ? pdf_cff_cid(&font->cff, *cid) : *cid;
 }
 
-void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, const float *matrix, PdfPath *path)
+void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, unsigned int code,
+                      const float *matrix, PdfPath *path)
 {
     float joined[6];
     if (font->kind == PDF_FONT_CFF)
@@ -549,11 +623,13 @@ void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, 
         pdf_type1_outline(&font->type1, glyph, joined, path);
         return;
     }
-    if (font->kind != PDF_FONT_TRUETYPE)
+    // a face shows nothing for a character that it does not have
+    if ((font->kind != PDF_FONT_TRUETYPE) || (font->faced && (glyph == 0u)))
     {
         return;
     }
-    const float em[6] = {1.0f / font->truetype.units, 0.0f, 0.0f, 1.0f / font->truetype.units, 0.0f, 0.0f};
+    const float across = font->faced ? font->narrowed[code & 0xffu] : 1.0f;
+    const float em[6] = {across / font->truetype.units, 0.0f, 0.0f, 1.0f / font->truetype.units, 0.0f, 0.0f};
     pdf_matrix_joined(em, matrix, joined);
     FontContours *const contours = fonts->contours;
     contours->points = 0u;

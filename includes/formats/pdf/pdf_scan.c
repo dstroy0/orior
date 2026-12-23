@@ -796,8 +796,8 @@ void pdf_path_filled(PdfCanvas *canvas, const PdfPath *path, int even, const Pdf
                 &(ScanSink){.canvas = canvas, .clip = clip, .paint = paint});
 }
 
-void pdf_path_stroked(PdfCanvas *canvas, const PdfPath *path, const PdfPen *pen, const PdfClip *clip,
-                      const PdfPaint *paint)
+// the pen `pen` as a stroke draws it
+static PdfPen pen_drawn(const PdfPen *pen)
 {
     PdfPen drawn = *pen;
     float whole = 0.0f;
@@ -810,6 +810,13 @@ void pdf_path_stroked(PdfCanvas *canvas, const PdfPath *path, const PdfPen *pen,
     // a line of no width is the thinnest that shows, and dashes far below a pixel draw as a line
     drawn.width = ((drawn.width * scale) < 0.05f) ? 1.0f / arith_max_f32(scale, 0.0001f) : drawn.width;
     drawn.dashes = ((whole * scale) < 0.1f) ? 0u : drawn.dashes;
+    return drawn;
+}
+
+void pdf_path_stroked(PdfCanvas *canvas, const PdfPath *path, const PdfPen *pen, const PdfClip *clip,
+                      const PdfPaint *paint)
+{
+    const PdfPen drawn = pen_drawn(pen);
     shape_drawn(&(ScanShape){.path = path, .pen = &drawn},
                 &(ScanSink){.canvas = canvas, .clip = clip, .paint = paint});
 }
@@ -846,10 +853,38 @@ static int path_box(const PdfPath *path, float *box)
     return level || upright;
 }
 
+// The cover of `shape` put into the next mask of `clip`. Each mask holds the one before it, thus the next free one comes
+// after the mask of the clip
+static void shape_masked(PdfCanvas *canvas, const ScanShape *shape, PdfClip *clip)
+{
+    const unsigned int masks = clip->mask;
+    if ((clip->left >= clip->right) || (clip->top >= clip->bottom) || (masks >= PDF_MASKS))
+    {
+        return;
+    }
+    if (canvas->mask[masks] == NULL)
+    {
+        canvas->mask[masks] =
+            pdf_taken(canvas->document, (unsigned long long)canvas->raster->width * canvas->raster->height);
+        // the mask serves each clip at its depth, thus it stays to the end of the document
+        pdf_stays(canvas->document);
+    }
+    if (canvas->mask[masks] == NULL)
+    {
+        return;
+    }
+    shape_drawn(shape, &(ScanSink){.canvas = canvas, .clip = clip, .mask = canvas->mask[masks]});
+    clip->mask = masks + 1u;
+}
+
+void pdf_path_stroke_clipped(PdfCanvas *canvas, const PdfPath *path, const PdfPen *pen, PdfClip *clip)
+{
+    const PdfPen drawn = pen_drawn(pen);
+    shape_masked(canvas, &(ScanShape){.path = path, .pen = &drawn}, clip);
+}
+
 void pdf_path_clipped(PdfCanvas *canvas, const PdfPath *path, int even, PdfClip *clip)
 {
-    // each mask holds the one before it, thus the next free one comes after the mask of the clip
-    const unsigned int masks = clip->mask;
     float box[4] = {0.0f};
     if (path->points == 0u)
     {
@@ -879,22 +914,8 @@ void pdf_path_clipped(PdfCanvas *canvas, const PdfPath *path, int even, PdfClip 
     clip->top = (int)(top + 0.01f);
     clip->right = (int)arith_ceil_f32(right - 0.01f);
     clip->bottom = (int)arith_ceil_f32(bottom - 0.01f);
-    if (boxed || (clip->left >= clip->right) || (clip->top >= clip->bottom) || (masks >= PDF_MASKS))
+    if (!boxed)
     {
-        return;
+        shape_masked(canvas, &(ScanShape){.path = path, .even = even}, clip);
     }
-    if (canvas->mask[masks] == NULL)
-    {
-        canvas->mask[masks] =
-            pdf_taken(canvas->document, (unsigned long long)canvas->raster->width * canvas->raster->height);
-        // the mask serves each clip at its depth, thus it stays to the end of the document
-        pdf_stays(canvas->document);
-    }
-    if (canvas->mask[masks] == NULL)
-    {
-        return;
-    }
-    shape_drawn(&(ScanShape){.path = path, .even = even},
-                &(ScanSink){.canvas = canvas, .clip = clip, .mask = canvas->mask[masks]});
-    clip->mask = masks + 1u;
 }

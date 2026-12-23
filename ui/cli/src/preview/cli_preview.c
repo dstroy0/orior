@@ -18,6 +18,7 @@
 #include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "latex_faces.h"
 #include "latex_pictures.h"
 #include "preview_latex.h"
 #include "preview_markdown.h"
@@ -794,6 +795,10 @@ static int preview_file_looked(const char *root)
     {
         return 0;
     }
+    char plugin[NAME_MAX_LEN];
+    const int named =
+        EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "a.tex", .id_out = plugin);
+    latex_faces_of(named ? plugin : NULL);
     EMBED_CALL(items_released, PreviewCtx, .key = NULL);
     latex_pictures_followed();
     s_preview.items = fresh;

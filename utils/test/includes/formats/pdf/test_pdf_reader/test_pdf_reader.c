@@ -408,6 +408,130 @@ void test_a_font_of_type_1_draws_its_glyphs_its_flex_and_its_accents(void)
     pixel_is(50u, 3u, 0x0000ffu, 0);
 }
 
+void test_a_shading_goes_along_its_axis_between_its_circles_and_by_its_place(void)
+{
+    static const char s_ramp[] = "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> ";
+    char resources[2048];
+    VerbaLinea line = {resources, sizeof(resources), 0ULL};
+    // the shading A goes from 20 to 80 across and past its last end alone, and B is two circles on one middle
+    mmgr_line_put(&line, "/Shading << /A << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [20 0 80 0] "
+                         "/Extend [false true] ");
+    mmgr_line_put(&line, s_ramp);
+    mmgr_line_put(&line, ">> /B << /ShadingType 3 /ColorSpace /DeviceRGB /Coords [25 75 5 25 75 20] ");
+    mmgr_line_put(&line, s_ramp);
+    mmgr_line_put(&line, ">> /C << /ShadingType 1 /ColorSpace /DeviceRGB /Matrix [40 0 0 40 55 55] /Function 5 0 R >> >> "
+                         "/Pattern << /P << /PatternType 2 /Matrix [1 0 0 1 10 0] /Shading << /ShadingType 2 "
+                         "/ColorSpace /DeviceRGB /Background [0 1 0] /Coords [0 0 50 0] ");
+    mmgr_line_put(&line, s_ramp);
+    mmgr_line_put(&line, ">> >> >>");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line));
+    file_made(resources,
+              "q 0 0 100 20 re W n /A sh Q /B sh /C sh q 1 0 0 1 0 1 cm /Pattern cs /P scn 5 30 80 10 re f Q",
+              "5 0 obj << /FunctionType 4 /Domain [0 1 0 1] /Range [0 1 0 1 0 1] /Length 13 >> stream\n"
+              "{ 0 exch }   \nendstream endobj\n");
+    TEST_ASSERT_EQUAL_UINT(PDF_READ, page_drawn(0u));
+    // nothing before the axis, its colors along it, and the last color past it
+    pixel_is(10u, 90u, 0xffffffu, 0);
+    pixel_is(20u, 90u, 0xfd0002u, 2);
+    pixel_is(50u, 90u, 0x7d0082u, 2);
+    pixel_is(95u, 90u, 0x0000ffu, 0);
+    // a ring from 5 to 20 around 25 and 75, and nothing in its middle or past it
+    pixel_is(25u, 25u, 0xffffffu, 0);
+    pixel_is(37u, 25u, 0x7f0080u, 6);
+    pixel_is(48u, 25u, 0xffffffu, 0);
+    // the place gives its first input as red and its second as blue
+    pixel_is(65u, 15u, 0x4300bcu, 6);
+    pixel_is(85u, 35u, 0xc3003cu, 6);
+    pixel_is(53u, 25u, 0xffffffu, 0);
+    // the matrix of a pattern goes over that of the page, and its ground shows past both ends
+    pixel_is(7u, 65u, 0x00ff00u, 0);
+    pixel_is(35u, 65u, 0x7d0082u, 2);
+    pixel_is(70u, 65u, 0x00ff00u, 0);
+    pixel_is(90u, 65u, 0xffffffu, 0);
+}
+
+void test_the_tiles_of_a_pattern_fill_and_stroke_a_path(void)
+{
+    file_made("/ColorSpace << /U [/Pattern /DeviceRGB] >> /Pattern << /T 5 0 R /S 6 0 R >>",
+              "/Pattern cs /T scn 10 10 40 40 re f /U cs 0 0 1 /S scn 60 10 30 40 re f "
+              "/U CS 1 0 1 /S SCN 10 w 10 80 m 90 80 l S",
+              "5 0 obj << /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 5 5] /XStep 10 /YStep 10 /Resources << >> "
+              "/Length 26 >> stream\n1 0 0 rg 0 0 100 100 re f \nendstream endobj\n"
+              "6 0 obj << /PatternType 1 /PaintType 2 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 "
+              "/Resources << >> /Length 26 >> stream\n0 1 0 rg 5 0 5 10 re f    \nendstream endobj\n");
+    TEST_ASSERT_EQUAL_UINT(PDF_READ, page_drawn(0u));
+    // each tile of 10 paints its lower left quarter, as its box cuts the rest
+    pixel_is(12u, 87u, 0xff0000u, 0);
+    pixel_is(17u, 87u, 0xffffffu, 0);
+    pixel_is(12u, 82u, 0xffffffu, 0);
+    pixel_is(42u, 57u, 0xff0000u, 0);
+    pixel_is(52u, 87u, 0xffffffu, 0);
+    pixel_is(7u, 87u, 0xffffffu, 0);
+    // a pattern with no colors of its own takes that of the fill, and that of the stroke
+    pixel_is(62u, 70u, 0xffffffu, 0);
+    pixel_is(67u, 70u, 0x0000ffu, 0);
+    pixel_is(87u, 55u, 0x0000ffu, 0);
+    pixel_is(17u, 22u, 0xff00ffu, 0);
+    pixel_is(12u, 22u, 0xffffffu, 0);
+    pixel_is(17u, 30u, 0xffffffu, 0);
+}
+
+// the styles that the pages of the case below asked for, and the face that each took
+static unsigned int s_styles[8];
+static unsigned int s_asked;
+static unsigned char s_face[1u << 22u];
+static unsigned long long s_face_size;
+
+static const unsigned char *face_given(unsigned int style, unsigned long long *size)
+{
+    s_styles[s_asked & 7u] = style;
+    s_asked += 1u;
+    *size = s_face_size;
+    return s_face;
+}
+
+// how many pixels from the column `left` to before `right` are not white
+static unsigned int inked(unsigned int left, unsigned int right)
+{
+    unsigned int count = 0u;
+    for (unsigned int y = 0u; y < SIDE; y += 1u)
+    {
+        for (unsigned int x = left; x < right; x += 1u)
+        {
+            count += ((s_pixels[((unsigned long long)y * SIDE) + x] & 0xffffffu) != 0xffffffu) ? 1u : 0u;
+        }
+    }
+    return count;
+}
+
+void test_a_font_that_the_file_does_not_hold_draws_with_a_face_of_the_caller(void)
+{
+    // the suite runs in build/cli_unit, two folders under the tree's top
+    TEST_ASSERT_TRUE(platform_file_read("../../ui/fonts/orior_math.ttf", s_face, sizeof(s_face), &s_face_size));
+    file_made("/Font << /H 5 0 R /S 6 0 R /N 7 0 R >>",
+              "BT /H 40 Tf 5 30 Td (A) Tj ET BT /S 40 Tf 40 30 Td (a) Tj ET BT /N 40 Tf 75 30 Td (M) Tj ET",
+              "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic >> endobj\n"
+              "6 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Symbol >> endobj\n"
+              "7 0 obj << /Type /Font /Subtype /TrueType /BaseFont /Other /Encoding /WinAnsiEncoding /FirstChar 77 "
+              "/LastChar 77 /Widths [250] /FontDescriptor << /Type /FontDescriptor /Flags 33 >> >> endobj\n");
+    // with no face to take, the text does not draw
+    TEST_ASSERT_EQUAL_UINT(PDF_READ, page_drawn(0u));
+    TEST_ASSERT_EQUAL_UINT(0u, inked(0u, SIDE));
+    s_asked = 0u;
+    TEST_ASSERT_EQUAL_UINT(PDF_READ,
+                           EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = s_file, .size = s_size, .raster = &s_raster,
+                                      .face = face_given, .owner = g_checks_owner));
+    TEST_ASSERT_EQUAL_UINT(3u, s_asked);
+    TEST_ASSERT_EQUAL_UINT(PDF_FACE_BOLD | PDF_FACE_ITALIC | PDF_FACE_SERIF, s_styles[0]);
+    TEST_ASSERT_EQUAL_UINT(PDF_FACE_MATH, s_styles[1]);
+    TEST_ASSERT_EQUAL_UINT(PDF_FACE_FIXED, s_styles[2]);
+    TEST_ASSERT_TRUE(inked(5u, 40u) > 100u);
+    TEST_ASSERT_TRUE(inked(40u, 70u) > 60u);
+    // the width of 250 thousandths holds the letter in 10 pixels from 75
+    TEST_ASSERT_TRUE(inked(75u, 85u) > 60u);
+    TEST_ASSERT_EQUAL_UINT(0u, inked(86u, SIDE));
+}
+
 void test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses(void)
 {
     PdfHead head = {0};

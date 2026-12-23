@@ -617,7 +617,8 @@ static PdfValue places_root(PdfDocument *document)
 
 unsigned int pdf_opened(PdfDocument *document, const PdfCfg *args)
 {
-    *document = (PdfDocument){.bytes = args->bytes, .size = args->size, .owner = args->owner};
+    *document = (PdfDocument){
+        .bytes = args->bytes, .size = args->size, .owner = args->owner, .face = args->face};
     document->cell = g_platform_guard->temporary_buf_alloc(PDF_CELLS * sizeof(void *), args->owner);
     if (document->cell == NULL)
     {

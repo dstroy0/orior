@@ -275,6 +275,16 @@ void latex_faces_chosen(const LatexFaceNames *named)
     s_changes += 1u;
 }
 
+void latex_faces_of(const char *plugin)
+{
+    static const LatexFaceNames s_none;
+    // the plugin of the last text comes back after the choice
+    const char *const before = g_cli_latex.plugin;
+    g_cli_latex.plugin = plugin;
+    latex_faces_chosen(&s_none);
+    g_cli_latex.plugin = before;
+}
+
 unsigned int latex_faces_changes(void)
 {
     return s_changes;

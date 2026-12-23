@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pdf_internal.h: the parts of the PDF reader. A value of the file is a range of its text, and no part builds a tree.
 //
-// The values are in pdf_values.c, the objects and the pages in pdf_places.c, and the streams in pdf_filters.c. The paths
-// are in pdf_scan.c, and the colors and the functions in pdf_colors.c. A compact font is in pdf_cff.c, and a font of
-// Type 1 in pdf_type1.c. The names of the glyphs are in pdf_names.c, and the glyph of each code in pdf_fonts.c. The images are in pdf_images.c, and the content of a
-// page in pdf_page.c. The copy of a page for another PDF is in pdf_form.c.
+// The values are in pdf_values.c, the objects and the pages in pdf_places.c, and the streams in pdf_filters.c. The
+// paths are in pdf_scan.c, and the colors and the functions in pdf_colors.c. A compact font is in pdf_cff.c, and a font
+// of Type 1 in pdf_type1.c. The names of the glyphs are in pdf_names.c, and the glyph of each code in pdf_fonts.c. The
+// images are in pdf_images.c, the shadings in pdf_patterns.c, and the content of a page in pdf_page.c. The paint of its
+// paths is in pdf_paint.c, and the copy of a page for another PDF in pdf_form.c.
 //
 // One document lives for one call. Its cells stand in the order of their takes, and go back from the last to the first
 #ifndef PDF_INTERNAL_H
@@ -84,7 +85,8 @@ typedef struct
 } PdfPlace;
 
 // One document. It holds the bytes of its file, its objects' places and its trailer. Then its cells and their count,
-// and how many of them stay to its end. `short_of_cells` is 1 where a take did not meet its cell
+// and how many of them stay to its end. `short_of_cells` is 1 where a take did not meet its cell. `face` is that of
+// its call
 typedef struct
 {
     const unsigned char *bytes;
@@ -98,6 +100,7 @@ typedef struct
     unsigned int kept;
     int short_of_cells;
     unsigned int resolving;
+    const unsigned char *(*face)(unsigned int style, unsigned long long *size);
 } PdfDocument;
 
 // A cell of `bytes` bytes that the document gives back. NULL where the pool cannot meet it
@@ -170,7 +173,8 @@ unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsig
 #define PDF_SPACE_PATTERN 6u
 
 // A color space: its kind and the count of its components. An indexed space and a tint have the space `base` under
-// them, as its kind and its count. An indexed space has `table` of `table_size` bytes, and a tint its function
+// them, as its kind and its count. An indexed space has `table` of `table_size` bytes, and a tint its function. The
+// space of a pattern has the value of the space under it there
 typedef struct
 {
     unsigned int kind;
@@ -270,14 +274,50 @@ void pdf_path_filled(PdfCanvas *canvas, const PdfPath *path, int even, const Pdf
 // `path` drawn with `pen`
 void pdf_path_stroked(PdfCanvas *canvas, const PdfPath *path, const PdfPen *pen, const PdfClip *clip,
                       const PdfPaint *paint);
-// `clip` cut to the inside of `path`
+// `clip` cut to the inside of `path`, and to what a stroke of it with `pen` covers
 void pdf_path_clipped(PdfCanvas *canvas, const PdfPath *path, int even, PdfClip *clip);
+void pdf_path_stroke_clipped(PdfCanvas *canvas, const PdfPath *path, const PdfPen *pen, PdfClip *clip);
 
 // the matrix that takes a point through `first` and then through `second`, into `out`
 void pdf_matrix_joined(const float *first, const float *second, float *out);
 void pdf_matrix_point(const float *matrix, float x, float y, float *out);
 // the matrix back from `matrix` into `out`. 1, or 0 where it has none
 int pdf_matrix_back(const float *matrix, float *out);
+
+// ---- the shadings ----
+
+// The kinds of a shading: a function of the place, colors along an axis, and colors between two circles
+#define PDF_SHADING_PLACE 1u
+#define PDF_SHADING_AXIS 2u
+#define PDF_SHADING_CIRCLES 3u
+
+// A shading (pdf_patterns.c). It holds its space and its function, and the table of its colors. `back` takes a pixel to
+// the units of the shading. `place` has the axis, or the two circles, or the matrix from those units to the inputs of a
+// function of the place.
+//
+// `domain` bounds the inputs of the function, and `box` the shading where `boxed` is 1. `extends` says whether the
+// first color and the last one go on past their ends. `ground` is the color of a place with none, 0 for no color
+typedef struct
+{
+    unsigned int kind;
+    PdfSpace space;
+    PdfValue function;
+    float place[6];
+    float domain[4];
+    int extends[2];
+    int boxed;
+    float box[4];
+    float back[6];
+    Color ground;
+    const Color *table;
+} PdfShading;
+
+// The shading of `dictionary` read, with `matrix` from its units to pixels. 1, or 0 where it does not read. Its table
+// is a cell of the document
+int pdf_shading_read(PdfDocument *document, PdfValue resources, PdfValue dictionary, const float *matrix,
+                     PdfShading *shading);
+// the color of the shading `source` at the pixel at `x` and `y`, as a PdfPaint asks for it
+Color pdf_shading_color(const void *source, int x, int y);
 
 // ---- the fonts ----
 
@@ -349,6 +389,11 @@ void pdf_type1_outline(const PdfType1 *font, unsigned int glyph, const float *ma
 const char *pdf_code_name(unsigned int encoding, unsigned int code);
 // the name of the standard string `string` of CFF, NULL past the names of the Latin glyphs
 const char *pdf_standard_string(unsigned int string);
+// The character of the code `code` in the font Symbol or in ZapfDingbats, which have encodings of their own. The result is
+// 0 where the font has none
+#define PDF_SYMBOLS_GREEK 1u
+#define PDF_SYMBOLS_DINGBATS 2u
+unsigned int pdf_symbol_character(unsigned int symbols, unsigned int code);
 // the character of the glyph `name` of `length` bytes, 0 where the name gives none
 unsigned int pdf_name_character(const char *name, unsigned int length);
 
@@ -364,7 +409,10 @@ unsigned int pdf_name_character(const char *name, unsigned int length);
 // `advance` holds the width of each code or CID in thousandths, `advances` of them, and `otherwise` that of any other.
 //
 // `glyph` gives the glyph of each code of a font of one byte. `code_cid` gives the CID of a code of two bytes, NULL
-// where the code is the CID. `cid_glyph` gives the glyph of a CID, two bytes each
+// where the code is the CID. `cid_glyph` gives the glyph of a CID, two bytes each.
+//
+// `faced` is 1 for a font that the file does not hold, whose glyphs are those of a face of the caller. `narrowed`
+// then gives the part of its width that the glyph of each code keeps, thus no glyph is wider than its place
 typedef struct
 {
     PdfValue dictionary;
@@ -374,6 +422,8 @@ typedef struct
     unsigned int advances;
     float otherwise;
     unsigned short glyph[256];
+    int faced;
+    float narrowed[256];
     PdfValue content[256];
     PdfValue resources;
     const unsigned short *code_cid;
@@ -397,8 +447,10 @@ typedef struct
 PdfFont *pdf_font(PdfDocument *document, PdfFonts *fonts, PdfValue dictionary);
 // the glyph of the code `code`, and its CID, which names its width, into `cid`
 unsigned int pdf_font_glyph(const PdfFont *font, unsigned int code, unsigned int *cid);
-// the outline of `glyph` of `font` put into `path` through `matrix`, from the font's own units over its em to pixels
-void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, const float *matrix, PdfPath *path);
+// the outline of `glyph` of `font`, which `code` gave, put into `path` through `matrix`, from the font's own units over its
+// em to pixels
+void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, unsigned int code,
+                      const float *matrix, PdfPath *path);
 
 // ---- the images ----
 
@@ -411,6 +463,10 @@ typedef struct
     Color *pixels;
     int stencil;
 } PdfImage;
+// the image `image` drawn over the unit square that `matrix` takes to pixels, with the color, the alpha and the blend
+// mode of `ink`
+void pdf_image_drawn(PdfCanvas *canvas, const PdfImage *image, const float *matrix, const PdfClip *clip,
+                     const PdfPaint *ink);
 // The image of the dictionary `dictionary` and the decoded bytes `bytes` read into `image`. 1, or 0 where it does not
 // read
 int pdf_image(PdfDocument *document, PdfValue resources, PdfValue dictionary, const unsigned char *bytes,

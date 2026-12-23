@@ -3,63 +3,18 @@
 // pdf_page.c: the content of a page run into the raster, as sections 8 and 9 of ISO 32000 give the operators. The state
 // of the graphics goes on a stack at each q. A form and a glyph that is a content run as contents of their own, with
 // the state of the one that names them. An operator that the reader does not have passes with its operands
-#include "pdf_internal.h"
+#include "pdf_page_internal.h"
 
 #include "../../arith/arith.h"
 
-// the operands of one operator, and the deepest states
+// the operands of one operator
 #define PAGE_OPERANDS 48u
-#define PAGE_STATES 256u
 // the steps and the points of one glyph's outline
 #define PAGE_GLYPH_STEPS (1u << 15u)
 
 // the name of an operator of up to three bytes as one number
 #define OPERATOR_OF(first_, second_, third_)                                                                          \
     ((unsigned int)(first_) | ((unsigned int)(second_) << 8u) | ((unsigned int)(third_) << 16u))
-
-// The color of the fill or of the stroke: its space, its components, the color that they give, and its alpha. A
-// pattern takes the place of the color
-typedef struct
-{
-    PdfSpace space;
-    float value[PDF_COMPONENTS];
-    Color color;
-    float alpha;
-    PdfValue pattern;
-} PageInk;
-
-// The state of the graphics: the matrix from the units of the user to pixels, the clip, and the two colors. Then the
-// pen, the blend mode and the state of the text
-typedef struct
-{
-    float matrix[6];
-    PdfClip clip;
-    PageInk fill;
-    PageInk stroke;
-    unsigned int blend;
-    PdfPen pen;
-    const PdfFont *font;
-    float size;
-    float letter;
-    float word;
-    float across;
-    float leading;
-    float rise;
-    unsigned int mode;
-} PageState;
-
-// The run of a page. It holds the document, the raster, the fonts, the states and their count, and the path of a
-// glyph. `depth` counts the contents inside others, and `states` the states of them all
-typedef struct
-{
-    PdfDocument *document;
-    PdfCanvas canvas;
-    PdfFonts fonts;
-    PageState *state;
-    unsigned int states;
-    PdfPath glyph;
-    unsigned int depth;
-} PageRun;
 
 // One content: its resources and its path, with the path's point now and first point in the units of the user. Then
 // the two matrices of its text, its operands, and the clip that the next path operator makes. The colors do not
@@ -79,14 +34,6 @@ typedef struct
     int plain;
     unsigned int least;
 } PageContent;
-
-static void content_run(PageRun *run, PdfValue resources, const unsigned char *bytes, unsigned long long size,
-                        int plain);
-
-static PageState *state_now(const PageRun *run)
-{
-    return &run->state[run->states - 1u];
-}
 
 // the operand `at` as a number, 0 where there is none
 static float operand_number(const PageContent *content, unsigned int at)
@@ -141,7 +88,7 @@ static void state_set(PageContent *content, PdfValue dictionary)
 {
     PageRun *const run = content->run;
     PdfDocument *const document = run->document;
-    PageState *const state = state_now(run);
+    PageState *const state = page_state(run);
     state->fill.alpha = pdf_number(pdf_key(document, dictionary, "ca"), state->fill.alpha);
     state->stroke.alpha = pdf_number(pdf_key(document, dictionary, "CA"), state->stroke.alpha);
     state->pen.width = pdf_number(pdf_key(document, dictionary, "LW"), state->pen.width);
@@ -184,7 +131,18 @@ static void ink_colored(PageContent *content, PageInk *ink)
     const PdfValue last = operand_last(content);
     if (pdf_kind(last) == PDF_TOKEN_NAME)
     {
+        PdfDocument *const document = content->run->document;
         ink->pattern = resource_found(content, "Pattern", last);
+        if (ink->space.function.bytes != NULL)
+        {
+            // a pattern with no colors of its own takes the color before its name, in the space under its own
+            const PdfSpace under = pdf_space(document, content->resources, ink->space.function);
+            for (unsigned int part = 0u; (part + 1u < content->operands) && (part < PDF_COMPONENTS); part += 1u)
+            {
+                ink->value[part] = operand_number(content, part);
+            }
+            ink->color = pdf_color(document, &under, ink->value);
+        }
         return;
     }
     ink->pattern = (PdfValue){0};
@@ -208,7 +166,7 @@ static void ink_plain(PageContent *content, PageInk *ink, unsigned int count)
 // a point of the path from the units of the user to pixels, into `out`
 static void path_pixel(PageContent *content, float x, float y, float *out)
 {
-    pdf_matrix_point(state_now(content->run)->matrix, x, y, out);
+    pdf_matrix_point(page_state(content->run)->matrix, x, y, out);
     content->now[0] = x;
     content->now[1] = y;
 }
@@ -246,31 +204,6 @@ static void path_closed(PageContent *content)
     content->now[1] = content->first[1];
 }
 
-// the path filled with the color of the state
-static void shape_filled(PageRun *run, const PdfPath *path, int even)
-{
-    const PageState *const state = state_now(run);
-    if (state->fill.pattern.bytes != NULL)
-    {
-        return;
-    }
-    const PdfPaint paint = {.color = state->fill.color, .alpha = state->fill.alpha, .blend = state->blend};
-    pdf_path_filled(&run->canvas, path, even, &state->clip, &paint);
-}
-
-static void shape_stroked(PageRun *run, const PdfPath *path)
-{
-    const PageState *const state = state_now(run);
-    if (state->stroke.pattern.bytes != NULL)
-    {
-        return;
-    }
-    PdfPen pen = state->pen;
-    memor.cpy(&(MemoriaCfg){.dst = pen.matrix, .src = state->matrix, .bytes = sizeof(pen.matrix)});
-    const PdfPaint paint = {.color = state->stroke.color, .alpha = state->stroke.alpha, .blend = state->blend};
-    pdf_path_stroked(&run->canvas, path, &pen, &state->clip, &paint);
-}
-
 // The path painted and let go. `fill` is 0 for no fill, 1 for the nonzero rule and 2 for the even and odd one. The clip
 // that an operator before asked for cuts after the paint
 static void path_painted(PageContent *content, unsigned int fill, int stroke, int close)
@@ -282,111 +215,29 @@ static void path_painted(PageContent *content, unsigned int fill, int stroke, in
     }
     if (fill != 0u)
     {
-        shape_filled(run, &content->path, fill == 2u);
+        pdf_shape_filled(run, &content->path, fill == 2u);
     }
     if (stroke)
     {
-        shape_stroked(run, &content->path);
+        pdf_shape_stroked(run, &content->path);
     }
     if (content->clips != 0u)
     {
-        pdf_path_clipped(&run->canvas, &content->path, content->clips == 2u, &state_now(run)->clip);
+        pdf_path_clipped(&run->canvas, &content->path, content->clips == 2u, &page_state(run)->clip);
     }
     content->clips = 0u;
     content->path.steps = 0u;
     content->path.points = 0u;
 }
 
-// ---- the images ----
-
-// What an image paints: its pixels, and the matrix from the pixels of the raster to its own. `reach` is the half of
-// the box that one pixel of the raster covers there. A stencil takes `color`
-typedef struct
-{
-    const PdfImage *image;
-    float back[6];
-    float reach[2];
-    Color color;
-} PageSource;
-
-// The mean of the image under the pixel at `x` and `y`, by the share of each of its pixels
-static Color source_color(const void *source, int x, int y)
-{
-    const PageSource *const from = source;
-    const PdfImage *const image = from->image;
-    float middle[2];
-    pdf_matrix_point(from->back, (float)x + 0.5f, (float)y + 0.5f, middle);
-    const float side[2] = {(float)image->width, (float)image->height};
-    float least[2];
-    float most[2];
-    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
-    {
-        // a pixel at the edge takes the nearest part of the image
-        const float at = arith_clamp_f32(middle[axis], 0.0f, side[axis] - 0.001f);
-        least[axis] = arith_clamp_f32(at - from->reach[axis], 0.0f, side[axis]);
-        most[axis] = arith_clamp_f32(at + from->reach[axis], 0.0f, side[axis]);
-    }
-    float sum[4] = {0.0f};
-    float whole = 0.0f;
-    // the clamps keep each place in the image
-    for (unsigned int row = (unsigned int)least[1]; (row < image->height) && ((float)row < most[1]); row += 1u)
-    {
-        const float down = arith_min_f32(most[1], (float)row + 1.0f) - arith_max_f32(least[1], (float)row);
-        for (unsigned int column = (unsigned int)least[0]; (column < image->width) && ((float)column < most[0]);
-             column += 1u)
-        {
-            const float across =
-                arith_min_f32(most[0], (float)column + 1.0f) - arith_max_f32(least[0], (float)column);
-            const Color color = image->pixels[((unsigned long long)row * image->width) + column];
-            const float share = across * down;
-            const float alpha = share * (float)ALPHA_OF(color);
-            sum[0] += alpha * (float)RED_OF(color);
-            sum[1] += alpha * (float)GREEN_OF(color);
-            sum[2] += alpha * (float)BLUE_OF(color);
-            sum[3] += alpha;
-            whole += share;
-        }
-    }
-    if ((whole <= 0.0f) || (sum[3] <= 0.0f))
-    {
-        return 0u;
-    }
-    // each mean is at most 255
-    const unsigned int alpha = (unsigned int)((sum[3] / whole) + 0.5f);
-    if (image->stencil)
-    {
-        return (from->color & 0x00ffffffu) | ((Color)alpha << 24u);
-    }
-    return RGBA((unsigned int)((sum[0] / sum[3]) + 0.5f), (unsigned int)((sum[1] / sum[3]) + 0.5f),
-                (unsigned int)((sum[2] / sum[3]) + 0.5f), alpha);
-}
+// ---- the forms and the images ----
 
 // the image `image` drawn over the unit square of the user
-static void image_drawn(PageRun *run, const PdfImage *image)
+static void image_painted(PageRun *run, const PdfImage *image)
 {
-    const PageState *const state = state_now(run);
-    PageSource source = {.image = image, .color = state->fill.color};
-    // the image's first row is at the top of the square
-    const float place[6] = {1.0f / (float)image->width, 0.0f, 0.0f, -1.0f / (float)image->height, 0.0f, 1.0f};
-    float joined[6];
-    pdf_matrix_joined(place, state->matrix, joined);
-    if (!pdf_matrix_back(joined, source.back))
-    {
-        return;
-    }
-    source.reach[0] = (arith_abs_f32(source.back[0]) + arith_abs_f32(source.back[2])) / 2.0f;
-    source.reach[1] = (arith_abs_f32(source.back[1]) + arith_abs_f32(source.back[3])) / 2.0f;
-    static const float s_corners[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
-    unsigned char step[5] = {PDF_MOVE, PDF_LINE, PDF_LINE, PDF_LINE, PDF_CLOSE};
-    float point[4][2];
-    for (unsigned int corner = 0u; corner < 4u; corner += 1u)
-    {
-        pdf_matrix_point(state->matrix, s_corners[corner][0], s_corners[corner][1], point[corner]);
-    }
-    const PdfPath path = {.step = step, .point = point, .steps = 5u, .points = 4u, .steps_max = 5u, .points_max = 4u};
-    const PdfPaint paint = {
-        .alpha = state->fill.alpha, .blend = state->blend, .at = source_color, .source = &source};
-    pdf_path_filled(&run->canvas, &path, 0, &state->clip, &paint);
+    const PageState *const state = page_state(run);
+    const PdfPaint ink = {.color = state->fill.color, .alpha = state->fill.alpha, .blend = state->blend};
+    pdf_image_drawn(&run->canvas, image, state->matrix, &state->clip, &ink);
 }
 
 // the form `form` run inside the state now, with its own matrix, clip and resources
@@ -407,25 +258,19 @@ static void form_run(PageContent *content, PdfValue form)
     {
         return;
     }
-    PageState *const state = state_now(run);
+    PageState *const state = page_state(run);
     float matrix[6] = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
     float box[4] = {0.0f};
     (void)pdf_numbers(document, pdf_key(document, form, "Matrix"), matrix, 6u);
     pdf_matrix_joined(matrix, state->matrix, state->matrix);
     if (pdf_numbers(document, pdf_key(document, form, "BBox"), box, 4u) == 4u)
     {
-        unsigned char step[5] = {PDF_MOVE, PDF_LINE, PDF_LINE, PDF_LINE, PDF_CLOSE};
         float point[4][2];
-        pdf_matrix_point(state->matrix, box[0], box[1], point[0]);
-        pdf_matrix_point(state->matrix, box[2], box[1], point[1]);
-        pdf_matrix_point(state->matrix, box[2], box[3], point[2]);
-        pdf_matrix_point(state->matrix, box[0], box[3], point[3]);
-        const PdfPath path = {
-            .step = step, .point = point, .steps = 5u, .points = 4u, .steps_max = 5u, .points_max = 4u};
+        const PdfPath path = pdf_box_path(state->matrix, box, point);
         pdf_path_clipped(&run->canvas, &path, 0, &state->clip);
     }
     const PdfValue resources = pdf_key(document, form, "Resources");
-    content_run(run, (resources.bytes != NULL) ? resources : content->resources, bytes, size, content->plain);
+    pdf_content_run(run, (resources.bytes != NULL) ? resources : content->resources, bytes, size, content->plain);
     run->states = states;
     pdf_let(document, cells);
 }
@@ -452,7 +297,7 @@ static void object_drawn(PageContent *content)
     const unsigned int read = pdf_stream(document, object, &bytes, &size);
     if (pdf_image(document, content->resources, object, bytes, size, read, &image))
     {
-        image_drawn(content->run, &image);
+        image_painted(content->run, &image);
     }
     pdf_let(document, cells);
 }
@@ -499,7 +344,7 @@ static void inline_drawn(PageContent *content, PdfValue *cursor)
                      : PDF_STREAM_NONE;
     if (pdf_image(document, content->resources, dictionary, bytes, size, read, &image))
     {
-        image_drawn(content->run, &image);
+        image_painted(content->run, &image);
     }
     pdf_let(document, cells);
 }
@@ -511,7 +356,7 @@ static void glyph_drawn(PageContent *content, const PdfFont *font, unsigned int 
                         const float *matrix)
 {
     PageRun *const run = content->run;
-    const PageState *const state = state_now(run);
+    const PageState *const state = page_state(run);
     if (font->kind == PDF_FONT_CONTENT)
     {
         const unsigned char *bytes = NULL;
@@ -526,8 +371,8 @@ static void glyph_drawn(PageContent *content, const PdfFont *font, unsigned int 
         }
         const unsigned int states = run->states;
         state_saved(run);
-        pdf_matrix_joined(font->matrix, matrix, state_now(run)->matrix);
-        content_run(run, (font->resources.bytes != NULL) ? font->resources : content->resources, bytes, size,
+        pdf_matrix_joined(font->matrix, matrix, page_state(run)->matrix);
+        pdf_content_run(run, (font->resources.bytes != NULL) ? font->resources : content->resources, bytes, size,
                     content->plain);
         run->states = states;
         pdf_let(document, cells);
@@ -535,15 +380,15 @@ static void glyph_drawn(PageContent *content, const PdfFont *font, unsigned int 
     }
     run->glyph.steps = 0u;
     run->glyph.points = 0u;
-    pdf_font_outline(&run->fonts, font, glyph, matrix, &run->glyph);
+    pdf_font_outline(&run->fonts, font, glyph, code, matrix, &run->glyph);
     const unsigned int mode = state->mode & 3u;
     if ((mode == 0u) || (mode == 2u))
     {
-        shape_filled(run, &run->glyph, 0);
+        pdf_shape_filled(run, &run->glyph, 0);
     }
     if ((mode == 1u) || (mode == 2u))
     {
-        shape_stroked(run, &run->glyph);
+        pdf_shape_stroked(run, &run->glyph);
     }
 }
 
@@ -559,7 +404,7 @@ static void text_shown(PageContent *content, PdfValue string)
 {
     PageRun *const run = content->run;
     PdfDocument *const document = run->document;
-    const PdfFont *const font = state_now(run)->font;
+    const PdfFont *const font = page_state(run)->font;
     const unsigned int cells = document->cells;
     const unsigned long long room = string.end - string.at;
     unsigned char *const bytes = (font != NULL) ? pdf_taken(document, room) : NULL;
@@ -572,7 +417,7 @@ static void text_shown(PageContent *content, PdfValue string)
     for (unsigned long long at = 0ULL; (at + width) <= count; at += width)
     {
         // a content inside the text can move the states, thus each glyph asks for the one now
-        const PageState *const state = state_now(run);
+        const PageState *const state = page_state(run);
         const unsigned int code = font->wide ? (((unsigned int)bytes[at] << 8u) | bytes[at + 1ULL]) : bytes[at];
         unsigned int cid = 0u;
         const unsigned int glyph = pdf_font_glyph(font, code, &cid);
@@ -602,7 +447,7 @@ static void text_parts_shown(PageContent *content, PdfValue array)
         }
         if (kind == PDF_TOKEN_NUMBER)
         {
-            const PageState *const state = state_now(content->run);
+            const PageState *const state = page_state(content->run);
             text_moved(content, (-pdf_number(value, 0.0f) / 1000.0f) * state->size * state->across);
         }
         else
@@ -625,7 +470,7 @@ static void text_lined(PageContent *content, float x, float y)
 // the dashes of the operator d: the array of their lengths, and the phase
 static void dashes_set(PageContent *content)
 {
-    PdfPen *const pen = &state_now(content->run)->pen;
+    PdfPen *const pen = &page_state(content->run)->pen;
     pen->dashes = (content->operands == 2u) ? pdf_numbers(content->run->document, content->operand[0], pen->dash,
                                                           PDF_DASHES / 2u)
                                             : 0u;
@@ -654,7 +499,7 @@ static int operator_state(PageContent *content, unsigned int name)
 {
     PageRun *const run = content->run;
     PdfDocument *const document = run->document;
-    PageState *const state = state_now(run);
+    PageState *const state = page_state(run);
     float number[6];
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
@@ -834,6 +679,10 @@ static int operator_path(PageContent *content, unsigned int name)
     case OPERATOR_OF('D', 'o', 0u):
         object_drawn(content);
         return 1;
+    case OPERATOR_OF('s', 'h', 0u):
+        pdf_shading_painted(content->run, content->resources,
+                            resource_found(content, "Shading", operand_last(content)));
+        return 1;
     default:
         return 0;
     }
@@ -844,7 +693,7 @@ static void operator_color(PageContent *content, unsigned int name)
 {
     PageRun *const run = content->run;
     PdfDocument *const document = run->document;
-    PageState *const state = state_now(run);
+    PageState *const state = page_state(run);
     if (name == OPERATOR_OF('d', '1', 0u))
     {
         // the glyph is a shape alone, and takes the color of the text
@@ -895,7 +744,7 @@ static void operator_color(PageContent *content, unsigned int name)
 }
 
 // the content of `size` bytes of `bytes` run in the state now
-static void content_run(PageRun *run, PdfValue resources, const unsigned char *bytes, unsigned long long size,
+void pdf_content_run(PageRun *run, PdfValue resources, const unsigned char *bytes, unsigned long long size,
                         int plain)
 {
     PdfDocument *const document = run->document;
@@ -916,6 +765,9 @@ static void content_run(PageRun *run, PdfValue resources, const unsigned char *b
         return;
     }
     run->depth += 1u;
+    float base[6];
+    memor.cpy(&(MemoriaCfg){.dst = base, .src = run->base, .bytes = sizeof(base)});
+    memor.cpy(&(MemoriaCfg){.dst = run->base, .src = page_state(run)->matrix, .bytes = sizeof(base)});
     PdfValue cursor = {bytes, 0ULL, size};
     PdfValue value;
     for (unsigned int kind = pdf_value_next(&cursor, 0, &value); kind != PDF_TOKEN_END;
@@ -945,6 +797,7 @@ static void content_run(PageRun *run, PdfValue resources, const unsigned char *b
         }
         content->operands = 0u;
     }
+    memor.cpy(&(MemoriaCfg){.dst = run->base, .src = base, .bytes = sizeof(base)});
     run->depth -= 1u;
     run->states = content->least;
 }
@@ -1046,7 +899,7 @@ unsigned int pdf_page(const PdfCfg *args)
             state->across = 1.0f;
             if (pdf_page_content(&document, &page, &bytes, &size))
             {
-                content_run(run, page.resources, bytes, size, 0);
+                pdf_content_run(run, page.resources, bytes, size, 0);
             }
         }
     }
