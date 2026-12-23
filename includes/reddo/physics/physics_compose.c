@@ -307,7 +307,7 @@ static unsigned int compose_applied(unsigned int operation, unsigned int result,
 // The result of the operations beside the piece of the edge `edge` that ends at `end`. It has 1 for the inside on its
 // right, and 2 for the inside on its left. The line from the piece along its edge counts the edges of each shape that
 // it crosses. To the right of the edge, a place on its line is to the left of that line. To the left of the edge, it is
-// to the right. No edge meets the piece between its two cuts, and thus the end tells what the line crosses
+// to the right. No edge meets the piece between its two cuts, and thus the end gives what the line crosses
 static unsigned int compose_sides(const ComposeWork *work, const PhysicsComposeCfg *args, unsigned int edge,
                                   const ComposeShare *end)
 {

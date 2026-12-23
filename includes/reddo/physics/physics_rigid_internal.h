@@ -19,8 +19,8 @@ typedef struct
     unsigned int piece;
 } RigidBoxed;
 
-// The boxes of a step. `moving` tells the piece of each box in `boxes` of the bodies. `box` holds the boxes of the
-// static bodies and of the ground, and `fixed` tells their pieces
+// The boxes of a step. `moving` names the piece of each box in `boxes` of the bodies. `box` holds the boxes of the
+// static bodies and of the ground, and `fixed` names their pieces
 typedef struct
 {
     RigidBoxed moving[PHYSICS_RIGID_PIECES];
@@ -35,6 +35,7 @@ typedef struct
 static inline unsigned int rigid_active(const PhysicsRigid *rigid, unsigned int row)
 {
     const embed_u32 kinds = PHYSICS_RIGID_USED | PHYSICS_RIGID_SIMULATED | PHYSICS_RIGID_ASLEEP;
+    // a truth is 0 or 1
     return (unsigned int)((rigid->type[row] != PHYSICS_RIGID_STATIC) &&
                           ((rigid->flags[row] & kinds) == (PHYSICS_RIGID_USED | PHYSICS_RIGID_SIMULATED)));
 }

@@ -39,9 +39,15 @@ static unsigned int island_touches(const PhysicsRigidContact *contact)
     return (unsigned int)(state == PHYSICS_CONTACT_TOUCHES);
 }
 
-// the row `row` and each row of its island awake, with no step at rest
+// The row `row` and each row of its island awake, with no step at rest. An island sleeps and wakes whole. Thus an awake
+// row has an awake island, and its own count keeps that island from a sleep
 static void island_woken(PhysicsRigid *rigid, unsigned int row)
 {
+    if ((rigid->flags[row] & PHYSICS_RIGID_ASLEEP) == 0u)
+    {
+        rigid->rest[row] = 0u;
+        return;
+    }
     const unsigned int island = rigid->island[row];
     for (unsigned int at = 0u; at < rigid->count; at += 1u)
     {

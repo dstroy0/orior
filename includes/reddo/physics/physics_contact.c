@@ -401,7 +401,7 @@ embed_i32 physics_contact_apart(const PhysicsContactCfg *args)
     const embed_i64 one_gap = contact_gap(args->one, &one_edges, args->other, &edge);
     const embed_i64 other_gap = contact_gap(args->other, &other_edges, args->one, &edge);
     // two hulls with no area have one edge each, the edge 0. The unit of a long edge rounds, and the nearest ends then
-    // tell two segments near one line from two that cross
+    // part two segments near one line from two that cross
     const unsigned int thin = (unsigned int)((args->one->count <= 2u) && (args->other->count <= 2u));
     const unsigned int edged = (unsigned int)((one_edges.count + other_edges.count) != 0u);
     ContactEnds ends;

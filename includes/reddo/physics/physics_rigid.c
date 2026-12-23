@@ -65,7 +65,7 @@ static embed_i64 rigid_inverted(embed_i64 mass)
 // `shift` is from 3 to 63
 static embed_i64 rigid_product(embed_i64 one, embed_i64 other, unsigned int shift)
 {
-    // the product over 2^63 tells whether the answer is below 2^61
+    // the product over 2^63 is below this bound where the answer is below 2^61
     const int fits = physics_scaled(one, other, 63u) < (1LL << (shift - 2u));
     return fits ? physics_scaled(one, other, shift) : RIGID_INERTIA_MOST;
 }
@@ -342,6 +342,7 @@ void physics_rigid_pushed(const PhysicsRigidCfg *args)
 // the order of two serials, the lower first
 static int rigid_serial_order(const void *left, const void *right)
 {
+    // each pointer is a serial of the table that the sort takes
     const embed_u32 one = *(const embed_u32 *)left;
     const embed_u32 other = *(const embed_u32 *)right;
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
