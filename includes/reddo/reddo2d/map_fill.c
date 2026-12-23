@@ -11,16 +11,12 @@
 #include "../../codecs/zstd/zstd.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
+#include "map_data.h"
 #include "map_grid.h"
 #include "map_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the bytes between the numbers of CSV data, and the digits of a number
-static const char s_csv_between[] = ", \t\r\n";
-static const char s_digits[] = "0123456789";
-
-// the most digits of a gid, and the greatest number of a double
-#define MAP_GID_DIGITS 10u
+// the greatest number of a double
 #define MAP_NUMBER_TOP 1.7976931348623157e308
 
 // The orientations of a map that the read takes, each at the place of its code. The word `oblique` of Tiled has no row
@@ -38,6 +34,14 @@ static const StatementWords s_render_order_words = {
 
 _Static_assert((sizeof(s_render_orders) / sizeof(s_render_orders[0])) == (REDDO2D_MAP_LEFT_UP + 1u),
                "each order of map.h must have its word");
+
+// the words of the compressions of base64, each at the place of its code. No compression has no word
+static const char *const s_compressions[] = {"", "zlib", "gzip", "zstd"};
+static const StatementWords s_compression_words = {s_compressions,
+                                                   (unsigned int)(sizeof(s_compressions) / sizeof(s_compressions[0]))};
+
+_Static_assert((sizeof(s_compressions) / sizeof(s_compressions[0])) == (REDDO2D_MAP_ZSTD + 1u),
+               "each compression of map_data.h must have its word");
 
 StatementWord map_word(const MapSource *source, unsigned int node, const char *name)
 {
@@ -446,13 +450,13 @@ static unsigned int map_csv_read(StatementWord data, embed_u32 *gids, unsigned i
     while (at < data.length)
     {
         at += (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = data.text + at, .cap = data.length - at,
-                                       .other = s_csv_between);
+                                       .other = MAP_CSV_BETWEEN);
         if (at == data.length)
         {
             break;
         }
         const unsigned int digits = (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = data.text + at,
-                                                             .cap = data.length - at, .other = s_digits);
+                                                             .cap = data.length - at, .other = MAP_DIGITS);
         if ((count == places) || (digits == 0u) || (digits > MAP_GID_DIGITS))
         {
             return (count == places) ? REDDO2D_RANGE : REDDO2D_NUMBER;
@@ -473,21 +477,15 @@ static unsigned int map_csv_read(StatementWord data, embed_u32 *gids, unsigned i
 
 // The base64 `data` with the compression `compression` into the `places` gids at `gids`, as their bytes. Data with
 // a compression goes through a cell of the temporary tier from `owner`. The answer is REDDO2D_READ, REDDO2D_NUMBER,
-// REDDO2D_RANGE for another count of bytes, REDDO2D_UNKNOWN for a compression that Tiled does not write, or
-// REDDO2D_NO_CELL
-static unsigned int map_base64_read(StatementWord data, StatementWord compression, embed_u32 *gids, unsigned int places,
+// REDDO2D_RANGE for another count of bytes, or REDDO2D_NO_CELL
+static unsigned int map_base64_read(StatementWord data, unsigned int compression, embed_u32 *gids, unsigned int places,
                                     const CellOwner *owner)
 {
     const unsigned long long bytes = (unsigned long long)places * 4ULL;
-    const int zlib = statement_word_is(compression, "zlib");
-    const int gzip = statement_word_is(compression, "gzip");
-    const int zstd = statement_word_is(compression, "zstd");
-    if (!zlib && !gzip && !zstd && (compression.length != 0u))
-    {
-        return REDDO2D_UNKNOWN;
-    }
+    const int zlib = compression == REDDO2D_MAP_ZLIB;
+    const int gzip = compression == REDDO2D_MAP_GZIP;
     const unsigned long long room = base64_decode_bound(data.length);
-    const int packed = zlib || gzip || zstd;
+    const int packed = compression != REDDO2D_MAP_PLAIN;
     unsigned char *const cell = packed ? g_platform_guard->temporary_buf_alloc(room, owner) : NULL;
     if (packed && (cell == NULL))
     {
@@ -528,18 +526,35 @@ static unsigned int map_base64_read(StatementWord data, StatementWord compressio
     return REDDO2D_READ;
 }
 
+unsigned int map_data_coded(StatementWord encoding, StatementWord compression, unsigned int *encoding_out,
+                            unsigned int *compression_out)
+{
+    const int csv = statement_word_is(encoding, "csv");
+    *encoding_out = csv ? REDDO2D_MAP_CSV : REDDO2D_MAP_BASE64;
+    *compression_out = REDDO2D_MAP_PLAIN;
+    if ((!csv && !statement_word_is(encoding, "base64")) || (csv && (compression.length != 0u)))
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    return (compression.length == 0u) ? REDDO2D_READ
+                                      : statement_code(compression, &s_compression_words, compression_out);
+}
+
+unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned int compression, embed_u32 *gids,
+                           unsigned int places, const CellOwner *owner)
+{
+    return (encoding == REDDO2D_MAP_CSV) ? map_csv_read(data, gids, places)
+                                         : map_base64_read(data, compression, gids, places, owner);
+}
+
 unsigned int map_data_read(MapRead *read, StatementWord data, StatementWord encoding, StatementWord compression)
 {
     Reddo2dMap *const map = read->map;
     const Reddo2dMapLayer *const layer = &map->layers[map->layers_count - 1u];
-    embed_u32 *const gids = map->gids + layer->first;
-    if (statement_word_is(encoding, "csv"))
-    {
-        return (compression.length == 0u) ? map_csv_read(data, gids, layer->count) : REDDO2D_UNKNOWN;
-    }
-    if (statement_word_is(encoding, "base64"))
-    {
-        return map_base64_read(data, compression, gids, layer->count, read->owner);
-    }
-    return REDDO2D_UNKNOWN;
+    unsigned int encoded = 0u;
+    unsigned int compressed = 0u;
+    const unsigned int answer = map_data_coded(encoding, compression, &encoded, &compressed);
+    return (answer == REDDO2D_READ)
+               ? map_gids_read(data, encoded, compressed, map->gids + layer->first, layer->count, read->owner)
+               : answer;
 }

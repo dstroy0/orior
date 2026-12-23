@@ -56,6 +56,11 @@ typedef struct
 // the top of a gid with its flips
 #define MAP_GID_TOP 4294967295.0
 
+// The bytes between the numbers of CSV data, the digits of a number, and the most digits of a gid
+#define MAP_CSV_BETWEEN ", \t\r\n"
+#define MAP_DIGITS "0123456789"
+#define MAP_GID_DIGITS 10u
+
 // a color that keeps each color that it multiplies, white with its alpha whole
 #define MAP_TINT_NONE 0xffffffffu
 
@@ -115,6 +120,16 @@ unsigned int map_object_put(MapRead *read, unsigned int node);
 // The data `data` of the last layer of the map, in the encoding `encoding` with the compression `compression`. The
 // answer is as above
 unsigned int map_data_read(MapRead *read, StatementWord data, StatementWord encoding, StatementWord compression);
+// The words `encoding` and `compression` of the data of a layer as the codes of map_data.h, REDDO2D_MAP_CSV or
+// REDDO2D_MAP_BASE64 and the compression. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a word that Tiled does not
+// write or CSV with a compression
+unsigned int map_data_coded(StatementWord encoding, StatementWord compression, unsigned int *encoding_out,
+                            unsigned int *compression_out);
+// The bytes `data` in those codes into the `places` gids at `gids`. A compression takes one cell of the temporary tier
+// from `owner`, and gives it back. The answer is REDDO2D_READ, REDDO2D_NUMBER for data that does not read,
+// REDDO2D_RANGE for another count of tiles, or REDDO2D_NO_CELL
+unsigned int map_gids_read(StatementWord data, unsigned int encoding, unsigned int compression, embed_u32 *gids,
+                           unsigned int places, const CellOwner *owner);
 
 // The parse of a file: its source, its XML where it is TMX, and the cell of its tables
 typedef struct
