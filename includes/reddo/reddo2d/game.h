@@ -361,13 +361,26 @@ typedef struct
     unsigned int at;
 } Reddo2dVariable;
 
-// An instance at the start of the game: the place of its object, and its place in 16.16. Then its line, and the
-// place of its line in the text
+// The values of an instance at the start of the game, each at its place in Reddo2dPlacement
+#define REDDO2D_PLACEMENT_DEPTH 0u
+#define REDDO2D_PLACEMENT_VISIBLE 1u
+#define REDDO2D_PLACEMENT_IMAGE_SPEED 2u
+#define REDDO2D_PLACEMENT_IMAGE_XSCALE 3u
+#define REDDO2D_PLACEMENT_IMAGE_YSCALE 4u
+#define REDDO2D_PLACEMENT_IMAGE_ANGLE 5u
+#define REDDO2D_PLACEMENT_IMAGE_ALPHA 6u
+#define REDDO2D_PLACEMENT_VALUES 7u
+
+// An instance at the start of the game: the place of its object, and its place in 16.16. Then its values in 16.16,
+// and a bit for each value that its line gives. After the read, each other value is that of the object. Then its
+// line, and the place of its line in the text
 typedef struct
 {
     unsigned int object;
     embed_i32 x;
     embed_i32 y;
+    embed_i32 value[REDDO2D_PLACEMENT_VALUES];
+    unsigned int given;
     unsigned int line;
     unsigned int at;
 } Reddo2dPlacement;

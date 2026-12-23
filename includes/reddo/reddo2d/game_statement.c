@@ -88,6 +88,23 @@ const StatementKey g_game_object_keys[] = {
 const unsigned int g_game_object_keys_count =
     (unsigned int)(sizeof(g_game_object_keys) / sizeof(g_game_object_keys[0]));
 
+// The keys of an instance, each a value of REDDO2D_PLACEMENT_*. Then the value of the object that each of them takes
+// the place of
+const StatementKey g_game_instance_keys[] = {
+    {"depth", REDDO2D_PLACEMENT_DEPTH, STATEMENT_NUMBER, 0u},
+    {"visible", REDDO2D_PLACEMENT_VISIBLE, STATEMENT_TRUTH, 0u},
+    {"image_speed", REDDO2D_PLACEMENT_IMAGE_SPEED, STATEMENT_NUMBER, 0u},
+    {"image_xscale", REDDO2D_PLACEMENT_IMAGE_XSCALE, STATEMENT_NUMBER, 0u},
+    {"image_yscale", REDDO2D_PLACEMENT_IMAGE_YSCALE, STATEMENT_NUMBER, 0u},
+    {"image_angle", REDDO2D_PLACEMENT_IMAGE_ANGLE, STATEMENT_NUMBER, 0u},
+    {"image_alpha", REDDO2D_PLACEMENT_IMAGE_ALPHA, STATEMENT_NUMBER, 0u},
+};
+const unsigned int g_game_instance_keys_count =
+    (unsigned int)(sizeof(g_game_instance_keys) / sizeof(g_game_instance_keys[0]));
+static const unsigned int s_placement_objects[REDDO2D_PLACEMENT_VALUES] = {
+    REDDO2D_OBJECT_DEPTH,        REDDO2D_OBJECT_VISIBLE,     REDDO2D_OBJECT_IMAGE_SPEED, REDDO2D_OBJECT_IMAGE_XSCALE,
+    REDDO2D_OBJECT_IMAGE_YSCALE, REDDO2D_OBJECT_IMAGE_ANGLE, REDDO2D_OBJECT_IMAGE_ALPHA};
+
 // The values of an object with no parent, in 16.16: visible, an image speed of 1, a scale of 1, full opacity, and a
 // gravity that goes down. An object has no pushbox, and its root motion and its ragdoll are off. The drives of a
 // ragdoll close a quarter of their gap in each step and have the critical damping. Each joint keeps half of the
@@ -294,39 +311,59 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     return answer;
 }
 
-// A variable or an instance: its value or its place, and the place of its line. After the sort of the names, the
-// read reads that line again for its object. The answer is REDDO2D_READ, or a refusal
-static unsigned int game_named_read(const GameRead *read, unsigned int statement, const StatementWord *words,
-                                    unsigned int count, unsigned int at)
+// An instance: its place, its keys, and the place of its line. After the sort of the names, the read reads that line
+// again for its object. The answer is REDDO2D_READ, or a refusal
+static unsigned int game_instance_read(const GameRead *read, const StatementWord *words, unsigned int count,
+                                       unsigned int at)
+{
+    Reddo2dGame *const game = read->game;
+    if (count < 4u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    double place[2] = {0.0, 0.0};
+    unsigned int answer = statement_number(words[2], &place[0]);
+    answer = (answer == REDDO2D_READ) ? statement_number(words[3], &place[1]) : answer;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    if (game->count.placements == game->room.placements)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    Reddo2dPlacement *const placement = &game->placements[game->count.placements];
+    *placement = (Reddo2dPlacement){.object = REDDO2D_NONE, .line = read->line, .at = at};
+    double number[REDDO2D_PLACEMENT_VALUES] = {0.0};
+    const StatementRecord record = statement_record(STATEMENT_KEYS(g_game_instance_keys), number, &placement->given);
+    answer = statement_fixed(place[0], &placement->x);
+    answer = (answer == REDDO2D_READ) ? statement_fixed(place[1], &placement->y) : answer;
+    // no key of an instance takes a word of a table
+    answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, NULL, words + 4u, count - 4u, &record) : answer;
+    for (unsigned int value = 0u; (answer == REDDO2D_READ) && (value < REDDO2D_PLACEMENT_VALUES); value += 1u)
+    {
+        answer = statement_fixed(number[value], &placement->value[value]);
+    }
+    const double alpha = number[REDDO2D_PLACEMENT_IMAGE_ALPHA];
+    answer = ((answer == REDDO2D_READ) && ((alpha < 0.0) || (alpha > 1.0))) ? REDDO2D_RANGE : answer;
+    game->count.placements += (answer == REDDO2D_READ) ? 1u : 0u;
+    return answer;
+}
+
+// A variable: its value, and the place of its line. After the sort of the names, the read reads that line again for
+// its object. The answer is REDDO2D_READ, or a refusal
+static unsigned int game_variable_read(const GameRead *read, const StatementWord *words, unsigned int count,
+                                       unsigned int at)
 {
     Reddo2dGame *const game = read->game;
     if (count != 4u)
     {
         return REDDO2D_WORD_COUNT;
     }
-    double numbers[2] = {0.0, 0.0};
-    unsigned int answer = REDDO2D_READ;
-    for (unsigned int word = (statement == GAME_STATEMENT_VARIABLE) ? 3u : 2u; word < 4u; word += 1u)
-    {
-        answer = (answer == REDDO2D_READ) ? statement_number(words[word], &numbers[word - 2u]) : answer;
-    }
+    double number = 0.0;
+    unsigned int answer = statement_number(words[3], &number);
     if (answer != REDDO2D_READ)
     {
-        return answer;
-    }
-    if (statement == GAME_STATEMENT_INSTANCE)
-    {
-        if (game->count.placements == game->room.placements)
-        {
-            return REDDO2D_TABLE_FULL;
-        }
-        Reddo2dPlacement *const placement = &game->placements[game->count.placements];
-        answer = statement_fixed(numbers[0], &placement->x);
-        answer = (answer == REDDO2D_READ) ? statement_fixed(numbers[1], &placement->y) : answer;
-        placement->object = REDDO2D_NONE;
-        placement->line = read->line;
-        placement->at = at;
-        game->count.placements += (answer == REDDO2D_READ) ? 1u : 0u;
         return answer;
     }
     if (game->count.variables == game->room.variables)
@@ -339,7 +376,7 @@ static unsigned int game_named_read(const GameRead *read, unsigned int statement
     }
     Reddo2dVariable *const variable = &game->variables[game->count.variables];
     answer = statement_name_set(variable->name, words[2]);
-    answer = (answer == REDDO2D_READ) ? statement_fixed(numbers[1], &variable->value) : answer;
+    answer = (answer == REDDO2D_READ) ? statement_fixed(number, &variable->value) : answer;
     variable->object = REDDO2D_NONE;
     variable->line = read->line;
     variable->at = at;
@@ -413,6 +450,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_file_read(read, words, count, game->sounds, &game->count.sounds, game->room.sounds);
     case GAME_STATEMENT_OBJECT:
         return game_object_read(read, words, count, at);
+    case GAME_STATEMENT_INSTANCE:
+        return game_instance_read(read, words, count, at);
     case GAME_STATEMENT_FONT:
         return game_font_read(read, words, count);
     case GAME_STATEMENT_LIGHT:
@@ -430,7 +469,7 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_head_kept(read, REDDO2D_HEAD_LIGHT_SCALE, at,
                               game_scale_read(words, count, 0.0625, 1.0, &game->light_scale));
     default:
-        return game_named_read(read, statement, words, count, at);
+        return game_variable_read(read, words, count, at);
     }
 }
 
@@ -521,6 +560,17 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
     const unsigned int length =
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = object->light, .cap = REDDO2D_CHAIN_BYTES);
     return game_kind_named(game, (StatementWord){object->light, length}, REDDO2D_GAME_LIGHT, &object->lamp);
+}
+
+// each value of the instance `placement` that its line does not give, taken from its object
+static void game_placement_filled(const Reddo2dGame *game, Reddo2dPlacement *placement)
+{
+    const embed_i32 *const from = game->objects[placement->object].value;
+    for (unsigned int value = 0u; value < REDDO2D_PLACEMENT_VALUES; value += 1u)
+    {
+        const int given = ((placement->given >> value) & 1u) != 0u;
+        placement->value[value] = given ? placement->value[value] : from[s_placement_objects[value]];
+    }
 }
 
 // the order of two variables by the place of their object
@@ -630,6 +680,10 @@ unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned
         answer = game_object_parented(game, at);
         answer = (answer == REDDO2D_READ) ? game_object_variables(game, at, line_out) : answer;
         answer = (answer == REDDO2D_READ) ? game_object_bound(game, at, line_out) : answer;
+    }
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.placements); at += 1u)
+    {
+        game_placement_filled(game, &game->placements[at]);
     }
     return (answer == REDDO2D_READ) ? game_casters_checked(game, line_out) : answer;
 }

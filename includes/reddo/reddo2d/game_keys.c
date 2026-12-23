@@ -22,7 +22,7 @@ typedef struct
 static const GameKeysShape s_shapes[GAME_STATEMENTS] = {
     {{"name", NULL, NULL}, 1u, 0u},        {{"width", "height", NULL}, 2u, 0u}, {{"speed", NULL, NULL}, 1u, 0u},
     {{"name", "path", NULL}, 2u, 0u},      {{"name", "path", NULL}, 2u, 0u},    {{"name", NULL, NULL}, 1u, 2u},
-    {{"object", "name", "value"}, 3u, 0u}, {{"object", "x", "y"}, 3u, 0u},      {{"path", "size", NULL}, 2u, 0u},
+    {{"object", "name", "value"}, 3u, 0u}, {{"object", "x", "y"}, 3u, 4u},      {{"path", "size", NULL}, 2u, 0u},
     {{"name", "path", NULL}, 2u, 0u},      {{"name", "kind", NULL}, 2u, 3u},    {{"light", "x", "y"}, 3u, 0u},
     {{"index", "mode", NULL}, 2u, 3u},     {{"object", "x", "y"}, 3u, 0u},      {{"scale", NULL, NULL}, 1u, 0u},
     {{"scale", NULL, NULL}, 1u, 0u}};
@@ -129,6 +129,11 @@ unsigned int reddo2d_game_keys(const Reddo2dGameCfg *args)
     {
         keys = g_game_object_keys;
         keys_count = g_game_object_keys_count;
+    }
+    if (statement == GAME_STATEMENT_INSTANCE)
+    {
+        keys = g_game_instance_keys;
+        keys_count = g_game_instance_keys_count;
     }
     if (statement == GAME_STATEMENT_LIGHT)
     {

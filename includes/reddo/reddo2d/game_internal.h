@@ -44,9 +44,12 @@ typedef struct
 
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;
-// the keys of an object and their count (game_statement.c), then the keys of a light and their count (game_light.c)
+// The keys of an object and their count, and the keys of an instance and their count (game_statement.c). Then the
+// keys of a light and their count (game_light.c)
 extern const StatementKey g_game_object_keys[];
 extern const unsigned int g_game_object_keys_count;
+extern const StatementKey g_game_instance_keys[];
+extern const unsigned int g_game_instance_keys_count;
 extern const StatementKey g_game_light_keys[];
 extern const unsigned int g_game_light_keys_count;
 

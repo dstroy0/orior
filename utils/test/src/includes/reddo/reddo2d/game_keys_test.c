@@ -10,7 +10,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 static const char s_text[] = "game keys\n"
-                             "instance hero 16 12\n"
+                             "instance hero 16 12 image_angle 45\n"
                              "object hero sprite_index dot.move light torch light_x -4 caster_layers far depth 2\n"
                              "blend_style 1 additive mask r inverted\n"
                              "light torch spot color ff8000 intensity 2\n"
@@ -76,9 +76,10 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    cli_check((keys_read(2u) == REDDO2D_READ) && (s_count == 3u) && row_holds("object", "hero", 0u) &&
-                  row_holds("x", "16", 0u) && row_holds("y", "12", 0u),
-              "an instance gives its object, x and y by their place");
+    cli_check((keys_read(2u) == REDDO2D_READ) && (s_count == 10u) && row_holds("object", "hero", 0u) &&
+                  row_holds("x", "16", 0u) && row_holds("y", "12", 0u) && row_holds("image_angle", "45", 1u) &&
+                  row_empty("image_xscale"),
+              "an instance gives its object, x and y by their place, then each key of its table");
     cli_check((keys_read(3u) == REDDO2D_READ) && row_holds("name", "hero", 0u) &&
                   row_holds("sprite_index", "dot.move", 1u) && row_holds("light_x", "-4", 1u) &&
                   row_holds("depth", "2", 1u) && row_empty("light_y") && row_empty("solid"),

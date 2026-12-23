@@ -317,6 +317,26 @@ void world_compacted(Reddo2dWorld *world)
     world->count = kept;
 }
 
+// The instance `placement` of the start of the game, with the values that the game gives it. Its create runs after
+static void world_placed(Reddo2dWorld *world, const Reddo2dPlacement *placement)
+{
+    const unsigned int row = world_made(world, placement->object, placement->x, placement->y);
+    if (row == REDDO2D_NONE)
+    {
+        return;
+    }
+    const embed_i32 *const value = placement->value;
+    world->flags[row] =
+        (world->flags[row] & ~REDDO2D_VISIBLE) | ((value[REDDO2D_PLACEMENT_VISIBLE] != 0) ? REDDO2D_VISIBLE : 0u);
+    world_variable_put(world, row, REDDO2D_VARIABLE_DEPTH, value[REDDO2D_PLACEMENT_DEPTH]);
+    world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_SPEED, value[REDDO2D_PLACEMENT_IMAGE_SPEED]);
+    world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_XSCALE, value[REDDO2D_PLACEMENT_IMAGE_XSCALE]);
+    world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_YSCALE, value[REDDO2D_PLACEMENT_IMAGE_YSCALE]);
+    world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ANGLE, value[REDDO2D_PLACEMENT_IMAGE_ANGLE]);
+    world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_ALPHA, value[REDDO2D_PLACEMENT_IMAGE_ALPHA]);
+    world_kind_run(world, row, REDDO2D_EVENT_CREATE);
+}
+
 unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
 {
     Reddo2dWorld *const world = args->world;
@@ -357,6 +377,10 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     {
         world->turns |= (game->objects[object].value[REDDO2D_OBJECT_IMAGE_ANGLE] != 0) ? 1u : 0u;
     }
+    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
+    {
+        world->turns |= (game->placements[at].value[REDDO2D_PLACEMENT_IMAGE_ANGLE] != 0) ? 1u : 0u;
+    }
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
         const Reddo2dAction *const action = &game->rules[rule].action;
@@ -388,9 +412,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     }
     for (unsigned int at = 0u; at < game->count.placements; at += 1u)
     {
-        const Reddo2dPlacement *const placement = &game->placements[at];
-        (void)EMBED_CALL(reddo2d_world_created, Reddo2dWorldCfg, .world = world, .object = placement->object,
-                         .x = placement->x, .y = placement->y);
+        world_placed(world, &game->placements[at]);
     }
     if (rooms)
     {

@@ -397,8 +397,20 @@ have the name of a variable that the world keeps.
 
 ## Instances
 
-`instance <object> <x> <y>` puts an instance of the object at the place when the game starts, in the room where the
-game starts. The objects of the first room come after them.
+`instance <object> <x> <y>` and its keys put an instance of the object at the place when the game starts, in the room
+where the game starts. The objects of the first room come after them. The keys are these:
+
+| Key | Value |
+|---|---|
+| `depth` | the depth of the instance |
+| `visible` | a truth: the instance draws |
+| `image_speed` | the speed of its image |
+| `image_xscale`, `image_yscale` | its scales |
+| `image_angle` | its turn in degrees |
+| `image_alpha` | its opacity, from 0 to 1 |
+
+Each key takes the place of the value of the object for that instance alone. An instance with no key has the value of
+its object. The create event of the instance runs after its values.
 
 ## Lights
 

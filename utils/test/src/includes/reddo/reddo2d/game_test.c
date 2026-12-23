@@ -125,6 +125,36 @@ static void head_checked(void)
               "an instance finds its object and keeps its place in 16.16");
 }
 
+// the value `value` of the instance `at` at the start of the game
+static embed_i32 placed_of(unsigned int at, unsigned int value)
+{
+    return s_game.placements[at].value[value];
+}
+
+// An instance takes each value that its line does not give from its object
+static void placements_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(read_of("game g\nobject a depth 7 image_xscale 3 image_alpha 0.5\nobject a.b image_angle 30\n"
+                      "instance a 1 2 image_xscale -2 image_yscale 0.5 image_angle 90 depth -4 visible false\n"
+                      "instance a.b 3 4 image_alpha 0.25 image_speed 2\n",
+                      &line) == REDDO2D_READ,
+              "the keys of an instance line read");
+    cli_check((placed_of(0u, REDDO2D_PLACEMENT_IMAGE_XSCALE) == REDDO2D_FIXED(-2)) &&
+                  (placed_of(0u, REDDO2D_PLACEMENT_IMAGE_YSCALE) == REDDO2D_FIXED(1) / 2) &&
+                  (placed_of(0u, REDDO2D_PLACEMENT_IMAGE_ANGLE) == REDDO2D_FIXED(90)) &&
+                  (placed_of(0u, REDDO2D_PLACEMENT_DEPTH) == REDDO2D_FIXED(-4)) &&
+                  (placed_of(0u, REDDO2D_PLACEMENT_VISIBLE) == 0),
+              "an instance keeps each value of its line");
+    cli_check((placed_of(1u, REDDO2D_PLACEMENT_IMAGE_XSCALE) == REDDO2D_FIXED(3)) &&
+                  (placed_of(1u, REDDO2D_PLACEMENT_IMAGE_ANGLE) == REDDO2D_FIXED(30)) &&
+                  (placed_of(1u, REDDO2D_PLACEMENT_IMAGE_ALPHA) == REDDO2D_FIXED(1) / 4) &&
+                  (placed_of(1u, REDDO2D_PLACEMENT_IMAGE_SPEED) == REDDO2D_FIXED(2)) &&
+                  (placed_of(1u, REDDO2D_PLACEMENT_DEPTH) == REDDO2D_FIXED(7)) &&
+                  (placed_of(1u, REDDO2D_PLACEMENT_VISIBLE) != 0),
+              "each other value comes from its object, which has it from its parent");
+}
+
 static void objects_checked(void)
 {
     const Reddo2dObject *const actor = object_of("actor");
@@ -577,6 +607,13 @@ static void refusals_checked(void)
               "a multiply with a unit is a refusal");
     cli_check(refused("game g\nobject a\ncreate skeleton_bone_state_set(a.foot 1 2)\n", REDDO2D_UNKNOWN, 3u),
               "a bone state in an event with no instance is a refusal");
+    cli_check(refused("game g\nobject a\ninstance a 1\n", REDDO2D_WORD_COUNT, 3u) &&
+                  refused("game g\nobject a\ninstance a 1 2 hspeed 3\n", REDDO2D_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\ninstance a 1 2 image_angle\n", REDDO2D_WORD_COUNT, 3u) &&
+                  refused("game g\nobject a\ninstance a 1 2 image_angle x\n", REDDO2D_NUMBER, 3u) &&
+                  refused("game g\nobject a\ninstance a 1 2 depth 1 depth 2\n", REDDO2D_TWICE, 3u) &&
+                  refused("game g\nobject a\ninstance a 1 2 image_alpha 1.5\n", REDDO2D_RANGE, 3u),
+              "a wrong key of an instance is a refusal at its line");
     cli_check(refused("game g\nobject a\ncreate instance.create(a relative 1 2)\n", REDDO2D_UNKNOWN, 3u),
               "a relative make in an event with no instance is a refusal");
     cli_check(refused("game g\nobject a\npad.9.dpleft.down a.destroy\n", REDDO2D_UNKNOWN, 3u),
@@ -768,5 +805,6 @@ int program_main(int word_count, char **words)
     lights_checked();
     light_refusals_checked();
     bound_lights_checked();
+    placements_checked();
     return cli_on_check();
 }

@@ -183,6 +183,33 @@ static void turns_checked(void)
               "the turn of a row moves with its row");
 }
 
+// Two instances with values on their own lines. The rule of the create multiplies a value that the object gives
+static const char s_placed_text[] = "game placed\n"
+                                    "atlas a a.atlas\n"
+                                    "object hero sprite_index a.hero image_xscale 3\n"
+                                    "object still sprite_index a.hero\n"
+                                    "instance hero 20 20 image_angle 90 image_yscale -2 image_alpha 0.5 depth 9\n"
+                                    "instance still 40 20 image_xscale 2 visible false image_speed 0.5\n"
+                                    "create.hero self.image_xscale.multiply(2)\n";
+
+static void placed_checked(void)
+{
+    cli_check(begun(s_placed_text) == REDDO2D_READ, "the world of two instances with keys begins");
+    const unsigned int hero = row_of("hero");
+    const unsigned int still = row_of("still");
+    cli_check(turn_is(hero, REDDO2D_FIXED(90), 0, REDDO2D_FIXED(1)) &&
+                  (s_world.image_yscale[hero] == REDDO2D_FIXED(-2)) &&
+                  (s_world.image_alpha[hero] == REDDO2D_FIXED(1) / 2) && (s_world.depth[hero] == REDDO2D_FIXED(9)),
+              "an instance begins with the values of its line");
+    cli_check(s_world.image_xscale[hero] == REDDO2D_FIXED(6),
+              "the create of an instance runs after its values, and a value with no key is that of the object");
+    cli_check((s_world.image_xscale[still] == REDDO2D_FIXED(2)) && turn_is(still, 0, REDDO2D_FIXED(1), 0) &&
+                  ((s_world.flags[still] & REDDO2D_VISIBLE) == 0u) && ((s_world.flags[hero] & REDDO2D_VISIBLE) != 0u) &&
+                  (s_world.image_speed[still] == REDDO2D_FIXED(1) / 2),
+              "each instance has the values of its own line");
+    cli_check(s_world.turns != 0u, "a turn of an instance line turns the draw on");
+}
+
 static void digests_checked(void)
 {
     unsigned char quarter[REDDO2D_DIGEST_BYTES];
@@ -296,6 +323,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     turns_checked();
+    placed_checked();
     digests_checked();
     boxes_checked();
     ways_checked();
