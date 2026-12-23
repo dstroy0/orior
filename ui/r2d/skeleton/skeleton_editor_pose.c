@@ -245,6 +245,7 @@ static int pose_sheet_drawn(void)
 static void pose_bones_posed(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
+    editor->pose_serial += 1ULL;
     if (editor->pose_sheet.pose_bake.cell == NULL)
     {
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_editor_mesh_text,

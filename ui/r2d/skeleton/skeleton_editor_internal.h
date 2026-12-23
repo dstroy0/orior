@@ -184,6 +184,8 @@ typedef struct
     unsigned int change_at;
     // a count that grows as the changes of the bones do
     unsigned long long change_serial;
+    // a count that grows with each read or pose of the frame on show
+    unsigned long long pose_serial;
     int auto_key;
     // whether Pixels is on, 1 or 0
     int pixels;
@@ -913,6 +915,17 @@ void skeleton_editor_constraint_keying(void);
 int skeleton_editor_constraint_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
                                    unsigned int *any);
 void skeleton_editor_constraint_keyed(int written);
+// The position `value` for the path constraint at the place `constraint`, whose statement is at the line `line` from 1.
+// Setup mode writes it. Animate mode holds it as a change, or keys it with Auto Key. `drag` is the step of undo. 1
+// where the text changed
+int skeleton_editor_constraint_positioned(unsigned int constraint, unsigned int line, double value, unsigned int drag);
+// The position handles of the selected path, with their count into `count_out` (skeleton_editor_position.c). The next
+// calls are in that file too. They give 1 while a press holds a handle, move it to `x`, `y` of `args`, and end the
+// press. The move gives 1 where the view changes
+const R2dSkeletonPosition *skeleton_editor_positions(unsigned int *count_out);
+int skeleton_editor_position_held(void);
+int skeleton_editor_position_dragged(const R2dSkeletonEditorCfg *args);
+void skeleton_editor_position_released(void);
 // The properties of the picked `slot` into `shown_out` (skeleton_editor_slot.c). The next calls are in that file too
 void skeleton_editor_slot_shown(R2dSkeletonSlotShown *shown_out);
 // The color 0xRRGGBBAA of the picked `slot`, or its dark color 0xRRGGBB where `dark` is 1. Setup mode writes it, and

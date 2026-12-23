@@ -220,6 +220,16 @@ typedef struct
 #define R2D_SKELETON_SLOT_PARTS 2u
 #define R2D_SKELETON_SLOT_BLENDS 4u
 
+// The position handle of a path constraint on the selected path, in the units of the pose. The places are those that
+// reddo2d_path.handle gives (pose.h). `open` is 1 where the path has lines past its ends. `bone` is the first bone of
+// the constraint, whose color the handle takes
+typedef struct
+{
+    float places[REDDO2D_PATH_PLACES];
+    int open;
+    unsigned int bone;
+} R2dSkeletonPosition;
+
 // the color 0xRRGGBBAA of a bone, 1 where a constraint moves it, and its icon, empty for the shape of a bone
 typedef struct
 {
@@ -828,6 +838,9 @@ typedef struct
     unsigned int handle_lit;
     // the tip of a selected bone under the pointer, which a press takes for its length, and NULL for none
     const float *bone_tip;
+    // the position handles of the selected path, and their count
+    const R2dSkeletonPosition *positions;
+    unsigned int position_count;
     // the tool before the one on now, which a press of the right button in the viewport picks
     unsigned int tool_last;
     unsigned int path_editing;
@@ -2205,6 +2218,19 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneNs r2d_skeleton_bone EMBED_UNUSED = {
     .created = r2d_skeleton_bone_created,
     .tipped = r2d_skeleton_bone_tipped,
     .pointed = r2d_skeleton_bone_pointed,
+};
+
+// A press at `x`, `y` on a position handle of the selected path, inside `grip` of it. The drag then moves the position
+// of its constraint along the path. 1, or 0 where the press is on none (skeleton_editor_position.c)
+int r2d_skeleton_position_pressed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*pressed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonPositionNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonPositionNs, pressed);
+EMBED_TABLE_STORAGE R2dSkeletonPositionNs r2d_skeleton_position EMBED_UNUSED = {
+    .pressed = r2d_skeleton_position_pressed,
 };
 
 // The tools of Edit Path of Spine. New makes the path again from new knots. Create puts a knot on a curve, and Delete

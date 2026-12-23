@@ -197,6 +197,10 @@ static int drag_moved(const R2dSkeletonEditorCfg *args)
     {
         return skeleton_editor_bone_dragged(args);
     }
+    if (skeleton_editor_position_held())
+    {
+        return skeleton_editor_position_dragged(args);
+    }
     if (skeleton_editor_mesh_held())
     {
         return skeleton_editor_mesh_dragged(args->x, args->y, args->grip, args->keep);
@@ -284,6 +288,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     skeleton_editor_values_released();
     skeleton_editor_compensate_released();
     skeleton_editor_bone_released();
+    skeleton_editor_position_released();
     skeleton_editor_picks_released();
     skeleton_editor_vertices_released();
     skeleton_editor_region_released();

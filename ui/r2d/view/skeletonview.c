@@ -497,6 +497,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         {
             return taken;
         }
+        if (EMBED_CALL(skeletonview_position_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) !=
+            WORK_PASSED)
+        {
+            return WORK_TAKEN;
+        }
     }
     // Edit Path and Edit Mesh take each press in the viewport, a double press too
     if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && ((shown.path_editing | shown.mesh.editing) != 0u))

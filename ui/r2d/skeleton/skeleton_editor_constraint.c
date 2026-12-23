@@ -667,11 +667,28 @@ static int constraint_written(const ConstraintRule *rule, double value, unsigned
                                          drag);
 }
 
+// The timelines of the bits `bits` of the constraint at the place `constraint` made changes, whose values are in the
+// table. They take a key where Auto Key is on or `keys` is 1. `drag` is the step of undo. 1 where the text changed
+static int constraint_held_put(unsigned int constraint, unsigned int bits, int keys, unsigned int drag)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    // a change of another frame went with that frame
+    editor->change_at = editor->at;
+    s_constraint.changed[constraint] |= bits;
+    s_constraint.serial += 1ULL;
+    if (keys || (editor->auto_key != 0))
+    {
+        s_constraint.keying[constraint] |= bits;
+        return skeleton_editor_visible_key(drag);
+    }
+    skeleton_editor_frame_read();
+    return 0;
+}
+
 // The timelines of the bits `bits` of the picked constraint as changes, from the values of the read. They take a key
 // where Auto Key is on or `keys` is 1. 1 where the text changed
 static int constraint_changed(unsigned int bits, int keys)
 {
-    SkeletonEditor *const editor = &g_skeleton_editor;
     const ConstraintRead *const read = &s_constraint.read;
     for (unsigned int line = 0u; line < CONSTRAINT_TIMELINES; line += 1u)
     {
@@ -684,17 +701,26 @@ static int constraint_changed(unsigned int bits, int keys)
             s_constraint.change[read->constraint][value] = (float)read->values[value];
         }
     }
-    // a change of another frame went with that frame
-    editor->change_at = editor->at;
-    s_constraint.changed[read->constraint] |= bits;
-    s_constraint.serial += 1ULL;
-    if (keys || (editor->auto_key != 0))
+    return constraint_held_put(read->constraint, bits, keys, VIEW_DRAG_NONE);
+}
+
+int skeleton_editor_constraint_positioned(unsigned int constraint, unsigned int line, double value, unsigned int drag)
+{
+    if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP)
     {
-        s_constraint.keying[read->constraint] |= bits;
-        return skeleton_editor_visible_key(VIEW_DRAG_NONE);
+        char word[R2D_SKELETON_FIELD_BYTES];
+        VerbaLinea out = mmgr_line_over(word, sizeof(word));
+        statement_value_put(&out, value);
+        (void)mmgr_line_finish(&out);
+        return skeleton_editor_line_word_put(g_skeleton_editor.key, line, "position", word, drag);
     }
-    skeleton_editor_frame_read();
-    return 0;
+    if (!skeleton_editor_inherit_animates() || (constraint >= REDDO2D_CONSTRAINTS))
+    {
+        return 0;
+    }
+    // a position is a few lengths of a path, far inside the range of a float
+    s_constraint.change[constraint][REDDO2D_PATH_POSITION] = (float)value;
+    return constraint_held_put(constraint, CONSTRAINT_BIT(REDDO2D_TIMELINE_POSITION), 0, drag);
 }
 
 // The value `value` for the row `at`, and for each other weight with it where Link sliders is on. 1 where the text

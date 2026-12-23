@@ -178,6 +178,7 @@ void skeleton_editor_frame_read(void)
                              .at = at, .outlines_out = editor->outlines, .places_out = editor->outline_places,
                              .count = REDDO2D_SLOTS, .room = R2D_SKELETON_OUTLINE_VERTICES);
     editor->outline_count = outlined ? editor->head.outlines : 0u;
+    editor->pose_serial += 1ULL;
     skeleton_editor_changes_followed();
 }
 
@@ -239,6 +240,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);
+    unsigned int position_count = 0u;
+    const R2dSkeletonPosition *const positions = skeleton_editor_positions(&position_count);
     *args->shown_out = (R2dSkeletonEditorShown){
         .key = editor->key,
         .head = &editor->head,
@@ -331,6 +334,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .handles = skeleton_editor_handles(),
         .handle_lit = skeleton_editor_handle_lit(),
         .bone_tip = skeleton_editor_bone_tip(),
+        .positions = positions,
+        .position_count = position_count,
         .tool_last = editor->tool_last,
         // Edit Path shows only in setup mode, with a path, a `boundingbox` or a clip as the selection
         .path_editing =

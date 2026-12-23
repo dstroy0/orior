@@ -6932,6 +6932,84 @@ static void notes_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The position handle of the selected path: its place, a drag of it in each mode, and a press with Ctrl
+static void position_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                             const Palette *palette)
+{
+    static const char s_flume[] = "skeleton flume\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 10\n"
+                                  "bone root\n"
+                                  "bone root.arm x -6 length 2\n"
+                                  "slot root.rail attachment rail\n"
+                                  "skin default\n"
+                                  "attachment root.rail.rail path\n"
+                                  "vertices 4 -6 4 -6 4 -2 4 2 4 6 4 6\n"
+                                  "end\n"
+                                  "end\n"
+                                  "path follow bones root.arm target root.rail mixRotate 0 mixX 0 position 0.5\n"
+                                  "animation go\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    file_written("skel/flume.skeleton", s_flume);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/flume.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/flume.skeleton", s_flume, 1ULL);
+    (void)editor_stepped(key, "skel/flume.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "follow");
+    (void)editor_stepped(key, "skel/flume.skeleton");
+    cli_check(shown_read().position_count == 0u, "a path that is not the selection has no handle");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "rail");
+    (void)editor_stepped(key, "skel/flume.skeleton");
+    const R2dSkeletonEditorShown shown = shown_read();
+    // the frame begins at -8, and the middle of the path is at 4, 0
+    cli_check((shown.position_count == 1u) && (shown.positions[0].places[0] > 11.99f) &&
+                  (shown.positions[0].places[0] < 12.01f) && (shown.positions[0].places[1] > 7.99f) &&
+                  (shown.positions[0].places[1] < 8.01f) && (shown.positions[0].open != 0),
+              "the selected path has the handle of its constraint at the position");
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check(pixel_at(raster, arm_pixel(box, 4.0f), arm_row(box, 0.0f)) ==
+                  (0xff000000u | (shown.bone_looks[1].color >> 8u)),
+              "the handle has the color of the first bone of the constraint");
+    cli_check((arm_pressed(work, frame, glyphs, 4.0f, 0.0f, 0u) == WORK_TAKEN) &&
+                  (arm_moved(work, frame, glyphs, 6.0f, 3.0f) == WORK_EDITED) &&
+                  view_holds(key, "target root.rail mixRotate 0 mixX 0 position 0.75\n"),
+              "a drag puts the position at the place on the path nearest to the pointer");
+    (void)arm_moved(work, frame, glyphs, 4.0f, 12.0f);
+    cli_check(view_holds(key, "mixX 0 position 1.5\n"), "past the end of an open path the position goes on in a line");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "mixX 0 position 0.5\n"), "one undo takes back the whole drag");
+    (void)arm_pressed(work, frame, glyphs, 4.0f, 0.0f, MOD_CONTROL);
+    (void)arm_moved(work, frame, glyphs, 4.0f, 3.0f);
+    cli_check(view_holds(key, "mixX 0 position 0.5\n"), "a press with Ctrl passes the handle");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "go"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/flume.skeleton");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "rail");
+    (void)editor_stepped(key, "skel/flume.skeleton");
+    (void)arm_pressed(work, frame, glyphs, 4.0f, 0.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, 4.0f, -3.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const R2dSkeletonEditorShown changed = shown_read();
+    cli_check((changed.mode == R2D_SKELETON_EDITOR_ANIMATE) && view_holds(key, "mixX 0 position 0.5\n") &&
+                  !view_holds(key, "follow.position") && (changed.position_count == 1u) &&
+                  (changed.positions[0].places[1] > 4.99f) && (changed.positions[0].places[1] < 5.01f),
+              "in animate mode a drag is a change that no key holds, and the handle shows it");
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "follow.position(0.25)\n"), "K keys the position");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -7055,6 +7133,7 @@ int program_main(int word_count, char **words)
     settings_checked(&raster, &work, &frame, &glyphs, palette);
     bone_shape_checked(&raster, &work, &frame, &glyphs, palette);
     notes_checked(&raster, &work, &frame, &glyphs, palette);
+    position_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

@@ -747,6 +747,11 @@ A bone that a constraint moves is hollow in the viewport, and each other bone wi
 the tree, a bone has a link for each constraint that moves it, and a target has a crosshair. A press on one of these
 annotations selects its constraint.
 
+A selected path has a handle for each path constraint whose target it is. The handle is at the position of the
+constraint, in the color of its first bone. A drag of the handle changes the position. Past the ends of an open path the position
+goes on along the dashed lines. With Ctrl a press passes the handle, and takes a knot under it. In animate mode the new
+position is a change, which Auto Key or K keys.
+
 The pencil next to a name chooses another bone or target with the next press. The pencil of the bones of a transform or of
 a path constraint takes each press. The order of the presses is the order along the path. A second press on a
 bone takes it out. The button next to Child takes the second bone of an ik out. Space and Escape end the mode.

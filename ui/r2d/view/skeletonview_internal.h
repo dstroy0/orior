@@ -764,6 +764,11 @@ unsigned int skeletonview_choose_row_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_choose_viewport_press(const SkeletonviewCtx *args);
 void skeletonview_choose_draw(const SkeletonviewCtx *args);
 
+// The position handles of the selected path drawn (skeletonview_position.c). The next one takes a press in the viewport
+// that is on a handle, and gives WORK_PASSED for each other press
+void skeletonview_position_draw(const SkeletonviewCtx *args);
+unsigned int skeletonview_position_press(const SkeletonviewCtx *args);
+
 // The annotations of the row `at` of the tree, whose place is `rect`, drawn (skeletonview_notes.c). The next calls
 // give the one under the pointer, and press it
 void skeletonview_notes_draw(const SkeletonviewCtx *args);

@@ -210,6 +210,8 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_bone_shape_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
                    .color = color, .lit = (look != NULL) ? look->constrained : 0ULL);
     }
+    // the handles of a path take a press before the bones, and thus stand over them
+    EMBED_CALL(skeletonview_position_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
 }
 
 // The Favor group of the Graph: the mode button with the word of the mode, then the slider. The slider is a line
