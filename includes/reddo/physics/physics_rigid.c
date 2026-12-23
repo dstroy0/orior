@@ -246,11 +246,14 @@ static void rigid_row_moved(PhysicsRigid *rigid, unsigned int row)
 void physics_rigid_stepped(const PhysicsRigidCfg *args)
 {
     PhysicsRigid *const rigid = args->rigid;
+    rigid_forced_woken(rigid);
     rigid_frozen(rigid);
     rigid_contacts_made(rigid);
     rigid_contacts_prepared(rigid);
     for (unsigned int substep = 0u; substep < PHYSICS_SUBSTEPS; substep += 1u)
     {
+        // a body that wakes takes part from here on, and thus no impulse waits in a body that sleeps
+        rigid_touched_woken(rigid);
         for (unsigned int row = 0u; row < rigid->count; row += 1u)
         {
             if ((rigid_active(rigid, row) != 0u) && (rigid->type[row] == PHYSICS_RIGID_DYNAMIC))
@@ -260,6 +263,7 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
         }
         rigid_contacts_warmed(rigid);
         rigid_contacts_solved(rigid, 1);
+        rigid_touched_woken(rigid);
         for (unsigned int row = 0u; row < rigid->count; row += 1u)
         {
             if (rigid_active(rigid, row) != 0u)
@@ -271,6 +275,7 @@ void physics_rigid_stepped(const PhysicsRigidCfg *args)
     }
     rigid_contacts_bounced(rigid);
     rigid_contacts_kept(rigid);
+    rigid_islands_rested(rigid);
     const size_t bytes = rigid->count * sizeof(embed_i64);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_x, .val = 0, .bytes = bytes);
     (void)EMBED_CALL(memor.set, MemoriaCfg, .dst = rigid->force_y, .val = 0, .bytes = bytes);
@@ -289,18 +294,6 @@ void physics_rigid_pushed(const PhysicsRigidCfg *args)
     rigid->vspeed[row] += physics_scaled(args->y, rigid->inverse_y[row], 40u);
     rigid->turn[row] += physics_scaled(turned / (1LL << rigid->reach[row]), rigid->inverse_turn[row], 40u);
     physics_rigid_woken(args);
-}
-
-void physics_rigid_woken(const PhysicsRigidCfg *args)
-{
-    PhysicsRigid *const rigid = args->rigid;
-    const unsigned int island = rigid->island[args->row];
-    for (unsigned int row = 0u; row < rigid->count; row += 1u)
-    {
-        const unsigned int joined = (unsigned int)((row == args->row) || (rigid->island[row] == island));
-        rigid->flags[row] &= (joined != 0u) ? ~PHYSICS_RIGID_ASLEEP : ~0u;
-        rigid->rest[row] = (joined != 0u) ? 0u : rigid->rest[row];
-    }
 }
 
 // the order of two serials, the lower first
@@ -427,6 +420,7 @@ void physics_rigid_compacted(const PhysicsRigidCfg *args)
     {
         return;
     }
+    rigid_gone_woken(rigid, args->alive);
     rigid_islands_placed(rigid);
     rigid_columns_moved(rigid);
     rigid_contacts_moved(rigid);

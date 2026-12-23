@@ -102,4 +102,14 @@ void rigid_contacts_solved(PhysicsRigid *rigid, int push);
 void rigid_contacts_bounced(PhysicsRigid *rigid);
 void rigid_contacts_kept(PhysicsRigid *rigid);
 
+// The sleep of the bodies (physics_rigid_island.c). The first call joins the islands of the rows `one` and `other`
+// under the lower of their first rows. The next three wake the islands that sleep. One wakes those that an awake body
+// touches, and one those that a force acts on. One wakes those that touch a row whose bit 1 in `alive` is 0. The last
+// call ends a step: it makes the islands, counts the steps at rest, and puts the islands at rest to sleep
+void rigid_joined(PhysicsRigid *rigid, unsigned int one, unsigned int other);
+void rigid_touched_woken(PhysicsRigid *rigid);
+void rigid_forced_woken(PhysicsRigid *rigid);
+void rigid_gone_woken(PhysicsRigid *rigid, const embed_u32 *alive);
+void rigid_islands_rested(PhysicsRigid *rigid);
+
 #endif

@@ -429,7 +429,8 @@ static unsigned int rigid_sides_free(const PhysicsSurface *one, const PhysicsSur
     return ((takes != 0u) ? 0u : PHYSICS_CONTACT_ONE_FREE) | ((other_takes != 0u) ? 0u : PHYSICS_CONTACT_OTHER_FREE);
 }
 
-// the contact of `pair` into the table of the step, where its hulls are inside the margin
+// The contact of `pair` into the table of the step, where its hulls are inside the margin. Where no body of the pair is
+// awake, the contact that the step before kept stays, and a pair with none gets none
 static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
 {
     const PhysicsPiece *const piece = rigid_piece(rigid, pair->one, pair->piece_one);
@@ -438,13 +439,20 @@ static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
     const PhysicsSurface *const other_surface = &rigid->surfaces[other_piece->surface];
     const embed_i32 x = rigid_way(rigid->x[pair->other], rigid->x[pair->one]);
     const embed_i32 y = rigid_way(rigid->y[pair->other], rigid->y[pair->one]);
+    const PhysicsRigidKept *const kept = rigid_kept_found(rigid, pair);
+    const int still = (rigid_active(rigid, pair->one) | rigid_active(rigid, pair->other)) == 0u;
     PhysicsHull hull;
     PhysicsHull other_hull;
     PhysicsManifold manifold;
+    if (still && (kept == NULL))
+    {
+        return;
+    }
     rigid_hull_placed(rigid, pair->one, &piece->hull, 0, 0, &hull);
     rigid_hull_placed(rigid, pair->other, &other_piece->hull, x, y, &other_hull);
-    if (EMBED_CALL(physics_contact.touched, PhysicsContactCfg, .one = &hull, .other = &other_hull,
-                   .margin = PHYSICS_CONTACT_MARGIN, .manifold_out = &manifold) == 0u)
+    if ((EMBED_CALL(physics_contact.touched, PhysicsContactCfg, .one = &hull, .other = &other_hull,
+                    .margin = PHYSICS_CONTACT_MARGIN, .manifold_out = &manifold) == 0u) &&
+        !still)
     {
         return;
     }
@@ -452,13 +460,12 @@ static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
     embed_i64 back[2] = {-normal[0], -normal[1]};
     const unsigned int stays = rigid_piece_seams(rigid, pair->one, piece, &hull, &other_hull, 0, 0, normal) &
                                rigid_piece_seams(rigid, pair->other, other_piece, &other_hull, &hull, x, y, back);
-    if (stays == 0u)
+    if ((stays == 0u) && !still)
     {
         return;
     }
     // two edges give no contact, and thus one of the two units at most has a turn of its own
     const int turned = other_piece->ghosts != 0u;
-    const PhysicsRigidKept *const kept = rigid_kept_found(rigid, pair);
     const unsigned int touched = (kept != NULL) ? (kept->state & PHYSICS_CONTACT_TOUCHES) : 0u;
     PhysicsRigidContact *const contact = &rigid->contact[rigid->contacts];
     // each pair is in the table once, and thus the contacts stay inside their bound
@@ -483,6 +490,8 @@ static void rigid_contact_made(PhysicsRigid *rigid, const RigidPair *pair)
         contact->state |= (manifold.point[at].separation <= 0) ? PHYSICS_CONTACT_TOUCHES : 0u;
         rigid_point_made(rigid, contact, &manifold, at, x, y, kept);
     }
+    // a contact that sleeps keeps its state, but for the hit, which lasts for one step
+    contact->state = still ? (kept->state & ~PHYSICS_CONTACT_HIT) : contact->state;
     // a trigger has its state alone
     contact->count = ((contact->state & PHYSICS_CONTACT_TRIGGER) != 0u) ? 0u : manifold.count;
 }

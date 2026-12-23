@@ -3,7 +3,7 @@
 // physics_rigid.h: the bodies of a world, as columns with a row for each instance. A body has pieces, and each piece is
 // a hull with a surface. The step finds the contacts of the pieces. In PHYSICS_SUBSTEPS substeps it adds the forces,
 // solves the contacts, and moves and turns each body. The record belongs to the caller, near 4 MB at its static bounds,
-// and no call takes memory (physics_rigid.c, physics_rigid_pairs.c, physics_rigid_contact.c)
+// and no call takes memory (physics_rigid.c, physics_rigid_pairs.c, physics_rigid_contact.c, physics_rigid_island.c)
 #ifndef PHYSICS_RIGID_H
 #define PHYSICS_RIGID_H
 #include "physics_contact.h"
@@ -102,8 +102,9 @@ typedef struct
 } PhysicsPiece;
 
 // The rules of a world of bodies. The gravity is in 16.16 pixels for each square step. The speeds are in 16.16 pixels
-// for each step. `sleep_steps` is the count of the steps at rest before a sleep, 0 for no sleep. `matrix` holds, for
-// each layer, a bit for each layer that it hits
+// for each step. A body rests where no force acts on it and each of its two speeds is at most `sleep_speed`.
+// `sleep_steps` is the count of the steps at rest before a sleep, 0 for no sleep. `matrix` holds, for each layer, a bit
+// for each layer that it hits
 typedef struct
 {
     embed_i32 gravity_x;
@@ -188,6 +189,9 @@ typedef struct
 // The inverses are in 31.32, one for each axis. `linear_kept` and `angular_kept` are the parts of the speeds that one
 // substep keeps. `force` and `torque` are in 39.24, and a step sets them to 0 at its end.
 //
+// `rest` counts the steps at rest of a row. `island` is the lowest row of the bodies that touch each other, and the row
+// itself for a body alone.
+//
 // `piece_first` and `piece_count` are the pieces of a row in `pieces`. `fixed` holds the `fixed_count` pieces of the
 // ground. Then come the contacts of the step in the order of their keys, and those that the step before kept.
 //
@@ -258,7 +262,8 @@ embed_i64 physics_rigid_kept_part(const PhysicsRigidCfg *args);
 void physics_rigid_stepped(const PhysicsRigidCfg *args);
 // The impulse `x`, `y` in 39.24 on the row `row` at the place `at_x`, `at_y` of the room in 16.16. The row wakes
 void physics_rigid_pushed(const PhysicsRigidCfg *args);
-// The row `row` and each row of its island awake
+// The row `row` and each row of its island awake. For a static row, each island that touches it wakes. A caller that
+// gives a row a new place, a new speed or a new type wakes it
 void physics_rigid_woken(const PhysicsRigidCfg *args);
 // The rows without those whose bit 1 in `alive` is 0, in the same order, as world_compacted has it. The contacts and
 // the kept contacts of a row that goes go too, and the others name the new rows

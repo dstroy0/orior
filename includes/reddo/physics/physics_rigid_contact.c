@@ -8,6 +8,7 @@
 // An overlap goes by a soft spring that turns once in 8 substeps with a damping of 10. A pass with no push then takes
 // the speed of that spring off, and thus a body does not jump out of an overlap. The bounce goes in once, after the
 // substeps
+#include "memoria_operor/memoria_operor.h"
 #include "physics_rigid_internal.h"
 
 // The softness of a contact in 2.30: the push rate for each step, and the part of the mass that a pass takes. The last
@@ -16,11 +17,20 @@
 #define RIGID_MASS_PART 1011764717LL
 #define RIGID_IMPULSE_PART 61977107LL
 
-// whether the contact has points that take a force on one side at least
-static int contact_solves(const PhysicsRigidContact *contact)
+// the kept contacts of the step while the table of the step before still gives its own
+static PhysicsRigidKept s_kept[PHYSICS_RIGID_CONTACTS];
+
+// whether a body of the contact is awake
+static int contact_awake(const PhysicsRigid *rigid, const PhysicsRigidContact *contact)
+{
+    return (rigid_active(rigid, contact->one) | rigid_active(rigid, contact->other)) != 0u;
+}
+
+// whether the contact has an awake body, and points that take a force on one side at least
+static int contact_solves(const PhysicsRigid *rigid, const PhysicsRigidContact *contact)
 {
     const unsigned int free = PHYSICS_CONTACT_ONE_FREE | PHYSICS_CONTACT_OTHER_FREE;
-    return (contact->count != 0u) && ((contact->state & free) != free);
+    return (contact->count != 0u) && ((contact->state & free) != free) && contact_awake(rigid, contact);
 }
 
 // the inverse of the mass that the two sides of the contact show along the unit at their arms, in 31.32. A side that
@@ -146,7 +156,7 @@ void rigid_contacts_warmed(PhysicsRigid *rigid)
     for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
     {
         const PhysicsRigidContact *const contact = &rigid->contact[at];
-        const unsigned int points = contact_solves(contact) ? contact->count : 0u;
+        const unsigned int points = contact_solves(rigid, contact) ? contact->count : 0u;
         for (unsigned int each = 0u; each < points; each += 1u)
         {
             const PhysicsRigidPoint *const point = &contact->point[each];
@@ -240,7 +250,7 @@ void rigid_contacts_solved(PhysicsRigid *rigid, int push)
     for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
     {
         PhysicsRigidContact *const contact = &rigid->contact[at];
-        const unsigned int points = contact_solves(contact) ? contact->count : 0u;
+        const unsigned int points = contact_solves(rigid, contact) ? contact->count : 0u;
         for (unsigned int point = 0u; point < points; point += 1u)
         {
             contact_normal(rigid, contact, &contact->point[point], push);
@@ -261,7 +271,7 @@ void rigid_contacts_bounced(PhysicsRigid *rigid)
     for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
     {
         const PhysicsRigidContact *const contact = &rigid->contact[at];
-        const unsigned int points = (contact_solves(contact) && (contact->bounciness > 0)) ? contact->count : 0u;
+        const unsigned int points = (contact_solves(rigid, contact) && (contact->bounciness > 0)) ? contact->count : 0u;
         for (unsigned int each = 0u; each < points; each += 1u)
         {
             PhysicsRigidPoint *const point = &rigid->contact[at].point[each];
@@ -278,11 +288,34 @@ void rigid_contacts_bounced(PhysicsRigid *rigid)
     }
 }
 
+// the contact of the step before with the key of `contact`, at the place `from` of its table or past it. Each contact
+// that sleeps has one
+static unsigned int contact_kept_at(const PhysicsRigid *rigid, const PhysicsRigidContact *contact, unsigned int from)
+{
+    unsigned int at = from;
+    while (((at + 1u) < rigid->kept) && ((rigid->kept_contact[at].serial_one != contact->serial_one) ||
+                                         (rigid->kept_contact[at].serial_other != contact->serial_other) ||
+                                         (rigid->kept_contact[at].pieces != contact->pieces)))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
 void rigid_contacts_kept(PhysicsRigid *rigid)
 {
+    // both tables have the order of the keys, and thus one walk over the older one finds each contact that sleeps
+    unsigned int before = 0u;
     for (unsigned int at = 0u; at < rigid->contacts; at += 1u)
     {
         PhysicsRigidContact *const contact = &rigid->contact[at];
+        if (!contact_awake(rigid, contact))
+        {
+            before = contact_kept_at(rigid, contact, before);
+            s_kept[at] = rigid->kept_contact[before];
+            s_kept[at].state = contact->state;
+            continue;
+        }
         PhysicsRigidKept kept = {.serial_one = contact->serial_one,
                                  .serial_other = contact->serial_other,
                                  .pieces = contact->pieces,
@@ -296,7 +329,9 @@ void rigid_contacts_kept(PhysicsRigid *rigid)
         }
         contact->state &= ((contact->state & PHYSICS_CONTACT_TOUCHES) != 0u) ? ~0u : ~PHYSICS_CONTACT_HIT;
         kept.state = contact->state;
-        rigid->kept_contact[at] = kept;
+        s_kept[at] = kept;
     }
     rigid->kept = rigid->contacts;
+    (void)EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rigid->kept_contact, .src = s_kept,
+                     .bytes = rigid->kept * sizeof(PhysicsRigidKept));
 }
