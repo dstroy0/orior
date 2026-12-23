@@ -9,8 +9,7 @@
 //
 // The value of each bone then comes from its turned matrix under its turned parent, as the pose gives it
 // (pose_internal.h). Thus a parent that scales or reflects gives the right turn of the statement
-#include "edit.h"
-#include "pose_internal.h"
+#include "edit_internal.h"
 
 // the rounds of the descent at most, and the square of the reach at which the tip is at the pointer
 #define EDIT_CHAIN_ROUNDS 32u
@@ -117,7 +116,8 @@ unsigned int reddo2d_edit_chain_moved(const Reddo2dEditCfg *args)
         pose_values_found(parent, world, (int)chain->root[at], &before);
         pose_values_found(parent_turned, world_turned, (int)chain->root[at], &after);
         args->values_out[at] = chain->local[at];
-        args->values_out[at].rotation = chain->local[at].rotation + pose_wrapped(after.rotation - before.rotation);
+        args->values_out[at].rotation =
+            edit_rounded(chain->local[at].rotation + pose_wrapped(after.rotation - before.rotation), EDIT_DRAG);
         before_turns += turns[at];
     }
     return REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION);

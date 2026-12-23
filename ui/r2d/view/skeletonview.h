@@ -61,6 +61,7 @@
 // The sizes of the Dopesheet follow: the width of its names, and the side of a key. Last, the least room
 // between two numbers of its ruler
 #define R2D_SKELETONVIEW_BAR 32
+#define R2D_SKELETONVIEW_TOOLBAR 58
 #define R2D_SKELETONVIEW_PAD 8
 #define R2D_SKELETONVIEW_GAP 6
 #define R2D_SKELETONVIEW_GRIP 6
@@ -176,6 +177,8 @@
 // number less R2D_SKELETONVIEW_ROW_CLIPS. That is the paperclip of an attachment, or the visibility dot of a bone or a
 // `slot`
 #define R2D_SKELETONVIEW_ROW_CLIPS 0x1000000u
+// From R2D_SKELETONVIEW_VALUES on, the number fields of the transform tools in the second row of the toolbar
+#define R2D_SKELETONVIEW_VALUES 0x1200000u
 // the parts of the pane of the image resize from R2D_SKELETONVIEW_RESIZE: the ground, then Yes and No
 #define R2D_SKELETONVIEW_RESIZE 0x1100000u
 #define R2D_SKELETONVIEW_RESIZE_YES 1u

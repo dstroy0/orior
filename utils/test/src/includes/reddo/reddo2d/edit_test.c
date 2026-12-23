@@ -212,7 +212,7 @@ static void pose_checked(void)
 static void written_checked(void)
 {
     const Reddo2dPoseValues values = {
-        .x = 5.0f, .rotation = 180.25f, .scale_x = 1.5f, .scale_y = 1.0f, .shear_y = -0.001f};
+        .x = 5.0f, .rotation = 180.25f, .scale_x = 1.5f, .scale_y = 1.0f, .shear_y = -0.00001f};
     cli_check(written_as("bone root.arm x 5 rotation 90 length 10", &values, REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION),
                          "bone root.arm x 5 rotation 180.25 length 10"),
               "a value takes the place of its key");

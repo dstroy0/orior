@@ -213,7 +213,7 @@ static Rect box_placed(const WindowFrame *frame)
 {
     const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
     const int width = rect.width;
-    const int height = rect.height - R2D_SKELETONVIEW_BAR;
+    const int height = rect.height - R2D_SKELETONVIEW_TOOLBAR;
     return (Rect){rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
 }
 
@@ -293,7 +293,7 @@ static void toolbar_checked(Raster *raster, Work *work, const WindowFrame *frame
                             const Palette *palette)
 {
     const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
-    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_BAR;
+    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_TOOLBAR;
     const int pose_x = rect.x + R2D_SKELETONVIEW_PAD + 1;
     const int word_y = bar_y + R2D_SKELETONVIEW_GAP + 1;
     int rotate_x = pose_x;
@@ -1963,7 +1963,7 @@ static void box_deselect_checked(Work *work, const WindowFrame *frame, Glyphs *g
 static int field_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
 {
     return EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = text,
-                      .length = 1ULL);
+                      .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_BYTES));
 }
 
 // The fields of the bar of the Dopesheet, with keys at 1.5 and 2 seconds that give the animation turn 4 frames. The
@@ -2383,7 +2383,7 @@ static unsigned int key_state(unsigned int tool)
 static int bar_part_x(const Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index)
 {
     const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
-    const int bar_y = rect.y + rect.height - (R2D_SKELETONVIEW_BAR / 2);
+    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_TOOLBAR + (R2D_SKELETONVIEW_BAR / 2);
     int found = -1;
     for (int x = rect.x; (x < (rect.x + rect.width)) && (found < 0); x += 1)
     {
@@ -2473,7 +2473,7 @@ static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, G
               "the key button of a tool with a key at the frame is red, and of one with none green");
     drawn(raster, work, frame, glyphs, palette);
     const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
-    const int bar_y = rect.y + rect.height - (R2D_SKELETONVIEW_BAR / 2);
+    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_TOOLBAR + (R2D_SKELETONVIEW_BAR / 2);
     const int rotate_x = bar_part_x(work, frame, glyphs, R2D_SKELETONVIEW_KEYING + REDDO2D_TOOL_ROTATE);
     const int translate_x = bar_part_x(work, frame, glyphs, R2D_SKELETONVIEW_KEYING + REDDO2D_TOOL_TRANSLATE);
     const int side = R2D_SKELETONVIEW_BAR - (2 * R2D_SKELETONVIEW_GAP);
@@ -2611,7 +2611,7 @@ static Rect arm_box(const WindowFrame *frame)
 {
     const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
     const int width = rect.width;
-    const int height = rect.height - R2D_SKELETONVIEW_BAR;
+    const int height = rect.height - R2D_SKELETONVIEW_TOOLBAR;
     return (Rect){rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
 }
 
@@ -3786,6 +3786,112 @@ static void parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// 1 where the number field `at` of the toolbar shows `text`
+static int value_is(unsigned int at, const char *text)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    return (shown.values != NULL) && (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.values[at], .other = text,
+                                                 .cap = R2D_SKELETON_FIELD_BYTES) != EMBED_FALSE);
+}
+
+// The number fields of the toolbar. They show the values of the bone root in the second row. Enter puts a number, `+-`
+// takes one away, and `*` multiplies. Shift and the wheel go by a tenth, and a drag up adds a step for each 4 pixels as
+// one step of undo. In animate mode the number is a change with no key
+static void values_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_lever[] = "skeleton lever\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root x 3 y 2 rotation 30\n"
+                                  "animation sway\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "end\n";
+    file_written("skel/lever.skeleton", s_lever);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/lever.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/lever.skeleton", s_lever, 1ULL);
+    (void)editor_stepped(key, "skel/lever.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_PARENT);
+    const unsigned int part = R2D_SKELETONVIEW_VALUES;
+    int x = 0;
+    int y = 0;
+    cli_check((shown_read().values == NULL) && !part_found(work, frame, glyphs, part, &x, &y),
+              "with no bone as the selection, the toolbar has no number");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    (void)editor_stepped(key, "skel/lever.skeleton");
+    cli_check(value_is(0u, "30") && value_is(1u, "3") && value_is(2u, "2") && value_is(3u, "1") && value_is(6u, "0") &&
+                  part_found(work, frame, glyphs, part + 6u, &x, &y),
+              "the fields show the rotation, the place, the scale and the shear of the selected bone");
+    (void)pressed(work, frame, glyphs, part);
+    cli_check(shown_read().field_open && shown_read().field_selected && (shown_read().field_length == 2u),
+              "a press opens a field with its number selected");
+    (void)field_typed(work, frame, glyphs, "90");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root x 3 y 2 rotation 90\n") && value_is(0u, "90"),
+              "Enter puts the number into the statement");
+    (void)pressed(work, frame, glyphs, part);
+    (void)field_typed(work, frame, glyphs, "+");
+    (void)field_typed(work, frame, glyphs, "x");
+    (void)field_typed(work, frame, glyphs, "-100");
+    cli_check((key_typed(work, frame, glyphs, "Tab") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root x 3 y 2 rotation 350\n"),
+              "a plus and a minus take the number away, and setup mode keeps the rotation in 0 to 360");
+    (void)pressed(work, frame, glyphs, part + 3u);
+    (void)field_typed(work, frame, glyphs, "*2.5");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "rotation 350 scaleX 2.5\n") && value_is(3u, "2.5"),
+              "a star multiplies the value");
+    (void)pressed(work, frame, glyphs, part + 3u);
+    (void)field_typed(work, frame, glyphs, "/0");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_TAKEN) && value_is(3u, "2.5") &&
+                  !shown_read().field_open,
+              "a divide by 0 changes nothing");
+    (void)pressed(work, frame, glyphs, part + 1u);
+    (void)key_typed(work, frame, glyphs, "Up");
+    cli_check(view_holds(key, "bone root x 4 y 2 ") && shown_read().field_open &&
+                  (key_typed(work, frame, glyphs, "Shift+Down") == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root x 3.9 y 2 "),
+              "the arrow keys go by 1, and with Shift by a tenth");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)part_found(work, frame, glyphs, part + 1u, &x, &y);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y,
+                     .rows = -3);
+    cli_check(view_holds(key, "bone root x 4.9 y 2 "), "the wheel up over a field adds 1");
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y,
+                     .rows = 3, .mods = MOD_SHIFT);
+    cli_check(view_holds(key, "bone root x 4.8 y 2 "), "the wheel down with Shift takes a tenth");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = part + 2u,
+                     .x = x, .y = y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 8);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 12);
+    cli_check(view_holds(key, "bone root x 4.8 y 5 ") && !shown_read().field_open && value_is(2u, "5"),
+              "a drag up from a field adds a step for each 4 pixels");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "bone root x 4.8 y 2 ") && value_is(2u, "2"), "one undo takes back the drag");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    (void)pressed(work, frame, glyphs, part + 1u);
+    (void)field_typed(work, frame, glyphs, "7.35");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    (void)pressed(work, frame, glyphs, part + 1u);
+    (void)field_typed(work, frame, glyphs, "1.1");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(value_is(1u, "1.1"), "a number in the axes of a turned bone shows as the user typed it");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE + 1u);
+    (void)editor_stepped(key, "skel/lever.skeleton");
+    (void)pressed(work, frame, glyphs, part);
+    (void)field_typed(work, frame, glyphs, "-400");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && value_is(0u, "-400") &&
+                  !view_holds(key, "-400") && (key_state(REDDO2D_TOOL_ROTATE) == R2D_SKELETON_EDITOR_KEY_CHANGED),
+              "in animate mode the number is a change with no key, also past a whole turn");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
 // The pane of the image resize of Spine. The statement of the mesh gives an image of 3 by 4, and the bake has one of
 // 6 by 4. The pane stands in the viewport with Yes and No. Yes writes the new texture coordinates, and one undo takes
 // them back. Escape is No, and it writes the new size alone
@@ -4131,6 +4237,7 @@ int program_main(int word_count, char **words)
     parent_checked(&work, &frame, &glyphs);
     duplicate_checked(&work, &frame, &glyphs);
     resize_checked(&work, &frame, &glyphs);
+    values_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

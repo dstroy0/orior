@@ -174,12 +174,17 @@ typedef struct
 } R2dSkeletonPreviewShown;
 
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
-// Spine. Then their count, and the bytes of the text of a field with its end
+// Spine. Then their count. From R2D_SKELETON_FIELD_VALUES on come the fields of the transform tools in the toolbar:
+// one for Rotate, and two for each of Translate, Scale and Shear. Their count follows. Last come the digits of a field
+// of the bar, and the bytes of the text of a field with its end
 #define R2D_SKELETON_FIELD_FRAME 0u
 #define R2D_SKELETON_FIELD_START 1u
 #define R2D_SKELETON_FIELD_END 2u
 #define R2D_SKELETON_FIELDS 3u
-#define R2D_SKELETON_FIELD_BYTES 8u
+#define R2D_SKELETON_FIELD_VALUES 3u
+#define R2D_SKELETON_VALUES 7u
+#define R2D_SKELETON_FIELD_DIGITS 7u
+#define R2D_SKELETON_FIELD_BYTES 24u
 
 // The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
 // records whose dots each set where the Graph shows each bone
@@ -565,6 +570,8 @@ typedef struct
     const char *field_text;
     unsigned int field_length;
     int field_selected;
+    // the texts of the number fields of the transform tools in the picked axes, NULL where no bone is the selection
+    const char (*values)[R2D_SKELETON_FIELD_BYTES];
     unsigned int loop_ends[2];
     const float *sheet_boxes;
     unsigned int sheet_box_count;
@@ -1179,8 +1186,8 @@ void r2d_skeleton_field_opened(const R2dSkeletonEditorCfg *args);
 // byte, or digits past the room of the field, change nothing. 1 where a field is open, else 0
 int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args);
 // The key `name` pressed in the open field. Backspace erases, Enter or Tab puts the number, and Escape closes the
-// field. The frame field shows its frame, and a box sets its end, or clears it where it is empty. 1 where a field is
-// open
+// field. The frame field shows its frame, and a box sets its end, or clears it where it is empty. A field of a tool
+// puts its value, and an arrow key steps it. 0 where no field is open, 2 where a value changed, and else 1
 int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args);
 // the open field closed with no change
 void r2d_skeleton_field_closed(const R2dSkeletonEditorCfg *args);
@@ -1203,6 +1210,33 @@ EMBED_TABLE_STORAGE R2dSkeletonFieldNs r2d_skeleton_field EMBED_UNUSED = {
     .key = r2d_skeleton_field_key,
     .closed = r2d_skeleton_field_closed,
     .loop_set = r2d_skeleton_loop_set,
+};
+
+// A press on the number field `at` of the transform tools, at the height `y` in pixels. It opens the field, and a drag
+// can begin there (skeleton_editor_values.c)
+void r2d_skeleton_value_pressed(const R2dSkeletonEditorCfg *args);
+// 1 while a press holds a number field
+int r2d_skeleton_value_held(const R2dSkeletonEditorCfg *args);
+// The drag of that field to the height `y` in pixels. Up makes the value greater. REDDO2D_EDIT_ANGLE in `keep`, for
+// Shift, makes the steps smaller. The writes of one drag undo as one step. 1 where the bone changed
+int r2d_skeleton_value_dragged(const R2dSkeletonEditorCfg *args);
+// The wheel turned `rows` rows over the field `at`, one step for a turn, with `keep` as for the drag. 1 where the bone
+// changed
+int r2d_skeleton_value_turned(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*pressed)(const R2dSkeletonEditorCfg *args);
+    int (*held)(const R2dSkeletonEditorCfg *args);
+    int (*dragged)(const R2dSkeletonEditorCfg *args);
+    int (*turned)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonValueNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonValueNs, pressed, held, dragged, turned);
+EMBED_TABLE_STORAGE R2dSkeletonValueNs r2d_skeleton_value EMBED_UNUSED = {
+    .pressed = r2d_skeleton_value_pressed,
+    .held = r2d_skeleton_value_held,
+    .dragged = r2d_skeleton_value_dragged,
+    .turned = r2d_skeleton_value_turned,
 };
 
 // The pane of Duplicate opened for the picked skin of the view `key`, with the options that the skin has a use for. 1,

@@ -58,7 +58,6 @@ void skeletonview_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
-    const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
     EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = work, .laid_out = &laid->panels,
                .shows = R2D_SKELETONVIEW_PANELS(args->shown->mode));
     const Rect scene = laid->panels.body[R2D_PANEL_SCENE];
@@ -83,7 +82,9 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     laid->sheet = synced ? halves[graph] : foot;
     laid->other = synced ? halves[!graph] : (Rect){0, 0, 0, 0};
     // a Scene lower than the toolbar shows no viewport
-    const int high = (scene.height > bar) ? (scene.height - bar) : 0;
+    const int toolbar =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_TOOLBAR);
+    const int high = (scene.height > toolbar) ? (scene.height - toolbar) : 0;
     laid->bar = (Rect){scene.x, scene.y + high, scene.width, scene.height - high};
     laid->viewport = (Rect){scene.x, scene.y, scene.width, high};
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -180,7 +181,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[25] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+    } parts[26] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
                    {laid.mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
                    {laid.mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
                    {laid.words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
@@ -203,6 +204,7 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.clipping, R2D_SKELETONVIEW_CLIP_WORDS, R2D_SKELETONVIEW_CLIPPING},
                    {&laid.current, 1u, R2D_SKELETONVIEW_CURRENT},
                    {laid.fields, R2D_SKELETON_FIELDS, R2D_SKELETONVIEW_FIELD},
+                   {laid.values, R2D_SKELETON_VALUES, R2D_SKELETONVIEW_VALUES},
                    {laid.looping, R2D_SKELETONVIEW_LOOP_WORDS, R2D_SKELETONVIEW_LOOPING},
                    {laid.properties, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_SKELETONVIEW_PROPERTIES}};
     // the count of the parts is the count of the table, a few dozen
@@ -278,6 +280,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (filtered != WORK_PASSED)
     {
         return filtered;
+    }
+    const unsigned int valued = EMBED_CALL(skeletonview_values_press, SkeletonviewCtx, .work = args);
+    if (valued != WORK_PASSED)
+    {
+        return valued;
     }
     if (args->index == R2D_SKELETONVIEW_POSING)
     {
@@ -413,6 +420,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     return picked;
 }
 
+// The wheel over a number field of the toolbar changes its number.
 // The wheel over the tree scrolls its rows, no further than its last row at its foot. The wheel over the rows of the
 // Dopesheet scrolls them. The view takes the wheel elsewhere and does nothing
 static unsigned int skeletonview_wheel(const WorkCfg *args)
@@ -421,6 +429,11 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    const unsigned int valued = EMBED_CALL(skeletonview_values_wheel, SkeletonviewCtx, .work = args, .laid = &laid);
+    if (valued != WORK_PASSED)
+    {
+        return valued;
+    }
     const int graph = shown.tab == R2D_SKELETON_EDITOR_GRAPH;
     if (EMBED_CALL(skeletonview_preview_wheel, SkeletonviewCtx, .work = args, .laid = &laid) ||
         r2d_consoleview_wheel(args, &laid.panels) ||
@@ -448,6 +461,11 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return WORK_TAKEN;
+    }
+    const unsigned int valued = EMBED_CALL(skeletonview_values_dragged, SkeletonviewCtx, .work = args);
+    if (valued != WORK_PASSED)
+    {
+        return valued;
     }
     const unsigned int traced =
         EMBED_CALL(skeletonview_trace_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

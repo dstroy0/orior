@@ -43,6 +43,7 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->words[at],
                    .text = r2d_skeletonview_words[at], .lit = (unsigned long long)picked);
     }
+    EMBED_CALL(skeletonview_values_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = laid);
     if (args->shown->mode != R2D_SKELETON_EDITOR_ANIMATE)
     {
         return;
@@ -171,14 +172,12 @@ EMBED_INLINE void skeletonview_favor_draw(const SkeletonviewCtx *args)
 EMBED_INLINE void skeletonview_field_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    const Palette *const palette = work->palette;
     const R2dSkeletonEditorShown *const shown = args->shown;
     const Rect rect = args->laid->fields[args->at];
     if (rect.width <= 0)
     {
         return;
     }
-    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int open = shown->field_open && (shown->field == args->at);
     const unsigned int number =
         (args->at == R2D_SKELETON_FIELD_FRAME) ? shown->at : shown->loop_ends[args->at - R2D_SKELETON_FIELD_START];
@@ -190,28 +189,9 @@ EMBED_INLINE void skeletonview_field_draw(const SkeletonviewCtx *args)
     }
     const char *const text = open ? shown->field_text : digits;
     const unsigned long long length = open ? (unsigned long long)shown->field_length : line.at;
-    const float wide =
-        ((work->glyphs != NULL) && (length != 0ULL))
-            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
-                         .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = text,
-                         .length = length)
-            : 0.0f;
-    // the width of a few digits is a few dozen pixels, far inside an int
-    const int across = (int)arith_ceil_f32(wide);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->well);
-    if (open && shown->field_selected && (length != 0ULL))
-    {
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (Rect){rect.x + pad, rect.y, across, rect.height}, .color = palette->hover);
-    }
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x + pad, .text = text,
-               .length = length, .color = palette->text);
-    if (open)
-    {
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (Rect){rect.x + pad + across, rect.y + (pad / 2), 1, rect.height - pad},
-                   .color = palette->text);
-    }
+    // an open field is 1 or 0
+    EMBED_CALL(skeletonview_box_draw, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .text = text,
+               .length = length, .lit = (unsigned long long)open);
 }
 
 // The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control

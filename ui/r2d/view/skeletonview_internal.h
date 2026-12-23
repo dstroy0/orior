@@ -136,6 +136,7 @@ typedef struct
     Rect mesh_traces[R2D_SKELETONVIEW_TRACE_PARTS];
     Rect duplicate_parts[R2D_SKELETONVIEW_DUPLICATE_PARTS];
     Rect resize_parts[R2D_SKELETONVIEW_RESIZE_PARTS];
+    Rect values[R2D_SKELETON_VALUES];
 } SkeletonviewLaid;
 
 typedef struct
@@ -279,6 +280,42 @@ EMBED_INLINE int skeletonview_placed(const SkeletonviewCtx *args)
 {
     // a place near the frame at its zoom is a few thousand pixels, far inside an int
     return args->start + (int)arith_round_f32(args->place * args->laid->units);
+}
+
+// The box of a number `rect` on the well's ground, with the `length` bytes at `text`. A box that is open, for `lit` 1,
+// has a caret after its text. The text of an open box stands on the hover's ground while it is whole as the selection
+EMBED_INLINE void skeletonview_box_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Rect rect = args->rect;
+    if (rect.width <= 0)
+    {
+        return;
+    }
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD) / 2;
+    const float wide =
+        ((work->glyphs != NULL) && (args->length != 0ULL))
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
+                         .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = args->text,
+                         .length = args->length)
+            : 0.0f;
+    // the width of a few digits is a few dozen pixels, far inside an int
+    const int across = (int)arith_ceil_f32(wide);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->well);
+    if ((args->lit != 0ULL) && args->shown->field_selected && (args->length != 0ULL))
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+                   .rect = (Rect){rect.x + pad, rect.y, across, rect.height}, .color = palette->hover);
+    }
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x + pad, .text = args->text,
+               .length = args->length, .color = palette->text);
+    if (args->lit != 0ULL)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+                   .rect = (Rect){rect.x + pad + across, rect.y + pad, 1, rect.height - (2 * pad)},
+                   .color = palette->text);
+    }
 }
 
 // the width of the word `text` with its padding at each side
@@ -593,6 +630,20 @@ unsigned int skeletonview_duplicate_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_duplicate_key(const SkeletonviewCtx *args);
 // the pane of Duplicate drawn over each other part of the view, where it is open (skeletonview_duplicate.c)
 void skeletonview_duplicate_draw(const SkeletonviewCtx *args);
+// The width of a number field of the transform tools, where the words of the toolbar leave `pixels` across. `laid` has
+// the widths of those words and of their key buttons. 0 where the fields have no room (skeletonview_values.c)
+int skeletonview_values_width(const SkeletonviewCtx *args);
+// the width of the fields of the tool `at`, where each is `pixels` wide (skeletonview_values.c)
+int skeletonview_values_column(const SkeletonviewCtx *args);
+// the number fields laid out under the words of their tools, each `pixels` wide (skeletonview_values.c)
+void skeletonview_values_laid(const SkeletonviewCtx *args);
+// the number fields drawn (skeletonview_values.c)
+void skeletonview_values_draw(const SkeletonviewCtx *args);
+// The press, the drag and the wheel of `work` on a number field. WORK_PASSED for another part, for a move while no
+// press holds a field, and for the wheel elsewhere (skeletonview_values.c)
+unsigned int skeletonview_values_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_values_dragged(const SkeletonviewCtx *args);
+unsigned int skeletonview_values_wheel(const SkeletonviewCtx *args);
 // the pane of the image resize laid out while it shows, in the middle of the viewport (skeletonview_resize.c)
 void skeletonview_resize_laid(const SkeletonviewCtx *args);
 // 1 where `work` is on the pane of the image resize, with its part put (skeletonview_resize.c)

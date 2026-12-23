@@ -150,8 +150,8 @@ typedef struct
 // `x`, `y`. The pose holds its setup and its world
 void reddo2d_edit_begun(const Reddo2dEditCfg *args);
 // The move of `drag` to the place `x`, `y`, with the new values of the bone into `values_out`. A stretch along an axis
-// counts where the press is more than `grip` from the origin along that axis. The answer holds the bit of each value
-// that the move changes
+// counts where the press is more than `grip` from the origin along that axis. Each new value keeps two places after
+// the point, and a scale keeps three. The answer holds the bit of each value that the move changes
 unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args);
 // The numbers of the toolbar of Spine for the tool `tool` in the axes `axes`, two into `transform_out`. `drag` is a
 // drag of the bone of `pose_read` at its begin, with any tool. The answer is the count of the numbers, 1 for Rotate and

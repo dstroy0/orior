@@ -46,6 +46,12 @@ unsigned int edit_attachment_end(const Reddo2dEditCfg *args, unsigned int at, un
 // 1 where `key` is a deform key of the attachment `attachment` (edit_skin.c)
 int edit_key_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment);
 
+// `value` rounded by `round`, as a drag gives a value of a bone (edit.c)
+float edit_rounded(float value, float round);
+// the rounds of the values of a drag: two places after the point, and three for a scale
+#define EDIT_DRAG 100.0f
+#define EDIT_DRAG_SCALE 1000.0f
+
 // the rounds of a place and of a weight: two places after the point, and four
 #define EDIT_PLACE 100.0
 #define EDIT_WEIGHT 10000.0

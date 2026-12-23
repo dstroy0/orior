@@ -6,9 +6,7 @@
 // pose gives them (pose_internal.h). The statement takes the new values through its words (statement.h).
 //
 // The number fields of the toolbar read and set the values of a tool in its axes, from the same record of a drag
-#include "edit.h"
-#include "pose_internal.h"
-#include "statement.h"
+#include "edit_internal.h"
 
 // the least length of an axis, a determinant or a scale that a tool divides by
 #define EDIT_SMALL 0.0001f
@@ -152,7 +150,8 @@ static unsigned int edit_translated(const Reddo2dEditDrag *drag, float x, float 
     return REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y);
 }
 
-unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
+// the move of the drag, with its values whole
+static unsigned int edit_moved(const Reddo2dEditCfg *args)
 {
     Reddo2dEditDrag *const drag = args->drag;
     drag->turned += pose_wrapped(edit_angle(drag, args->x, args->y) - edit_angle(drag, drag->last_x, drag->last_y));
@@ -179,6 +178,26 @@ unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
         values->shear_y = drag->local.shear_y + (drag->shear_x ? 0.0f : turn);
         return REDDO2D_EDIT_BIT(drag->shear_x ? REDDO2D_BONE_SHEAR_X : REDDO2D_BONE_SHEAR_Y);
     }
+}
+
+float edit_rounded(float value, float round)
+{
+    return arith_round_f32(value * round) / round;
+}
+
+unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
+{
+    const unsigned int changed = edit_moved(args);
+    Reddo2dPoseValues *const values = args->values_out;
+    float *const value[EDIT_KEYS] = {&values->x,       &values->y,       &values->rotation, &values->scale_x,
+                                     &values->scale_y, &values->shear_x, &values->shear_y};
+    for (unsigned int key = 0u; key < EDIT_KEYS; key += 1u)
+    {
+        const int scale = (key == REDDO2D_BONE_SCALE_X) || (key == REDDO2D_BONE_SCALE_Y);
+        const float rounded = edit_rounded(*value[key], scale ? EDIT_DRAG_SCALE : EDIT_DRAG);
+        *value[key] = ((changed & REDDO2D_EDIT_BIT(key)) != 0u) ? rounded : *value[key];
+    }
+    return changed;
 }
 
 // The degrees `turn` brought into 0 to 360, without 360
@@ -302,17 +321,12 @@ static unsigned int edit_key_of(StatementWord word)
     return found;
 }
 
-// The value of the key `key` onto `out`, as a number of the grammar. A scale keeps three places after the point, and
-// a place, a turn and a shear keep two
-static void edit_number_put(VerbaLinea *out, const Reddo2dPoseValues *values, unsigned int key)
+// the value of the key `key` onto `out`
+static void edit_key_put(VerbaLinea *out, const Reddo2dPoseValues *values, unsigned int key)
 {
     const float numbers[EDIT_KEYS] = {values->x,       values->y,       values->rotation, values->scale_x,
                                       values->scale_y, values->shear_x, values->shear_y};
-    const int scale = (key == REDDO2D_BONE_SCALE_X) || (key == REDDO2D_BONE_SCALE_Y);
-    const double places = scale ? 1000.0 : 100.0;
-    // a rounded 0 below 0 adds 0 and loses its sign
-    const double rounded = ((double)arith_round_f32((float)((double)numbers[key] * places)) / places) + 0.0;
-    mmgr_line_general(out, rounded, 15u, 0u, EMBED_FALSE);
+    statement_value_put(out, (double)numbers[key]);
 }
 
 int reddo2d_edit_written(const Reddo2dEditCfg *args)
@@ -341,7 +355,7 @@ int reddo2d_edit_written(const Reddo2dEditCfg *args)
         const char *const to = value.text + value.length + (quoted ? 1u : 0u);
         // the text before the value is inside the statement, after the last place put
         (void)mmgr_line_put_n(args->out, put, (size_t)(from - put));
-        edit_number_put(args->out, args->values_read, key);
+        edit_key_put(args->out, args->values_read, key);
         put = to;
         left &= ~REDDO2D_EDIT_BIT(key);
     }
@@ -353,7 +367,7 @@ int reddo2d_edit_written(const Reddo2dEditCfg *args)
             mmgr_line_ch(args->out, ' ');
             mmgr_line_put(args->out, s_edit_keys[key]);
             mmgr_line_ch(args->out, ' ');
-            edit_number_put(args->out, args->values_read, key);
+            edit_key_put(args->out, args->values_read, key);
         }
     }
     return mmgr_line_ok(args->out) ? 1 : 0;

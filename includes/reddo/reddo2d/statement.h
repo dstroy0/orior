@@ -139,6 +139,10 @@ EMBED_INLINE StatementRecord statement_record(const StatementKey *keys, unsigned
     return (StatementRecord){.keys = keys, .keys_count = keys_count, .value = value, .given = given};
 }
 
+// The value `value` of a bone onto `out`, as a number of the grammar. It keeps four places after the point and the
+// digits that a float holds, with no sign of a rounded 0
+void statement_value_put(VerbaLinea *out, double value);
+
 // The rows of a table of keys at most. The read of the keys marks each row that it saw with one bit of a 64-bit word
 #define STATEMENT_KEYS_MOST 64u
 

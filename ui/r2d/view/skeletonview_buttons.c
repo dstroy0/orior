@@ -56,23 +56,43 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_pose);
     laid->posing = (Rect){x, laid->bar.y + gap, posing, high};
     x += posing + gap + (2 * pad);
+    const int automatic =
+        animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_auto) : 0;
+    // the words take their widths first, and the number fields then share the rest of the toolbar
+    int used = (x - laid->bar.x) + (4 * pad) + automatic;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
     {
         const int width =
             EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_words[at]);
+        laid->words[at] = (Rect){0, 0, width, high};
+        used += width + gap + ((at < R2D_SKELETONVIEW_TOOLS) ? button : 0);
+    }
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TOOLS; at += 1u)
+    {
+        laid->keying[at] = (Rect){0, 0, button, button};
+    }
+    const int field = EMBED_CALL(skeletonview_values_width, SkeletonviewCtx, .work = work, .laid = laid,
+                                 .pixels = laid->bar.width - used);
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_WORDS; at += 1u)
+    {
+        const int width = laid->words[at].width;
+        const int from = x;
         laid->words[at] = (Rect){x, laid->bar.y + gap, width, high};
         x += width;
         const int tool = at < R2D_SKELETONVIEW_TOOLS;
         if (tool)
         {
             laid->keying[at] = (Rect){x, laid->bar.y + gap, button, button};
+            const int column =
+                EMBED_CALL(skeletonview_values_column, SkeletonviewCtx, .work = work, .at = at, .pixels = field);
             x += button;
+            x = (x > (from + column)) ? x : (from + column);
         }
         // the axes stand apart from the tools by a word's padding more
         x += gap + ((at + 1u == R2D_SKELETONVIEW_TOOLS) ? (2 * pad) : 0);
     }
-    const int automatic =
-        animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_auto) : 0;
+    EMBED_CALL(skeletonview_values_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid,
+               .pixels = field);
     laid->automatic = (Rect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
     x = laid->viewport.x + pad;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_MODES; at += 1u)

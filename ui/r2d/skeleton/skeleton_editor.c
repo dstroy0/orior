@@ -206,7 +206,8 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
     const int tracked = skeleton_editor_sheet_tracked();
     const int graphed = skeleton_editor_graph_followed();
     const int previewed = skeleton_editor_previewed(args->now_ms);
-    return read | advanced | followed | graphed | tracked | previewed;
+    const int valued = skeleton_editor_values_followed();
+    return read | advanced | followed | graphed | tracked | previewed | valued;
 }
 
 void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
@@ -287,6 +288,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .field_text = g_skeleton_editor.field_text,
         .field_length = g_skeleton_editor.field_length,
         .field_selected = g_skeleton_editor.field_selected,
+        .values = skeleton_editor_values_shown(),
         .loop_ends = {g_skeleton_editor.loop_ends[0], g_skeleton_editor.loop_ends[1]},
         .sheet_boxes = &g_skeleton_editor.sheet_boxes[0][0],
         .sheet_box_count = g_skeleton_editor.sheet_box_count,

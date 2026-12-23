@@ -238,6 +238,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     s_skeleton_drag.held = 0;
     s_skeleton_drag.chained = 0;
     s_skeleton_drag.written = 0;
+    skeleton_editor_values_released();
     skeleton_editor_picks_released();
     skeleton_editor_vertices_released();
     skeleton_editor_origin_released();

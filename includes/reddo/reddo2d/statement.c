@@ -340,3 +340,20 @@ unsigned int statement_keys_read(const char *text, const StatementWords *tables,
     }
     return REDDO2D_READ;
 }
+
+// the places after the point that a value keeps, as a factor
+#define STATEMENT_PLACES 10000.0
+// The digits that a float holds, and the first value past the values that they write whole. A value from there on takes
+// the digits of a double
+#define STATEMENT_DIGITS 7u
+#define STATEMENT_GREAT 1000000.0
+#define STATEMENT_DIGITS_GREAT 15u
+
+void statement_value_put(VerbaLinea *out, double value)
+{
+    const double away = (value < 0.0) ? -0.5 : 0.5;
+    // a value of a bone is far inside a long long at its places
+    const double kept = ((double)(long long)((value * STATEMENT_PLACES) + away) / STATEMENT_PLACES) + 0.0;
+    const int great = (kept >= STATEMENT_GREAT) || (kept <= -STATEMENT_GREAT);
+    mmgr_line_general(out, kept, great ? STATEMENT_DIGITS_GREAT : STATEMENT_DIGITS, 0u, EMBED_FALSE);
+}

@@ -7,14 +7,17 @@
 // A press on a field opens it with its number selected. A digit goes over the selection, or after the digits. Backspace
 // erases, Enter or Tab puts the number, and Escape closes the field with no change. An empty box clears its end.
 //
+// The number fields of the transform tools open and take text in the same way (skeleton_editor_values.c).
+//
 // Loop Start and End set their end to the frame on show, and a second press clears it. While the range has both ends
 // and Repeat is on, a playback stays inside the range. The range is not part of the text
 #include "skeleton_editor_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
 
-// the digits that a field takes
+// the bytes that a field of the bar takes, and those that a field of a transform tool takes
 #define FIELD_DIGITS "0123456789"
+#define FIELD_NUMBERS "0123456789+-*/."
 
 // the number that the field `field` shows, REDDO2D_NONE for an end that the loop range does not hold
 static unsigned int field_number(unsigned int field)
@@ -24,10 +27,32 @@ static unsigned int field_number(unsigned int field)
     return ends[(field < R2D_SKELETON_FIELDS) ? field : 0u];
 }
 
+// the field `field` of a transform tool opened with its number selected, where the toolbar shows it
+static void field_value_opened(unsigned int field)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const char *const text = skeleton_editor_value_text(field - R2D_SKELETON_FIELD_VALUES);
+    editor->field_open = text != NULL;
+    if (text != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->field_text, .src = text, .bytes = R2D_SKELETON_FIELD_BYTES);
+        editor->field = field;
+        // the text is shorter than R2D_SKELETON_FIELD_BYTES, far inside an unsigned int
+        editor->field_length =
+            (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = R2D_SKELETON_FIELD_BYTES);
+        editor->field_selected = 1;
+    }
+}
+
 void r2d_skeleton_field_opened(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    if ((args->at >= R2D_SKELETON_FIELDS) || (editor->mode != R2D_SKELETON_EDITOR_ANIMATE))
+    if (args->at >= R2D_SKELETON_FIELD_VALUES)
+    {
+        field_value_opened(args->at);
+        return;
+    }
+    if (editor->mode != R2D_SKELETON_EDITOR_ANIMATE)
     {
         return;
     }
@@ -51,11 +76,13 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    const unsigned long long digits =
-        cellul.span(&(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = FIELD_DIGITS});
+    const int valued = editor->field >= R2D_SKELETON_FIELD_VALUES;
+    const unsigned int room = valued ? (R2D_SKELETON_FIELD_BYTES - 1u) : R2D_SKELETON_FIELD_DIGITS;
+    const unsigned long long digits = cellul.span(
+        &(CatenaFinitaCfg){.src = args->text, .cap = args->length, .other = valued ? FIELD_NUMBERS : FIELD_DIGITS});
     const unsigned int kept = editor->field_selected ? 0u : editor->field_length;
     // a typed text of digits that has no room or holds another byte changes nothing
-    if ((digits != args->length) || (args->length > (unsigned long long)(R2D_SKELETON_FIELD_BYTES - 1u - kept)))
+    if ((digits != args->length) || (args->length > (unsigned long long)(room - kept)))
     {
         return 1;
     }
@@ -67,17 +94,22 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
 }
 
 // The number of the open field put. The frame field shows its frame, and a box sets its end of the loop range, or
-// clears it where it is empty. Each end is the last frame at most
-static void field_put(void)
+// clears it where it is empty. Each end is the last frame at most. A field of a transform tool puts its value. 1 where
+// a value changed
+static int field_put(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int field = editor->field;
     editor->field_open = 0;
-    if ((field >= R2D_SKELETON_FIELDS) || (editor->span.frames == 0u))
-    {
-        return;
-    }
     editor->field_text[editor->field_length] = '\0';
+    if (field >= R2D_SKELETON_FIELD_VALUES)
+    {
+        return skeleton_editor_value_typed(field - R2D_SKELETON_FIELD_VALUES, editor->field_text, editor->field_length);
+    }
+    if (editor->span.frames == 0u)
+    {
+        return 0;
+    }
     const unsigned long long asked = cellul.to_ulong(&(TransfiguroCfg){.src = editor->field_text});
     const unsigned int last = editor->span.frames - 1u;
     // the number is the last frame at most, inside an unsigned int
@@ -86,9 +118,29 @@ static void field_put(void)
     {
         (void)((editor->field_length != 0u) &&
                EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = frame));
-        return;
+        return 0;
     }
     editor->loop_ends[field - R2D_SKELETON_FIELD_START] = (editor->field_length != 0u) ? frame : REDDO2D_NONE;
+    return 0;
+}
+
+// The key `name` as a step of the open field of a transform tool: up adds one step, down takes one, and Shift makes it
+// smaller. The field shows the new value, whole as the selection. 1 where the value changed
+static int field_stepped(const char *name)
+{
+    static const char *const s_steps[4] = {"Up", "Down", "Shift+Up", "Shift+Down"};
+    const unsigned int field = g_skeleton_editor.field;
+    int changed = 0;
+    for (unsigned int at = 0u; (field >= R2D_SKELETON_FIELD_VALUES) && (at < 4u); at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at], .cap = 16ULL}))
+        {
+            changed = skeleton_editor_value_stepped(field - R2D_SKELETON_FIELD_VALUES, ((at % 2u) == 0u) ? 1.0f : -1.0f,
+                                                    at >= 2u);
+            field_value_opened(field);
+        }
+    }
+    return changed;
 }
 
 int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
@@ -110,11 +162,8 @@ int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
         editor->field_length = editor->field_selected ? 0u : (editor->field_length - (editor->field_length != 0u));
         editor->field_selected = 0;
     }
-    if (puts)
-    {
-        field_put();
-    }
-    return 1;
+    const int changed = puts ? field_put() : field_stepped(args->name);
+    return changed ? 2 : 1;
 }
 
 void r2d_skeleton_field_closed(const R2dSkeletonEditorCfg *args)

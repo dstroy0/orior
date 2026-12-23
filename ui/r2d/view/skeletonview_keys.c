@@ -48,9 +48,10 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_key(const WorkCfg *args)
 {
-    if (EMBED_CALL(r2d_skeleton_field.key, R2dSkeletonEditorCfg, .name = args->name))
+    const int fielded = EMBED_CALL(r2d_skeleton_field.key, R2dSkeletonEditorCfg, .name = args->name);
+    if (fielded != 0)
     {
-        return WORK_TAKEN;
+        return (fielded == 2) ? WORK_EDITED : WORK_TAKEN;
     }
     const unsigned int duplicated = EMBED_CALL(skeletonview_duplicate_key, SkeletonviewCtx, .work = args);
     if (duplicated != WORK_PASSED)

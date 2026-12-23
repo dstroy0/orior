@@ -334,7 +334,8 @@ static void r2d_input(const EachInputCfg *args)
         if (!EMBED_CALL(r2d_menus_wheeled, R2dCfg, .r2d = r2d, .input = input))
         {
             (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
-                             .glyphs = &r2d->glyphs, .x = input->x, .y = input->y, .rows = input->rows);
+                             .glyphs = &r2d->glyphs, .x = input->x, .y = input->y, .rows = input->rows,
+                             .mods = input->mods);
         }
     }
     else if (input->type == INPUT_KEY)

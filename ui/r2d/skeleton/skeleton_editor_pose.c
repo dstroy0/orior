@@ -70,6 +70,7 @@ void skeleton_editor_changes_cleared(void)
     SkeletonEditor *const editor = &g_skeleton_editor;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->changed, .val = 0u, .bytes = sizeof(editor->changed));
     editor->change_count = 0u;
+    editor->change_serial += 1ULL;
     skeleton_editor_deform_cleared();
     skeleton_editor_visible_cleared();
     pose_sheet_ended();
@@ -303,6 +304,7 @@ int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, c
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     editor->change_at = (editor->change_count != 0u) ? editor->change_at : editor->at;
+    editor->change_serial += 1ULL;
     unsigned int tools[REDDO2D_BONES] = {0u};
     for (unsigned int at = 0u; at < count; at += 1u)
     {

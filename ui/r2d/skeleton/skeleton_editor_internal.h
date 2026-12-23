@@ -173,6 +173,8 @@ typedef struct
     unsigned int changed[REDDO2D_BONES];
     unsigned int change_count;
     unsigned int change_at;
+    // a count that grows as the changes of the bones do
+    unsigned long long change_serial;
     int auto_key;
     unsigned long long marks[R2D_SKELETON_EDITOR_SHEET_KEYS];
     unsigned int mark_count;
@@ -770,6 +772,20 @@ void skeleton_editor_resize_followed(const Reddo2dSkeleton *skeleton);
 // The name of the mesh that the pane of the image resize asks for, NULL while it does not show
 // (skeleton_editor_resize.c)
 const char *skeleton_editor_resize_shown(void);
+// The numbers of the transform tools read again, where the text, the cursor, the frame or a change of a bone moved. 1
+// where what the fields show changed. The next five are in skeleton_editor_values.c too
+int skeleton_editor_values_followed(void);
+// the texts of the number fields in the picked axes, NULL where no bone is the selection
+const char (*skeleton_editor_values_shown(void))[R2D_SKELETON_FIELD_BYTES];
+// the text of the number field `at`, NULL where the toolbar does not show it
+const char *skeleton_editor_value_text(unsigned int at);
+// The `length` bytes at `text`, which end in a 0, put as the value of the number field `at`. A `+`, `*` or `/` at the
+// start works on the value. 1 where the bone changed, and 0 also for a text that is no number
+int skeleton_editor_value_typed(unsigned int at, const char *text, unsigned long long length);
+// the value of the number field `at` moved by `steps` steps, smaller ones for `fine`. 1 where the bone changed
+int skeleton_editor_value_stepped(unsigned int at, float steps, int fine);
+// the drag of a number field ended
+void skeleton_editor_values_released(void);
 // 1 where a skin is active, else 0 (skeleton_editor_skin.c)
 int skeleton_editor_skinned(void);
 // 1 where the picked bone or constraint is the selection, with the cursor on the line of its row

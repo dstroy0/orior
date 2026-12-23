@@ -33,15 +33,6 @@ unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args)
                                                     : REDDO2D_NONE;
 }
 
-// the value `value` onto `out` at `places` places after the point, with no sign of a rounded 0
-static void dopesheet_value_put(VerbaLinea *out, double value, double places)
-{
-    const double away = (value < 0.0) ? -0.5 : 0.5;
-    // a value of a bone is far inside a long long at its places
-    const double kept = ((double)(long long)((value * places) + away) / places) + 0.0;
-    mmgr_line_general(out, kept, 15u, 0u, EMBED_FALSE);
-}
-
 // the share of `value` in the scale `setup` of a setup pose, 1 where the setup scale is near 0
 static double dopesheet_share(float value, double setup)
 {
@@ -69,19 +60,17 @@ static void dopesheet_numbers(const Reddo2dDopesheetCfg *args, double *numbers)
 }
 
 // The statement of the key of the tool `tool` of the bone `bone` with the values `numbers` onto `out`, with its line
-// end. 1, or 0 where `out` is full. A scale keeps three places after the point, and a place, a turn and a shear keep
-// two
+// end. 1, or 0 where `out` is full
 static int dopesheet_statement_put(const Reddo2dDopesheetCfg *args, const double *numbers, VerbaLinea *out)
 {
     const unsigned int tool = args->tool;
-    const double places = (tool == REDDO2D_TOOL_SCALE) ? 1000.0 : 100.0;
     mmgr_line_put(out, args->skeleton_read->bones[args->bone].name);
     mmgr_line_put(out, s_dopesheet_verbs[tool]);
-    dopesheet_value_put(out, numbers[0], places);
+    statement_value_put(out, numbers[0]);
     if (tool != REDDO2D_TOOL_ROTATE)
     {
         mmgr_line_ch(out, ' ');
-        dopesheet_value_put(out, numbers[1], places);
+        statement_value_put(out, numbers[1]);
     }
     mmgr_line_put(out, ")\n");
     return mmgr_line_ok(out) ? 1 : 0;
