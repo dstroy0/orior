@@ -226,29 +226,24 @@ static int zarr_shard_side_taken(EngineSideBytes *side, unsigned long long leave
 {
     const size_t cells = (size_t)leaves + 1u;
     side->leaves = leaves;
-    // the side is a local of the ingest, which gives it back before its call returns: cells of the temporary tier
-    side->pixel_at = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
-    side->pixel_stored = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-    side->byte_start = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
-    side->name_start = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
-    side->member_crc = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
-    side->member_bytes = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    // The side is a local of the ingest, which gives it back before its call returns. It outlasts this call, and so it
+    // is on the persistent tier
+    side->pixel_at = (unsigned long long *)platform_cell_cleared(
+        cells, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->pixel_stored = (unsigned long long *)platform_cell_cleared(
+        cells, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->byte_start = (unsigned long long *)platform_cell_cleared(
+        cells, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->name_start = (unsigned long long *)platform_cell_cleared(
+        cells, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->member_crc = (unsigned long long *)platform_cell_cleared(
+        cells, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->member_bytes = (unsigned long long *)platform_cell_cleared(
+        cells, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->names =
-        (char *)platform_cell_taken((size_t)names + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (char *)platform_cell_taken((size_t)names + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->bytes = (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
-                                                       PLATFORM_TIER_TEMPORARY);
+                                                       PLATFORM_TIER_PERSISTENT);
     return (side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
            (side->name_start != NULL) && (side->member_crc != NULL) && (side->member_bytes != NULL) &&
            (side->names != NULL) && (side->bytes != NULL);

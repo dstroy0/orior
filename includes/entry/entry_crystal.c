@@ -1391,9 +1391,10 @@ static int entry_batch_sealed(const EntryCrystalIngest *ingest, const EngineSide
              entry_seal_make(tile->host_lanes, written, side, &tile->seal, error);
     record->forms |= kept;
     tile->bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
-    // the tile holds its crystal until its batch drops it, inside the ingest's call: a cell of the temporary tier
+    // The tile holds its crystal until its batch drops it, inside the ingest's call. It outlasts this call, and so it
+    // is on the persistent tier
     tile->crystal = ok ? (unsigned char *)platform_cell_taken((size_t)tile->bytes + 1u, platform_place_g_program_owner,
-                                                              PLATFORM_TIER_TEMPORARY)
+                                                              PLATFORM_TIER_PERSISTENT)
                        : NULL;
     ok = ok && ENGINE_CHECK(tile->crystal != NULL, &tile->crystal, error, ENGINE_ERROR_RESOURCE);
     VerbaLinea line = mmgr_line_over((char *)tile->crystal, (size_t)tile->bytes + 1u);
@@ -1587,10 +1588,10 @@ static int entry_fits_shard_side(const EntryCrystalIngest *ingest, unsigned long
     FitsImagesRequest images = {ingest->source, entry_ingest_tools(), NULL, 0ULL, images_count, error};
     int ok = ENGINE_CHECK(fits_images(&images) == 0L, ingest->source, error, ENGINE_ERROR_REQUEST);
     const size_t image_cells = (size_t)*images_count + 1u;
-    // the caller gives the places back before its ingest returns, and the sides end with this call: cells of the
-    // temporary tier
+    // The places last until the ingest ends, on the persistent tier. The sides end with this call, on the temporary
+    // tier
     *places = ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                  : NULL;
     unsigned long long *const sides =
         ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),

@@ -196,9 +196,10 @@ static int tiff_derived_nodata(TiffFile *file, unsigned long long ifd, unsigned 
 }
 
 // A level of `width` by `height` samples of `element_bytes`, cleared. Side bytes that a damage makes name a rule no
-// walk fills thus give the same file every time, and its CRC-32 then fails
+// walk fills thus give the same file every time, and its CRC-32 then fails. A level of a read ends with the read's
+// call, on the temporary tier. The writer of a shard keeps its level across its tiles, on the persistent tier
 static unsigned char *tiff_derived_taken(TiffFile *file, unsigned long long width, unsigned long long height,
-                                         unsigned int element_bytes, unsigned long long *bytes)
+                                         unsigned int element_bytes, int tier, unsigned long long *bytes)
 {
     *bytes = 0ULL;
     unsigned long long samples = 0ULL;
@@ -208,8 +209,7 @@ static unsigned char *tiff_derived_taken(TiffFile *file, unsigned long long widt
     }
     unsigned char *const level =
         ((unsigned long long)(size_t)*bytes == *bytes)
-            ? (unsigned char *)platform_cell_cleared((size_t)*bytes + 1u, 1u, platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY)
+            ? (unsigned char *)platform_cell_cleared((size_t)*bytes + 1u, 1u, platform_place_g_program_owner, tier)
             : NULL;
     if (level == NULL)
     {
@@ -243,7 +243,7 @@ int tiff_derived_begun(TiffFile *file, const TiffPage *first, unsigned long long
         return 1;
     }
     unsigned long long bytes = 0ULL;
-    derived->level = tiff_derived_taken(file, page.width, page.height, element_bytes, &bytes);
+    derived->level = tiff_derived_taken(file, page.width, page.height, element_bytes, PLATFORM_TIER_TEMPORARY, &bytes);
     if (!tiff_derived_tried(file) || (derived->level == NULL))
     {
         return 1;
@@ -286,7 +286,8 @@ static int tiff_derived_level_made(TiffFile *file, TiffDerived *derived, unsigne
     const unsigned long long width = (derived->level_width + 1ULL) / 2ULL;
     const unsigned long long height = (derived->level_height + 1ULL) / 2ULL;
     unsigned long long bytes = 0ULL;
-    unsigned char *const level = tiff_derived_taken(file, width, height, derived->element_bytes, &bytes);
+    unsigned char *const level =
+        tiff_derived_taken(file, width, height, derived->element_bytes, PLATFORM_TIER_TEMPORARY, &bytes);
     if (level == NULL)
     {
         return file->reason == NULL;
@@ -414,7 +415,8 @@ static int tiff_derived_level_next(TiffFile *file, TiffScratch *scratch, TiffDer
     platform_cell_released(*above, platform_place_g_program_owner);
     *above = derived->level;
     unsigned long long bytes = 0ULL;
-    derived->level = tiff_derived_taken(file, next_page.width, next_page.height, derived->element_bytes, &bytes);
+    derived->level = tiff_derived_taken(file, next_page.width, next_page.height, derived->element_bytes,
+                                        PLATFORM_TIER_TEMPORARY, &bytes);
     (void)tiff_derived_tried(file);
     derived->source_width = page.width;
     derived->source_height = page.height;
@@ -486,7 +488,7 @@ int tiff_derived_head_read(TiffFile *file, const unsigned char *in, unsigned lon
     unsigned long long bytes = 0ULL;
     const unsigned long long width = (first->width + 1ULL) / 2ULL;
     const unsigned long long height = (first->height + 1ULL) / 2ULL;
-    derived->level = tiff_derived_taken(file, width, height, first->element_bytes, &bytes);
+    derived->level = tiff_derived_taken(file, width, height, first->element_bytes, PLATFORM_TIER_PERSISTENT, &bytes);
     derived->building = 1u;
     derived->element_bytes = first->element_bytes;
     derived->source_width = first->width;

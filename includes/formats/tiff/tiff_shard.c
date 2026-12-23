@@ -987,11 +987,12 @@ static int tiff_writer_grid(TiffShardWriter *writer, const TiffRecord *record)
         return tiff_fail(file, "the grid's record does not match the file's pages");
     }
     const unsigned long long tiles = tiles_t * tiles_y * tiles_x;
-    // the ingest gives the state back before its call returns: cells of the temporary tier
+    // The ingest gives the state back before its call returns. It outlasts this call, and so it is on the persistent
+    // tier
     state->tile_kinds = (unsigned char *)platform_cell_cleared((size_t)tiles + 1u, 1u, platform_place_g_program_owner,
-                                                               PLATFORM_TIER_TEMPORARY);
+                                                               PLATFORM_TIER_PERSISTENT);
     state->tile_values = (unsigned char *)platform_cell_cleared(
-        (size_t)(tiles * record->element_bytes) + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)(tiles * record->element_bytes) + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((state->tile_kinds == NULL) || (state->tile_values == NULL))
     {
         return tiff_fail(file, "out of memory");
@@ -1019,10 +1020,10 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
     EMBED_CALL(memor.set, MemoriaCfg, .dst = writer, .bytes = sizeof(*writer), .val = 0);
     TiffRecord record;
     const unsigned int read = (side != NULL) && (side->leaves == 1ULL) && tiff_record_read(side, 0ULL, &record);
-    // the ingest begins and ends the writer within its call: a cell of the temporary tier
+    // The ingest begins and ends the writer within its call. It outlasts this call, and so it is on the persistent tier
     TiffShardState *const state =
         read ? (TiffShardState *)platform_cell_cleared(1u, sizeof(TiffShardState), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_TEMPORARY)
+                                                       PLATFORM_TIER_PERSISTENT)
              : NULL;
     if (!TIFF_CHECK(state != NULL, side, error, read ? ENGINE_ERROR_RESOURCE : ENGINE_ERROR_REQUEST))
     {
@@ -1057,12 +1058,34 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
         // A piece for each hole, which the tiles and then the derived pages write in turn, and each array chunk's part
         const unsigned long long chunks = record.chunks;
         state->pieces = (TiffPiece *)platform_cell_cleared((size_t)state->hole_count + 1u, sizeof(TiffPiece),
-                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         state->part_at = (unsigned long long *)platform_cell_cleared(
-            (size_t)chunks + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            (size_t)chunks + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         if ((file->reason == NULL) && ((state->pieces == NULL) || (state->part_at == NULL)))
         {
             tiff_fail(file, "out of memory");
+        }
+        // The samples of a chunk and its stream last across the tiles, on the persistent tier. Each hole is a chunk of
+        // the file, and so the largest hole bounds each stream. The two cells thus never grow
+        unsigned long long stream_bytes = 0ULL;
+        for (unsigned long long hole = 0ULL; hole < state->hole_count; hole += 1ULL)
+        {
+            stream_bytes = (state->holes[hole].bytes > stream_bytes) ? state->holes[hole].bytes : stream_bytes;
+        }
+        const unsigned long long chunk_bytes =
+            state->first.chunk_width * state->first.chunk_height * state->first.element_bytes;
+        if (file->reason == NULL)
+        {
+            state->scratch.chunk = (unsigned char *)platform_cell_taken(chunk_bytes, platform_place_g_program_owner,
+                                                                        PLATFORM_TIER_PERSISTENT);
+            state->scratch.chunk_capacity = (state->scratch.chunk != NULL) ? chunk_bytes : 0ULL;
+            state->out = (unsigned char *)platform_cell_taken(stream_bytes + 1ULL, platform_place_g_program_owner,
+                                                              PLATFORM_TIER_PERSISTENT);
+            state->out_capacity = (state->out != NULL) ? (stream_bytes + 1ULL) : 0ULL;
+            if ((state->scratch.chunk == NULL) || (state->out == NULL))
+            {
+                tiff_fail(file, "out of memory");
+            }
         }
         state->piece_capacity = state->hole_count;
         state->scratch.write = 1u;

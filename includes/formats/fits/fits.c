@@ -1090,25 +1090,26 @@ unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes,
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
     const size_t words = (size_t)leaves + 1u;
-    // the side is a local of the ingest, which gives it back before its call returns: cells of the temporary tier
+    // The side is a local of the ingest, which gives it back before its call returns. It outlasts this call, and so it
+    // is on the persistent tier
     side->pixel_at = (unsigned long long *)platform_cell_cleared(
-        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->pixel_stored = (unsigned long long *)platform_cell_cleared(
-        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->byte_start = (unsigned long long *)platform_cell_cleared(
-        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->bytes = (unsigned char *)(((unsigned long long)(size_t)bytes == bytes)
                                         ? platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
-                                                              PLATFORM_TIER_TEMPORARY)
+                                                              PLATFORM_TIER_PERSISTENT)
                                         : NULL);
     side->name_start = (unsigned long long *)platform_cell_cleared(
-        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->names =
-        (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_crc = (unsigned long long *)platform_cell_cleared(
-        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     side->member_bytes = (unsigned long long *)platform_cell_cleared(
-        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!FITS_CHECK((leaves != 0ULL) && (side->pixel_at != NULL) && (side->pixel_stored != NULL) &&
                         (side->byte_start != NULL) && (side->bytes != NULL) && (side->name_start != NULL) &&
                         (side->names != NULL) && (side->member_crc != NULL) && (side->member_bytes != NULL),
@@ -1986,9 +1987,9 @@ long fits_shard_grid(FitsShardWriter *writer, EngineError *error)
     writer->grid.values = writer->grid.kinds + tiles;
     // each row of each tile has a CRC-32 of its own, which the last tile folds in the file's order
     const unsigned long long pieces = writer->grid.outer * writer->grid.rows * writer->grid.tiles_x;
-    // the ingest begins and ends the writer within its call: a cell of the temporary tier
+    // The ingest begins and ends the writer within its call. It outlasts this call, and so it is on the persistent tier
     writer->piece_crc = (unsigned long long *)platform_cell_cleared(
-        pieces + 1ULL, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        pieces + 1ULL, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok = FITS_CHECK(writer->piece_crc != NULL, &writer->piece_crc, error, ENGINE_ERROR_RESOURCE) &&
          ((writer->sink == NULL) || writer->sink(writer->context, file_at, gap_bytes, gap));
     writer->crc = zip_crc32_continue(writer->crc, gap_bytes, gap);

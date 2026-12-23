@@ -746,7 +746,7 @@ int tiff_holes_read(TiffFile *file, const unsigned char *bytes, unsigned long lo
     }
     // the shard's state keeps the table, and the ingest gives the state back before its call returns
     TiffHole *const table = (TiffHole *)platform_cell_taken((size_t)((listed + 1ULL) * sizeof(TiffHole)),
-                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (table == NULL)
     {
         return tiff_fail(file, "out of memory");
@@ -821,25 +821,26 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
     int taken = 0;
     if ((file->reason == NULL) && (table_bytes > 0ULL))
     {
-        // the side is a local of the ingest, which gives it back before its call returns: cells of the temporary tier
+        // The side is a local of the ingest, which gives it back before its call returns. It outlasts this call, and so
+        // it is on the persistent tier
         side->pixel_at = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->pixel_stored = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->byte_start = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->bytes = (unsigned char *)(((unsigned long long)(size_t)total == total)
                                             ? platform_cell_taken((size_t)total + 1u, platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_TEMPORARY)
+                                                                  PLATFORM_TIER_PERSISTENT)
                                             : NULL);
         side->name_start = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->names = (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner,
-                                                  PLATFORM_TIER_TEMPORARY);
+                                                  PLATFORM_TIER_PERSISTENT);
         side->member_crc = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         side->member_bytes = (unsigned long long *)platform_cell_cleared(
-            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         taken = (side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
                 (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
                 (side->member_crc != NULL) && (side->member_bytes != NULL);
