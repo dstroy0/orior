@@ -345,6 +345,10 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
             EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = kept);
             return WORK_CURSOR;
         }
+        if (!adds && (shown->tree[row].kind == REDDO2D_TREE_BONE))
+        {
+            EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work);
+        }
     }
     (void)EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[row].line);

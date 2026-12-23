@@ -366,6 +366,9 @@ typedef struct
 int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor_tree.c)
 void skeleton_editor_tree_read(void);
+// The rows read again where the text changed since their last read. An undo can give back a text that the store has,
+// and no bake comes for it. 1 where the rows changed (skeleton_editor_tree.c)
+int skeleton_editor_tree_followed(void);
 // the sorted identities of the rows of the tree with a state to keep, in a temporary cell, NULL for none
 typedef struct
 {
@@ -821,6 +824,17 @@ void skeleton_editor_run_made(SkeletonEditorRun *run, const unsigned int *places
 // The run `run` put into the text of the view `key` as one step of undo, and its cell given back. The answer is the
 // line that the cursor takes, or 0 where the text does not change (skeleton_editor_duplicate.c)
 unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run);
+// 1 where Set Parent shows for the selected bones, and 1 while it takes the next press (skeleton_editor_bone_parent.c)
+int skeleton_editor_bone_parents(void);
+int skeleton_editor_bone_parenting(void);
+// The bone whose properties show: that of the cursor, or the first selected bone, or REDDO2D_NONE. Then come whether
+// the bone `bone` is a root, and the count of the bones of the text (skeleton_editor_bone_keys.c)
+unsigned int skeleton_editor_bone_lead(void);
+int skeleton_editor_bone_rooted(unsigned int bone);
+unsigned int skeleton_editor_bone_count(void);
+// the bones of the bits `picks` put into an empty selection, with the cursor at the line `line` from 1
+// (skeleton_editor_picks.c)
+void skeleton_editor_picks_put(const unsigned long long *picks, unsigned long long line);
 // 1 where Set Parent shows: a skin is active, and the pick of the tree is an attachment (skeleton_editor_parent.c)
 int skeleton_editor_parent_shown(void);
 // 1 where the last press picked an attachment, and the cursor is still on its statement (skeleton_editor_parent.c)

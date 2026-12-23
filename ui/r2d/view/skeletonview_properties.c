@@ -21,6 +21,8 @@
 #define PROPERTIES_PATH_WORDS 3u
 #define PROPERTIES_ATTACHMENT_WORDS 2u
 #define PROPERTIES_NEW_WORDS 4u
+// New Bone comes after the new attachments of a bone, and then Set Parent for a bone that is no root
+#define PROPERTIES_BONE_WORDS (PROPERTIES_NEW_WORDS + 1u)
 #define PROPERTIES_MESH_TURN 0u
 #define PROPERTIES_MESH_WIREFRAME 1u
 #define PROPERTIES_MESH_EDIT 2u
@@ -36,17 +38,17 @@ static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROP
     {"Edit Path", "Closed", "Constant Speed", "", "", "", "", ""},
     {"New Skin", "", "", "", "", "", "", ""},
     {"New Skin Placeholder", "New Bounding Box", "New Clipping", "New Path", "New Point", "", "", ""},
-    {"Add to Skin", "New Bounding Box", "New Clipping", "New Path", "New Point", "", "", ""},
+    {"Add to Skin", "New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", ""},
     {"Remove", "", "", "", "", "", "", ""},
     {"Duplicate", "", "", "", "", "", "", ""},
     {"Set Parent", "New Skin Placeholder", "Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh"},
     {"Edit Bounding Box", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
     {"Edit Clipping", "Set Parent", "New Skin Placeholder", "", "", "", "", ""},
-    {"New Bounding Box", "New Clipping", "New Path", "New Point", "", "", "", ""},
+    {"New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "", ""},
     {"Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh", "", ""}};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
-static const unsigned int s_property_counts[PROPERTIES_SETS] = {0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u,
-                                                                1u, PROPERTIES_NEW_WORDS,  1u};
+static const unsigned int s_property_counts[PROPERTIES_SETS] = {
+    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u, 1u, 0u, 1u};
 // the types of the new attachments, in the order of their words
 static const unsigned int s_new_types[PROPERTIES_NEW_WORDS] = {
     REDDO2D_ATTACHMENT_BOUNDINGBOX, REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH, REDDO2D_ATTACHMENT_POINT};
@@ -103,6 +105,11 @@ static unsigned int properties_count(const R2dSkeletonEditorShown *shown)
     if (set == R2D_SKELETON_PROPERTIES_MESH)
     {
         return meshes;
+    }
+    const unsigned int bones = PROPERTIES_BONE_WORDS + shown->bone_parents;
+    if ((set == R2D_SKELETON_PROPERTIES_BONE) || ((set == R2D_SKELETON_PROPERTIES_LINK) && news))
+    {
+        return s_property_counts[set] + bones;
     }
     const unsigned int after =
         (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? meshes : (news ? PROPERTIES_NEW_WORDS : 0u);
@@ -201,6 +208,11 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     if (set == R2D_SKELETON_PROPERTIES_LINK)
     {
         on[0] = shown->skin_adding;
+        on[1u + PROPERTIES_BONE_WORDS] = shown->parenting;
+    }
+    if (set == R2D_SKELETON_PROPERTIES_BONE)
+    {
+        on[PROPERTIES_BONE_WORDS] = shown->parenting;
     }
     if (properties_polygon(set) != 0u)
     {
@@ -278,9 +290,17 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                        ((set == R2D_SKELETON_PROPERTIES_SLOT) || (set == R2D_SKELETON_PROPERTIES_LINK));
     if (second || (set == R2D_SKELETON_PROPERTIES_BONE))
     {
-        const unsigned int first = R2D_SKELETONVIEW_PROPERTIES + (second ? 1u : 0u);
-        const unsigned int made = EMBED_CALL(r2d_skeleton_paths.made, R2dSkeletonEditorCfg, .key = args->shown->key,
-                                             .at = s_new_types[index - first]);
+        const unsigned int word = index - R2D_SKELETONVIEW_PROPERTIES - (second ? 1u : 0u);
+        if (word == PROPERTIES_BONE_WORDS)
+        {
+            EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
+            return WORK_TAKEN;
+        }
+        const unsigned int made =
+            (word == PROPERTIES_NEW_WORDS)
+                ? EMBED_CALL(r2d_skeleton_parent.grown, R2dSkeletonEditorCfg, .key = args->shown->key)
+                : EMBED_CALL(r2d_skeleton_paths.made, R2dSkeletonEditorCfg, .key = args->shown->key,
+                             .at = s_new_types[word]);
         if (made != 0u)
         {
             EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = args->shown->key, .line = made);

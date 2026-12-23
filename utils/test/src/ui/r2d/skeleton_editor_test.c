@@ -366,6 +366,8 @@ static void play_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = play_x,
                          .y = play_y) == R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY,
               "the controls of the playback stand at the top of the Dopesheet");
+    // the tree follows the text of the checks before this one first
+    (void)stepped_at(key, 0ULL);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY);
     const unsigned long long due = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = key);
     drawn(raster, work, frame, glyphs, palette);
@@ -5390,6 +5392,116 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
 }
 
+// Set Parent and New Bone of Spine for a bone. New Bone puts a bone at the tip. Set Parent takes a press in the tree
+// and one in the viewport, and a drag in the tree does the same. Two selected bones go as one step of undo
+static void bone_parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_joint[] = "skeleton joint\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root x -6 y -6 length 4\n"
+                                  "bone root.turn x 2 y 6 length 4\n"
+                                  "bone root.reach x 8 y 2\n"
+                                  "bone root.goal x 8 y 8\n"
+                                  "slot root.turn.tag\n";
+    file_written("skel/joint.skeleton", s_joint);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/joint.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/joint.skeleton", s_joint, 1ULL);
+    (void)editor_stepped(key, "skel/joint.skeleton");
+    const unsigned int grows = R2D_SKELETONVIEW_PROPERTIES + 4u;
+    const unsigned int parents = grows + 1u;
+    int x = 0;
+    int y = 0;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    cli_check(part_found(work, frame, glyphs, grows, &x, &y) && !part_found(work, frame, glyphs, parents, &x, &y),
+              "a root has New Bone and no Set Parent");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
+    cli_check(part_found(work, frame, glyphs, parents, &x, &y) &&
+                  (pressed(work, frame, glyphs, grows) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.turn x 2 y 6 length 4\nbone root.turn.bone x 4 y 0\nbone root.reach"),
+              "New Bone puts a bone at the tip of the bone on show");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(tree_row_found(REDDO2D_TREE_BONE, "bone") == shown_read().rows,
+              "after an undo the tree follows the text with no new bake");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
+    cli_check((pressed(work, frame, glyphs, parents) == (int)WORK_TAKEN) &&
+                  (shown_read().parenting == R2D_SKELETON_PARENTING_BONE) &&
+                  (key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && (shown_read().parenting == 0u) &&
+                  view_holds(key, s_joint),
+              "a press on Set Parent turns it on for a bone, and Escape ends it");
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "p",
+                     .length = 1ULL);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "tag"));
+    cli_check((shown_read().parenting == R2D_SKELETON_PARENTING_BONE) && view_holds(key, s_joint),
+              "P turns it on too, and a press on a row that is no bone changes nothing");
+    static const char s_reached[] = "bone root x -6 y -6 length 4\n"
+                                    "bone root.reach x 8 y 2\n"
+                                    "bone root.reach.turn x -6 y 4 length 4\n"
+                                    "bone root.goal x 8 y 8\n"
+                                    "slot root.reach.turn.tag\n";
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "reach")) ==
+               (int)WORK_EDITED) &&
+                  view_holds(key, s_reached) && (shown_read().parenting == 0u),
+              "a press on a bone puts the selected bone under it, in its place, with its slot");
+    const unsigned int moved = tree_row_found(REDDO2D_TREE_BONE, "turn");
+    cli_check((shown_read().tree[moved].depth ==
+               (shown_read().tree[tree_row_found(REDDO2D_TREE_BONE, "reach")].depth + 1u)) &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_BONE),
+              "the tree follows the text, and the bone stays the selection");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_joint), "one undo takes back Set Parent of a bone");
+    baked("skel/joint.skeleton", s_joint, 3ULL);
+    (void)editor_stepped(key, "skel/joint.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
+    (void)pressed(work, frame, glyphs, parents);
+    cli_check((arm_pressed(work, frame, glyphs, 2.0f, -4.0f, 0u) == WORK_EDITED) && view_holds(key, s_reached),
+              "a press on a bone in the viewport gives the new parent too");
+    arm_undone(work, frame, glyphs, key);
+    baked("skel/joint.skeleton", s_joint, 4ULL);
+    (void)editor_stepped(key, "skel/joint.skeleton");
+    // the drag in the tree
+    const unsigned int from = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn");
+    int to_x = 0;
+    int to_y = 0;
+    (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "reach"), &to_x,
+                     &to_y);
+    (void)part_found(work, frame, glyphs, from, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = from, .x = x,
+                     .y = y);
+    (void)moved_to(work, frame, glyphs, x + 1, y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(view_holds(key, s_joint), "a press with a small move is no drag");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = from, .x = x,
+                     .y = y);
+    (void)moved_to(work, frame, glyphs, to_x, to_y, 0u);
+    cli_check(view_holds(key, s_joint), "a drag changes nothing before its release");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(view_holds(key, s_reached), "a drag of a bone onto another in the tree puts it under that bone");
+    arm_undone(work, frame, glyphs, key);
+    baked("skel/joint.skeleton", s_joint, 5ULL);
+    (void)editor_stepped(key, "skel/joint.skeleton");
+    // two bones
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "turn"));
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_BONE, "reach"));
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "p",
+                     .length = 1ULL);
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "goal")) ==
+               (int)WORK_EDITED) &&
+                  view_holds(key, "bone root x -6 y -6 length 4\n"
+                                  "bone root.goal x 8 y 8\n"
+                                  "bone root.goal.reach x 0 y -6\n"
+                                  "bone root.goal.turn x -6 y -2 length 4\n"
+                                  "slot root.goal.turn.tag\n") &&
+                  (arm_picks() == 12ULL),
+              "two selected bones go under the new parent, and both stay the selection");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_joint), "one undo takes both back");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The properties of the bones in the Inspector. The bone `reach` is of an IK constraint, and thus has a lock on its
 // Inherit. A change goes to each selected bone as one step of undo
 static void bone_keys_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
@@ -5693,6 +5805,7 @@ int program_main(int word_count, char **words)
     handles_checked(&work, &frame, &glyphs);
     camera_checked(&raster, &work, &frame, &glyphs, palette);
     bone_keys_checked(&raster, &work, &frame, &glyphs, palette);
+    bone_parent_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

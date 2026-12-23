@@ -725,6 +725,16 @@ the end of the name of the source gives way to the new one.
 | Duplicate keys | a skin with `deform` keys | each `deform` key of the skin has a copy for the new skin in each animation |
 | Rename attachments | a skin with an image | the `path` of each image has the name of the new skin and a slash before it, for art in a folder of the skin |
 
+Set Parent of Spine puts the selected bones under another bone in setup mode. It stands under the tree for a bone, and
+`P` turns it on too. The next press on a bone, in the tree or in the viewport, gives the new parent. A drag of a bone
+onto another in the tree does the same (`edit_bone_parent.c`).
+
+Each bone keeps its place in the world, and its keys stay as they are. The chain is the hierarchy, and thus the bone
+takes a new chain. Its child bones, its slots, its constraints and each statement that names one of them follow. A bone
+that stands before its new parent in the text goes after it. One undo takes all of it back.
+
+New Bone puts a bone at the tip of the bone on show, as Spine does.
+
 A press on an attachment picks it. While a skin is active, Set Parent of Spine then stands under the tree, and `P` turns
 it on too (`edit_parent.c`). Set Parent takes the next press in the tree. A press on a skin placeholder moves the
 attachment into the active skin for that placeholder. A press on the attachment under the placeholder does the same, and

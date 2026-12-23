@@ -242,10 +242,28 @@ static void tree_text_read(const EachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = tree_rows_made, .context = NULL});
 }
 
+// the serial of the text that the rows come from
+static unsigned long long s_tree_serial;
+
 void skeleton_editor_tree_read(void)
 {
+    DocumentMarks marks;
+    s_tree_serial = document_marks(g_skeleton_editor.key, &marks) ? marks.serial : 0ULL;
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = g_skeleton_editor.key, .each = tree_text_read,
                      .context = NULL);
+}
+
+int skeleton_editor_tree_followed(void)
+{
+    DocumentMarks marks;
+    // the first bake of a file gives its first rows
+    if ((g_skeleton_editor.rows == 0u) || !document_marks(g_skeleton_editor.key, &marks) ||
+        (marks.serial == s_tree_serial))
+    {
+        return 0;
+    }
+    skeleton_editor_tree_read();
+    return 1;
 }
 
 int skeleton_editor_bone_shown(unsigned int bone)

@@ -715,6 +715,23 @@ unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_pane_moved(const SkeletonviewCtx *args);
 unsigned int skeletonview_bone_pane_key(const SkeletonviewCtx *args);
 void skeletonview_bone_pane_draw(const SkeletonviewCtx *args);
+// A press on the row of a bone, which begins a drag onto its new parent. Each other press ends that drag. The next two
+// take a move and the release, and answer 1 where the drag has it. Then comes a press in the viewport while Set Parent
+// is on. Last comes the draw of the row of the new parent (skeletonview_parent.c)
+void skeletonview_parent_pressed(const SkeletonviewCtx *args);
+void skeletonview_parent_dropped(void);
+int skeletonview_parent_moved(const SkeletonviewCtx *args);
+int skeletonview_parent_released(const SkeletonviewCtx *args);
+unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args);
+void skeletonview_parent_draw(const SkeletonviewCtx *args);
+// the row at the place `at` among the rows of the tree on show, from the first row in view
+EMBED_INLINE Rect skeletonview_row_rect(const SkeletonviewCtx *args)
+{
+    const SkeletonviewLaid *const laid = args->laid;
+    // a tree holds a few thousand rows at most, and the place of a row is far inside an int
+    const int down = ((int)args->at - (int)laid->first) * laid->row;
+    return (Rect){laid->tree.x, laid->tree.y + down, laid->tree.width, laid->row};
+}
 // the icon `text` of a bone in the middle of `rect` in the color `color` (skeletonview_bone_pane.c)
 void skeletonview_bone_icon_draw(const SkeletonviewCtx *args);
 

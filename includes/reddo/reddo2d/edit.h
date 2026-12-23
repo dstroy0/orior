@@ -364,6 +364,17 @@ int reddo2d_edit_bone_made(const Reddo2dEditCfg *args);
 // `lines_out`. 1, or 0 where the bones are at their bound, a chain is too long, `slot` is not among them or `out` is
 // full (edit_slots.c)
 int reddo2d_edit_bone_slotted(const Reddo2dEditCfg *args);
+// Set Parent of Spine for the bone `bone` of `skeleton_read`, which goes under the bone `parent`. It keeps its place in
+// the world, as the pose `poses` gives it with no constraint. What stands under its chain goes with it, and each
+// statement that names one of them takes the new chain. A bone after its new parent in the text keeps its line.
+//
+// The change goes onto `out` as one run of the `length` bytes at `text`. The first line goes into `places_out`, and
+// then the line after the last, 0 for the end of the text. The line of the bone in the new text goes into `lines_out`,
+// and its new chain into `name_out`.
+//
+// 1, or 0 for a root and for a bone that has this parent. The answer is 0 too where the parent stands under the bone, a
+// chain is too long or `out` is full (edit_bone_parent.c)
+int reddo2d_edit_bone_parented(const Reddo2dEditCfg *args);
 // The drag of the Create tool on the bone `bone` of `poses`, one pose that takes the values. The origin goes to the
 // place `places_read`, and the axis x points at the place `x`, `y`, with the length up to it. The bone has the values
 // `values_read` at the press, and its new values go into `values_out`.
@@ -419,6 +430,7 @@ struct Reddo2dEditCfg
 {
     const Reddo2dPose *pose_read;
     unsigned int bone;
+    unsigned int parent;
     unsigned int tool;
     unsigned int axes;
     float x;
@@ -575,6 +587,7 @@ typedef struct
 {
     int (*made)(const Reddo2dEditCfg *args);
     int (*slotted)(const Reddo2dEditCfg *args);
+    int (*parented)(const Reddo2dEditCfg *args);
     unsigned int (*drawn)(const Reddo2dEditCfg *args);
     int (*stretched)(const Reddo2dEditCfg *args);
     unsigned int (*followed)(const Reddo2dEditCfg *args);
@@ -584,11 +597,12 @@ typedef struct
     unsigned int (*checks)(const Reddo2dEditCfg *args);
     const char *(*inherited)(const Reddo2dEditCfg *args);
 } Reddo2dEditBoneNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, drawn, stretched, followed, axed, written, keyed, checks,
+EMBED_TABLE_LAYOUT(Reddo2dEditBoneNs, made, slotted, parented, drawn, stretched, followed, axed, written, keyed, checks,
                    inherited);
 EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .made = reddo2d_edit_bone_made,
     .slotted = reddo2d_edit_bone_slotted,
+    .parented = reddo2d_edit_bone_parented,
     .drawn = reddo2d_edit_bone_drawn,
     .stretched = reddo2d_edit_bone_stretched,
     .followed = reddo2d_edit_bone_followed,

@@ -203,7 +203,7 @@ static int skeleton_sheet_read(void)
 
 int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 {
-    const int read = skeleton_sheet_read() | skeleton_editor_mesh_left();
+    const int read = skeleton_sheet_read() | skeleton_editor_tree_followed() | skeleton_editor_mesh_left();
     const int advanced = skeleton_editor_advanced(args->now_ms);
     const int followed = skeleton_editor_sheet_followed();
     // the Dopesheet follows the cursor first, and while Sync is on, its read makes the Graph too
@@ -346,7 +346,10 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .bone_hovered = skeleton_editor_bone_hovered(),
         .pasting = skeleton_editor_transforms_asking(),
         .pointed = skeleton_editor_bone_pointing(),
-        .parenting = skeleton_editor_parenting() ? 1u : 0u};
+        .parenting = skeleton_editor_parenting()
+                         ? R2D_SKELETON_PARENTING_ATTACHMENT
+                         : (skeleton_editor_bone_parenting() ? R2D_SKELETON_PARENTING_BONE : 0u),
+        .bone_parents = skeleton_editor_bone_parents() ? 1u : 0u};
     args->shown_out->tag_count = skeleton_editor_tags_read(&args->shown_out->tags);
     skeleton_editor_bone_keys_shown(&args->shown_out->bone);
     args->shown_out->bone_look_count = skeleton_editor_bone_looks(&args->shown_out->bone_looks);

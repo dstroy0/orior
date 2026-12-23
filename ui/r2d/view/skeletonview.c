@@ -240,6 +240,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    skeletonview_parent_dropped();
     // a press off the open field closes it with no change
     if ((args->index < R2D_SKELETONVIEW_FIELD) || (args->index >= R2D_SKELETONVIEW_FIELD + R2D_SKELETON_FIELDS))
     {
@@ -433,6 +434,15 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         return EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .at = args->index - R2D_SKELETONVIEW_ROWS);
     }
+    if (args->index == R2D_SKELETONVIEW_VIEWPORT)
+    {
+        const unsigned int parented = EMBED_CALL(skeletonview_parent_viewport_press, SkeletonviewCtx, .work = args,
+                                                 .shown = &shown, .laid = &laid);
+        if (parented != WORK_PASSED)
+        {
+            return parented;
+        }
+    }
     // Edit Path and Edit Mesh take each press in the viewport, a double press too
     if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && ((shown.path_editing | shown.mesh.editing) != 0u))
     {
@@ -492,7 +502,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    if (EMBED_CALL(skeletonview_camera_moved, SkeletonviewCtx, .work = args, .laid = &laid) ||
+    if (EMBED_CALL(skeletonview_parent_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+        EMBED_CALL(skeletonview_camera_moved, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &laid.panels) ||
         EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
@@ -601,6 +612,9 @@ static void skeletonview_released(const WorkCfg *args)
     {
         skeletonview_right_clicked();
     }
+    R2dSkeletonEditorShown shown;
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
+    (void)EMBED_CALL(skeletonview_parent_released, SkeletonviewCtx, .work = args, .shown = &shown);
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 

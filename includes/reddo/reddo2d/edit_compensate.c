@@ -73,6 +73,20 @@ static PoseMatrix compensate_target(Reddo2dPose *pose, unsigned int at, const Re
     return world;
 }
 
+unsigned int edit_bone_carried(Reddo2dPose *pose, unsigned int bone, unsigned int parent, Reddo2dPoseValues *values)
+{
+    const Reddo2dPoseValues local = pose->bones[bone].local;
+    const unsigned int own = pose->skeleton->bones[bone].parent;
+    *values = local;
+    compensate_placed(pose);
+    if ((own == REDDO2D_NONE) || !compensate_whole(&pose->bones[own]) || !compensate_whole(&pose->bones[parent]))
+    {
+        return 0u;
+    }
+    return compensate_carried(compensate_matrix(&pose->bones[own]), compensate_matrix(&pose->bones[parent]),
+                              compensate_matrix(&pose->bones[bone]), &local, COMPENSATE_BONE, values);
+}
+
 unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args)
 {
     Reddo2dPose *const from = &args->poses[0];

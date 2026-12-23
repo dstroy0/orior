@@ -438,15 +438,6 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
                .color = palette->text_2);
 }
 
-// the row at the place `at` among the rows of the tree on show, from the first row in view
-EMBED_INLINE Rect skeletonview_row_rect(const SkeletonviewCtx *args)
-{
-    const SkeletonviewLaid *const laid = args->laid;
-    // a tree holds a few thousand rows at most, and the place of a row is far inside an int
-    const int down = ((int)args->at - (int)laid->first) * laid->row;
-    return (Rect){laid->tree.x, laid->tree.y + down, laid->tree.width, laid->row};
-}
-
 // The lines and the arrow of the row `at` of the tree, as the tree of tabvla has them (gui_pane_guides and
 // explorer_row_draw in ui/gui/src). A line comes down from the arrow of each parent. A row with rows under it has an
 // arrow, which points down for an open row and to the right for a closed one
@@ -595,6 +586,7 @@ void skeletonview_drawn(const WorkCfg *args)
     WorkCfg hierarchy = *args;
     hierarchy.rect = laid.tree;
     EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = &hierarchy, .shown = &shown, .laid = &laid, .lit = lit);
+    EMBED_CALL(skeletonview_parent_draw, SkeletonviewCtx, .work = &hierarchy, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_properties_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_bone_keys_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.sheet))

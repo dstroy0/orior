@@ -38,6 +38,11 @@ int edit_bone_keyed(const Reddo2dEditCfg *args);
 // the line after the last bone under the bone `parent`, the bone itself among them (edit_bone.c)
 unsigned int edit_bone_line(const Reddo2dSkeleton *skeleton, unsigned int parent);
 
+// The values of the bone `bone` of `pose` that give it the same matrix in the world under the bone `parent`, into
+// `values`. The pose takes the place of each bone with no constraint. The answer has the bits of the values that
+// change, 0 where a parent has no inverse (edit_compensate.c)
+unsigned int edit_bone_carried(Reddo2dPose *pose, unsigned int bone, unsigned int parent, Reddo2dPoseValues *values);
+
 // The walk of the text of a write: the byte that begins the next line, and the number of that line from 1
 typedef struct
 {

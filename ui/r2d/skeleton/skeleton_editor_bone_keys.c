@@ -29,6 +29,7 @@ typedef struct
     int bound;
     int named;
     int selects;
+    int rooted;
     float length;
 } BoneKeysRead;
 
@@ -59,6 +60,7 @@ void skeleton_editor_bone_keys_read(const Reddo2dSkeleton *skeleton)
                                          .inherit = (unsigned int)value[REDDO2D_BONE_INHERIT],
                                          .named = value[REDDO2D_BONE_NAME] != 0.0,
                                          .selects = value[REDDO2D_BONE_SELECT] != 0.0,
+                                         .rooted = skeleton->bones[at].parent == REDDO2D_NONE,
                                          // a length of a few thousand pixels fits a float
                                          .length = (float)value[REDDO2D_BONE_LENGTH]};
     }
@@ -94,8 +96,17 @@ int skeleton_editor_bone_selects(unsigned int bone)
     return (bone >= s_bone_keys_count) || s_bone_keys[bone].selects;
 }
 
-// the bone whose properties show: that of the cursor, or the first selected bone, or REDDO2D_NONE
-static unsigned int bone_keys_lead(void)
+int skeleton_editor_bone_rooted(unsigned int bone)
+{
+    return (bone >= s_bone_keys_count) || s_bone_keys[bone].rooted;
+}
+
+unsigned int skeleton_editor_bone_count(void)
+{
+    return s_bone_keys_count;
+}
+
+unsigned int skeleton_editor_bone_lead(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned long long line = skeleton_editor_cursor_line();
@@ -167,7 +178,7 @@ static int bone_keys_put(BoneKeysWrite *write)
 
 int skeleton_editor_bone_key_put(const char *key_word, const char *word, unsigned int drag)
 {
-    const unsigned int lead = bone_keys_lead();
+    const unsigned int lead = skeleton_editor_bone_lead();
     if (lead == REDDO2D_NONE)
     {
         return 0;
@@ -191,7 +202,7 @@ int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args)
 {
     static const unsigned int s_checks[R2D_SKELETON_BONE_CHECKS] = {REDDO2D_EDIT_ROTATION, REDDO2D_EDIT_SCALE,
                                                                     REDDO2D_EDIT_REFLECTION};
-    const unsigned int lead = bone_keys_lead();
+    const unsigned int lead = skeleton_editor_bone_lead();
     R2dSkeletonBoneShown shown;
     skeleton_editor_bone_keys_shown(&shown);
     if ((lead == REDDO2D_NONE) || (args->at >= R2D_SKELETON_BONE_TURNS) || (((shown.locked >> args->at) & 1u) != 0u))
@@ -222,7 +233,7 @@ int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args)
 
 const char *skeleton_editor_bone_length_text(void)
 {
-    const unsigned int lead = bone_keys_lead();
+    const unsigned int lead = skeleton_editor_bone_lead();
     if ((lead == REDDO2D_NONE) || (g_skeleton_editor.mode != R2D_SKELETON_EDITOR_SETUP))
     {
         return NULL;
@@ -234,7 +245,7 @@ const char *skeleton_editor_bone_length_text(void)
 // The length of each selected bone after the act `act` with the number `operand`. No length is below 0
 static int bone_length_put(char act, float operand)
 {
-    const unsigned int lead = bone_keys_lead();
+    const unsigned int lead = skeleton_editor_bone_lead();
     if ((lead == REDDO2D_NONE) || (g_skeleton_editor.mode != R2D_SKELETON_EDITOR_SETUP))
     {
         return 0;
@@ -266,7 +277,7 @@ int skeleton_editor_bone_length_stepped(float steps)
 
 void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
 {
-    const unsigned int lead = bone_keys_lead();
+    const unsigned int lead = skeleton_editor_bone_lead();
     *shown_out = (R2dSkeletonBoneShown){.length = NULL};
     if (lead == REDDO2D_NONE)
     {

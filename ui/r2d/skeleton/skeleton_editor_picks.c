@@ -52,6 +52,15 @@ int skeleton_editor_bone_picked(unsigned int bone)
            (((*picks_word(bone) >> (bone % 64u)) & 1ULL) != 0ULL);
 }
 
+void skeleton_editor_picks_put(const unsigned long long *picks, unsigned long long line)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    picks_emptied();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->bone_picks, .src = picks, .bytes = sizeof(editor->bone_picks));
+    // the lines of a skeleton count from 1, and the line of the cursor from 0
+    editor->pick_cursor = line - 1ULL;
+}
+
 unsigned long long skeleton_editor_slot_line(unsigned int slot)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;

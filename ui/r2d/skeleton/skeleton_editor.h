@@ -723,8 +723,10 @@ typedef struct
     // whether the pane of the paste asks for World or Local, and whether the pointer is on the viewport
     int pasting;
     int pointed;
-    // 1 while Set Parent takes the next press in the tree, else 0
+    // what Set Parent takes the next press for, one of R2D_SKELETON_PARENTING_*, 0 while it is off
     unsigned int parenting;
+    // 1 where Set Parent of a bone shows
+    unsigned int bone_parents;
     unsigned int parent_offered;
     unsigned int new_offered;
     // Mesh of the picked attachment, one of R2D_SKELETON_MESH_*
@@ -1537,8 +1539,11 @@ EMBED_TABLE_STORAGE R2dSkeletonTransformNs r2d_skeleton_transform EMBED_UNUSED =
     .closed = r2d_skeleton_transform_closed,
 };
 
-// Set Parent of Spine turned on or off for the picked attachment. It turns on only while a skin is active
-// (skeleton_editor_parent.c)
+// what Set Parent takes while it is on: an attachment, or the selected bones
+#define R2D_SKELETON_PARENTING_ATTACHMENT 1u
+#define R2D_SKELETON_PARENTING_BONE 2u
+// Set Parent of Spine turned on or off for the picked attachment, or for the selected bones in setup mode. It turns on
+// for an attachment only while a skin is active (skeleton_editor_parent.c)
 void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args);
 // The picked attachment of the view `key` moved into the active skin, for the skin placeholder of the row `at` of the
 // tree. The change goes into the text as one step of undo, and Set Parent ends. The line of the attachment from 1, or 0
@@ -1548,18 +1553,29 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args);
 // for a new placeholder of its `slot`, as one step of undo. The line of the attachment from 1, or 0 where the text does
 // not change
 unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args);
+// The selected bones of the view `key` moved under the bone of the row `at` of the tree, as one step of undo. Each
+// keeps its place in the world and stays the selection, and Set Parent ends. The line of a moved bone from 1, or 0
+// where no bone moves (skeleton_editor_bone_parent.c)
+unsigned int r2d_skeleton_parent_bone_put(const R2dSkeletonEditorCfg *args);
+// New Bone of Spine at the tip of the bone on show of the view `key`, as one step of undo. The new bone is the
+// selection. Its line from 1, or 0 where the text does not change (skeleton_editor_bone_parent.c)
+unsigned int r2d_skeleton_parent_grown(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
     void (*turned)(const R2dSkeletonEditorCfg *args);
     unsigned int (*put)(const R2dSkeletonEditorCfg *args);
     unsigned int (*made)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*bone_put)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*grown)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonParentNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonParentNs, turned, put, made);
+EMBED_TABLE_LAYOUT(R2dSkeletonParentNs, turned, put, made, bone_put, grown);
 EMBED_TABLE_STORAGE R2dSkeletonParentNs r2d_skeleton_parent EMBED_UNUSED = {
     .turned = r2d_skeleton_parent_turned,
     .put = r2d_skeleton_parent_put,
     .made = r2d_skeleton_parent_made,
+    .bone_put = r2d_skeleton_parent_bone_put,
+    .grown = r2d_skeleton_parent_grown,
 };
 
 // Mesh of Spine for the picked attachment of the view `key`, in setup mode. A region of an image becomes a mesh, and a

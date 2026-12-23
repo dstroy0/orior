@@ -47,7 +47,8 @@ int skeleton_editor_parenting(void)
 void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
-    g_skeleton_editor.parenting = !skeleton_editor_parenting() && skeleton_editor_parent_shown();
+    const int on = skeleton_editor_parenting() || skeleton_editor_bone_parenting();
+    g_skeleton_editor.parenting = !on && (skeleton_editor_parent_shown() || skeleton_editor_bone_parents());
 }
 
 // The change of the move in `skeleton` into a cell of the temporary tier. The moved text is text of the file, and each
@@ -128,6 +129,10 @@ unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args)
 unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
+    if (skeleton_editor_bone_parenting())
+    {
+        return r2d_skeleton_parent_bone_put(args);
+    }
     if (!skeleton_editor_parenting() || (args->at >= editor->rows))
     {
         return 0u;
