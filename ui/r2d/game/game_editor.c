@@ -866,6 +866,15 @@ static GameNestCfg editor_nest(const char *name)
                          .index_out = &s_editor.made_index};
 }
 
+// the command that opens the field of the name
+#define EDITOR_RENAME "rename"
+
+// 1 where `name` is Rename
+static int editor_renames(const char *name)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = EDITOR_RENAME, .cap = REDDO2D_CHAIN_BYTES) != 0;
+}
+
 // The copies of the selected instance, for the command `name`. While the game plays, they have no game
 static GameCopyCfg editor_copy(const char *name)
 {
@@ -891,6 +900,10 @@ int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
     if (game_nest_adopted(&nest) || game_copy_kept(&copy))
     {
         return 1;
+    }
+    if (editor_renames(args->name))
+    {
+        return (nest.game != NULL) && game_inspector_renamed(&(GameInspectorCfg){.game = nest.game});
     }
     return game_camera_commanded(&(GameCameraCfg){.runner = (s_editor.running != 0u) ? &s_editor.runner : NULL,
                                                   .name = args->name,
@@ -923,6 +936,10 @@ int r2d_game_editor_barred(const R2dGameEditorCfg *args)
     if (game_copy_named(&copy))
     {
         return !game_copy_offered(&copy);
+    }
+    if (editor_renames(args->name))
+    {
+        return (nest.game == NULL) || (nest.index >= nest.game->count.placements);
     }
     const GameCreateCfg create = editor_create(args->name);
     const int camera = game_camera_named(&(GameCameraCfg){.name = args->name});

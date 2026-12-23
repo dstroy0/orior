@@ -35,6 +35,7 @@
     "menu.edit.r2d-play": "Play",
     "menu.edit.r2d-preferences": "Preferences",
     "menu.edit.r2d-step": "Step",
+    "menu.edit.rename": "Rename",
     "menu.gameobject": "GameObject",
     "menu.gameobject.clear-default-parent": "Clear Default Parent",
     "menu.gameobject.clear-parent": "Clear Parent",

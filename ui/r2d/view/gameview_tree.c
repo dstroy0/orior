@@ -180,7 +180,15 @@ static void tree_drag_draw(const WorkCfg *args, Rect line)
     }
 }
 
-void gameview_tree_draw(const WorkCfg *args, Rect body)
+// the field of a rename over the name of the row at `line`
+static void tree_field_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *row, const R2dGameEditorShown *shown)
+{
+    const Rect box = tree_arrow(args, line, row->depth);
+    const int name_x = box.x + box.width;
+    gameview_field_draw(args, (Rect){name_x, line.y, line.x + line.width - name_x, line.height}, shown);
+}
+
+void gameview_tree_draw(const WorkCfg *args, Rect body, const R2dGameEditorShown *shown)
 {
     WorkCfg inside = *args;
     inside.rect = body;
@@ -194,6 +202,10 @@ void gameview_tree_draw(const WorkCfg *args, Rect body)
     {
         down += 1u;
         tree_row_draw(&inside, line, &row, down == s_pointed);
+        if ((shown->renaming != 0u) && (row.kind == R2D_GAME_TREE_INSTANCE) && (row.index == shown->selected))
+        {
+            tree_field_draw(&inside, line, &row, shown);
+        }
         if ((s_drag.shows != 0u) && (s_drag.nest.to == at))
         {
             tree_drag_draw(&inside, line);
@@ -277,6 +289,7 @@ int gameview_tree_menu(const WorkCfg *args, Rect body)
                                           "paste-as-child-world",
                                           "paste-as-child-local",
                                           "-",
+                                          "rename",
                                           "duplicate",
                                           "delete",
                                           "-",

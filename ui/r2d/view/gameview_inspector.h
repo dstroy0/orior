@@ -25,6 +25,8 @@ void gameview_bold_draw(const WorkCfg *args, Rect line, const char *text, unsign
 // The lines of the inspector drawn in its panel `body`, from the first that shows. The reason that the field refused
 // its last text stands at the foot
 void gameview_inspector_draw(const WorkCfg *args, Rect body, const R2dGameEditorShown *shown);
+// The field of the edit in `value`: its ground, its text and the caret after its last character
+void gameview_field_draw(const WorkCfg *args, Rect value, const R2dGameEditorShown *shown);
 // The number of the row or of the head under the place of the work in `body` into `index_out`. 1, or 0 for no line
 int gameview_inspector_hit(const WorkCfg *args, Rect body, const R2dGameEditorShown *shown);
 // The press of the number `index`. A row opens its field. A head opens or closes its section, and each section with it

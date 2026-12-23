@@ -115,6 +115,7 @@ typedef struct
     unsigned int refusal_length;
     unsigned int rows;
     unsigned int editing;
+    unsigned int renaming;
     char field[R2D_GAME_EDITOR_VALUE_BYTES];
     unsigned int field_length;
     const char *field_refusal;

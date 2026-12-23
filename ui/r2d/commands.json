@@ -24,6 +24,7 @@
           ]
         },
         "-",
+        { "label": "menu.edit.rename", "command": "rename", "keys": "F2" },
         { "label": "menu.edit.duplicate", "command": "duplicate", "keys": "Ctrl+D" },
         { "label": "menu.edit.delete", "command": "delete", "keys": "Delete" },
         "-",

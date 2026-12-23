@@ -6,6 +6,7 @@
 #ifndef R2D_GAMEVIEW_TREE_H
 #define R2D_GAMEVIEW_TREE_H
 #include "../../../includes/window/work.h"
+#include "../game/game_editor.h"
 
 // What a hit of the game view answers on a row of the Hierarchy, on its arrow and on its hand. The answer adds the
 // place of the row to it. Each is past each row of the inspector, and before the spaces between the panels
@@ -18,8 +19,8 @@
 #define R2D_GAMEVIEW_TREE_HAND 20
 
 // the rows of the tree drawn in `body`, the room of the Hierarchy. The selection stands on the ground of the
-// current row of the explorer
-void gameview_tree_draw(const WorkCfg *args, Rect body);
+// current row of the explorer. While a rename lasts, the row of the instance shows the field of `shown`
+void gameview_tree_draw(const WorkCfg *args, Rect body, const R2dGameEditorShown *shown);
 // The number of the row, of the arrow, of the hand or of the eye under the place of the work in `body` into
 // `index_out`. 1, or 0 for no row
 int gameview_tree_hit(const WorkCfg *args, Rect body);

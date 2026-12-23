@@ -16,6 +16,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_layer_rows.h"
 #include "game_live_rows.h"
+#include "game_rename.h"
 #include "game_sections.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -331,11 +332,38 @@ void game_inspector_cleared(const GameInspectorCfg *args)
     inspector_edit_ended();
 }
 
+// The row of the name of the selected instance, R2D_GAME_EDITOR_NONE for none. The line of the instance has the first
+// rows
+static unsigned int inspector_name_row(void)
+{
+    unsigned int row = 0u;
+    while ((s_inspector.instance != REDDO2D_NONE) && (row < s_inspector.count) &&
+           (s_inspector.rows[row].line_at == s_inspector.rows[0].line_at))
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_inspector.rows[row].shown.key, .other = "name",
+                       .cap = R2D_GAME_EDITOR_VALUE_BYTES))
+        {
+            return row;
+        }
+        row += 1u;
+    }
+    return R2D_GAME_EDITOR_NONE;
+}
+
+int game_inspector_renamed(const GameInspectorCfg *args)
+{
+    (void)args;
+    const unsigned int row = inspector_name_row();
+    return (row != R2D_GAME_EDITOR_NONE) && EMBED_CALL(r2d_game_editor_row_pressed, R2dGameEditorCfg, .index = row);
+}
+
 void game_inspector_shown(const GameInspectorCfg *args)
 {
     R2dGameEditorShown *const shown = args->shown_out;
     shown->rows = inspector_rows();
     shown->editing = s_inspector.editing;
+    shown->renaming =
+        ((s_inspector.editing != R2D_GAME_EDITOR_NONE) && (s_inspector.editing == inspector_name_row())) ? 1u : 0u;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown->field, .src = s_inspector.field,
                .bytes = s_inspector.field_length + 1u);
     shown->field_length = s_inspector.field_length;
@@ -510,9 +538,21 @@ static int inspector_entered(const char *key)
     return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
 }
 
+// 1 where the instance of the rows has a child in `game`
+static int inspector_parent(const Reddo2dGame *game)
+{
+    unsigned int at = s_inspector.instance;
+    while ((at < game->count.placements) && (game->placements[at].parent != s_inspector.instance))
+    {
+        at += 1u;
+    }
+    return at < game->count.placements;
+}
+
 // The field written to the place of its row. A row of an instance that plays goes to the world, and a row of a layer
-// goes to its map. Each other row goes to the view `key`. 1 where one of them took it
-static int inspector_written(const char *key)
+// goes to its map. The name of an instance goes to each line that has it. Each other row goes to the view `args->key`.
+// 1 where one of them took it
+static int inspector_written(const GameInspectorCfg *args)
 {
     const GameLiveRowsCfg live = {.index = s_inspector.instance,
                                   .row = s_inspector.editing,
@@ -523,8 +563,16 @@ static int inspector_written(const char *key)
         s_inspector.refused = game_live_rows_entered(&live);
         return s_inspector.refused == REDDO2D_READ;
     }
+    // an instance with no child can lose its name, as it can lose each other key
+    if ((s_inspector.editing == inspector_name_row()) &&
+        ((s_inspector.field_length != 0u) || inspector_parent(args->game)))
+    {
+        s_inspector.refused = EMBED_CALL(game_rename_written, GameRenameCfg, .game = args->game, .key = args->key,
+                                         .name = s_inspector.field, .index = s_inspector.instance);
+        return s_inspector.refused == REDDO2D_READ;
+    }
     return (s_inspector.editing < s_inspector.count)
-               ? inspector_entered(key)
+               ? inspector_entered(args->key)
                : game_layer_rows_entered(&(GameLayerRowsCfg){.index = s_inspector.editing - s_inspector.count,
                                                              .field = s_inspector.field,
                                                              .field_length = s_inspector.field_length});
@@ -550,7 +598,7 @@ int game_inspector_keyed(const GameInspectorCfg *args)
     {
         return R2D_GAME_EDITOR_TAKEN;
     }
-    const int written = inspector_written(args->key);
+    const int written = inspector_written(args);
     if (s_inspector.refused != REDDO2D_READ)
     {
         return R2D_GAME_EDITOR_TAKEN;

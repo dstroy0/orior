@@ -279,7 +279,7 @@ static void gameview_drawn(const WorkCfg *args)
     scene.rect = gameview_room(args, &panels);
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
-    gameview_tree_draw(args, panels.body[R2D_PANEL_HIERARCHY]);
+    gameview_tree_draw(args, panels.body[R2D_PANEL_HIERARCHY], &shown);
     r2d_consoleview_draw(args, &panels);
     gameview_inspector_draw(args, panels.body[R2D_PANEL_INSPECTOR], &shown);
     gameview_middle_draw(&scene, place, &shown, game,

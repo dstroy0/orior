@@ -22,6 +22,9 @@ typedef struct GameInspectorCfg GameInspectorCfg;
 void game_inspector_read(const GameInspectorCfg *args);
 // the rows and the edit gone, as a close or a refusal of the game leaves them
 void game_inspector_cleared(const GameInspectorCfg *args);
+// The edit of the name of the selected instance begun, as a press on its row begins it. 1, or 0 where the selection is
+// no instance
+int game_inspector_renamed(const GameInspectorCfg *args);
 // the count of the rows, the edit and its field into `shown_out`
 void game_inspector_shown(const GameInspectorCfg *args);
 // The key `name` to the edit of the view `key`, as r2d_game_editor_keyed gives it. Where no edit is open, the answer

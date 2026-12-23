@@ -112,6 +112,23 @@ static void inspector_head_draw(const WorkCfg *args, Rect line, const R2dGameSec
     gameview_text_draw(args, text, head->text, head->length, args->palette->text, text);
 }
 
+void gameview_field_draw(const WorkCfg *args, Rect value, const R2dGameEditorShown *shown)
+{
+    const Palette *const palette = args->palette;
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = value, .other = args->rect),
+               .color = palette->selection);
+    gameview_text_draw(args, value, shown->field, shown->field_length, palette->editor_text, value);
+    const float width =
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
+                   .size = inspector_size(args), .text = shown->field, .length = shown->field_length);
+    // the width of a field is far inside the view, and so inside an int
+    const Rect caret = {value.x + (int)width, value.y + (value.height / 6), 1, (value.height * 2) / 3};
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = value),
+               .color = palette->caret);
+}
+
 // One row of the inspector at `line`. The key stands at the left in the quiet color, and
 // `step` pixels further in under a head. The value stands at the right,
 // in the signal color where it is a refusal. The row of the edit shows the field on the ground of a selection, with
@@ -158,18 +175,7 @@ static void inspector_row_draw(const WorkCfg *args, Rect line, int step, unsigne
                            value);
         return;
     }
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = value, .other = args->rect),
-               .color = palette->selection);
-    gameview_text_draw(args, value, shown->field, shown->field_length, palette->editor_text, value);
-    const float width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
-                   .size = inspector_size(args), .text = shown->field, .length = shown->field_length);
-    // the width of a field is far inside the view, and so inside an int
-    const Rect caret = {value.x + (int)width, value.y + (value.height / 6), 1, (value.height * 2) / 3};
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = value),
-               .color = palette->caret);
+    gameview_field_draw(args, value, shown);
 }
 
 void gameview_inspector_draw(const WorkCfg *args, Rect body, const R2dGameEditorShown *shown)

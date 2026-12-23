@@ -225,6 +225,7 @@ static void row_checked(void)
                                          "paste",
                                          "paste-as-child-world",
                                          "paste-as-child-local",
+                                         "rename",
                                          "duplicate",
                                          "delete",
                                          "set-as-first-sibling",
