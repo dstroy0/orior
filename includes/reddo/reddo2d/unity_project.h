@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // unity_project.h: the assets of a project of Unity by their guids. A `.meta` stands beside each asset and holds its
 // guid of 32 hex digits. A reference in a scene names an asset by that guid alone. The begin of a project reads each
-// `.meta` below `Assets` and `Packages` into one table, sorted by guid, and a find is a binary search
-// (unity_project.c)
+// `.meta` below `Assets`, `Packages` and `Library/PackageCache` into one table, sorted by guid. A find is a binary
+// search (unity_project.c)
 #ifndef REDDO2D_UNITY_PROJECT_H
 #define REDDO2D_UNITY_PROJECT_H
 #include "../../platform/platform.h"
@@ -27,11 +27,15 @@ typedef struct
     unsigned int path_length;
 } UnityAsset;
 
-// A project: the path of its top, and the cell of its two tables. The assets are in the order of their guids, one for
-// each guid
+// The most folders that a walk lists below a file in no project
+#define UNITY_PROJECT_LOOSE 1024u
+
+// A project: the path of its top, and the cell of its two tables. `whole` is 1 for a top with the folders of a project,
+// and 0 for the folder of a file in no project. The assets are in the order of their guids, one for each guid
 typedef struct
 {
     char top[REDDO2D_ART_PATH];
+    unsigned int whole;
     void *cell;
     UnityAsset *assets;
     unsigned int count;
@@ -39,20 +43,25 @@ typedef struct
     unsigned int path_bytes;
 } UnityProject;
 
-// A call that hears of each thing that an import leaves out, with `context`. `reason` is an answer of reddo2d.h. The
-// read of a texture gives the path of its texture, and the name of a region as `other` (unity_internal.h). The begin of
-// a project gives these, with `other` NULL but for REDDO2D_TWICE:
+// The call for each thing that an import leaves out, with `context`. `reason` is an answer of reddo2d.h. The
+// read of a texture gives the path of its texture, and the name of a region or NULL as `other` (unity_internal.h). The
+// begin of a project gives these, with `other` NULL but for REDDO2D_TWICE:
 // - REDDO2D_NAME_UNKNOWN for the top `path` where no folder is a project.
 // - REDDO2D_TWICE for the asset `other`, which has the guid of the asset `path`. The table keeps `path`.
 // - REDDO2D_MARKUP for a `.meta` with no guid, and REDDO2D_UNREAD for a file or a folder that does not read.
 // - REDDO2D_TEXT_LONG for the folder `path`, which has an entry whose path passes REDDO2D_ART_PATH.
-// - REDDO2D_TABLE_FULL for a `.meta` with no room, where the project gets more of them between the two walks.
+// - REDDO2D_TABLE_FULL for a `.meta` with no room, where the project gets more of them between the two walks. It is
+//   also for the folder where the walk of a file in no project ends at its bound.
 typedef void (*UnityProjectNoted)(void *context, unsigned int reason, const char *path, const char *other);
 
 // The project of the file or the folder `path` read into `project`, with its cell from `owner`. The top is `path`, or
-// the nearest folder above it, that holds both `Assets` and `ProjectSettings`. Where none does, the top is `path`, or
-// the folder of the file `path`. `noted` can be NULL. After any answer, the end gives the project back. The answer is
-// REDDO2D_READ, or one of these:
+// the nearest folder above it, that holds both `Assets` and `ProjectSettings`. The walk passes over the names that
+// Unity hides: a name that begins with `.` or ends with `~`, `cvs`, and a file that ends with `.tmp`.
+//
+// Where no folder is a project, the top is `path`, or the folder of the file `path`. The walk then reads that folder
+// and each one below it, UNITY_PROJECT_LOOSE of them at the most. At the top of a disk it reads that folder alone.
+//
+// `noted` can be NULL. After any answer, the end gives the project back. The answer is REDDO2D_READ, or one of these:
 // - REDDO2D_TEXT_LONG for a `path` past REDDO2D_ART_PATH, and REDDO2D_TOO_LARGE for paths past 32 bits together.
 // - REDDO2D_NO_CELL.
 unsigned int unity_project_begun(const UnityProjectCfg *args);

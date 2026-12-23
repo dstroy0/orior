@@ -837,7 +837,10 @@ int platform_folder_listed(const char *path, PlatformFolderEntry each, void *con
     char pattern[PLATFORM_PATH_BYTES];
     VerbaLinea line = mmgr_line_over(pattern, sizeof(pattern));
     mmgr_line_put(&line, path);
-    mmgr_line_put(&line, "\\*");
+    const embed_word length = mmgr_line_finish(&line);
+    // the top of a disk ends in a slash, and two slashes at the start of a path name a computer of the network
+    const int slashed = (length != 0u) && ((pattern[length - 1u] == '/') || (pattern[length - 1u] == '\\'));
+    mmgr_line_put(&line, slashed ? "*" : "\\*");
     (void)mmgr_line_finish(&line);
     wchar_t wide[PLATFORM_WIDE_PATH];
     wchar_t wide_pattern[PLATFORM_WIDE_PATH];

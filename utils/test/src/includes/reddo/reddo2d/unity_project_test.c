@@ -188,8 +188,66 @@ static void noted_checked(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = 'a', .bytes = REDDO2D_ART_PATH);
     cli_check(begun(path) == REDDO2D_TEXT_LONG, "a path past its bound is a refusal");
     ended();
-    cli_check((begun("Level.unity") == REDDO2D_READ) && same(s_project.top, ".") && (s_noted == 1u),
+    cli_check((begun("Level.unity") == REDDO2D_READ) && same(s_project.top, ".") && (s_noted >= 1u),
               "a name with no folder is in the folder of the program");
+    ended();
+    cli_check((begun("/Level.unity") == REDDO2D_READ) && same(s_project.top, "/") && (s_noted == 1u),
+              "a file at the top of a disk reads the assets of that folder alone");
+    ended();
+}
+
+// A folder with no project over it gives the assets in it and below it
+static void loose_checked(void)
+{
+    cli_check(folder_made("loose/deep") && wrote("loose/a.png.meta", CHECK_META(CHECK_BALL)) &&
+                  wrote("loose/deep/b.png.meta", CHECK_META(CHECK_OTHER)) &&
+                  (begun(path_of("loose/Level.unity")) == REDDO2D_READ) && same(s_project.top, path_of("loose")) &&
+                  (s_project.count == 2u) && (s_noted == 1u) && asset_is(CHECK_BALL, "a.png") &&
+                  asset_is(CHECK_OTHER, "deep/b.png"),
+              "a file in no project has the assets of its folder and below it");
+    ended();
+    int made = 1;
+    for (unsigned int at = 0u; at <= UNITY_PROJECT_LOOSE; at += 1u)
+    {
+        char name[64];
+        VerbaLinea line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&line, "loose/deep/");
+        mmgr_line_decimal(&line, at, 1u);
+        (void)mmgr_line_finish(&line);
+        made = made && folder_made(name);
+    }
+    cli_check(made && (begun(path_of("loose/Level.unity")) == REDDO2D_READ) && (s_project.count == 2u) &&
+                  (s_noted == 2u) && (s_reason == REDDO2D_TABLE_FULL),
+              "the walk of a folder in no project stops at its bound, and the caller gets that");
+    ended();
+}
+
+// the names that Unity hides, and the packages that Unity puts into the folder of its own work
+static void hidden_checked(void)
+{
+    cli_check(folder_made("hidden/Assets/.git") && folder_made("hidden/Assets/old~") &&
+                  folder_made("hidden/Assets/CVS") && folder_made("hidden/ProjectSettings") &&
+                  folder_made("hidden/Packages/own") && folder_made("hidden/Library/PackageCache/own@1") &&
+                  folder_made("hidden/Library/other") &&
+                  wrote("hidden/Assets/.git/a.png.meta", CHECK_META("00000000000000000000000000000001")) &&
+                  wrote("hidden/Assets/old~/a.png.meta", CHECK_META("00000000000000000000000000000002")) &&
+                  wrote("hidden/Assets/CVS/a.png.meta", CHECK_META("00000000000000000000000000000003")) &&
+                  wrote("hidden/Assets/.a.png.meta", CHECK_META("00000000000000000000000000000004")) &&
+                  wrote("hidden/Assets/a.png~.meta", CHECK_META("00000000000000000000000000000005")) &&
+                  wrote("hidden/Assets/a.tmp.meta", CHECK_META("00000000000000000000000000000006")) &&
+                  wrote("hidden/Library/other/a.png.meta", CHECK_META("00000000000000000000000000000007")) &&
+                  wrote("hidden/Assets/a.png.meta", CHECK_META("00000000000000000000000000000008")) &&
+                  (begun(path_of("hidden")) == REDDO2D_READ) && (s_project.count == 1u) && (s_noted == 0u) &&
+                  asset_is("00000000000000000000000000000008", "Assets/a.png"),
+              "the walk passes over each name that Unity hides");
+    ended();
+    cli_check(wrote("hidden/Library/PackageCache/own@1/p.png.meta", CHECK_META(CHECK_OTHER)) &&
+                  wrote("hidden/Library/PackageCache/own@1/q.png.meta", CHECK_META(CHECK_BALL)) &&
+                  wrote("hidden/Packages/own/p.png.meta", CHECK_META(CHECK_OTHER)) &&
+                  (begun(path_of("hidden")) == REDDO2D_READ) && (s_project.count == 3u) && (s_noted == 1u) &&
+                  (s_reason == REDDO2D_TWICE) && asset_is(CHECK_OTHER, "Packages/own/p.png") &&
+                  asset_is(CHECK_BALL, "Library/PackageCache/own@1/q.png"),
+              "a package that Unity put on the disk goes after the package in the project");
     ended();
 }
 
@@ -267,6 +325,8 @@ int program_main(int word_count, char **words)
     guids_checked();
     project_checked();
     noted_checked();
+    loose_checked();
+    hidden_checked();
     many_checked();
     samples_checked();
     cli_check(mmgr_owner_in_use(g_view_owner) == before, "each cell of a project goes back");

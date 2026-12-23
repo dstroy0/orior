@@ -12,10 +12,16 @@
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"
 
-// the folders of a project, the first two with its assets
+// The folders of a project, the first three with its assets. Unity puts the packages that it downloads into the third,
+// and a package of the project itself goes before them
 static const char s_assets[] = "Assets";
 static const char s_packages[] = "Packages";
+static const char s_library[] = "Library/PackageCache";
 static const char s_settings[] = "ProjectSettings";
+#define PROJECT_TOPS 3u
+
+// the end of the name of a file that Unity hides
+static const char s_temporary[] = ".tmp";
 
 // the end of the name of a `.meta`, and the bytes before its guid
 static const char s_meta[] = ".meta";
@@ -35,7 +41,8 @@ static const char s_hex[] = "0123456789abcdefABCDEF";
 
 // A walk of the folders of a project. `folders` holds each folder that the walk has yet to list, a path from the top
 // with a 0 after it. The text is on the movable tier, as it grows past each listing. `folder` is the folder of the
-// listing. The first walk counts the assets and the bytes of their paths, and `filling` is 1 in the second.
+// listing. The first walk counts the assets and the bytes of their paths, and `filling` is 1 in the second. `alone` is
+// 1 at the top of a disk that is no project, where no folder goes on the text.
 //
 // `room` and `bytes_room` are the counts of the first walk
 typedef struct
@@ -44,6 +51,7 @@ typedef struct
     PlatformText folders;
     char folder[REDDO2D_ART_PATH];
     unsigned int filling;
+    unsigned int alone;
     unsigned int count;
     unsigned int room;
     unsigned long long bytes;
@@ -57,13 +65,14 @@ static unsigned int project_length(const char *path)
     return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_ART_PATH);
 }
 
-// `folder`, a slash and `name` put into `path` of REDDO2D_ART_PATH bytes, with no slash after an empty `folder` and
-// after one that ends in a slash. 1, or 0 where the path does not fit
+// `folder`, a slash and `name` put into `path` of REDDO2D_ART_PATH bytes. No slash goes after an empty `folder` and
+// after one that ends in a slash, and none goes before an empty `name`. 1, or 0 where the path does not fit
 static int project_joined(char *path, const char *folder, const char *name)
 {
     VerbaLinea line = mmgr_line_over(path, REDDO2D_ART_PATH);
     const unsigned int length = project_length(folder);
-    const int slashed = (length == 0u) || (folder[length - 1u] == '/') || (folder[length - 1u] == '\\');
+    const int slashed =
+        (length == 0u) || (name[0] == '\0') || (folder[length - 1u] == '/') || (folder[length - 1u] == '\\');
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, slashed ? "" : "/");
     mmgr_line_put(&line, name);
@@ -146,6 +155,8 @@ static unsigned int project_top_found(const UnityProjectCfg *args)
         whole = project_holds(path, s_assets) && project_holds(path, s_settings);
         there = whole || project_above(path);
     }
+    // the answer of a test is 1 or 0
+    args->project->whole = (unsigned int)whole;
     if (whole)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = top, .src = path, .bytes = sizeof(path));
@@ -223,30 +234,55 @@ static unsigned int project_asset_put(UnityWalk *walk, const char *path, unsigne
     return answer;
 }
 
+// whether the `length` bytes of `name` end with the `end_length` bytes of `end` after one byte or more
+static int project_ends(const char *name, unsigned int length, const char *end, unsigned int end_length)
+{
+    return (length > end_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = name + length - end_length, .other = end,
+                                                .bytes = end_length) == 0);
+}
+
+// Whether Unity hides the folder or the asset whose name is the `length` bytes at `name`
+static int project_hidden(const char *name, unsigned int length, int folder)
+{
+    static const char *const s_cvs[3] = {"cC", "vV", "sS"};
+    int cvs = (length == 3u);
+    for (unsigned int at = 0u; cvs && (at < 3u); at += 1u)
+    {
+        cvs = (name[at] == s_cvs[at][0]) || (name[at] == s_cvs[at][1]);
+    }
+    return (length == 0u) || (name[0] == '.') || (name[length - 1u] == '~') || cvs ||
+           (!folder && project_ends(name, length, s_temporary, (unsigned int)sizeof(s_temporary) - 1u));
+}
+
 // An entry of the folder of the walk. A folder goes to the end of the folders of the walk, and a `.meta` counts or
-// goes into the table
+// goes into the table. An entry that Unity hides does neither
 static void project_entry(void *context, const char *name, int folder)
 {
+    // the walk gives itself as the context of each listing
     UnityWalk *const walk = (UnityWalk *)context;
+    const unsigned int end = (unsigned int)sizeof(s_meta) - 1u;
+    const unsigned int name_length = project_length(name);
+    // the name of an asset has a byte before its `.meta`
+    const int meta = !folder && project_ends(name, name_length, s_meta, end);
+    if ((!folder && !meta) || (folder && (walk->alone != 0u)) ||
+        project_hidden(name, meta ? (name_length - end) : name_length, folder))
+    {
+        return;
+    }
     char path[REDDO2D_ART_PATH];
     char whole[REDDO2D_ART_PATH];
     const int fits = project_joined(path, walk->folder, name) && project_joined(whole, walk->args->project->top, path);
     unsigned int answer = fits ? REDDO2D_READ : REDDO2D_TEXT_LONG;
     const unsigned int length = fits ? project_length(path) : 0u;
-    const unsigned int end = (unsigned int)sizeof(s_meta) - 1u;
-    // the name of an asset has a byte before its `.meta`
-    const int meta =
-        fits && !folder && (length > (project_length(walk->folder) + 1u + end)) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path + length - end, .other = s_meta, .bytes = end) == 0);
     if (fits && folder)
     {
         (void)mmgr_line_put_n(&walk->folders.line, path, (size_t)length + 1u);
     }
-    else if (meta && (walk->filling != 0u))
+    else if (fits && (walk->filling != 0u))
     {
         answer = project_asset_put(walk, path, length);
     }
-    else if (meta)
+    else if (fits)
     {
         walk->count += 1u;
         walk->bytes += (unsigned long long)(length - end) + 1ULL;
@@ -262,17 +298,26 @@ static void project_entry(void *context, const char *name, int folder)
 static unsigned int project_walked(UnityWalk *walk)
 {
     const UnityProject *const project = walk->args->project;
-    static const char *const s_tops[] = {s_assets, s_packages};
+    static const char *const s_tops[PROJECT_TOPS] = {s_assets, s_packages, s_library};
     platform_text_begun(&walk->folders, REDDO2D_FILE_BYTES, (unsigned int)walk->args->owner->place,
                         PLATFORM_TIER_MOVABLE);
-    for (unsigned int at = 0u; at < 2u; at += 1u)
+    for (unsigned int at = 0u; (project->whole != 0u) && (at < PROJECT_TOPS); at += 1u)
     {
         if (project_holds(project->top, s_tops[at]))
         {
             (void)mmgr_line_put_n(&walk->folders.line, s_tops[at], (size_t)project_length(s_tops[at]) + 1u);
         }
     }
+    if (project->whole == 0u)
+    {
+        // the path of the top from the top is empty
+        (void)mmgr_line_put_n(&walk->folders.line, "", 1u);
+        char above[REDDO2D_ART_PATH];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = above, .src = project->top, .bytes = sizeof(above));
+        walk->alone = project_above(above) ? 0u : 1u;
+    }
     int whole = 1;
+    unsigned int listings = 0u;
     unsigned long long at = 0ULL;
     while (whole && (at < platform_text_size(&walk->folders)))
     {
@@ -281,6 +326,15 @@ static unsigned int project_walked(UnityWalk *walk)
         whole = platform_text_read(&walk->folders, at, walk->folder,
                                    (left < REDDO2D_ART_PATH) ? left : (unsigned long long)REDDO2D_ART_PATH);
         at += whole ? ((unsigned long long)project_length(walk->folder) + 1ULL) : 0ULL;
+        listings += 1u;
+        if (whole && (project->whole == 0u) && (listings > UNITY_PROJECT_LOOSE))
+        {
+            if (walk->filling != 0u)
+            {
+                project_noted(walk->args, REDDO2D_TABLE_FULL, walk->folder, NULL);
+            }
+            break;
+        }
         char path[REDDO2D_ART_PATH];
         const int listed = whole && project_joined(path, project->top, walk->folder) &&
                            platform_folder_listed(path, project_entry, walk);
@@ -297,13 +351,29 @@ static unsigned int project_walked(UnityWalk *walk)
 // the order of two assets by their guids
 static int project_asset_order(const void *left, const void *right)
 {
+    // each pointer is a row of the table of the assets, and the difference of two bytes fits an int
     return (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const UnityAsset *)left)->guid,
                            .other = ((const UnityAsset *)right)->guid, .bytes = UNITY_GUID_BYTES);
 }
 
-// whether the path of the asset `one` comes before the path of the asset `other`
+// whether the asset `asset` is in the folder of the packages that Unity downloads
+static int project_downloaded(const UnityProject *project, const UnityAsset *asset)
+{
+    const unsigned int front = (unsigned int)sizeof(s_library) - 1u;
+    return (project->whole != 0u) && (asset->path_length > front) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = project->paths + asset->path_at, .other = s_library,
+                       .bytes = front) == 0);
+}
+
+// Whether the path of the asset `one` comes before the path of the asset `other`. A package that Unity downloads comes
+// after each other asset
 static int project_path_before(const UnityProject *project, const UnityAsset *one, const UnityAsset *other)
 {
+    const int late = project_downloaded(project, one);
+    if (late != project_downloaded(project, other))
+    {
+        return !late;
+    }
     const unsigned int least = (one->path_length < other->path_length) ? one->path_length : other->path_length;
     // the 0 after the end of the shorter path is below each byte of the longer one
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = project->paths + one->path_at,
