@@ -7,10 +7,11 @@
 
 #include "../../../includes/editor/view.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "game_place.h"
 
 // The shapes of the selection. First the first point and the count of the points of its light, and whether the light
 // is a mesh. Then the first point and the count of the points of its caster. Then the place of its light and of its
-// instance in 16.16 of the room. Last, the sign of the instance across and down, -1 where it faces back
+// instance in 16.16 of the room. Last, the scale and the turn of the instance
 typedef struct
 {
     unsigned int lamp_first;
@@ -18,12 +19,11 @@ typedef struct
     unsigned int mesh;
     unsigned int caster_first;
     unsigned int caster_count;
-    embed_i32 light_x;
-    embed_i32 light_y;
-    embed_i32 place_x;
-    embed_i32 place_y;
-    embed_i32 across;
-    embed_i32 down;
+    long long light_x;
+    long long light_y;
+    long long place_x;
+    long long place_y;
+    GamePlace way;
 } GameShapes;
 
 // A point of the shapes. First its own place and its place in the room, each in 16.16. Then its line and the place of
@@ -33,15 +33,15 @@ typedef struct
 {
     embed_i32 own_x;
     embed_i32 own_y;
-    embed_i32 room_x;
-    embed_i32 room_y;
+    long long room_x;
+    long long room_y;
     unsigned int line;
     unsigned int at;
     unsigned int next;
     unsigned int mesh;
     unsigned int count;
-    embed_i32 origin_x;
-    embed_i32 origin_y;
+    long long origin_x;
+    long long origin_y;
 } GameShapePoint;
 
 // The selected point, R2D_GAME_EDITOR_NONE for none. Then whether a press holds it, and whether its drag wrote the
@@ -60,16 +60,18 @@ typedef struct
 static GameShape s_shape = {.selected = R2D_GAME_EDITOR_NONE};
 
 // the place `place` in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of the window
-static int shape_on_frame(embed_i32 place, embed_i32 view, unsigned int scale)
+static int shape_on_frame(long long place, embed_i32 view, unsigned int scale)
 {
-    // a place of a room and a whole scale give a pixel of the window far inside an int
-    return (int)((((long long)place - (long long)view) * (long long)scale) >> REDDO2D_FIXED_SHIFT);
+    const long long pixel = ((place - (long long)view) * (long long)scale) >> REDDO2D_FIXED_SHIFT;
+    // the clamp keeps the pixel far inside an int
+    return (int)((pixel < -R2D_GAME_EDITOR_FAR) ? -R2D_GAME_EDITOR_FAR
+                                                : ((pixel > R2D_GAME_EDITOR_FAR) ? R2D_GAME_EDITOR_FAR : pixel));
 }
 
 // The shapes of the selection into `shapes`. The answer is the count of their points, 0 where the selection has none
 static unsigned int shapes_of(const GameShapeCfg *args, GameShapes *shapes)
 {
-    *shapes = (GameShapes){.across = 1, .down = 1};
+    *shapes = (GameShapes){.way = {{1.0, 0.0, 0.0, 1.0}}};
     const Reddo2dGame *const game = args->game;
     if ((game == NULL) || (args->selected >= game->count.placements))
     {
@@ -77,12 +79,16 @@ static unsigned int shapes_of(const GameShapeCfg *args, GameShapes *shapes)
     }
     const Reddo2dPlacement *const placement = &game->placements[args->selected];
     const Reddo2dObject *const object = &game->objects[placement->object];
-    shapes->across = (object->value[REDDO2D_OBJECT_IMAGE_XSCALE] < 0) ? -1 : 1;
-    shapes->down = (object->value[REDDO2D_OBJECT_IMAGE_YSCALE] < 0) ? -1 : 1;
+    long long lit[2];
+    game_place_of(&(GamePlaceCfg){.object = object, .place_out = &shapes->way});
+    game_place_out(&(GamePlaceCfg){.place = &shapes->way,
+                                   .own_x = object->value[REDDO2D_OBJECT_LIGHT_X],
+                                   .own_y = object->value[REDDO2D_OBJECT_LIGHT_Y],
+                                   .way_out = lit});
     shapes->place_x = placement->x;
     shapes->place_y = placement->y;
-    shapes->light_x = placement->x + (shapes->across * object->value[REDDO2D_OBJECT_LIGHT_X]);
-    shapes->light_y = placement->y + (shapes->down * object->value[REDDO2D_OBJECT_LIGHT_Y]);
+    shapes->light_x = placement->x + lit[0];
+    shapes->light_y = placement->y + lit[1];
     if (object->lamp != REDDO2D_NONE)
     {
         const Reddo2dLight *const light = &game->lights[object->lamp];
@@ -105,16 +111,18 @@ static unsigned int shapes_of(const GameShapeCfg *args, GameShapes *shapes)
 // goes round its triangle. The edge of each other point goes to the next point of its shape, the last to the first
 static int shape_point(const Reddo2dGame *game, const GameShapes *shapes, unsigned int index, GameShapePoint *point)
 {
+    long long way[2];
     if (index < shapes->lamp_count)
     {
         const Reddo2dLightPoint *const from = &game->light_points[shapes->lamp_first + index];
+        game_place_out(&(GamePlaceCfg){.place = &shapes->way, .own_x = from->x, .own_y = from->y, .way_out = way});
         const unsigned int corner = index % 3u;
         const unsigned int next = (shapes->mesh != 0u) ? ((index - corner) + ((corner + 1u) % 3u))
                                                        : (((index + 1u) < shapes->lamp_count) ? (index + 1u) : 0u);
         *point = (GameShapePoint){.own_x = from->x,
                                   .own_y = from->y,
-                                  .room_x = shapes->light_x + (shapes->across * from->x),
-                                  .room_y = shapes->light_y + (shapes->down * from->y),
+                                  .room_x = shapes->light_x + way[0],
+                                  .room_y = shapes->light_y + way[1],
                                   .line = from->line,
                                   .at = from->at,
                                   .next = next,
@@ -130,10 +138,11 @@ static int shape_point(const Reddo2dGame *game, const GameShapes *shapes, unsign
         return 0;
     }
     const Reddo2dCasterPoint *const from = &game->caster_points[shapes->caster_first + at];
+    game_place_out(&(GamePlaceCfg){.place = &shapes->way, .own_x = from->x, .own_y = from->y, .way_out = way});
     *point = (GameShapePoint){.own_x = from->x,
                               .own_y = from->y,
-                              .room_x = shapes->place_x + (shapes->across * from->x),
-                              .room_y = shapes->place_y + (shapes->down * from->y),
+                              .room_x = shapes->place_x + way[0],
+                              .room_y = shapes->place_y + way[1],
                               .line = from->line,
                               .at = from->at,
                               .next = ((at + 1u) < shapes->caster_count) ? (index + 1u) : shapes->lamp_count,
@@ -239,7 +248,7 @@ static unsigned int shape_edge(const GameShapeCfg *args, const GameShapes *shape
 }
 
 // The point of the press `args` added after the point `edge` of `shapes`. Its own place is the press from the origin
-// of that point, mirrored as the instance faces. 1 where the view took it
+// of that point, back through the scale and the turn of the instance. 1 where the view took it
 static int shape_added(const GameShapeCfg *args, const GameShapes *shapes, unsigned int edge)
 {
     GameShapePoint point;
@@ -252,8 +261,13 @@ static int shape_added(const GameShapeCfg *args, const GameShapes *shapes, unsig
     added.line = point.line;
     added.place_x = 0LL;
     added.place_y = 0LL;
-    added.x = shapes->across * (args->x - shape_on_frame(point.origin_x, args->view_x, args->scale));
-    added.y = shapes->down * (args->y - shape_on_frame(point.origin_y, args->view_y, args->scale));
+    int back[2];
+    game_place_back(&(GamePlaceCfg){.place = &shapes->way,
+                                    .x = args->x - shape_on_frame(point.origin_x, args->view_x, args->scale),
+                                    .y = args->y - shape_on_frame(point.origin_y, args->view_y, args->scale),
+                                    .pixels_out = back});
+    added.x = back[0];
+    added.y = back[1];
     return game_shape_added(&added);
 }
 
@@ -286,14 +300,17 @@ int game_shape_moved(const GameShapeCfg *args)
     {
         return 0;
     }
-    // a point of an instance that faces back moves against the pointer on that axis
+    // the way of the pointer goes back through the scale and the turn of the instance
+    int back[2];
+    game_place_back(&(GamePlaceCfg){
+        .place = &shapes.way, .x = args->x - s_shape.pressed_x, .y = args->y - s_shape.pressed_y, .pixels_out = back});
     GameShapeCfg placed = *args;
     placed.at = point.at;
     placed.line = point.line;
     placed.place_x = (long long)s_shape.start_x >> REDDO2D_FIXED_SHIFT;
     placed.place_y = (long long)s_shape.start_y >> REDDO2D_FIXED_SHIFT;
-    placed.x = shapes.across * (args->x - s_shape.pressed_x);
-    placed.y = shapes.down * (args->y - s_shape.pressed_y);
+    placed.x = back[0];
+    placed.y = back[1];
     placed.drag = (s_shape.written != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
     const int taken = game_shape_placed(&placed);
     s_shape.written = (taken || (s_shape.written != 0u)) ? 1u : 0u;

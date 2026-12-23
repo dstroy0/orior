@@ -65,6 +65,9 @@ typedef struct
 // the reach of a press round a handle, in the pixels of the window
 #define R2D_GAME_EDITOR_GRIP 8
 
+// the farthest place on the frame that a handle or a point takes, in the pixels of the window
+#define R2D_GAME_EDITOR_FAR 1000000
+
 // no handle
 #define R2D_GAME_EDITOR_NONE 0xFFFFFFFFu
 

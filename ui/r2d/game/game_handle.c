@@ -4,6 +4,7 @@
 // the view of the world and its whole scale
 #include "game_handle.h"
 #include "../../../includes/editor/view.h"
+#include "game_place.h"
 #include "game_shape.h"
 #include "game_tree.h"
 
@@ -23,10 +24,12 @@ static GameHandleDrag s_drag;
 
 // The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of
 // the window
-static int handle_on_frame(const GameHandleCfg *args, embed_i32 place, embed_i32 view)
+static int handle_on_frame(const GameHandleCfg *args, long long place, embed_i32 view)
 {
-    // a place of a room and a whole scale give a pixel of the window far inside an int
-    return (int)((((long long)place - (long long)view) * (long long)args->runner->scale) >> REDDO2D_FIXED_SHIFT);
+    const long long pixel = ((place - (long long)view) * (long long)args->runner->scale) >> REDDO2D_FIXED_SHIFT;
+    // the clamp keeps the pixel far inside an int
+    return (int)((pixel < -R2D_GAME_EDITOR_FAR) ? -R2D_GAME_EDITOR_FAR
+                                                : ((pixel > R2D_GAME_EDITOR_FAR) ? R2D_GAME_EDITOR_FAR : pixel));
 }
 
 int game_handle_of(const GameHandleCfg *args)
@@ -41,15 +44,20 @@ int game_handle_of(const GameHandleCfg *args)
     const int x = handle_on_frame(args, placement->x, args->runner->world.view_x);
     const int y = handle_on_frame(args, placement->y, args->runner->world.view_y);
     const int lit = object->light[0] != '\0';
-    // the light of an instance that faces back lies to the other side of its place, as the scene puts it
-    const int across = (object->value[REDDO2D_OBJECT_IMAGE_XSCALE] < 0) ? -1 : 1;
-    const int down = (object->value[REDDO2D_OBJECT_IMAGE_YSCALE] < 0) ? -1 : 1;
+    // the light of an instance takes its scale and its turn, as the scene puts it
+    GamePlace way;
+    long long light[2];
+    game_place_of(&(GamePlaceCfg){.object = object, .place_out = &way});
+    game_place_out(&(GamePlaceCfg){.place = &way,
+                                   .own_x = object->value[REDDO2D_OBJECT_LIGHT_X],
+                                   .own_y = object->value[REDDO2D_OBJECT_LIGHT_Y],
+                                   .way_out = light});
     *args->handle_out = (R2dGameEditorHandle){
         .x = x,
         .y = y,
         .line = placement->line,
-        .light_x = x + (across * handle_on_frame(args, object->value[REDDO2D_OBJECT_LIGHT_X], 0)),
-        .light_y = y + (down * handle_on_frame(args, object->value[REDDO2D_OBJECT_LIGHT_Y], 0)),
+        .light_x = handle_on_frame(args, placement->x + light[0], args->runner->world.view_x),
+        .light_y = handle_on_frame(args, placement->y + light[1], args->runner->world.view_y),
         .lit = lit ? 1u : 0u,
     };
     return 1;

@@ -4,8 +4,8 @@
 // its object has a freeform or a mesh light with points on lines of their own. A caster with the shape_editor source
 // is a shape too. The points of the light come first, then the points of the caster.
 //
-// A point lies at its own place from the place of its light or its instance, mirrored as the instance faces. Each
-// change goes to the view as a replace, and the view takes it as a step of the undo (game_shape.c,
+// A point lies at its own place from the place of its light or its instance, through the scale and the turn of the
+// instance. Each change goes to the view as a replace, and the view takes it as a step of the undo (game_shape.c,
 // game_shape_write.c)
 #ifndef R2D_GAME_SHAPE_H
 #define R2D_GAME_SHAPE_H

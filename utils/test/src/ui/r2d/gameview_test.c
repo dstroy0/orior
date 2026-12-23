@@ -81,6 +81,19 @@ static const char s_shaped[] = "game shaped\n"
                                "caster_point hero 0 2\n"
                                "instance hero 16 12\n";
 
+// The hero with a turn of 90 degrees and a scale of 2 across. Its light is 3 pixels across from its place, and its
+// caster has three points of its own
+static const char s_turned[] = "game turned\n"
+                               "view 32 24\n"
+                               "atlas dot dot.skeleton\n"
+                               "light glow spot color ffffff intensity 1 outer_radius 8\n"
+                               "object hero sprite_index dot.dot.move light glow light_x 3 image_xscale 2 "
+                               "image_angle 90 shadow_caster shape_editor\n"
+                               "caster_point hero -4 -4\n"
+                               "caster_point hero 4 -4\n"
+                               "caster_point hero 4 4\n"
+                               "instance hero 16 12\n";
+
 // a game with a statement that the grammar does not hold, at the line 3
 static const char s_bad[] = "game bad\n"
                             "view 32 24\n"
@@ -422,6 +435,43 @@ static void fields_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
     cli_check(mmgr_owner_in_use(g_game_editor_owner) == 0u, "a close gives back each cell of the game");
 }
 
+// The light and the points of an instance with a scale and a turn stand where the scene puts them. A drag and a press
+// on an edge go back through the scale and the turn to the own place of the point
+static void turned_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("room/turned.game", key_text);
+    cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key) &&
+                  editor_stepped(key, "room/turned.game"),
+              "the editor opens and reads the game of a turned instance");
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    // the sides and the scale of the frame are far inside an int
+    const int scale = (int)shown.scale;
+    const int left = frame_left(frame, &shown);
+    const int top = frame_top(frame, &shown);
+    R2dGameEditorHandle handle;
+    cli_check(EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = 0u, .handle_out = &handle) &&
+                  (handle.light_x == (16 * scale)) && (handle.light_y == (6 * scale)),
+              "the light of a turned instance stands at its turned and scaled place");
+    frame_pressed(work, frame, glyphs, left + (16 * scale), top + (12 * scale), 1);
+    R2dGameEditorPoint point;
+    cli_check(EMBED_CALL(r2d_game_editor.point, R2dGameEditorCfg, .index = 1u, .point_out = &point) &&
+                  (point.x == (12 * scale)) && (point.y == (4 * scale)),
+              "a point of a turned instance stands at its turned and scaled place");
+    frame_pressed(work, frame, glyphs, left + (12 * scale), top + (4 * scale), 0);
+    cli_check((EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .x = left + (13 * scale), .y = top + (6 * scale)) == WORK_EDITED) &&
+                  view_holds(key, "caster_point hero 3 -3\n"),
+              "a drag of a point of a turned instance goes back through its scale and its turn");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = left, .y = top);
+    cli_check(undone(key) && editor_stepped(key, "room/turned.game"), "one undo takes back the drag");
+    frame_pressed(work, frame, glyphs, left + (12 * scale), top + (12 * scale), 1);
+    cli_check(view_holds(key, "caster_point hero -4 -4\ncaster_point hero 0 -4\ncaster_point hero 4 -4\n"),
+              "a press on an edge of a turned instance adds a point at its own place");
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
+}
+
 // The points of the light and the caster of the hero stand round the hero. A drag of a point writes its place, a press
 // on an edge adds a point, and Delete takes a point out. A shape keeps 3 points, and undo takes back each change
 static void shapes_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
@@ -489,7 +539,7 @@ static void project_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
 }
 
-// The Project at the foot shows the tree with the folder of the open file open. Its rows are the folder and the four
+// The Project at the foot shows the tree with the folder of the open file open. Its rows are the folder and the five
 // files in it. The file is the selected row. A press on the folder closes it and opens it again
 static void project_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
                             const Palette *palette)
@@ -505,7 +555,7 @@ static void project_checked(Raster *raster, Work *work, const WindowFrame *frame
         chosen += 1u;
     }
     const unsigned int rows = cli_files_explorer_rows();
-    cli_check((rows == 5u) && (chosen < rows), "the Project shows the folder of the open file open");
+    cli_check((rows == 6u) && (chosen < rows), "the Project shows the folder of the open file open");
     // a rectangle of three rows shows the open file last, with two rows over it
     const Rect three = {0, 0, 200, 3 * GUI_PANE_ROW};
     unsigned int last = 0u;
@@ -628,6 +678,7 @@ int program_main(int word_count, char **words)
     file_written("room/dot.skeleton", s_skeleton);
     file_written("room/bad.game", s_bad);
     file_written("room/shaped.game", s_shaped);
+    file_written("room/turned.game", s_turned);
     char key_text[NAME_MAX_LEN];
     const char *const key = view_opened("room/lit.game", key_text);
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key), "the tab opens as a game");
@@ -644,6 +695,7 @@ int program_main(int word_count, char **words)
     rows_checked(&work, &frame, &glyphs, key);
     fields_checked(&work, &frame, &glyphs, key);
     shapes_checked(&raster, &work, &frame, &glyphs, palette);
+    turned_checked(&work, &frame, &glyphs);
     refusal_checked(&raster, &work, &frame, &glyphs, palette);
     project_checked(&raster, &work, &frame, &glyphs, palette);
     return cli_on_check();
