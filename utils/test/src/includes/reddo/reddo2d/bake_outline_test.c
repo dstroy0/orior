@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bake_outline_test.c: the check of the outlines of a frame. A skeleton has a path, a `boundingbox`, a clip, a region,
 // and a `slot` with a path in its skin and no attachment on show. Each `slot` with an outline takes one record, in the
-// order of the `slot` records, and the region takes none. The room of each `slot` is the most vertices of its outlines.
+// order of the `slot` records, and a region has the four corners of its image. The room of each `slot` is the most
+// vertices of its outlines.
 //
 // The vertices are the world places at the scale of the bake. A path, a `boundingbox` and a clip that give no color
 // take the colors of Spine
@@ -94,10 +95,10 @@ static void outlines_checked(void)
     unsigned int count = 0u;
     const unsigned int room =
         EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .count_out = &count);
-    cli_check((count == 5u) && (room == 25u),
+    cli_check((count == 6u) && (room == 29u),
               "each `slot` with an outline takes a record, and its room is the most vertices of its outlines");
-    Reddo2dBakeOutline outlines[5];
-    float places[50];
+    Reddo2dBakeOutline outlines[6];
+    float places[58];
     EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .scale = 2u,
                .outlines_out = outlines, .places_out = places);
     cli_check((outlines[0].slot == 0u) && (outlines[0].type == REDDO2D_ATTACHMENT_PATH) && (outlines[0].closed == 1u) &&
@@ -113,13 +114,29 @@ static void outlines_checked(void)
     cli_check((outlines[2].slot == 2u) && (outlines[2].type == REDDO2D_ATTACHMENT_CLIPPING) &&
                   (outlines[2].color == 0xce3a3affu) && (outlines[2].first == 10u) && (outlines[2].count == 3u),
               "the clip takes the color of a clip of Spine");
-    cli_check((outlines[3].slot == 4u) && (outlines[3].attachment == REDDO2D_NONE) && (outlines[3].first == 13u) &&
-                  (outlines[3].count == 0u),
+    cli_check((outlines[3].slot == 3u) && (outlines[3].type == REDDO2D_ATTACHMENT_REGION) &&
+                  (outlines[3].first == 13u) && (outlines[3].count == 0u),
+              "a region whose image has no size keeps its record and its room, with no corners");
+    cli_check((outlines[4].slot == 4u) && (outlines[4].attachment == REDDO2D_NONE) && (outlines[4].first == 17u) &&
+                  (outlines[4].count == 0u),
               "a `slot` that shows no outline keeps its record and its room, with no vertices");
     static const float net[6] = {20.0f, 0.0f, 24.0f, 0.0f, 20.0f, 4.0f};
-    cli_check((outlines[4].type == REDDO2D_ATTACHMENT_MESH) && (outlines[4].first == 22u) &&
-                  (outlines[4].count == 3u) && places_are(places + 44u, net, 3u),
+    cli_check((outlines[5].type == REDDO2D_ATTACHMENT_MESH) && (outlines[5].first == 26u) &&
+                  (outlines[5].count == 3u) && places_are(places + 52u, net, 3u),
               "the outline of a mesh has each of its vertices");
+    static Reddo2dBakeImage images[8];
+    for (unsigned int at = 0u; (at < s_skeleton.count.attachments) && (at < 8u); at += 1u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = images[at].name, .src = s_skeleton.attachments[at].path,
+                   .bytes = REDDO2D_CHAIN_BYTES);
+        images[at].width = 8u;
+        images[at].height = 4u;
+    }
+    EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .scale = 2u,
+               .images_read = images, .images = 8u, .outlines_out = outlines, .places_out = places);
+    static const float corners[8] = {12.0f, -4.0f, 28.0f, -4.0f, 28.0f, 4.0f, 12.0f, 4.0f};
+    cli_check((outlines[3].count == 4u) && places_are(places + 26u, corners, 4u),
+              "the outline of a region is the corners of its image round its place");
 }
 
 int program_main(int word_count, char **words)

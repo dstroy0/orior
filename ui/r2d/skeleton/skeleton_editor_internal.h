@@ -422,6 +422,18 @@ void skeleton_editor_shape_cleared(void);
 // The selection followed in `skeleton`: the attachment that its `slot` shows. A `slot` that shows no path,
 // `boundingbox` or clip ends the selection
 void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton);
+// The drag of the region `attachment` of `skeleton` with the tool of the toolbar begun at `x`, `y`. 1, or 0 in animate
+// mode or with a tool that takes no region (skeleton_editor_region.c). The next four are in that file too
+int skeleton_editor_region_grabbed(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int attachment,
+                                   float x, float y);
+// 1 while a press holds a drag of a region
+int skeleton_editor_region_held(void);
+// that region moved to the place of `args`, as a write of its statement. 1 where the text changed
+int skeleton_editor_region_dragged(const R2dSkeletonEditorCfg *args);
+// the drag of a region ended
+void skeleton_editor_region_released(void);
+// The `slot` whose region or mesh shows its image at `x`, `y`, the last in the draw order first. REDDO2D_NONE for none
+unsigned int skeleton_editor_image_found(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, float x, float y);
 // 1 while a press holds a drag of vertices
 int skeleton_editor_vertices_held(void);
 // The drag of vertices moved to `x`, `y` in the units of the pose, with the keys `keep` of edit.h. The block of the

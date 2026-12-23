@@ -315,8 +315,8 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     const unsigned int answer =
         EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
                    .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
-                   .images = (region->document == &bake->whole->shapes.document) ? bake->images : NULL, .owner = args->owner,
-                   .shape_out = &shape, .premultiplied = 1u, .room = bake->room);
+                   .images = (region->document == &bake->whole->shapes.document) ? bake->images : NULL,
+                   .owner = args->owner, .shape_out = &shape, .premultiplied = 1u, .room = bake->room);
     // a mesh draws into the same layer, with no clip
     bake->layer.clip = (Rect){0, 0, 0, 0};
     if (answer != REDDO2D_READ)
@@ -461,7 +461,9 @@ unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int i
     {
         const size_t frame = bake->frames_count;
         EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = bake->skeleton, .pose_read = &bake->pose,
-                   .scale = bake->args->scale, .outlines_out = bake->args->outlines_out + (frame * bake->outlines),
+                   .scale = bake->args->scale, .images_read = bake->args->images_out,
+                   .images = (bake->args->images_out != NULL) ? bake->skeleton->count.attachments : 0u,
+                   .outlines_out = bake->args->outlines_out + (frame * bake->outlines),
                    .places_out = bake->args->places_out + (frame * 2u * bake->outline_room));
     }
     BakeFrame *const frame = &bake->frames[bake->frames_count];
@@ -492,8 +494,7 @@ unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
     const size_t row_bytes = (size_t)frame->width * sizeof(Color);
     for (unsigned int line = 0u; (answer == REDDO2D_READ) && (line < frame->height); line += 1u)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg,
-                   .dst = page->pixels + ((size_t)(frame->y + line) * page->width) + frame->x,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page->pixels + ((size_t)(frame->y + line) * page->width) + frame->x,
                    .src = bake->frame.pixels + ((size_t)(frame->top + line) * bake->width) + frame->left,
                    .bytes = row_bytes);
     }

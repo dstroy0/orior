@@ -32,7 +32,13 @@ static const char s_arm[] = "skeleton arm\n"
                             "bone root.arm x 5 rotation 90 length 10\n"
                             "bone root.arm.hand x 10 length 2\n"
                             "bone root.flip scaleX -1\n"
-                            "bone root.flip.finger x 4 length 2\n";
+                            "bone root.flip.finger x 4 length 2\n"
+                            "slot root.arm.sleeve attachment cuff\n"
+                            "skin default\n"
+                            "attachment root.arm.sleeve.cuff region x 2 rotation 90 scaleX 2 width 4 height 4\n"
+                            "rect -2 -2 4 4 color ff0000ff\n"
+                            "end\n"
+                            "end\n";
 
 // the length of a terminated text of the check, a few hundred bytes at most
 static unsigned int length_of(const char *text)
@@ -313,6 +319,32 @@ static void numbers_checked(void)
     (void)posed();
 }
 
+// A region on the arm, which stands at 15, 20 and turns 90 degrees. The region drags, reads and writes as a bone does
+static void region_checked(void)
+{
+    Reddo2dEditDrag drag;
+    cli_check(EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = &s_pose, .attachment = 0u,
+                         .tool = REDDO2D_TOOL_TRANSLATE, .axes = REDDO2D_AXES_PARENT, .x = 15.0f, .y = 22.0f,
+                         .drag = &drag) &&
+                  near(drag.world.x, 15.0f) && near(drag.world.y, 22.0f) && near(drag.world.a, -2.0f) &&
+                  near(drag.world.d, -1.0f),
+              "a region begins its drag at its place through the bone of its `slot`");
+    Reddo2dPoseValues values;
+    cli_check(
+        (EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &drag, .x = 14.0f, .y = 25.0f, .values_out = &values) ==
+         (REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y))) &&
+            near(values.x, 5.0f) && near(values.y, 1.0f),
+        "a drag moves the region along the axes of its bone");
+    cli_check(written_as("attachment root.arm.sleeve.cuff region x 2 width 4", &values,
+                         REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y),
+                         "attachment root.arm.sleeve.cuff region x 5 width 4 y 1"),
+              "the statement of the region takes its new place");
+    float value[2];
+    (void)EMBED_CALL(reddo2d_edit_values.read, Reddo2dEditCfg, .pose_read = &s_pose, .drag = &drag,
+                     .tool = REDDO2D_TOOL_ROTATE, .axes = REDDO2D_AXES_WORLD, .transform_out = value);
+    cli_check(near(value[0], 180.0f), "Rotate gives the angle of the region in the world");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -325,6 +357,7 @@ int program_main(int word_count, char **words)
     shear_checked();
     numbers_checked();
     written_checked();
+    region_checked();
     pose_checked();
     return cli_on_check();
 }

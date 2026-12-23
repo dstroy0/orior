@@ -61,7 +61,9 @@ const float *skeleton_editor_origin(void)
     const int tooled = (editor->tool == REDDO2D_TOOL_ROTATE) || (editor->tool == REDDO2D_TOOL_SCALE);
     const int edits = (editor->path_editing && setup) || (skeleton_editor_mesh_editing() != 0u);
     // animate mode deforms a path alone
-    const int takes = (editor->shape != 0u) && (setup || (editor->shape_type == REDDO2D_ATTACHMENT_PATH));
+    // a region goes round its middle, and shows no crosshair
+    const int takes = (editor->shape != 0u) && (editor->shape_type != REDDO2D_ATTACHMENT_REGION) &&
+                      (setup || (editor->shape_type == REDDO2D_ATTACHMENT_PATH));
     unsigned int count = 0u;
     const float *const places = (tooled && takes && !edits) ? origin_vertices(&count) : NULL;
     if ((places == NULL) || (EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = places,

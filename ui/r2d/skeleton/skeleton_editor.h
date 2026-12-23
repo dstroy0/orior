@@ -1426,8 +1426,12 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
 // no move deselects the vertices. 1, or 0 with no attachment as the selection or a tool that takes none
 // (skeleton_editor_vertices.c)
 int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args);
-// The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox`, a clip or a mesh that its `slot`
-// shows becomes the selection, and a row of another kind ends the selection
+// A press at `x`, `y` inside the image of a region or of a mesh that is not the selection. The one in front becomes the
+// selection, and a drag of the tool of the toolbar begins on it. The answer is the line of its statement from 1. It is
+// 0 for no such image, in the edit of a path or a mesh, or with Shear or the Pose tool (skeleton_editor_vertices.c)
+unsigned long long r2d_skeleton_vertices_imaged(const R2dSkeletonEditorCfg *args);
+// The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox`, a clip, a mesh or a region that its
+// `slot` shows becomes the selection, and a row of another kind ends the selection
 void r2d_skeleton_vertices_shaped(const R2dSkeletonEditorCfg *args);
 // The key `at` of R2D_SKELETON_SHAPE_* of the selected path turned in its statement. 1 where the text changed
 int r2d_skeleton_vertices_keyed(const R2dSkeletonEditorCfg *args);
@@ -1461,14 +1465,16 @@ typedef struct
     int (*keyed)(const R2dSkeletonEditorCfg *args);
     int (*tooled)(const R2dSkeletonEditorCfg *args);
     int (*emptied)(const R2dSkeletonEditorCfg *args);
+    unsigned long long (*imaged)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonVerticesNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed, tooled, emptied);
+EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed, tooled, emptied, imaged);
 EMBED_TABLE_STORAGE R2dSkeletonVerticesNs r2d_skeleton_vertices EMBED_UNUSED = {
     .pressed = r2d_skeleton_vertices_pressed,
     .shaped = r2d_skeleton_vertices_shaped,
     .keyed = r2d_skeleton_vertices_keyed,
     .tooled = r2d_skeleton_vertices_tooled,
     .emptied = r2d_skeleton_vertices_emptied,
+    .imaged = r2d_skeleton_vertices_imaged,
 };
 
 // A press at `x`, `y` on the crosshair of the origin of Rotate and Scale, inside `grip` of it. A drag then moves the

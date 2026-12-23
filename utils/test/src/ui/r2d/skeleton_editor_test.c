@@ -2560,7 +2560,7 @@ static void outlines_checked(Raster *raster, Work *work, const WindowFrame *fram
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
     drawn(raster, work, frame, glyphs, palette);
     const Rect box = box_placed(frame);
-    cli_check((shown_read().outline_count == 2u) && (pixel_at(raster, box.x + 64, box.y + 88) == 0xffff7f00u) &&
+    cli_check((shown_read().outline_count == 3u) && (pixel_at(raster, box.x + 64, box.y + 88) == 0xffff7f00u) &&
                   (pixel_at(raster, box.x + 16, box.y + 88) == 0xffff7f00u),
               "the path draws its curve in the orange of a path of Spine");
     cli_check((pixel_at(raster, box.x + 64, box.y + 8) == 0xff00ff00u) &&
@@ -3201,7 +3201,14 @@ static unsigned int tree_row_found(unsigned int kind, const char *name)
 static int cap_shown(void)
 {
     const R2dSkeletonEditorShown shown = shown_read();
-    return (shown.outline_count == 1u) && (shown.outlines[0].attachment != REDDO2D_NONE);
+    int found = 0;
+    for (unsigned int at = 0u; at < shown.outline_count; at += 1u)
+    {
+        const int own = (shown.outlines[at].attachment != REDDO2D_NONE) &&
+                        (shown.outlines[at].type == REDDO2D_ATTACHMENT_BOUNDINGBOX);
+        found = found || own;
+    }
+    return found;
 }
 
 // The active skin of Spine. The skin default has no visibility dot, and each other skin has one. A press on the dot of
@@ -3913,6 +3920,75 @@ static void values_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
               "in animate mode the number is a change with no key, also past a whole turn");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// The tools of Spine on a region. A press inside its image selects it, and the drag moves it in its statement as one
+// step of undo. The toolbar shows its numbers with no Shear, and a number typed goes into the statement. Animate mode
+// moves no region
+static void region_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    static const char s_crate[] = "skeleton crate\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root\n"
+                                  "slot root.body attachment square\n"
+                                  "skin default\n"
+                                  "attachment root.body.square region width 4 height 4\n"
+                                  "rect -2 -2 4 4 color ff0000ff\n"
+                                  "end\n"
+                                  "end\n"
+                                  "animation sway\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "end\n";
+    file_written("skel/crate.skeleton", s_crate);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/crate.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/crate.skeleton", s_crate, 1ULL);
+    (void)editor_stepped(key, "skel/crate.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_PARENT);
+    cli_check((arm_pressed(work, frame, glyphs, -6.0f, -6.0f, 0u) == WORK_TAKEN) &&
+                  (shown_read().shape_slot == REDDO2D_NONE),
+              "a press outside each image selects nothing");
+    cli_check((arm_pressed(work, frame, glyphs, 1.5f, 1.5f, 0u) == WORK_CURSOR) && (shown_read().shape_slot == 0u) &&
+                  (shown_read().shape_type == REDDO2D_ATTACHMENT_REGION),
+              "a press inside the image of a region selects the region");
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check(pixel_at(raster, arm_pixel(box, 0.0f), arm_row(box, -2.0f)) == 0xffffffffu,
+              "the selected region draws the lines round its image");
+    cli_check((arm_moved(work, frame, glyphs, 2.5f, -0.5f) == WORK_EDITED) &&
+                  view_holds(key, "region width 4 height 4 x 1 y -2\n"),
+              "the drag moves the region in its statement");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "region width 4 height 4\n") && value_is(1u, "0") && value_is(3u, "1") &&
+                  (shown_read().values[5] == NULL),
+              "one undo takes back the drag, and the toolbar shows the numbers of the region with no Shear");
+    const unsigned int part = R2D_SKELETONVIEW_VALUES;
+    (void)pressed(work, frame, glyphs, part);
+    (void)field_typed(work, frame, glyphs, "90");
+    cli_check((key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "region width 4 height 4 rotation 90\n") && value_is(0u, "90"),
+              "a typed rotation goes into the statement of the region");
+    (void)pressed(work, frame, glyphs, part + 1u);
+    (void)key_typed(work, frame, glyphs, "Up");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check(view_holds(key, "region width 4 height 4 rotation 90 x 1\n") && value_is(1u, "1"),
+              "the arrow keys step the place of the region");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE + 1u);
+    (void)editor_stepped(key, "skel/crate.skeleton");
+    (void)arm_pressed(work, frame, glyphs, 1.5f, 1.5f, 0u);
+    cli_check((arm_moved(work, frame, glyphs, 2.5f, -0.5f) != WORK_EDITED) && (shown_read().values[0] == NULL),
+              "animate mode moves no region and shows no number of one");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
 // The pane of the image resize of Spine. The statement of the mesh gives an image of 3 by 4, and the bake has one of
@@ -4261,6 +4337,7 @@ int program_main(int word_count, char **words)
     duplicate_checked(&work, &frame, &glyphs);
     resize_checked(&work, &frame, &glyphs);
     values_checked(&work, &frame, &glyphs);
+    region_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

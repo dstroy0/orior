@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_values.c: the number fields of the transform tools in the toolbar, as in Spine. They show the values
-// of the selected bone in the picked axes: one for Rotate, and two for each of Translate, Scale and Shear (edit.h).
+// of the selected bone or region in the picked axes. Rotate has one, and Translate, Scale and Shear have two each
+// (edit.h).
 //
 // A press opens a field with its number selected. Enter or Tab puts the text. A `+` before a number adds it to the
 // value, `+-` takes it away, `*` multiplies and `/` divides. The arrow keys, the wheel over a field and a drag up or
@@ -34,14 +35,15 @@ _Static_assert((REDDO2D_AXES_LOCAL == 0u) && (REDDO2D_AXES_WORLD + 1u == VALUES_
 _Static_assert((REDDO2D_TOOL_ROTATE == 0u) && ((2u * REDDO2D_TOOLS) - 1u == R2D_SKELETON_VALUES),
                "skeleton_editor_values.c: Rotate has one field, and each tool after it has two");
 
-// First come the marks of the last read, and whether a bone is the selection. The line of its statement from 0 and its
-// numbers in each of the axes follow, with their texts. Then comes the drag of a field: the field from 1, 0 for none,
-// and the place of the press in pixels. Last come the value at the press, the steps that the drag made, and whether it
-// wrote
+// First come the marks of the last read, whether a bone or a region is the selection, and whether it is a region. The
+// line of its statement from 0 and its numbers in each of the axes follow, with their texts. Then comes the drag of a
+// field: the field from 1, 0 for none, and the place of the press in pixels. Last come the value at the press, the
+// steps that the drag made, and whether it wrote
 typedef struct
 {
     unsigned long long marks[VALUES_MARKS];
     int present;
+    int region;
     unsigned long long line;
     float number[VALUES_AXES][R2D_SKELETON_VALUES];
     char text[VALUES_AXES][R2D_SKELETON_VALUES][R2D_SKELETON_FIELD_BYTES];
@@ -55,7 +57,7 @@ typedef struct
 static SkeletonValues s_values;
 
 // The read of the text for a bone: the line of its statement from 0. For a put, 1, the field and its number. Then come
-// whether the text has the bone, its place, its new values, and the bits of those that change
+// whether the text has the bone, whether it is a region, its place, its new values, and the bits of those that change
 typedef struct
 {
     unsigned long long line;
@@ -63,6 +65,7 @@ typedef struct
     unsigned int at;
     float number;
     int found;
+    int region;
     unsigned int bone;
     Reddo2dPoseValues values;
     unsigned int changed;
@@ -131,8 +134,8 @@ static void values_kept(const Reddo2dPose *pose, Reddo2dEditDrag *drag)
     }
 }
 
-// The bone whose statement is at the line of the read, posed as the editor shows it. A put takes its new values, and
-// else the fields take its numbers
+// The bone whose statement is at the line of the read, posed as the editor shows it, or in setup mode the region there.
+// A put takes its new values, and else the fields take its numbers
 static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
 {
     ValuesRead *const read = (ValuesRead *)context;
@@ -142,14 +145,33 @@ static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
     {
         bone = ((unsigned long long)skeleton->bones[at].line == (read->line + 1ULL)) ? at : bone;
     }
-    Reddo2dPose *const pose = (bone != REDDO2D_NONE) ? skeleton_editor_vertices_posed(skeleton) : NULL;
+    unsigned int region = REDDO2D_NONE;
+    const unsigned int regions =
+        (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP) ? skeleton->count.attachments : 0u;
+    for (unsigned int at = 0u; at < regions; at += 1u)
+    {
+        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        const int own = ((unsigned long long)attachment->line == (read->line + 1ULL)) &&
+                        (attachment->type == REDDO2D_ATTACHMENT_REGION);
+        region = own ? at : region;
+    }
+    Reddo2dPose *const pose =
+        ((bone != REDDO2D_NONE) || (region != REDDO2D_NONE)) ? skeleton_editor_vertices_posed(skeleton) : NULL;
     if (pose == NULL)
     {
         return;
     }
     Reddo2dEditDrag drag;
-    EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = values_tool(read->at),
-               .axes = g_skeleton_editor.axes, .drag = &drag);
+    if (bone != REDDO2D_NONE)
+    {
+        EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = values_tool(read->at),
+                   .axes = g_skeleton_editor.axes, .drag = &drag);
+    }
+    else
+    {
+        (void)EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = pose, .attachment = region,
+                         .tool = values_tool(read->at), .axes = g_skeleton_editor.axes, .drag = &drag);
+    }
     if (read->puts)
     {
         read->changed = EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = pose, .drag = &drag,
@@ -161,6 +183,7 @@ static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
         values_kept(pose, &drag);
     }
     read->bone = bone;
+    read->region = bone == REDDO2D_NONE;
     read->found = 1;
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -203,20 +226,27 @@ int skeleton_editor_values_followed(void)
     }
     const int changes = read.found || s_values.present;
     s_values.present = read.found;
+    s_values.region = read.region;
     s_values.line = cursor.line;
     return changes;
+}
+
+// 1 where the toolbar shows the field `at`. A region has no shear
+static int values_showing(unsigned int at)
+{
+    return s_values.present && (at < R2D_SKELETON_VALUES) && (g_skeleton_editor.axes < VALUES_AXES) &&
+           !(s_values.region && (values_tool(at) == REDDO2D_TOOL_SHEAR));
 }
 
 void skeleton_editor_values_shown(const char **texts)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    const int shows = s_values.present && (editor->axes < VALUES_AXES);
     // the open field, where it is one of the two of Scale
     const int scales = editor->field_open && (editor->field >= R2D_SKELETON_FIELD_VALUES) &&
                        (values_tool(editor->field - R2D_SKELETON_FIELD_VALUES) == REDDO2D_TOOL_SCALE);
     for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
     {
-        texts[at] = shows ? s_values.text[scales ? values_axes(at) : editor->axes][at] : NULL;
+        texts[at] = values_showing(at) ? s_values.text[scales ? values_axes(at) : editor->axes][at] : NULL;
     }
 }
 
@@ -269,8 +299,7 @@ static int values_number_read(const char *text, unsigned long long length, float
 
 const char *skeleton_editor_value_text(unsigned int at)
 {
-    const int shows = s_values.present && (at < R2D_SKELETON_VALUES) && (g_skeleton_editor.axes < VALUES_AXES);
-    return shows ? s_values.text[values_axes(at)][at] : NULL;
+    return values_showing(at) ? s_values.text[values_axes(at)][at] : NULL;
 }
 
 int skeleton_editor_value_typed(unsigned int at, const char *text, unsigned long long length)

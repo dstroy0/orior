@@ -318,6 +318,20 @@ static void sheets_image_job(void *context)
     }
 }
 
+// the job of the images: each record of the cell of the images, where the caller has the room
+static void sheets_images_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const SheetsPlace *const place = sheets_found(job->key);
+    const unsigned int count = ((place != NULL) && (place->made.images != NULL)) ? place->made.head.images : 0u;
+    job->answer =
+        (count != 0u) && (count <= job->args->count) &&
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.images,
+                                                               .offset = 0u,
+                                                               .dst = job->args->images_out,
+                                                               .bytes = (size_t)count * sizeof(Reddo2dBakeImage)});
+}
+
 // The job `run` of the store for the file of the path of `args`. Its answer
 static int sheets_ran(const CliServersSheetsCfg *args, void (*run)(void *context))
 {
@@ -361,6 +375,11 @@ int r2d_sheets_outlines(const CliServersSheetsCfg *args)
 int r2d_sheets_image(const CliServersSheetsCfg *args)
 {
     return sheets_ran(args, sheets_image_job);
+}
+
+int r2d_sheets_images(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_images_job);
 }
 
 // the job of the end: each place given back

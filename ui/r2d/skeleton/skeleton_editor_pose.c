@@ -87,8 +87,21 @@ static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
     const int fits = room <= R2D_SKELETON_OUTLINE_VERTICES;
     if (fits)
     {
+        // the images of the last bake give the size of a region that leaves out its own
+        const unsigned int images = editor->head.images;
+        Reddo2dBakeImage *const cell =
+            (images != 0u)
+                ? g_platform_guard->temporary_buf_alloc((size_t)images * sizeof(Reddo2dBakeImage), g_skeleton_owner)
+                : NULL;
+        const int held = (cell != NULL) && EMBED_CALL(r2d_sheets.images, CliServersSheetsCfg, .path = editor->path,
+                                                      .images_out = cell, .count = images);
         EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = skeleton, .pose_read = pose, .scale = 1u,
-                   .outlines_out = editor->outlines, .places_out = editor->outline_places);
+                   .images_read = held ? cell : NULL, .images = held ? images : 0u, .outlines_out = editor->outlines,
+                   .places_out = editor->outline_places);
+        if (cell != NULL)
+        {
+            g_platform_guard->buf_release(cell, g_skeleton_owner);
+        }
     }
     editor->outline_count = fits ? count : 0u;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)

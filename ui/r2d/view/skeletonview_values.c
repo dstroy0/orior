@@ -59,9 +59,9 @@ void skeletonview_values_laid(const SkeletonviewCtx *args)
     SkeletonviewLaid *const laid = args->laid_out;
     const int between = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = VALUES_BETWEEN);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
-    const int width = (args->shown->values[0] != NULL) ? args->pixels : 0;
     for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
     {
+        const int width = (args->shown->values[at] != NULL) ? args->pixels : 0;
         const Rect word = laid->words[(at + 1u) / 2u];
         const int second = (at != 0u) && ((at % 2u) == 0u);
         laid->values[at] = (Rect){word.x + (second ? (width + between) : 0), word.y + word.height + gap, width,
@@ -72,8 +72,12 @@ void skeletonview_values_laid(const SkeletonviewCtx *args)
 void skeletonview_values_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
-    for (unsigned int at = 0u; (shown->values[0] != NULL) && (at < R2D_SKELETON_VALUES); at += 1u)
+    for (unsigned int at = 0u; at < R2D_SKELETON_VALUES; at += 1u)
     {
+        if (shown->values[at] == NULL)
+        {
+            continue;
+        }
         const int open = shown->field_open && (shown->field == (R2D_SKELETON_FIELD_VALUES + at));
         const char *const text = open ? shown->field_text : shown->values[at];
         const unsigned long long length =

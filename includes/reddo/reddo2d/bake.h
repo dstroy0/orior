@@ -43,10 +43,10 @@ typedef struct
     float y1;
 } Reddo2dBakeBone;
 
-// The outline of a `slot` in a frame, as the editor of Spine draws a path, a `boundingbox`, a clip and a mesh over it.
-// It holds the place of the `slot`, then the place of its attachment on show, REDDO2D_NONE where it shows no outline.
-// Then come the type of the attachment, 1 for a closed path, and the color 0xRRGGBBAA of the attachment. Last come the
-// place of its first vertex among the vertices of the frame, and the count of its vertices
+// The outline of a `slot` in a frame, as the editor of Spine draws a path, a `boundingbox`, a clip, a mesh and a
+// region. It holds the place of the `slot`, then the place of its attachment on show, REDDO2D_NONE where it shows no
+// outline. Then come the type of the attachment, 1 for a closed path, and the color 0xRRGGBBAA of the attachment. Last
+// come the place of its first vertex among the vertices of the frame, and the count of its vertices
 typedef struct
 {
     unsigned int slot;
@@ -110,14 +110,18 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing. Where
 // `setup` is REDDO2D_BAKE_SETUP_ALONE, that frame is the only one
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
-// The outlines of a frame of `skeleton_read`: one for each `slot` with a path, a `boundingbox`, a clip or a mesh, in
-// the order of the `slot` records. The outline of a linked mesh is that of a mesh. The count of the outlines goes into
-// `count_out`. The answer is the room of the vertices of a frame: for each of those `slot` records, the most vertices
-// of its attachments (bake_outline.c)
+// The outlines of a frame of `skeleton_read`, in the order of the `slot` records. Each `slot` with a path, a
+// `boundingbox`, a clip, a mesh or a region has one. The outline of a linked mesh is that of a mesh. The count of the
+// outlines goes into `count_out`. The answer is the room of the vertices of a frame: for each of those `slot` records,
+// the most vertices of its attachments (bake_outline.c)
 unsigned int reddo2d_bake_outline_room(const Reddo2dBakeCfg *args);
 // The outlines of the pose `pose_read` of `skeleton_read` into `outlines_out`, in the order and at the count that
 // reddo2d_bake_outline_room gives. Their vertices go into `places_out` as x and y, after one another, at the whole
-// scale `scale`. The room of `places_out` is twice the room of the vertices (bake_outline.c)
+// scale `scale`. The room of `places_out` is twice the room of the vertices.
+//
+// The outline of a region is the corners of its image. A region that leaves out its size takes that of its image in
+// `images_read`. Those are the `images` images of a bake, in the order of the skeleton. A region with no size has no
+// corners (bake_outline.c)
 void reddo2d_bake_outlined(const Reddo2dBakeCfg *args);
 
 // A pose bake: a bake that stays open across calls, and draws one pose at a time. It holds the cell of the bake, NULL
@@ -173,6 +177,8 @@ struct Reddo2dBakeCfg
     Reddo2dBakeOutline *outlines_out;
     float *places_out;
     Reddo2dBakeImage *images_out;
+    const Reddo2dBakeImage *images_read;
+    unsigned int images;
     unsigned int *count_out;
     unsigned int setup;
     Reddo2dPoseBake *pose_bake;

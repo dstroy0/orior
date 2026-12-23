@@ -440,6 +440,14 @@ In setup mode, a drag moves the selected vertices, and the block of the attachme
 knot by the same angle. With Alt, the handle moves alone, and with Shift, it keeps its angle. A weighted vertex moves
 the place of the vertex on each of its bones. The writes of one drag undo as one step.
 
+With Rotate, Translate or Scale, a press on the image of a region or a mesh selects it, the one in front first. A drag
+from there works on it at once. A region changes its `x` and `y`, its `rotation`, or its `scaleX` and `scaleY`, and
+goes round its middle. Its number fields stand in the toolbar, with none for Shear. Lines round its image show the
+selection. Animate mode changes no region, as Spine keys none.
+
+A region of shapes has no image, and a press finds it only where it gives its `width` and `height`. A press on its row
+in the tree selects each region.
+
 Rotate, Translate and Scale take the selected attachment too. A drag from empty space changes the selected vertices, or
 each vertex where the selection has none. With Shift, Rotate turns by steps of 15 degrees. A press in empty space with
 no drag deselects the vertices.

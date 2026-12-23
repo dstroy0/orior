@@ -8,9 +8,11 @@
 // after it. A curve goes from a knot through its handle after, and the handle before the next knot, to that knot. A
 // closed path adds the curve from the last knot to the first.
 //
-// The selected outline draws a mark on each vertex, and a path draws a line from each knot to its handles. A knot has
-// a larger mark than a handle, and a selected vertex draws in the color of a selection. While New makes the path again,
-// its knots draw in place of the outline of the path
+// A region draws the lines round its image while it is the selection, with no marks.
+//
+// Another selected outline draws a mark on each vertex, and a path draws a line from each knot to its handles. A knot
+// has a larger mark than a handle, and a selected vertex draws in the color of a selection. While New makes the path
+// again, its knots draw in place of the outline of the path
 #include "skeletonview_internal.h"
 
 // the straight lines of each curve of a path, enough for a smooth curve at the zoom of the viewport
@@ -169,6 +171,11 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
             skeletonview_wire_draw(args, at);
             continue;
         }
+        // a region draws its lines only as the selection
+        if ((outline->type == REDDO2D_ATTACHMENT_REGION) && (outline->slot != shown->shape_slot))
+        {
+            continue;
+        }
         if (renewed && (outline->slot == shown->shape_slot))
         {
             const Reddo2dBakeOutline made = {.slot = outline->slot,
@@ -187,7 +194,7 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
         if ((outline->slot == shown->shape_slot) && (outline->attachment != REDDO2D_NONE) &&
-            (outline->type != REDDO2D_ATTACHMENT_MESH))
+            (outline->type != REDDO2D_ATTACHMENT_MESH) && (outline->type != REDDO2D_ATTACHMENT_REGION))
         {
             outlines_vertices(args, outline, shown->outline_places);
         }

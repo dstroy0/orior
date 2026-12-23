@@ -107,6 +107,9 @@ int r2d_sheets_outlines(const CliServersSheetsCfg *args);
 // The image `name` of the sheet of `path` into `image_out`, with its size in pixels (bake.h). 1, or 0 where the servers
 // keep no sheet of the file or the sheet has no such image
 int r2d_sheets_image(const CliServersSheetsCfg *args);
+// The images of the last sheet of `path` into `images_out`, one for each attachment in the order of the skeleton. It
+// has room for `count` images. 1, or 0 where the servers keep no image of the file or it has more than `count`
+int r2d_sheets_images(const CliServersSheetsCfg *args);
 // every sheet given back, with none kept
 void r2d_sheets_ended(void);
 
@@ -134,6 +137,7 @@ struct CliServersSheetsCfg
     float *places_out;
     const char *name;
     Reddo2dBakeImage *image_out;
+    Reddo2dBakeImage *images_out;
     unsigned int count;
     unsigned int room;
 };
@@ -148,8 +152,9 @@ typedef struct
     int (*bones)(const CliServersSheetsCfg *args);
     int (*outlines)(const CliServersSheetsCfg *args);
     int (*image)(const CliServersSheetsCfg *args);
+    int (*images)(const CliServersSheetsCfg *args);
 } CliServersSheetsNs;
-EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row, bones, outlines, image);
+EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row, bones, outlines, image, images);
 EMBED_TABLE_STORAGE CliServersSheetsNs r2d_sheets EMBED_UNUSED = {
     .baked = r2d_sheets_baked,
     .head = r2d_sheets_head,
@@ -159,6 +164,7 @@ EMBED_TABLE_STORAGE CliServersSheetsNs r2d_sheets EMBED_UNUSED = {
     .bones = r2d_sheets_bones,
     .outlines = r2d_sheets_outlines,
     .image = r2d_sheets_image,
+    .images = r2d_sheets_images,
 };
 
 #endif

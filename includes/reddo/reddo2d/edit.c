@@ -334,15 +334,21 @@ int reddo2d_edit_written(const Reddo2dEditCfg *args)
 {
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
-    if ((statement_words_split(args->text, args->length, words, &count) != REDDO2D_READ) || (count < 2u) ||
-        !statement_word_is(words[0], "bone"))
+    if ((statement_words_split(args->text, args->length, words, &count) != REDDO2D_READ) || (count < 2u))
+    {
+        return 0;
+    }
+    const int region =
+        (count > 2u) && statement_word_is(words[0], "attachment") && statement_word_is(words[2], "region");
+    if (!region && !statement_word_is(words[0], "bone"))
     {
         return 0;
     }
     unsigned int left = args->changed & (REDDO2D_EDIT_BIT(EDIT_KEYS) - 1u);
     const char *put = args->text;
     const char *const end = args->text + args->length;
-    for (unsigned int at = 2u; (at + 1u) < count; at += 2u)
+    // the keys follow the name of a bone, or the type of a region
+    for (unsigned int at = region ? 3u : 2u; (at + 1u) < count; at += 2u)
     {
         const unsigned int key = edit_key_of(words[at]);
         if ((key == EDIT_KEYS) || ((left & REDDO2D_EDIT_BIT(key)) == 0u))

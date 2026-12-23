@@ -8,7 +8,8 @@
 // poses it. In setup mode, the block of the attachment then takes its new lines of `vertices` as one replace. In
 // animate mode, a path takes a deform (skeleton_editor_deform.c). The writes of one drag undo as one step.
 //
-// The selection holds its `slot`, and each read of the tree follows the attachment that the `slot` shows
+// The selection holds its `slot`, and each read of the tree follows the attachment that the `slot` shows. A region is a
+// selection too, with no vertices, and its drag changes its statement (skeleton_editor_region.c)
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/editor/document.h"
@@ -55,12 +56,12 @@ typedef struct
 static SkeletonVertexDrag s_vertex_drag;
 static SkeletonVertexWrite s_vertex_write;
 
-// the attachment of a path, a `boundingbox`, a clip, a mesh or a linked mesh
+// the attachment of a path, a `boundingbox`, a clip, a mesh, a linked mesh or a region
 static int vertices_typed(unsigned int type)
 {
     return (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
            (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH) ||
-           (type == REDDO2D_ATTACHMENT_LINKEDMESH);
+           (type == REDDO2D_ATTACHMENT_LINKEDMESH) || (type == REDDO2D_ATTACHMENT_REGION);
 }
 
 void skeleton_editor_shape_cleared(void)
@@ -266,7 +267,11 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
     // animate mode deforms a path alone, as the pose deforms no other outline
     const int moves = (at != REDDO2D_NONE) && ((g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP) ||
                                                (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_PATH));
-    if (read->begins && moves)
+    if (read->begins && (at != REDDO2D_NONE) && (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_REGION))
+    {
+        (void)skeleton_editor_region_grabbed(skeleton, pose, at, read->x, read->y);
+    }
+    else if (read->begins && moves)
     {
         s_vertex_drag.held = EMBED_CALL(
             reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose, .slot = g_skeleton_editor.shape - 1u,
@@ -290,7 +295,8 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
 }
 
 // The nearest vertex to the place of `args` inside its grip, among the vertices of each outline on show. Where `own`
-// is 1, only the outline of the selection counts. A mesh shows its vertices to a press only while it is the selection.
+// is 1, only the outline of the selection counts. A mesh shows its vertices to a press only while it is the selection,
+// and a region has none.
 // The `slot` and the vertex go into `slot_out` and `vertex_out`
 static void vertices_nearest(const R2dSkeletonEditorCfg *args, int own, unsigned int *slot_out,
                              unsigned int *vertex_out)
@@ -301,7 +307,8 @@ static void vertices_nearest(const R2dSkeletonEditorCfg *args, int own, unsigned
     {
         const Reddo2dBakeOutline *const outline = &editor->outlines[at];
         const int selected = editor->shape == (outline->slot + 1u);
-        if ((outline->attachment == REDDO2D_NONE) || (!selected && (own || (outline->type == REDDO2D_ATTACHMENT_MESH))))
+        if ((outline->attachment == REDDO2D_NONE) || (outline->type == REDDO2D_ATTACHMENT_REGION) ||
+            (!selected && (own || (outline->type == REDDO2D_ATTACHMENT_MESH))))
         {
             continue;
         }
@@ -319,17 +326,62 @@ static void vertices_nearest(const R2dSkeletonEditorCfg *args, int own, unsigned
     }
 }
 
-// The line from 1 of the statement of the selected attachment, read from the text of the view `key`. Where `begins`
-// is 1, a drag of the selected vertices begins at `x`, `y`. With `written` at 1, its first move joins the last write
-static unsigned long long vertices_grabbed(const char *key, float x, float y, int begins, int written)
+// The drag at the press `x`, `y`, with no vertex in it yet. With `written` at 1, its first move joins the last write
+static void vertices_drag_put(float x, float y, int written)
 {
-    SkeletonVertexRead read = {.use = vertices_begun, .x = x, .y = y, .begins = begins};
+    skeleton_editor_region_released();
     s_vertex_drag.held = 0;
     s_vertex_drag.tooled = 0;
     s_vertex_drag.moved = 0;
     s_vertex_drag.written = written;
     s_vertex_drag.x = x;
     s_vertex_drag.y = y;
+}
+
+// The image at the place of the read becomes the selection, and a drag of the tool begins on it. An image that is the
+// selection already changes nothing
+static void vertices_imaged(const Reddo2dSkeleton *skeleton, void *context)
+{
+    SkeletonVertexRead *const read = (SkeletonVertexRead *)context;
+    Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
+    if (pose == NULL)
+    {
+        return;
+    }
+    const unsigned int slot = skeleton_editor_image_found(skeleton, pose, read->x, read->y);
+    const unsigned int at = (slot != REDDO2D_NONE) ? pose->slots[slot].attachment : REDDO2D_NONE;
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+    if ((at != REDDO2D_NONE) && ((slot + 1u) != g_skeleton_editor.shape))
+    {
+        vertices_shaped(slot);
+        vertices_kept(&skeleton->attachments[at]);
+        skeleton_editor_wires_read(skeleton, at);
+        vertices_begun(skeleton, context);
+    }
+}
+
+unsigned long long r2d_skeleton_vertices_imaged(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    // the edit of the vertices of an attachment keeps its selection, and Shear and the Pose tool take bones alone
+    if ((editor->tool >= REDDO2D_TOOL_SHEAR) || editor->path_editing || (skeleton_editor_mesh_editing() != 0u))
+    {
+        return 0ULL;
+    }
+    vertices_drag_put(args->x, args->y, 0);
+    SkeletonVertexRead read = {.use = vertices_imaged, .x = args->x, .y = args->y, .begins = 1};
+    skeleton_editor_vertices_each(args->key, &read);
+    s_vertex_drag.tooled = s_vertex_drag.held;
+    s_vertex_drag.grip = args->grip;
+    return read.found;
+}
+
+// The line from 1 of the statement of the selected attachment, read from the text of the view `key`. Where `begins`
+// is 1, a drag of the selected vertices begins at `x`, `y`. With `written` at 1, its first move joins the last write
+static unsigned long long vertices_grabbed(const char *key, float x, float y, int begins, int written)
+{
+    SkeletonVertexRead read = {.use = vertices_begun, .x = x, .y = y, .begins = begins};
+    vertices_drag_put(x, y, written);
     skeleton_editor_vertices_each(key, &read);
     return read.found;
 }
@@ -367,7 +419,7 @@ int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args)
     (void)vertices_grabbed(args->key, args->x, args->y, 1, 0);
     s_vertex_drag.tooled = s_vertex_drag.held;
     s_vertex_drag.grip = args->grip;
-    return s_vertex_drag.held;
+    return s_vertex_drag.held || skeleton_editor_region_held();
 }
 
 void skeleton_editor_vertices_grabbed(const char *key, float x, float y)
