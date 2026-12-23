@@ -4369,7 +4369,7 @@ static int glue_part_read(unsigned int from, unsigned int to)
 }
 
 // The glue that the text writes from `from` to before `to` read into `glue_out`. The glue is its natural length, its
-// stretch and its shrink, each in the layout's unit
+// stretch and its shrink, each in the layout's unit. The name of a length alone gives the glue that the length holds
 static void glue_read(unsigned int from, unsigned int to, int glue_out[3])
 {
     const unsigned int start = latex_blank_end(from, to);
@@ -4377,6 +4377,15 @@ static void glue_read(unsigned int from, unsigned int to, int glue_out[3])
     glue_out[0] = latex_length_read(start, place);
     glue_out[1] = 0;
     glue_out[2] = 0;
+    const int below = (start < to) && (g_cli_latex.text[start] == '-');
+    const unsigned int name_at = latex_blank_end(start + (below ? 1u : 0u), to);
+    if ((name_at < to) && (g_cli_latex.text[name_at] == '\\'))
+    {
+        const unsigned int named = length_named(name_at + 1u, latex_name_end(name_at + 1u, to));
+        const int sign = below ? -1 : 1;
+        glue_out[1] = (named < LAY_LENGTHS) ? sign * length_stretch(named) : 0;
+        glue_out[2] = (named < LAY_LENGTHS) ? sign * length_shrink(named) : 0;
+    }
     for (unsigned int part = 0u; part < 2u; part += 1u)
     {
         const unsigned int next = latex_blank_end(place, to);
@@ -6420,7 +6429,7 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
         const int right_fill = lay_len(LEN_LTRIGHT) == LAY_FILL;
         offset = (left_fill && right_fill) ? room / 2 : left_fill ? room - lay_len(LEN_LTRIGHT) : lay_len(LEN_LTLEFT);
         para_end();
-        vskip(lay_len(LEN_LTPRE));
+        vskip_shrinking(lay_len(LEN_LTPRE), length_stretch(LEN_LTPRE), length_shrink(LEN_LTPRE));
         table.foot_height =
             table.has_part[LAY_FOOT] ? table_range_height(&table, table.part[LAY_FOOT][0], table.part[LAY_FOOT][1]) : 0;
         table_start_fit(&table, to);
@@ -6467,7 +6476,7 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
         // the list's bottom stays where the table ends, and the depth of the head is the depth that the next line sees
         s_lay.pen = vertical_bottom() - ((head_depth == LAY_IGNORE) ? 0 : head_depth);
         s_lay.depth = head_depth;
-        vspace_added(lay_len(LEN_LTPOST));
+        vspace_shrinking(lay_len(LEN_LTPOST), length_stretch(LEN_LTPOST), length_shrink(LEN_LTPOST));
     }
     item_height_put(block, px(vertical_bottom()) - top);
     g_cli_latex.placed_count = 0u;

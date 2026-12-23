@@ -1860,3 +1860,39 @@ void test_a_length_keeps_the_decimals_of_its_number(void)
     }
     TEST_ASSERT_GREATER_THAN_INT(left[1], left[0]);
 }
+
+// The count of the spaces above a long table that leave the line after the table on the table's page. The space around
+// the table is `space`
+static unsigned int lines_kept(const char *space)
+{
+    unsigned int kept = 0u;
+    for (unsigned int above = 480u; above < 550u; above += 2u)
+    {
+        char whole[512];
+        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{longtable}\n\\setlength{\\LTpre}{");
+        mmgr_line_put(&line, space);
+        mmgr_line_put(&line, "}\n\\setlength{\\LTpost}{");
+        mmgr_line_put(&line, space);
+        mmgr_line_put(&line, "}\n\\begin{document}\nTop\n\n\\vspace{");
+        mmgr_line_decimal(&line, above, 1u);
+        mmgr_line_put(&line, "pt}\n\\begin{longtable}{ll}\nKey & Value \\\\\n\\end{longtable}\nBelow\n\\end{document}\n");
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+        CliPreviewItems items;
+        positioned(whole, &items);
+        CliPreviewItem below = {0};
+        TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Below", &below));
+        kept += (page_of(&below) == 0) ? 1u : 0u;
+        released(&items);
+    }
+    return kept;
+}
+
+void test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it(void)
+{
+    // a length that takes the value of another takes its stretch and its shrink with it
+    const unsigned int named = lines_kept("\\medskipamount");
+    TEST_ASSERT_EQUAL_UINT(lines_kept("6pt plus 2pt minus 2pt"), named);
+    TEST_ASSERT_GREATER_THAN_UINT(lines_kept("6pt"), named);
+    TEST_ASSERT_LESS_THAN_UINT(35u, named);
+}

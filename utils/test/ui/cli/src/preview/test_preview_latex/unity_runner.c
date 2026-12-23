@@ -62,6 +62,7 @@ extern void test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph(void);
 extern void test_a_text_sets_its_monospace_in_the_family_that_it_names(void);
 extern void test_a_long_table_keeps_its_head_and_its_first_row_on_one_page(void);
 extern void test_a_length_keeps_the_decimals_of_its_number(void);
+extern void test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it(void);
 
 
 /*=======Mock Management=====*/
@@ -229,6 +230,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_length_keeps_the_decimals_of_its_number");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -284,6 +287,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_text_sets_its_monospace_in_the_family_that_it_names, "test_a_text_sets_its_monospace_in_the_family_that_it_names", 1773);
   run_test(test_a_long_table_keeps_its_head_and_its_first_row_on_one_page, "test_a_long_table_keeps_its_head_and_its_first_row_on_one_page", 1804);
   run_test(test_a_length_keeps_the_decimals_of_its_number, "test_a_length_keeps_the_decimals_of_its_number", 1841);
+  run_test(test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it, "test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it", 1891);
 
   return UNITY_END();
 }
