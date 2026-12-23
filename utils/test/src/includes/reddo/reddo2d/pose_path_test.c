@@ -118,6 +118,33 @@ static void refusals_checked(void)
               "a path with no lengths and no constant speed is a refusal");
 }
 
+// The position handle of the constraint of the check, after the world of its setup pose. The check takes its place, the
+// lines past the ends of an open path, and the position nearest to a point
+static void handle_checked(void)
+{
+    static const char s_half[] = " mixRotate 0 mixX 0 mixY 0 position 0.5";
+    float places[REDDO2D_PATH_PLACES] = {0.0f};
+    float position = 0.0f;
+    const int read = posed(text_of("", CHECK_VERTICES, s_half)) == REDDO2D_READ;
+    cli_check(read &&
+                  (EMBED_CALL(reddo2d_path.handle, Reddo2dPoseCfg, .pose_read = &s_pose, .constraint = 0u,
+                              .positions_out = places) == REDDO2D_PATH_OPEN) &&
+                  near(places[0], 0.0f) && near(places[1], 15.0f) && near(places[3], -30.0f) && near(places[5], 0.0f) &&
+                  near(places[7], 30.0f) && near(places[9], 60.0f),
+              "the handle is half way along, and the path goes on in a line past each end");
+    const int inside = EMBED_CALL(reddo2d_path.nearest, Reddo2dPoseCfg, .pose_read = &s_pose, .constraint = 0u,
+                                  .x = 4.0f, .y = 7.5f, .positions_out = &position);
+    cli_check(inside && ((position - 0.25f) < 0.001f) && ((0.25f - position) < 0.001f),
+              "the nearest position to a point beside the path is a share of its length");
+    const int past = EMBED_CALL(reddo2d_path.nearest, Reddo2dPoseCfg, .pose_read = &s_pose, .constraint = 0u, .x = 0.0f,
+                                .y = 45.0f, .positions_out = &position);
+    cli_check(past && ((position - 1.5f) < 0.001f) && ((1.5f - position) < 0.001f),
+              "a point past the end has a position over 1");
+    cli_check(EMBED_CALL(reddo2d_path.handle, Reddo2dPoseCfg, .pose_read = &s_pose, .constraint = 1u,
+                         .positions_out = places) == REDDO2D_PATH_NONE,
+              "a constraint that is not there has no handle");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -125,5 +152,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     paths_checked();
     refusals_checked();
+    handle_checked();
     return cli_on_check();
 }

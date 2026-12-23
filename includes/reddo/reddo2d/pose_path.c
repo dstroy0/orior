@@ -6,7 +6,9 @@
 //
 // A path of constant speed measures each of its curves in the world, in 10 parts for each curve. A path that is not of
 // constant speed takes the `lengths` of the file. The spaces come from the spacing mode, and the turns from the
-// rotate mode. The work of one apply lies on the stack, at the bounds of a skeleton
+// rotate mode. The work of one apply lies on the stack, at the bounds of a skeleton.
+//
+// The position handle of the editor takes its place from the same walk, and thus it is where the first bone goes
 #include "pose_internal.h"
 
 // the least length and the least space that the path divides by, as Spine gives it
@@ -193,7 +195,7 @@ static float path_wrapped(float p, float length, int closed)
 
 // The places of `count` spaces on a path whose curves have the lengths of the file. The call computeWorldPositions of
 // Spine gives them in this way for a path that is not of constant speed
-static void path_placed_by_lengths(PathWork *work, const float *values, unsigned int count, int tangents, int closed)
+static float path_placed_by_lengths(PathWork *work, const float *values, unsigned int count, int tangents, int closed)
 {
     const float *const lengths = work->curves;
     const unsigned int curves = (work->numbers / 6u) - (closed ? 1u : 2u);
@@ -224,11 +226,12 @@ static void path_placed_by_lengths(PathWork *work, const float *values, unsigned
         path_curve_copied(work, (6u * curve) + 2u, curve_numbers);
         path_on_curve(p, curve_numbers, out, tangents || ((at > 0u) && (space < PATH_SMALL)));
     }
+    return length;
 }
 
 // The places of `count` spaces on a path of constant speed, as computeWorldPositions of Spine gives them. Each curve
 // of the walk takes its length in the world, and the place on a curve goes by the lengths of its 10 parts
-static void path_placed_by_speed(PathWork *work, const float *values, unsigned int count, int tangents, int closed)
+static float path_placed_by_speed(PathWork *work, const float *values, unsigned int count, int tangents, int closed)
 {
     unsigned int numbers = work->numbers;
     unsigned int curves = numbers / 6u;
@@ -286,6 +289,24 @@ static void path_placed_by_speed(PathWork *work, const float *values, unsigned i
         p = path_curve_found(work->parts, p * curve_length, &part, 9u) + (float)part;
         path_on_curve(p * 0.1f, w, out, tangents || ((at > 0u) && (space < PATH_SMALL)));
     }
+    return length;
+}
+
+// The places of `count` spaces on the path `path`, by its speed or by the lengths of the file. The answer is the length
+// of the path
+static float path_placed(PathWork *work, const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *path,
+                         const float *values, unsigned int count, int tangents)
+{
+    const int closed = path->value[REDDO2D_ATTACHMENT_CLOSED] != 0.0;
+    if (path->value[REDDO2D_ATTACHMENT_CONSTANT_SPEED] != 0.0)
+    {
+        return path_placed_by_speed(work, values, count, tangents, closed);
+    }
+    for (unsigned int length = 0u; length < path->lengths; length += 1u)
+    {
+        work->curves[length] = skeleton->numbers[path->first_length + length];
+    }
+    return path_placed_by_lengths(work, values, count, tangents, closed);
 }
 
 // The space before each bone, and the length of each bone in the world where the rotate mode scales, as the spacing
@@ -380,6 +401,124 @@ static void path_bone_put(Reddo2dPose *pose, const PathWork *work, unsigned int 
     pose_bone_applied(pose, bone);
 }
 
+// the parts of a path between two looks for the nearest place, and the rounds, each inside a part of the one before
+#define PATH_LOOKS 64u
+#define PATH_ROUNDS 3u
+
+// The path of the target of the constraint `constraint` of `pose` into `work`. The answer is its place among the
+// attachments, or REDDO2D_NONE where the constraint has no path on show
+static unsigned int path_target_read(const Reddo2dPose *pose, unsigned int constraint, PathWork *work)
+{
+    const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    if ((constraint >= skeleton->count.constraints) ||
+        (skeleton->constraints[constraint].kind != REDDO2D_CONSTRAINT_PATH))
+    {
+        return REDDO2D_NONE;
+    }
+    const unsigned int slot = REDDO2D_SKELETON_INDEX(skeleton->constraints[constraint].target);
+    const unsigned int at = pose->slots[slot].attachment;
+    if ((at == REDDO2D_NONE) || (skeleton->attachments[at].type != REDDO2D_ATTACHMENT_PATH))
+    {
+        return REDDO2D_NONE;
+    }
+    work->numbers = 2u * EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = pose, .slot = slot,
+                                    .positions_out = work->all, .room = 2u * REDDO2D_PATH_VERTICES);
+    return (work->numbers != 0u) ? at : REDDO2D_NONE;
+}
+
+// The places on the path of `count` positions from `from`, each `step` after the one before, in its own length. The
+// answer is the length of the path
+static float path_looked(PathWork *work, const Reddo2dSkeleton *skeleton, unsigned int at, float from, float step,
+                         unsigned int count)
+{
+    // each mode is a length, and not a share
+    float values[REDDO2D_CONSTRAINT_VALUES] = {0.0f};
+    values[REDDO2D_PATH_POSITION] = from;
+    work->spaces[0] = 0.0f;
+    for (unsigned int look = 1u; look < count; look += 1u)
+    {
+        work->spaces[look] = step;
+    }
+    return path_placed(work, skeleton, &skeleton->attachments[at], values, count, 0);
+}
+
+unsigned int reddo2d_pose_path_handle(const Reddo2dPoseCfg *args)
+{
+    const Reddo2dPose *const pose = args->pose_read;
+    PathWork work;
+    const unsigned int at = path_target_read(pose, args->constraint, &work);
+    if (at == REDDO2D_NONE)
+    {
+        return REDDO2D_PATH_NONE;
+    }
+    const float length = path_looked(&work, pose->skeleton, at, 0.0f, 0.0f, 1u);
+    const float *const values = pose->constraint[args->constraint];
+    const int percent = (unsigned int)values[REDDO2D_PATH_POSITION_MODE] == PATH_POSITION_PERCENT;
+    const float position = values[REDDO2D_PATH_POSITION] * (percent ? length : 1.0f);
+    (void)path_looked(&work, pose->skeleton, at, position, 0.0f, 1u);
+    args->positions_out[0] = work.out[0];
+    args->positions_out[1] = work.out[1];
+    if (pose->skeleton->attachments[at].value[REDDO2D_ATTACHMENT_CLOSED] != 0.0)
+    {
+        return REDDO2D_PATH_CLOSED;
+    }
+    // one length before the start, the start, the end, and one length past it
+    (void)path_looked(&work, pose->skeleton, at, -length, length, 4u);
+    for (unsigned int place = 0u; place < 4u; place += 1u)
+    {
+        args->positions_out[2u + (2u * place)] = work.out[3u * place];
+        args->positions_out[3u + (2u * place)] = work.out[(3u * place) + 1u];
+    }
+    return REDDO2D_PATH_OPEN;
+}
+
+int reddo2d_pose_path_nearest(const Reddo2dPoseCfg *args)
+{
+    const Reddo2dPose *const pose = args->pose_read;
+    PathWork work;
+    const unsigned int at = path_target_read(pose, args->constraint, &work);
+    if (at == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    const float length = path_looked(&work, pose->skeleton, at, 0.0f, 0.0f, 1u);
+    if (!(length > PATH_SMALL))
+    {
+        return 0;
+    }
+    // an open path goes on in a line one length past each end
+    const int closed = pose->skeleton->attachments[at].value[REDDO2D_ATTACHMENT_CLOSED] != 0.0;
+    float from = closed ? 0.0f : -length;
+    unsigned int looks = closed ? PATH_LOOKS : (3u * PATH_LOOKS);
+    float step = length / (float)PATH_LOOKS;
+    float found = 0.0f;
+    for (unsigned int round = 0u; round < PATH_ROUNDS; round += 1u)
+    {
+        (void)path_looked(&work, pose->skeleton, at, from, step, looks + 1u);
+        float nearest = 0.0f;
+        for (unsigned int look = 0u; look <= looks; look += 1u)
+        {
+            const float across = work.out[3u * look] - args->x;
+            const float down = work.out[(3u * look) + 1u] - args->y;
+            const float far = (across * across) + (down * down);
+            const int nearer = (look == 0u) || (far < nearest);
+            nearest = nearer ? far : nearest;
+            found = nearer ? (from + (step * (float)look)) : found;
+        }
+        // the next round looks in the part before the nearest place and in the one after it
+        from = found - step;
+        looks = PATH_LOOKS;
+        step = (2.0f * step) / (float)PATH_LOOKS;
+    }
+    found = path_wrapped(found, length, closed);
+    // a place just before the start of a closed path is near its end
+    found = (closed && (found < 0.0f)) ? (found + length) : found;
+    const int percent =
+        (unsigned int)pose->constraint[args->constraint][REDDO2D_PATH_POSITION_MODE] == PATH_POSITION_PERCENT;
+    *args->positions_out = percent ? (found / length) : found;
+    return 1;
+}
+
 void pose_path_applied(Reddo2dPose *pose, unsigned int constraint_at, unsigned char *moved)
 {
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
@@ -407,19 +546,7 @@ void pose_path_applied(Reddo2dPose *pose, unsigned int constraint_at, unsigned c
     const int tangents = mode == PATH_ROTATE_TANGENT;
     const unsigned int count = tangents ? bones : (bones + 1u);
     path_spaced(&work, pose, links, count, values);
-    const int closed = path->value[REDDO2D_ATTACHMENT_CLOSED] != 0.0;
-    if (path->value[REDDO2D_ATTACHMENT_CONSTANT_SPEED] != 0.0)
-    {
-        path_placed_by_speed(&work, values, count, tangents, closed);
-    }
-    else
-    {
-        for (unsigned int length = 0u; length < path->lengths; length += 1u)
-        {
-            work.curves[length] = skeleton->numbers[path->first_length + length];
-        }
-        path_placed_by_lengths(&work, values, count, tangents, closed);
-    }
+    (void)path_placed(&work, skeleton, path, values, count, tangents);
     // with tangents, the place after the last bone is no place of the path, and it moves nothing
     work.out[3u * count] = 0.0f;
     work.out[(3u * count) + 1u] = 0.0f;

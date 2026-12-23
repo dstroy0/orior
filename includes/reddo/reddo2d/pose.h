@@ -202,6 +202,7 @@ struct Reddo2dPoseCfg
     unsigned int every_bone;
     unsigned long long *bones_out;
     unsigned long long *constraints_out;
+    unsigned int constraint;
 };
 
 typedef struct
@@ -227,6 +228,29 @@ EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .deformed = reddo2d_pose_deformed,
     .active = reddo2d_pose_active,
     .boxed = reddo2d_pose_boxed,
+};
+
+// The position handle of the path constraint `constraint` of `pose_read`, after the world (pose_path.c). The place of
+// its position on the path goes into `positions_out`, x and y. For an open path, four places follow it: one length
+// before the start, the start, the end, and one length past it. The answer is one of the three
+#define REDDO2D_PATH_NONE 0u
+#define REDDO2D_PATH_CLOSED 1u
+#define REDDO2D_PATH_OPEN 2u
+#define REDDO2D_PATH_PLACES 10u
+unsigned int reddo2d_pose_path_handle(const Reddo2dPoseCfg *args);
+// The position of the constraint on its path that is nearest to `x`, `y` in the world, into `positions_out`. It is a
+// share of the length or a length, as the mode of the position gives it. 1, or 0 with no path
+int reddo2d_pose_path_nearest(const Reddo2dPoseCfg *args);
+
+typedef struct
+{
+    unsigned int (*handle)(const Reddo2dPoseCfg *args);
+    int (*nearest)(const Reddo2dPoseCfg *args);
+} Reddo2dPathNs;
+EMBED_TABLE_LAYOUT(Reddo2dPathNs, handle, nearest);
+EMBED_TABLE_STORAGE Reddo2dPathNs reddo2d_path EMBED_UNUSED = {
+    .handle = reddo2d_pose_path_handle,
+    .nearest = reddo2d_pose_path_nearest,
 };
 
 // The play of the animation `animation` of `skeleton_read` begun on `track`, with `loop`. The play starts at
