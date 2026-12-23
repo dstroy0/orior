@@ -91,7 +91,8 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     parts[0u] = bake_part_bytes(1ULL, sizeof(Bake));
     parts[1u] = bake_part_bytes(pixels, sizeof(Color));
     parts[2u] = parts[1u];
-    parts[3u] = bake_part_bytes(pixels, sizeof(float));
+    // the cover is that of a clip, and a skeleton with no point of a clip needs none
+    parts[3u] = (measure->points > 1u) ? bake_part_bytes(pixels, sizeof(float)) : 0ULL;
     parts[4u] = bake_part_bytes(measure->points, sizeof(VectorPoint));
     parts[5u] = bake_part_bytes(measure->points, sizeof(VectorCrossing));
     parts[6u] = parts[5u];

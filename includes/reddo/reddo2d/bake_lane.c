@@ -239,7 +239,8 @@ unsigned int bake_lanes_ran(Bake *bake, unsigned int (*run)(Bake *bake, const Ba
         const size_t pixels = (size_t)bake->width * bake->height;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->frame.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->layer.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u, .bytes = pixels * sizeof(float));
+        // the cover of a clip is a part of the cell of the bake, which a size holds
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u, .bytes = (size_t)bake->measure->parts[3]);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->reach, .val = 0u, .bytes = sizeof(bake->reach));
         *bake->args->refused_out = 0u;
         pass.count /= 2u;

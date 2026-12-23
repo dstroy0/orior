@@ -15,7 +15,8 @@
 // A filter with no primitive, or a region with no size, hides the layer. A url that names no filter applies nothing.
 //
 // The filter knows the last reader of each result before the first primitive works. The plane of a result serves again
-// after that reader. A last reader takes its input in other colors in place, and a blur works in the plane of its input
+// after that reader. A last reader takes its input in other colors in place, and a blur works in the plane of its input.
+// Where the region covers each pixel of the paint, the source is the pixels of the layer
 #include "../../arith/arith.h"
 #include "../../compositor/compositor.h"
 #include "../../platform/platform_pool.h"
@@ -453,7 +454,11 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
     unsigned int answer = svg_filter_region_read(&filter, target);
     filter.plane_bytes = compositor_blur_bytes(&(CompositorBlurCfg){.width = filter.width, .height = filter.height});
     SvgFilterResult *const source = &filter.results[SVG_FILTER_SOURCE];
-    source->pixels = ((answer == REDDO2D_READ) && (filter.width != 0u)) ? svg_filter_plane(&filter) : NULL;
+    const unsigned int whole = (filter.width == paint->width) && (filter.height == paint->height);
+    if ((answer == REDDO2D_READ) && (filter.width != 0u))
+    {
+        source->pixels = (whole == 1u) ? pixels : svg_filter_plane(&filter);
+    }
     answer = ((answer == REDDO2D_READ) && (filter.width != 0u) && (source->pixels == NULL)) ? REDDO2D_NO_CELL : answer;
     filter.count = SVG_FILTER_NAMED;
     for (unsigned int at = 0u; at < SVG_FILTER_NAMED; at += 1u)
@@ -461,7 +466,7 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filter.results[at].box, .src = filter.region,
                    .bytes = sizeof(filter.region));
     }
-    for (unsigned int y = 0u; (source->pixels != NULL) && (y < filter.height); y += 1u)
+    for (unsigned int y = 0u; (whole == 0u) && (source->pixels != NULL) && (y < filter.height); y += 1u)
     {
         // the region lies inside the paint: its places are not negative
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = source->pixels + ((size_t)y * filter.width),
@@ -474,16 +479,22 @@ unsigned int svg_filter_applied(SvgPaint *paint, const SvgTarget *target, Reddo2
         filter_planned(&filter);
         answer = filter_primitives_run(&filter);
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
-               .bytes = (size_t)paint->width * paint->height * sizeof(embed_u32));
     const SvgFilterResult *const last = &filter.results[filter.count - 1u];
-    if ((answer == REDDO2D_READ) && (sourced == 1u) && (filter.count > SVG_FILTER_NAMED))
+    const unsigned int made = (answer == REDDO2D_READ) && (sourced == 1u) && (filter.count > SVG_FILTER_NAMED);
+    // the last result can lie in the pixels of the layer, and it stays there
+    const unsigned int placed = (made == 1u) && (last->pixels == pixels);
+    if (placed == 0u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels, .val = 0,
+                   .bytes = (size_t)paint->width * paint->height * sizeof(embed_u32));
+    }
+    if (made == 1u)
     {
         if (last->linear == 1u)
         {
             svg_filter_colors_moved(last->pixels, last->pixels, svg_filter_pixels(&filter), 0u);
         }
-        for (unsigned int y = 0u; y < filter.height; y += 1u)
+        for (unsigned int y = 0u; (placed == 0u) && (y < filter.height); y += 1u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg,
                        .dst = pixels + (((size_t)filter.region[1] + y) * paint->width) + (unsigned int)filter.region[0],
