@@ -169,6 +169,12 @@ static void mass_checked(void)
     cli_check((mass.mass == CHECK_PIXELS(100)) && (mass.x == CHECK_PIXELS(5)) && (mass.y == CHECK_PIXELS(10)) &&
                   near_to(mass.inertia, 273066667, 4096) && near_to(mass.inverse_mass, 167772, 1),
               "a box has the mass of its area and the inertia of a box about its middle");
+    // A box of 4096 by 4096 pixels has the most mass, 2147483647. The squares of its sides are 8589934592 in 1/256 of a
+    // square pixel, which 3072 divides into 2796202 with a rest of 2048
+    PhysicsBox large = {.left = 0, .top = 0, .right = CHECK_PIXELS(4096), .bottom = CHECK_PIXELS(4096)};
+    EMBED_CALL(physics_body.boxed, PhysicsCfg, .box = &large, .density = PHYSICS_ONE, .mass_out = &mass);
+    cli_check((mass.mass == 2147483647) && (mass.inertia == 6004799500364458LL),
+              "a box with a side past 1024 pixels has the inertia of a box, and no product wraps");
 }
 
 static void turn_checked(void)

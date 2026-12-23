@@ -56,7 +56,7 @@ static embed_i32 variable_mass(const Reddo2dWorld *world, unsigned int row)
         // an inverse in 8.24 gives a mass of 2 to the power 24 over it, in pixels
         return variable_fixed(16777216.0 / (double)inverse);
     }
-    PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
+    PhysicsBox box = world_box_still(world, row);
     PhysicsMass mass = {0};
     EMBED_CALL(physics_body.boxed, PhysicsCfg, .box = &box,
                .density = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_DENSITY], .mass_out = &mass);

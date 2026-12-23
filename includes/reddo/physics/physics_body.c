@@ -218,10 +218,10 @@ void physics_body_turned(const PhysicsCfg *args)
 void physics_body_boxed(const PhysicsCfg *args)
 {
     const PhysicsBox *const box = args->box;
-    // a side inside 1024 pixels is 2^14 in 1/16 of a pixel
+    // a side of 32 bits is inside 2^20 in 1/16 of a pixel
     const embed_i64 width = ((embed_i64)box->right - (embed_i64)box->left) / BODY_COARSE;
     const embed_i64 height = ((embed_i64)box->bottom - (embed_i64)box->top) / BODY_COARSE;
-    // the area fits 28 bits in 1/256 of a square pixel, and the density times it fits 59 bits
+    // the area is inside 2^40 in 1/256 of a square pixel, and a density of 16 at most, 2^20, times it fits 61 bits
     const embed_i64 whole = ((embed_i64)args->density * width * height) / BODY_INERTIA_DIVISOR;
     const embed_i64 mass = (whole < PHYSICS_WORD_MOST) ? whole : PHYSICS_WORD_MOST;
     PhysicsMass *const out = args->mass_out;
@@ -231,7 +231,9 @@ void physics_body_boxed(const PhysicsCfg *args)
     // the middle of a box inside 32 bits is inside 32 bits
     out->x = (embed_i32)(((embed_i64)box->left + (embed_i64)box->right) / 2);
     out->y = (embed_i32)(((embed_i64)box->top + (embed_i64)box->bottom) / 2);
-    // a mass below 2^31 times the squares of the sides below 2^29 fits 60 bits
-    out->inertia = ((mass * ((width * width) + (height * height))) / 12) / BODY_INERTIA_DIVISOR;
+    const embed_i64 squares = (width * width) + (height * height);
+    const embed_i64 divisor = 12 * BODY_INERTIA_DIVISOR;
+    // a mass below 2^31 times a quotient below 2^30 fits 61 bits, and the rest of the divide is below 2^12
+    out->inertia = (mass * (squares / divisor)) + ((mass * (squares % divisor)) / divisor);
     out->inverse_inertia = physics_inverse(out->inertia);
 }

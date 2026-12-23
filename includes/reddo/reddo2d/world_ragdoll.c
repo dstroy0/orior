@@ -382,7 +382,7 @@ static PhysicsMass ragdoll_mass(Reddo2dWorld *world, unsigned int row)
         EMBED_CALL(physics_body.massed, PhysicsCfg, .ragdoll = &world->ragdolls[at], .mass_out = &mass);
         return mass;
     }
-    PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
+    PhysicsBox box = world_box_still(world, row);
     EMBED_CALL(physics_body.boxed, PhysicsCfg, .box = &box,
                .density = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_DENSITY], .mass_out = &mass);
     return mass;

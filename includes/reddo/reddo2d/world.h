@@ -245,8 +245,8 @@ embed_i32 reddo2d_world_value(const Reddo2dWorldCfg *args);
 // The value of the action of the rule `rule` into `value_out`, from its source with the row `row` as `self`. The
 // answer is 1, or 0 where its source names no instance in the world. The call changes nothing
 unsigned int reddo2d_world_sourced(const Reddo2dWorldCfg *args);
-// The box of the mask of the row `row` of `world_read` at the place `x`, `y` in 16.16, into `box_out`. A negative image
-// scale turns the box over on its way, as the collisions take it
+// The box of the mask of the row `row` of `world_read` at the place `x`, `y` in 16.16, into `box_out`, as the
+// collisions take it. The mask takes its scale and then its turn, and the box holds each turned corner
 void reddo2d_world_boxed(const Reddo2dWorldCfg *args);
 // Each ragdoll of `world` at the pose of its instance, at rest, with the limits of its joints. The call steps nothing.
 // Thus the editor of a game draws the bodies of a world that does not step

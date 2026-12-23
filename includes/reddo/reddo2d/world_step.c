@@ -7,22 +7,58 @@
 #include "memoria_operor/memoria_operor.h"
 #include "world_internal.h"
 
-// The box of the mask of the row at the place `x`, `y` in 16.16
-PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y)
+// `value` kept inside 32 bits
+static embed_i32 box_kept(embed_i64 value)
+{
+    const embed_i64 raised = (value < -2147483647LL) ? -2147483647LL : value;
+    // the value lies inside 32 bits
+    return (embed_i32)((raised > 2147483647LL) ? 2147483647LL : raised);
+}
+
+// The box of the mask of the row at the place `x`, `y` in 16.16, with the scale of the row. The turn has the cosine and
+// the sine given. The box goes along the axes and holds each turned corner
+static PhysicsBox box_made(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y, embed_i64 cosine,
+                           embed_i64 sine)
 {
     const unsigned int mask = world->mask[row];
     const Reddo2dSprite *const sprite = (mask != REDDO2D_NONE) ? &world->sprites[mask] : NULL;
-    const embed_i32 left = (sprite != NULL) ? sprite->left : 0;
-    const embed_i32 right = (sprite != NULL) ? sprite->right : 0;
-    const embed_i32 top = (sprite != NULL) ? sprite->top : 0;
-    const embed_i32 bottom = (sprite != NULL) ? sprite->bottom : 0;
-    const int across = world->image_xscale[row] < 0;
-    const int down = world->image_yscale[row] < 0;
-    return (PhysicsBox){.left = x + (across ? -right : left),
-                        .top = y + (down ? -bottom : top),
-                        .right = x + (across ? -left : right),
-                        .bottom = y + (down ? -top : bottom),
+    const embed_i64 xscale = world->image_xscale[row];
+    const embed_i64 yscale = world->image_yscale[row];
+    // two numbers of 32 bits have a product inside 64 bits
+    const embed_i64 across[2] = {(sprite != NULL) ? box_kept((sprite->left * xscale) / 65536) : 0,
+                                 (sprite != NULL) ? box_kept((sprite->right * xscale) / 65536) : 0};
+    const embed_i64 down[2] = {(sprite != NULL) ? box_kept((sprite->top * yscale) / 65536) : 0,
+                               (sprite != NULL) ? box_kept((sprite->bottom * yscale) / 65536) : 0};
+    embed_i64 least[2] = {0, 0};
+    embed_i64 most[2] = {0, 0};
+    for (unsigned int corner = 0u; corner < 4u; corner += 1u)
+    {
+        const embed_i64 side = across[corner & 1u];
+        const embed_i64 rise = down[corner >> 1u];
+        // a side of 32 bits times a cosine of 17 bits fits 49 bits
+        const embed_i64 turned[2] = {((side * cosine) + (rise * sine)) / 65536,
+                                     ((rise * cosine) - (side * sine)) / 65536};
+        for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+        {
+            least[axis] = ((corner == 0u) || (turned[axis] < least[axis])) ? turned[axis] : least[axis];
+            most[axis] = ((corner == 0u) || (turned[axis] > most[axis])) ? turned[axis] : most[axis];
+        }
+    }
+    return (PhysicsBox){.left = box_kept(x + least[0]),
+                        .top = box_kept(y + least[1]),
+                        .right = box_kept(x + most[0]),
+                        .bottom = box_kept(y + most[1]),
                         .body = row};
+}
+
+PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 y)
+{
+    return box_made(world, row, x, y, world->turn_cosine[row], world->turn_sine[row]);
+}
+
+PhysicsBox world_box_still(const Reddo2dWorld *world, unsigned int row)
+{
+    return box_made(world, row, world->x[row], world->y[row], 65536, 0);
 }
 
 void reddo2d_world_boxed(const Reddo2dWorldCfg *args)

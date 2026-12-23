@@ -259,6 +259,9 @@ value of its parent, and of the default where it has no parent.
 | `rendering_layers` | the rendering layers of the sprite, each a whole number from 0 to 31, with a comma and no space between two (Lights) | 0 |
 | `material` | the material of the sprite: `lit` takes the light of the lights, and `unlit` shows its own colors (Lights) | `lit` |
 
+The mask of an instance takes the two scales and then the turn. The box of a collision goes along the axes, and it holds
+each corner of the turned mask. A scale of 0 gives a mask that touches nothing.
+
 A pushbox goes across by its width, and down from the top to the bottom of the mask. Last in each step, after the
 motion, the solid tiles and the ragdolls, two instances whose pushboxes overlap move apart across. Each moves by half
 of the overlap, less 2/65536 of a pixel that stays. Thus two instances at rest against each other stay still. The

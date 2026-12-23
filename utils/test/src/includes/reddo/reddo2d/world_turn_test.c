@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // world_turn_test.c: the check of the turn and the scale of the instances of a world. An `image_angle` gives its
 // cosine and its sine at the write. A sum that leaves 16.16 takes whole turns off. A write of a scale keeps its value.
-// The digest holds the turns only where the game can turn an instance, and the turn of a row moves with its row
+// The digest holds the turns only where the game can turn an instance, and the turn of a row moves with its row.
+//
+// The box of a mask takes the scale and then the turn, and it holds each turned corner, against numbers worked out by
+// hand. A mask with a scale of 0 touches nothing, and a turn does not change a mass
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
@@ -34,6 +37,27 @@ static const char s_flat_text[] = "game quarter\natlas a a.atlas\nobject hero sp
                                   "instance hero 20 20\n";
 static const char s_ruled_text[] = "game quarter\natlas a a.atlas\nobject hero sprite_index a.hero\n"
                                    "instance hero 20 20\nkey.Right.pressed hero.image_angle.set(deg -90)\n";
+
+// The game of the boxes: an instance of each scale and turn at one place. The thin one has no width, and it counts its
+// touches of the plain one, as the wide one does
+static const char s_boxes_text[] = "game boxes\n"
+                                   "atlas a a.atlas\n"
+                                   "object plain sprite_index a.hero\n"
+                                   "object mirror sprite_index a.hero image_xscale -1\n"
+                                   "object wide sprite_index a.hero image_xscale 2\n"
+                                   "object post sprite_index a.hero image_xscale 2 image_angle 90\n"
+                                   "object thin sprite_index a.hero image_xscale 0\n"
+                                   "object slant sprite_index a.hero image_angle 45\n"
+                                   "variable thin touches 0\n"
+                                   "variable wide touches 0\n"
+                                   "instance plain 20 20\n"
+                                   "instance mirror 20 20\n"
+                                   "instance wide 20 20\n"
+                                   "instance post 20 20\n"
+                                   "instance thin 20 20\n"
+                                   "instance slant 20 20\n"
+                                   "collision.thin.plain self.touches.add(1)\n"
+                                   "collision.wide.plain self.touches.add(1)\n";
 
 // the sprite of the check, whose box goes 1 pixel left, 4 up and 3 right of its origin
 static const Reddo2dSprite s_sprites[1] = {
@@ -133,6 +157,53 @@ static void digests_checked(void)
               "a rule writes the turn in degrees, with its cosine and its sine");
 }
 
+// whether the box of the mask of the first `object` has the edges given from its place, each in 16.16
+static int box_is(const char *object, embed_i32 left, embed_i32 top, embed_i32 right, embed_i32 bottom)
+{
+    const unsigned int row = row_of(object);
+    if (row == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    const embed_i32 x = s_world.x[row];
+    const embed_i32 y = s_world.y[row];
+    PhysicsBox box = {0, 0, 0, 0, 0u};
+    EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = &s_world, .row = row, .x = x, .y = y,
+               .box_out = &box);
+    return ((box.left - x) == left) && ((box.top - y) == top) && ((box.right - x) == right) &&
+           ((box.bottom - y) == bottom);
+}
+
+// the mass of the body of the first `object`, in 16.16
+static embed_i32 mass_of(const char *object)
+{
+    return EMBED_CALL(reddo2d_world.value, Reddo2dWorldCfg, .world_read = &s_world, .row = row_of(object),
+                      .variable = REDDO2D_VARIABLE_PHY_MASS);
+}
+
+static void boxes_checked(void)
+{
+    cli_check(begun(s_boxes_text) == REDDO2D_READ, "the world of the boxes begins");
+    cli_check(box_is("plain", REDDO2D_FIXED(-1), REDDO2D_FIXED(-4), REDDO2D_FIXED(3), 0),
+              "a box with no scale and no turn is the box of the mask");
+    cli_check(box_is("mirror", REDDO2D_FIXED(-3), REDDO2D_FIXED(-4), REDDO2D_FIXED(1), 0),
+              "a scale of -1 mirrors the box across its origin");
+    cli_check(box_is("wide", REDDO2D_FIXED(-2), REDDO2D_FIXED(-4), REDDO2D_FIXED(6), 0),
+              "a scale of 2 across gives the box two times its width");
+    cli_check(box_is("post", REDDO2D_FIXED(-4), REDDO2D_FIXED(-6), 0, REDDO2D_FIXED(2)),
+              "a scale goes before the turn, and the box holds each turned corner");
+    // the cosine and the sine of 45 degrees are 46341 in 16.16, and the corners take them times -5 to 3 and -7 to 1
+    cli_check(box_is("slant", -231705, -324387, 139023, 46341), "a turn of 45 degrees gives the least box that holds "
+                                                                "the mask");
+    cli_check(box_is("thin", 0, REDDO2D_FIXED(-4), 0, 0), "a scale of 0 gives a box with no width");
+    cli_check((mass_of("plain") == REDDO2D_FIXED(8)) && (mass_of("slant") == REDDO2D_FIXED(8)) &&
+                  (mass_of("post") == REDDO2D_FIXED(16)),
+              "a scale changes the mass of a body, and a turn does not");
+    (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world);
+    cli_check((s_world.variable[0][row_of("thin")] == 0) && (s_world.variable[0][row_of("wide")] == REDDO2D_FIXED(1)),
+              "a mask with no width touches nothing");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -140,5 +211,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     turns_checked();
     digests_checked();
+    boxes_checked();
     return cli_on_check();
 }

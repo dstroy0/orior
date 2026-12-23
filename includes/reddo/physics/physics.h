@@ -286,8 +286,8 @@ void physics_body_spun(const PhysicsCfg *args);
 void physics_body_turned(const PhysicsCfg *args);
 // The mass of the box `box` into `mass_out`, of `density` mass for each square pixel in 16.16, as GameMaker gives the
 // mass of a fixture. The center is the middle of the box. The inertia of a box about its middle is its mass times the
-// sum of the squares of its sides, over 12. A side must stay inside 1024 pixels. A mass past the most of 16.16 stays at
-// that most
+// sum of the squares of its sides, over 12. Each side must fit 32 bits, and the density must be 16 at most. A mass past
+// the most of 16.16 stays at that most
 void physics_body_boxed(const PhysicsCfg *args);
 
 // The box `box` moved by `dx` across, then by `dy` down, against `tiles`. Each move stops at the edge of the first
