@@ -2021,6 +2021,53 @@ static unsigned int pictures_set(const char *options, CliPreviewItem *picture)
     return pictures_of("../../theory/theory/cryptography/twiddle_constants", "twiddle_group_in_field", options, picture);
 }
 
+void test_a_graphic_goes_into_its_line_as_one_box(void)
+{
+    static const char s_text[] = "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+                                 "\\noindent Before \\includegraphics[width=60pt,height=40pt]{twiddle_group_in_field}"
+                                 "\\hfill\\includegraphics[width=50pt,height=30pt]{twiddle_group_in_field}\n\n"
+                                 "\\includegraphics[width=50pt,height=30pt]{twiddle_group_in_field}\n\n"
+                                 "\\includegraphics[width=80pt,height=30pt]{absent}\n\\end{document}\n";
+    CliPreviewItems items = {0};
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = s_text,
+                                        .length = sizeof(s_text) - 1u,
+                                        .folder = "../../theory/theory/cryptography/twiddle_constants", .plugin = "tex",
+                                        .items = &items));
+    CliPreviewItem picture[3] = {0};
+    CliPreviewItem box = {0};
+    unsigned int pictures = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        if ((item.type == CLI_PREVIEW_ITEM_PICTURE) && (pictures < 3u))
+        {
+            picture[pictures] = item;
+            pictures += 1u;
+        }
+        box = (item.type == CLI_PREVIEW_ITEM_BOX) ? item : box;
+    }
+    CliPreviewItem before = {0};
+    TEST_ASSERT_EQUAL_UINT(3u, pictures);
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Before", &before));
+    // the two graphics and the word before them have one baseline, and the second graphic ends the line
+    TEST_ASSERT_TRUE(picture[0].x > (before.x + before.width));
+    TEST_ASSERT_INT_WITHIN(1, before.y + before.height, picture[0].y + picture[0].height);
+    TEST_ASSERT_INT_WITHIN(1, picture[0].y + picture[0].height, picture[1].y + picture[1].height);
+    // the measure of the class is 345 points
+    TEST_ASSERT_INT_WITHIN(2, before.x + 34500, picture[1].x + picture[1].width);
+    // a paragraph that starts with a graphic has its indent of 15 points
+    TEST_ASSERT_INT_WITHIN(2, before.x + 1500, picture[2].x);
+    TEST_ASSERT_TRUE(picture[2].y >= (picture[0].y + picture[0].height));
+    // a file that is not there shows as a box of the size that the text gives, with the name in it
+    TEST_ASSERT_EQUAL_INT(8000, box.width);
+    TEST_ASSERT_EQUAL_INT(3000, box.height);
+    CliPreviewItem name = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "absent", &name));
+    TEST_ASSERT_TRUE((name.x > box.x) && ((name.x + name.width) < (box.x + box.width)));
+    TEST_ASSERT_TRUE((name.y > box.y) && ((name.y + name.height) < (box.y + box.height)));
+    released(&items);
+}
+
 void test_a_page_of_a_pdf_sets_as_a_picture_of_its_box(void)
 {
     CliPreviewItem natural = {0};

@@ -1433,6 +1433,24 @@ static void glyphs_emit(unsigned int first, unsigned int count, int x, long long
     while (at < end)
     {
         const LatexPlaced *const start = &g_cli_latex.placed[at];
+        if ((start->code == 0u) && (start->flags != 0u))
+        {
+            const int pictured = start->flags == LATEX_PLACED_PICTURE;
+            (void)item_put(
+                &(CliPreviewItem){.type = pictured ? CLI_PREVIEW_ITEM_PICTURE : CLI_PREVIEW_ITEM_BOX,
+                                  .x = px(x + start->x),
+                                  .y = px(baseline - (start->y + start->height)),
+                                  .width = px(start->width),
+                                  .height = px(start->height),
+                                  .text = start->link,
+                                  .length = start->link_length,
+                                  .role = pictured ? CLI_PREVIEW_ROLE_LINE : CLI_PREVIEW_ROLE_CODE_GROUND,
+                                  .stroke = pictured ? CLI_PREVIEW_ROLE_NONE : CLI_PREVIEW_ROLE_LINE,
+                                  .line = line,
+                                  .page = start->size});
+            at += 1u;
+            continue;
+        }
         if (start->code == 0u)
         {
             const long long top = baseline - (start->y + start->height);
@@ -6631,13 +6649,12 @@ static int graphic_natural(unsigned int from, unsigned int to, unsigned int page
     return 0;
 }
 
-// A graphic set on a line of its own, of the size that the options from `option_from` to before `option_to` give. A
-// file that gives its size goes as a picture. The option page names the page of a PDF. Any other file goes as a box with
-// its name in it
+// A graphic put at the end of the open word as one box, of the size that the options from `option_from` to before
+// `option_to` give. A file that gives its size goes as a picture. The option page names the page of a PDF. Any other
+// file goes as a box with its name in it
 static void graphic_set(unsigned int option_from, unsigned int option_to, unsigned int name_from, unsigned int name_to,
                         unsigned int at)
 {
-    para_end();
     if (s_lay.quiet)
     {
         return;
@@ -6701,59 +6718,44 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     const int past = (kind == 0) && (width > s_lay.scope.width);
     width = ((width <= 0) || past) ? s_lay.scope.width / 2 : width;
     height = (height <= 0) ? (width * 3) / 5 : height;
-    const int left = s_lay.scope.left + ((s_lay.scope.align == LAY_CENTER) ? (s_lay.scope.width - width) / 2 : 0);
-    const unsigned int line = line_at(at);
-    const long long baseline = vertical_line(height, 0);
-    const int top = px(baseline - height);
-    const unsigned int block = block_put(line, top, 0);
-    if (kind != 0)
+    LayWord *const word = word_open(at);
+    if (word == NULL)
     {
-        // a path is below PATH_MAX_LEN bytes
-        const unsigned int bytes = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
-        const unsigned int named = text_put(path, bytes);
-        (void)item_put(&(CliPreviewItem){.type = CLI_PREVIEW_ITEM_PICTURE,
-                                         .x = px(left),
-                                         .y = top,
-                                         .width = px(width),
-                                         .height = px(height),
-                                         .text = named,
-                                         .length = bytes,
-                                         .role = CLI_PREVIEW_ROLE_LINE,
-                                         .stroke = CLI_PREVIEW_ROLE_NONE,
-                                         .line = line,
-                                         .page = page});
-        item_height_put(block, px(height));
         return;
     }
-    (void)item_put(&(CliPreviewItem){.type = CLI_PREVIEW_ITEM_BOX,
-                                     .x = px(left),
-                                     .y = top,
-                                     .width = px(width),
-                                     .height = px(height),
-                                     .role = CLI_PREVIEW_ROLE_CODE_GROUND,
-                                     .stroke = CLI_PREVIEW_ROLE_LINE,
-                                     .radius = 0u,
-                                     .line = line});
-    // the file's name in the box's middle, in the small type
-    g_cli_latex.placed_count = 0u;
-    const unsigned int size = s_sizes[3];
-    int pen = 0;
-    for (unsigned int walk_at = name_from; walk_at < name_to; walk_at += 1u)
+    // a path is below PATH_MAX_LEN bytes
+    const unsigned int bytes =
+        (kind != 0) ? (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) : 0u;
+    if (!latex_placed_put(&(LatexPlaced){.code = 0u,
+                                         .size = page,
+                                         .x = word->width,
+                                         .width = width,
+                                         .height = height,
+                                         .link = (kind != 0) ? text_put(path, bytes) : 0u,
+                                         .link_length = bytes,
+                                         .flags = (kind != 0) ? LATEX_PLACED_PICTURE : LATEX_PLACED_FRAME}))
     {
-        const unsigned int code = (unsigned char)text[walk_at];
-        const int advance = code_cell(size);
-        (void)latex_placed_put(&(LatexPlaced){.code = code,
-                                              .size = size,
-                                              .x = pen,
-                                              .width = advance,
-                                              .role = CLI_PREVIEW_ROLE_FAINT,
-                                              .face = LATEX_FACE_CODE});
-        pen += advance;
+        return;
     }
-    glyphs_emit(0u, g_cli_latex.placed_count, left + ((width - pen) / 2), baseline - (height / 2) + (300 * (int)size),
-                line);
-    g_cli_latex.placed_count = 0u;
-    item_height_put(block, px(height));
+    // the file's name in the middle of a box, in the small type
+    const unsigned int size = s_sizes[3];
+    const int advance = code_cell(size);
+    const int named = (int)(name_to - name_from) * advance;
+    for (unsigned int walk_at = name_from; (kind == 0) && (walk_at < name_to); walk_at += 1u)
+    {
+        (void)latex_placed_put(
+            &(LatexPlaced){.code = (unsigned char)text[walk_at],
+                           .size = size,
+                           .x = word->width + ((width - named) / 2) + ((int)(walk_at - name_from) * advance),
+                           .y = (height / 2) - (300 * (int)size),
+                           .width = advance,
+                           .role = CLI_PREVIEW_ROLE_FAINT,
+                           .face = LATEX_FACE_CODE});
+    }
+    word->count = g_cli_latex.placed_count - word->first;
+    word->width += width;
+    word->height = (height > word->height) ? height : word->height;
+    s_lay.sf = 1000;
 }
 
 // the kind of theorem whose environment has the name from `from` to before `to`, LAY_THEOREMS where none has

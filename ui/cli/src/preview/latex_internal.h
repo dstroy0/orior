@@ -70,7 +70,12 @@
 // or a rule's width, a rule's height, its color role and the address of the link it is in. Last, the face of the
 // window that draws a glyph of the text, LATEX_FACE_SANS, LATEX_FACE_SERIF or LATEX_FACE_CODE, and its
 // CLI_PREVIEW_BOLD and CLI_PREVIEW_ITALIC flags. A glyph with face 0 is in the math face, and all places are in
-// thousandths of a pixel
+// thousandths of a pixel.
+//
+// A rule with the flags LATEX_PLACED_PICTURE is a graphic: its link is the path of its file, and its size the page
+// there. One with LATEX_PLACED_FRAME is a graphic whose file gives no size, and shows as an empty box
+#define LATEX_PLACED_PICTURE 1u
+#define LATEX_PLACED_FRAME 2u
 typedef struct
 {
     unsigned int code;
