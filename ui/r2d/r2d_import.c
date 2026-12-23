@@ -117,22 +117,51 @@ static int r2d_path_ends(const char *path, const char *end)
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path + (length - tail), .other = end, .cap = LABEL_MAX_LEN);
 }
 
+// Tab, the program beside this r2d, started on the tree `root` with the command `command` of its File menu on the path
+// `path`, and let go. 1, or 0 where it does not start
+static int r2d_tab_started(const char *root, const char *command, const char *path)
+{
+    char program[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
+                    .capacity_bytes = PATH_MAX_LEN))
+    {
+        return 0;
+    }
+    VerbaLinea line = mmgr_line_over(program, sizeof(program));
+    line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
+                         .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
+    mmgr_line_put(&line, "tab");
+    mmgr_line_put(&line, g_system_facts.program_end);
+    // the start takes out a setting with no value, and thus tab does not get a file or a workspace that r2d started
+    // with
+    const PlatformSetting settings[3u] = {{R2D_SETTING_ROOT, root}, {"ORIOR_FILE", NULL}, {"ORIOR_WORKSPACE", NULL}};
+    const char *const words[5u] = {program, "file", command, path, NULL};
+    unsigned int id = 0u;
+    // tab starts outside the job of this r2d, which ends each process in it, and so it runs on alone
+    return (mmgr_line_finish(&line) != 0ULL) &&
+           EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id, .settings = settings,
+                      .count = 3u);
+}
+
 // The command `command` of the File menu of tab run on the path `path`. The request goes to the other windows of the
-// tree, as this thread answers the door of r2d. 1, or 0 with the reason said
+// tree, as this thread answers the door of r2d. Where no window of tab is open on the tree, tab starts and runs the
+// command itself. 1, or 0 with the reason said
 static int r2d_tab_asked(R2d *r2d, const char *command, const char *path)
 {
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    ReachAnswer answer = {0, {'\0'}};
+    ReachAnswer answer = {0, {'\0'}, 0};
     const char *const words[1u] = {path};
     const int asked = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = r2d->root, .err_msg = &why, .menu = "file",
                                  .command = command, .request = words, .count = 1u, .answer = &answer, .others = 1);
     (void)mmgr_line_finish(&why);
-    if ((asked == 1) && (answer.done != 0))
+    const int closed = (asked < 0) || answer.other;
+    if (((asked == 1) && (answer.done != 0)) || (closed && r2d_tab_started(r2d->root, command, path)))
     {
         return 1;
     }
-    const char *const cause = (answer.text[0] != '\0') ? answer.text : reason;
+    // where tab did not start, the reason is that of this program, and no window gave one
+    const char *const cause = closed ? "" : (answer.text[0] != '\0') ? answer.text : reason;
     (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
                      .text = (cause[0] != '\0') ? cause : command_line_message("window-notice.cannot-open-file"));
     return 0;

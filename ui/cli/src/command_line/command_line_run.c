@@ -122,8 +122,10 @@ typedef struct
 } CliRunWindowCell;
 
 // The command sent to a window open on the tree `found_text`, none where `found` is 0, and its answer written with its
-// exit. 1 where a window answered or the send failed, and 0 where no window is open there
-static int run_reached(const CommandLineRunCtx *args, CliRunWindowCell *cell, int found, const char *found_text)
+// exit. 1 where a window answered or the send failed, and 0 where no window is open there. `own` is 1 for a command of
+// the menus of this program. Then the answer is 0 too where each window there is of another program, as that of r2d
+static int run_reached(const CommandLineRunCtx *args, CliRunWindowCell *cell, int found, const char *found_text,
+                       int own)
 {
     VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
     const int requested = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = found ? found_text : NULL,
@@ -136,7 +138,7 @@ static int run_reached(const CommandLineRunCtx *args, CliRunWindowCell *cell, in
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
         return 1;
     }
-    if (requested < 0)
+    if ((requested < 0) || (own && cell->answer.other))
     {
         return 0;
     }
@@ -175,7 +177,7 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
     unsigned int count = args->count;
     char found_text[PATH_MAX_LEN];
     const int found = run_tree_found(args, found_text);
-    if ((command[0] != '\0') && run_reached(args, cell, found, found_text))
+    if ((command[0] != '\0') && run_reached(args, cell, found, found_text, 1))
     {
         return;
     }
@@ -253,7 +255,7 @@ static int run_other_window(const CommandLineRunCtx *args)
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     char found_text[PATH_MAX_LEN];
     const int found = run_tree_found(args, found_text);
-    const int reached = run_reached(args, cell, found, found_text);
+    const int reached = run_reached(args, cell, found, found_text, 0);
     g_platform_guard->buf_release(cell, g_command_line_owner);
     return reached;
 }

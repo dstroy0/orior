@@ -7,18 +7,18 @@
 // Stand-ins take each part that a command of the console reaches, and each records its call. The messages, the
 // settings of a folder of the case and the paths of its files stay the tree's own
 #include "includes/command_line/command_line_internal.h"
-#include "ui/cli/src/comms/sessions.h"
 #include "includes/deploy/devcontainer.h"
 #include "includes/install/install.h"
 #include "includes/machine/reach.h"
 #include "includes/machine/report.h"
 #include "includes/machine/state.h"
-#include "includes/tessera_service/tessera_service.h"
 #include "includes/messages/messages.h"
+#include "includes/runner/runner.h"
+#include "includes/tessera_service/tessera_service.h"
+#include "ui/cli/src/comms/sessions.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/runs/protocol.h"
-#include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what the command printed on its output and on its errors, each line ended by a newline, and the calls of the parts
@@ -184,9 +184,8 @@ static const char *s_telemetry;
 
 static int environment_read_given(const QueryNameValueCtx *args)
 {
-    const char *const value = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = RUN_VARIABLE, .cap = 64u})
-                                  ? s_in_job
-                                  : s_telemetry;
+    const char *const value =
+        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = RUN_VARIABLE, .cap = 64u}) ? s_in_job : s_telemetry;
     if (value == NULL)
     {
         return 0;
@@ -200,6 +199,7 @@ static int environment_read_given(const QueryNameValueCtx *args)
 static int s_reach_answer;
 static const char *s_reach_text;
 static int s_reach_done;
+static int s_reach_other;
 static char s_reach_command[64];
 static unsigned int s_reach_count;
 
@@ -213,6 +213,7 @@ static int reach_given(const ReachMenuCfg *args)
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->answer->text, .src = s_reach_text, .cap = ERR_MSG_MAX_LEN});
     args->answer->done = s_reach_done;
+    args->answer->other = s_reach_other;
     return s_reach_answer;
 }
 
@@ -316,7 +317,7 @@ static int s_tree_own;
 
 // the parts that a command passes its words to whole, each of which records its call and answers 7
 #define TEST_PASSED(name_)                                                                                             \
-    static int name_##_given(const CommandLineWordsCountCtx *args)                                                  \
+    static int name_##_given(const CommandLineWordsCountCtx *args)                                                     \
     {                                                                                                                  \
         (void)args;                                                                                                    \
         called(#name_);                                                                                                \
@@ -488,12 +489,12 @@ static const InstallNs s_test_install = {
     .options = options_given, .install = install_given, .uninstall = uninstall_given};
 static const TesseraServiceNs s_test_tessera = {.asked = tessera_given};
 static const CommandLineWordsCountNs s_test_words = {.console_search = console_search_given,
-                                                        .new_plugin = new_plugin_given,
-                                                        .toolchains_words = toolchains_words_given,
-                                                        .run_file_words = run_file_words_given,
-                                                        .clone_words = clone_words_given,
-                                                        .validate_files = validate_files_given,
-                                                        .format_files = format_files_given};
+                                                     .new_plugin = new_plugin_given,
+                                                     .toolchains_words = toolchains_words_given,
+                                                     .run_file_words = run_file_words_given,
+                                                     .clone_words = clone_words_given,
+                                                     .validate_files = validate_files_given,
+                                                     .format_files = format_files_given};
 static const CliDisasmVerifyWordsNs s_test_disasm = {.words = disasm_words_given};
 static const CliRemoteHostNs s_test_remote = {.run = remote_host_given, .serve = remote_serve_given};
 static const CliSessionsNs s_test_sessions = {.pull = pull_given, .relay = relay_given};
@@ -551,15 +552,14 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define folder_internal (*(s_tree_own ? &folder_internal : &s_test_folder))
 #define command_line_word_internal (*(s_tree_own ? &command_line_word_internal : &s_test_word))
 #define command_line_root_internal (*(s_tree_own ? &command_line_root_internal : &s_test_root))
-#define command_line_catalog_among_internal                                                                        \
-    (*(s_tree_own ? &command_line_catalog_among_internal : &s_test_among))
+#define command_line_catalog_among_internal (*(s_tree_own ? &command_line_catalog_among_internal : &s_test_among))
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/command_line/command_line_console.c"
 #include "includes/command_line/commands.h"
 #include "includes/comms/comms.h"
 #include "includes/comms/interface.h"
-#include "ui/cli/src/tests/test_runs.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/command_line/command_line_console.c"
+#include "ui/cli/src/tests/test_runs.h"
 #undef g_platform_guard
 #undef command_line_internal
 #undef command_line_text_size_internal
@@ -648,6 +648,7 @@ static void command_line_console_set_up(void)
     s_reach_answer = -1;
     s_reach_text = "";
     s_reach_done = 1;
+    s_reach_other = 0;
     s_reach_command[0] = '\0';
     s_reach_count = 0u;
     s_protocol_code = 0;
@@ -954,6 +955,18 @@ void test_a_protocol_command_goes_to_the_window_open_on_the_tree(void)
     TEST_ASSERT_EQUAL_STRING("", s_calls);
 }
 
+void test_the_window_of_another_program_takes_no_command_and_no_setting(void)
+{
+    s_reach_answer = 1;
+    s_reach_done = 0;
+    s_reach_other = 1;
+    s_reach_text = "not a command of the window";
+    TEST_ASSERT_EQUAL_INT(0, console("query", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(" protocol-here", s_calls);
+    TEST_ASSERT_EQUAL_INT(0, setting("theme", "<name>", (const char *const[]){"dark"}, 1u));
+    TEST_ASSERT_FALSE(printed(&s_err, "not a command of the window"));
+}
+
 void test_a_protocol_command_with_no_window_runs_here(void)
 {
     TEST_ASSERT_EQUAL_INT(0, console("query", (const char *const[]){"a", "b"}, 2u));
@@ -1244,9 +1257,8 @@ static void command_line_tear_down(void)
 // the console refuses a console command that no part of it runs, in place of a run of a job
 void test_a_console_command_that_no_part_runs_is_refused(void)
 {
-    TEST_ASSERT_EQUAL_INT(WRONG,
-                          EMBED_CALL(command_line_words_count_internal.console, CommandLineWordsCountCtx,
-                                     .command = "no-such-part", .named = NULL, .words = NULL, .count = 0u));
+    TEST_ASSERT_EQUAL_INT(WRONG, EMBED_CALL(command_line_words_count_internal.console, CommandLineWordsCountCtx,
+                                            .command = "no-such-part", .named = NULL, .words = NULL, .count = 0u));
 }
 
 // ---- each first suite's fixture, by the cases that came from it ----

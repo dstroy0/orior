@@ -291,10 +291,11 @@ void r2d_tools_lit(const R2dCfg *args);
 // (r2d_import.c)
 int r2d_import_run(const R2dCfg *args);
 // The file `text`, a path from the top of the tree, opened. A game or a skeleton opens in an r2d of its own, and
-// another file opens in the window of tab. 1, or 0 with the reason said (r2d_import.c)
+// another file opens in the window of tab. Tab starts where no window of it is open on the tree. 1, or 0 with the
+// reason said (r2d_import.c)
 int r2d_file_opened(const R2dCfg *args);
-// The file outside the tree at the whole path `text`, opened in the window of tab, which puts it beside its tree. 1, or
-// 0 with the reason said (r2d_import.c)
+// The file outside the tree at the whole path `text`, opened in the window of tab, which puts it beside its tree. Tab
+// starts where no window of it is open on the tree. 1, or 0 with the reason said (r2d_import.c)
 int r2d_mount_opened(const R2dCfg *args);
 // The command `text` of the Help menu. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is no
 // command of that menu (r2d_help.c)

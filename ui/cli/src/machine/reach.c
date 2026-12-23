@@ -342,6 +342,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
         }
     }
     args->answer->done = (body.at != 0ULL) && (body.out[0] == REACH_DONE);
+    args->answer->other = (body.at != 0ULL) && (body.out[0] == REACH_OTHER);
     VerbaLinea answer = {args->answer->text, sizeof(args->answer->text), 0ULL};
     if (body.at > 1ULL)
     {
@@ -352,7 +353,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
         args->answer->text[0] = '\0';
     }
     // a window with no such command gives the request to the next window of the tree
-    return ((body.at != 0ULL) && (body.out[0] == REACH_OTHER)) ? REACH_NONE : 1;
+    return args->answer->other ? REACH_NONE : 1;
 }
 
 int reach_request_in(const ReachMenuCfg *args)

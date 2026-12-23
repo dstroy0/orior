@@ -249,7 +249,8 @@ EMBED_INLINE int console_protocol_with(const CommandLineConsoleCtx *args, CliCon
             EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
             return WRONG;
         }
-        if (requested > 0)
+        // the window of another program, as that of r2d, has no protocol, and then the command runs here
+        if ((requested > 0) && !cell->answer.other)
         {
             const int answered = cell->answer.text[0] != '\0';
             if (answered && cell->answer.done)
@@ -689,7 +690,8 @@ static int cli_console_setting_in_cell(const CommandLineWordsCountCtx *args, Cli
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
         return WRONG;
     }
-    if ((requested > 0) && !cell->answer.done)
+    // the window of another program, as that of r2d, reads the setting at its next start
+    if ((requested > 0) && !cell->answer.done && !cell->answer.other)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx, .text = cell->answer.text);
         return WRONG;

@@ -39,11 +39,13 @@ typedef struct ReachCfg ReachCfg;
 #define REACH_HOLD 2
 #define REACH_NONE (-1)
 
-// What the window answered: whether the command ran, and what it reported
+// What the window answered: whether the command ran, and what it reported. `other` is 1 where the command is none of
+// the window's, as REACH_OTHER specifies
 typedef struct
 {
     int done;
     char text[ERR_MSG_MAX_LEN];
+    int other;
 } ReachAnswer;
 
 // what a window stores for the command line: its process `process`, and the tree `root` that it has open, none where it
@@ -79,8 +81,8 @@ void reach_held_answer(const ReachCfg *args);
 
 // `command` of `menu`, with `args`, `count` of them, sent to a window open on `root` among those stored in `home`. With
 // no tree named, it goes to the one open window where there is only one. A window that has no such command passes it
-// to the next window of the tree. Where no window takes it, the answer of the last window stays. Its answer goes into
-// `answer`. 1, 0 with why, or -1 where no window is open there.
+// to the next window of the tree. Where no window takes it, the answer of the last window stays, with `other` 1. Its
+// answer goes into `answer`. 1, 0 with why, or -1 where no window is open there.
 //
 // With `others` 1, the request leaves the window of this process out. The thread of that window cannot answer a request
 // that it waits on

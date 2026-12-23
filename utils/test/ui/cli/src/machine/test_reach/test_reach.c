@@ -4,10 +4,8 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/machine/reach.c
 //
-// Its cases come from the first suite test_reach.
-//
-// test_reach.c: a command line finds the window on its tree and the window answers, a closed window is forgotten by the
-// first command line to find its interface closed, and on POSIX the stored file is readable only by its owner
+// A command line finds the window on its tree, and the window answers. The first command line that finds the interface
+// of a window closed takes away the file of that window. On POSIX, only its owner can read the stored file
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/comms/comms.h"
 #include "includes/comms/interface.h"
@@ -40,8 +38,11 @@ static unsigned int s_listener;
 
 static ReachAnswer s_answer;
 
-// a command the window receives answered on `answer/` and its id, its message its menu, command and first word; a
-// command's bytes are its id, menu, command and words, each ended by a 0
+// the first byte of the answer of the window
+static char s_mark;
+
+// The answer of the window to a command, on `answer/` and the id of the command. Its text is the menu, the command and
+// the first word. The bytes of a command are its id, menu, command and words, each with a 0 at its end
 static int command_answered(const CommsRecvCfg *args)
 {
     const char *const id = args->body;
@@ -55,7 +56,7 @@ static int command_answered(const CommsRecvCfg *args)
     (void)mmgr_line_finish(&channel_line);
     char reply[512];
     VerbaLinea out = {reply, sizeof(reply), 0ULL};
-    mmgr_line_ch(&out, REACH_DONE);
+    mmgr_line_ch(&out, s_mark);
     mmgr_line_put(&out, menu);
     mmgr_line_ch(&out, ' ');
     mmgr_line_put(&out, command);
@@ -64,9 +65,8 @@ static int command_answered(const CommsRecvCfg *args)
     unsigned long long delivered = 0ULL;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_window,
-                     .channel = answer_channel, .body = reply, .size = out.at, .delivered = &delivered,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_window, .channel = answer_channel,
+                     .body = reply, .size = out.at, .delivered = &delivered, .err_msg = &err_msg);
     return 1;
 }
 
@@ -108,7 +108,7 @@ static void ipc_opened(void)
     }
 }
 
-// a window on the tree stored and answering commands
+// a window stored on the tree, which answers commands
 static void window_answering(void)
 {
     TEST_ASSERT_TRUE(EMBED_CALL(machine_reach.store_in, ReachCfg, .home = s_home, .process = 1u, .root = s_tree,
@@ -141,6 +141,7 @@ void setUp(void)
     cli_unity_folder("reach", s_home);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "tree", .joined = s_tree);
     s_listener = 0u;
+    s_mark = REACH_DONE;
 }
 
 void tearDown(void)
@@ -161,6 +162,22 @@ void test_a_window_on_the_tree_answers(void)
                                   s_error);
     TEST_ASSERT_TRUE(s_answer.done);
     TEST_ASSERT_EQUAL_STRING("view word-wrap on", s_answer.text);
+}
+
+void test_a_command_of_another_program_is_none_of_the_window(void)
+{
+    window_answering();
+    s_mark = REACH_OTHER;
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree,
+                                        .menu = "view", .command = "word-wrap", .request = s_on, .count = 1u,
+                                        .answer = &s_answer, .err_msg = &s_err_msg));
+    TEST_ASSERT_TRUE(s_answer.other);
+    TEST_ASSERT_FALSE(s_answer.done);
+    s_mark = REACH_REFUSED;
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = s_home, .root = s_tree,
+                                        .menu = "view", .command = "word-wrap", .request = s_on, .count = 1u,
+                                        .answer = &s_answer, .err_msg = &s_err_msg));
+    TEST_ASSERT_FALSE(s_answer.other);
 }
 
 void test_no_window_answers_on_another_tree(void)

@@ -377,6 +377,101 @@ static void r2d_tab_checked(R2d *r2d)
     reach_forget();
 }
 
+// The path of the program tab beside this check into `path`, sized for PATH_MAX_LEN, and `end` after it
+static void r2d_tab_path(char *path, const char *end)
+{
+    (void)EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = path,
+                     .capacity_bytes = PATH_MAX_LEN);
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
+    line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
+                         .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}), .set = "/\\");
+    mmgr_line_put(&line, "tab");
+    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, end);
+    (void)mmgr_line_finish(&line);
+}
+
+// This program under the name tab writes the words of its start into a file beside it, each with a line end. The file
+// takes its last name after the last byte is in it. 1 where the program has that name, else 0
+static int r2d_tab_ran(void)
+{
+    char own[PATH_MAX_LEN] = {'\0'};
+    char path[PATH_MAX_LEN];
+    char part[PATH_MAX_LEN];
+    char text[PATH_MAX_LEN];
+    const char *words[8u];
+    (void)EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = own,
+                     .capacity_bytes = sizeof(own));
+    r2d_tab_path(path, "");
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = path, .cap = PATH_MAX_LEN))
+    {
+        return 0;
+    }
+    const unsigned int count = EMBED_CALL(capacity_count_internal.arguments, CapacityCountCtx, .count_i32 = 0,
+                                          .supplied = NULL, .words_read = words, .capacity_u32 = 8u);
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        mmgr_line_put(&line, words[at]);
+        mmgr_line_ch(&line, '\n');
+    }
+    r2d_tab_path(path, ".words");
+    r2d_tab_path(part, ".part");
+    (void)platform_file_written(part, text, line.at);
+    (void)EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = part, .to = path);
+    return 1;
+}
+
+// The words that the program tab started with into `text`, sized for PATH_MAX_LEN. The call waits for them, 20 seconds
+// at most, and `text` is empty where none came
+static void r2d_tab_words(char *text)
+{
+    char path[PATH_MAX_LEN];
+    unsigned long long got = 0ULL;
+    r2d_tab_path(path, ".words");
+    for (unsigned int turn = 0u;
+         (turn < 1000u) && !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
+         turn += 1u)
+    {
+        platform_paused(20u);
+    }
+    text[platform_file_read(path, text, PATH_MAX_LEN - 1u, &got) ? got : 0ULL] = '\0';
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+}
+
+// With no window of tab open on the tree, a file starts the program tab beside r2d with the command of its File menu.
+// A copy of this check stands there for tab
+static void r2d_tab_start_checked(R2d *r2d)
+{
+    char own[PATH_MAX_LEN] = {'\0'};
+    char path[PATH_MAX_LEN];
+    char words[PATH_MAX_LEN];
+    (void)EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = own,
+                     .capacity_bytes = sizeof(own));
+    r2d_tab_path(path, ".words");
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+    r2d_tab_path(path, "");
+    cli_check(EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = own, .to = path),
+              "a copy of the check stands for the program tab");
+    const int opened = EMBED_CALL(r2d_file_opened, R2dCfg, .r2d = r2d, .text = "notes.txt");
+    r2d_tab_words(words);
+    cli_check(opened && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words, .other = "file\nopen-file\nnotes.txt\n",
+                                   .cap = PATH_MAX_LEN),
+              "a file for tab with no tab open starts tab, which opens the file");
+    const int mounted = EMBED_CALL(r2d_mount_opened, R2dCfg, .r2d = r2d, .text = "C:/out/notes.md");
+    r2d_tab_words(words);
+    cli_check(mounted && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words,
+                                    .other = "file\nadd-file\nC:/out/notes.md\n", .cap = PATH_MAX_LEN),
+              "a file outside the tree with no tab open starts tab, which adds the file");
+    // the copy ends soon after it wrote its words, and a program that runs keeps its file
+    for (unsigned int turn = 0u;
+         (turn < 1000u) && !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
+         turn += 1u)
+    {
+        platform_paused(20u);
+    }
+}
+
 // the strip brought at the left edge, and each of its tools pressed
 static void r2d_strip_checked(R2d *r2d)
 {
@@ -673,6 +768,10 @@ int program_main(int word_count, char **words)
     R2d *const r2d = &g_r2d;
     g_test_clock_ms = 10000ULL;
     (void)pool_made(POOL_BYTES);
+    if (r2d_tab_ran())
+    {
+        return 0;
+    }
     // no paint of the lattice wakes a window, as the check opens none
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
     r2d->monitor_width = CLI_CHECK_MONITOR_WIDTH;
@@ -734,6 +833,7 @@ int program_main(int word_count, char **words)
     r2d_console_checked(r2d);
     r2d_help_checked(r2d);
     r2d_tab_checked(r2d);
+    r2d_tab_start_checked(r2d);
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);

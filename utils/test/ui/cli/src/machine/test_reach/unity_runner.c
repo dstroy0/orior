@@ -12,6 +12,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_window_on_the_tree_answers(void);
+extern void test_a_command_of_another_program_is_none_of_the_window(void);
 extern void test_no_window_answers_on_another_tree(void);
 extern void test_the_only_window_answers_with_no_tree_named(void);
 extern void test_a_window_is_stored(void);
@@ -90,6 +91,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_window_on_the_tree_answers");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_of_another_program_is_none_of_the_window");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_no_window_answers_on_another_tree");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_only_window_answers_with_no_tree_named");
@@ -110,14 +113,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/machine/test_reach/test_reach.c");
-  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 154);
-  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 166);
-  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 176);
-  run_test(test_a_window_is_stored, "test_a_window_is_stored", 186);
-  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 192);
-  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 200);
-  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 208);
-  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 223);
+  run_test(test_a_window_on_the_tree_answers, "test_a_window_on_the_tree_answers", 155);
+  run_test(test_a_command_of_another_program_is_none_of_the_window, "test_a_command_of_another_program_is_none_of_the_window", 167);
+  run_test(test_no_window_answers_on_another_tree, "test_no_window_answers_on_another_tree", 183);
+  run_test(test_the_only_window_answers_with_no_tree_named, "test_the_only_window_answers_with_no_tree_named", 193);
+  run_test(test_a_window_is_stored, "test_a_window_is_stored", 203);
+  run_test(test_a_window_whose_ipc_is_closed_does_not_answer, "test_a_window_whose_ipc_is_closed_does_not_answer", 209);
+  run_test(test_a_window_whose_ipc_is_closed_is_forgotten, "test_a_window_whose_ipc_is_closed_is_forgotten", 217);
+  run_test(test_posix_the_stored_file_is_readable_only_by_its_owner, "test_posix_the_stored_file_is_readable_only_by_its_owner", 225);
+  run_test(test_posix_the_stored_folder_is_readable_only_by_its_owner, "test_posix_the_stored_folder_is_readable_only_by_its_owner", 240);
 
   return UNITY_END();
 }
