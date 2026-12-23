@@ -252,7 +252,9 @@ static void play_checked(const WindowFrame *frame, const char *key, const char *
     cli_check((command_run("r2d-play") == 1) && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
               "Play plays the game");
     (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
-    cli_check(world_moves(frame, key, path, &shown) && (shown.playing != 0u) && (shown.profiling == 0u) &&
+    // The frame stands between the last two steps, and after one step it can still show the start. After two it cannot
+    const int moved = world_moves(frame, key, path, &shown) && world_moves(frame, key, path, &shown);
+    cli_check(moved && (shown.playing != 0u) && (shown.profiling == 0u) &&
                   middle_moved(&shown),
               "the world of a game that plays moves, with no profiler");
     // the scale is far inside an int
