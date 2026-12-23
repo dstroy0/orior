@@ -32,8 +32,9 @@ EMBED_BEGIN_DECLS
 #define NOISE_LAW_EXPONENTIAL 7u
 #define NOISE_LAW_MAGNITUDE 8u
 #define NOISE_LAW_PERIODIC 9u
-#define NOISE_LAW_OPEN 10u
-#define NOISE_LAWS 11u
+#define NOISE_LAW_ECHO 10u
+#define NOISE_LAW_OPEN 11u
+#define NOISE_LAWS 12u
 
 // the samples that one draw reaches
 #define NOISE_SUPPORT_VOXEL 0u
@@ -51,7 +52,8 @@ EMBED_BEGIN_DECLS
 #define NOISE_MEMORY_POWER_LAW 2u
 #define NOISE_MEMORY_DWELL 3u
 #define NOISE_MEMORY_PHASE 4u
-#define NOISE_MEMORIES 5u
+#define NOISE_MEMORY_DECAY 5u
+#define NOISE_MEMORIES 6u
 
 // the exact sums that measure a category
 #define NOISE_READING_TRANSFER_SLOPE 0u
@@ -67,9 +69,10 @@ EMBED_BEGIN_DECLS
 #define NOISE_READING_LAPLACIAN 10u
 #define NOISE_READING_PHASE_SUMS 11u
 #define NOISE_READING_MOMENT_RATIO 12u
-#define NOISE_READING_CALIBRATION 13u
-#define NOISE_READING_NONE 14u
-#define NOISE_READINGS 15u
+#define NOISE_READING_ECHO_SUMS 13u
+#define NOISE_READING_CALIBRATION 14u
+#define NOISE_READING_NONE 15u
+#define NOISE_READINGS 16u
 
 // how the strip takes a category out of a frame
 #define NOISE_STRIP_ADDITIVE 0u
@@ -93,7 +96,7 @@ EMBED_BEGIN_DECLS
 #define NOISE_AXES 3u
 
 // the count of the catalog's rows, which Catalog.lean's `count` proves
-#define NOISE_CATALOG_COUNT 38u
+#define NOISE_CATALOG_COUNT 45u
 
 // One row of the catalog. `row` is the row of the noise vector integration table, or 0 for a row beyond it
 typedef struct

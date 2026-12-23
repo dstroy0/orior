@@ -15,6 +15,7 @@
 #define L_EXP NOISE_LAW_EXPONENTIAL
 #define L_MAG NOISE_LAW_MAGNITUDE
 #define L_PERIODIC NOISE_LAW_PERIODIC
+#define L_ECHO NOISE_LAW_ECHO
 #define L_OPEN NOISE_LAW_OPEN
 #define S_VOXEL NOISE_SUPPORT_VOXEL
 #define S_ROW NOISE_SUPPORT_ROW
@@ -28,6 +29,7 @@
 #define M_POWER NOISE_MEMORY_POWER_LAW
 #define M_DWELL NOISE_MEMORY_DWELL
 #define M_PHASE NOISE_MEMORY_PHASE
+#define M_DECAY NOISE_MEMORY_DECAY
 #define R_SLOPE NOISE_READING_TRANSFER_SLOPE
 #define R_INTERCEPT NOISE_READING_TRANSFER_INTERCEPT
 #define R_STRUCTURE NOISE_READING_STRUCTURE_FUNCTION
@@ -41,6 +43,7 @@
 #define R_LAPLACIAN NOISE_READING_LAPLACIAN
 #define R_PHASE NOISE_READING_PHASE_SUMS
 #define R_MOMENTS NOISE_READING_MOMENT_RATIO
+#define R_ECHO NOISE_READING_ECHO_SUMS
 #define R_CALIBRATION NOISE_READING_CALIBRATION
 #define R_NONE NOISE_READING_NONE
 #define T_ADD NOISE_STRIP_ADDITIVE
@@ -92,6 +95,13 @@ const NoiseCategory noise_catalog[NOISE_CATALOG_COUNT] = {
     {0u, L_EXP, S_VOXEL, M_WHITE, R_MOMENTS, T_DRAWN, H_NONE, "speckle"},
     {0u, L_MAG, S_VOXEL, M_WHITE, R_MOMENTS, T_DRAWN, H_NONE, "Rician"},
     {0u, L_PERIODIC, S_VOLUME, M_PHASE, R_PHASE, T_ADD, H_SCALAR, "periodic interference"},
+    {0u, L_ADD, S_ROW, M_POWER, R_LINES, T_ADD, H_DEPTH, "output banding, 1/f"},
+    {0u, L_ADD, S_ROW, M_POWER, R_LINES, T_ADD, H_DEPTH, "alternating column noise"},
+    {0u, L_ADD, S_VOXEL, M_DWELL, R_HALVES, T_ADD, H_PAGE, "reset over an integration"},
+    {0u, L_ECHO, S_VOXEL, M_DECAY, R_ECHO, T_ADD, H_SCALAR, "persistence"},
+    {0u, L_ECHO, S_COLUMN, M_WHITE, R_ECHO, T_ADD, H_SCALAR, "charge transfer trail"},
+    {0u, L_COUNT, S_NEAR, M_WHITE, R_NEAR, T_DRAWN, H_NONE, "brighter-fatter"},
+    {0u, L_UNIFORM, S_VOXEL, M_WHITE, R_CENSUS, T_DRAWN, H_NONE, "uneven converter steps, DNL"},
     {0u, L_OPEN, S_VOLUME, M_WHITE, R_NONE, T_DRAWN, H_NONE, "\xCE\xA9, the open term"},
 };
 // clang-format on
@@ -100,14 +110,15 @@ const NoiseCategory noise_catalog[NOISE_CATALOG_COUNT] = {
 // names, and so it compares text with the Lean's own source
 static const char *const noise_catalog_laws[NOISE_LAWS] = {"count",     "additive", "uniform", "fixed",
                                                            "scale",     "levels",   "sparse",  "exponential",
-                                                           "magnitude", "periodic", "open"};
+                                                           "magnitude", "periodic", "echo",    "open"};
 static const char *const noise_catalog_supports[NOISE_SUPPORTS] = {"voxel",  "row",       "column", "plane",
                                                                    "volume", "neighbors", "events"};
-static const char *const noise_catalog_memories[NOISE_MEMORIES] = {"white", "fixed", "powerLaw", "dwell", "phase"};
+static const char *const noise_catalog_memories[NOISE_MEMORIES] = {"white", "fixed", "powerLaw",
+                                                                   "dwell", "phase", "decay"};
 static const char *const noise_catalog_readings[NOISE_READINGS] = {
-    "transferSlope", "transferIntercept", "structureFunction", "lineSums",    "neighborProducts",
-    "pixelHalves",   "valueCensus",       "clipCensus",        "cumulants",   "dwellCounts",
-    "laplacian",     "phaseSums",         "momentRatio",       "calibration", "none"};
+    "transferSlope", "transferIntercept", "structureFunction", "lineSums",    "neighborProducts", "pixelHalves",
+    "valueCensus",   "clipCensus",        "cumulants",         "dwellCounts", "laplacian",        "phaseSums",
+    "momentRatio",   "echoSums",          "calibration",       "none"};
 static const char *const noise_catalog_strips[NOISE_STRIPS] = {"additive", "scale", "sparse", "drawn"};
 static const char *const noise_catalog_shapes[NOISE_SHAPES] = {"page", "depth", "coordinate", "scalar", "none"};
 

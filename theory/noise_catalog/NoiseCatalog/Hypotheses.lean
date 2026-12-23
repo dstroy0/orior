@@ -1,4 +1,6 @@
 import NoiseCatalog.Efficacy
+import NoiseCatalog.Formulas.Groups
+import NoiseCatalog.Formulas.Causal
 
 /-!
 # The noise catalog, the tests of the hypotheses
@@ -81,14 +83,29 @@ def unread (wide : Bool) : List Nat :=
   (List.range catalog.length).filter (fun p =>
     (catalog[p]?.map (·.shape)) != some .none && !((readers wide).any (fun f => f.places.contains p)))
 
-/-- The open work of the catalog: eight categories with a term and no reader. -/
-theorem unread_places : ∀ wide : Bool, unread wide = [9, 13, 15, 18, 19, 20, 27, 30] := by
+/-- The formulas that have their proofs and no reader in arto yet. -/
+def proposed : List Formula := [outputBands, columnParity, resetPages, persistence, chargeTrail]
+
+/-- Each proposed formula names its categories rightly, and arto reads none of them. -/
+theorem proposed_match_catalog :
+    proposed.all (fun f => f.places.all (namesRightly f)) = true ∧
+      ∀ wide : Bool, proposed.all (fun f => f.places.all (unread wide).contains) = true :=
+  ⟨by decide, fun wide => by cases wide <;> decide⟩
+
+/-- Each proposed formula has a field that its reader reads, its strip changes, and its restore gives back. -/
+theorem proposed_witnessed : ∀ f ∈ proposed,
+    ∃ R k, stripRead f.read f.strip f.witness = some (R, k) ∧ R ≠ f.witness ∧ f.restore R k = some f.witness :=
+  fun f _ => f.witness_restores
+
+/-- The open work of the catalog: 13 categories with a term and no reader. -/
+theorem unread_places : ∀ wide : Bool, unread wide = [9, 13, 15, 18, 19, 20, 27, 30, 37, 38, 39, 40, 41] := by
   intro wide
   cases wide <;> decide
 
-theorem unread_names : [9, 13, 15, 18, 19, 20, 27, 30].map (fun p => names.getD p "") =
+theorem unread_names : [9, 13, 15, 18, 19, 20, 27, 30, 37, 38, 39, 40, 41].map (fun p => names.getD p "") =
     ["shared light scale", "quantum efficiency", "optical crosstalk", "PRNU", "hot pixels", "dust",
-      "mitosis or lysis bump", "random telegraph noise"] := by decide
+      "mitosis or lysis bump", "random telegraph noise", "output banding, 1/f", "alternating column noise",
+      "reset over an integration", "persistence", "charge transfer trail"] := by decide
 
 /-! ## The witnesses of the formulas -/
 

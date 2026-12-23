@@ -18,7 +18,18 @@ the literature on sensors, clocks and images of medicine:
   Allan variance reads them over spans of powers of two;
 - speckle: a scale on the signal with an exponential law, in coherent images;
 - Rician noise: the magnitude of a complex Gaussian pair, in MRI;
-- periodic interference, such as the line frequency of the mains.
+- periodic interference, such as the line frequency of the mains;
+- the 1/f bands of each output of a detector;
+- the noise of the column parity (ACN). The even and the odd columns of an output each carry a 1/f draw of their own
+  (Rauscher 2015, arXiv 1509.06264);
+- the reset of a pixel over the reads of one integration. The reads share one draw, and an image takes it out;
+- persistence: traps hold charge from a bright frame and release it later. The release follows a power law of slope -1
+  (the WFC3 handbook) or a sum of exponentials (Tulloch 2019, arXiv 1908.06469);
+- the charge transfer trail: traps hold charge from a bright pixel, and the pixels after it receive it (Massey 2010,
+  arXiv 0909.0507);
+- the brighter-fatter effect: the charge of a pixel pushes later charge to its neighbors, and the covariance grows with
+  the flux (Astier 2019, arXiv 1905.08677);
+- the uneven steps of a converter, its differential nonlinearity. The census of the codes shows them.
 
 A category of strip `additive` comes out of each frame by `strip`, and `restore_strip` gives it back. A category of
 strip `scale` comes out only through a table of the lane's alphabet (C21), where that table is a bijection. A
@@ -27,7 +38,7 @@ is irreducible. Its draws are the floor, and only its law prices the coder (F5).
 the other rows leave.
 
 - `rows_once`: each row number from 1 to 30 belongs to one category.
-- `count`: the catalog holds 38 categories.
+- `count`: the catalog holds 45 categories.
 - `drawn_has_reading`: each drawn category names a reading of its law.
 - `fixed_strips`: each category of fixed memory strips. A drawn category has no fixed memory.
 - `omega_last`: Ω is the only open category, and the catalog ends with it.
@@ -60,6 +71,8 @@ inductive Law where
   | magnitude
   /-- a sum of sines at fixed frequencies -/
   | periodic
+  /-- a share of a signal that came before it -/
+  | echo
   /-- what no other law names -/
   | open
   deriving DecidableEq, Repr
@@ -87,6 +100,8 @@ inductive Memory where
   | dwell
   /-- a phase that runs on with the frames -/
   | phase
+  /-- a share of an earlier frame that falls with the lag -/
+  | decay
   deriving DecidableEq, Repr
 
 /-- The exact sums that measure a category. -/
@@ -117,6 +132,8 @@ inductive Reading where
   | phaseSums
   /-- the second moment against the square of the first, per level -/
   | momentRatio
+  /-- the samples after a bright one less the samples before it, per distance -/
+  | echoSums
   /-- a calibrated source, outside the frames -/
   | calibration
   /-- no reading yet -/
@@ -195,6 +212,13 @@ def catalog : List Category :=
     ⟨0, .exponential, .voxel, .white, .momentRatio, .drawn, .none⟩,
     ⟨0, .magnitude, .voxel, .white, .momentRatio, .drawn, .none⟩,
     ⟨0, .periodic, .volume, .phase, .phaseSums, .additive, .scalar⟩,
+    ⟨0, .additive, .row, .powerLaw, .lineSums, .additive, .depth⟩,
+    ⟨0, .additive, .row, .powerLaw, .lineSums, .additive, .depth⟩,
+    ⟨0, .additive, .voxel, .dwell, .pixelHalves, .additive, .page⟩,
+    ⟨0, .echo, .voxel, .decay, .echoSums, .additive, .scalar⟩,
+    ⟨0, .echo, .column, .white, .echoSums, .additive, .scalar⟩,
+    ⟨0, .count, .neighbors, .white, .neighborProducts, .drawn, .none⟩,
+    ⟨0, .uniform, .voxel, .white, .valueCensus, .drawn, .none⟩,
     ⟨0, .open, .volume, .white, .none, .drawn, .none⟩ ]
 
 /-- The name of each category, in the order of the catalog. -/
@@ -236,11 +260,18 @@ def names : List String :=
     "speckle",
     "Rician",
     "periodic interference",
+    "output banding, 1/f",
+    "alternating column noise",
+    "reset over an integration",
+    "persistence",
+    "charge transfer trail",
+    "brighter-fatter",
+    "uneven converter steps, DNL",
     "Ω, the open term" ]
 
 theorem names_length : names.length = catalog.length := by decide
 
-theorem count : catalog.length = 38 := by decide
+theorem count : catalog.length = 45 := by decide
 
 /-- Each row of the integration table, 1 to 30, belongs to exactly one category. -/
 theorem rows_once : ∀ r ∈ List.range' 1 30, (catalog.filter (fun c => c.row == r)).length = 1 := by decide
