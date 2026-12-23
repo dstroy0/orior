@@ -448,6 +448,7 @@ static void scene_reached(const Reddo2dMap *map, embed_i64 reach[REDDO2D_REACH_S
             (tileset->tile_width > tileset->tile_height) ? tileset->tile_width : tileset->tile_height;
         // a side of a tile is 4096 pixels at most, which 16.16 holds
         const embed_i64 side = REDDO2D_FIXED(greater);
+        // an offset can be the least value of 32 bits, whose negative needs 64 bits
         const embed_i64 past[REDDO2D_REACH_SIDES] = {[REDDO2D_REACH_LEFT] = -(embed_i64)tileset->offset_x,
                                                      [REDDO2D_REACH_RIGHT] =
                                                          (side - form.cell_width) + tileset->offset_x,

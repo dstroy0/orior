@@ -536,9 +536,10 @@ static void refusals_checked(void)
                  "<tileset firstgid=\"1\" tilecount=\"4\"/>\n<layer><data encoding=\"csv\">9</data></layer></map>",
                  &line) == REDDO2D_READ) &&
             (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner, .line_out = &line) ==
-             REDDO2D_NAME_UNKNOWN) &&
-            (line == 3u),
-        "a gid of no tileset does not finish, at the line of its layer");
+             REDDO2D_READ) &&
+            (line == 0u) && (s_map.gids[0] == 9u) && (s_map.bits[0] == 0u) &&
+            (EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = &s_map, .gid = 9u) == REDDO2D_NONE),
+        "a map with a gid past its last tileset finishes, and the tile has no tileset and no flag");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
 }
 

@@ -4101,3 +4101,7 @@ number	source
 0x1007	includes/reddo/reddo2d/world_tree.c
 0x1008	utils/test/src/includes/reddo/reddo2d/transform_test.c
 0x1009	utils/test/src/includes/reddo/reddo2d/world_tree_test.c
+0x100a	includes/reddo/reddo2d/map_grid.c
+0x100b	includes/reddo/reddo2d/map_grid.h
+0x100c	utils/test/src/includes/reddo/reddo2d/map_grid_test.c
+0x100d	utils/test/src/includes/reddo/reddo2d/scene_tiles_test.c

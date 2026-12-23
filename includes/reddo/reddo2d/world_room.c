@@ -31,23 +31,28 @@ static int room_fixed(embed_i64 place)
 }
 
 // The place in the room of the top left of `object`, an object of `map` with the grid `form`, into `x` and `y`. The
-// record of a tile object has its top left, and the grid takes the bottom left that the file gives. The answer is 1, or
-// 0 for a place past 16.16
+// record of a tile object has its top left, and the file gives another corner. That is the bottom left, or the middle
+// of the bottom in an isometric map, as Tiled has it. The grid takes the corner of the file. The answer is 1, or 0 for
+// a place past 16.16
 static int room_placed(const Reddo2dMap *map, const Reddo2dGridForm *form, const Reddo2dMapObject *object, embed_i32 *x,
                        embed_i32 *y)
 {
-    const embed_i32 lift = ((map->orientation == REDDO2D_MAP_ISOMETRIC) && (object->gid != 0u)) ? object->height : 0;
+    const int middle = (map->orientation == REDDO2D_MAP_ISOMETRIC) && (object->gid != 0u);
+    const embed_i32 lift = middle ? object->height : 0;
     const embed_i64 foot = (embed_i64)object->y + lift;
     if (!room_fixed(foot) || !EMBED_CALL(reddo2d_grid.projected, Reddo2dGridCfg, .map_read = map, .form_read = form,
                                          .x = object->x, .y = (embed_i32)foot, .x_out = x, .y_out = y))
     {
         return 0;
     }
+    const embed_i64 left = (embed_i64)*x - (middle ? (object->width / 2) : 0);
     const embed_i64 top = (embed_i64)*y - lift;
-    if (!room_fixed(top))
+    if (!room_fixed(left) || !room_fixed(top))
     {
         return 0;
     }
+    // the test above keeps both inside 32 bits
+    *x = (embed_i32)left;
     *y = (embed_i32)top;
     return 1;
 }

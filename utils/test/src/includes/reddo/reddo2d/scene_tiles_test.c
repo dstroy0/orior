@@ -383,6 +383,9 @@ static void gaps_checked(void)
     cli_check(shown_of(s_text, CHECK_GAPS("1,3,5,11")) && pixel_is(0u, 0u, CHECK_BLACK) &&
                   pixel_is(8u, 0u, CHECK_GRAY) && pixel_is(16u, 0u, CHECK_BLACK) && pixel_is(24u, 0u, CHECK_YELLOW),
               "a gid that no tileset takes draws nothing, and the tiles beside it draw");
+    cli_check(shown_of(s_text, CHECK_GAPS("4000,3,3221229472,11")) && pixel_is(0u, 0u, CHECK_BLACK) &&
+                  pixel_is(8u, 0u, CHECK_GRAY) && pixel_is(16u, 0u, CHECK_BLACK) && pixel_is(24u, 0u, CHECK_YELLOW),
+              "a gid past the last tileset draws nothing, with its flips too");
 }
 
 // A map of 5 by 5 cells of 8 by 8 pixels with the tile of 16 by 8 at the gids `gids`. The tileset moves its tile by

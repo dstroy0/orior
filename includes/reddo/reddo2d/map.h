@@ -269,8 +269,8 @@ unsigned int reddo2d_map_read(const Reddo2dMapCfg *args);
 unsigned int reddo2d_map_tileset_read(const Reddo2dMapCfg *args);
 // The finish of `map` after the read of each tileset. It gives the bits of the flags, of each gid and of each place,
 // the animation of each gid, and the grid of solid tiles. The answer is REDDO2D_READ, or one of these refusals:
-// - REDDO2D_NAME_UNKNOWN for a tileset that the caller did not read, or a gid past the tiles of the last tileset. A gid
-//   between the tiles of two tilesets, or before those of the first, is a tile with no picture and no flag.
+// - REDDO2D_NAME_UNKNOWN for a tileset that the caller did not read. A gid that no tileset takes is a tile with no
+//   picture and no flag.
 // - REDDO2D_UNKNOWN for a map that is not orthogonal with a layer that holds a solid tile, at the line of that layer.
 // - REDDO2D_TABLE_FULL for more names of flags than REDDO2D_MAP_FLAGS, and REDDO2D_NO_CELL.
 unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args);

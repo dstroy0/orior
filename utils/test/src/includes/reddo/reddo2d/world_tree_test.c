@@ -281,7 +281,8 @@ static void walls_checked(void)
                              .solid_down = s_grid_down,
                              .columns = CHECK_TILES,
                              .rows = CHECK_TILES,
-                             .size = REDDO2D_FIXED(16)};
+                             .width = REDDO2D_FIXED(16),
+                             .height = REDDO2D_FIXED(16)};
     cli_check(begun(s_walls, &s_tiles), "the world of the wall begins");
     stepped(20u, NULL);
     cli_check(stands_at("body", 156, 100) && stands_at("arm", 156, 80) && local_at("arm", 0, -20),

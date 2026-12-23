@@ -354,8 +354,10 @@ static void objects_checked(void)
               "an object of an isometric map stands at its place along the axes of the cells, in tile heights");
     cli_check(
         hero_placed(ROOM_PLACED("orientation=\"isometric\"", "gid=\"1\" x=\"12\" y=\"4\" width=\"16\" height=\"6\""),
-                    24, 2),
-        "a tile object of an isometric map has its top above that place by its height in pixels");
+                    16, 2) &&
+            hero_placed(ROOM_PLACED("orientation=\"isometric\"", "gid=\"1\" x=\"8\" y=\"8\" width=\"32\" height=\"6\""),
+                        0, 2),
+        "a tile object of an isometric map has the middle of its bottom at that place");
     cli_check(
         hero_placed(ROOM_PLACED("orientation=\"staggered\"", "x=\"12\" y=\"4\""), 12, 4) &&
             hero_placed(ROOM_PLACED("orientation=\"hexagonal\" hexsidelength=\"4\"", "x=\"12\" y=\"4\""), 12, 4) &&

@@ -128,8 +128,10 @@ those of the group. It draws only where the group is visible too.
 
 The object layers of a map put an instance of the object that the type of each object names. Tiled also calls the
 type the class. An object of no type puts no instance, and a type that names no object stops the game at its start.
-The instance comes at the top left of the object, and a tile object has its place at its bottom left. An isometric map
-gives the place of an object along the axes of its cells. The instance comes where Tiled shows that place.
+The instance comes at the top left of the object, and a tile object has its place at its bottom left.
+
+An isometric map gives the place of an object along the axes of its cells. The instance comes where Tiled shows that
+place. The place of a tile object is then the middle of its bottom.
 
 A move to another room ends each instance of the room with no destroy event. GameMaker ends the instances of a room
 that does not persist in the same way. Then the objects of the next room come with their create events.
