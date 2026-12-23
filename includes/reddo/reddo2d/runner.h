@@ -148,7 +148,9 @@ unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args);
 // The scene of `runner` posed between its last two steps. Its texts lay at `left`, `top` inside `clip` of the raster
 // that shows them, at the scale of the view. The box of the old and the new texts goes into `box_out`. Where
 // `whole` is 0, that box marks the view dirty. Then the dirty tiles of the view compose, and their box goes into
-// `made_out`
+// `made_out`.
+//
+// The view of an editor draws without what `hidden` hides, NULL for nothing. The view of the game draws everything
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args);
 // each cell of `runner` given back: the device of the sounds closes first, then the view, the compositor and the play
 void reddo2d_runner_ended(const Reddo2dRunnerCfg *args);
@@ -179,6 +181,7 @@ struct Reddo2dRunnerCfg
     const char **path_out;
     unsigned int *line_out;
     const Reddo2dRunnerSeen *seen;
+    const Reddo2dSceneHidden *hidden;
 };
 
 typedef struct

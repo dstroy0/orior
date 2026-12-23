@@ -457,7 +457,8 @@ static void light_instances(LightGather *gather)
     {
         const Reddo2dObject *const object = &game->objects[world->object[row]];
         if (!light_alive(world, row) || (object->lamp == REDDO2D_NONE) ||
-            (game->lights[object->lamp].kind == REDDO2D_LIGHT_GLOBAL))
+            (game->lights[object->lamp].kind == REDDO2D_LIGHT_GLOBAL) ||
+            scene_instance_hidden(view->hidden, world, row, REDDO2D_HIDES_LIGHT))
         {
             continue;
         }
@@ -968,7 +969,8 @@ static void light_casters(LightGather *gather)
             object->caster_layers,
             light_float(object->value[REDDO2D_OBJECT_TRIM_EDGE]) * gather->scale,
             light_code(object->value[REDDO2D_OBJECT_COMPOSITE])};
-        if (light_alive(world, row) && ((caster.cast != 0u) || (caster.fills != 0u)))
+        if (light_alive(world, row) && ((caster.cast != 0u) || (caster.fills != 0u)) &&
+            !scene_instance_hidden(gather->view->hidden, world, row, REDDO2D_HIDES_SPRITE))
         {
             light_caster(gather, row, object, &caster);
         }
@@ -1116,13 +1118,36 @@ static unsigned int light_cell(float distance, float side, unsigned int count)
     return (cell < 0.0f) ? 0u : ((cell >= (float)count) ? (count - 1u) : (unsigned int)cell);
 }
 
-// whether the cell `column`, `row` of `map` has the bits `bit`, 0 for a cell past the map
-static int light_shadow(const Reddo2dMap *map, embed_i32 column, embed_i32 row, embed_u32 bit)
+// The bits of the tiles at the place `place` of `map`, without those of the layers that `hidden` hides. The map has the
+// bits of all of its layers together, for a `hidden` that is NULL
+static embed_u32 light_bits(const Reddo2dMap *map, const unsigned char *hidden, unsigned int place)
+{
+    if (hidden == NULL)
+    {
+        return map->bits[place];
+    }
+    embed_u32 bits = 0u;
+    for (unsigned int at = 0u; at < map->layers_count; at += 1u)
+    {
+        const Reddo2dMapLayer *const layer = &map->layers[at];
+        if ((layer->kind == REDDO2D_MAP_TILE_LAYER) && (hidden[at] == 0u))
+        {
+            const embed_u32 gid = map->gids[layer->first + place] & REDDO2D_MAP_GID;
+            bits |= map->gid_bits[(gid < map->gid_end) ? gid : 0u];
+        }
+    }
+    return bits;
+}
+
+// Whether the cell `column`, `row` of `map` has the bits `bit`, 0 for a cell past the map. The layers that `hidden`
+// hides give no bit
+static int light_shadow(const Reddo2dMap *map, const unsigned char *hidden, embed_i32 column, embed_i32 row,
+                        embed_u32 bit)
 {
     // the columns and the rows of a map hold to 65535, which an int holds
     const int inside =
         (column >= 0) && (row >= 0) && (column < (embed_i32)map->width) && (row < (embed_i32)map->height);
-    return inside && ((map->bits[((unsigned int)row * map->width) + (unsigned int)column] & bit) != 0u);
+    return inside && ((light_bits(map, hidden, ((unsigned int)row * map->width) + (unsigned int)column) & bit) != 0u);
 }
 
 // the flags of the edges of a tile with the flag `shadow`: they cast onto each layer, and no self shadow or fill
@@ -1137,6 +1162,7 @@ static void light_tiles(LightGather *gather)
     const unsigned int room = world->room;
     const Reddo2dMap *const map = ((room != REDDO2D_NONE) && (world->maps != NULL)) ? world->maps[room] : NULL;
     const embed_u32 bit = (map != NULL) ? view->scene->shadow_bit[room] : 0u;
+    const unsigned char *const hidden = scene_layers_hidden(view->hidden, room);
     if ((bit == 0u) || (map->width == 0u) || (map->height == 0u))
     {
         return;
@@ -1155,7 +1181,7 @@ static void light_tiles(LightGather *gather)
             // a cell of a map holds to 65535, which an int holds
             const embed_i32 across = (embed_i32)column;
             const embed_i32 down = (embed_i32)row;
-            if (!light_shadow(map, across, down, bit))
+            if (!light_shadow(map, hidden, across, down, bit))
             {
                 continue;
             }
@@ -1165,8 +1191,9 @@ static void light_tiles(LightGather *gather)
                                        {x0, y0 + side, x0 + side, y0 + side},
                                        {x0 + side, y0 + side, x0 + side, y0},
                                        {x0 + side, y0, x0, y0}};
-            const int covered[4] = {light_shadow(map, across - 1, down, bit), light_shadow(map, across, down + 1, bit),
-                                    light_shadow(map, across + 1, down, bit), light_shadow(map, across, down - 1, bit)};
+            const int covered[4] = {
+                light_shadow(map, hidden, across - 1, down, bit), light_shadow(map, hidden, across, down + 1, bit),
+                light_shadow(map, hidden, across + 1, down, bit), light_shadow(map, hidden, across, down - 1, bit)};
             for (unsigned int at = 0u; at < 4u; at += 1u)
             {
                 if (!covered[at])
@@ -1186,9 +1213,11 @@ static LightGather light_gathered(const SceneView *view)
     const Reddo2dGame *const game = view->world->game;
     const Reddo2dScene *const scene = view->scene;
     LightGather gather = {view, (float)view->scale, 0u, 0u, 0u, {0.0f, 0.0f, 0.0f, 0.0f}, 0};
+    const unsigned char *const lights = (view->hidden != NULL) ? view->hidden->lights : NULL;
     for (unsigned int light = 0u; light < game->count.lights; light += 1u)
     {
-        if (game->lights[light].kind == REDDO2D_LIGHT_GLOBAL)
+        const int hidden = (lights != NULL) && (lights[light] != 0u);
+        if ((game->lights[light].kind == REDDO2D_LIGHT_GLOBAL) && !hidden)
         {
             light_put(&gather, light, game->lights[light].value, 0, &s_still);
         }

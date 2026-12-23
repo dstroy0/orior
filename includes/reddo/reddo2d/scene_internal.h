@@ -67,7 +67,7 @@ EMBED_INLINE embed_u32 scene_cutoff(const Reddo2dObject *object)
 }
 
 // The view of a draw. It holds the scene, the world, the surface of the compositor, and the top left of the view in
-// 16.16. Then it holds the share of the way between the two steps and the whole scale of the window. Last is the owner
+// 16.16. Then it holds the share of the way between the two steps and the whole scale of the window. Then is the owner
 // of the cell of the lamps of the scene
 typedef struct
 {
@@ -80,7 +80,23 @@ typedef struct
     embed_i32 alpha;
     embed_i32 scale;
     const CellOwner *owner;
+    const Reddo2dSceneHidden *hidden;
 } SceneView;
+
+// 1 where an editor hides the part `part` of the instance at the row `row`, one of REDDO2D_HIDES_*
+EMBED_INLINE int scene_instance_hidden(const Reddo2dSceneHidden *hidden, const Reddo2dWorld *world, unsigned int row,
+                                       unsigned int part)
+{
+    const int tabled = (hidden != NULL) && (hidden->placements != NULL);
+    const unsigned int placement = tabled ? world->placement[row] : REDDO2D_NONE;
+    return (placement != REDDO2D_NONE) && ((hidden->placements[placement] & part) != 0u);
+}
+
+// the hidden layers of the map of the room `room`, or NULL where each layer shows
+EMBED_INLINE const unsigned char *scene_layers_hidden(const Reddo2dSceneHidden *hidden, unsigned int room)
+{
+    return ((hidden != NULL) && (hidden->room == room)) ? hidden->layers : NULL;
+}
 
 // The lamps of the lights of the world of `view` and the edges of its shadow casters, given to the compositor. The
 // bits of the layers that the lamps light go into `layers_out`. The lamps and the edges take the cell of the scene at

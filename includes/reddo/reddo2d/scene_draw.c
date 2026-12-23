@@ -28,7 +28,7 @@
 // A draw. It holds the scene, the world, the surface of the compositor and the view in 16.16. Then it holds the
 // share of the way between the two steps and the scale of the drawn frames. Then it holds the count of the commands
 // that the compositor refused. Then come the bits of the layers that a lamp lights. Last are the size of the view and
-// the place of the view of the world, in 16.16
+// the place of the view of the world, in 16.16, and what an editor hides
 typedef struct
 {
     Reddo2dScene *scene;
@@ -45,6 +45,7 @@ typedef struct
     embed_i32 height;
     embed_i32 own_x;
     embed_i32 own_y;
+    const Reddo2dSceneHidden *hidden;
 } SceneDraw;
 
 // `value` over `size`, rounded down, with `size` above 0
@@ -392,7 +393,7 @@ static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, em
                       DrawRole role)
 {
     const SceneView view = {draw->scene,  draw->world, draw->compositor, draw->surface, draw->view_x,
-                            draw->view_y, draw->alpha, draw->scale,      NULL};
+                            draw->view_y, draw->alpha, draw->scale,      NULL,          NULL};
     const SceneLive instance = scene_live_made(&view, row, sprite, x, y);
     DrawLive live = {draw, light, role};
     scene_live_walked(&view, &instance, draw_capsule, &live);
@@ -410,7 +411,8 @@ static void draw_instances(SceneDraw *draw)
         const unsigned int row = (unsigned int)(scene->order[at] & 0xffffffffu);
         const unsigned int sprite = world->sprite[row];
         const unsigned int shown = REDDO2D_ALIVE | REDDO2D_VISIBLE;
-        if (((world->flags[row] & shown) != shown) || (sprite == REDDO2D_NONE))
+        if (((world->flags[row] & shown) != shown) || (sprite == REDDO2D_NONE) ||
+            scene_instance_hidden(draw->hidden, world, row, REDDO2D_HIDES_SPRITE))
         {
             continue;
         }
@@ -456,14 +458,14 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
     const embed_i32 alpha = draw_inside(args->alpha, 0, SCENE_WHOLE);
     const Reddo2dSceneView own = {scene_between(world->view_xprevious, world->view_x, alpha),
                                   scene_between(world->view_yprevious, world->view_y, alpha), world->view_width,
-                                  world->view_height};
+                                  world->view_height, NULL};
     const Reddo2dSceneView *const seen = (args->seen != NULL) ? args->seen : &own;
     SceneDraw draw = {args->scene, world, args->compositor, args->surface, seen->x, seen->y, alpha,
                       // the scale of a window is a small whole number
                       (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u, 0u, seen->width,
-                      seen->height, own.x, own.y};
+                      seen->height, own.x, own.y, seen->hidden};
     const SceneView view = {draw.scene,  draw.world, draw.compositor, draw.surface, draw.view_x,
-                            draw.view_y, draw.alpha, draw.scale,      args->owner};
+                            draw.view_y, draw.alpha, draw.scale,      args->owner,  draw.hidden};
     draw.refused += scene_lamps_set(&view, &draw.lit);
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {
@@ -472,14 +474,16 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
     }
     const unsigned int room = world->room;
     const Reddo2dMap *const map = ((room != REDDO2D_NONE) && (world->maps != NULL)) ? world->maps[room] : NULL;
+    const unsigned char *const layers = scene_layers_hidden(draw.hidden, room);
     for (unsigned int at = 0u; (map != NULL) && (at < map->layers_count); at += 1u)
     {
         const unsigned int kind = map->layers[at].kind;
-        if ((map->layers[at].visible != 0u) && (kind == REDDO2D_MAP_TILE_LAYER))
+        const int shows = (map->layers[at].visible != 0u) && ((layers == NULL) || (layers[at] == 0u));
+        if (shows && (kind == REDDO2D_MAP_TILE_LAYER))
         {
             draw_tiles(&draw, map, room, at);
         }
-        if ((map->layers[at].visible != 0u) && (kind == REDDO2D_MAP_IMAGE_LAYER))
+        if (shows && (kind == REDDO2D_MAP_IMAGE_LAYER))
         {
             draw_picture(&draw, map, room, at);
         }

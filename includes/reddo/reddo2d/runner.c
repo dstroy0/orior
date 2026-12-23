@@ -420,7 +420,8 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     const Reddo2dWorld *const world = &runner->world;
     const Reddo2dRunnerSeen seen = runner->seen;
     const int edited = seen.width != 0u;
-    const Reddo2dSceneView view = {seen.x, seen.y, run_length(runner, seen.width), run_length(runner, seen.height)};
+    const Reddo2dSceneView view = {seen.x, seen.y, run_length(runner, seen.width), run_length(runner, seen.height),
+                                   args->hidden};
     (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &runner->play.scene, .owner = runner->owner,
                      .world_read = world, .compositor = &runner->compositor, .surface = 0u, .alpha = alpha,
                      .seen = edited ? &view : NULL);

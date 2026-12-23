@@ -94,15 +94,21 @@ static int begun(const char *path, unsigned int width, unsigned int height)
     return 1;
 }
 
-// the frame of the runner drawn
-static void drawn(void)
+// the frame of the runner drawn without what `hidden` hides, NULL for nothing
+static void drawn_without(const Reddo2dSceneHidden *hidden)
 {
     CompositorRect box = {0, 0, 0, 0};
     CompositorRect made = {0, 0, 0, 0};
     // each side of a view is far below 32768 pixels
     EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &s_runner,
                .clip = {0, 0, (int)s_runner.view.width, (int)s_runner.view.height}, .whole = 1u, .box_out = &box,
-               .made_out = &made);
+               .made_out = &made, .hidden = hidden);
+}
+
+// the whole frame of the runner drawn
+static void drawn(void)
+{
+    drawn_without(NULL);
 }
 
 // the view of the runner at `x`, `y` whole pixels of the room, `width` by `height` pixels of the window at `scale`
@@ -243,6 +249,93 @@ static void lights_checked(void)
     EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
 }
 
+// An editor hides a layer or an instance in its own view alone. An instance keeps its placement where the rows of the
+// world move
+static void hidden_checked(void)
+{
+    char path[PATH_MAX_LEN];
+    path_of("game.game", path);
+    if (!begun(path, SEEN_WIDTH, SEEN_HEIGHT))
+    {
+        cli_check(0, "the game begins again");
+        return;
+    }
+    const unsigned char layers[1] = {1u};
+    unsigned char placements[2] = {REDDO2D_HIDES_SPRITE, 0u};
+    const Reddo2dSceneHidden layer = {.layers = layers};
+    const Reddo2dSceneHidden first = {.placements = placements};
+    drawn_without(&layer);
+    cli_check((pixel_at(48u, 0u) == SEEN_RED) && (pixel_at(48u, 20u) == SEEN_RED),
+              "the view of the game hides nothing");
+    (void)seen(0, 0, 200u, 96u, SEEN_SCALE);
+    drawn_without(&layer);
+    cli_check((pixel_at(48u, 0u) == SEEN_CLEAR) && (pixel_at(48u, 20u) == SEEN_RED) &&
+                  (pixel_at(112u, 40u) == SEEN_RED),
+              "a hidden layer draws no tile, and the instances stay");
+    drawn_without(&first);
+    cli_check((pixel_at(48u, 0u) == SEEN_RED) && (pixel_at(48u, 20u) == SEEN_CLEAR) &&
+                  (pixel_at(112u, 40u) == SEEN_RED),
+              "a hidden instance does not draw, and the layer and the other instance stay");
+    s_runner.world.flags[0] &= ~REDDO2D_ALIVE;
+    (void)EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = &s_runner);
+    cli_check((s_runner.world.count == 1u) && (s_runner.world.placement[0] == 1u),
+              "the row of an instance keeps its placement after another one is gone");
+    drawn_without(&first);
+    cli_check(pixel_at(112u, 40u) == SEEN_RED, "and the hidden placement hides no other instance");
+    placements[0] = 0u;
+    placements[1] = REDDO2D_HIDES_SPRITE;
+    drawn_without(&first);
+    cli_check(pixel_at(112u, 40u) == SEEN_CLEAR, "its own placement hides it");
+    s_runner.world.placement[0] = REDDO2D_NONE;
+    drawn_without(&first);
+    cli_check(pixel_at(112u, 40u) == SEEN_RED, "an instance that the play made is never hidden");
+    EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
+}
+
+// Hidden things give no light and no shadow. They are the lights of the room and of an instance, the sprite of an
+// instance, and the tiles of a layer
+static void hidden_lights_checked(void)
+{
+    if (!begun("../../examples/reddo2d/lights.game", 320u, 180u) || (seen(0, 0, 320u, 180u, 1u) != REDDO2D_READ))
+    {
+        cli_check(0, "the lights example begins again");
+        return;
+    }
+    const Reddo2dGame *const game = &s_runner.play.game;
+    static unsigned char s_hides[1024];
+    cli_check((game->count.placements < 1024u) && (game->count.lights < 1024u), "the example fits the table");
+    drawn();
+    frame_kept();
+    const CompositorSurface *const surface = &s_runner.compositor.surface[0];
+    const embed_u32 lamps = surface->lamps;
+    const embed_u32 edges = surface->edges;
+    unsigned int globals = 0u;
+    unsigned int carried = 0u;
+    for (unsigned int light = 0u; light < game->count.lights; light += 1u)
+    {
+        globals += (game->lights[light].kind == REDDO2D_LIGHT_GLOBAL) ? 1u : 0u;
+    }
+    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
+    {
+        carried += (game->objects[game->placements[at].object].lamp != REDDO2D_NONE) ? 1u : 0u;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_hides, .val = REDDO2D_HIDES_SPRITE, .bytes = sizeof(s_hides));
+    drawn_without(&(Reddo2dSceneHidden){.lights = s_hides});
+    cli_check((globals != 0u) && (surface->lamps == (lamps - globals)), "a hidden global light gives no light");
+    drawn_without(&(Reddo2dSceneHidden){.placements = s_hides});
+    cli_check((surface->lamps == lamps) && (surface->edges < edges) && (surface->edges != 0u),
+              "a hidden sprite casts no shadow, and its light and the tiles stay");
+    const embed_u32 tiles = surface->edges;
+    drawn_without(&(Reddo2dSceneHidden){.placements = s_hides, .layers = s_hides});
+    cli_check((tiles != 0u) && (surface->edges == 0u), "a hidden layer casts no shadow");
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_hides, .val = REDDO2D_HIDES_LIGHT, .bytes = sizeof(s_hides));
+    drawn_without(&(Reddo2dSceneHidden){.placements = s_hides});
+    cli_check((carried != 0u) && (surface->lamps == (lamps - carried)), "a hidden light of an instance gives no light");
+    drawn();
+    cli_check(frame_apart(0u, 0u, 320u, 180u, 0) == 0u, "with nothing hidden the room has its first pixels again");
+    EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_runner);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -252,5 +345,7 @@ int program_main(int word_count, char **words)
     game_written();
     views_checked();
     lights_checked();
+    hidden_checked();
+    hidden_lights_checked();
     return cli_on_check();
 }

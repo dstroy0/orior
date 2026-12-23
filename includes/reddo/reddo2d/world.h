@@ -93,7 +93,8 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // A world. It holds its game, its sprites, its maps, and the tiles of its room, NULL where none. Then its instances, a
 // table for each variable, with the count of the instances and the serial of the next. An instance also keeps its
 // place, its sprite and its image index before the step. The blend of its live limbs keeps the sprite and the image
-// index that it starts from, and the steps left.
+// index that it starts from, and the steps left. An instance that the game places at its start keeps the place of its
+// placement for an editor, and REDDO2D_NONE stands for each other instance.
 //
 // The turn of the sprite of an instance is in degrees in 16.16. Its cosine and its sine are in 16.16 too, and the
 // write of the turn works out the two.
@@ -124,6 +125,7 @@ typedef struct
     unsigned int refused;
     unsigned int object[REDDO2D_INSTANCES];
     unsigned int id[REDDO2D_INSTANCES];
+    unsigned int placement[REDDO2D_INSTANCES];
     unsigned int flags[REDDO2D_INSTANCES];
     embed_i32 x[REDDO2D_INSTANCES];
     embed_i32 y[REDDO2D_INSTANCES];

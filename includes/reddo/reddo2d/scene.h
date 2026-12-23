@@ -44,15 +44,32 @@ _Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light a
 #define REDDO2D_TEXT_FACE 0u
 #define REDDO2D_TEXT_COLOR 0xffffffffu
 
+// what an editor hides of an instance: its sprite with its shadow, and the light that its object carries
+#define REDDO2D_HIDES_SPRITE 1u
+#define REDDO2D_HIDES_LIGHT 2u
+
+// What an editor hides in its own view. It has a byte for each layer of the map `room`, 1 for a hidden one. Then it
+// has a byte for each light of the game, 1 for a hidden global light. Last is a byte for each placement of the game,
+// with the bits REDDO2D_HIDES_*. A table that is NULL hides nothing. An instance that the play made has no placement,
+// and it always shows
+typedef struct
+{
+    const unsigned char *layers;
+    const unsigned char *lights;
+    const unsigned char *placements;
+    unsigned int room;
+} Reddo2dSceneHidden;
+
 // The view of an editor, its top left and its size in 16.16 of the room. A draw shows it in place of the view of the
 // world. Each thing stands where the view of the world has it. Thus a layer with a parallax goes with the view of
-// the world, and the two views show the same place of it
+// the world, and the two views show the same place of it. Last is what the editor hides, NULL for nothing
 typedef struct
 {
     embed_i32 x;
     embed_i32 y;
     embed_i32 width;
     embed_i32 height;
+    const Reddo2dSceneHidden *hidden;
 } Reddo2dSceneView;
 
 // What an image of a scene is: a page of an atlas, the image of a tileset, or the image of an image layer. Then the

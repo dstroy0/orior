@@ -221,6 +221,7 @@ unsigned int world_made(Reddo2dWorld *world, unsigned int object, embed_i32 x, e
     world->object[row] = object;
     world->id[row] = world->serial;
     world->serial += 1u;
+    world->placement[row] = REDDO2D_NONE;
     world->flags[row] = REDDO2D_ALIVE | ((kept->value[REDDO2D_OBJECT_VISIBLE] != 0) ? REDDO2D_VISIBLE : 0u) |
                         ((kept->value[REDDO2D_OBJECT_SOLID] != 0) ? REDDO2D_SOLID : 0u);
     world->x[row] = x;
@@ -308,6 +309,8 @@ void world_compacted(Reddo2dWorld *world)
     {
         (void)world_column_kept(turned[column], flags, world->count);
     }
+    // the placements are of an editor alone, and thus the digest and world_columns do not have them
+    (void)world_column_kept((embed_u32 *)world->placement, flags, world->count);
     // the flags are the last of the columns, and thus each pass before the last reads them whole
     unsigned int kept = 0u;
     for (unsigned int column = 0u; column < WORLD_COLUMNS; column += 1u)
@@ -317,14 +320,16 @@ void world_compacted(Reddo2dWorld *world)
     world->count = kept;
 }
 
-// The instance `placement` of the start of the game, with the values that the game gives it. Its create runs after
-static void world_placed(Reddo2dWorld *world, const Reddo2dPlacement *placement)
+// The placement `index` of the game made at the start, with the values that the game gives it. Its create runs after
+static void world_placed(Reddo2dWorld *world, unsigned int index)
 {
+    const Reddo2dPlacement *const placement = &world->game->placements[index];
     const unsigned int row = world_made(world, placement->object, placement->x, placement->y);
     if (row == REDDO2D_NONE)
     {
         return;
     }
+    world->placement[row] = index;
     const embed_i32 *const value = placement->value;
     world->flags[row] =
         (world->flags[row] & ~REDDO2D_VISIBLE) | ((value[REDDO2D_PLACEMENT_VISIBLE] != 0) ? REDDO2D_VISIBLE : 0u);
@@ -412,7 +417,7 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
     }
     for (unsigned int at = 0u; at < game->count.placements; at += 1u)
     {
-        world_placed(world, &game->placements[at]);
+        world_placed(world, at);
     }
     if (rooms)
     {
