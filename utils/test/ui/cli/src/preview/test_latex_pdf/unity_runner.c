@@ -13,6 +13,7 @@ extern void test_a_text_longer_than_a_page_goes_out_on_as_many_pages(void);
 extern void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(void);
 extern void test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels(void);
 extern void test_a_png_goes_out_as_an_image_once_for_each_file(void);
+extern void test_a_jpeg_goes_out_as_the_bytes_of_its_file(void);
 extern void test_each_research_paper_of_the_tree_goes_out_as_a_pdf(void);
 
 
@@ -93,6 +94,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_png_goes_out_as_an_image_once_for_each_file");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_jpeg_goes_out_as_the_bytes_of_its_file");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_each_research_paper_of_the_tree_goes_out_as_a_pdf");
       UNITY_PRINT_EOL();
       return 0;
@@ -106,7 +109,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf, "test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf", 163);
   run_test(test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels, "test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels", 192);
   run_test(test_a_png_goes_out_as_an_image_once_for_each_file, "test_a_png_goes_out_as_an_image_once_for_each_file", 215);
-  run_test(test_each_research_paper_of_the_tree_goes_out_as_a_pdf, "test_each_research_paper_of_the_tree_goes_out_as_a_pdf", 287);
+  run_test(test_a_jpeg_goes_out_as_the_bytes_of_its_file, "test_a_jpeg_goes_out_as_the_bytes_of_its_file", 245);
+  run_test(test_each_research_paper_of_the_tree_goes_out_as_a_pdf, "test_each_research_paper_of_the_tree_goes_out_as_a_pdf", 319);
 
   return UNITY_END();
 }

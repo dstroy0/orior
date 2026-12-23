@@ -242,6 +242,38 @@ void test_a_png_goes_out_as_an_image_once_for_each_file(void)
     TEST_ASSERT_TRUE(page_holds(" cm /I0 Do Q\n"));
 }
 
+void test_a_jpeg_goes_out_as_the_bytes_of_its_file(void)
+{
+    static const char s_folder_of[] = "../../theory/figures/theory/boundary/state-deformation";
+    static const char s_text[] = "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+                                 "\\includegraphics[width=200pt]{round-01}\n\\end{document}\n";
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, s_folder);
+    mmgr_line_put(&line, "/photograph.pdf");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text,
+                                   .length = CLI_UNITY_LENGTH(s_text), .path = path, .title = "photograph",
+                                   .folder = s_folder_of, .plugin = "tex", .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, written, why);
+    static char s_photograph[1u << 16u];
+    unsigned long long bytes = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read("../../theory/figures/theory/boundary/state-deformation/round-01.jpg",
+                                        s_photograph, sizeof(s_photograph), &bytes));
+    s_pdf_bytes = 0ULL;
+    TEST_ASSERT_TRUE(platform_file_read(path, s_pdf, sizeof(s_pdf) - 1u, &s_pdf_bytes));
+    s_pdf[s_pdf_bytes] = '\0';
+    static const char s_head[] = "/Filter /DCTDecode /Length 12039 >>\nstream\n";
+    const char *const image = bytes_found(s_pdf, s_pdf_bytes, s_head);
+    TEST_ASSERT_NOT_NULL(image);
+    TEST_ASSERT_EQUAL_UINT64(12039ULL, bytes);
+    TEST_ASSERT_EQUAL_MEMORY(s_photograph, image + sizeof(s_head) - 1u, bytes);
+    TEST_ASSERT_TRUE(page_holds(" cm /I0 Do Q\n"));
+}
+
 // The paper in `folder` written as a PDF in the suite's folder. Its name is its folder under theory/, with each / as _
 static void paper_written(void *context, const char *folder)
 {

@@ -36,6 +36,23 @@ void test_a_picture_reads_at_the_size_of_its_file_with_no_clear_pixel(void)
     TEST_ASSERT_NULL(picture.pixels);
 }
 
+void test_a_jpeg_reads_as_a_picture_and_fits_its_place(void)
+{
+    static const char s_photograph[] = "../../theory/figures/theory/boundary/state-deformation/round-01.jpg";
+    JpegHead head = {0};
+    TEST_ASSERT_EQUAL_INT(1, latex_picture_jpeg(s_photograph, &head));
+    TEST_ASSERT_EQUAL_INT(0, latex_picture_jpeg(PICTURE_PATH, &head));
+    Raster picture = {0};
+    TEST_ASSERT_EQUAL_INT(1, latex_picture_read(s_photograph, &picture));
+    TEST_ASSERT_EQUAL_UINT(438u, picture.width);
+    TEST_ASSERT_EQUAL_UINT(316u, picture.height);
+    latex_picture_released(&picture);
+    const Raster *const small = latex_picture_shown(s_photograph, 219u, 158u);
+    TEST_ASSERT_NOT_NULL(small);
+    TEST_ASSERT_EQUAL_UINT(219u, small->width);
+    TEST_ASSERT_EQUAL_UINT(158u, small->height);
+}
+
 void test_a_file_that_is_no_png_gives_no_picture(void)
 {
     Raster picture = {0};

@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG file. latex_faces.c gives the shape of the
+// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG or JPEG file. latex_faces.c gives the shape of the
 // table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in a cell of their
 // count, and the file's bytes in a temporary cell that the read gives back
 #include "latex_pictures.h"
@@ -55,24 +55,60 @@ static void picture_on_white(Raster *picture)
     }
 }
 
-// The PNG file at `path` read into `picture`, inside `width_max` by `height_max`. Its pixels go in a persistent cell
-// where `kept`, as each frame of the window draws from them and no call holds their lifetime. Else they go in a
+int latex_picture_jpeg(const char *path, JpegHead *head)
+{
+    unsigned char mark[2] = {0u};
+    unsigned long long got = 0ULL;
+    unsigned long long size = 0ULL;
+    if (!platform_file_size(path, &size) || !platform_file_read_at(path, 0ULL, mark, sizeof(mark), &got) ||
+        (got < sizeof(mark)) || (mark[0] != 0xffu) || (mark[1] != 0xd8u))
+    {
+        return 0;
+    }
+    // the size of the image can stand after any other marker, thus the call reads the whole file
+    unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
+    const int read =
+        (bytes != NULL) && platform_file_read(path, bytes, size, &got) &&
+        (EMBED_CALL(formats_jpeg.head, JpegCfg, .bytes = bytes, .size = got, .head = head) == JPEG_READ);
+    g_platform_guard->buf_release(bytes, g_preview_owner);
+    return read;
+}
+
+// The size of the PNG or JPEG file at `path` into `across` and `down`, and whether it is a JPEG into `jpeg`. 1, or 0
+// where the file gives no size
+static int picture_sized(const char *path, unsigned int *across, unsigned int *down, int *jpeg)
+{
+    JpegHead head = {0};
+    *jpeg = latex_picture_jpeg(path, &head);
+    if (*jpeg)
+    {
+        *across = head.width;
+        *down = head.height;
+        return 1;
+    }
+    unsigned char bytes[PICTURE_HEAD];
+    unsigned long long got = 0ULL;
+    if (!platform_file_read_at(path, 0ULL, bytes, sizeof(bytes), &got) || (got < sizeof(bytes)) ||
+        (memor.cmp(&(MemoriaCfg){.src = bytes, .other = "\x89PNG\r\n\x1a\n", .bytes = 8u}) != 0))
+    {
+        return 0;
+    }
+    *across = picture_word(bytes + 16u);
+    *down = picture_word(bytes + 20u);
+    return (*across != 0u) && (*down != 0u) && (*across <= PNG_SIDE_MAX) && (*down <= PNG_SIDE_MAX);
+}
+
+// The PNG or JPEG file at `path` read into `picture`, inside `width_max` by `height_max`. Its pixels go in a persistent
+// cell where `kept`, as each frame of the window draws from them and no call holds their lifetime. Else they go in a
 // temporary cell. 1, or 0 with each cell given back
 static int picture_read_at(const char *path, Raster *picture, unsigned int width_max, unsigned int height_max, int kept)
 {
     *picture = (Raster){0};
-    unsigned char head[PICTURE_HEAD];
-    unsigned long long got = 0ULL;
+    unsigned int across = 0u;
+    unsigned int down = 0u;
+    int jpeg = 0;
     unsigned long long size = 0ULL;
-    if (!platform_file_size(path, &size) || !platform_file_read_at(path, 0ULL, head, sizeof(head), &got) ||
-        (got < sizeof(head)) ||
-        (memor.cmp(&(MemoriaCfg){.src = head, .other = "\x89PNG\r\n\x1a\n", .bytes = 8u}) != 0))
-    {
-        return 0;
-    }
-    const unsigned int across = picture_word(head + 16u);
-    const unsigned int down = picture_word(head + 20u);
-    if ((across == 0u) || (down == 0u) || (across > PNG_SIDE_MAX) || (down > PNG_SIDE_MAX))
+    if (!picture_sized(path, &across, &down, &jpeg) || !platform_file_size(path, &size))
     {
         return 0;
     }
@@ -85,10 +121,20 @@ static int picture_read_at(const char *path, Raster *picture, unsigned int width
                            : g_platform_guard->temporary_buf_alloc(pixel_bytes, g_preview_owner);
     unsigned char *const bytes =
         (picture->pixels != NULL) ? g_platform_guard->temporary_buf_alloc(size, g_preview_owner) : NULL;
-    const int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got) &&
-                     (EMBED_CALL(formats_png.read, PngCfg, .bytes = bytes, .size = got, .raster = picture,
-                                 .capacity = capacity, .width_max = width, .height_max = height,
-                                 .owner = g_preview_owner) == PNG_READ);
+    unsigned long long got = 0ULL;
+    int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got);
+    if (read && jpeg)
+    {
+        read = EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = bytes, .size = got, .raster = picture,
+                          .capacity = capacity, .width_max = width, .height_max = height,
+                          .owner = g_preview_owner) == JPEG_READ;
+    }
+    else if (read)
+    {
+        read = EMBED_CALL(formats_png.read, PngCfg, .bytes = bytes, .size = got, .raster = picture,
+                          .capacity = capacity, .width_max = width, .height_max = height,
+                          .owner = g_preview_owner) == PNG_READ;
+    }
     g_platform_guard->buf_release(bytes, g_preview_owner);
     if (!read)
     {

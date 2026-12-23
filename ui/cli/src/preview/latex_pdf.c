@@ -796,6 +796,41 @@ static int pdf_pictures_listed(PdfWrite *write)
     return 1;
 }
 
+// The JPEG file at `path` with the head `head` as the image object `number`. Its bytes go in as they are, and the reader
+// of the PDF decodes them. The Adobe form of CMYK takes its samples inverted. 1, or 0 where the file does not read
+static int pdf_jpeg(PdfWrite *write, unsigned int number, const char *path, const JpegHead *head)
+{
+    unsigned long long size = 0ULL;
+    unsigned long long got = 0ULL;
+    if (!platform_file_size(path, &size))
+    {
+        return 0;
+    }
+    unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
+    const int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got);
+    if (read)
+    {
+        VerbaLinea *const out = &write->out.line;
+        pdf_object(write, number);
+        mmgr_line_put(out, "<< /Type /XObject /Subtype /Image /Width ");
+        mmgr_line_decimal(out, head->width, 1u);
+        mmgr_line_put(out, " /Height ");
+        mmgr_line_decimal(out, head->height, 1u);
+        mmgr_line_put(out, (head->components == 1u) ? " /ColorSpace /DeviceGray"
+                                                    : ((head->components == 3u) ? " /ColorSpace /DeviceRGB"
+                                                                                : " /ColorSpace /DeviceCMYK"));
+        mmgr_line_put(out, head->inverted ? " /Decode [1 0 1 0 1 0 1 0]" : "");
+        mmgr_line_put(out, " /BitsPerComponent 8 /Filter /DCTDecode /Length ");
+        mmgr_line_decimal(out, got, 1u);
+        mmgr_line_put(out, " >>\nstream\n");
+        // a stream's bytes go in as they are, each a char of the PDF
+        (void)mmgr_line_put_n(out, (const char *)bytes, got);
+        mmgr_line_put(out, "\nendstream\nendobj\n");
+    }
+    g_platform_guard->buf_release(bytes, g_preview_owner);
+    return read;
+}
+
 // The picture at the place `at` as an image of the PDF, at the size of its file. A file that does not read gives one
 // white pixel. 1, or 0 where the pool cannot meet the cells
 static int pdf_picture(PdfWrite *write, unsigned int at)
@@ -804,8 +839,14 @@ static int pdf_picture(PdfWrite *write, unsigned int at)
     char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     (void)mmgr_line_put_n(&line, write->text + item.text, item.length);
+    const int named_whole = mmgr_line_finish(&line) != 0ULL;
+    JpegHead head = {0};
+    if (named_whole && latex_picture_jpeg(path, &head) && pdf_jpeg(write, write->first_picture + at, path, &head))
+    {
+        return 1;
+    }
     Raster picture = {0};
-    const int read = (mmgr_line_finish(&line) != 0ULL) && latex_picture_read(path, &picture);
+    const int read = named_whole && latex_picture_read(path, &picture);
     const unsigned int width = read ? picture.width : 1u;
     const unsigned int height = read ? picture.height : 1u;
     const unsigned long long pixels = (unsigned long long)width * height;

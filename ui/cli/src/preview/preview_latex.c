@@ -73,6 +73,7 @@
 // the kinds of a graphic file that gives a size
 #define LAY_GRAPHIC_PNG 1
 #define LAY_GRAPHIC_PDF 2
+#define LAY_GRAPHIC_JPEG 3
 
 // The bits of a float's placement as LaTeX keeps them: here, the top, the foot and a page of floats. The bit of the
 // limits is on where no ! comes, and LaTeX's fractions then hold. The float package's H sets the float where it comes
@@ -6544,9 +6545,10 @@ static long long graphic_pdf_number(const char *bytes, unsigned long long size, 
 }
 
 // The natural size of the graphic file at `path`, in the layout's unit, into `width_out` and `height_out`. A PNG gives
-// its pixels at the resolution of its pHYs chunk, as xdvipdfmx reads it. With no pHYs chunk it gives 72 to the inch. A
-// PDF gives its first CropBox, or its first MediaBox, in big points. The result is LAY_GRAPHIC_PNG or LAY_GRAPHIC_PDF,
-// or 0 where the file gives no size
+// its pixels at the resolution of its pHYs chunk, as xdvipdfmx reads it. With no pHYs chunk it gives 72 to the inch.
+// A JPEG gives its pixels at the density of its JFIF marker in the same way. A PDF gives its first CropBox, or its first
+// MediaBox, in big points. The result is LAY_GRAPHIC_PNG, LAY_GRAPHIC_JPEG or LAY_GRAPHIC_PDF, or 0 where the file
+// gives no size
 static int graphic_file_size(const char *path, int *width_out, int *height_out)
 {
     unsigned char head[LAY_GRAPHIC_HEAD];
@@ -6585,6 +6587,24 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
         *width_out = (int)wide;
         *height_out = (int)tall;
         return ((wide > 0) && (tall > 0) && (wide < LAY_FILL) && (tall < LAY_FILL)) ? LAY_GRAPHIC_PNG : 0;
+    }
+    JpegHead jpeg = {0};
+    if (latex_picture_jpeg(path, &jpeg))
+    {
+        // a pixel is 72.27 of a point over the dots to the inch, which are 2.54 times the dots to the centimeter
+        const int dense =
+            (jpeg.density_across != 0u) && (jpeg.density_down != 0u) &&
+            ((jpeg.density_unit == JPEG_DENSITY_INCH) || (jpeg.density_unit == JPEG_DENSITY_CENTIMETER));
+        const long long unit = (dense && (jpeg.density_unit == JPEG_DENSITY_CENTIMETER)) ? 254LL : 100LL;
+        const long long across = dense ? (long long)jpeg.density_across : 72LL;
+        const long long down = dense ? (long long)jpeg.density_down : 72LL;
+        const long long wide = ((long long)jpeg.width * 7227LL * LAY_PT) / (across * unit);
+        const long long tall = ((long long)jpeg.height * 7227LL * LAY_PT) / (down * unit);
+        const int fits = (wide > 0) && (tall > 0) && (wide < LAY_FILL) && (tall < LAY_FILL);
+        // a graphic is a page wide at most, far inside an int
+        *width_out = fits ? (int)wide : 0;
+        *height_out = fits ? (int)tall : 0;
+        return fits ? LAY_GRAPHIC_JPEG : 0;
     }
     unsigned long long size = 0ULL;
     if ((memor.cmp(&(MemoriaCfg){.src = head, .other = "%PDF", .bytes = 4u}) != 0) ||
@@ -6625,12 +6645,12 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
 
 // The natural size of the graphic that the name from `from` to before `to` names, into `width_out` and `height_out`.
 // The call looks in the folder of the text's file, then in each folder of \graphicspath, as graphicx looks. A name
-// with no ending takes .pdf, .png and .jpg in turn. The path of the file goes into `path`. The result is the kind of
+// with no ending takes .pdf, .png, .jpg and .jpeg in turn. The path of the file goes into `path`. The result is the kind of
 // the first file that gives a size, or 0
 static int graphic_natural(unsigned int from, unsigned int to, char path[PATH_MAX_LEN], int *width_out,
                            int *height_out)
 {
-    static const char *const s_endings[3] = {".pdf", ".png", ".jpg"};
+    static const char *const s_endings[4] = {".pdf", ".png", ".jpg", ".jpeg"};
     const char *const text = g_cli_latex.text;
     const unsigned int length = to - from;
     if ((g_cli_latex.folder == NULL) || (length == 0u))
@@ -6644,7 +6664,7 @@ static int graphic_natural(unsigned int from, unsigned int to, char path[PATH_MA
     const unsigned int folders = s_lay.graphic_paths + 1u;
     for (unsigned int folder = 0u; folder < folders; folder += 1u)
     {
-        for (unsigned int ending = 0u; ending < (ended ? 1u : 3u); ending += 1u)
+        for (unsigned int ending = 0u; ending < (ended ? 1u : 4u); ending += 1u)
         {
             VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
             mmgr_line_put(&line, g_cli_latex.folder);
@@ -6667,7 +6687,7 @@ static int graphic_natural(unsigned int from, unsigned int to, char path[PATH_MA
 }
 
 // A graphic set on a line of its own, of the size that the options from `option_from` to before `option_to` give. A PNG
-// goes as a picture. Any other file goes as a box with its name in it
+// and a JPEG go as pictures. Any other file goes as a box with its name in it
 static void graphic_set(unsigned int option_from, unsigned int option_to, unsigned int name_from, unsigned int name_to,
                         unsigned int at)
 {
@@ -6729,7 +6749,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     const long long baseline = vertical_line(height, 0);
     const int top = px(baseline - height);
     const unsigned int block = block_put(line, top, 0);
-    if (kind == LAY_GRAPHIC_PNG)
+    if ((kind == LAY_GRAPHIC_PNG) || (kind == LAY_GRAPHIC_JPEG))
     {
         // a path is below PATH_MAX_LEN bytes
         const unsigned int bytes = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
