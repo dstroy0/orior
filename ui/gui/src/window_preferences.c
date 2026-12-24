@@ -144,6 +144,28 @@ static void window_wish_done(const GuiWindowCtx *args)
     }
 }
 
+// Opens the file that a command of the CLI left. Where it does not open, the CLI can give another. The cursor of a
+// step to a problem then goes past the files that do not open
+static void window_opens_done(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    for (const CliViewOpen *open = cli_view_opens_taken(); open != NULL; open = cli_view_opens_taken())
+    {
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open->path,
+                   .place = open->placed ? &open->place : NULL);
+        char opened[PATH_MAX_LEN];
+        const int displayed = editor_view_displayed();
+        // a far file opens as its text comes, and the view on display is among the views where it is not negative
+        if (cellul.eq(&(CatenaFinitaCfg){.src = window->remote_opening, .other = open->path, .cap = PATH_MAX_LEN}) ||
+            ((displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = opened}) &&
+             cellul.eq(&(CatenaFinitaCfg){.src = opened, .other = open->path, .cap = PATH_MAX_LEN})))
+        {
+            return;
+        }
+        cli_view_opens_failed();
+    }
+}
+
 // What a command of the CLI left for the window to show. That is its question, the setting that it saved, and the view
 // that it opened over the editor. It is also what the command asked of the zoom and the panes
 void window_view_result_shown(const GuiWindowCtx *args)
@@ -166,6 +188,7 @@ void window_view_result_shown(const GuiWindowCtx *args)
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
     }
     window_wish_done(args);
+    window_opens_done(args);
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
     {

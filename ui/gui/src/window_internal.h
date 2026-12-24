@@ -38,6 +38,7 @@
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/view_commands.h"
+#include "../../cli/src/command_line/view_opens.h"
 #include "../../cli/src/command_line/view_settings.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
@@ -395,7 +396,6 @@ int window_sql_run(const GuiWindowCtx *args);
 int window_act(const GuiWindowCtx *args);
 const char *window_refactor_kind(const GuiWindowCtx *args);
 int window_actions_open(const GuiWindowCtx *args);
-int window_problem_go(const GuiWindowCtx *args);
 void window_macro_bindings_read(const GuiWindowCtx *args);
 const char *window_macro_keyed(const GuiWindowCtx *args);
 int window_edit_is(const GuiWindowCtx *args);
@@ -427,7 +427,6 @@ int window_comments_is(const GuiWindowCtx *args);
 int window_comments_run(const GuiWindowCtx *args);
 // The pull request's comments taken as their job ends. A failure goes to a notice
 void window_comments_step(const GuiWindowCtx *args);
-void window_settings_file_open(const GuiWindowCtx *args);
 void window_tool_toggle(const GuiWindowCtx *args);
 int window_tool_shown(const GuiWindowCtx *args);
 void window_menus_fill(const char *name);

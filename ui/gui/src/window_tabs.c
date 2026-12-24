@@ -657,50 +657,6 @@ void window_pane_opened(const GuiWindowCtx *args)
                .place = open->placed ? &open->place : NULL);
 }
 
-// A settings file opened, each made an empty object where it is not there yet. Where `on` is 1, it is the tree's
-// `.orior/settings.json` in the editor. Else it is the reader's own in orior's folder, outside every tree, as the
-// system opens it
-void window_settings_file_open(const GuiWindowCtx *args)
-{
-    char path[PATH_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    VerbaLinea line = {path, sizeof(path), 0ULL};
-    const char *const root = command_line_root();
-    if (args->on && (root != NULL))
-    {
-        mmgr_line_put(&line, root);
-        mmgr_line_ch(&line, '/');
-        mmgr_line_put(&line, SETTINGS_TREE);
-    }
-    else if (!args->on && EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = path))
-    {
-        line.at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)});
-        mmgr_line_put(&line, "/settings.json");
-    }
-    if ((mmgr_line_finish(&line) == 0ULL) || !EMBED_CALL(path_err_msg_type_internal.settings_ensure, PathErrMsgTypeCtx,
-                                                         .path_out = path, .err_msg = &err_msg))
-    {
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                              ? why
-                                              : command_line_message("window-notice.cannot-open-settings"),
-                                  .failed = 1});
-        return;
-    }
-    if (args->on)
-    {
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = path, .place = NULL);
-        return;
-    }
-    if (!EMBED_CALL(path_err_msg_name_internal.home_reveal, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg))
-    {
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                              ? why
-                                              : command_line_message("window-notice.cannot-open-settings"),
-                                  .failed = 1});
-    }
-}
-
 // The tool `at` of the side_menu on display, or hidden where it shows. Then the terminal's panel opened or closed
 // beside the side tool that shows, and the footer tool's pane in it goes. Then a footer tool's pane on display in the
 // panel at the foot, the terminal closed where it was open, or hidden where it shows. Last, the explorer listed as it

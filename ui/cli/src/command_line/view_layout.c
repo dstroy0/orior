@@ -3,6 +3,7 @@
 // view_layout.c: the tools, their docks, the icons of the strip and the items of the status bar. A command changes the
 // state below and saves it as a setting. The settings read back into the same state as the view starts
 #include "view_layout.h"
+#include "view_opens.h"
 #include "view_settings.h"
 
 #include "../../../../includes/command_line/command_line.h"
@@ -366,5 +367,5 @@ int cli_view_layout_command(const CliViewCommandsCfg *args)
             return 1;
         }
     }
-    return 0;
+    return cli_view_opens_command(args);
 }

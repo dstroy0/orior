@@ -772,12 +772,6 @@ int window_command_run(const GuiWindowCtx *args)
             state_entries_release(&(StateEntriesCfg){.entries = &fresh});
         }
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-user-settings-json") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-workspace-settings-json"))
-    {
-        EMBED_CALL(window_settings_file_open, GuiWindowCtx, .window = window,
-                   .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-workspace-settings-json"));
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = CLI_SYNC_PLACE_KEY))
     {
         // this machine's place for the settings' sync, which an export or an import with no file or folder takes
@@ -795,30 +789,6 @@ int window_command_run(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "servers-stop-idle"))
     {
         EMBED_CALL(window_servers_idle_stop, GuiWindowCtx, .window = window);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "maven-settings"))
-    {
-        // Maven's settings for the reader in the editor, made where they are not there yet
-        char path[PATH_MAX_LEN];
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const int found = EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path);
-        if (!found)
-        {
-            mmgr_line_put(&err_msg, command_line_message("window-commands.impero-cannot-find-home"));
-        }
-        if (found && EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = path,
-                                .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg))
-        {
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .window = window, .name = path);
-        }
-        else
-        {
-            notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                                  ? why
-                                                  : command_line_message("window-notice.cannot-open-maven-settings"),
-                                      .failed = 1});
-        }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "back") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "forward"))
@@ -872,12 +842,6 @@ int window_command_run(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "next-problem") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-problem"))
-    {
-        (void)EMBED_CALL(window_problem_go, GuiWindowCtx, .window = window,
-                         .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "next-problem"));
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "new-window"))
     {
         // a window of its own on the folder named, or on the same tree where the words name none
@@ -888,28 +852,6 @@ int window_command_run(const GuiWindowCtx *args)
         }
         ran = EMBED_CALL(window_folder_window_open, GuiWindowCtx,
                          .name = (args->count != 0u) ? folder : command_line_root());
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-release-notes"))
-    {
-        // the notes of this release, written from the program to orior's folder and opened in the editor
-        char path[PATH_MAX_LEN];
-        VerbaLinea line = {path, sizeof(path), 0ULL};
-        char home[PATH_MAX_LEN];
-        if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
-        {
-            mmgr_line_put(&line, home);
-            mmgr_line_put(&line, "/release_notes.md");
-        }
-        if ((line.at != 0ULL) && (mmgr_line_finish(&line) != 0ULL) &&
-            EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
-                       .bytes = (const char *)g_release_notes, .size = g_release_notes_size, .fresh = 1))
-        {
-            EMBED_CALL(window_own_file_open, GuiWindowCtx, .window = window, .name = path);
-        }
-        else
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("help.release-notes-not-written"), .failed = 1});
-        }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "close-editor"))
     {
