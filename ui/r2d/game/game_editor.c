@@ -2021,21 +2021,6 @@ int r2d_game_editor_edge(const R2dGameEditorCfg *args)
 // for each point with a parent, and two limits for each joint with a range. The table holds each body that the room can
 // have, at a bound that the build knows
 
-// the most bodies: a box for each instance, then a bone and two limits for each point of each ragdoll
-#define GAME_BODY_MOST (REDDO2D_INSTANCES + (REDDO2D_RAGDOLLS * PHYSICS_POINTS * 3u))
-
-// A body in 16.16 of the room: its two ends or its corners, and its kind, a R2D_GAME_EDITOR_* kind. Then the placement
-// of its instance
-typedef struct
-{
-    embed_i32 x0;
-    embed_i32 y0;
-    embed_i32 x1;
-    embed_i32 y1;
-    unsigned int kind;
-    unsigned int placement;
-} GameBody;
-
 // the bodies of the last read and their count
 typedef struct
 {
@@ -2055,8 +2040,8 @@ static void body_kept(const GameBody *body)
     }
 }
 
-// The bones and the limits of the ragdoll of the row `row` of `world`, at the share `share` of its step. A ragdoll that
-// has no pose gives none
+// The bones and the limits of the ragdoll of the row `row` of `world`, at the share `share` of its step, kept. A
+// ragdoll that has no pose gives none
 static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row, embed_i32 share)
 {
     const unsigned int at = world->ragdoll[row];
@@ -2064,33 +2049,15 @@ static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row, embed_i32 s
     {
         return;
     }
-    PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
-    const unsigned int placement = world->placement[row];
     embed_i32 spans[PHYSICS_POINTS * 4u];
     const int mirrored = (world->image_xscale[row] < 0) != (world->image_yscale[row] < 0);
-    EMBED_CALL(physics_ragdoll.spanned, PhysicsCfg, .ragdoll = ragdoll, .mirrored = mirrored, .spans_out = spans);
-    const unsigned int count = (ragdoll->count < PHYSICS_POINTS) ? ragdoll->count : PHYSICS_POINTS;
-    for (unsigned int point = 0u; point < count; point += 1u)
+    EMBED_CALL(physics_ragdoll.spanned, PhysicsCfg, .ragdoll = &world->ragdolls[at], .mirrored = mirrored,
+               .spans_out = spans);
+    GameBody bones[GAME_BODY_RAGDOLL_MOST];
+    const unsigned int count = game_body_ragdoll(world, row, share, spans, bones);
+    for (unsigned int bone = 0u; bone < count; bone += 1u)
     {
-        const unsigned int parent = ragdoll->parent[point];
-        if (parent >= point)
-        {
-            continue;
-        }
-        const embed_i32 joint_x = game_body_between(ragdoll->x_previous[parent], ragdoll->x[parent], share);
-        const embed_i32 joint_y = game_body_between(ragdoll->y_previous[parent], ragdoll->y[parent], share);
-        const embed_i32 end_x = game_body_between(ragdoll->x_previous[point], ragdoll->x[point], share);
-        const embed_i32 end_y = game_body_between(ragdoll->y_previous[point], ragdoll->y[point], share);
-        body_kept(&(GameBody){joint_x, joint_y, end_x, end_y, R2D_GAME_EDITOR_BONE, placement});
-        if (((ragdoll->limited >> point) & 1u) != 0u)
-        {
-            // the limits go with their joint, whose way in one step fits 32 bits
-            const embed_i32 *const span = &spans[4u * point];
-            const embed_i32 x = joint_x - ragdoll->x[parent];
-            const embed_i32 y = joint_y - ragdoll->y[parent];
-            body_kept(&(GameBody){joint_x, joint_y, span[0] + x, span[1] + y, R2D_GAME_EDITOR_LIMIT, placement});
-            body_kept(&(GameBody){joint_x, joint_y, span[2] + x, span[3] + y, R2D_GAME_EDITOR_LIMIT, placement});
-        }
+        body_kept(&bones[bone]);
     }
 }
 

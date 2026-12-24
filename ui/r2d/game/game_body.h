@@ -9,7 +9,31 @@
 #define R2D_GAME_BODY_H
 #include "game_editor.h"
 
+// the most bodies: a box for each instance, then a bone and two limits for each point of each ragdoll
+#define GAME_BODY_MOST (REDDO2D_INSTANCES + (REDDO2D_RAGDOLLS * PHYSICS_POINTS * 3u))
+
+// the most bodies of one ragdoll: a bone and two limits for each point
+#define GAME_BODY_RAGDOLL_MOST (PHYSICS_POINTS * 3u)
+
+// A body in 16.16 of the room: its two ends or its corners, and its kind, a R2D_GAME_EDITOR_* kind. Then the placement
+// of its instance
+typedef struct
+{
+    embed_i32 x0;
+    embed_i32 y0;
+    embed_i32 x1;
+    embed_i32 y1;
+    unsigned int kind;
+    unsigned int placement;
+} GameBody;
+
 // the place at the share `share` of the way from `before` to `after`
 embed_i32 game_body_between(embed_i32 before, embed_i32 after, embed_i32 share);
+
+// The bones and the limits of the ragdoll of the row `row` of `world` put into `bones_out`, at the share `share` of its
+// step. `spans` holds the four ends of the limits of each point, as physics_ragdoll.spanned gives them. The row has a
+// ragdoll with a pose. `bones_out` holds GAME_BODY_RAGDOLL_MOST bodies. The count of bodies is the answer
+unsigned int game_body_ragdoll(const Reddo2dWorld *world, unsigned int row, embed_i32 share, const embed_i32 *spans,
+                               GameBody *bones_out);
 
 #endif

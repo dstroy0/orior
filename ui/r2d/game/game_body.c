@@ -36,3 +36,38 @@ embed_i32 game_body_between(embed_i32 before, embed_i32 after, embed_i32 share)
     // the share is below 65536, and thus the place lies between two numbers of 32 bits
     return before + (embed_i32)((((embed_i64)after - before) * share) / REDDO2D_FIXED(1));
 }
+
+unsigned int game_body_ragdoll(const Reddo2dWorld *world, unsigned int row, embed_i32 share, const embed_i32 *spans,
+                               GameBody *bones_out)
+{
+    const PhysicsRagdoll *const ragdoll = &world->ragdolls[world->ragdoll[row]];
+    const unsigned int placement = world->placement[row];
+    unsigned int kept = 0u;
+    const unsigned int count = (ragdoll->count < PHYSICS_POINTS) ? ragdoll->count : PHYSICS_POINTS;
+    for (unsigned int point = 0u; point < count; point += 1u)
+    {
+        const unsigned int parent = ragdoll->parent[point];
+        if (parent >= point)
+        {
+            continue;
+        }
+        const embed_i32 joint_x = game_body_between(ragdoll->x_previous[parent], ragdoll->x[parent], share);
+        const embed_i32 joint_y = game_body_between(ragdoll->y_previous[parent], ragdoll->y[parent], share);
+        const embed_i32 end_x = game_body_between(ragdoll->x_previous[point], ragdoll->x[point], share);
+        const embed_i32 end_y = game_body_between(ragdoll->y_previous[point], ragdoll->y[point], share);
+        bones_out[kept] = (GameBody){joint_x, joint_y, end_x, end_y, R2D_GAME_EDITOR_BONE, placement};
+        kept += 1u;
+        if (((ragdoll->limited >> point) & 1u) != 0u)
+        {
+            // the limits go with their joint, whose way in one step fits 32 bits
+            const embed_i32 *const span = &spans[4u * point];
+            const embed_i32 x = joint_x - ragdoll->x[parent];
+            const embed_i32 y = joint_y - ragdoll->y[parent];
+            bones_out[kept] = (GameBody){joint_x, joint_y, span[0] + x, span[1] + y, R2D_GAME_EDITOR_LIMIT, placement};
+            bones_out[kept + 1u] =
+                (GameBody){joint_x, joint_y, span[2] + x, span[3] + y, R2D_GAME_EDITOR_LIMIT, placement};
+            kept += 2u;
+        }
+    }
+    return kept;
+}
