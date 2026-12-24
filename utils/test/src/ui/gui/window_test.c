@@ -1308,6 +1308,16 @@ static unsigned int caret_ink_at(unsigned long long now_ms)
     return s_window.caret_color;
 }
 
+// 1 where the window's tick at the moment `now_ms` owes a frame, with none owed before it
+static int tick_owes_at(unsigned long long now_ms)
+{
+    s_window.pending = 0;
+    test_clock_set(now_ms);
+    EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = &s_window);
+    test_clock_set(GUI_TEST_CLOCK_MACHINE);
+    return s_window.pending;
+}
+
 // A key shows the caret through the input rest. Then the caret blinks: it shows for the first half of each blink and
 // hides for the second.
 static void caret_checked(void)
@@ -3215,13 +3225,20 @@ static void cursors_checked(void)
     cli_check(asked("cursor-below", NULL) && asked("cursor-below", NULL) && (editor_frame() != NULL) &&
                   (editor_frame()->others == 2u),
               "Add Cursor Below twice gives two cursors beside the view's own");
-    // the second half of a blink after the input rest, where the caret hides
     stepped();
-    s_window.pending = 0;
-    test_clock_set(s_window.caret_blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL));
-    EMBED_CALL(gui_window_table.tick, GuiWindowCfg, .window = &s_window);
-    test_clock_set(GUI_TEST_CLOCK_MACHINE);
-    cli_check(s_window.pending && !s_window.caret_alone,
+    // The second half of a blink, where the caret hides. The other parts of the window come to rest at that moment
+    // first. The change of the caret then owes the frame by itself
+    const unsigned long long hidden_ms =
+        s_window.caret_blink_start_ms + (GUI_CARET_BLINK_PERIOD_MS / 2ULL) + (GUI_CARET_BLINK_PERIOD_MS / 4ULL);
+    (void)caret_ink_at(hidden_ms);
+    int owed = 1;
+    for (unsigned int at = 0u; owed && (at < 10u); at += 1u)
+    {
+        owed = tick_owes_at(hidden_ms);
+    }
+    cli_check(!owed, "with the caret already hidden, the blink owes no frame");
+    (void)caret_ink_at(s_window.caret_blink_start_ms);
+    cli_check(tick_owes_at(hidden_ms) && !s_window.caret_alone,
               "a flip of the blink with other cursors owes the frame whole, so that their carets blink too");
     typed("X");
     (void)asked("save", NULL);
