@@ -50,6 +50,7 @@
 #include "skeleton_constraint_rule.h"
 #include "skeleton_curves.h"
 #include "skeleton_filter.h"
+#include "skeleton_key_put.h"
 #include "skeleton_number.h"
 #include "skeleton_take.h"
 #include "skeleton_tree_row.h"
@@ -430,10 +431,7 @@ typedef struct
 #define R2D_SKELETON_BONE_COLOR_SQUARE 0u
 #define R2D_SKELETON_BONE_COLOR_HUE 1u
 #define R2D_SKELETON_BONE_COLOR_ALPHA 2u
-// the parts of the color of a `slot` with keys of their own under Separate, their count, and the count of the blends
-#define R2D_SKELETON_SLOT_COLOR 0u
-#define R2D_SKELETON_SLOT_ALPHA 1u
-#define R2D_SKELETON_SLOT_PARTS 2u
+// the count of the blends of a `slot`
 #define R2D_SKELETON_SLOT_BLENDS 4u
 
 // The position handle of a path constraint on the selected path, in the units of the pose. The places are those that
@@ -614,7 +612,7 @@ typedef struct
 #define R2D_SKELETON_SLIDER(pane_, at_) (R2D_SKELETON_FIELD_SLIDER + ((pane_) * R2D_SKELETON_PANE_SLIDERS) + (at_))
 #define R2D_SKELETON_FIELD_DIGITS 7u
 // the bytes of the string and of the audio path of an event, with the end
-#define R2D_SKELETON_FIELD_LONG 256u
+#define R2D_SKELETON_FIELD_LONG R2D_SKELETON_EVENT_BYTES
 
 // The options of Find and replace, each the place of its bit, and their count. In order they are `Match case`,
 // `First occurence`, `Regular expression`, `Unused` and `Missing images`
