@@ -145,6 +145,20 @@ static int edge_made(unsigned int one, unsigned int other)
                       .vertex = one, .vertex_to = other);
 }
 
+// A linked mesh with deform keys of its own stands on the vertices of its parent
+static const char s_twin[] = CHECK_HEAD
+    "vertices -4 -2 4 -2 4 2 -4 2\nend\nattachment root.arm.a.twin linkedmesh path face parent m timelines false\n"
+    "end\nanimation w\ntime 0\nroot.arm.a.deform(m offset 2)\nvertices 1 2\n"
+    "root.arm.a.deform(twin offset 4)\nvertices 2 4\nend\n";
+
+static void twin_checked(void)
+{
+    cli_check(begun(s_twin) && (vertex_made(4.0f, 1.0f) == 4u) && written() &&
+                  said("deform(m offset 2)\nvertices 1 2 0 0 0 0 0.25 0.5\n") &&
+                  said("deform(twin offset 4)\nvertices 2 4 0 0 0.5 1\n"),
+              "the keys of a linked mesh follow the vertices of its parent");
+}
+
 static void create_checked(void)
 {
     cli_check(begun(s_quad) && (vertex_made(4.0f, 1.0f) == 4u) && written() && (s_from.set.vertices == 5u) &&
@@ -318,6 +332,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     create_checked();
+    twin_checked();
     edges_checked();
     modify_checked();
     hull_checked();

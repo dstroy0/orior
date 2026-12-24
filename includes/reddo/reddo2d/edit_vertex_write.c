@@ -143,7 +143,16 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
         return 0;
     }
     VerbaLinea *const out = args->out;
-    (void)mmgr_line_put_n(out, text + at, edit_write_stop(args, at) - at);
+    const unsigned int first = edit_write_stop(args, at) - at;
+    if (args->key_word == NULL)
+    {
+        (void)mmgr_line_put_n(out, text + at, first);
+    }
+    else if (!EMBED_CALL(reddo2d_edit_attachment_keyed, Reddo2dEditCfg, .text = text + at, .length = first,
+                         .key_word = args->key_word, .value_word = args->value_word, .out = out))
+    {
+        return 0;
+    }
     const StatementLine statement = statement_line(text, length, at);
     if (!edit_write_bodied(args, statement.next))
     {

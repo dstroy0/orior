@@ -115,6 +115,22 @@ void edit_vertices_put(const Reddo2dEditCfg *args, const char *blank, unsigned i
 // (edit_knot.c)
 void edit_vertices_walked(const Reddo2dEditVertices *set, unsigned int *numbers, unsigned int *weights);
 
+// The change of an attachment and of its deform keys: the vertices before it, the vertices after it, and the shares of
+// each. With no shares, the keys go. `block` puts the block of the attachment at the byte `at` onto `out`, and it takes
+// `context`
+typedef struct
+{
+    const Reddo2dEditVertices *from;
+    const Reddo2dEditVertices *to;
+    const Reddo2dEditShare *shares;
+    void (*block)(const Reddo2dEditCfg *args, const void *context, unsigned int at);
+    const void *context;
+} EditKeysRun;
+// The change `run` of the attachment `attachment` onto `out` as one run of the text, as vertices_carried gives it. The
+// keys of a linked mesh go with those of its parent. 1, or 0 where `out` is full or the pool has no cell
+// (edit_vertex_keys.c)
+int edit_keys_run_put(const Reddo2dEditCfg *args, const EditKeysRun *run);
+
 // The count of the numbers of the vertex at the number `number` of `set`. A vertex has x and y, or the count of its
 // bones and x, y and the weight for each bone
 unsigned int edit_vertex_size(const Reddo2dEditVertices *set, unsigned int number);

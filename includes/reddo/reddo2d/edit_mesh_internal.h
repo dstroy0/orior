@@ -76,7 +76,7 @@ void edit_mesh_edge_put(Reddo2dEditMesh *mesh, unsigned int one, unsigned int ot
 // The shares of the place `x`, `y` on the image in a triangle of `mesh`, into `share`. Of all the triangles, the
 // least share in this one is the greatest. The answer is that least share, and it is below 0 for a place outside the
 // hull
-double edit_mesh_shares(const Reddo2dEditMesh *mesh, float x, float y, Reddo2dEditMeshShare *share);
+double edit_mesh_shares(const Reddo2dEditMesh *mesh, float x, float y, Reddo2dEditShare *share);
 // The mesh of the vertices of `list` into `mesh_out`, with the manual edges of `mesh_read` whose vertices stay. The
 // edge `skipped` stays out. 1, or 0 where the vertices pass a bound or give no triangles
 int edit_mesh_built(const Reddo2dEditCfg *args, const EditMeshList *list, unsigned int skipped);

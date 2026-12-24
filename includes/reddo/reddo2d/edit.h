@@ -111,6 +111,16 @@ typedef struct
     unsigned int shear_x;
 } Reddo2dEditDrag;
 
+// Where a vertex comes from: the vertices of the attachment before the edit, and the share of each. A vertex that the
+// edit keeps has itself with a share of 1. A new vertex of a mesh has the three of its triangle, and one on a curve has
+// the four of the curve
+#define REDDO2D_EDIT_SOURCES 4u
+typedef struct
+{
+    unsigned int source[REDDO2D_EDIT_SOURCES];
+    float share[REDDO2D_EDIT_SOURCES];
+} Reddo2dEditShare;
+
 // A copied transform: the name of its bone or of its `slot`, its values, and its matrix in the world
 typedef struct
 {
@@ -250,11 +260,14 @@ unsigned int reddo2d_edit_vertices_centered(const Reddo2dEditCfg *args);
 void reddo2d_edit_vertices_deformed(const Reddo2dEditCfg *args);
 // A new knot on the path of `vertices_read` at the place on its curves nearest `x`, `y`, into `vertices_out`. The knot
 // splits its curve, and the curve keeps its shape. The new knot takes the bones and the weights of the nearer knot of
-// its curve. A polygon takes one new vertex on its nearest edge in the same way. 1, or 0 where no curve or edge is
-// inside `grip` of the place, or the vertices are at their bound (edit_knot.c)
+// its curve. A polygon takes one new vertex on its nearest edge in the same way.
+//
+// Where `shares_out` is not NULL, it takes the shares of each vertex of `vertices_out`. 1, or 0 where no curve or edge
+// is inside `grip` of the place, or the vertices are at their bound (edit_knot.c)
 int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args);
 // The vertex `vertex` of `vertices_read` deleted into `vertices_out`. A vertex of a path takes its knot and both its
-// handles with it. 1, or 0 where a path has two knots or a polygon has three vertices (edit_knot.c)
+// handles with it. `shares_out` takes the shares, as for a new knot. 1, or 0 where a path has two knots or a polygon
+// has three vertices (edit_knot.c)
 int reddo2d_edit_vertex_deleted(const Reddo2dEditCfg *args);
 // A new knot after the last knot of the path of `vertices_read`, at the place `x`, `y`, into `vertices_out`. Its two
 // handles lie on it. A polygon takes one vertex. Its numbers take the place into the axes of the bone of the `slot` in
@@ -269,8 +282,18 @@ int reddo2d_edit_knot_pulled(const Reddo2dEditCfg *args);
 //
 // The lines of `vertices` give way to new lines at the place of the first of them, with the bones of `skeleton_read`.
 // An attachment with no body takes one with an `end`. A path gives its `lengths` where its block gave them or its speed
-// is not constant. 1, or 0 where the block has no `end` or `out` is full (edit_vertex_write.c)
+// is not constant. The statement takes the value `value_word` for the key `key_word` where that is not NULL. 1, or 0
+// where the block has no `end` or `out` is full (edit_vertex_write.c)
 int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args);
+// The block of the path, the `boundingbox` or the clip `attachment` of `skeleton_read` with its vertices
+// `vertices_read`, and its deform keys. The vertices before the edit are `vertices_from_read`. Each key takes the
+// offsets of the new vertices by the shares `shares_read` in the setup pose `pose_read`. Where that is NULL, all the
+// vertices are new and the keys go.
+//
+// The change goes onto `out` as one run of the text, with its lines into `places_out` as skin_duplicated gives them.
+// The line of the attachment in the new text goes into `lines_out`. `key_word` and `value_word` are those of
+// vertices_written. 1, or 0 where `out` is full (edit_vertex_keys.c)
+int reddo2d_edit_vertices_carried(const Reddo2dEditCfg *args);
 // The statement of an attachment, the `length` bytes at `text`, onto `out` with the value `value_word` for the key
 // `key_word`. A key that the statement leaves out goes at its end. 1, or 0 where the text is no statement of an
 // attachment or `out` is full (edit_keyed.c)
@@ -494,6 +517,9 @@ struct Reddo2dEditCfg
     const unsigned long long *vertex_picks;
     Reddo2dEditVertices *vertices_out;
     const Reddo2dEditVertices *vertices_read;
+    const Reddo2dEditVertices *vertices_from_read;
+    Reddo2dEditShare *shares_out;
+    const Reddo2dEditShare *shares_read;
     Reddo2dEditVertexDrag *vertex_drag;
     const Reddo2dEditVertexDrag *vertex_drag_read;
     const char *key_word;
@@ -735,12 +761,14 @@ typedef struct
     void (*transformed)(const Reddo2dEditCfg *args);
     unsigned int (*centered)(const Reddo2dEditCfg *args);
     void (*deformed)(const Reddo2dEditCfg *args);
+    int (*carried)(const Reddo2dEditCfg *args);
 } Reddo2dEditVerticesNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed, centered, deformed);
+EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed, centered, deformed, carried);
 EMBED_TABLE_STORAGE Reddo2dEditVerticesNs reddo2d_edit_vertices EMBED_UNUSED = {
     .transformed = reddo2d_edit_vertices_transformed,
     .centered = reddo2d_edit_vertices_centered,
     .deformed = reddo2d_edit_vertices_deformed,
+    .carried = reddo2d_edit_vertices_carried,
 };
 
 #endif

@@ -116,6 +116,21 @@ static int edit_knot_put(const Reddo2dEditCfg *args, const unsigned int *numbers
     return 1;
 }
 
+// the shares `share` of the vertex that goes next onto the vertices of the change, where the caller asks for them
+static void edit_share_put(const Reddo2dEditCfg *args, Reddo2dEditShare share)
+{
+    if ((args->shares_out != NULL) && (args->vertices_out->vertices < REDDO2D_EDIT_VERTICES))
+    {
+        args->shares_out[args->vertices_out->vertices] = share;
+    }
+}
+
+// the shares of a vertex that the edit keeps, `vertex` before it
+static void edit_share_kept(const Reddo2dEditCfg *args, unsigned int vertex)
+{
+    edit_share_put(args, (Reddo2dEditShare){{vertex}, {1.0f}});
+}
+
 // The Create tool on the polygon `vertices_read` of `args`: a new vertex on its nearest edge inside `grip`. 1, or 0
 // where no edge is that near or the vertices are at their bound
 static int edit_polygon_inserted(const Reddo2dEditCfg *args)
@@ -129,6 +144,7 @@ static int edit_polygon_inserted(const Reddo2dEditCfg *args)
     float nearest = args->grip * args->grip;
     unsigned int edge = REDDO2D_NONE;
     unsigned int nearer = 0u;
+    Reddo2dEditShare shares = {{0u}, {0.0f}};
     float place[2] = {0.0f, 0.0f};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -148,6 +164,7 @@ static int edit_polygon_inserted(const Reddo2dEditCfg *args)
         nearest = found ? far : nearest;
         edge = found ? at : edge;
         nearer = found ? ((share < 0.5f) ? at : next) : nearer;
+        shares = found ? (Reddo2dEditShare){{at, next}, {1.0f - share, share}} : shares;
         place[0] = found ? on[0] : place[0];
         place[1] = found ? on[1] : place[1];
     }
@@ -162,8 +179,13 @@ static int edit_polygon_inserted(const Reddo2dEditCfg *args)
     int put = 1;
     for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
     {
+        edit_share_kept(args, vertex);
         put = put && edit_vertex_put(args->vertices_out, from, vertex, numbers[vertex], weights[vertex]);
-        put = put && ((vertex != edge) || edit_knot_put(args, numbers, weights, nearer, place));
+        if (vertex == edge)
+        {
+            edit_share_put(args, shares);
+            put = put && edit_knot_put(args, numbers, weights, nearer, place);
+        }
     }
     return put;
 }
@@ -191,6 +213,20 @@ int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args)
     float split[10];
     edit_knot_curve(from, curve, points);
     edit_knot_split(points, share, split);
+    // the same split of the four places as units gives the share of each in the five new places
+    static const float s_units[2][8] = {{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+                                        {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f}};
+    float first[10];
+    float last[10];
+    edit_knot_split(s_units[0], share, first);
+    edit_knot_split(s_units[1], share, last);
+    Reddo2dEditShare shares[5];
+    for (unsigned int place = 0u; place < 5u; place += 1u)
+    {
+        const unsigned int at = 2u * place;
+        shares[place] = (Reddo2dEditShare){{(3u * curve) + 1u, (3u * curve) + 2u, 3u * next, (3u * next) + 1u},
+                                           {first[at], first[at + 1u], last[at], last[at + 1u]}};
+    }
     const unsigned int nearer = (share < 0.5f) ? ((3u * curve) + 1u) : ((3u * next) + 1u);
     unsigned int numbers[REDDO2D_EDIT_VERTICES];
     unsigned int weights[REDDO2D_EDIT_VERTICES];
@@ -202,11 +238,15 @@ int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args)
         const unsigned int before = 3u * knot;
         const float *const before_place = (knot == next) ? &split[8] : &from->world[2u * before];
         const float *const after_place = (knot == curve) ? &split[0] : &from->world[2u * (before + 2u)];
+        edit_share_put(args, (knot == next) ? shares[4] : (Reddo2dEditShare){{before}, {1.0f}});
         put = put && edit_knot_put(args, numbers, weights, before, before_place);
+        edit_share_kept(args, before + 1u);
         put = put && edit_knot_put(args, numbers, weights, before + 1u, &from->world[2u * (before + 1u)]);
+        edit_share_put(args, (knot == curve) ? shares[0] : (Reddo2dEditShare){{before + 2u}, {1.0f}});
         put = put && edit_knot_put(args, numbers, weights, before + 2u, after_place);
         for (unsigned int added = 0u; (knot == curve) && (added < 3u); added += 1u)
         {
+            edit_share_put(args, shares[1u + added]);
             put = put && edit_knot_put(args, numbers, weights, nearer, &split[2u + (2u * added)]);
         }
     }
@@ -232,7 +272,11 @@ int reddo2d_edit_vertex_deleted(const Reddo2dEditCfg *args)
     for (unsigned int vertex = 0u; vertex < from->vertices; vertex += 1u)
     {
         const int kept = (vertex < first) || (vertex >= (first + gone));
-        put = put && (!kept || edit_vertex_put(args->vertices_out, from, vertex, numbers[vertex], weights[vertex]));
+        if (kept)
+        {
+            edit_share_kept(args, vertex);
+            put = put && edit_vertex_put(args->vertices_out, from, vertex, numbers[vertex], weights[vertex]);
+        }
     }
     return put;
 }

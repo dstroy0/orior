@@ -697,12 +697,12 @@ In Edit Path, a press in empty space begins a box. At the release, the vertices 
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.
 
 In animate mode, a drag of the vertices of the selected mesh, path, `boundingbox` or clip deforms it, as in Spine. The
-tools work on it as in setup mode. The viewport shows its new vertices, and no key holds them yet. K keys the deform at the frame on show, with the changes of the bones.
+tools work on it as in setup mode. The viewport shows its new vertices, and no key holds them yet. K keys the deform at
+the frame on show, with the changes of the bones.
 
-With
-Auto Key, each move of the drag keys it, and one undo takes back the drag. A change of the frame on show or of the mode
-loses a deform that no key holds. A key of `deform` gives the offsets from the setup pose, from the first offset that
-is not 0 to the last.
+With Auto Key, each move of the drag keys it, and one undo takes back the drag. A change of the frame on show or of the
+mode loses a deform that no key holds. A key of `deform` gives the offsets from the setup pose, from the first offset
+that is not 0 to the last.
 
 The vertices of the selection that stand off their setup pose at the frame on show are pink. Ctrl and a double press on
 one of them select each deformed vertex. On another vertex they select each vertex at its setup pose. A key keeps no

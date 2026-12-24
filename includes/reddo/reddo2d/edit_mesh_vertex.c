@@ -91,7 +91,7 @@ int reddo2d_edit_mesh_taken(const Reddo2dEditCfg *args)
     }
     for (unsigned int vertex = 0u; vertex < set->vertices; vertex += 1u)
     {
-        mesh->share[vertex] = (Reddo2dEditMeshShare){{vertex, 0u, 0u}, {1.0f, 0.0f, 0.0f}};
+        mesh->share[vertex] = (Reddo2dEditShare){{vertex, 0u, 0u}, {1.0f, 0.0f, 0.0f}};
     }
     // the count of the places of the triangles is whole threes
     mesh->triangles = attachment->triangles / 3u;
@@ -225,7 +225,7 @@ int reddo2d_edit_mesh_vertex_made(const Reddo2dEditCfg *args)
         on[1] = near ? place[1] : on[1];
         nearest = near ? far : nearest;
     }
-    Reddo2dEditMeshShare share;
+    Reddo2dEditShare share;
     const int snapped = nearest <= (args->grip * args->grip);
     const int inner = !snapped && (edit_mesh_shares(from, made.x, made.y, &share) >= 0.0);
     unsigned int edge = REDDO2D_NONE;

@@ -38,14 +38,6 @@ struct Reddo2dEditTrace
     unsigned int seed;
 };
 
-// Where a vertex of a mesh comes from: three vertices of the mesh before the edit, and the share of each. A vertex that
-// the edit keeps has itself with a share of 1
-typedef struct
-{
-    unsigned int source[3];
-    float share[3];
-} Reddo2dEditMeshShare;
-
 // A mesh in an edit. First come its vertices with their numbers and weights, and the width and the height of its image.
 // Then come the count of the vertices of its hull, its UVs, and its manual edges as pairs of vertices. An edge of the
 // hull is no manual edge. Then come its triangles, and the share of each vertex.
@@ -62,7 +54,7 @@ struct Reddo2dEditMesh
     unsigned int edge[2u * REDDO2D_EDIT_MESH_EDGES];
     unsigned int triangles;
     unsigned int triangle[3u * REDDO2D_MESH_TRIANGLES];
-    Reddo2dEditMeshShare share[REDDO2D_EDIT_VERTICES];
+    Reddo2dEditShare share[REDDO2D_EDIT_VERTICES];
     unsigned int renewed;
 };
 
