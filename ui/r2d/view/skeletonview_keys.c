@@ -44,7 +44,7 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     {
         return WORK_TAKEN;
     }
-    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_tree.deselected, R2dSkeletonEditorCfg, .key = NULL);
     // the statement of an animation selects no record
     const int animated =
         (shown.mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown.span != NULL) && (shown.span->line != 0u);

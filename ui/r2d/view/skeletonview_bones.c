@@ -25,19 +25,24 @@
 
 #include "../../../includes/window/input_event.h"
 
-// the bones stand before the skins, and so the first row of the line is the record itself. A record with no row ends
-// the pick
-void skeletonview_line_picked(const SkeletonviewCtx *args)
+// The row of the record at the line `line`, or the count of the rows. The bones stand before the skins, and so the
+// first row of the line is the record itself
+static unsigned int bones_row_found(const R2dSkeletonEditorShown *shown, unsigned long long line)
 {
-    const R2dSkeletonEditorShown *const shown = args->shown;
     unsigned int found = shown->rows;
     for (unsigned int at = 0u; (found == shown->rows) && (at < shown->rows); at += 1u)
     {
         const unsigned int kind = shown->tree[at].kind;
         const int own = (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_ATTACHMENT);
-        found = (own && (shown->tree[at].line == args->line)) ? at : found;
+        found = (own && (shown->tree[at].line == line)) ? at : found;
     }
-    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = found);
+    return found;
+}
+
+// a record with no row ends the pick
+void skeletonview_line_picked(const SkeletonviewCtx *args)
+{
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = bones_row_found(args->shown, args->line));
 }
 
 // the line from 1 that holds the cursor of the text, or 0
@@ -66,10 +71,14 @@ static unsigned long long bones_lit_line(const R2dSkeletonEditorShown *shown)
 static unsigned long long bones_line_picked(const R2dSkeletonEditorShown *shown, unsigned long long line, int adds)
 {
     const unsigned long long kept =
-        EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line, .adds = adds);
+        adds ? EMBED_CALL(r2d_skeleton_tree.added, R2dSkeletonEditorCfg, .at = bones_row_found(shown, line))
+             : EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line);
     if (kept != 0ULL)
     {
-        EMBED_CALL(skeletonview_line_picked, SkeletonviewCtx, .shown = shown, .line = kept);
+        if (!adds)
+        {
+            EMBED_CALL(skeletonview_line_picked, SkeletonviewCtx, .shown = shown, .line = kept);
+        }
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = kept);
     }

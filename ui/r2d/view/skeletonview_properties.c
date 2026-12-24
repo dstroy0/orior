@@ -5,7 +5,8 @@
 //
 // A path has Edit Path, Closed and Constant Speed. The group Skins has New Skin, and a `slot` has New Skin Placeholder.
 // With a skin active, a bone or a constraint has Add to Skin, and one under the skin has Remove. A region of an image
-// and a mesh have Mesh, which is lit for a mesh. A mesh has Wireframe, Edit Mesh, Freeze and Reset too
+// and a mesh have Mesh, which is lit for a mesh. A mesh has Wireframe, Edit Mesh, Freeze and Reset too. An animation
+// has Clean Up and `Layered`
 #include "skeletonview_internal.h"
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
@@ -15,7 +16,7 @@
 // A `boundingbox` and a clip have their own edit, then the words of an attachment while Set Parent can take them. A
 // bone and a `slot` have the new attachments of PROPERTIES_NEW_WORDS in setup mode. Mesh stands alone, or after
 // the words of an attachment
-#define PROPERTIES_SETS 14u
+#define PROPERTIES_SETS 15u
 // The words of a path, and the most words of a polygon. Then come the words of an attachment before those of a mesh,
 // and the words of a mesh, in the order of PROPERTIES_MESH_*
 #define PROPERTIES_PATH_WORDS 3u
@@ -34,6 +35,10 @@
 #define PROPERTIES_LINKED_NEW 0u
 #define PROPERTIES_LINKED_INHERIT 1u
 #define PROPERTIES_LINKED_WORDS 2u
+// the words of an animation
+#define PROPERTIES_ANIMATION_CLEAN 0u
+#define PROPERTIES_ANIMATION_LAYERED 1u
+#define PROPERTIES_ANIMATION_WORDS 2u
 static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROPERTY_WORDS] = {
     {"", "", "", "", "", "", "", ""},
     {"Edit Path", "Closed", "Constant Speed", "", "", "", "", ""},
@@ -48,16 +53,16 @@ static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROP
     {"New Bounding Box", "New Clipping", "New Path", "New Point", "New Bone", "Set Parent", "Split", ""},
     {"Mesh", "Wireframe", "Edit Mesh", "Freeze", "Reset", "New Linked Mesh", "", ""},
     {"New Event", "", "", "", "", "", "", ""},
-    {"Reset", "", "", "", "", "", "", ""}};
+    {"Reset", "", "", "", "", "", "", ""},
+    {"Clean Up", "Layered", "", "", "", "", "", ""}};
 static const char *const s_linked_words[PROPERTIES_LINKED_WORDS] = {"New Linked Mesh", "Inherit timelines"};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
-    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u, 1u};
+    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 0u, 2u, 1u, 1u, 0u, 1u, 1u, 1u, PROPERTIES_ANIMATION_WORDS};
 // the types of the new attachments, in the order of their words
 static const unsigned int s_new_types[PROPERTIES_NEW_WORDS] = {
     REDDO2D_ATTACHMENT_BOUNDINGBOX, REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH, REDDO2D_ATTACHMENT_POINT};
 _Static_assert(
-    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) &&
-        (R2D_SKELETON_PROPERTIES_CONSTRAINTS < PROPERTIES_SETS),
+    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_ANIMATION < PROPERTIES_SETS),
     "skeletonview_properties.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -234,6 +239,10 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     {
         on[0] = shown->parenting;
     }
+    if (set == R2D_SKELETON_PROPERTIES_ANIMATION)
+    {
+        on[PROPERTIES_ANIMATION_LAYERED] = shown->animation_layered;
+    }
     if ((properties_meshed(set) != 0u) && (shown->mesh_offered == R2D_SKELETON_MESH_LINKED))
     {
         on[properties_mesh_first(set) + PROPERTIES_LINKED_INHERIT] = shown->mesh_inherits;
@@ -352,6 +361,13 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     {
         EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
+    }
+    if (set == R2D_SKELETON_PROPERTIES_ANIMATION)
+    {
+        int (*const change)(const R2dSkeletonEditorCfg *) =
+            (index == (R2D_SKELETONVIEW_PROPERTIES + PROPERTIES_ANIMATION_CLEAN)) ? r2d_skeleton_animation.cleaned
+                                                                                  : r2d_skeleton_animation.layered;
+        return EMBED_CALL(change, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED : WORK_TAKEN;
     }
     if (set == R2D_SKELETON_PROPERTIES_CONSTRAINTS)
     {

@@ -4765,6 +4765,157 @@ static void tree_duplicated_checked(Work *work, const WindowFrame *frame, Glyphs
 }
 
 // The edits of the selected nodes of the tree. An animation keeps its frames under a new name
+// a skeleton with two animations, and each has keys of the leg that change no pose
+static const char s_tidy[] = "skeleton tidy\n"
+                             "x -8\n"
+                             "y -8\n"
+                             "size 16 16\n"
+                             "fps 2\n"
+                             "bone root length 4\n"
+                             "bone root.arm x 4 length 4\n"
+                             "bone root.leg y 4 length 4\n"
+                             "slot root.arm.sleeve\n"
+                             "event step\n"
+                             "event jump\n"
+                             "animation wave\n"
+                             "time 0\n"
+                             "root.arm.rotate(deg 0)\n"
+                             "root.leg.rotate(deg 0)\n"
+                             "time 1\n"
+                             "root.arm.rotate(deg 10)\n"
+                             "root.leg.rotate(deg 0)\n"
+                             "end\n"
+                             "animation swing\n"
+                             "time 0\n"
+                             "root.arm.rotate(deg 0)\n"
+                             "root.leg.rotate(deg 0)\n"
+                             "time 1\n"
+                             "root.arm.rotate(deg 20)\n"
+                             "root.leg.rotate(deg 0)\n"
+                             "end\n";
+
+// 1 where the row of the kind `kind` with the name `name` is in the selection
+static int tidy_held(unsigned int kind, const char *name)
+{
+    const unsigned int row = tree_row_found(kind, name);
+    const R2dSkeletonEditorShown shown = shown_read();
+    return (row < shown.rows) && (shown.tree[row].selected != 0u);
+}
+
+// the row of the kind `kind` with the name `name` pressed with the modifiers `mods`
+static int tidy_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind, const char *name,
+                        unsigned int mods)
+{
+    const int answer =
+        key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(kind, name), 0, 0, mods, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return answer;
+}
+
+// Clean Up and `Layered` on two selected animations
+static void clean_up_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_ANIMATION, "wave", 0u);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_ANIMATION, "swing", MOD_CONTROL);
+    cli_check(
+        tidy_held(REDDO2D_TREE_ANIMATION, "wave") && tidy_held(REDDO2D_TREE_ANIMATION, "swing") &&
+            (shown_read().properties == R2D_SKELETON_PROPERTIES_ANIMATION) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = shown_read().span->name, .other = "wave", .cap = REDDO2D_CHAIN_BYTES}),
+        "Ctrl selects a second animation, and the first one stays active with its properties");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  !view_holds(key, "root.leg.rotate") &&
+                  view_holds(key, "animation wave\ntime 0\nroot.arm.rotate(deg 0)\ntime 1\n"
+                                  "root.arm.rotate(deg 10)\nend\n") &&
+                  view_holds(key, "animation swing\ntime 0\nroot.arm.rotate(deg 0)\ntime 1\n"
+                                  "root.arm.rotate(deg 20)\nend\n"),
+              "Clean Up deletes the keys that change no pose from both animations");
+    cli_check(tidy_held(REDDO2D_TREE_ANIMATION, "wave") && tidy_held(REDDO2D_TREE_ANIMATION, "swing") &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN),
+              "both animations stay the selection, and a second Clean Up changes nothing");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_tidy), "one undo takes back the keys of both animations");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_ANIMATION, "swing", 0u);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_ANIMATION, "wave", MOD_CONTROL);
+    cli_check((shown_read().animation_layered == 0u) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "animation wave layered true\n") &&
+                  view_holds(key, "animation swing layered true\n") && (shown_read().animation_layered == 1u),
+              "Layered goes on for both animations");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, s_tidy) && (shown_read().animation_layered == 0u),
+              "a second press turns Layered off again");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+}
+
+static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/tidy.skeleton", s_tidy);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/tidy.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/tidy.skeleton", s_tidy, 1ULL);
+    (void)editor_stepped(key, "skel/tidy.skeleton");
+    clean_up_checked(work, frame, glyphs, key);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 0u);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", MOD_CONTROL);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "leg", MOD_CONTROL);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_SLOT, "sleeve", MOD_CONTROL);
+    cli_check(tidy_held(REDDO2D_TREE_EVENT, "step") && tidy_held(REDDO2D_TREE_EVENT, "jump") &&
+                  tidy_held(REDDO2D_TREE_BONE, "leg") && tidy_held(REDDO2D_TREE_SLOT, "sleeve") &&
+                  tidy_held(REDDO2D_TREE_DRAWN, "sleeve") && !tidy_held(REDDO2D_TREE_BONE, "arm") &&
+                  !tidy_held(REDDO2D_TREE_ANIMATION, "wave"),
+              "Ctrl selects rows of each kind, and a slot lights under Draw Order too");
+    (void)key_typed(work, frame, glyphs, "Delete");
+    cli_check(loom_asks(R2D_SKELETON_TREE_DELETE, "4") &&
+                  (key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && !view_holds(key, "event ") &&
+                  !view_holds(key, "root.leg") && !view_holds(key, "slot ") && view_holds(key, "bone root.arm"),
+              "Delete takes the whole selection");
+    cli_check((shown_read().tree_edit.actions == 0u) && !tidy_held(REDDO2D_TREE_BONE, "arm"),
+              "nothing is the selection after Delete, and the active animation takes no edit");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_tidy), "one undo takes back each deleted node");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 0u);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", MOD_CONTROL);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", MOD_CONTROL);
+    cli_check(!tidy_held(REDDO2D_TREE_EVENT, "step") && tidy_held(REDDO2D_TREE_EVENT, "jump") &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_EVENT, "jump")),
+              "Ctrl takes the first row out, and the other one shows its properties");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", MOD_CONTROL);
+    cli_check(!tidy_held(REDDO2D_TREE_EVENT, "jump") && (shown_read().picked_row == REDDO2D_NONE) &&
+                  (shown_read().tree_edit.actions == 0u),
+              "Ctrl on the last row leaves no selection");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "arm", 0u);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "leg", MOD_SHIFT);
+    cli_check(tidy_held(REDDO2D_TREE_BONE, "arm") && tidy_held(REDDO2D_TREE_SLOT, "sleeve") &&
+                  tidy_held(REDDO2D_TREE_BONE, "leg") && !tidy_held(REDDO2D_TREE_BONE, "root") &&
+                  !tidy_held(REDDO2D_TREE_EVENT, "step"),
+              "Shift selects each row between the two");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "root", MOD_SHIFT);
+    cli_check(tidy_held(REDDO2D_TREE_BONE, "arm") && tidy_held(REDDO2D_TREE_BONE, "root") &&
+                  !tidy_held(REDDO2D_TREE_SLOT, "sleeve") && !tidy_held(REDDO2D_TREE_BONE, "leg"),
+              "another Shift press goes from the same first row");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 0u);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", MOD_CONTROL);
+    (void)key_typed(work, frame, glyphs, "F2");
+    const int first = loom_asks(R2D_SKELETON_TREE_RENAME, "step");
+    (void)field_typed(work, frame, glyphs, "hop");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    const int second = loom_asks(R2D_SKELETON_TREE_RENAME, "jump");
+    (void)field_typed(work, frame, glyphs, "leap");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(first && second && loom_closed() && view_holds(key, "event hop\nevent leap\n") &&
+                  tidy_held(REDDO2D_TREE_EVENT, "hop") && tidy_held(REDDO2D_TREE_EVENT, "leap"),
+              "F2 asks for each of two selected events, and both stay the selection under their new names");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check(!tidy_held(REDDO2D_TREE_EVENT, "hop") && (shown_read().picked_row == REDDO2D_NONE),
+              "Escape ends the selection");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 static void tree_edit_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
     file_written("skel/loom.skeleton", s_loom);
@@ -7943,6 +8094,7 @@ int program_main(int word_count, char **words)
     items_checked(&work, &frame, &glyphs);
     slotted_checked(&work, &frame, &glyphs);
     tree_edit_checked(&work, &frame, &glyphs);
+    rows_checked(&work, &frame, &glyphs);
     paste_checked(&work, &frame, &glyphs);
     pixels_checked(&work, &frame, &glyphs);
     options_checked(&work, &frame, &glyphs);

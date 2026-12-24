@@ -462,11 +462,11 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
         const R2dSkeletonTreeRow *const row = &shown->tree[at];
         // a group shares the line of its first record. Thus only a press on the group lights it
         // a press on a skin icon lights the record under each of its skins
-        const int lit =
-            (row->picked != 0u) || (row->selected != 0u) ||
-            ((shown->picked_row != REDDO2D_NONE) ? (at == shown->picked_row)
-                                                 : ((row->kind != REDDO2D_TREE_GROUP) && (row->line != 0u) &&
-                                                    ((unsigned long long)row->line == args->lit)));
+        const int lit = (row->picked != 0u) || (row->selected != 0u) ||
+                        ((shown->picked_row != REDDO2D_NONE)
+                             ? (at == shown->picked_row)
+                             : ((row->kind != REDDO2D_TREE_GROUP) && (row->line != 0u) && (shown->rows_taken == 0u) &&
+                                ((unsigned long long)row->line == args->lit)));
         if (lit)
         {
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect,

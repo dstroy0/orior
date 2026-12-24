@@ -587,6 +587,10 @@ Rotate, Translate, Scale and Shear work on each selected bone and attachment tog
 one takes the same amount along its own axes. In World each goes the same way in the world. Each turns round its own
 origin. In the number fields, a plain number goes onto each one, and `+`, `*` and `/` work on the number of each.
 
+Ctrl with a press on a row of the tree puts it into the selection or out of it, for a row of each kind. Shift with a press
+selects each row from the first selected one to it. Delete, Rename and Duplicate take the whole selection. Clean Up and
+`Layered` of an animation take each selected animation, and each is one step of undo.
+
 The tree lights each selected bone and attachment. A press with Ctrl on its row or on its image puts it into the
 selection or out of it. So does a press on a vertex of its outline. Setup mode alone changes the attachments, and Shear
 changes none.

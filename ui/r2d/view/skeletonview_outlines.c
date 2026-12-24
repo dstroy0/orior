@@ -322,16 +322,22 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         }
         return (moved != 0u) ? WORK_EDITED : WORK_TAKEN;
     }
-    if ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_CONSTRAINT) && (shown->skin_adding == 0u) &&
-        ((args->work->mods & MOD_CONTROL) != 0u))
+    // Ctrl puts the row into the selection or out of it, and Shift selects each row up to it. The mode of Add to Skin
+    // takes each press, and a group has no node
+    const unsigned int kind = (row < shown->rows) ? shown->tree[row].kind : REDDO2D_TREE_GROUP;
+    const int noded = (kind != REDDO2D_TREE_GROUP) && (kind != REDDO2D_TREE_VACANT) && (shown->skin_adding == 0u);
+    if (noded && ((args->work->mods & (MOD_CONTROL | MOD_SHIFT)) != 0u))
     {
-        // Ctrl puts the constraint into the selection or out of it, and the cursor goes to one that is in it
-        const unsigned int picked = EMBED_CALL(r2d_skeleton_constraint.added, R2dSkeletonEditorCfg, .at = row);
-        if (picked >= shown->rows)
+        const int adds = (args->work->mods & MOD_CONTROL) != 0u;
+        unsigned int (*const change)(const R2dSkeletonEditorCfg *) =
+            ((args->work->mods & MOD_SHIFT) != 0u) ? r2d_skeleton_tree.ranged : r2d_skeleton_tree.added;
+        const unsigned int line = EMBED_CALL(change, R2dSkeletonEditorCfg, .at = row, .adds = adds);
+        if (line == 0u)
         {
             return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);
         }
-        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[picked].line);
+        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
+        EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
         return WORK_CURSOR;
     }
     // a double press renames the node of the row, as the first press selected it
@@ -372,27 +378,10 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     if ((shown->tree[row].kind == REDDO2D_TREE_BONE) ||
         ((shown->tree[row].kind == REDDO2D_TREE_ATTACHMENT) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON)))
     {
-        // Ctrl puts the bone or the attachment into the selection or out of it, and a press alone selects it alone
-        const int adds = (args->work->mods & MOD_CONTROL) != 0u;
-        if (!adds)
-        {
-            EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
-        }
-        const unsigned long long kept =
-            EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line, .adds = adds);
-        if (adds && (kept != shown->tree[row].line))
-        {
-            // the row went out, and the cursor goes to another one of the selection
-            EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = shown->rows);
-            if (kept == 0ULL)
-            {
-                return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);
-            }
-            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = kept);
-            EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = kept);
-            return WORK_CURSOR;
-        }
-        if (!adds && (shown->tree[row].kind == REDDO2D_TREE_BONE))
+        // a press alone selects the bone or the attachment alone
+        EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+        (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line);
+        if (shown->tree[row].kind == REDDO2D_TREE_BONE)
         {
             EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work);
         }

@@ -539,6 +539,8 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_MESH 11u
 #define R2D_SKELETON_PROPERTIES_EVENTS 12u
 #define R2D_SKELETON_PROPERTIES_CONSTRAINTS 13u
+// Clean Up and `Layered` of an animation
+#define R2D_SKELETON_PROPERTIES_ANIMATION 14u
 // Mesh of an attachment: an attachment with no Mesh, a region of an image, a mesh, and a linked mesh
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
@@ -665,9 +667,11 @@ typedef struct
 //
 // A bone and a `slot` of the hierarchy have a visibility dot for the viewport, R2D_SKELETON_TREE_DOT_ON or
 // R2D_SKELETON_TREE_DOT_OFF. It is R2D_SKELETON_TREE_DOT_NONE for each other row.
+//
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
-// where its arrow hides them (skeleton_editor.c). `selected` is 1 for the row of a selected bone
-// or attachment.
+// where its arrow hides them (skeleton_editor.c). `selected` is 1 for a row of the selection.
+// `taken` is 1 where the selection keeps the row by its identity, as it does a row that is no bone and no constraint.
+// `layered` is 1 for an animation with its checkbox on.
 //
 // Last in the record are the annotations of a bone or a `slot`, and their count. Each is the place of a constraint,
 // with R2D_SKELETON_NOTE_TARGET where the row is its target. A row shows the first R2D_SKELETON_NOTES of them
@@ -690,6 +694,8 @@ typedef struct
     unsigned int dot;
     unsigned int picked;
     unsigned int selected;
+    unsigned int taken;
+    unsigned int layered;
     unsigned int hidden;
     // the place of the bone of the row, REDDO2D_NONE for a row of another kind
     unsigned int bone;
@@ -887,6 +893,10 @@ typedef struct
     unsigned int shape_places_closed;
     unsigned int properties;
     unsigned int picked_row;
+    // 1 where the rows of the selection light and the cursor of the text lights none, and 1 where the picked animation
+    // has its checkbox `Layered` on
+    unsigned int rows_taken;
+    unsigned int animation_layered;
     // the rows of the tree on show, as their places in the tree, and their count
     const unsigned int *tree_seen;
     unsigned int seen;
@@ -970,7 +980,8 @@ int r2d_skeleton_editor_animated(const R2dSkeletonEditorCfg *args);
 // active skin, or no skin is active where it was. 1, or 0 where the row has no dot (skeleton_editor.c)
 int r2d_skeleton_editor_skinned(const R2dSkeletonEditorCfg *args);
 // The row `at` of the tree picked by a press. The group Skins picked shows New Skin under the tree, and a `slot` picked
-// shows New Skin Placeholder. A skin picked shows Duplicate (skeleton_editor.c)
+// shows New Skin Placeholder. A skin picked shows Duplicate. With `adds` at 1 the other rows of the selection stay
+// (skeleton_editor.c)
 void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args);
 // New Skin of Spine on the view `key`: the block of a new skin goes into the text as one step of undo. The line of its
 // statement from 1, or 0 where the text takes no block (skeleton_editor.c)
@@ -1633,6 +1644,13 @@ void r2d_skeleton_tree_turned(const R2dSkeletonEditorCfg *args);
 unsigned int r2d_skeleton_tree_put(const R2dSkeletonEditorCfg *args);
 // the pane closed with no change
 void r2d_skeleton_tree_closed(const R2dSkeletonEditorCfg *args);
+// The row `at` put into the selection or out of it, as Ctrl with a press does it for a row of each kind. The second
+// selects each row on show from the lead row to the row `at`, as Shift does it, and with `adds` at 1 the others stay.
+// The answer is the line from 1 that the cursor of the text takes, or 0 for an empty selection (skeleton_editor.c)
+unsigned int r2d_skeleton_tree_added(const R2dSkeletonEditorCfg *args);
+unsigned int r2d_skeleton_tree_ranged(const R2dSkeletonEditorCfg *args);
+// The selection ended. The active animation stays, and it is then not the selection (skeleton_editor.c)
+void r2d_skeleton_tree_deselected(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1640,13 +1658,36 @@ typedef struct
     void (*turned)(const R2dSkeletonEditorCfg *args);
     unsigned int (*put)(const R2dSkeletonEditorCfg *args);
     void (*closed)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*added)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*ranged)(const R2dSkeletonEditorCfg *args);
+    void (*deselected)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTreeNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeNs, opened, turned, put, closed, added, ranged, deselected);
 EMBED_TABLE_STORAGE R2dSkeletonTreeNs r2d_skeleton_tree EMBED_UNUSED = {
     .opened = r2d_skeleton_tree_opened,
     .turned = r2d_skeleton_tree_turned,
     .put = r2d_skeleton_tree_put,
     .closed = r2d_skeleton_tree_closed,
+    .added = r2d_skeleton_tree_added,
+    .ranged = r2d_skeleton_tree_ranged,
+    .deselected = r2d_skeleton_tree_deselected,
+};
+
+// Clean Up of the selected animations in the view `key`, and `Layered` of them turned on or off, each as one step of
+// undo. Each selected animation takes the state that the lead one goes to. 1, or 0 where the text does not change
+// (skeleton_editor.c)
+int r2d_skeleton_animation_cleaned(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_animation_layered(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*cleaned)(const R2dSkeletonEditorCfg *args);
+    int (*layered)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonAnimationNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonAnimationNs, cleaned, layered);
+EMBED_TABLE_STORAGE R2dSkeletonAnimationNs r2d_skeleton_animation EMBED_UNUSED = {
+    .cleaned = r2d_skeleton_animation_cleaned,
+    .layered = r2d_skeleton_animation_layered,
 };
 
 // The answer on the pane of the image resize for the view `key`: Yes for `at` 1, and No for 0. Yes scales the texture
@@ -1788,9 +1829,6 @@ unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args);
 // The row under Constraints of the annotation `to` of the row `at`, the count of the rows for none
 // (skeleton_editor.c)
 unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args);
-// The constraint of the row `at` put into the selection of constraints, or out of it. The answer is the row of the
-// constraint that then shows its properties, the count of the rows for none (skeleton_editor.c)
-unsigned int r2d_skeleton_constraint_added(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1803,10 +1841,8 @@ typedef struct
     int (*copied)(const R2dSkeletonEditorCfg *args);
     unsigned int (*pasted)(const R2dSkeletonEditorCfg *args);
     unsigned int (*noted)(const R2dSkeletonEditorCfg *args);
-    unsigned int (*added)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonConstraintNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled, copied, pasted, noted,
-                   added);
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled, copied, pasted, noted);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED = {
     .pressed = r2d_skeleton_constraint_pressed,
     .named = r2d_skeleton_constraint_named,
@@ -1817,7 +1853,7 @@ EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED
     .copied = r2d_skeleton_constraint_copied,
     .pasted = r2d_skeleton_constraint_pasted,
     .noted = r2d_skeleton_constraint_noted,
-    .added = r2d_skeleton_constraint_added,
+
 };
 
 // What the next press on a bone or on a `slot` gives a constraint. It is the target of a new one, a target, its bones,
