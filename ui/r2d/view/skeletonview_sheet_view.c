@@ -14,11 +14,17 @@
 #define SHEET_STEPS 9u
 static const unsigned int s_steps[SHEET_STEPS] = {1u, 2u, 5u, 10u, 20u, 50u, 100u, 200u, 500u};
 
-int skeletonview_sheet_frame_x(const SkeletonviewCtx *args)
+int skeletonview_sheet_place_x(const SkeletonviewCtx *args)
 {
     const SkeletonviewLaid *const laid = args->laid;
     // a frame's place is a few thousand pixels from the ruler at most, far inside an int
-    return laid->ruler.x + (int)arith_floor_f32(((float)args->at + 0.5f - laid->from) * laid->step);
+    return laid->ruler.x + (int)arith_floor_f32((args->place + 0.5f - laid->from) * laid->step);
+}
+
+int skeletonview_sheet_frame_x(const SkeletonviewCtx *args)
+{
+    // a frame of an animation is a few thousand at most, far inside the places of a float
+    return EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = args->laid, .place = (float)args->at);
 }
 
 float skeletonview_sheet_column(const SkeletonviewCtx *args)
@@ -128,6 +134,7 @@ void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args)
                    .rect = (Rect){laid->ruler.x, laid->ruler.y, laid->ruler.width, laid->ruler.height / 2}, .x = x + 2,
                    .text = number, .length = line.at, .color = palette->text_2);
     }
+    skeletonview_timeline_marks_draw(args, skeletonview_sheet_frame_x);
 }
 
 void skeletonview_other_read(const SkeletonviewCtx *args)

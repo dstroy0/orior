@@ -1373,6 +1373,15 @@ what the viewport shows.
 
 The panel of the zoom in the viewport has the same two buttons. Their keys are `Ctrl+F` and `Ctrl+Shift+F`.
 
+Timeline in the menu Window opens and closes the floating Timeline pane. It has the controls of the playback, and the
+ruler of the Dopesheet. The wheel over the ruler zooms, and so does the slider. A drag with the right button pans. The
+button beside the slider shows every key.
+
+The Dopesheet, the Graph and the Timeline pane each have a ruler. A press on it puts the frame on show there, and a drag
+scrubs. With Repeat on, a scrub past the last frame goes on from the first one. An orange diamond on a ruler marks a
+frame with a key, and an orange line marks the last key. While a play shows a pose between two frames, the line of the
+frame on show stands between them.
+
 A press on a floating pane puts it over the other panes, and a drag of its title moves it.
 
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.

@@ -702,6 +702,19 @@ void skeletonview_tint_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args);
 void skeletonview_tint_draw(const SkeletonviewCtx *args);
+// The open Timeline pane laid out in `laid_out` (skeletonview_timeline.c). Then come a press on its part `at`, and a
+// press of the right button. The wheel, a drag that the press holds, and the draw follow
+void skeletonview_timeline_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_timeline_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_timeline_right_press(const SkeletonviewCtx *args);
+int skeletonview_timeline_wheel(const SkeletonviewCtx *args);
+int skeletonview_timeline_dragged(const SkeletonviewCtx *args);
+void skeletonview_timeline_draw(const SkeletonviewCtx *args);
+// a move of the pointer in a scrub on the ruler of the Dopesheet or of the Graph: 1, or 0 with no such scrub
+int skeletonview_timeline_scrubbed(const SkeletonviewCtx *args);
+// The marks of the keys on the ruler of `laid`, as in Spine. An orange diamond stands at each frame with a key, and an
+// orange line at the last key. `placed` gives the pixel of the frame `at` across the ruler
+void skeletonview_timeline_marks_draw(const SkeletonviewCtx *args, int (*placed)(const SkeletonviewCtx *args));
 // The open Outline pane laid out in `laid_out` (skeletonview_outline.c). Then come a press on its part `at`, a press of
 // the right button and the wheel. The drag of its slider or of its frame and its draw follow
 void skeletonview_outline_laid(const SkeletonviewCtx *args);
@@ -1128,6 +1141,8 @@ int skeletonview_sheet_wheel(const SkeletonviewCtx *args);
 // The middle of the column of the frame `at` of the ruler of the Dopesheet, in pixels. It lies outside the ruler where
 // the column is not on show (skeletonview_sheet_view.c)
 int skeletonview_sheet_frame_x(const SkeletonviewCtx *args);
+// the same of the place `place` in frames, which can stand between two frames (skeletonview_sheet_view.c)
+int skeletonview_sheet_place_x(const SkeletonviewCtx *args);
 // the column of the Dopesheet under the place `x`, with its fraction (skeletonview_sheet_view.c)
 float skeletonview_sheet_column(const SkeletonviewCtx *args);
 // A press of the right button on the ruler, the names or the keys of the Dopesheet holds them for a pan. WORK_PASSED

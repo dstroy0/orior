@@ -49,6 +49,9 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
     {"Outline", R2D_SKELETONVIEW_OUTLINE_PARTS, 1, skeletonview_outline_laid, skeletonview_outline_press,
      skeletonview_outline_right_press, skeletonview_outline_wheel, skeletonview_outline_dragged,
      skeletonview_outline_draw},
+    {"Timeline", R2D_SKELETONVIEW_TIMELINE_PARTS, 0, skeletonview_timeline_laid, skeletonview_timeline_press,
+     skeletonview_timeline_right_press, skeletonview_timeline_wheel, skeletonview_timeline_dragged,
+     skeletonview_timeline_draw},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&

@@ -375,6 +375,13 @@
 #define R2D_SKELETONVIEW_OUTLINE_FIT 6u
 #define R2D_SKELETONVIEW_OUTLINE_FRAME 7u
 #define R2D_SKELETONVIEW_OUTLINE_PARTS 8u
+// The parts of the Timeline pane: the controls of the playback, the slider of the zoom, the button that shows every
+// key, and the ruler
+#define R2D_SKELETONVIEW_TIMELINE_CONTROL 3u
+#define R2D_SKELETONVIEW_TIMELINE_SLIDER (R2D_SKELETONVIEW_TIMELINE_CONTROL + R2D_SKELETONVIEW_CONTROLS)
+#define R2D_SKELETONVIEW_TIMELINE_KEYS (R2D_SKELETONVIEW_TIMELINE_SLIDER + 1u)
+#define R2D_SKELETONVIEW_TIMELINE_RULER (R2D_SKELETONVIEW_TIMELINE_KEYS + 1u)
+#define R2D_SKELETONVIEW_TIMELINE_PARTS (R2D_SKELETONVIEW_TIMELINE_RULER + 1u)
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

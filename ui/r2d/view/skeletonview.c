@@ -606,6 +606,7 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
         EMBED_CALL(skeletonview_camera_moved, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &laid.panels) ||
         EMBED_CALL(skeletonview_panes_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+        EMBED_CALL(skeletonview_timeline_scrubbed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))

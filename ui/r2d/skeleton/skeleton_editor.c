@@ -344,11 +344,11 @@ static unsigned long long skeleton_editor_preview_deadline(void);
 // the Preview closed with the view of its text, and its pose bake ended (skeleton_editor.c)
 static void skeleton_editor_preview_closed(void);
 // The floating panes. `s_panes` holds the state of each, and pane_opened puts the pane `pane` on show over the others
-static R2dSkeletonPanesShown s_panes = {.order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS,
-                                                  R2D_SKELETON_PANE_MESH_TOOLS, R2D_SKELETON_PANE_ANIMATIONS,
-                                                  R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
-                                                  R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING,
-                                                  R2D_SKELETON_PANE_METRICS, R2D_SKELETON_PANE_OUTLINE}};
+static R2dSkeletonPanesShown s_panes = {
+    .order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS, R2D_SKELETON_PANE_MESH_TOOLS,
+              R2D_SKELETON_PANE_ANIMATIONS, R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
+              R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING, R2D_SKELETON_PANE_METRICS,
+              R2D_SKELETON_PANE_OUTLINE, R2D_SKELETON_PANE_TIMELINE}};
 static void pane_opened(unsigned int pane);
 
 // The skins on show in the viewport, as the Skins view of Spine keeps them. A read of the text can move a skin in its
@@ -408,6 +408,11 @@ static SkeletonPlayback s_playback = {.speed = 100u, .checks = 1u << R2D_SKELETO
 static int skeleton_editor_playback_between(void);
 static int skeleton_editor_playback_posing(void);
 static R2dSkeletonPlaybackShown skeleton_editor_playback_shown(void);
+// The frame on show, with the part of a frame that a play is past it (skeleton_editor.c). Then come the timeline as the
+// view shows it, and the end of the hold of a press on it
+static float skeleton_editor_moment(void);
+static R2dSkeletonTimelineShown skeleton_editor_timeline_shown(void);
+static void skeleton_editor_timeline_released(void);
 // Metrics counted again where the pose on show, the text or the selection changed (skeleton_editor.c). Then come its
 // numbers as the view shows them
 static void skeleton_editor_metrics_followed(void);
@@ -1979,6 +1984,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .ghosts = skeleton_editor_ghosts_shown(),
         .metrics = skeleton_editor_metrics_shown(),
         .outline = skeleton_editor_outline_shown(),
+        .timeline = skeleton_editor_timeline_shown(),
+        .moment = skeleton_editor_moment(),
         .picture = skeleton_editor_picture_frame(),
         .picture_row = s_picture.row,
         .mode = editor->mode,
@@ -8250,6 +8257,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     skeleton_editor_mesh_released();
     s_skeleton_editor.plot_hold = 0;
     s_skeleton_editor.sheet_hold = 0;
+    skeleton_editor_timeline_released();
     s_panes.held = 0u;
     s_skins.held = 0u;
     skeleton_editor_soft_released();
@@ -17862,6 +17870,12 @@ static int playback_between_shown(unsigned long long now_ms)
     return 1;
 }
 
+static float skeleton_editor_moment(void)
+{
+    // a frame of an animation is a few thousand at most, far inside the places of a float
+    return (float)s_skeleton_editor.at + s_playback.part;
+}
+
 static R2dSkeletonPlaybackShown skeleton_editor_playback_shown(void)
 {
     // an fps of a text is a small number, 0 at least
@@ -22844,7 +22858,9 @@ static int skeleton_editor_sheet_tracked(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     const unsigned long long line = skeleton_editor_cursor_line();
-    const int sheet = (editor->tab == R2D_SKELETON_EDITOR_DOPESHEET) || skeleton_editor_synced();
+    // the marks of the keys on a timeline are those of the overview of the Dopesheet
+    const int sheet = (editor->tab == R2D_SKELETON_EDITOR_DOPESHEET) || skeleton_editor_synced() ||
+                      s_panes.pane[R2D_SKELETON_PANE_TIMELINE].open;
     if (!sheet || (editor->span.frames == 0u) || (line == editor->sheet_line))
     {
         return 0;
@@ -22931,6 +22947,121 @@ void r2d_skeleton_sheet_zoomed(const R2dSkeletonEditorCfg *args)
     const float moved = args->x - ((args->x - from) * (across / had));
     editor->sheet_view[0] = sheet_from_kept(editor, moved, across);
     editor->sheet_view[1] = (across < whole) ? across : 0.0f;
+}
+
+// The timeline of Spine. A press on a ruler of frames holds a scrub, and each move of it puts the frame on show under
+// the pointer. The Timeline pane has the columns of the Dopesheet
+
+// what the press holds, and 1 where a scrub goes on from the first frame past the last one
+typedef struct
+{
+    unsigned int hold;
+    int loops;
+} SkeletonTimeline;
+
+static SkeletonTimeline s_timeline;
+
+static R2dSkeletonTimelineShown skeleton_editor_timeline_shown(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    // the slider goes from each column at its left to the fewest columns at its right, by even steps of the zoom
+    const float whole = arith_max_f32(sheet_whole(editor), SHEET_LEAST);
+    const float most = arith_log2_f32(whole / SHEET_LEAST);
+    const float turned = arith_log2_f32(whole / arith_max_f32(sheet_across(editor), SHEET_LEAST));
+    const float share = (most > 0.0f) ? arith_clamp_f32(turned / most, 0.0f, 1.0f) : 0.0f;
+    return (R2dSkeletonTimelineShown){.hold = s_timeline.hold, .share = share};
+}
+
+static void skeleton_editor_timeline_released(void)
+{
+    s_timeline = (SkeletonTimeline){.hold = R2D_SKELETON_TIMELINE_FREE};
+}
+
+// the frame of the column `column`: the last frame past the animation, or a frame of the next turn where a scrub loops
+static unsigned int timeline_frame(float column)
+{
+    const unsigned int frames = s_skeleton_editor.span.frames;
+    // a place in the view is a few thousand pixels, and its column is far inside an unsigned int
+    const unsigned int asked = (unsigned int)arith_floor_f32(arith_max_f32(column, 0.0f));
+    const unsigned int turned = s_timeline.loops ? (asked % frames) : (frames - 1u);
+    return (asked < frames) ? asked : turned;
+}
+
+int r2d_skeleton_timeline_held(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int scrubs = (args->at >= R2D_SKELETON_TIMELINE_SHEET) && (args->at <= R2D_SKELETON_TIMELINE_PANE);
+    if ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u))
+    {
+        return 0;
+    }
+    s_timeline.hold = args->at;
+    // the frames of an animation are a few thousand at most, far inside the places of a float
+    s_timeline.loops = scrubs && editor->loop && (args->place < (float)editor->span.frames);
+    return scrubs && EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = timeline_frame(args->place));
+}
+
+int r2d_skeleton_timeline_scrubbed(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((s_timeline.hold == R2D_SKELETON_TIMELINE_FREE) || (editor->span.frames == 0u))
+    {
+        return 0;
+    }
+    const unsigned int frame = timeline_frame(args->place);
+    // a move on the frame on show keeps the changes that no key holds
+    if (frame != editor->at)
+    {
+        (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = frame);
+    }
+    return 1;
+}
+
+// the columns from `from`, `across` of them, put on show
+static void timeline_columns_put(float from, float across)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const float whole = sheet_whole(editor);
+    const float kept = arith_min_f32(arith_max_f32(across, SHEET_LEAST), whole);
+    editor->sheet_view[0] = sheet_from_kept(editor, from, kept);
+    editor->sheet_view[1] = (kept < whole) ? kept : 0.0f;
+}
+
+void r2d_skeleton_timeline_slid(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u))
+    {
+        return;
+    }
+    s_timeline.hold = R2D_SKELETON_TIMELINE_SLIDES;
+    float from = 0.0f;
+    float had = 0.0f;
+    skeleton_editor_sheet_viewed(&from, &had);
+    const float whole = arith_max_f32(sheet_whole(editor), SHEET_LEAST);
+    const float across = whole * arith_pow_f32(SHEET_LEAST / whole, arith_clamp_f32(args->place, 0.0f, 1.0f));
+    timeline_columns_put(from + (0.5f * (had - across)), across);
+}
+
+void r2d_skeleton_timeline_fitted(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const R2dSkeletonSheetRow *const row = &editor->sheet[0];
+    if ((editor->sheet_rows == 0u) || (row->kind != REDDO2D_DOPESHEET_OVERVIEW) || (row->keys == 0u))
+    {
+        return;
+    }
+    unsigned int first = editor->keys[row->first].frame;
+    unsigned int last = first;
+    for (unsigned int at = row->first; at < (row->first + row->keys); at += 1u)
+    {
+        const unsigned int frame = editor->keys[at].frame;
+        first = (frame < first) ? frame : first;
+        last = (frame > last) ? frame : last;
+    }
+    // the frames of an animation are a few thousand at most, far inside the places of a float
+    timeline_columns_put((float)first, (float)((last - first) + 1u));
 }
 
 void r2d_skeleton_sheet_pan_held(const R2dSkeletonEditorCfg *args)

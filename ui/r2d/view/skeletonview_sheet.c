@@ -202,12 +202,8 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
     }
     if (index == R2D_SKELETONVIEW_RULER)
     {
-        // the place is inside the ruler, and the column under it is not negative
-        const float column =
-            arith_floor_f32(EMBED_CALL(skeletonview_sheet_column, SkeletonviewCtx, .laid = laid, .x = work->x));
-        // a column of the ruler is a few thousand at most, far inside an unsigned int
-        (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg,
-                         .at = (column > 0.0f) ? (unsigned int)column : 0u);
+        (void)EMBED_CALL(r2d_skeleton_timeline.held, R2dSkeletonEditorCfg, .at = R2D_SKELETON_TIMELINE_SHEET,
+                         .place = EMBED_CALL(skeletonview_sheet_column, SkeletonviewCtx, .laid = laid, .x = work->x));
         return WORK_TAKEN;
     }
     const int control = (work->mods & MOD_CONTROL) != 0u;
@@ -446,7 +442,7 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
         rect.y += laid->row;
     }
     // the frame on show is a line of the signal color down the ruler and the keys, where its column is on show
-    const int x = EMBED_CALL(skeletonview_sheet_frame_x, SkeletonviewCtx, .laid = laid, .at = shown->at);
+    const int x = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = laid, .place = shown->moment);
     if ((x >= laid->ruler.x) && (x < laid->ruler.x + laid->ruler.width))
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,

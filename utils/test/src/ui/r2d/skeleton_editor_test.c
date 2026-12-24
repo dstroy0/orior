@@ -410,6 +410,8 @@ static int sheet_frame_x(const WindowFrame *frame, unsigned int at)
     return x + (int)(((float)at + 0.5f) * ((float)width / 3.0f));
 }
 
+static unsigned int moved_to(Work *work, const WindowFrame *frame, Glyphs *glyphs, int x, int y, unsigned int mods);
+
 // The Dopesheet of the animation turn: the overview, then the row of the bone root, each with the keys at the frames 0
 // and 2. A press on the ruler shows its frame. A press on a key selects it, shows its frame, and puts the cursor on its
 // statement. The mark of the bone expands it to its row of rotate, whose two keys a line joins. A press on the name
@@ -438,6 +440,13 @@ static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = R2D_SKELETONVIEW_RULER, .x = sheet_frame_x(frame, 1u), .y = ruler_y);
     cli_check(shown_read().at == 1u, "a press on the ruler shows its frame");
+    (void)moved_to(work, frame, glyphs, sheet_frame_x(frame, 0u), ruler_y, 0u);
+    const unsigned int scrubbed = shown_read().at;
+    (void)moved_to(work, frame, glyphs, sheet_frame_x(frame, 1u), ruler_y, 0u);
+    cli_check((scrubbed == 0u) && (shown_read().at == 1u), "a drag on the ruler scrubs");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)moved_to(work, frame, glyphs, sheet_frame_x(frame, 0u), ruler_y, 0u);
+    cli_check(shown_read().at == 1u, "the release ends the scrub");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = R2D_SKELETONVIEW_RULER, .x = sheet_frame_x(frame, 0u), .y = ruler_y);
     const unsigned int last = R2D_SKELETONVIEW_KEYS + shown.sheet[1].first + 1u;
@@ -2261,6 +2270,9 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = R2D_SKELETONVIEW_PLOT_RULER, .x = middle_x, .y = plot.y - 2);
     cli_check(shown_read().at == 1u, "a press on the ruler of the plot shows its frame");
+    (void)moved_to(work, frame, glyphs, plot.x, plot.y - 2, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().at == 0u, "a drag on the ruler of the plot scrubs");
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
     right_drag_checked(work, frame, glyphs, plot, middle_x, middle_y);
     plot_edits_checked(work, frame, glyphs, key, plot);
@@ -6913,6 +6925,7 @@ static void playback_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = 1250ULL);
     const float between = playback_tip();
     const unsigned int between_at = shown_read().at;
+    cli_check(near(shown_read().moment, 0.5f), "the line of the frame on show stands between the two frames");
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = 1500ULL);
     const float next = playback_tip();
     // the tip goes one way from the first frame to the next one
@@ -7180,6 +7193,105 @@ static void metrics_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
                   (less.counts[REDDO2D_METRICS_AREA] == 64u),
               "in animate mode the numbers follow the frame on show");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_METRICS);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// The Timeline view of Spine. Its controls play, its ruler scrubs, and its slider and its button zoom
+static void timeline_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                             const Palette *palette)
+{
+    static const char s_timed[] = "skeleton timed\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 10\n"
+                                  "bone root length 4\n"
+                                  "animation nod\n"
+                                  "time 0\n"
+                                  "root.translate(px 0 0)\n"
+                                  "time 0.2\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 0.5\n"
+                                  "root.rotate(deg 80)\n"
+                                  "time 1\n"
+                                  "root.translate(px 0 0)\n"
+                                  "end\n";
+    file_written("skel/timed.skeleton", s_timed);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/timed.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/timed.skeleton", s_timed, 1ULL);
+    (void)editor_stepped(key, "skel/timed.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_TIMELINE);
+    const unsigned int first = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_TIMELINE);
+    // the columns keep the zoom of the checks before
+    (void)list_pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_TIMELINE_KEYS, 1u);
+    (void)list_pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_TIMELINE_CONTROL + R2D_SKELETON_EDITOR_NEXT, 1u);
+    cli_check(shown_read().at == 1u, "a control of the Timeline pane shows the next frame");
+    int x = 0;
+    int y = 0;
+    const unsigned int ruler = first + R2D_SKELETONVIEW_TIMELINE_RULER;
+    const int found = part_found(work, frame, glyphs, ruler, &x, &y);
+    int right = x;
+    while (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = right + 1,
+                      .y = y) == ruler)
+    {
+        right += 1;
+    }
+    // the ruler has the columns 0 to 10
+    const R2dSkeletonEditorShown begun = shown_read();
+    const float step = (float)(right + 1 - x) / begun.sheet_across;
+    const int fourth = x + (int)(3.5f * step);
+    const int past = right + 1 + (int)(2.5f * step);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = ruler,
+                     .x = fourth, .y = y);
+    const unsigned int pressed_at = shown_read().at;
+    (void)moved_to(work, frame, glyphs, past, y, 0u);
+    const unsigned int past_at = shown_read().at;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    // the column under the pointer is 13, three frames into the next turn
+    cli_check(found && (begun.sheet_across == 11.0f) && (pressed_at == 3u) && (past_at == (begun.loop ? 3u : 9u)),
+              "a scrub on the ruler goes past the last frame as Repeat gives it");
+    (void)list_pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_TIMELINE_CONTROL + R2D_SKELETON_EDITOR_LOOP, 1u);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = ruler,
+                     .x = fourth, .y = y);
+    (void)moved_to(work, frame, glyphs, past, y, 0u);
+    const unsigned int other_at = shown_read().at;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)list_pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_TIMELINE_CONTROL + R2D_SKELETON_EDITOR_LOOP, 1u);
+    cli_check(other_at == (begun.loop ? 9u : 3u), "a press on Repeat changes what a scrub past the last frame shows");
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
+    drawn(raster, work, frame, glyphs, palette);
+    int foot = y;
+    while (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                      .y = foot + 1) == ruler)
+    {
+        foot += 1;
+    }
+    const int high = foot + 1 - y;
+    const int row = y + high - (high / 4);
+    const int end = x + (int)(10.5f * step);
+    cli_check((pixel_at(raster, x + (int)(2.5f * step), row) == palette->dot_stopping) &&
+                  (pixel_at(raster, x + (int)(5.5f * step), row) == palette->dot_stopping) &&
+                  (pixel_at(raster, x + (int)(4.5f * step), row) != palette->dot_stopping) &&
+                  (pixel_at(raster, end, y + (high / 2)) == palette->dot_stopping),
+              "an orange diamond marks a frame with a key, and an orange line the last key");
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = fourth, .y = y,
+                     .rows = -4);
+    const R2dSkeletonEditorShown zoomed = shown_read();
+    cli_check((zoomed.sheet_across < 11.0f) && (zoomed.timeline.share > begun.timeline.share),
+              "the wheel over the ruler zooms, and the slider follows");
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = ruler,
+                     .x = right - 10, .y = y);
+    (void)moved_to(work, frame, glyphs, right - 110, y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().sheet_from > zoomed.sheet_from, "a drag with the right button pans the ruler");
+    (void)list_pressed(work, frame, glyphs, first + R2D_SKELETONVIEW_TIMELINE_KEYS, 1u);
+    cli_check((shown_read().sheet_from == 0.0f) && (shown_read().sheet_across == 11.0f),
+              "the button beside the slider shows every key");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_TIMELINE);
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
@@ -9788,6 +9900,7 @@ int program_main(int word_count, char **words)
     tint_checked(&work, &frame, &glyphs);
     ghosts_checked(&work, &frame, &glyphs);
     metrics_checked(&work, &frame, &glyphs);
+    timeline_checked(&raster, &work, &frame, &glyphs, palette);
     folds_checked(&raster, &work, &frame, &glyphs, palette);
     parent_checked(&work, &frame, &glyphs);
     duplicate_checked(&work, &frame, &glyphs);

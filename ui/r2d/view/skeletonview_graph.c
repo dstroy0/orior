@@ -76,10 +76,9 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
     {
         const SkeletonviewPlotPlace place = EMBED_CALL(skeletonview_plot_place, SkeletonviewCtx, .shown = shown,
                                                        .laid = args->laid, .x = work->x, .y = work->y);
-        const float frame = arith_round_f32(place.frame);
-        // a frame of the ruler is a few thousand at most, far inside an unsigned int
-        (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg,
-                         .at = (frame > 0.0f) ? (unsigned int)frame : 0u);
+        // a frame of the plot stands in the middle of its column
+        (void)EMBED_CALL(r2d_skeleton_timeline.held, R2dSkeletonEditorCfg, .at = R2D_SKELETON_TIMELINE_PLOT,
+                         .place = place.frame + 0.5f);
         return WORK_TAKEN;
     }
     if ((index >= R2D_SKELETONVIEW_DOTS) && (index < R2D_SKELETONVIEW_DOTS + shown->graph_rows))
@@ -224,6 +223,14 @@ EMBED_INLINE void graph_grid_draw(const SkeletonviewCtx *args)
     }
 }
 
+// the pixel of the frame `at` across the plot
+static int graph_frame_x(const SkeletonviewCtx *args)
+{
+    // a frame of an animation is a few thousand at most, far inside the places of a float
+    return EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
+                      .place = (float)args->at);
+}
+
 // The ruler of the plot: a tick at each step of frames, with its number over it. The step is the least of s_steps
 // whose numbers stand R2D_SKELETONVIEW_TICKS apart
 EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
@@ -262,6 +269,7 @@ EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
                    .rect = (Rect){ruler.x, ruler.y, ruler.width, ruler.height / 2}, .x = x + 2, .text = number,
                    .length = line.at, .color = palette->text_2);
     }
+    skeletonview_timeline_marks_draw(args, graph_frame_x);
 }
 
 // The curve of the row `at`: the line through its points in its color, with the curve outside its keys
@@ -387,10 +395,9 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
                    .rect = rect);
         rect.y += laid->row;
     }
-    // The frame on show is a line of the signal color down the ruler and the plot. A frame of an animation is a few
-    // thousand at most, far inside a float
+    // the frame on show is a line of the signal color down the ruler and the plot
     const int x =
-        EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = laid, .place = (float)shown->at);
+        EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = laid, .place = shown->moment);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height}, .color = palette->signal);
     EMBED_CALL(skeletonview_plot_box_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
