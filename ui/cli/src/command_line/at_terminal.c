@@ -372,9 +372,8 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "export-as-pdf", .cap = POOL_BYTES}))
     {
         char pdf[PATH_MAX_LEN];
-        const int written =
-            EMBED_CALL(cli_latex_export.file, CliLatexExportCfg, .root = root,
-                       .file = (first[0] != '\0') ? first : NULL, .pdf_out = pdf, .err_msg = err_msg);
+        const int written = EMBED_CALL(cli_latex_export.file, CliLatexExportCfg, .root = root,
+                                       .file = (first[0] != '\0') ? first : NULL, .pdf_out = pdf, .err_msg = err_msg);
         mmgr_line_put(out, written ? pdf : "");
         return written;
     }

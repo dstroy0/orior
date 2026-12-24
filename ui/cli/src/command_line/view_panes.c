@@ -344,10 +344,11 @@ int cli_view_panes_command(const CliViewCommandsCfg *args)
         const char *name;
         int (*run)(const CliViewCommandsCfg *args);
     } s_commands[] = {
-        {"comms-view", panes_view},   {"containers-view", panes_view}, {"database-view", panes_view},
-        {"debug-view", panes_view},   {"edit-view", panes_view},       {"exit", panes_window}, {"float", panes_float}, {"next-display", panes_window},
-        {"pane-open", panes_show},    {"pane-show", panes_show},       {"profile-view", panes_view},
-        {"run-view", panes_view},     {"solo", panes_solo},
+        {"comms-view", panes_view}, {"containers-view", panes_view}, {"database-view", panes_view},
+        {"debug-view", panes_view}, {"edit-view", panes_view},       {"exit", panes_window},
+        {"float", panes_float},     {"next-display", panes_window},  {"pane-open", panes_show},
+        {"pane-show", panes_show},  {"profile-view", panes_view},    {"run-view", panes_view},
+        {"solo", panes_solo},
     };
     for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
     {

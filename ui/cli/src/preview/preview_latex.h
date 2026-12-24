@@ -5,8 +5,8 @@
 // lengths give the pages and the text block on them. Then its title, sections, paragraphs, lists, tables, theorems and
 // footnotes set out on the pages, each line justified, each footnote at its page's foot.
 //
-// The text's formulas set as TeX sets math (preview_latex.c). The text's glyphs take the window's text faces, and the math
-// glyphs the math face of the tree. The advances of its own face measure each (preview_latex.c, latex_metrics.c).
+// The text's formulas set as TeX sets math (preview_latex.c). The text's glyphs take the window's text faces, and the
+// math glyphs the math face of the tree. The advances of its own face measure each (preview_latex.c, latex_metrics.c).
 //
 // The layout runs three times. The first pass reads the labels, the numbers and the sections. The second counts the
 // items, the blocks and the text's bytes with those labels known. The third writes them into cells taken at those

@@ -124,8 +124,8 @@ static int job_named(const CliViewCommandsCfg *args)
     }
     if (copy_path)
     {
-        (void)command_line_clipboard_text_write(&(SizeTextCtx){
-            .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .text = path});
+        (void)command_line_clipboard_text_write(
+            &(SizeTextCtx){.size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .text = path});
         return 1;
     }
     if (job_is(args->name, "job-edit"))

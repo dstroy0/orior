@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// preview_pdf.h: the pages of a PDF file arranged as the preview's items. Each page is a picture on a page of the column,
-// and the window draws the picture from the file (preview_pdf.c)
+// preview_pdf.h: the pages of a PDF file arranged as the preview's items. Each page is a picture on a page of the
+// column, and the window draws the picture from the file (preview_pdf.c)
 #ifndef CLI_PREVIEW_PDF_H
 #define CLI_PREVIEW_PDF_H
 #include "preview.h"

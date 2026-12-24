@@ -8,7 +8,8 @@
 
 typedef struct CliViewSettingsCfg CliViewSettingsCfg;
 
-// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL. A notice says where it fails
+// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL. A notice says where it
+// fails
 void cli_view_settings_save(const CliViewSettingsCfg *args);
 // the setting `key` with the text `value`, which another program saved, new for the view as one saved here is
 void cli_view_settings_given(const CliViewSettingsCfg *args);

@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_opens.c: the commands that end with a file in the editor, each a row of one table with its function. These are
-// the steps from problem to problem, the settings of the reader and of the tree, Maven's settings, and the release notes
+// the steps from problem to problem, the settings of the reader and of the tree, Maven's settings, and the release
+// notes
 #include "view_opens.h"
 
 #include "view_switches.h"
@@ -51,7 +52,8 @@ static int opens_failed(VerbaLinea *err_msg, const char *id)
     return 0;
 }
 
-// the file `path` of the tree left for the view to open, at `place` where that is not NULL. 1, or 0 where it is too long
+// the file `path` of the tree left for the view to open, at `place` where that is not NULL. 1, or 0 where it is too
+// long
 static int opens_file(const char *path, const Position *place)
 {
     VerbaLinea line = {s_opens.open.path, sizeof(s_opens.open.path), 0ULL};
@@ -200,9 +202,8 @@ static int opens_tree_settings(const CliViewCommandsCfg *args)
         mmgr_line_put(&line, args->root);
         mmgr_line_put(&line, "/" SETTINGS_TREE);
     }
-    if ((mmgr_line_finish(&line) == 0ULL) ||
-        !EMBED_CALL(path_err_msg_type_internal.settings_ensure, PathErrMsgTypeCtx, .path_out = path,
-                    .err_msg = &err_msg))
+    if ((mmgr_line_finish(&line) == 0ULL) || !EMBED_CALL(path_err_msg_type_internal.settings_ensure, PathErrMsgTypeCtx,
+                                                         .path_out = path, .err_msg = &err_msg))
     {
         return opens_failed(&err_msg, "window-notice.cannot-open-settings");
     }

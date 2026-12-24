@@ -40,17 +40,15 @@ const CliSaveSettings *cli_save_commands_settings(void)
     return &s_settings;
 }
 
-// the rest that the text `value` gives in whole seconds, in milliseconds. A text that is no number, or 0, gives the rest
-// of no setting
+// the rest that the text `value` gives in whole seconds, in milliseconds. A text that is no number, or 0, gives the
+// rest of no setting
 static unsigned long long save_rest(const char *value)
 {
-    const unsigned long long size =
-        (value != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = value, .cap = 32ULL}) : 0ULL;
+    const unsigned long long size = (value != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = value, .cap = 32ULL}) : 0ULL;
     unsigned long long end = 0ULL;
-    const unsigned long long seconds =
-        (size != 0ULL)
-            ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = value, .at = 0ULL, .size = size, .end = &end)
-            : 0ULL;
+    const unsigned long long seconds = (size != 0ULL) ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = value,
+                                                                   .at = 0ULL, .size = size, .end = &end)
+                                                      : 0ULL;
     const int given = (size != 0ULL) && (end == size) && (seconds != 0ULL) && (seconds < (1ULL << 32u));
     return given ? seconds * 1000ULL : CLI_SAVE_REST_MS;
 }

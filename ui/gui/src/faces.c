@@ -29,8 +29,8 @@ typedef struct
 
 // The path of `face` found. The code faces are among the monospace fonts, and the interface face and its bold, italic
 // and bold italic among the sans families. The reading face is among the serif families. The symbol face is the font of
-// symbols that the CLI finds. The faces of the pages and the math face are the files that the LaTeX preview measures with and its PDF embeds.
-// Its plugin names them, and they follow each change of its choice
+// symbols that the CLI finds. The faces of the pages and the math face are the files that the LaTeX preview measures
+// with and its PDF embeds. Its plugin names them, and they follow each change of its choice
 static const char *faces_path(const FacesCtx *args)
 {
     if (args->face >= WINDOW_FACES)

@@ -3,8 +3,8 @@
 // preview.h: the live preview of the displayed view, as the window draws it beside the text or alone over it. It holds
 // the type of preview that a file's path has, and the mode, chosen once for every file and saved. Also the view that
 // the preview is bound to. Then the step that sets the view's text out again as it changes, at max once a look. A
-// Markdown text and a LaTeX text go as items (cli_preview.c, preview_markdown.c, preview_latex.c). A PDF file has no text,
-// and its pages go as items from the file itself (preview_pdf.c).
+// Markdown text and a LaTeX text go as items (cli_preview.c, preview_markdown.c, preview_latex.c). A PDF file has no
+// text, and its pages go as items from the file itself (preview_pdf.c).
 //
 // The items are in two movable cells with their size: the items with the blocks after them, and the text that the items
 // draw. The call reads them out by copy at each site. Each item is a row of the first cell, sorted by its top. It is a
@@ -201,8 +201,8 @@ unsigned int cli_preview_type(const CliPreviewCfg *args);
 // the mode, and CLI_PREVIEW_ALONE while the view of a PDF file is bound, which has no text beside its pages
 unsigned int cli_preview_mode_get(const CliPreviewCfg *args);
 // the mode set for every file, and saved. It is the mode that `word` reads, off, beside or alone, where `word` is not
-// NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already. The pages of a PDF file
-// show in any mode, thus a `mode` with no word changes nothing while they show
+// NULL. Else it is `mode` where the preview is in another, and off where it is in `mode` already. The pages of a PDF
+// file show in any mode, thus a `mode` with no word changes nothing while they show
 void cli_preview_mode_set(const CliPreviewCfg *args);
 // The preview's share of the editor's width beside the text, in thousandths, 0 for half
 unsigned int cli_preview_share_get(const CliPreviewCfg *args);
@@ -330,9 +330,9 @@ EMBED_TABLE_STORAGE CliPreviewItemNs cli_preview_item EMBED_UNUSED = {
 // last fills the rectangle. In the beside mode, the call passes the source line at the new top to the view as its
 // scroll. Then it reads the view's top back. Thus the follow leads nothing. 1 where the top moved
 int cli_preview_scroll_by(const CliPreviewScrollCfg *args);
-// The key `name` given to the pages of a PDF file, which its view has no text to move in. An arrow moves the top by a row,
-// and a page key by the rectangle less a row. Home and End go to the first page and the last. 1 where the pages took the
-// key, else 0
+// The key `name` given to the pages of a PDF file, which its view has no text to move in. An arrow moves the top by a
+// row, and a page key by the rectangle less a row. Home and End go to the first page and the last. 1 where the pages
+// took the key, else 0
 int cli_preview_scroll_key(const CliPreviewScrollCfg *args);
 // the top, in the items' unit
 int cli_preview_scroll_top(const CliPreviewScrollCfg *args);

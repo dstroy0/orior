@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_pane.h: the Database tool's left column as the window reads it (db_pane.c). That is the connections that the tree's databases.json lists, the one chosen, and the ones open. Under
-// the chosen one, when it is open, its schema shows as rows, a node a row. The code reads each level from the
-// connection's schema link as its node first opens, and keeps it until it reads it again. The connection form shows in
-// place of the schema while it is open. The one ask shows in place of either while the pane asks.
+// db_pane.h: the Database tool's left column as the window reads it (db_pane.c). That is the connections that the
+// tree's databases.json lists, the one chosen, and the ones open. Under the chosen one, when it is open, its schema
+// shows as rows, a node a row. The code reads each level from the connection's schema link as its node first opens, and
+// keeps it until it reads it again. The connection form shows in place of the schema while it is open. The one ask
+// shows in place of either while the pane asks.
 //
 // Over the rows is the head. That is the connection that the pane works on, and the bar of tools with their labels and
 // whether each can act. A statement runs on a thread of its own. Its answer goes to the view's thread through a wake,

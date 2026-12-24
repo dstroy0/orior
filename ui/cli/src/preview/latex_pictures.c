@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG, JPEG or PDF file. preview_latex.c gives the
-// shape of the table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in a cell of their
-// count, and the file's bytes in a temporary cell that the read gives back
+// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG, JPEG or PDF file. preview_latex.c gives
+// the shape of the table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in
+// a cell of their count, and the file's bytes in a temporary cell that the read gives back
 #include "latex_pictures.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/formats/png/png.h"
@@ -19,8 +19,9 @@
 // the pixels that the window keeps before a new picture lets the others go
 #define PICTURES_PIXELS (1ULL << 24u)
 
-// One picture that the window keeps: its path, its page there, and the time of its file's last write. Then the size of the place that it reads for. Then its raster, with no pixels where the file does not read, and whether a draw took it since the last
-// layout
+// One picture that the window keeps: its path, its page there, and the time of its file's last write. Then the size of
+// the place that it reads for. Then its raster, with no pixels where the file does not read, and whether a draw took it
+// since the last layout
 typedef struct
 {
     char path[PATH_MAX_LEN];
@@ -73,9 +74,8 @@ int latex_picture_jpeg(const char *path, JpegHead *head)
     }
     // the size of the image can stand after any other marker, thus the call reads the whole file
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
-    const int read =
-        (bytes != NULL) && platform_file_read(path, bytes, size, &got) &&
-        (EMBED_CALL(formats_jpeg.head, JpegCfg, .bytes = bytes, .size = got, .head = head) == JPEG_READ);
+    const int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got) &&
+                     (EMBED_CALL(formats_jpeg.head, JpegCfg, .bytes = bytes, .size = got, .head = head) == JPEG_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     return read;
 }
@@ -104,8 +104,8 @@ int latex_picture_page(const char *path, unsigned int page, PdfHead *head)
 {
     unsigned long long size = 0ULL;
     unsigned char *const bytes = latex_picture_pdf(path, &size);
-    const int read = (bytes != NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .page = page,
-                                                    .head = head, .owner = g_preview_owner) == PDF_READ);
+    const int read = (bytes != NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size,
+                                                    .page = page, .head = head, .owner = g_preview_owner) == PDF_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     return read;
 }
@@ -138,8 +138,9 @@ static int picture_page_drawn(const char *path, unsigned int page, Raster *pictu
         (unsigned long long)picture->width * picture->height * sizeof(Color), g_preview_owner);
     unsigned long long size = 0ULL;
     unsigned char *const bytes = (picture->pixels != NULL) ? latex_picture_pdf(path, &size) : NULL;
-    const int read = (bytes != NULL) && (EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = bytes, .size = size, .page = page,
-                                                    .raster = picture, .face = picture_face, .owner = g_preview_owner) == PDF_READ);
+    const int read =
+        (bytes != NULL) && (EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = bytes, .size = size, .page = page,
+                                       .raster = picture, .face = picture_face, .owner = g_preview_owner) == PDF_READ);
     g_platform_guard->buf_release(bytes, g_preview_owner);
     if (!read)
     {
@@ -199,15 +200,15 @@ static int picture_read_at(const char *path, Raster *picture, unsigned int width
     int read = (bytes != NULL) && platform_file_read(path, bytes, size, &got);
     if (read && jpeg)
     {
-        read = EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = bytes, .size = got, .raster = picture,
-                          .capacity = capacity, .width_max = width, .height_max = height,
-                          .owner = g_preview_owner) == JPEG_READ;
+        read =
+            EMBED_CALL(formats_jpeg.read, JpegCfg, .bytes = bytes, .size = got, .raster = picture, .capacity = capacity,
+                       .width_max = width, .height_max = height, .owner = g_preview_owner) == JPEG_READ;
     }
     else if (read)
     {
-        read = EMBED_CALL(formats_png.read, PngCfg, .bytes = bytes, .size = got, .raster = picture,
-                          .capacity = capacity, .width_max = width, .height_max = height,
-                          .owner = g_preview_owner) == PNG_READ;
+        read =
+            EMBED_CALL(formats_png.read, PngCfg, .bytes = bytes, .size = got, .raster = picture, .capacity = capacity,
+                       .width_max = width, .height_max = height, .owner = g_preview_owner) == PNG_READ;
     }
     g_platform_guard->buf_release(bytes, g_preview_owner);
     if (!read)

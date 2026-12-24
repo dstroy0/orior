@@ -165,9 +165,9 @@ static int project_folder(const char *workspace, unsigned int at, char folder[PA
     if (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = given) == 0ULL)
     {
         const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = workspace, .cap = PATH_MAX_LEN});
-        mmgr_line_put_n(
-            &line, workspace,
-            whole - cellul.span_not_last(&(CatenaFinitaCfg){.src = workspace, .cap = whole, .other = "/\\"}));
+        mmgr_line_put_n(&line, workspace,
+                        whole -
+                            cellul.span_not_last(&(CatenaFinitaCfg){.src = workspace, .cap = whole, .other = "/\\"}));
     }
     mmgr_line_put(&line, given);
     return mmgr_line_finish(&line) != 0ULL;
@@ -240,8 +240,8 @@ static void project_end_pushed(void *record)
     }
 }
 
-// The record of the next ended thread on the ring, which the step of the view pops, and its place released. The record, or
-// NULL where no thread ended
+// The record of the next ended thread on the ring, which the step of the view pops, and its place released. The record,
+// or NULL where no thread ended
 static void *project_end_taken(void)
 {
     embed_word stamp = 0u;
@@ -298,8 +298,8 @@ static void project_clone_run(void *context)
 
 // The system's picker for a command with no words, on a thread of its own. It holds the command, the kind of
 // pick, the path chosen, and whether there is one. Then its thread, and whether it is out until the
-// step takes it. The thread of the view alone reads and writes `out`. It writes the rest only while the picker is not out.
-// The picker's thread writes the path and `chosen`, and then pushes the record
+// step takes it. The thread of the view alone reads and writes `out`. It writes the rest only while the picker is not
+// out. The picker's thread writes the path and `chosen`, and then pushes the record
 typedef struct
 {
     char name[NAME_MAX_LEN];

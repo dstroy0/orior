@@ -292,7 +292,7 @@ int cli_place_commands_command(const CliViewCommandsCfg *args)
         const char *name;
         int (*run)(const CliViewCommandsCfg *args);
     } s_commands[] = {
-        {"back", place_gone},        {"forward", place_gone},     {"outline-pin", place_pin},
+        {"back", place_gone},        {"forward", place_gone},      {"outline-pin", place_pin},
         {"run-sql-file", place_sql}, {"run-statement", place_sql},
     };
     for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)

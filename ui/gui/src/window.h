@@ -16,6 +16,7 @@
 #include "../../../includes/window/top_menu.h"
 #include "../../../includes/window/window_calls.h"
 #include "../../../includes/window/work.h"
+#include "../../cli/src/command_line/themes.h"
 #include "../../cli/src/command_line/view_layout.h"
 #include "../../cli/src/command_line/view_panes.h"
 #include "../../cli/src/scripts/scripts.h"
@@ -35,7 +36,6 @@
 #include "suggest.h"
 #include "tabs.h"
 #include "terminal.h"
-#include "../../cli/src/command_line/themes.h"
 
 // the max bytes a macro's record holds
 #define GUI_WINDOW_MACRO_BYTES 8192u

@@ -25,8 +25,8 @@
 #include "../../../../includes/text/text.h"
 
 // The state that the window reads. `asked` is 1 until a view shows the question, and `person` is 1 while a command that
-// a person chose runs. `over` is the view to open over the editor, and `wish` is what a command asks of the zoom and the
-// panes. `motion_still` is 1 where the system asks for less motion
+// a person chose runs. `over` is the view to open over the editor, and `wish` is what a command asks of the zoom and
+// the panes. `motion_still` is 1 where the system asks for less motion
 static struct
 {
     CliViewQuestion question;
@@ -177,9 +177,8 @@ static int view_conflicts(const CliViewCommandsCfg *args)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if ((args->root == NULL) ||
-        !EMBED_CALL(cli_merge.open, CliMergeCfg, .root = args->root, .path = (args->count != 0u) ? args->words[0] : NULL,
-                    .err_msg = &err_msg))
+    if ((args->root == NULL) || !EMBED_CALL(cli_merge.open, CliMergeCfg, .root = args->root,
+                                            .path = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg))
     {
         view_failed(&err_msg, "merge-view.no-file-in-conflict");
         return 0;

@@ -173,8 +173,7 @@ int view_file_open(const char *root, const char *path, unsigned int rows, unsign
         {
             return VIEW_FILE_WAITS;
         }
-        if ((opened != CLI_FILES_OPEN_WHOLE) && (opened != CLI_FILES_OPEN_PAGED) &&
-            (opened != CLI_FILES_OPEN_PAGES))
+        if ((opened != CLI_FILES_OPEN_WHOLE) && (opened != CLI_FILES_OPEN_PAGED) && (opened != CLI_FILES_OPEN_PAGES))
         {
             return -1;
         }

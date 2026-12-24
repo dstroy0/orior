@@ -344,8 +344,7 @@ static int tab_mark(const CliViewCommandsCfg *args)
     const int displayed = editor_view_displayed();
     const int named = args->count != 0u;
     // the view on display is among the views where it is not negative
-    if (!named &&
-        ((displayed < 0) || !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path})))
+    if (!named && ((displayed < 0) || !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path})))
     {
         return 1;
     }

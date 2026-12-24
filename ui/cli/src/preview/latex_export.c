@@ -31,9 +31,8 @@ static int export_whole(const char *root, const char *path, char *whole)
         mmgr_line_ch(&line, '/');
     }
     mmgr_line_put(&line, path);
-    if ((mmgr_line_finish(&line) == 0ULL) ||
-        !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = joined, .full = whole,
-                    .capacity = PATH_MAX_LEN))
+    if ((mmgr_line_finish(&line) == 0ULL) || !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
+                                                         .path = joined, .full = whole, .capacity = PATH_MAX_LEN))
     {
         return 0;
     }
@@ -76,9 +75,8 @@ static void export_refused(const CliLatexExportCfg *args, const char *id, const 
 static int export_from_disk(const CliLatexExportCfg *args, const char *whole, const CliLatexPdfCfg *pdf)
 {
     unsigned long long size = 0ULL;
-    char *const text = platform_file_size(whole, &size)
-                           ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner)
-                           : NULL;
+    char *const text =
+        platform_file_size(whole, &size) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner) : NULL;
     unsigned long long got = 0ULL;
     int written = 0;
     if ((text == NULL) || !platform_file_read(whole, text, size + 1ULL, &got))
@@ -87,9 +85,9 @@ static int export_from_disk(const CliLatexExportCfg *args, const char *whole, co
     }
     else
     {
-        written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = got, .path = pdf->path,
-                             .folder = pdf->folder, .plugin = pdf->plugin, .title = pdf->title,
-                             .err_msg = args->err_msg);
+        written =
+            EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = got, .path = pdf->path,
+                       .folder = pdf->folder, .plugin = pdf->plugin, .title = pdf->title, .err_msg = args->err_msg);
     }
     g_platform_guard->buf_release(text, g_preview_owner);
     return written;
@@ -103,8 +101,7 @@ int cli_latex_export_file(const CliLatexExportCfg *args)
     {
         const int displayed = editor_view_displayed();
         // the view on display is among the views where it is not negative
-        if ((displayed < 0) ||
-            !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path}) ||
+        if ((displayed < 0) || !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path}) ||
             (displayed_path[0] == '\0'))
         {
             command_line_message_put(&(MessageCfg){.id = "editor.no-file", .out = args->err_msg});
@@ -167,10 +164,8 @@ int cli_latex_export_command(const CliLatexExportCfg *args)
     char pdf[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int written = cli_latex_export_file(&(CliLatexExportCfg){.root = args->root,
-                                                                   .file = (args->count != 0u) ? args->words[0] : NULL,
-                                                                   .pdf_out = pdf,
-                                                                   .err_msg = &err_msg});
+    const int written = cli_latex_export_file(&(CliLatexExportCfg){
+        .root = args->root, .file = (args->count != 0u) ? args->words[0] : NULL, .pdf_out = pdf, .err_msg = &err_msg});
     (void)mmgr_line_finish(&err_msg);
     notice_post(&(NoticesCfg){.text = written ? pdf : why, .failed = !written});
     *args->ran_out = written;

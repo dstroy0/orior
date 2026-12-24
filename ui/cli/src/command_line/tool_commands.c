@@ -255,7 +255,8 @@ static int program_menus(const CliViewCommandsCfg *args)
            tool_refused_why(&err_msg, why);
 }
 
-// The bound of the pool, in mebibytes, saved for the next start. A word that is no number inside the bounds is a refusal
+// The bound of the pool, in mebibytes, saved for the next start. A word that is no number inside the bounds is a
+// refusal
 static int program_budget(const CliViewCommandsCfg *args)
 {
     const char *const word = args->words[0];
@@ -393,8 +394,7 @@ static int quick_opened(const CliViewCommandsCfg *args)
     char key[NAME_MAX_LEN];
     const int displayed = editor_view_displayed();
     // the view on display is among the views where it is not negative
-    const int keyed =
-        (displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key});
+    const int keyed = (displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key});
     const char *const typed = (args->count != 0u) ? args->words[0] : "";
     if (!EMBED_CALL(cli_quick.open, CliQuickCfg, .command = args->name, .root = args->root, .key = keyed ? key : NULL,
                     .text = typed, .length = cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_QUICK_TEXT_MAX}),
@@ -457,9 +457,9 @@ int cli_tool_commands_command(const CliViewCommandsCfg *args)
     {
         return 1;
     }
-    const int terminal = !quick_opened(args) && !EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg,
-                                                            .name = args->name, .words = args->words,
-                                                            .count = args->count, .root = args->root);
+    const int terminal =
+        !quick_opened(args) && !EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = args->name,
+                                           .words = args->words, .count = args->count, .root = args->root);
     if (terminal &&
         !terminal_tabs_command(&(TerminalTabsCfg){.name = args->name, .words = args->words, .count = args->count}))
     {

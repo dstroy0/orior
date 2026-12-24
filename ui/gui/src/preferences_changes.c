@@ -35,10 +35,10 @@ void gui_preferences_view_zoom_stepped(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
     GuiPreferenceValues *const values = &view->values;
-    const unsigned int step =
-        (args->by == 0) ? GUI_PREFERENCE_ZOOM_DEFAULT_STEP
-                        : EMBED_CALL(gui_preferences_step.preference_zoom_move, GuiPreferencesStepCfg,
-                                     .step = values->zoom_step, .by = args->by, .round = 0);
+    const unsigned int step = (args->by == 0)
+                                  ? GUI_PREFERENCE_ZOOM_DEFAULT_STEP
+                                  : EMBED_CALL(gui_preferences_step.preference_zoom_move, GuiPreferencesStepCfg,
+                                               .step = values->zoom_step, .by = args->by, .round = 0);
     for (unsigned int at = 0u; at < values->rows; at += 1u)
     {
         if (values->row[at].type == GUI_PREFERENCE_TYPE_ZOOM)

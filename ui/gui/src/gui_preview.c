@@ -442,8 +442,7 @@ void gui_preview_draw(const GuiPreviewCfg *args)
     }
     // the place at the rectangle's foot in the items' unit, far inside an int
     const int last =
-        top + 1 +
-        (int)((float)rect.height / EMBED_CALL(preview_zoom, PreviewCtx, .preview = args, .pages = &pages));
+        top + 1 + (int)((float)rect.height / EMBED_CALL(preview_zoom, PreviewCtx, .preview = args, .pages = &pages));
     const unsigned int end = EMBED_CALL(cli_preview_item.end, CliPreviewItemCfg, .top_px = last);
     for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = top); at < end; at += 1u)
     {

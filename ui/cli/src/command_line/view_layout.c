@@ -4,8 +4,8 @@
 // state below and saves it as a setting. The settings read back into the same state as the view starts
 #include "view_layout.h"
 
-#include "view_panes.h"
 #include "view_opens.h"
+#include "view_panes.h"
 #include "view_settings.h"
 
 #include "../../../../includes/command_line/command_line.h"
@@ -46,8 +46,8 @@ const unsigned int g_tools_count = sizeof(g_tools) / sizeof(g_tools[0]);
 _Static_assert(sizeof(g_tools) / sizeof(g_tools[0]) <= SIDE_MENU_TOOLS_MAX, "the side menu holds the view's tools");
 
 // the names of the status bar's items, by their numbers
-static const char *const s_status_names[CLI_STATUS_ITEMS] = {"lock",   "indentation", "encoding", "line-ends", "selection",
-                                                             "cursor", "focus",       "memory",   "plugins"};
+static const char *const s_status_names[CLI_STATUS_ITEMS] = {
+    "lock", "indentation", "encoding", "line-ends", "selection", "cursor", "focus", "memory", "plugins"};
 
 // the names of the docks, in the order of TOOL_DOCK_*
 static const char *const s_dock_names[3] = {"left", "bottom", "right"};
@@ -194,8 +194,8 @@ void cli_view_layout_status_read(const CliViewLayoutCfg *args)
     char text[LAYOUT_NAMES];
     CliStatusLayout read = {{0u}, 0u};
     unsigned int seen = 0u;
-    const char *const order = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = LAYOUT_ORDER_KEY, .out = text, .capacity = sizeof(text)});
+    const char *const order = state_entry_value(
+        &(StateEntryCfg){.entries = args->entries, .key = LAYOUT_ORDER_KEY, .out = text, .capacity = sizeof(text)});
     unsigned int placed = (order != NULL) ? layout_items(order, read.order, &seen) : 0u;
     if (placed != 0u)
     {
@@ -209,8 +209,8 @@ void cli_view_layout_status_read(const CliViewLayoutCfg *args)
         }
         memor.cpy(&(MemoriaCfg){.dst = s_layout.status.order, .src = read.order, .bytes = sizeof(read.order)});
     }
-    const char *const hidden = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = LAYOUT_HIDDEN_KEY, .out = text, .capacity = sizeof(text)});
+    const char *const hidden = state_entry_value(
+        &(StateEntryCfg){.entries = args->entries, .key = LAYOUT_HIDDEN_KEY, .out = text, .capacity = sizeof(text)});
     s_layout.status.hidden = 0u;
     if (hidden != NULL)
     {
@@ -239,8 +239,7 @@ static void layout_status_saved(void)
     }
     (void)mmgr_line_finish(&order_line);
     (void)mmgr_line_finish(&hidden_line);
-    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = LAYOUT_ORDER_KEY,
-               .value = first ? NULL : order);
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = LAYOUT_ORDER_KEY, .value = first ? NULL : order);
     EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = LAYOUT_HIDDEN_KEY,
                .value = (s_layout.status.hidden != 0u) ? hidden : NULL);
 }

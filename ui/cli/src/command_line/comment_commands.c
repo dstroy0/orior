@@ -56,12 +56,8 @@ static int comment_found(const char *id, CommentNamed *named)
     {
         return 0;
     }
-    *named = (CommentNamed){.id = id,
-                            .path = comment.path,
-                            .body = comment.body,
-                            .line = comment.line,
-                            .at = at,
-                            .done = comment.done};
+    *named = (CommentNamed){
+        .id = id, .path = comment.path, .body = comment.body, .line = comment.line, .at = at, .done = comment.done};
     return 1;
 }
 
@@ -119,9 +115,9 @@ static int comment_resolved(const CommentNamed *named, const CliViewCommandsCfg 
     }
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    return comment_started(EMBED_CALL(cli_forge_comments.resolve, CliForgeCommentsCfg, .id = named->id, .done = done,
-                                      .err_msg = &err_msg),
-                           &err_msg);
+    return comment_started(
+        EMBED_CALL(cli_forge_comments.resolve, CliForgeCommentsCfg, .id = named->id, .done = done, .err_msg = &err_msg),
+        &err_msg);
 }
 
 static int comment_deleted(const CommentNamed *named, const CliViewCommandsCfg *args)
@@ -158,8 +154,8 @@ int cli_comment_commands_command(const CliViewCommandsCfg *args)
         const char *name;
         int (*run)(const CommentNamed *named, const CliViewCommandsCfg *args);
     } s_commands[] = {
-        {"comment-changes", comment_changes}, {"comment-copy", comment_copied},
-        {"comment-delete", comment_deleted},  {"comment-open", comment_opened},
+        {"comment-changes", comment_changes},  {"comment-copy", comment_copied},
+        {"comment-delete", comment_deleted},   {"comment-open", comment_opened},
         {"comment-resolve", comment_resolved},
     };
     for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)

@@ -154,8 +154,8 @@ static void theme_changed(void)
 static void theme_named(const StateEntries *entries)
 {
     char text[NAME_MAX_LEN];
-    const char *const name = state_entry_value(&(StateEntryCfg){
-        .entries = entries, .key = cli_theme_commands_key(), .out = text, .capacity = sizeof(text)});
+    const char *const name = state_entry_value(
+        &(StateEntryCfg){.entries = entries, .key = cli_theme_commands_key(), .out = text, .capacity = sizeof(text)});
     s_themes.chosen = (name != NULL) ? EMBED_CALL(cli_themes_name.find, CliThemesNameCfg,
                                                   .themes_read = &s_themes.themes, .name = name)
                                      : s_themes.themes.count;
@@ -174,10 +174,10 @@ void cli_theme_commands_read(const StateEntries *entries)
     char *const cell = ((size != STATE_NONE) && (size < THEME_LIST_TEXT))
                            ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_view_owner)
                            : NULL;
-    const char *const text =
-        (cell != NULL) ? state_entry_value(&(StateEntryCfg){
-                             .entries = entries, .key = THEME_LIST_KEY, .out = cell, .capacity = size + 1ULL})
-                       : NULL;
+    const char *const text = (cell != NULL)
+                                 ? state_entry_value(&(StateEntryCfg){
+                                       .entries = entries, .key = THEME_LIST_KEY, .out = cell, .capacity = size + 1ULL})
+                                 : NULL;
     EMBED_CALL(cli_themes_text_table.read, CliThemesTextCfg, .themes = &s_themes.themes, .text = text,
                .size = (text != NULL) ? size : 0ULL, .owner = g_view_owner);
     g_platform_guard->buf_release(cell, g_view_owner);
@@ -246,8 +246,8 @@ static unsigned int theme_added(const char *wanted, unsigned int from)
     char name[CLI_THEME_NAME];
     EMBED_CALL(cli_themes_name.free_name, CliThemesNameCfg, .themes_read = &s_themes.themes, .name = wanted,
                .name_out = name);
-    const unsigned int at = EMBED_CALL(cli_themes_at_name.add, CliThemesAtNameCfg, .themes = &s_themes.themes,
-                                       .from = from, .name = name);
+    const unsigned int at =
+        EMBED_CALL(cli_themes_at_name.add, CliThemesAtNameCfg, .themes = &s_themes.themes, .from = from, .name = name);
     if (at >= s_themes.themes.count)
     {
         (void)theme_refused("themes.full");
@@ -314,11 +314,10 @@ int cli_theme_image_read(const CliThemeImageCfg *args)
         return theme_refused_name("command-line-files.cannot-read", "file", args->path);
     }
     // the bytes of a file are the bytes of the PNG
-    const unsigned int answer =
-        EMBED_CALL(formats_png.read, PngCfg, .bytes = (const unsigned char *)(const void *)mapped.text,
-                   .size = mapped.size, .raster = args->raster,
-                   .capacity = (unsigned long long)args->width_max * args->height_max, .width_max = args->width_max,
-                   .height_max = args->height_max, .owner = g_view_owner);
+    const unsigned int answer = EMBED_CALL(
+        formats_png.read, PngCfg, .bytes = (const unsigned char *)(const void *)mapped.text, .size = mapped.size,
+        .raster = args->raster, .capacity = (unsigned long long)args->width_max * args->height_max,
+        .width_max = args->width_max, .height_max = args->height_max, .owner = g_view_owner);
     EMBED_CALL(reply_path.let_go, ReplyPathCfg, .path = args->path, .reply_out = &mapped);
     if (answer == PNG_READ)
     {
@@ -340,9 +339,9 @@ static int theme_choose(const CliViewCommandsCfg *args)
     char name[CLI_THEME_NAME];
     theme_words(args, name, sizeof(name));
     const int base = theme_is(name, CLI_THEME_BASE_NAME) || theme_is(name, "dark");
-    const unsigned int at = base ? s_themes.themes.count
-                                 : EMBED_CALL(cli_themes_name.find, CliThemesNameCfg, .themes_read = &s_themes.themes,
-                                              .name = name);
+    const unsigned int at =
+        base ? s_themes.themes.count
+             : EMBED_CALL(cli_themes_name.find, CliThemesNameCfg, .themes_read = &s_themes.themes, .name = name);
     if (!base && (at == s_themes.themes.count))
     {
         return theme_refused_name("window-themes.no-theme-named", "name", (name[0] != '\0') ? name : args->words[0]);
@@ -443,8 +442,7 @@ static int theme_export(const CliViewCommandsCfg *args)
     {
         CliTheme *const base = (CliTheme *)(void *)(cell + THEME_TEXT);
         memor.set(&(MemoriaCfg){.dst = base, .val = 0, .bytes = sizeof(*base)});
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = base->name, .src = CLI_THEME_BASE_NAME, .cap = sizeof(base->name)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = base->name, .src = CLI_THEME_BASE_NAME, .cap = sizeof(base->name)});
         theme = base;
     }
     VerbaLinea text = mmgr_line_over(cell, THEME_TEXT);
@@ -470,10 +468,9 @@ static int theme_color(const CliViewCommandsCfg *args)
         return theme_refused_name("window-themes.no-color-named", "name", name);
     }
     Color color = EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = s_palette, .at = place);
-    if ((value[0] != '\0') &&
-        !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = value,
-                    .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = THEME_WORD}), .current = color,
-                    .color_pointer = &color))
+    if ((value[0] != '\0') && !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = value,
+                                          .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = THEME_WORD}),
+                                          .current = color, .color_pointer = &color))
     {
         return theme_refused_name("window-themes.no-color-reads", "name", value);
     }
@@ -696,8 +693,8 @@ int cli_theme_commands_command(const CliViewCommandsCfg *args)
         {
             continue;
         }
-        const int worded = (args->count >= s_commands[at].least) &&
-                           ((s_commands[at].least == 0u) || (args->words[0][0] != '\0'));
+        const int worded =
+            (args->count >= s_commands[at].least) && ((s_commands[at].least == 0u) || (args->words[0][0] != '\0'));
         if (!theme_ready(args, s_commands[at].own))
         {
             *args->ran_out = 0;

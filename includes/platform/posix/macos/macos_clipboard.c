@@ -174,9 +174,8 @@ int clipboard_units_put(const ClipboardUnitsCtx *args)
     const int made = clipboard_units_text_made();
     unsigned long long size = 0ULL;
     const char *const text = clipboard_units_text(&size);
-    const int put = made &&
-                    EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = text,
-                               .size = size, .out = NULL);
+    const int put = made && EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = text, .size = size,
+                                       .out = NULL);
     clipboard_units_pages_free();
     return put;
 }

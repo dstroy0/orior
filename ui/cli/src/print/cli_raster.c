@@ -4,10 +4,10 @@
 // resolution, in the system's monospace font. It uses the font's own bold and italic, or makes them from the regular
 // face. A page on its side turns onto the paper as it feeds
 #include "../../../../includes/arith/arith.h"
+#include "../../../../includes/font/font.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/regexp/regexp.h"
-#include "../../../../includes/font/font.h"
 #include "font_families.h"
 
 // the max bytes of a page's pixels, the max glyphs cached drawn, and the max coverage they cover

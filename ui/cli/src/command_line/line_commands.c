@@ -118,9 +118,8 @@ static int line_breakpoints_written(const char *full, const char *name, VerbaLin
         EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &json);
     }
     const unsigned long long length = (text != NULL) ? mmgr_line_finish(&json) : 0ULL;
-    const int written =
-        (length != 0ULL) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full,
-                                       .bytes = text, .size = length);
+    const int written = (length != 0ULL) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
+                                                       .path = full, .bytes = text, .size = length);
     g_platform_guard->buf_release(text, g_view_owner);
     if (!written)
     {
@@ -149,7 +148,8 @@ static int line_breakpoints_read(const char *full, const char *name, VerbaLinea 
                                                .count = 1u});
         return 0;
     }
-    const int read = EMBED_CALL(cli_breakpoints.read, CliBreakpointsCfg, .text = text, .size = size, .err_msg = err_msg);
+    const int read =
+        EMBED_CALL(cli_breakpoints.read, CliBreakpointsCfg, .text = text, .size = size, .err_msg = err_msg);
     g_platform_guard->buf_release(text, g_view_owner);
     return read;
 }

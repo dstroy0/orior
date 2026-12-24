@@ -584,8 +584,7 @@ static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int numbe
     }
     mmgr_line_put(out, "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
     const int whole = mmgr_line_ok(out);
-    const int put =
-        whole && pdf_stream(write, number, (const unsigned char *)cmap.cell, platform_text_size(&cmap), "");
+    const int put = whole && pdf_stream(write, number, (const unsigned char *)cmap.cell, platform_text_size(&cmap), "");
     platform_text_ended(&cmap);
     return put;
 }
@@ -802,8 +801,8 @@ static int pdf_sheet(PdfWrite *write, unsigned int at, unsigned int first, unsig
     return read;
 }
 
-// The pictures of the items listed, each path and page once. The rows go in a cell of their count, with one more than the
-// count of the objects of each page of a PDF. 1, or 0 where the pool cannot meet it
+// The pictures of the items listed, each path and page once. The rows go in a cell of their count, with one more than
+// the count of the objects of each page of a PDF. 1, or 0 where the pool cannot meet it
 static int pdf_pictures_listed(PdfWrite *write)
 {
     unsigned int count = 0u;
@@ -833,15 +832,15 @@ static int pdf_pictures_listed(PdfWrite *write)
         unsigned int objects = 0u;
         write->sheet[at] = pdf_sheet(write, at, 0u, &objects) ? objects + 1u : 0u;
         char path[PATH_MAX_LEN];
-        const int reads =
-            (write->sheet[at] != 0u) || (pdf_picture_path(write, at, path) && latex_picture_reads(path));
+        const int reads = (write->sheet[at] != 0u) || (pdf_picture_path(write, at, path) && latex_picture_reads(path));
         write->framed[at] = reads ? 0u : 1u;
     }
     return 1;
 }
 
-// The JPEG file at `path` with the head `head` as the image object `number`. Its bytes go in as they are, and the reader
-// of the PDF decodes them. The Adobe form of CMYK takes its samples inverted. 1, or 0 where the file does not read
+// The JPEG file at `path` with the head `head` as the image object `number`. Its bytes go in as they are, and the
+// reader of the PDF decodes them. The Adobe form of CMYK takes its samples inverted. 1, or 0 where the file does not
+// read
 static int pdf_jpeg(PdfWrite *write, unsigned int number, const char *path, const JpegHead *head)
 {
     unsigned long long size = 0ULL;
@@ -860,9 +859,9 @@ static int pdf_jpeg(PdfWrite *write, unsigned int number, const char *path, cons
         mmgr_line_decimal(out, head->width, 1u);
         mmgr_line_put(out, " /Height ");
         mmgr_line_decimal(out, head->height, 1u);
-        mmgr_line_put(out, (head->components == 1u) ? " /ColorSpace /DeviceGray"
-                                                    : ((head->components == 3u) ? " /ColorSpace /DeviceRGB"
-                                                                                : " /ColorSpace /DeviceCMYK"));
+        mmgr_line_put(out, (head->components == 1u)
+                               ? " /ColorSpace /DeviceGray"
+                               : ((head->components == 3u) ? " /ColorSpace /DeviceRGB" : " /ColorSpace /DeviceCMYK"));
         mmgr_line_put(out, head->inverted ? " /Decode [1 0 1 0 1 0 1 0]" : "");
         mmgr_line_put(out, " /BitsPerComponent 8 /Filter /DCTDecode /Length ");
         mmgr_line_decimal(out, got, 1u);
@@ -876,8 +875,8 @@ static int pdf_jpeg(PdfWrite *write, unsigned int number, const char *path, cons
 }
 
 // The picture at the place `at` as an image of the PDF, at the size of its file. The page of a PDF goes in as a form,
-// with its objects from `first`. A file that does not read gives one white pixel. 1, or 0 where the pool cannot meet the
-// cells, or where a file changed under the write
+// with its objects from `first`. A file that does not read gives one white pixel. 1, or 0 where the pool cannot meet
+// the cells, or where a file changed under the write
 static int pdf_picture(PdfWrite *write, unsigned int at, unsigned int first)
 {
     char path[PATH_MAX_LEN];
@@ -954,11 +953,12 @@ static void pdf_page_put(PdfWrite *write, unsigned int page, VerbaLinea *content
             pdf_rectangle(content, place[0], place[1], place[2] - place[0], place[3] - place[1]);
             mmgr_line_put(content, " re f\n");
         }
-        const int framed = (item.type == CLI_PREVIEW_ITEM_PICTURE) && (write->framed[pdf_picture_of(write, &item)] != 0u);
+        const int framed =
+            (item.type == CLI_PREVIEW_ITEM_PICTURE) && (write->framed[pdf_picture_of(write, &item)] != 0u);
         if (((item.type == CLI_PREVIEW_ITEM_BOX) && (item.stroke != CLI_PREVIEW_ROLE_NONE)) || framed)
         {
-            // The border inside the box, its line's middle half its width in from each side. A picture that does not read
-            // has the frame that the window draws in its place
+            // The border inside the box, its line's middle half its width in from each side. A picture that does not
+            // read has the frame that the window draws in its place
             pdf_ink(content, framed ? item.role : item.stroke, "RG ");
             pdf_number(content, border);
             mmgr_line_put(content, " w ");
@@ -1079,8 +1079,8 @@ static int pdf_document(PdfWrite *write, const char *title)
     const CliPreviewItems *const items = write->items;
     VerbaLinea *const out = &write->out.line;
     // 1 is the catalog, 2 the page tree and 3 the information. Five objects follow for each file that a run uses,
-    // and one for each picture. Then come the objects of the pages of a PDF among the pictures. Last come a page and its
-    // contents for each page
+    // and one for each picture. Then come the objects of the pages of a PDF among the pictures. Last come a page and
+    // its contents for each page
     unsigned int fonts = 0u;
     char resources[16u * LATEX_FILES];
     VerbaLinea named = {resources, sizeof(resources), 0ULL};

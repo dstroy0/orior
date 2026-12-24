@@ -45,7 +45,7 @@ static const PreviewEnding s_endings[] = {
     {"htm", CLI_PREVIEW_HTML},      {"xhtml", CLI_PREVIEW_HTML},        {"css", CLI_PREVIEW_CSS},
     {"svg", CLI_PREVIEW_SVG},       {"mmd", CLI_PREVIEW_MERMAID},       {"mermaid", CLI_PREVIEW_MERMAID},
     {"tex", CLI_PREVIEW_LATEX},     {"latex", CLI_PREVIEW_LATEX},       {"ltx", CLI_PREVIEW_LATEX},
-    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS}, {"pdf", CLI_PREVIEW_PDF},
+    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS},     {"pdf", CLI_PREVIEW_PDF},
 };
 
 // the modes' words, as the setting saves them and the command reads them, in the modes' order
@@ -762,16 +762,16 @@ static int preview_laid_out(void)
     return (s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX) || preview_sheets();
 }
 
-// The bound PDF file under `root`, the tree's top, looked at, and its pages laid out where the file changed. A file that
-// does not read, as one that a program still writes, leaves the pages as they are until its next change. 1 where the
-// pages went out again
+// The bound PDF file under `root`, the tree's top, looked at, and its pages laid out where the file changed. A file
+// that does not read, as one that a program still writes, leaves the pages as they are until its next change. 1 where
+// the pages went out again
 static int preview_file_looked(const char *root)
 {
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_preview.path, .cap = PATH_MAX_LEN});
-    const unsigned long long name =
-        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = s_preview.path, .at = length, .set = "/");
+    const unsigned long long name = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
+                                               .text = s_preview.path, .at = length, .set = "/");
     VerbaLinea line = {path, sizeof(path), 0ULL};
     if (!EMBED_CALL(folder_found, PreviewCtx, .text = root, .folder_out = folder))
     {
@@ -839,8 +839,8 @@ int cli_preview_step(const CliPreviewCfg *args)
         return redrawn;
     }
     // an export of another file can choose other faces, and the pages then lay out again with their own
-    s_preview.positioned = s_preview.positioned && ((s_preview.type != CLI_PREVIEW_LATEX) ||
-                                                    (s_preview.face_changes == latex_faces_changes()));
+    s_preview.positioned = s_preview.positioned &&
+                           ((s_preview.type != CLI_PREVIEW_LATEX) || (s_preview.face_changes == latex_faces_changes()));
     Position cursor = {0ULL, 0ULL};
     const int cursor_read =
         EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_preview.key, .cursor = &cursor);
@@ -983,9 +983,8 @@ unsigned int cli_preview_item_first(const CliPreviewItemCfg *args)
                                 .dst = &here,
                                 .bytes = sizeof(here)});
     }
-    const unsigned int paged = (s_preview.items.pages != 0u)
-                                   ? item_of_page(cli_preview_page_of(&s_preview.items, args->top_px))
-                                   : here.item;
+    const unsigned int paged =
+        (s_preview.items.pages != 0u) ? item_of_page(cli_preview_page_of(&s_preview.items, args->top_px)) : here.item;
     return (paged < here.item) ? paged : here.item;
 }
 
@@ -1044,7 +1043,7 @@ int cli_preview_scroll_key(const CliPreviewScrollCfg *args)
         int rows;
         int rectangles;
         int end;
-    } s_keys[8] = {{"Down", 1, 0, 0}, {"Up", -1, 0, 0},     {"PageDown", -1, 1, 0}, {"PageUp", 1, -1, 0},
+    } s_keys[8] = {{"Down", 1, 0, 0},  {"Up", -1, 0, 0},       {"PageDown", -1, 1, 0}, {"PageUp", 1, -1, 0},
                    {"Home", 0, 0, -1}, {"Mod+Home", 0, 0, -1}, {"End", 0, 0, 1},       {"Mod+End", 0, 0, 1}};
     for (unsigned int at = 0u; preview_sheets() && (args->name != NULL) && (at < 8u); at += 1u)
     {

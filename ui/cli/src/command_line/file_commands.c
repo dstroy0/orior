@@ -13,8 +13,8 @@
 #include "../editor/files.h"
 #include "view_layout.h"
 
-#include "../../../../includes/comms/comms.h"
 #include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/comms/comms.h"
 #include "../../../../includes/files/files_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/system_calls/system_calls.h"

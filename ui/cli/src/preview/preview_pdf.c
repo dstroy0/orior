@@ -67,10 +67,11 @@ int cli_preview_pdf_layout(const CliPreviewPdfCfg *args)
         return 0;
     }
     const unsigned int pages = (head.pages < SHEET_MOST) ? head.pages : SHEET_MOST;
-    float(*const sizes)[2] =
+    float (*const sizes)[2] =
         g_platform_guard->temporary_buf_alloc((unsigned long long)pages * sizeof(sizes[0]), g_preview_owner);
-    int read = (sizes != NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .head = &head,
-                                              .sizes = sizes, .sizes_most = pages, .owner = g_preview_owner) == PDF_READ);
+    int read =
+        (sizes != NULL) && (EMBED_CALL(formats_pdf.head, PdfCfg, .bytes = bytes, .size = size, .head = &head,
+                                       .sizes = sizes, .sizes_most = pages, .owner = g_preview_owner) == PDF_READ);
     // a path is below PATH_MAX_LEN bytes
     const unsigned int path_bytes =
         (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
