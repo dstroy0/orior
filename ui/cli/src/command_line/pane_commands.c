@@ -11,6 +11,7 @@
 #include "file_commands.h"
 #include "job_commands.h"
 #include "line_commands.h"
+#include "notebook_commands.h"
 #include "place_commands.h"
 #include "project_commands.h"
 #include "save_commands.h"
@@ -324,7 +325,8 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
             cli_file_commands_command(args) || cli_project_commands_command(args) || cli_tab_commands_command(args) ||
             cli_line_commands_command(args) || cli_job_commands_command(args) || cli_save_commands_command(args) ||
             cli_tool_commands_command(args) || cli_comment_commands_command(args) || cli_theme_commands_command(args) ||
-            cli_place_commands_command(args) || cli_print_form_command(args) || cli_debug_commands_command(args));
+            cli_place_commands_command(args) || cli_print_form_command(args) || cli_debug_commands_command(args) ||
+            cli_notebook_commands_command(args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)

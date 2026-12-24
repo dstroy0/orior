@@ -1,0 +1,273 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// notebook_commands.c: the commands of a tab that is a notebook. The menu of a cell knows its own commands, and gets
+// each name that is not Open As or the kernel
+#include "notebook_commands.h"
+
+#include "place_commands.h"
+#include "save_commands.h"
+#include "tab_commands.h"
+#include "view_opens.h"
+
+#include "../notebooks/notebook_cells.h"
+#include "../notebooks/notebook_edit.h"
+#include "../notebooks/notebook_kernel.h"
+
+#include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/system_calls/system_calls.h"
+#include "../../../../includes/text/text.h"
+
+// the size of a view that opens here. The window gives the view its own size as it takes the view
+#define NOTEBOOK_ROWS 24u
+#define NOTEBOOK_COLUMNS 80u
+
+static int s_shown;
+static unsigned int s_width;
+
+// what the open of a notebook reads from the text of its view
+typedef struct
+{
+    const char *key;
+    const char *path;
+    VerbaLinea *err_msg;
+    int opened;
+} NotebookOpen;
+
+static int notebook_is(const char *one, const char *other)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = LABEL_MAX_LEN});
+}
+
+// the text of `err_msg` as the notice of a refusal, or `other` where it is empty. Always 0
+static int notebook_refused(VerbaLinea *err_msg, const char *why, const char *other)
+{
+    const int known = mmgr_line_finish(err_msg) != 0ULL;
+    notice_post(&(NoticesCfg){.text = known ? why : other, .failed = 1});
+    return 0;
+}
+
+static int notebook_not_opened(void)
+{
+    notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-open-file"), .failed = 1});
+    return 0;
+}
+
+// the question for the words of the command, which keeps the word that it has
+static int notebook_asked(const CliViewCommandsCfg *args)
+{
+    return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name,
+                      .given = (args->count != 0u) ? args->words[0] : NULL);
+}
+
+static int notebook_modeled(const char *key)
+{
+    return EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
+}
+
+// the key of the view on display into `key`, empty where no view is on display
+static void notebook_displayed(char key[NAME_MAX_LEN])
+{
+    const int displayed = editor_view_displayed();
+    // the view on display is among the views where it is not negative
+    if ((displayed < 0) || !editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}))
+    {
+        key[0] = '\0';
+    }
+}
+
+// ---- r2d ----
+
+// the program r2d, which is in the folder of this program, into `path`. 1, or 0 where the path is too long
+static int r2d_program(char path[PATH_MAX_LEN])
+{
+    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = path,
+                    .capacity_bytes = PATH_MAX_LEN))
+    {
+        return 0;
+    }
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
+    line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
+                         .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}), .set = "/\\");
+    mmgr_line_put(&line, "r2d");
+    mmgr_line_put(&line, g_system_facts.program_end);
+    return mmgr_line_finish(&line) != 0ULL;
+}
+
+// r2d started on the file `path` of the tree, at the width of the window of tab. 1, or 0 with a notice
+static int r2d_started(const char *path)
+{
+    const char *const root = command_line_root();
+    char program[PATH_MAX_LEN];
+    char pixels[16];
+    VerbaLinea wide = mmgr_line_over(pixels, sizeof(pixels));
+    mmgr_line_decimal(&wide, s_width, 1u);
+    (void)mmgr_line_finish(&wide);
+    const PlatformSetting settings[2u] = {{"ORIOR_ROOT", root}, {"ORIOR_R2D_WIDTH", pixels}};
+    const char *const words[3u] = {program, path, NULL};
+    unsigned int id = 0u;
+    // r2d starts outside the job of tab, which ends each process in it. Thus r2d runs on after tab lets it go
+    const int started = (root != NULL) && r2d_program(program) &&
+                        EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id,
+                                   .settings = settings, .count = (s_width != 0u) ? 2u : 1u);
+    return started || notebook_not_opened();
+}
+
+// ---- Open As ----
+
+// The file `path` of the tree in a tab of its own. A far file waits for its text, and the window opens it as the text
+// comes
+static void notebook_tab_opened(const char *path)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_place_commands_left();
+    const int opened = view_file_open(command_line_root(), path, NOTEBOOK_ROWS, NOTEBOOK_COLUMNS, NULL, &err_msg);
+    if (opened == VIEW_FILE_WAITS)
+    {
+        (void)cli_view_opens_file(path);
+    }
+    else if (opened >= 0)
+    {
+        cli_place_commands_came();
+        s_shown = 1;
+    }
+}
+
+static void notebook_text_opened(const EachTextLengthCfg *args)
+{
+    NotebookOpen *const open = args->context;
+    open->opened = EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = open->key,
+                              .path = open->path, .text = args->text, .size = args->length, .err_msg = open->err_msg);
+}
+
+// The view under `key` as a notebook, from its text. 1, or 0 with a notice where the text reads as no notebook. The
+// view then stays as text
+static int notebook_opened(const char *key, const char *path)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    NotebookOpen open = {key, path, &err_msg, 0};
+    const int read =
+        EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = notebook_text_opened, .context = &open);
+    return (read && open.opened) ||
+           notebook_refused(&err_msg, why, command_line_message("window-notice.cannot-open-file"));
+}
+
+// the view under `key` as text again. The cells go into its text first, and where they do not, the notebook stays. 1,
+// or 0 with a notice
+static int notebook_closed(const char *key)
+{
+    if (!cli_save_commands_notebook(key))
+    {
+        return 0;
+    }
+    EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = key);
+    return 1;
+}
+
+// The words are the key of a tab or the path of a file, then `text`, `notebook`, `skeleton` or `game`. With one word
+// the tab becomes a notebook, or text where it is a notebook. A file that no tab has opens in a tab first
+static int notebook_open_as(const CliViewCommandsCfg *args)
+{
+    const char *const kind = (args->count > 1u) ? args->words[1] : "";
+    const int skeleton = notebook_is(kind, "skeleton") || notebook_is(kind, "game");
+    if ((kind[0] != '\0') && !skeleton && !notebook_is(kind, "notebook") && !notebook_is(kind, "text"))
+    {
+        return notebook_asked(args);
+    }
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    if (!editor_view_key(&(ViewAtCfg){.at = cli_tab_commands_at(args->words[0]), .key_out = key}))
+    {
+        VerbaLinea line = {key, sizeof(key), 0ULL};
+        mmgr_line_put(&line, VIEW_KEY_HEAD);
+        mmgr_line_put(&line, args->words[0]);
+        if (mmgr_line_finish(&line) == 0ULL)
+        {
+            return notebook_not_opened();
+        }
+        if (cli_tab_commands_at(key) >= editor_view_count())
+        {
+            notebook_tab_opened(args->words[0]);
+        }
+    }
+    const unsigned int at = cli_tab_commands_at(key);
+    if ((at >= editor_view_count()) || !view_path_at(&(ViewAtCfg){.at = at, .path_out = path}))
+    {
+        return notebook_not_opened();
+    }
+    // the tab is a notebook or text, one of the two at a time. A skeleton or a game also opens in r2d
+    const int modeled = notebook_modeled(key);
+    const int notebook = (kind[0] != '\0') ? notebook_is(kind, "notebook") : !modeled;
+    int done = 1;
+    if (notebook != modeled)
+    {
+        done = notebook ? notebook_opened(key, path) : notebook_closed(key);
+    }
+    done = done && (!skeleton || r2d_started(path));
+    // the tabs are fewer than an int counts
+    if ((int)at != editor_view_displayed())
+    {
+        view_show(&(ViewAtCfg){.at = at});
+    }
+    s_shown = 1;
+    return done;
+}
+
+// ---- the kernel and the cells ----
+
+// the kernel that the word names for the notebook on display
+static int notebook_kernel(const CliViewCommandsCfg *args)
+{
+    char key[NAME_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    notebook_displayed(key);
+    return EMBED_CALL(cli_notebook_kernel_pick.pick, CliNotebookKernelPickCfg, .key = key, .name = args->words[0],
+                      .err_msg = &err_msg) ||
+           notebook_refused(&err_msg, why, args->name);
+}
+
+// a row of the menu of a cell, for the notebook that the word names or the one on display
+static int notebook_cell(const CliViewCommandsCfg *args)
+{
+    char key[NAME_MAX_LEN];
+    notebook_displayed(key);
+    return EMBED_CALL(cli_notebook_edit_menu.command, CliNotebookEditMenuCfg,
+                      .key = (args->count != 0u) ? args->words[0] : key, .cell = CLI_NOTEBOOK_NONE,
+                      .output = CLI_NOTEBOOK_NONE, .menu_word = args->name);
+}
+
+int cli_notebook_commands_command(const CliViewCommandsCfg *args)
+{
+    const int open_as = notebook_is(args->name, "tab-open-as");
+    if (open_as || notebook_is(args->name, "notebook-kernel"))
+    {
+        *args->ran_out = (args->count == 0u) ? notebook_asked(args)
+                         : open_as           ? notebook_open_as(args)
+                                             : notebook_kernel(args);
+        return 1;
+    }
+    if (EMBED_CALL(cli_notebook_edit_menu.named, CliNotebookEditMenuCfg, .menu_word = args->name))
+    {
+        *args->ran_out = notebook_cell(args);
+        return 1;
+    }
+    return 0;
+}
+
+int cli_notebook_commands_shown_taken(void)
+{
+    const int shown = s_shown;
+    s_shown = 0;
+    return shown;
+}
+
+void cli_notebook_commands_width(unsigned int width)
+{
+    s_width = width;
+}

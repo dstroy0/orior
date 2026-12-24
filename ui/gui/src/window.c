@@ -197,16 +197,8 @@ static void window_theme_image_draw(const GuiWindowCtx *args);
 static int window_setting_on(const GuiWindowCtx *args);
 static unsigned int window_tool_named(const GuiWindowCtx *args);
 static int window_displayed_place(const GuiWindowCtx *args);
-// The notebook of a tab (window.c). First whether `name` is one of its commands, and the command run: 1
-// where it ran, 2 where it refused with a notice. Then the model under `key` closed as its tab closes.
-// Last, the models' step and the view that follows the tab on display
-static int window_notebook_is(const GuiWindowCtx *args);
-static int window_notebook_run(const GuiWindowCtx *args);
-static void window_notebook_closed(const GuiWindowCtx *args);
+// the step of the models of the notebooks, and the view that follows the tab on display
 static void window_notebook_follow(const GuiWindowCtx *args);
-// r2d started on the file at `name` from the top of the tree, a program of its own that tab lets go
-// (window.c). 1, or 0 with a notice
-static int window_r2d_started(const GuiWindowCtx *args);
 static void window_margin_step(const GuiWindowCtx *args);
 static void window_joined_notice(const GuiWindowCtx *args);
 static void window_failed_notice(const GuiWindowCtx *args);
@@ -2565,11 +2557,6 @@ static int window_command_run(const GuiWindowCtx *args)
         // a refactor of its own kind at the cursor or over the choice
         ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window,
                          .value = EMBED_CALL(window_refactor_kind, GuiWindowCtx, .name = name));
-    }
-    else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
-    {
-        ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                         .count = args->count) == 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-definition") ||
@@ -6887,49 +6874,12 @@ void gui_window_preferences_input(const GuiWindowInputTypeCfg *args)
     window_frames_given();
 }
 
-// A tab's file as a notebook. The tab stays a view of the file's text, and the notebook's model
-// opens under the same key. The notebook view shows over the editor while the tab with a model shows. A save puts the
-// model's text into the view first, and the view writes the file as it writes any file. Open As Text puts the model's
-// text into the view and closes the model
-
-// what the model's open reads from the text of the tab's view
-typedef struct
-{
-    const char *key;
-    const char *path;
-    VerbaLinea *err_msg;
-    int opened;
-} WindowNotebookOpen;
-
-// the text of the view, opened as the model under the view's key
-static void window_notebook_text_opened(const EachTextLengthCfg *args)
-{
-    WindowNotebookOpen *const open = args->context;
-    open->opened = EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = open->key,
-                              .path = open->path, .text = args->text, .size = args->length, .err_msg = open->err_msg);
-}
-
-// The model under `key` closed with its view, as its tab closes. The model's changes go with it, as a tab's text
-// changes go with the tab
-static void window_notebook_closed(const GuiWindowCtx *args)
-{
-    if (!EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = args->key))
-    {
-        return;
-    }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = args->key, .cap = NAME_MAX_LEN}) &&
-        (args->window->work.open == &gui_notebook_table))
-    {
-        EMBED_CALL(window_work.close, WorkCfg, .work = &args->window->work, .frame = &args->window->frame);
-    }
-    EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = args->key);
-}
-
 // The step of the models, and the view that follows the tab on display. The notebook view opens over the tab whose
 // key has a model, where no other view is over the editor. It closes where the tab on display has no model
 static void window_notebook_follow(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
+    cli_notebook_commands_width(window->frame.width);
     if (EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL))
     {
         window->pending = 1;
@@ -6952,132 +6902,6 @@ static void window_notebook_follow(const GuiWindowCtx *args)
         EMBED_CALL(window_work.close, WorkCfg, .work = &args->window->work, .frame = &window->frame);
         window->pending = 1;
     }
-}
-
-// The tab under `key`, the file at `value` from the tree's top, opened as a notebook from its view's text: 1. A text
-// that reads as no notebook stays as text, with why in a notice: 0
-EMBED_INLINE int window_notebook_opened(const GuiWindowCtx *args)
-{
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    WindowNotebookOpen open = {args->key, args->value, &err_msg, 0};
-    const int read = EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
-                                .each = window_notebook_text_opened, .context = &open);
-    if (!read || !open.opened)
-    {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.cannot-open-file"),
-            .failed = 1});
-        return 0;
-    }
-    return 1;
-}
-
-// Open As with `words`, `count` of them: the tab's key, then `text`, `notebook`, `skeleton` or `game`. Without it the
-// tab opens as a notebook, or as text where it is one. A key that no tab has is a file's path from the tree's top. Its
-// view's key is the key, and the file opens in a tab first. 1 where the tab opened as asked, 2 where the command
-// refused with a notice
-EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    char key[NAME_MAX_LEN];
-    char path[PATH_MAX_LEN];
-    VerbaLinea line = {key, sizeof(key), 0ULL};
-    const unsigned int named = cli_tab_commands_at(args->words[0]);
-    if (!editor_view_key(&(ViewAtCfg){.at = named, .key_out = key}))
-    {
-        mmgr_line_put(&line, VIEW_KEY_HEAD);
-        mmgr_line_put(&line, args->words[0]);
-        (void)mmgr_line_finish(&line);
-    }
-    // a file that no tab has opens in a tab of its own first
-    if ((named >= editor_view_count()) && (cli_tab_commands_at(key) >= editor_view_count()))
-    {
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->words[0], .place = NULL);
-    }
-    const unsigned int at = cli_tab_commands_at(key);
-    if ((at >= editor_view_count()) || !view_path_at(&(ViewAtCfg){.at = at, .path_out = path}))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-open-file"), .failed = 1});
-        return 2;
-    }
-    const int modeled = EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
-    const int notebook =
-        (args->count > 1u) ? EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "notebook") : !modeled;
-    const int skeleton =
-        (args->count > 1u) && (EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "skeleton") ||
-                               EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "game"));
-    if ((args->count > 1u) && !notebook && !skeleton &&
-        !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "text"))
-    {
-        // a word that is none of them: the box of the words opens for a person, else a notice names the words it takes
-        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name) ? 1 : 2;
-    }
-    // the tab is a notebook or text, one of the two at a time, and a skeleton or a game also opens in r2d
-    int done = 1;
-    if (notebook && !modeled)
-    {
-        done = EMBED_CALL(window_notebook_opened, GuiWindowCtx, .key = key, .value = path);
-    }
-    else if (!notebook && modeled)
-    {
-        done = cli_save_commands_notebook(key);
-        if (done)
-        {
-            EMBED_CALL(window_notebook_closed, GuiWindowCtx, .window = window, .key = key);
-            EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
-        }
-    }
-    // a skeleton or a game opens in r2d, a program of its own, and the tab stays a view of its text
-    done = done && (!skeleton || EMBED_CALL(window_r2d_started, GuiWindowCtx, .window = window, .name = path));
-    if ((int)at != editor_view_displayed())
-    {
-        EMBED_CALL(window_tab_show, GuiWindowCtx, .window = window, .at = at);
-    }
-    EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
-    return done ? 1 : 2;
-}
-
-// whether `name` is a notebook's command: Open As, or a row of a cell's menu or of the kernels' menu
-static int window_notebook_is(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "tab-open-as") ||
-           EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "notebook-kernel") ||
-           EMBED_CALL(cli_notebook_edit_menu.named, CliNotebookEditMenuCfg, .menu_word = args->name);
-}
-
-// The notebook's command `name` with its `words`, `count` of them. Open As opens a tab as text or as a notebook. A row
-// of a cell's menu runs with the notebook's key, and a row of the kernels' menu with the kernel's name. 1 where it ran,
-// 2 where it refused with a notice
-static int window_notebook_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    window->pending = 1;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-open-as"))
-    {
-        return (args->count == 0u)
-                   ? (EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name) ? 1 : 2)
-                   : EMBED_CALL(window_notebook_open_as, GuiWindowCtx, .window = window, .name = name,
-                                .words = args->words, .count = args->count);
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "notebook-kernel"))
-    {
-        if ((args->count != 0u) && EMBED_CALL(cli_notebook_kernel_pick.pick, CliNotebookKernelPickCfg,
-                                              .key = gui_notebook_shown(), .name = args->words[0], .err_msg = &err_msg))
-        {
-            return 1;
-        }
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : name, .failed = 1});
-        return 2;
-    }
-    const char *const key = (args->count != 0u) ? args->words[0] : gui_notebook_shown();
-    return EMBED_CALL(cli_notebook_edit_menu.command, CliNotebookEditMenuCfg, .key = key, .cell = CLI_NOTEBOOK_NONE,
-                      .output = CLI_NOTEBOOK_NONE, .menu_word = name)
-               ? 1
-               : 2;
 }
 
 // The window's own pointer, which a command drives, and the shape of the pointer. It also finds
@@ -8282,7 +8106,8 @@ static void window_tab_wish_done(const GuiWindowCtx *args)
     const unsigned int wish = cli_tab_commands_wish_taken();
     const int bookmarks = cli_line_commands_menu_taken();
     const int processes = cli_debug_commands_menu_taken();
-    if ((wish & CLI_TAB_WISH_SHOWN) != 0u)
+    const int opened_as = cli_notebook_commands_shown_taken();
+    if (((wish & CLI_TAB_WISH_SHOWN) != 0u) || opened_as)
     {
         EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
         EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
@@ -8740,55 +8565,6 @@ void gui_window_preferences_given(const GuiWindowCfg *args)
     window_preferences_given_called(args);
     window_frames_given();
 }
-
-// R2d, the skeleton editor and the game editor of reddo2d, started on a file. R2d is a program of its
-// own with its own window. It reads and writes the file itself, and keeps its own undo. Tab starts it beside the
-// program of tab and lets it go: no link joins the two
-
-// The path of r2d, beside the program of tab, into `path`, sized for PATH_MAX_LEN. 1, or 0 where it does not fit
-static int window_r2d_program(char *path)
-{
-    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = path,
-                    .capacity_bytes = PATH_MAX_LEN))
-    {
-        return 0;
-    }
-    const unsigned long long folder =
-        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}), .set = "/\\");
-    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
-    line.at = folder;
-    mmgr_line_put(&line, "r2d");
-    mmgr_line_put(&line, g_system_facts.program_end);
-    return mmgr_line_finish(&line) != 0ULL;
-}
-
-static int window_r2d_started(const GuiWindowCtx *args)
-{
-    const char *const root = command_line_root();
-    char program[PATH_MAX_LEN];
-    // r2d opens at the width of the window of tab
-    char pixels[16];
-    VerbaLinea wide = mmgr_line_over(pixels, sizeof(pixels));
-    mmgr_line_decimal(&wide, args->window->frame.width, 1u);
-    (void)mmgr_line_finish(&wide);
-    const PlatformSetting settings[2u] = {{"ORIOR_ROOT", root}, {"ORIOR_R2D_WIDTH", pixels}};
-    const char *const words[3u] = {program, args->name, NULL};
-    unsigned int id = 0u;
-    // r2d starts outside the job of tab, which ends each process in it, and thus r2d runs on after tab lets it go
-    const int started = (root != NULL) && window_r2d_program(program) &&
-                        EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id,
-                                   .settings = settings, .count = 2u);
-    if (!started)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-open-file"), .failed = 1});
-    }
-    return started;
-}
-
-// The View menu's switches and tool views, the breakpoints and the debugger, the marks, the print and
-// the PDF of a TeX file. Also the line history, the workspace's folders, the clone of a repository, the trust and the
-// jobs.
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
 // without one. It goes into its setting and takes effect at once. A tool view opens the side_menu tool it names. It
