@@ -358,6 +358,7 @@
       ["RaggedRight", "ragged", "left", "RaggedRightRightskip"],
       ["RequirePackage", "package"],
       ["S", "char", 167],
+      ["SetProtrusion", "protrusion"],
       ["TeX", "logo"],
       ["aa", "char", 229],
       ["addlinespace", "linespace", "defaultaddspace"],
@@ -455,6 +456,7 @@
       ["mbox", "mbox"],
       ["mdseries", "series"],
       ["medskip", "skipamount", "medskipamount"],
+      ["microtypesetup", "microtype"],
       ["midrule", "tablerule", "lightrulewidth", "aboverulesep", "belowrulesep"],
       ["newblock", "space"],
       ["newcommand", "define"],
@@ -1148,6 +1150,7 @@
       ],
       "classicthesis": [
         "\\@thesisheads",
+        "\\RequirePackage{microtype}",
         "\\linespread{1.05}",
         "\\@captionbox",
         "\\captionsetup{font=small}",
@@ -1171,6 +1174,17 @@
         "\\LTright=\\fill",
         "\\LTpre=\\bigskipamount",
         "\\LTpost=\\bigskipamount"
+      ],
+      "microtype": [
+        "\\SetProtrusion{encoding = *}{A = {50,50}, F = {,50}, J = {50,}, K = {,50}, L = {,50}, T = {50,50}, V = {50,50},",
+        "W = {50,50}, X = {50,50}, Y = {50,50}, k = {,50}, r = {,50}, v = {50,50}, w = {50,50}, x = {50,50}, y = {,50},",
+        "1 = {50,50}, 4 = {50,50}, 7 = {50,50}, . = {,700}, {,} = {,500}, : = {,500}, ; = {,300}, ! = {,100}, ? = {,100},",
+        "@ = {50,50}, ~ = {200,250}, \\% = {50,50}, * = {200,200}, + = {250,250}, ( = {100,}, ) = {,200}, / = {100,200},",
+        "- = {500,500}, – = {200,200}, — = {150,150}, ‘ = {300,400}, ’ = {300,400}, “ = {300,300},",
+        "” = {300,300}, Æ = {50,}, _ = {100,100}, ‚ = {400,400}, „ = {400,400}, ‹ = {400,300},",
+        "› = {300,400}, « = {200,200}, » = {200,200}, ¡ = {100,}, ¿ = {100,}, < = {200,100}, > = {100,200}}",
+        "\\microtypesetup{protrusion=true}",
+        "\\microtypesetup{\\@curroptions}"
       ],
       "ragged2e": [
         "\\CenteringLeftskip=0pt plus 2em",

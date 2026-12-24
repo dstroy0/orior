@@ -286,6 +286,11 @@ static const unsigned int s_block_lengths[LAY_BLOCK_LENGTHS] = {
 #define LAY_CENTER 2u
 #define LAY_RIGHT 3u
 
+// The characters that can hang into the margins, up to the marks of the general punctuation, and the two sides
+#define LAY_HANG_CODES 0x2080u
+#define LAY_HANG_LEFT 0u
+#define LAY_HANG_RIGHT 1u
+
 // the families and the shapes of the text's type
 #define LAY_ROMAN 0u
 #define LAY_SANS 1u
@@ -414,7 +419,8 @@ typedef struct
 // alone is `bare`. Then the penalty of a break after it, as TeX gives one inside a formula.
 //
 // A piece of a word that a line can end after has `hyphenated` set. A line that ends there is wider by `hyphen`, 0
-// where the piece ends in a hyphen of its own
+// where the piece ends in a hyphen of its own. A line that starts at a piece hangs by `hang_left` into the margin, and
+// one that ends there by `hang_right`
 typedef struct
 {
     unsigned int first;
@@ -433,6 +439,8 @@ typedef struct
     int penalty;
     int hyphenated;
     int hyphen;
+    int hang_left;
+    int hang_right;
 } LayWord;
 
 // A place inside a word where a line can break: the glyph after it, counted in the word. Where that glyph is a
@@ -965,6 +973,8 @@ typedef struct
     int toc_page_linked;
     unsigned int family_scale[3];
     int family_oldstyle[3];
+    int hangs;
+    short hang[LAY_HANG_CODES][2];
     int ex;
     int nobreak;
     int penalties[LAY_PENALTIES];
@@ -2648,6 +2658,27 @@ static void notes_flush(int all);
 static void float_set(unsigned int kind, const unsigned int option[2], unsigned int body, unsigned int end,
                       unsigned int depth);
 
+// How far the glyph `glyph` hangs into the margin where it is at the side `side` of a line. The state holds the part of
+// its width for each character, in thousandths. Math, code and a raised mark do not hang
+static int glyph_hang(const LatexPlaced *glyph, unsigned int side)
+{
+    const int hangs = s_lay.hangs && (glyph->code != 0u) && (glyph->code < LAY_HANG_CODES) && (glyph->y == 0) &&
+                      (glyph->face != LATEX_FACE_MATH) && (glyph->face != LATEX_FACE_CODE);
+    // the part is a thousand at most, thus the hang is a part of the width
+    return hangs ? (int)(((long long)glyph->width * s_lay.hang[glyph->code][side]) / 1000LL) : 0;
+}
+
+// how far the word `word` hangs into the margin where a line starts with it, or ends with it, by `side`
+static int word_hang(const LayWord *word, unsigned int side)
+{
+    if (word->count == 0u)
+    {
+        return 0;
+    }
+    const unsigned int at = word->first + ((side == LAY_HANG_RIGHT) ? word->count - 1u : 0u);
+    return glyph_hang(&g_cli_latex.placed[at], side);
+}
+
 // the words from `from` to before `to` set as one line of the open paragraph. The call justifies the line where
 // `justify`, takes it as the paragraph's first when `first`, and sets it out by `align`
 static void line_set(unsigned int from, unsigned int to, int first, int justify, unsigned int align)
@@ -2674,6 +2705,12 @@ static void line_set(unsigned int from, unsigned int to, int first, int justify,
         height = (word->height > height) ? word->height : height;
         depth = (word->depth > depth) ? word->depth : depth;
     }
+    // the ends of the line hang into the margins. An indent or a label before the first word keeps its start in place
+    const int held = first && ((indent != 0) || s_lay.label_pending);
+    const int hang = (held || (from >= to)) ? 0 : word_hang(&s_words[from], LAY_HANG_LEFT);
+    // the last line ends in the fill of \parfillskip, and no glyph hangs past a fill
+    const int filled = !justify && ((align == LAY_JUSTIFY) || (align == LAY_LEFT));
+    natural -= hang + ((filled || (from >= to)) ? 0 : word_hang(&s_words[to - 1u], LAY_HANG_RIGHT));
     // a title that titlesec sets holds a \strut, seven tenths of \baselineskip above its baseline and three below
     if (s_lay.para_strut)
     {
@@ -2702,7 +2739,7 @@ static void line_set(unsigned int from, unsigned int to, int first, int justify,
     {
         label_emit(baseline);
     }
-    long long x = (long long)s_lay.scope.left + indent + offset;
+    long long x = (long long)s_lay.scope.left + indent + offset - hang;
     for (unsigned int at = from; at < to; at += 1u)
     {
         const LayWord *const word = &s_words[at];
@@ -2940,19 +2977,27 @@ static unsigned int units_made(unsigned int first, unsigned int count, unsigned 
             *piece = (LayPiece){.word = at, .from = from, .to = last ? (LayCut){.glyph = word->count} : cuts[cut]};
             LayWord *const unit = &s_unit[units];
             *unit = *word;
+            unit->hang_left = word_hang(word, LAY_HANG_LEFT);
+            unit->hang_right = word_hang(word, LAY_HANG_RIGHT);
             if (inside != 0u)
             {
                 const unsigned int placed = g_cli_latex.placed_count;
                 LayWord made;
                 piece_put(&made, word, piece, 0);
-                const LatexPlaced end = g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+                LatexPlaced end = g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+                const int hang_left = word_hang(&made, LAY_HANG_LEFT);
                 g_cli_latex.placed_count = placed;
                 unit->width = made.width;
                 if (!last)
                 {
                     *unit = (LayWord){.width = made.width, .penalty = LAY_HYPHEN_PENALTY, .hyphenated = 1};
                     unit->hyphen = cuts[cut].hyphen ? text_advance('-', end.size, end.face, end.flags) : 0;
+                    // the hyphen that the line puts hangs in place of the letter before it
+                    end.code = cuts[cut].hyphen ? '-' : end.code;
+                    end.width = cuts[cut].hyphen ? unit->hyphen : end.width;
                 }
+                unit->hang_left = hang_left;
+                unit->hang_right = glyph_hang(&end, LAY_HANG_RIGHT);
                 from = piece->to;
             }
             units += 1u;
@@ -3070,12 +3115,15 @@ static void lines_broken(unsigned int first, unsigned int count, int measure, in
     for (unsigned int start = first; (align != LAY_JUSTIFY) && (ragged == 0) && (start < count);)
     {
         const long long width = (long long)measure - ((start == first) ? indent : s_lay.para_hang);
-        long long natural = s_words[start].width;
+        const int held = (start == first) && ((indent != 0) || s_lay.label_pending);
+        long long natural = s_words[start].width - (held ? 0 : word_hang(&s_words[start], LAY_HANG_LEFT));
         unsigned int end = start + 1u;
         while ((end < count) && !s_words[end - 1u].forced)
         {
             const long long longer = natural + s_words[end - 1u].glue + s_words[end].width;
-            if ((longer > width) && !s_words[end - 1u].keep)
+            const int filled = (align == LAY_LEFT) && ((end + 1u == count) || s_words[end].forced);
+            const int hang = filled ? 0 : word_hang(&s_words[end], LAY_HANG_RIGHT);
+            if (((longer - hang) > width) && !s_words[end - 1u].keep)
             {
                 break;
             }
@@ -3216,7 +3264,8 @@ static int lines_pass(unsigned int count, int measure, int indent, long long thr
         }
         // a line that ends in a piece of a word holds the hyphen after it
         const LayWord *const ending = &s_unit[end - 1u];
-        long long natural = ending->hyphen;
+        // the fill that ends the last line keeps its last glyph from a hang
+        long long wide = (long long)ending->hyphen - ((last_line && last_fill) ? 0 : ending->hang_right);
         long long stretch = 0;
         long long shrink = 0;
         long long fills = 0;
@@ -3225,16 +3274,18 @@ static int lines_pass(unsigned int count, int measure, int indent, long long thr
         {
             const unsigned int at = start - 1u;
             const LayWord *const word = &s_unit[at];
-            natural += word->width;
+            wide += word->width;
             if (at + 1u < end)
             {
-                natural += word->glue;
+                wide += word->glue;
                 stretch += rigid ? 0 : word->stretch;
                 shrink += rigid ? 0 : word->shrink;
                 fills += word->fill;
             }
             const long long width = (long long)measure - ((at == first) ? indent : s_lay.para_hang);
             const int single = at + 1u == end;
+            const int held = (at == first) && ((indent != 0) || s_lay.label_pending);
+            const long long natural = wide - (held ? 0 : word->hang_left);
             if ((natural - shrink > width) && !single)
             {
                 break;
@@ -3601,6 +3652,8 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_LISTLEVEL 91u
 #define T_TODAY 92u
 #define T_SWITCH 93u
+#define T_PROTRUSION 94u
+#define T_MICROTYPE 95u
 
 // The settings that a row of the plugin turns on. They are the box of a caption, the heads of classicthesis, and the
 // script sizes of the math face
@@ -6274,11 +6327,14 @@ static void cell_emit(const LayTable *table, const LayCell *cell, long long base
             stretch += s_words[stop].stretch;
             stop += 1u;
         }
+        // a cell of a fixed width holds a paragraph, whose lines hang. The text of any other cell is a box
+        const int hang = (cell->align == 'p') ? word_hang(&s_words[start], LAY_HANG_LEFT) : 0;
+        natural -= (cell->align == 'p') ? hang + word_hang(&s_words[stop], LAY_HANG_RIGHT) : 0;
         const long long spare = room - natural;
         const int justify = (way == LAY_JUSTIFY) && (stop + 1u < end) && (spare > 0) && (stretch > 0);
         // a line that passes the cell's measure starts at its left
         const long long out = (spare > 0) ? spare : 0;
-        long long x = (long long)table->left + table->text_left[cell->column] +
+        long long x = (long long)table->left + table->text_left[cell->column] - hang +
                       ((way == LAY_RIGHT) ? out : ((way == LAY_CENTER) ? out / 2 : 0));
         for (unsigned int word = start; word <= stop; word += 1u)
         {
@@ -9635,6 +9691,62 @@ static unsigned int named_value(const LayNamedValue *rows, unsigned int count, u
     return (found == count) ? kept : rows[found].value;
 }
 
+// One factor of a pair, from `from` to before `to`: a number of thousandths. It is 0 where the pair gives none
+static short factor_read(unsigned int from, unsigned int to)
+{
+    unsigned long long end = from;
+    const unsigned int start = latex_blank_end(from, to);
+    const unsigned long long value = (start < to) ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = g_cli_latex.text,
+                                                               .at = start, .size = to, .end = &end)
+                                                  : 0ULL;
+    // a glyph hangs by its whole width at most
+    return (short)((value < 1000ULL) ? value : 1000ULL);
+}
+
+// The rows of \SetProtrusion from `at` to before `to`. Each gives a character, then the parts of its width that
+// hang to the left and to the right. A backslash or a pair of braces can hold the character
+static void protrusion_read(unsigned int at, unsigned int to)
+{
+    const char *const text = g_cli_latex.text;
+    while (at < to)
+    {
+        unsigned int key[2];
+        unsigned int value[2];
+        at = option_next(at, to, key, value);
+        key[0] += ((key[0] + 1u < key[1]) && ((text[key[0]] == '{') || (text[key[0]] == '\\'))) ? 1u : 0u;
+        if ((key[0] >= key[1]) || (value[0] >= value[1]))
+        {
+            continue;
+        }
+        unsigned long long bytes = 1ULL;
+        const unsigned int code =
+            EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .at = key[0], .size = key[1], .length = &bytes);
+        const unsigned int comma =
+            (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = value[0],
+                                     .size = value[1], .set = ",");
+        if ((code < LAY_HANG_CODES) && (comma < value[1]))
+        {
+            s_lay.hang[code][LAY_HANG_LEFT] = factor_read(value[0], comma);
+            s_lay.hang[code][LAY_HANG_RIGHT] = factor_read(comma + 1u, value[1]);
+        }
+    }
+}
+
+// The options of microtype from `at` to before `to`. The keys protrusion and activate say whether the lines hang
+static void microtype_read(unsigned int at, unsigned int to)
+{
+    while (at < to)
+    {
+        unsigned int key[2];
+        unsigned int value[2];
+        at = option_next(at, to, key, value);
+        if (range_named(key[0], key[1], "protrusion") || range_named(key[0], key[1], "activate"))
+        {
+            s_lay.hangs = !range_named(value[0], value[1], "false");
+        }
+    }
+}
+
 // the size at place `place` of the class's sizes, and the class's baselineskip for it
 static void size_put(unsigned int place)
 {
@@ -10219,6 +10331,17 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         g_cli_latex.math_face_size =
             (command->value == LAY_SWITCH_MATHFACESIZES) ? s_sizes[LAY_NORMAL] : g_cli_latex.math_face_size;
         return after;
+    case T_PROTRUSION: {
+        // the fonts that the rows are for come before them
+        const unsigned int past = arg_read(arg_read(option_read(args_at, to, option), to, range), to, range);
+        protrusion_read(range[0], range[1]);
+        return past;
+    }
+    case T_MICROTYPE: {
+        const unsigned int past = arg_read(args_at, to, range);
+        microtype_read(range[0], range[1]);
+        return past;
+    }
     case T_GEOMETRY: {
         const unsigned int past = arg_read(args_at, to, range);
         geometry_read(range[0], range[1]);
@@ -11268,6 +11391,7 @@ static const LayAction s_command_actions[] = {
     {"maketitle", T_MAKETITLE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"matter", T_MATTER, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"mbox", T_MBOX, {V_NUMBER, V_NUMBER, V_NUMBER}},
+    {"microtype", T_MICROTYPE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"newgeometry", T_NEWGEOMETRY, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"newpage", T_NEWPAGE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"newtheorem", T_NEWTHEOREM, {V_NUMBER, V_NUMBER, V_NUMBER}},
@@ -11283,6 +11407,7 @@ static const LayAction s_command_actions[] = {
     {"pagestyle", T_PAGESTYLE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"par", T_PAR, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"penalty", T_PENALTY, {V_PENALTY, V_NUMBER, V_NUMBER}},
+    {"protrusion", T_PROTRUSION, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"qed", T_QED, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"ragged", T_RAGGED, {V_WAY, V_LENGTH, V_NUMBER}},
     {"ref", T_REF, {V_NUMBER, V_NUMBER, V_NUMBER}},

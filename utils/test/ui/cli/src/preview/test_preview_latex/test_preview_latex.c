@@ -2024,6 +2024,59 @@ void test_a_cell_of_a_fixed_width_breaks_its_lines_as_sloppy_does(void)
     TEST_ASSERT_GREATER_THAN_UINT(0u, apart);
 }
 
+// The places of a text with the line `package` in its preamble. `capital` takes the left end of a line that starts
+// with T, and `small` that of one that starts with h. `end` takes the end of the widest line
+static void line_ends(const char *package, int *capital, int *small, int *end)
+{
+    char whole[2048];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass{article}\n");
+    mmgr_line_put(&line, package);
+    mmgr_line_put(&line, "\n\\begin{document}\n\\noindent Tall\n\n\\noindent hall\n\n\\noindent");
+    for (unsigned int word = 0u; word < 60u; word += 1u)
+    {
+        mmgr_line_put(&line, ((word % 3u) == 0u) ? " alpha," : (((word % 3u) == 1u) ? " beta," : " gamma,"));
+    }
+    mmgr_line_put(&line, "\n\\end{document}\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(whole, &items);
+    CliPreviewItem run = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Tall", &run));
+    *capital = run.x;
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "hall", &run));
+    *small = run.x;
+    *end = 0;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        const int past = item.x + item.width;
+        *end = ((item.type == CLI_PREVIEW_ITEM_TEXT) && (past > *end)) ? past : *end;
+    }
+    released(&items);
+}
+
+void test_the_ends_of_a_line_hang_into_the_margins_under_microtype(void)
+{
+    int capital = 0;
+    int small = 0;
+    int end = 0;
+    line_ends("", &capital, &small, &end);
+    TEST_ASSERT_EQUAL_INT(small, capital);
+    TEST_ASSERT_INT_WITHIN(2, small + 34500, end);
+    line_ends("\\usepackage[protrusion=false]{microtype}", &capital, &small, &end);
+    TEST_ASSERT_EQUAL_INT(small, capital);
+    TEST_ASSERT_INT_WITHIN(2, small + 34500, end);
+    // a twentieth of the T of 10 points hangs to the left, and half of the comma to the right
+    line_ends("\\usepackage{microtype}", &capital, &small, &end);
+    TEST_ASSERT_INT_WITHIN(12, 32, small - capital);
+    TEST_ASSERT_INT_WITHIN(45, 115, end - (small + 34500));
+    // a text can give a character its own part
+    line_ends("\\usepackage{microtype}\n\\SetProtrusion{encoding = *}{T = {500,}, {,} = {,0}}", &capital, &small, &end);
+    TEST_ASSERT_INT_WITHIN(120, 320, small - capital);
+    TEST_ASSERT_INT_WITHIN(2, small + 34500, end);
+}
+
 void test_a_line_end_under_centering_ends_its_paragraph(void)
 {
     CliPreviewItems items;
