@@ -52,8 +52,10 @@
 #include "skeleton_curves.h"
 #include "skeleton_favor_keys.h"
 #include "skeleton_filter.h"
+#include "skeleton_ghost.h"
 #include "skeleton_key_put.h"
 #include "skeleton_number.h"
+#include "skeleton_sheet_key.h"
 #include "skeleton_take.h"
 #include "skeleton_tree_row.h"
 
@@ -106,24 +108,6 @@ typedef struct
     char name[REDDO2D_CHAIN_BYTES];
     char record[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonSheetRow;
-
-// A key of the Dopesheet: its frame, its curve to the next key of its timeline, and the line of its statement from 1.
-// Then 1 where the selection holds it, else 0. Last, the parts that it stands after its frame (dopesheet.h)
-typedef struct
-{
-    unsigned int frame;
-    unsigned int curve;
-    unsigned int line;
-    unsigned int selected;
-    unsigned int part;
-} R2dSkeletonSheetKey;
-
-// the place of the key `key` as a count of frames
-EMBED_INLINE float r2d_skeleton_key_frames(const R2dSkeletonSheetKey *key)
-{
-    // a frame of an animation is a few thousand at most, far inside the places of a float
-    return (float)key->frame + ((float)key->part / (float)REDDO2D_DOPESHEET_PARTS);
-}
 
 // the frame `frame` with the `part` parts after it onto `line`, with a point only where a part follows
 EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, unsigned int part)
@@ -271,43 +255,6 @@ typedef struct
     unsigned int checks;
 } R2dSkeletonPlaybackShown;
 
-// The `Ghosting` view of Spine. Its sections are Frames, Keys and Motion Vectors. The checks of a section are Before,
-// After and, for Frames alone, Current. Each section has a color for Before and one for After. Frames and Keys have two
-// selects each: how a ghost shows its images, and how it shows its outline
-#define R2D_SKELETON_GHOST_FRAMES 0u
-#define R2D_SKELETON_GHOST_KEYS 1u
-#define R2D_SKELETON_GHOST_MOTION 2u
-#define R2D_SKELETON_GHOST_SECTIONS 3u
-#define R2D_SKELETON_GHOST_BEFORE 0u
-#define R2D_SKELETON_GHOST_AFTER 1u
-#define R2D_SKELETON_GHOST_CURRENT 2u
-#define R2D_SKELETON_GHOST_CHECKS 3u
-#define R2D_SKELETON_GHOST_COLORS (2u * R2D_SKELETON_GHOST_SECTIONS)
-#define R2D_SKELETON_GHOST_LOOKS 4u
-// the ways of a select: none, then Images or Silhouette, then Solid or Xray
-#define R2D_SKELETON_GHOST_NONE 0u
-#define R2D_SKELETON_GHOST_IMAGES 1u
-#define R2D_SKELETON_GHOST_SOLID 2u
-#define R2D_SKELETON_GHOST_SILHOUETTE 1u
-#define R2D_SKELETON_GHOST_XRAY 2u
-#define R2D_SKELETON_GHOST_WAYS 3u
-// The sliders: three for each section, which are the frames before, the frames after and the step. The third one of
-// Motion Vectors is the threshold in pixels. Then come the X offset and the Y offset in pixels for each frame
-#define R2D_SKELETON_GHOST_SECTION_SLIDERS 3u
-#define R2D_SKELETON_GHOST_OFFSETS (R2D_SKELETON_GHOST_SECTION_SLIDERS * R2D_SKELETON_GHOST_SECTIONS)
-#define R2D_SKELETON_GHOST_SLIDERS (R2D_SKELETON_GHOST_OFFSETS + 2u)
-#define R2D_SKELETON_GHOST_FRAMES_MOST 30.0f
-#define R2D_SKELETON_GHOST_OFFSET_MOST 100.0f
-// the options, a bit for each, and the buttons of the bones
-#define R2D_SKELETON_GHOST_ANCHOR 0u
-#define R2D_SKELETON_GHOST_TOP 1u
-#define R2D_SKELETON_GHOST_LOOP 2u
-#define R2D_SKELETON_GHOST_OPTIONS 3u
-#define R2D_SKELETON_GHOST_BONES 0u
-#define R2D_SKELETON_GHOST_LOCK 1u
-#define R2D_SKELETON_GHOST_REFRESH 2u
-#define R2D_SKELETON_GHOST_BUTTONS 3u
-
 // The Metrics view of Spine: the numbers of the pose on show at the places REDDO2D_METRICS_* of metrics.h. `picked` has
 // those of the selected attachments, and `picks` is 1 where the selection has an attachment
 typedef struct
@@ -316,13 +263,6 @@ typedef struct
     unsigned int picked[REDDO2D_METRICS_COUNT];
     int picks;
 } R2dSkeletonMetricsShown;
-
-// a line of a ghost in the pixels of the frame before its trim, and its color 0xAARRGGBB
-typedef struct
-{
-    float ends[4];
-    unsigned int color;
-} R2dSkeletonGhostLine;
 
 // `Ghosting` as the view shows it. First come a bit for each check of each section and a bit for each folded section.
 // Then come the colors 0xRRGGBBAA, the ways of the selects and the numbers of the sliders. The slider of the drag plus
