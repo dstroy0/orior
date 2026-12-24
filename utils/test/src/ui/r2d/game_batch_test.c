@@ -293,6 +293,8 @@ int program_main(int word_count, char **words)
               "the strip of a game holds the tools of the game editor alone");
     cli_check(command_run("r2d-setup") == REACH_NONE, "a command of the skeleton editor is no command of a game");
     cli_check(command_run("r2d-batching") == 1, "the command opens the light batches");
+    // the start of the chrome gives the strip its panes, and this check starts none
+    s_r2d.chrome.side_menu.panes = &s_r2d_panes;
     EMBED_CALL(r2d_tools_lit, R2dCfg, .r2d = &s_r2d);
     cli_check(s_r2d.chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_BATCHING),
               "the strip lights the tool while the batches are open");

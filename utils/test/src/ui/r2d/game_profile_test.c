@@ -343,6 +343,8 @@ int program_main(int word_count, char **words)
     s_r2d.game = 1;
     play_checked(&frame, key, path);
     cli_check(command_run("r2d-profiler") == 1, "the command opens the profiler");
+    // the start of the chrome gives the strip its panes, and this check starts none
+    s_r2d.chrome.side_menu.panes = &s_r2d_panes;
     EMBED_CALL(r2d_tools_lit, R2dCfg, .r2d = &s_r2d);
     cli_check((s_r2d.chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_PROFILER)) &&
                   EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),

@@ -278,6 +278,13 @@ if [ "$SHARED_FAILED" -ne 0 ]; then
     exit 1
 fi
 
+# The whole path of the source `name` that the check `test` includes, empty where it includes none of that name
+included_path() {
+    local relative
+    relative="$(sed -nE "s|^#include \"([^\"]*/${2//./\\.})\"\$|\1|p" "$1" | head -1)"
+    [ -z "$relative" ] || realpath -m "${1%/*}/$relative"
+}
+
 # Each check linked from its object, the shared objects and those of its program, the links at once to $LINKS. A check
 # that does not build leaves its log and a mark. A program that is newer than each object and the library stays
 link_one() {
@@ -299,9 +306,22 @@ link_one() {
         objects+=("$OBJECT")
     done < <(printf '%s\n' "$test" ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"}; program_sources "$name")
     [ ! -f "$RUN/$name.failed" ] || return 0
+    # a source that every check links stays out of the words of the check that includes it
+    local shared="$RUN/shared_$optimized.words" words
+    if [ -n "${included// /}" ]; then
+        words="$(cat "$shared")"
+        for source in "${SHARED[@]}"; do
+            case "$included" in *" ${source##*/} "*) ;; *) continue ;; esac
+            [ "$(realpath -m "$source")" = "$(included_path "$test" "${source##*/}")" ] || continue
+            object_of "$OBJECT_FOLDER/$optimized" "$source"
+            words="$(printf '%s\n' "$words" | grep -vF "/${OBJECT##*/}\"")"
+        done
+        shared="$RUN/$name.shared.words"
+        printf '%s\n' "$words" > "$shared"
+    fi
     # the paths that the last link of the check took, which change where a source comes or goes
     local taken="$RUN/$name.taken" now
-    now="$(printf '%s\n' "${objects[@]}"; cat "$RUN/shared_$optimized.words")"
+    now="$(printf '%s\n' "${objects[@]}"; cat "$shared")"
     if [ -f "$built" ] && [ -f "$taken" ] && [ ! "$LIBRARY" -nt "$built" ] && [ ! "$newest" -nt "$built" ] &&
         [ ! "${BASH_SOURCE[0]}" -nt "$built" ] && [ "$(cat "$taken")" = "$now" ]; then
         local newer=""
@@ -313,7 +333,7 @@ link_one() {
     rm -f "$built"
     words_into "$RUN/$name.words" "${objects[@]}"
     "$CC" "${COMPILE_WORDS[@]}" "-$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$built" "@$RUN/$name.words" \
-        "@$RUN/shared_$optimized.words" "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
+        "@$shared" "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
     printf '%s\n' "$now" > "$taken"
 }
 LIMIT="$LINKS"
