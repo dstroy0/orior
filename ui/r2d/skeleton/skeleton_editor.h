@@ -46,6 +46,7 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
+#include "skeleton_constraint_rule.h"
 #include "skeleton_curves.h"
 #include "skeleton_filter.h"
 #include "skeleton_tree_row.h"
@@ -78,14 +79,6 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 #define R2D_SKELETON_EDITOR_LAST 5u
 #define R2D_SKELETON_EDITOR_LOOP 6u
 #define R2D_SKELETON_EDITOR_CONTROLS 7u
-
-// The state of a key button, as Spine colors one. It is off where no bone is lit or the mode is Setup. It is none
-// where the bone has no key of the tool at the frame on show, and keyed where it has one. The state CHANGED stands
-// where the bone has a change of the tool that no key holds
-#define R2D_SKELETON_EDITOR_KEY_OFF 0u
-#define R2D_SKELETON_EDITOR_KEY_NONE 1u
-#define R2D_SKELETON_EDITOR_KEY_KEYED 2u
-#define R2D_SKELETON_EDITOR_KEY_CHANGED 3u
 
 // The rows and the keys of the Dopesheet at most, and the records that stay expanded at most
 #define R2D_SKELETON_EDITOR_SHEET_ROWS 1024u
@@ -565,21 +558,9 @@ typedef struct
     const char *names[R2D_SKELETON_EVENT_NAMES];
 } R2dSkeletonEventShown;
 
-// The types of a row of the properties of a constraint. They are a name of a bone or a `slot`, a check, a number, a
-// choice of words, and a button. Then come the key button of Reset, and Link sliders. The most rows of a constraint
-// follow, and the most words of a choice
-#define R2D_SKELETON_CONSTRAINT_NAME 0u
-#define R2D_SKELETON_CONSTRAINT_CHECK 1u
-#define R2D_SKELETON_CONSTRAINT_NUMBER 2u
-#define R2D_SKELETON_CONSTRAINT_WORDS 3u
-#define R2D_SKELETON_CONSTRAINT_ACT 4u
-#define R2D_SKELETON_CONSTRAINT_KEY 5u
-#define R2D_SKELETON_CONSTRAINT_LINK 6u
-#define R2D_SKELETON_CONSTRAINT_ROWS 20u
-#define R2D_SKELETON_CONSTRAINT_CHOICES 4u
-
-// A row of those properties: its label, its type and its text. `lit` is 1 for a check that is on, and for a choice it
-// is the place of its word. `state` is the state of its key button, one of R2D_SKELETON_EDITOR_KEY_*.
+// A row of the properties of a constraint on show: its label, its type and its text. `lit` is 1 for a check that is on,
+// and for a choice it is the place of its word. `state` is the state of its key button, one of
+// R2D_SKELETON_EDITOR_KEY_*.
 //
 // `global` is 0 for a row with no check Global, 1 for the check off, and 2 for it on. `locked` is 1 where the row takes
 // no change, and `beside` where it shares the line of the row before it. `words` are those of a choice, NULL past the
