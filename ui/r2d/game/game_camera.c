@@ -7,6 +7,8 @@
 // room on each side alike. The top left of the frame is a whole pixel of the raster, and no line of the room blurs
 #include "game_camera.h"
 #include "game_live.h"
+#include "game_picks.h"
+#include "game_tree_internal.h"
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/command_line/commands.h"
@@ -29,7 +31,8 @@
 
 // The camera. First its zoom: 1 and above is a whole scale, below -1 is the share -zoom, and 0 is a camera with no
 // place. Then the place of the room at its middle, in 16.16. Then the largest zoom and the largest share that the game
-// takes. Then the instance that it follows, REDDO2D_NONE for none. Last, the lens and the size of the last look
+// takes. Then 1 while it follows the instances that the Hierarchy marks (game_tree_internal.h). Last, the lens and the
+// size of the last look
 typedef struct
 {
     int zoom;
@@ -47,7 +50,10 @@ typedef struct
 static const int s_shares[] = {8, 6, 4, 3, 2};
 #define CAMERA_SHARES ((unsigned int)(sizeof(s_shares) / sizeof(s_shares[0])))
 
-static GameCamera s_camera = {.nearest = CAMERA_NEAREST, .farthest = 8, .locked = REDDO2D_NONE};
+static GameCamera s_camera = {.nearest = CAMERA_NEAREST, .farthest = 8};
+
+// a mark for each instance that a command of the camera takes
+static unsigned char s_marks[REDDO2D_INSTANCES];
 
 // the zoom above the whole zoom `zoom`: one more, or a quarter more where that is more
 static int camera_above(int zoom)
@@ -133,19 +139,10 @@ static void camera_begun(const GameCameraCfg *args)
     s_camera.y = (long long)world->view_y + (world->view_height / 2);
 }
 
-// The box of the row `kind`, `index` of the Hierarchy in 16.16 of the room, as left, top, right and bottom. An instance
-// gives its mask, or a square about its place where it has none. Each other row gives the room. 1, or 0 where the
-// instance does not live
-static int camera_box(const Reddo2dWorld *world, unsigned int kind, unsigned int index, long long box[4])
+// The box of the instance `index` in 16.16 of the room, as left, top, right and bottom. It is the mask of the instance,
+// or a square about its place where it has none. 1, or 0 where the instance does not live
+static int camera_box(const Reddo2dWorld *world, unsigned int index, long long box[4])
 {
-    if ((kind != R2D_GAME_TREE_INSTANCE) && (kind != R2D_GAME_TREE_CARRIED))
-    {
-        box[0] = 0LL;
-        box[1] = 0LL;
-        box[2] = world->room_width;
-        box[3] = world->room_height;
-        return 1;
-    }
     const unsigned int row = game_live_row(&(GameLiveCfg){.index = index});
     if (row == REDDO2D_NONE)
     {
@@ -160,6 +157,39 @@ static int camera_box(const Reddo2dWorld *world, unsigned int kind, unsigned int
     box[2] = masked ? (long long)mask.right : ((long long)world->x[row] + CAMERA_POINT);
     box[3] = masked ? (long long)mask.bottom : ((long long)world->y[row] + CAMERA_POINT);
     return 1;
+}
+
+// The box round each instance that the camera follows, as camera_box gives one. 1, or 0 with none that lives
+static int camera_followed(const Reddo2dRunner *runner, long long box[4])
+{
+    int lives = 0;
+    for (unsigned int at = 0u; at < runner->play.game.count.placements; at += 1u)
+    {
+        long long own[4];
+        if (game_tree_follows(at) && camera_box(&runner->world, at, own))
+        {
+            box[0] = (lives && (box[0] < own[0])) ? box[0] : own[0];
+            box[1] = (lives && (box[1] < own[1])) ? box[1] : own[1];
+            box[2] = (lives && (box[2] > own[2])) ? box[2] : own[2];
+            box[3] = (lives && (box[3] > own[3])) ? box[3] : own[3];
+            lives = 1;
+        }
+    }
+    return lives;
+}
+
+// The instances of the active row with the instance `index` marked as those that the camera follows. They are the
+// selected ones, or the one instance that carries the light of the row
+static void camera_marked(const GameCameraCfg *args)
+{
+    const unsigned int count = args->runner->play.game.count.placements;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // while the row of a light is the active one, no instance is in the selection
+        const int takes = (at == args->index) || r2d_game_picks.has(&(R2dGamePicksCfg){.index = at});
+        s_marks[at] = takes ? 1u : 0u;
+    }
+    game_tree_followed(s_marks);
 }
 
 // the camera put with its middle at the middle of `box`
@@ -194,7 +224,7 @@ static void camera_framed(const long long box[4])
 void game_camera_cleared(const GameCameraCfg *args)
 {
     (void)args;
-    s_camera = (GameCamera){.nearest = CAMERA_NEAREST, .farthest = s_shares[0], .locked = REDDO2D_NONE};
+    s_camera = (GameCamera){.nearest = CAMERA_NEAREST, .farthest = s_shares[0]};
 }
 
 void game_camera_looked(const GameCameraCfg *args)
@@ -204,8 +234,7 @@ void game_camera_looked(const GameCameraCfg *args)
         camera_begun(args);
     }
     long long box[4];
-    if ((s_camera.locked != REDDO2D_NONE) &&
-        camera_box(&args->runner->world, R2D_GAME_TREE_INSTANCE, s_camera.locked, box))
+    if ((s_camera.locked != 0u) && camera_followed(args->runner, box))
     {
         camera_centered(box);
     }
@@ -271,7 +300,7 @@ void game_camera_placed(const GameCameraCfg *args)
     s_camera.x = (long long)arith_clamp(args->place[0], (double)CAMERA_LEAST, (double)CAMERA_MOST);
     s_camera.y = (long long)arith_clamp(args->place[1], (double)CAMERA_LEAST, (double)CAMERA_MOST);
     s_camera.zoom = zoom;
-    s_camera.locked = REDDO2D_NONE;
+    s_camera.locked = 0u;
 }
 
 int game_camera_middle(const GameCameraCfg *args)
@@ -299,17 +328,25 @@ int game_camera_commanded(const GameCameraCfg *args)
     }
     const int locks =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = GAME_CAMERA_LOCK, .cap = LABEL_MAX_LEN);
-    const int unlocks = locks && (s_camera.locked != REDDO2D_NONE);
-    s_camera.locked = REDDO2D_NONE;
-    long long box[4];
-    if (unlocks || (args->runner == NULL) || (s_camera.zoom == 0) ||
-        !camera_box(&args->runner->world, args->kind, args->index, box))
+    const int unlocks = locks && (s_camera.locked != 0u);
+    s_camera.locked = 0u;
+    if (unlocks || (args->runner == NULL) || (s_camera.zoom == 0))
     {
         return 1;
     }
-    camera_framed(box);
-    const int instance = (args->kind == R2D_GAME_TREE_INSTANCE) || (args->kind == R2D_GAME_TREE_CARRIED);
-    s_camera.locked = (locks && instance) ? args->index : REDDO2D_NONE;
+    const Reddo2dWorld *const world = &args->runner->world;
+    if ((args->kind != R2D_GAME_TREE_INSTANCE) && (args->kind != R2D_GAME_TREE_CARRIED))
+    {
+        camera_framed((const long long[4]){0LL, 0LL, world->room_width, world->room_height});
+        return 1;
+    }
+    long long box[4];
+    camera_marked(args);
+    if (camera_followed(args->runner, box))
+    {
+        camera_framed(box);
+        s_camera.locked = locks ? 1u : 0u;
+    }
     return 1;
 }
 
@@ -319,7 +356,7 @@ void r2d_game_editor_panned(const R2dGameEditorCfg *args)
     {
         return;
     }
-    s_camera.locked = REDDO2D_NONE;
+    s_camera.locked = 0u;
     s_camera.x -= game_lens_way(&s_camera.lens, args->x);
     s_camera.y -= game_lens_way(&s_camera.lens, args->y);
 }
@@ -340,7 +377,7 @@ void r2d_game_editor_zoomed(const R2dGameEditorCfg *args)
     // the sides of the Scene are far inside an int
     const long long across = (long long)args->x - (long long)(s_camera.width / 2u);
     const long long down = (long long)args->y - (long long)(s_camera.height / 2u);
-    if (s_camera.locked == REDDO2D_NONE)
+    if (s_camera.locked == 0u)
     {
         s_camera.x += game_lens_way(&before, across) - game_lens_way(&after, across);
         s_camera.y += game_lens_way(&before, down) - game_lens_way(&after, down);

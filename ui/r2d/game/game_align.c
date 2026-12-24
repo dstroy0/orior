@@ -10,6 +10,7 @@
 #include "game_live.h"
 #include "game_nested.h"
 #include "game_tool.h"
+#include "game_tool_group.h"
 
 #include "../../../includes/editor/view.h"
 #include "../../../includes/reddo/reddo2d/transform.h"
@@ -76,8 +77,8 @@ static int align_centered(const GameAlignCfg *args, GameAlignCenter *center)
     return 1;
 }
 
-// The new place of the instance `at` inside its parent. The instance is the parent that moves or one of its children. 1,
-// or 0 where a parent with no area gives no way back
+// The new place of the instance `at` inside its parent. The instance is the parent that moves or one of its children.
+// 1, or 0 where a parent with no area gives no way back
 static int align_center_edited(const void *context, unsigned int at, GameNestEdit *edit_out)
 {
     // Explicit cast reads the context as the parent that goes to the middle
@@ -95,7 +96,8 @@ static int align_center_edited(const void *context, unsigned int at, GameNestEdi
     return reads;
 }
 
-// The instance put at the middle of the Scene, with the turn 0 where `turned` is 1
+// The instance put at the middle of the Scene, with the turn 0 where `turned` is 1. A group goes there by one way, with
+// its gizmo at that middle
 static int align_moved(const GameAlignCfg *args, int turned)
 {
     long long x = 0LL;
@@ -104,12 +106,15 @@ static int align_moved(const GameAlignCfg *args, int turned)
     const int placed = EMBED_CALL(game_camera_middle, GameCameraCfg, .x_out = &x, .y_out = &y);
     const double value[GAME_TOOL_VALUES] = {[GAME_TOOL_X] = (double)x, [GAME_TOOL_Y] = (double)y};
     const unsigned int written = (1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y) | (turned ? (1u << GAME_TOOL_ANGLE) : 0u);
-    return placed && game_tool_written(&(GameToolCfg){.runner = args->runner,
-                                                      .index = args->index,
-                                                      .key = args->key,
-                                                      .value = value,
-                                                      .written = written,
-                                                      .drag = VIEW_DRAG_NONE});
+    const GameToolCfg tool = {.runner = args->runner,
+                              .index = args->index,
+                              .key = args->key,
+                              .value = value,
+                              .written = written,
+                              .drag = VIEW_DRAG_NONE};
+    GamePose pose;
+    const GameToolGroupCfg group = {.tool = &tool, .pose_out = &pose, .value = value, .turned = turned};
+    return placed && (game_tool_group_pose(&group) ? game_tool_group_sent(&group) : game_tool_written(&tool));
 }
 
 // the middle of the Scene put at the instance

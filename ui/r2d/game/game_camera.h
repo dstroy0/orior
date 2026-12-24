@@ -24,7 +24,7 @@ void game_camera_cleared(const GameCameraCfg *args);
 // The camera looks at the room of `runner` for a Scene of `width` by `height` pixels. The view that the runner shows
 // goes into `seen_out`, and the lens of its frame into `lens_out`. The first look puts the view of the game in the
 // middle, at the largest whole scale that leaves `margin` pixels free on each side. A camera with a lock follows its
-// instance
+// instances
 void game_camera_looked(const GameCameraCfg *args);
 // The zoom of the last look refused by the game. The camera takes the next zoom toward 1, and that zoom is its limit
 // until the open of another game. 1, or 0 where the zoom was 1 already
@@ -39,9 +39,12 @@ int game_camera_place(const GameCameraCfg *args);
 void game_camera_placed(const GameCameraCfg *args);
 // 1 where `name` is one of the two commands, else 0
 int game_camera_named(const GameCameraCfg *args);
-// The command `name` run on the row `kind`, `index` of the Hierarchy. The first command puts the row in the middle, at
-// the largest zoom that shows it in half of the Scene. The second does this too, and the camera then follows the
-// instance until that command comes again. 1, or 0 where `name` is no command of the camera
+// The command `name` run on the row `kind`, `index` of the Hierarchy. The first command puts the box round each
+// selected instance in the middle, at the largest zoom that shows it in half of the Scene. For another row, the box is
+// that of the row.
+//
+// The second command does this too, and the camera then follows the middle of those instances until that command comes
+// again. An instance that does not live has no part in the box. 1, or 0 where `name` is no command of the camera
 int game_camera_commanded(const GameCameraCfg *args);
 
 struct GameCameraCfg

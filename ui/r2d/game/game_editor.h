@@ -47,7 +47,8 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 
 // A row of the inspector: a key of a statement and its value. `line` is the line of the statement, from 1. `given` is
 // 1 where the line gives the value. `keyed` is 1 for a key that the line writes before its value. `spaced` is 1 for a
-// value that is a text, which can have blanks.
+// value that is a text, which can have blanks. `mixed` is 1 where the value differs between the selected instances: the
+// value is then a dash.
 //
 // A value past R2D_GAME_EDITOR_VALUE_BYTES is a refusal. Then `refused` is 1 and `value` holds the reason in its place.
 //
@@ -63,6 +64,7 @@ typedef struct
     unsigned int spaced;
     unsigned int refused;
     unsigned int kind;
+    unsigned int mixed;
 } R2dGameEditorRow;
 
 // the bytes of a refusal: its path, its line and its reason
@@ -222,8 +224,11 @@ int r2d_game_editor_body(const R2dGameEditorCfg *args);
 // - a part of the gizmo of the tool of the Scene, whose axes are `size` pixels long. It holds that part
 //   (game_tool.h).
 // - an edge of those shapes inside half the grip, where it adds a point to the view `key`.
-// - the nearest handle inside the grip, which it selects. A tool that moves an instance holds it too. Else no handle
-//   stays selected.
+// - the nearest handle inside the grip, which joins the selection by `how`, a R2D_GAME_PICK_* way (game_picks.h). A
+//   tool that moves an instance holds it too, for a `how` of R2D_GAME_PICK_ALONE.
+// - no handle, where it begins the rectangle of game_region.h. A `how` of R2D_GAME_PICK_ALONE first selects the room.
+//
+// A press on one of the selected instances keeps the selection, and its release with no drag joins it by `how`
 int r2d_game_editor_pressed(const R2dGameEditorCfg *args);
 // The row `index` of those on show in the Hierarchy (game_tree.h) joined to the selection by `how`, a R2D_GAME_PICK_*
 // way (game_picks.h). The inspector reads its rows for the active one. An open edit of a row ends. This selects while
@@ -246,7 +251,7 @@ int r2d_game_editor_barred(const R2dGameEditorCfg *args);
 // values as a replace of the statement. The first replace of a drag begins a step of the undo, and each later one joins
 // it. 1 where the text changed
 int r2d_game_editor_moved(const R2dGameEditorCfg *args);
-// the press let go, and the selection kept
+// The press let go. An instance that waits for the release joins the selection (game_region.h)
 void r2d_game_editor_released(const R2dGameEditorCfg *args);
 // The row `index` of the inspector into `row_out`, or that of the light batches or of the 2D profiler while one of them
 // is open. 1, or 0 where it has no such row

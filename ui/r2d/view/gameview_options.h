@@ -22,8 +22,8 @@ typedef struct GameviewOptionsCfg GameviewOptionsCfg;
 #define R2D_GAMEVIEW_OPTIONS_GIZMOS 2u
 #define R2D_GAMEVIEW_OPTIONS_OPEN 3u
 #define R2D_GAMEVIEW_OPTIONS_KINDS 4u
-#define R2D_GAMEVIEW_OPTIONS_EXIT 11u
-#define R2D_GAMEVIEW_OPTIONS_CONTROLS 12u
+#define R2D_GAMEVIEW_OPTIONS_EXIT 12u
+#define R2D_GAMEVIEW_OPTIONS_CONTROLS 13u
 
 // what a hit answers on a control, with its place added
 #define R2D_GAMEVIEW_OPTIONS 0x7D000500u

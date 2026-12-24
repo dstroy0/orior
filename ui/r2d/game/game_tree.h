@@ -41,7 +41,8 @@ typedef struct R2dGameTreeCfg R2dGameTreeCfg;
 // `before` is the state of its eye from before an isolation. `id` is the identity that keeps each state over a read.
 //
 // `dim` is 1 for an instance that is not active, and for the light that it carries. `over` is the place of the row over
-// it among all rows, REDDO2D_NONE for the room. `adopts` is 1 for the default parent
+// it among all rows, REDDO2D_NONE for the room. `adopts` is 1 for the default parent, and `followed` is 1 for an
+// instance that the camera of the Scene follows
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -61,13 +62,17 @@ typedef struct
     unsigned int before;
     unsigned int adopts;
     unsigned int chosen;
+    unsigned int followed;
     unsigned long long id;
 } R2dGameTreeRow;
 
 // The rows of the room `room` of `play_read` read, after each read of the game. A row keeps the states of its arrow and
-// its hand.
+// its hand. An instance keeps them by the place of its line, where the count of the instances stays and no name has
+// another place. Each other row keeps them by its name.
+//
 // The selection stays on its statement:
-// - where the count of the rows of its kind stays, it stays at its place among them. An edit can change its name.
+// - an instance that keeps its states by its line stays the selection.
+// - else, where the count of the rows of its kind stays, it stays at its place among them. An edit can change its name.
 // - else it goes to the row with its name, and the room is the selection where no row has that name.
 // A selection of more than one instance keeps each of them that stays, where the active row is an instance
 void r2d_game_tree_read(const R2dGameTreeCfg *args);

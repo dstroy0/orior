@@ -18,4 +18,10 @@ void game_tree_activated(unsigned int row);
 // the arrow of each row over the active one opened
 void game_tree_revealed(void);
 
+// The camera of the Scene follows each instance whose byte in `marks` is not 0 (game_camera.c), in place of the last
+// ones. `marks` has a byte for each instance of the game. Each read of a text keeps the marks
+void game_tree_followed(const unsigned char *marks);
+// 1 where the camera follows the instance `index`, or 0
+int game_tree_follows(unsigned int index);
+
 #endif

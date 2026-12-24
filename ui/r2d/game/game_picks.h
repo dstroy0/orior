@@ -15,17 +15,27 @@ typedef struct R2dGamePicksCfg R2dGamePicksCfg;
 // - the row is the selection alone.
 // - the row goes in, or it goes out where it is part of the selection. A row that goes in is the active one.
 // - each instance on show from the active row to that row is the selection. The active row stays active.
-// - a row that is part of the selection changes nothing, and each other row is the selection alone. This is a press
-// that
-//   a drag or a menu can follow.
+// - a row that is part of the selection changes nothing, and each other row is the selection alone. A drag or a menu
+//   can follow this press.
+// - the row goes in where it is not part of the selection, and it is the active one.
 #define R2D_GAME_PICK_ALONE 0u
 #define R2D_GAME_PICK_TURNED 1u
 #define R2D_GAME_PICK_THROUGH 2u
 #define R2D_GAME_PICK_KEPT 3u
+#define R2D_GAME_PICK_ADDED 4u
 
 // The row at the place `at` of those on show joined to the selection by `how`, a R2D_GAME_PICK_* way. Where that row or
 // the active row is no instance, the row is the selection alone. 1, or 0 where the tree has no such row
 int r2d_game_picks_joined(const R2dGamePicksCfg *args);
+// The instance `index` joined to the selection by `how`, on show in the Hierarchy or not. Each closed arrow over the
+// active one opens. 1, or 0 where the tree has no such instance
+int r2d_game_picks_pressed(const R2dGamePicksCfg *args);
+// The marks of the `count` instances into `tops_out`: 1 for a selected one, 2 for one below a selected one, else 0
+void r2d_game_picks_marked(const R2dGamePicksCfg *args);
+// The instances whose byte in `marks` is not 0, of `count` instances, as the new selection. The active one stays active
+// while the selection has it. Else the first selected one is active, or the room where there is none. 1 where that
+// changed the selection, else 0
+int r2d_game_picks_given(const R2dGamePicksCfg *args);
 // The count of the selected instances. Where `tops` is 1, an instance below another selected one does not count
 unsigned int r2d_game_picks_count(const R2dGamePicksCfg *args);
 // 1 where the instance `index` is in the selection, or 0
@@ -59,11 +69,15 @@ struct R2dGamePicksCfg
     const char *name;
     unsigned int count;
     unsigned char *tops_out;
+    const unsigned char *marks;
 };
 
 typedef struct
 {
     int (*joined)(const R2dGamePicksCfg *args);
+    int (*pressed)(const R2dGamePicksCfg *args);
+    void (*marked)(const R2dGamePicksCfg *args);
+    int (*given)(const R2dGamePicksCfg *args);
     unsigned int (*count)(const R2dGamePicksCfg *args);
     int (*has)(const R2dGamePicksCfg *args);
     void (*tops)(const R2dGamePicksCfg *args);
@@ -72,9 +86,13 @@ typedef struct
     int (*offered)(const R2dGamePicksCfg *args);
     int (*commanded)(const R2dGamePicksCfg *args);
 } R2dGamePicksNs;
-EMBED_TABLE_LAYOUT(R2dGamePicksNs, joined, count, has, tops, activated, named, offered, commanded);
+EMBED_TABLE_LAYOUT(R2dGamePicksNs, joined, pressed, marked, given, count, has, tops, activated, named, offered,
+                   commanded);
 EMBED_TABLE_STORAGE R2dGamePicksNs r2d_game_picks EMBED_UNUSED = {
     .joined = r2d_game_picks_joined,
+    .pressed = r2d_game_picks_pressed,
+    .marked = r2d_game_picks_marked,
+    .given = r2d_game_picks_given,
     .count = r2d_game_picks_count,
     .has = r2d_game_picks_has,
     .tops = r2d_game_picks_tops,

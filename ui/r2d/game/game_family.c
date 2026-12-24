@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// game_family.c: the lines of an instance and of its children (game_family.h). A parent stands before its children.
-// Thus the span from its line to the line of its last child has each line that changes. That span goes to the view as
-// one replace.
+// game_family.c: the lines of an instance and of its children, or of the marked instances (game_family.h). The span
+// from the first of the lines to the last one has each line that changes. That span goes to the view as one replace.
+//
+// A drag can write again before the editor reads the text. The place of the first line is still right then, and so is
+// the number of each line. Thus the module finds each later line by its number, from the first one on.
 //
 // The text between those lines stays. The first read of the text gives the size of the cell. The second read fills it,
 // as the write of a parent does (game_nest.c)
@@ -13,11 +15,12 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-// The write of the lines. First the call, the last instance whose line changes, and the count of those lines. Then the
-// cell of the text that goes in, its size, and the replace
+// The write of the lines. First the call, the first and the last instance whose line changes, and the count of those
+// lines. Then the cell of the text that goes in, its size, and the replace
 typedef struct
 {
     const GameFamilyCfg *args;
+    unsigned int first;
     unsigned int last;
     unsigned int lines;
     char *put;
@@ -25,24 +28,37 @@ typedef struct
     GameReplace replace;
 } GameFamilyEntry;
 
-// 1 for the instance and for each of its children
+// 1 for each instance whose line changes
 static int family_has(const GameFamilyCfg *args, unsigned int at)
 {
-    return (at == args->index) || (args->game->placements[at].parent == args->index);
+    return (args->marks != NULL) ? (args->marks[at] != 0u)
+                                 : ((at == args->index) || (args->game->placements[at].parent == args->index));
 }
 
-// the end of the line of the instance `at`
-static unsigned int family_end(const GameFamilyEntry *entry, const EachTextLengthCfg *args, unsigned int at)
+// the end of the line that begins at `from`
+static unsigned int family_end(const EachTextLengthCfg *args, unsigned int from)
 {
     // the length is REDDO2D_FILE_BYTES at most, as family_fits tested
     return EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = (unsigned int)args->length,
-                      .at = entry->args->game->placements[at].at);
+                      .at = from);
 }
 
-// 1 where the text has the place of each line
+// the start of the line `lines` lines after the one that begins at `from`, or the end of the text
+static unsigned int family_start(const EachTextLengthCfg *args, unsigned int from, unsigned int lines)
+{
+    unsigned int at = from;
+    for (unsigned int line = 0u; (line < lines) && (at < args->length); line += 1u)
+    {
+        const unsigned int end = family_end(args, at);
+        at = (end < args->length) ? (end + 1u) : end;
+    }
+    return at;
+}
+
+// 1 where the text has the place of the first line
 static int family_fits(const GameFamilyEntry *entry, const EachTextLengthCfg *args)
 {
-    return (args->length <= REDDO2D_FILE_BYTES) && (entry->args->game->placements[entry->last].at < args->length);
+    return (args->length <= REDDO2D_FILE_BYTES) && (entry->args->game->placements[entry->first].at < args->length);
 }
 
 // The room of the lines, inside the call that reads the text
@@ -52,8 +68,10 @@ static void family_measured(const EachTextLengthCfg *args)
     GameFamilyEntry *const entry = (GameFamilyEntry *)args->context;
     if (family_fits(entry, args))
     {
-        const unsigned int from = entry->args->game->placements[entry->args->index].at;
-        entry->room = (size_t)(family_end(entry, args, entry->last) - from) +
+        const Reddo2dPlacement *const placements = entry->args->game->placements;
+        const unsigned int from = placements[entry->first].at;
+        const unsigned int lines = placements[entry->last].line - placements[entry->first].line;
+        entry->room = (size_t)(family_end(args, family_start(args, from, lines)) - from) +
                       ((size_t)entry->lines * (size_t)GAME_NEST_LINE_ADDED) + 1u;
     }
 }
@@ -64,7 +82,7 @@ static void family_built(const EachTextLengthCfg *args)
     // Explicit cast reads the context as the write of the lines
     GameFamilyEntry *const entry = (GameFamilyEntry *)args->context;
     const GameFamilyCfg *const cfg = entry->args;
-    const Reddo2dPlacement *const first = &cfg->game->placements[cfg->index];
+    const Reddo2dPlacement *const first = &cfg->game->placements[entry->first];
     const Reddo2dPlacement *const last = &cfg->game->placements[entry->last];
     if (!family_fits(entry, args))
     {
@@ -72,18 +90,23 @@ static void family_built(const EachTextLengthCfg *args)
     }
     VerbaLinea out = mmgr_line_over(entry->put, entry->room);
     unsigned int from = first->at;
+    // the start and the number of the line that the walk is at
+    unsigned int start = first->at;
+    unsigned int number = first->line;
     int reads = 1;
-    for (unsigned int at = cfg->index; reads && (at <= entry->last); at += 1u)
+    for (unsigned int at = entry->first; reads && (at <= entry->last); at += 1u)
     {
         if (family_has(cfg, at))
         {
             GameNestEdit edit = {0};
-            mmgr_line_put_n(&out, args->text + from, cfg->game->placements[at].at - from);
+            start = family_start(args, start, cfg->game->placements[at].line - number);
+            number = cfg->game->placements[at].line;
+            mmgr_line_put_n(&out, args->text + from, start - from);
             // the length is REDDO2D_FILE_BYTES at most, as family_fits tested
             reads = cfg->edited(cfg->context, at, &edit) &&
-                    EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = cfg->game, .text = args->text,
-                               .length = (unsigned int)args->length, .index = at, .edit = &edit, .out = &out);
-            from = family_end(entry, args, at);
+                    EMBED_CALL(game_nest_line_put, GameNestLineCfg, .text = args->text,
+                               .length = (unsigned int)args->length, .at = start, .edit = &edit, .out = &out);
+            from = family_end(args, start);
         }
     }
     const unsigned long long bytes = mmgr_line_finish(&out);
@@ -95,18 +118,23 @@ static void family_built(const EachTextLengthCfg *args)
                                    .length = bytes,
                                    .from_line = (unsigned long long)first->line - 1ULL,
                                    .to_line = (unsigned long long)last->line - 1ULL,
-                                   .to_column = game_inspector_units(args->text + last->at, from - last->at),
+                                   .to_column = game_inspector_units(args->text + start, from - start),
                                    .ready = reads && (bytes != 0ULL) && !same};
 }
 
 unsigned int game_family_written(const GameFamilyCfg *args)
 {
-    GameFamilyEntry entry = {.args = args, .last = args->index};
-    for (unsigned int at = args->index; at < args->game->count.placements; at += 1u)
+    GameFamilyEntry entry = {.args = args};
+    for (unsigned int at = 0u; at < args->game->count.placements; at += 1u)
     {
         const int has = family_has(args, at);
+        entry.first = (has && (entry.lines == 0u)) ? at : entry.first;
         entry.last = has ? at : entry.last;
         entry.lines += has ? 1u : 0u;
+    }
+    if (entry.lines == 0u)
+    {
+        return REDDO2D_UNKNOWN;
     }
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = family_measured,
                      .context = &entry);
@@ -116,7 +144,7 @@ unsigned int game_family_written(const GameFamilyCfg *args)
         return REDDO2D_NO_CELL;
     }
     const int sent = game_replace_sent(&(GameReplaceCfg){
-        .key = args->key, .each = family_built, .context = &entry, .replace = &entry.replace, .drag = VIEW_DRAG_NONE});
+        .key = args->key, .each = family_built, .context = &entry, .replace = &entry.replace, .drag = args->drag});
     g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     return sent ? REDDO2D_READ : REDDO2D_UNKNOWN;
 }

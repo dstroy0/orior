@@ -125,6 +125,7 @@
     "r2d.profile-volume": "Volume",
     "r2d.options-bones": "Bones",
     "r2d.options-camera": "Camera",
+    "r2d.options-outline": "Selection Outline",
     "r2d.options-colliders": "Colliders",
     "r2d.options-exit": "Exit Isolation View",
     "r2d.options-instances": "Instances",

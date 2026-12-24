@@ -3,44 +3,29 @@
 // game_inspector.c: the inspector of the game editor (game_inspector.h, game_editor.h). The keys of each line come from
 // the read of the keys of reddo2d (game_keys.c). The rows are a static table at a bound that the build proves.
 //
-// The write of an edit copies the drag of game_editor.c. It finds the place in the line in UTF-16 units. Then it sends
-// one replace, and the view takes it as one step of the undo
+// The write of an edit is in game_inspector_write.c. The rows of a selection of more than one instance come from
+// game_inspector_group.c
 #include "game_inspector.h"
 #include "game_batch.h"
 #include "game_profile.h"
 
-#include "../../../includes/editor/document.h"
-#include "../../../includes/editor/view.h"
 #include "../../../includes/reddo/reddo2d/answer.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "game_inspector_group.h"
+#include "game_inspector_write.h"
 #include "game_layer_rows.h"
+#include "game_live.h"
 #include "game_live_rows.h"
 #include "game_rename.h"
 #include "game_sections.h"
 #include "memoria_operor/memoria_operor.h"
 
-// a key and its value, a gap before each, the quotes of the value and the 0 at the end
-#define GAME_INSPECTOR_ENTRY_BYTES (R2D_GAME_EDITOR_VALUE_BYTES + 64u)
-
-// A row of the inspector and the places in the text that its write needs. First the row as the window shows it. Then
-// the place of its line, the place of its value and the place past it, each with its quotes. Then the place of its key
-// and the place after the last word of its line. Last, 1 for a head statement that no line gives: its write adds its
-// line after the line of the statement `game`
-typedef struct
-{
-    R2dGameEditorRow shown;
-    unsigned int line_at;
-    unsigned int at;
-    unsigned int past;
-    unsigned int from;
-    unsigned int end;
-    unsigned int added;
-} GameInspectorRow;
-
 // The inspector: its rows and their count, then the row of the edit, R2D_GAME_EDITOR_NONE for none. Last, the field of
 // the edit and its bytes, and the answer of reddo2d that the field last refused with, REDDO2D_READ for none. Then the
-// instance whose line has the first rows, REDDO2D_NONE for none, and the whole scale of the last frame
+// instance whose line has the first rows, REDDO2D_NONE for none, and the whole scale of the last frame. `alone` is 1
+// for an edit that goes to the active instance alone. `blank` is 1 while the field of a mixed value has no change yet.
+// Last, the game of the last read
 typedef struct
 {
     GameInspectorRow rows[R2D_GAME_EDITOR_ROWS];
@@ -51,26 +36,19 @@ typedef struct
     unsigned int refused;
     unsigned int instance;
     unsigned int scale;
+    unsigned int alone;
+    unsigned int blank;
+    const Reddo2dGame *game;
 } GameInspector;
-
-// The write of an edit, laid against its line inside the call that reads the text. First the row, then the text that
-// goes in and its bytes. Then the span that the text replaces, in UTF-16 units of the line. Last, whether a write is
-// ready
-typedef struct
-{
-    const GameInspectorRow *row;
-    char put[GAME_INSPECTOR_ENTRY_BYTES];
-    unsigned long long length;
-    unsigned long long from;
-    unsigned long long to;
-    int ready;
-} GameInspectorEntry;
 
 // the bytes that follow the first byte of a character in UTF-8, 0x80 to 0xBF
 static const char s_follows[] = "\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8A\x8B\x8C\x8D\x8E\x8F"
                                 "\x90\x91\x92\x93\x94\x95\x96\x97\x98\x99\x9A\x9B\x9C\x9D\x9E\x9F"
                                 "\xA0\xA1\xA2\xA3\xA4\xA5\xA6\xA7\xA8\xA9\xAA\xAB\xAC\xAD\xAE\xAF"
                                 "\xB0\xB1\xB2\xB3\xB4\xB5\xB6\xB7\xB8\xB9\xBA\xBB\xBC\xBD\xBE\xBF";
+
+// the text of a value that differs between the selected instances
+static const char s_mixed[] = "\xE2\x80\x94";
 
 // the bytes that part the words of a line, and those that end it
 static const char s_gaps[] = " \t\r\n";
@@ -116,6 +94,8 @@ static void inspector_edit_ended(void)
     s_inspector.field_length = 0u;
     s_inspector.field[0] = '\0';
     s_inspector.refused = REDDO2D_READ;
+    s_inspector.alone = 0u;
+    s_inspector.blank = 0u;
 }
 
 // The bytes of the head of the section of the line that begins at `at` of the `length` bytes at `text`. They are the
@@ -152,20 +132,20 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
         return;
     }
     const unsigned int first = s_inspector.count;
-    unsigned int end = at;
+    GameInspectorWriteCfg place = {.text = text, .length = length, .at = at, .keys = s_keys, .count = count};
+    place.end = game_inspector_last(&place);
     for (unsigned int key = 0u; key < count; key += 1u)
     {
         const Reddo2dGameKey *const read = &s_keys[key];
         const unsigned int given = read->at != REDDO2D_NONE;
-        const StatementWord word = {text + (given ? read->at : 0u), read->length};
         GameInspectorRow *const row = &s_inspector.rows[first + key];
         const unsigned int fits = read->length < R2D_GAME_EDITOR_VALUE_BYTES;
-        row->shown = (R2dGameEditorRow){.key = read->key,
-                                        .line = line,
-                                        .given = given ? 1u : 0u,
-                                        .keyed = read->keyed,
-                                        .spaced = read->spaced,
-                                        .refused = (given && !fits) ? 1u : 0u};
+        place.word = key;
+        place.row_out = row;
+        game_inspector_placed(&place);
+        row->kind = kind;
+        row->shown.line = line;
+        row->shown.refused = (given && !fits) ? 1u : 0u;
         const char *const value = (given && fits) ? text + read->at
                                                   : ((given) ? EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg,
                                                                           .answer = REDDO2D_TEXT_LONG, .game = 1u)
@@ -177,18 +157,6 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row->shown.value, .src = value, .bytes = bytes);
         row->shown.value[bytes] = '\0';
         row->shown.length = bytes;
-        row->line_at = at;
-        // each end of a word is inside the text, whose length is an unsigned int
-        row->at = given ? (unsigned int)(statement_word_from(text, word) - text) : REDDO2D_NONE;
-        row->past = given ? (unsigned int)(statement_word_end(text + length, word) - text) : 0u;
-        row->from = read->from;
-        // a row of the head of the game can stand here before
-        row->added = 0u;
-        end = (row->past > end) ? row->past : end;
-    }
-    for (unsigned int key = 0u; key < count; key += 1u)
-    {
-        s_inspector.rows[first + key].end = end;
     }
     // the second word of a head statement past the blend styles is its value, and that of each other statement is its
     // name
@@ -226,7 +194,8 @@ static void inspector_head_read(const Reddo2dGame *game, const char *text, unsig
                                   .at = named_end,
                                   .from = REDDO2D_NONE,
                                   .end = named_end,
-                                  .added = 1u};
+                                  .added = 1u,
+                                  .kind = R2D_GAME_SECTION_NONE};
         EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_NONE,
                    .row = s_inspector.count);
         s_inspector.count += 1u;
@@ -236,7 +205,8 @@ static void inspector_head_read(const Reddo2dGame *game, const char *text, unsig
         .line_at = named->at,
         .at = named_end,
         .from = REDDO2D_NONE,
-        .end = named_end};
+        .end = named_end,
+        .kind = R2D_GAME_SECTION_NONE};
     EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = R2D_GAME_SECTION_NONE, .row = s_inspector.count);
     s_inspector.count += 1u;
 }
@@ -247,8 +217,27 @@ static unsigned int inspector_rows(void)
     return s_inspector.count + game_layer_rows_count(&(GameLayerRowsCfg){.index = 0u});
 }
 
-// The row `index` into `row`. The row of the Current Pixel Ratio takes the whole scale of the last frame. 1, or 0 past
-// the rows
+// 1 where an edit of the row `index` goes to each selected instance. The row is one of an instance, of its object or of
+// its light, and the selection has more than one instance
+static int inspector_grouped(unsigned int index)
+{
+    return (index < s_inspector.count) && (s_inspector.rows[index].kind <= R2D_GAME_SECTION_LIGHT) &&
+           (s_inspector.instance != REDDO2D_NONE) &&
+           game_inspector_group_several(&(GameInspectorGroupCfg){.game = s_inspector.game});
+}
+
+// 1 where the value of the row `index` differs between the selected instances
+static int inspector_mixed(unsigned int index)
+{
+    return inspector_grouped(index) &&
+           game_inspector_group_mixed(&(GameInspectorGroupCfg){.game = s_inspector.game,
+                                                               .index = s_inspector.instance,
+                                                               .kind = s_inspector.rows[index].kind,
+                                                               .word = s_inspector.rows[index].word});
+}
+
+// The row `index` into `row`. The row of the Current Pixel Ratio takes the whole scale of the last frame. The value of
+// a row that differs between the selected instances is a dash. 1, or 0 past the rows
 static int inspector_row(unsigned int index, R2dGameEditorRow *row)
 {
     if (index < s_inspector.count)
@@ -266,12 +255,20 @@ static int inspector_row(unsigned int index, R2dGameEditorRow *row)
         {
             game_live_rows_shown(&live);
         }
+        if (inspector_mixed(index))
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row->value, .src = s_mixed, .bytes = sizeof(s_mixed));
+            row->length = sizeof(s_mixed) - 1u;
+            row->refused = 0u;
+            row->mixed = 1u;
+        }
         return 1;
     }
     return game_layer_rows_row(&(GameLayerRowsCfg){.index = index - s_inspector.count, .row_out = row});
 }
 
-// The rows of the instance `index` of the game: its line, then its object, its light and its selected point
+// The rows of the instance `index` of the game: its line, then its object, its light and its selected point. The light
+// has no rows where another selected instance has no light
 static void inspector_instance_read(const GameInspectorCfg *args)
 {
     const Reddo2dGame *const game = args->game;
@@ -280,7 +277,8 @@ static void inspector_instance_read(const GameInspectorCfg *args)
     inspector_line_read(args->text, args->length, placement->at, placement->line, R2D_GAME_SECTION_INSTANCE);
     s_inspector.instance = args->index;
     inspector_line_read(args->text, args->length, object->at, object->line, R2D_GAME_SECTION_OBJECT);
-    if (object->lamp != REDDO2D_NONE)
+    if ((object->lamp != REDDO2D_NONE) &&
+        game_inspector_group_shares(&(GameInspectorGroupCfg){.game = game, .kind = R2D_GAME_SECTION_LIGHT}))
     {
         const Reddo2dLight *const light = &game->lights[object->lamp];
         inspector_line_read(args->text, args->length, light->at, light->line, R2D_GAME_SECTION_LIGHT);
@@ -297,7 +295,13 @@ void game_inspector_read(const GameInspectorCfg *args)
     s_inspector.instance = REDDO2D_NONE;
     EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
     game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
+    s_inspector.game = args->game;
     const int fits = args->length <= REDDO2D_FILE_BYTES;
+    game_inspector_group_read(
+        &(GameInspectorGroupCfg){.game = args->game,
+                                 .index = (fits && (args->kind == R2D_GAME_TREE_INSTANCE)) ? args->index : REDDO2D_NONE,
+                                 .text = args->text,
+                                 .length = args->length});
     if (fits && (args->kind == R2D_GAME_TREE_ROOM))
     {
         inspector_head_read(args->game, args->text, args->length);
@@ -346,6 +350,8 @@ void game_inspector_cleared(const GameInspectorCfg *args)
     (void)args;
     s_inspector.count = 0u;
     s_inspector.instance = REDDO2D_NONE;
+    s_inspector.game = NULL;
+    game_inspector_group_read(&(GameInspectorGroupCfg){.index = REDDO2D_NONE});
     EMBED_CALL(r2d_game_sections.cleared, R2dGameSectionsCfg, .at = 0u);
     game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
     inspector_edit_ended();
@@ -373,7 +379,17 @@ int game_inspector_renamed(const GameInspectorCfg *args)
 {
     (void)args;
     const unsigned int row = inspector_own_row("name");
-    return (row != R2D_GAME_EDITOR_NONE) && EMBED_CALL(r2d_game_editor_row_pressed, R2dGameEditorCfg, .index = row);
+    if ((row == R2D_GAME_EDITOR_NONE) || !EMBED_CALL(r2d_game_editor_row_pressed, R2dGameEditorCfg, .index = row))
+    {
+        return 0;
+    }
+    // the field has the name of the active instance, where the row of more than one name has a dash
+    const R2dGameEditorRow *const own = &s_inspector.rows[row].shown;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_inspector.field, .src = own->value, .bytes = own->length + 1u);
+    s_inspector.field_length = own->length;
+    s_inspector.alone = 1u;
+    s_inspector.blank = 0u;
+    return 1;
 }
 
 void game_inspector_shown(const GameInspectorCfg *args)
@@ -421,10 +437,15 @@ int r2d_game_editor_row_pressed(const R2dGameEditorCfg *args)
     {
         return 0;
     }
+    // the field of a mixed value begins empty, and it writes nothing until the reader changes it
+    row.length = (row.mixed != 0u) ? 0u : row.length;
+    row.value[row.length] = '\0';
     s_inspector.editing = args->index;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_inspector.field, .src = row.value, .bytes = row.length + 1u);
     s_inspector.field_length = row.length;
     s_inspector.refused = REDDO2D_READ;
+    s_inspector.alone = 0u;
+    s_inspector.blank = row.mixed;
     return 1;
 }
 
@@ -450,6 +471,7 @@ int r2d_game_editor_typed(const R2dGameEditorCfg *args)
     // the room of the field is below R2D_GAME_EDITOR_VALUE_BYTES
     s_inspector.field_length += (unsigned int)args->length;
     s_inspector.field[s_inspector.field_length] = '\0';
+    s_inspector.blank = 0u;
     return 1;
 }
 
@@ -468,134 +490,100 @@ static void inspector_erased(void)
     s_inspector.field_length = length;
     s_inspector.field[length] = '\0';
     s_inspector.refused = REDDO2D_READ;
+    s_inspector.blank = 0u;
 }
 
-// The span of a row in its line, in bytes from the start of the line, and the text that goes there. A value that the
-// line gives takes the field, and an empty field takes out its key and the gap before it. A value that the line does
-// not give goes after the last word of the line. The row of a head statement that no line gives writes a new line
-// there. The answer is 0 where no write follows
-static int inspector_span(const GameInspectorRow *row, const char *line, GameInspectorEntry *entry,
-                          unsigned long long *from, unsigned long long *to)
+// 1 where an edit goes to the instance `at` too: it is the instance of the rows, or with `grouped` a selected one
+static int inspector_takes(unsigned int at, int grouped)
 {
-    const unsigned int empty = s_inspector.field_length == 0u;
-    VerbaLinea put = mmgr_line_over(entry->put, GAME_INSPECTOR_ENTRY_BYTES);
-    if (row->shown.given != 0u)
-    {
-        const unsigned int start = (empty && (row->from != REDDO2D_NONE)) ? row->from : row->at;
-        *from = start - row->line_at;
-        *to = row->past - row->line_at;
-        // Explicit cast reads the byte before the key as the unsigned byte that chr seeks
-        const int gap = empty && (*from > 0ULL) &&
-                        (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_gaps, .cap = 2u,
-                                    .byte = (uint8_t)line[*from - 1ULL]) != NULL);
-        *from -= gap ? 1ULL : 0ULL;
-        s_inspector.refused = (empty && (row->from == REDDO2D_NONE)) ? REDDO2D_WORD_COUNT : REDDO2D_READ;
-    }
-    else
-    {
-        *from = row->end - row->line_at;
-        *to = *from;
-        mmgr_line_ch(&put, (row->added != 0u) ? '\n' : ' ');
-        if (row->shown.keyed != 0u)
-        {
-            mmgr_line_put(&put, row->shown.key);
-            mmgr_line_ch(&put, ' ');
-        }
-    }
-    // a word with a gap goes in quotes
-    const int parted =
-        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = s_inspector.field, .cap = s_inspector.field_length,
-                   .other = s_gaps, .other_cap = sizeof(s_gaps) - 1u) != s_inspector.field_length;
-    mmgr_line_put(&put, parted ? "\"" : "");
-    mmgr_line_put(&put, s_inspector.field);
-    mmgr_line_put(&put, parted ? "\"" : "");
-    const size_t bytes = mmgr_line_finish(&put);
-    entry->length = empty ? 0ULL : bytes;
-    return (s_inspector.refused == REDDO2D_READ) && !(empty && (row->shown.given == 0u));
+    return (at == s_inspector.instance) || (grouped && game_inspector_group_has(&(GameInspectorGroupCfg){.index = at}));
 }
 
-// The write of the edit laid against the line of its row, inside the call that reads the text
-static void inspector_entry_read(const EachTextLengthCfg *args)
+// 1 where an instance that the edit goes to has a child in `game`
+static int inspector_parent(const Reddo2dGame *game, int grouped)
 {
-    // Explicit cast reads the context as the write of the edit
-    GameInspectorEntry *const entry = (GameInspectorEntry *)args->context;
-    const GameInspectorRow *const row = entry->row;
-    if (row->end > args->length)
-    {
-        return;
-    }
-    const char *const line = args->text + row->line_at;
-    unsigned long long from = 0ULL;
-    unsigned long long to = 0ULL;
-    if (!inspector_span(row, line, entry, &from, &to))
-    {
-        return;
-    }
-    entry->from = game_inspector_units(line, from);
-    entry->to = entry->from + game_inspector_units(line + from, to - from);
-    entry->ready = 1;
-}
-
-// the field written into the view `key` as one replace, and 1 where the view took it
-static int inspector_entered(const char *key)
-{
-    GameInspectorEntry entry = {.row = &s_inspector.rows[s_inspector.editing]};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = inspector_entry_read,
-                     .context = &entry);
-    if (!entry.ready)
-    {
-        return 0;
-    }
-    const unsigned long long line = (unsigned long long)entry.row->shown.line - 1ULL;
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = entry.put,
-                                .length = entry.length,
-                                .from = {line, entry.from},
-                                .to = {line, entry.to},
-                                .drag = VIEW_DRAG_NONE};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
-}
-
-// 1 where the instance of the rows has a child in `game`
-static int inspector_parent(const Reddo2dGame *game)
-{
-    unsigned int at = s_inspector.instance;
-    while ((at < game->count.placements) && (game->placements[at].parent != s_inspector.instance))
+    unsigned int at = 0u;
+    while ((at < game->count.placements) &&
+           ((game->placements[at].parent == REDDO2D_NONE) || !inspector_takes(game->placements[at].parent, grouped)))
     {
         at += 1u;
     }
     return at < game->count.placements;
 }
 
+// The field put into the world for each instance that the edit goes to. The answer is REDDO2D_READ, or the reason of
+// the first instance that does not take it
+static unsigned int inspector_played(const Reddo2dGame *game, int grouped)
+{
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.placements); at += 1u)
+    {
+        const GameLiveCfg lives = {.index = at};
+        // an instance that the world has no more takes no value, and the others do
+        if (inspector_takes(at, grouped) && ((at == s_inspector.instance) || (game_live_row(&lives) != REDDO2D_NONE)))
+        {
+            answer = game_live_rows_entered(&(GameLiveRowsCfg){.index = at,
+                                                               .row = s_inspector.editing,
+                                                               .field = s_inspector.field,
+                                                               .field_length = s_inspector.field_length});
+        }
+    }
+    return answer;
+}
+
 // The field written to the place of its row. A row of an instance that plays goes to the world, and a row of a layer
 // goes to its map. The name of an instance goes to each line that has it. Each other row goes to the view `args->key`.
-// 1 where one of them took it
-static int inspector_written(const GameInspectorCfg *args)
+// With `states`, the field is a state of the instances. The answer is REDDO2D_READ, REDDO2D_UNKNOWN where nothing
+// changed, or the reason why the field does not go in
+static unsigned int inspector_put(const GameInspectorCfg *args, int states)
 {
-    const GameLiveRowsCfg live = {.index = s_inspector.instance,
-                                  .row = s_inspector.editing,
-                                  .field = s_inspector.field,
-                                  .field_length = s_inspector.field_length};
-    if (game_live_rows_lives(&live))
+    const unsigned int editing = s_inspector.editing;
+    const int grouped = (s_inspector.alone == 0u) && inspector_grouped(editing);
+    if (game_live_rows_lives(&(GameLiveRowsCfg){.index = s_inspector.instance, .row = editing}))
     {
-        s_inspector.refused = game_live_rows_entered(&live);
-        return s_inspector.refused == REDDO2D_READ;
+        return inspector_played(args->game, grouped);
     }
     // an instance with no child can lose its name, as it can lose each other key
-    if ((s_inspector.editing == inspector_own_row("name")) &&
-        ((s_inspector.field_length != 0u) || inspector_parent(args->game)))
+    if ((editing == inspector_own_row("name")) &&
+        ((s_inspector.field_length != 0u) || inspector_parent(args->game, grouped)))
     {
-        s_inspector.refused = EMBED_CALL(game_rename_written, GameRenameCfg, .game = args->game, .key = args->key,
-                                         .name = s_inspector.field, .index = s_inspector.instance);
-        return s_inspector.refused == REDDO2D_READ;
+        return EMBED_CALL(game_rename_written, GameRenameCfg, .game = args->game, .key = args->key,
+                          .name = s_inspector.field, .index = s_inspector.instance, .every = grouped);
     }
-    return (s_inspector.editing < s_inspector.count)
-               ? inspector_entered(args->key)
-               : game_layer_rows_entered(&(GameLayerRowsCfg){.index = s_inspector.editing - s_inspector.count,
-                                                             .field = s_inspector.field,
-                                                             .field_length = s_inspector.field_length});
+    if (grouped)
+    {
+        const GameInspectorRow *const row = &s_inspector.rows[editing];
+        return game_inspector_group_entered(
+            &(GameInspectorGroupCfg){.game = args->game,
+                                     .kind = row->kind,
+                                     .word = row->word,
+                                     .key = args->key,
+                                     .field = s_inspector.field,
+                                     .field_length = s_inspector.field_length,
+                                     .states = states,
+                                     .active = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_inspector.field,
+                                                          .other = "true", .cap = R2D_GAME_EDITOR_VALUE_BYTES)});
+    }
+    if (editing < s_inspector.count)
+    {
+        return game_inspector_entered(&(GameInspectorWriteCfg){.row = &s_inspector.rows[editing],
+                                                               .key = args->key,
+                                                               .field = s_inspector.field,
+                                                               .field_length = s_inspector.field_length});
+    }
+    return game_layer_rows_entered(&(GameLayerRowsCfg){.index = editing - s_inspector.count,
+                                                       .field = s_inspector.field,
+                                                       .field_length = s_inspector.field_length})
+               ? REDDO2D_READ
+               : REDDO2D_UNKNOWN;
+}
+
+// The field written as inspector_put writes it, with the reason of a refusal for its row. 1 where something changed
+static int inspector_written(const GameInspectorCfg *args, int states)
+{
+    const unsigned int answer = inspector_put(args, states);
+    s_inspector.refused = (answer == REDDO2D_UNKNOWN) ? REDDO2D_READ : answer;
+    return answer == REDDO2D_READ;
 }
 
 int game_inspector_keyed(const GameInspectorCfg *args)
@@ -618,7 +606,8 @@ int game_inspector_keyed(const GameInspectorCfg *args)
     {
         return R2D_GAME_EDITOR_TAKEN;
     }
-    const int written = inspector_written(args);
+    // the field of a mixed value with no change leaves each value as it is
+    const int written = (s_inspector.blank == 0u) && inspector_written(args, 0);
     if (s_inspector.refused != REDDO2D_READ)
     {
         return R2D_GAME_EDITOR_TAKEN;
@@ -635,20 +624,29 @@ int game_inspector_toggled(const GameInspectorCfg *args)
     {
         return 0;
     }
+    const GameLiveRowsCfg live = {.index = s_inspector.instance, .row = at, .row_out = &row};
     const Reddo2dPlacement *const placement = &args->game->placements[s_inspector.instance];
-    const int lives = game_live_rows_lives(&(GameLiveRowsCfg){.index = s_inspector.instance, .row = at});
+    const int lives = game_live_rows_lives(&live);
+    if (lives)
+    {
+        // a mixed row has a dash in place of the state of the active instance
+        game_live_rows_shown(&live);
+    }
     const int active = lives ? (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row.value, .other = "true",
                                            .cap = R2D_GAME_EDITOR_VALUE_BYTES) != 0)
                              : (placement->value[REDDO2D_PLACEMENT_ACTIVE] != 0);
     const int plain = args->game->objects[placement->object].value[REDDO2D_OBJECT_ACTIVE] != 0;
-    // an instance in the text with the state of its object needs no key
+    // One instance in the text with the state of its object needs no key. The write of more than one tests that for
+    // each
+    const int needless = !lives && !inspector_grouped(at) && (plain != active);
     VerbaLinea put = mmgr_line_over(s_inspector.field, sizeof(s_inspector.field));
-    mmgr_line_put(&put, (!lives && (plain != active)) ? "" : (active ? "false" : "true"));
+    mmgr_line_put(&put, needless ? "" : (active ? "false" : "true"));
     // the two states are far below the bound of a value
     s_inspector.field_length = (unsigned int)mmgr_line_finish(&put);
     s_inspector.editing = at;
     s_inspector.refused = REDDO2D_READ;
-    const int written = inspector_written(args);
+    s_inspector.alone = 0u;
+    const int written = inspector_written(args, 1);
     inspector_edit_ended();
     return written;
 }

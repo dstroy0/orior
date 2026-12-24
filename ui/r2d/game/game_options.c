@@ -10,7 +10,7 @@ typedef struct
     int on[R2D_OPTIONS];
 } GameOptions;
 
-static GameOptions s_options = {.on = {1, 1, 0, 1, 1, 1, 1, 1, 1, 1}};
+static GameOptions s_options = {.on = {1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1}};
 
 int r2d_scene_options_on(const R2dSceneOptionsCfg *args)
 {

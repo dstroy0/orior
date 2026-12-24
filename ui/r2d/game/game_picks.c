@@ -71,32 +71,42 @@ static void picks_through(unsigned int row)
     game_tree_at(active)->chosen = 1u;
 }
 
-int r2d_game_picks_joined(const R2dGamePicksCfg *args)
+// The row `row` of all rows joined to the selection by `how`. 1, or 0 for a row of REDDO2D_NONE
+static int picks_joined(unsigned int row, unsigned int how)
 {
-    const unsigned int row = game_tree_shown(args->at);
     if (row == REDDO2D_NONE)
     {
         return 0;
     }
-    if ((args->how == R2D_GAME_PICK_KEPT) && (game_tree_at(row)->chosen != 0u))
+    if ((how == R2D_GAME_PICK_KEPT) && (game_tree_at(row)->chosen != 0u))
     {
         return 1;
     }
-    const int alone = (args->how == R2D_GAME_PICK_ALONE) || (args->how == R2D_GAME_PICK_KEPT);
+    const int alone = (how == R2D_GAME_PICK_ALONE) || (how == R2D_GAME_PICK_KEPT);
     if (alone || !picks_instance(row) || !picks_instance(game_tree_active()))
     {
         const R2dGameTreeRow *const read = game_tree_at(row);
         EMBED_CALL(r2d_game_tree.chosen, R2dGameTreeCfg, .kind = read->kind, .index = read->index);
     }
-    else if (args->how == R2D_GAME_PICK_TURNED)
+    else if (how == R2D_GAME_PICK_TURNED)
     {
         picks_turned(row);
+    }
+    else if (how == R2D_GAME_PICK_ADDED)
+    {
+        game_tree_at(row)->chosen = 1u;
+        game_tree_activated(row);
     }
     else
     {
         picks_through(row);
     }
     return 1;
+}
+
+int r2d_game_picks_joined(const R2dGamePicksCfg *args)
+{
+    return picks_joined(game_tree_shown(args->at), args->how);
 }
 
 // 1 where the row `read` is in the selection, as `chosen` gives it, with no selected row over it. `top` is the depth of
@@ -119,6 +129,45 @@ static unsigned int picks_row(unsigned int index)
         at += 1u;
     }
     return (game_tree_at(at) != NULL) ? at : REDDO2D_NONE;
+}
+
+int r2d_game_picks_pressed(const R2dGamePicksCfg *args)
+{
+    const int joined = picks_joined(picks_row(args->index), args->how);
+    game_tree_revealed();
+    return joined;
+}
+
+void r2d_game_picks_marked(const R2dGamePicksCfg *args)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->tops_out, .val = 0, .bytes = args->count);
+    unsigned int top = REDDO2D_NONE;
+    for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
+    {
+        const R2dGameTreeRow *const read = game_tree_at(at);
+        const int below = !picks_top(read, read->chosen != 0u, &top) && (top != REDDO2D_NONE);
+        if (picks_instance(at) && (read->index < args->count))
+        {
+            args->tops_out[read->index] = (read->chosen != 0u) ? 1u : (below ? 2u : 0u);
+        }
+    }
+}
+
+int r2d_game_picks_given(const R2dGamePicksCfg *args)
+{
+    unsigned int changed = 0u;
+    for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
+    {
+        R2dGameTreeRow *const row = game_tree_at(at);
+        const int is = picks_instance(at) && (row->index < args->count) && (args->marks[row->index] != 0u);
+        changed |= ((row->chosen != 0u) != is) ? 1u : 0u;
+        row->chosen = is ? 1u : 0u;
+    }
+    if ((changed != 0u) && (game_tree_at(game_tree_active())->chosen == 0u))
+    {
+        picks_first_activated();
+    }
+    return changed != 0u;
 }
 
 unsigned int r2d_game_picks_count(const R2dGamePicksCfg *args)

@@ -1,16 +1,23 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// game_tool_snap.c: the commands of Grid and Snap on the selected instance (game_tool.h). A push and an align write the
+// game_tool_snap.c: the commands of Grid and Snap on the selection (game_tool.h). A push and an align write the
 // line of the instance as one step of the undo, through the write of a drag (game_tool_write.c). The others change the
 // grid alone (game_snap.h)
 #include "game_snap.h"
 #include "game_tool.h"
+#include "game_tool_group.h"
 
 #include "../../../includes/editor/view.h"
 
-// the instance of `args` pushed on the grid on the axes of `parts`, or turned as the grid. 1 where the text changed
+// The instance of `args` pushed on the grid on the axes of `parts`, or turned as the grid. With a group, each top of it
+// goes. 1 where the text changed
 static int tool_gridded(const GameToolCfg *args, const GameToolPlace *place, int push)
 {
+    GamePose pose;
+    if (game_tool_group_pose(&(GameToolGroupCfg){.tool = args, .pose_out = &pose}))
+    {
+        return game_tool_group_gridded(&(GameToolGroupCfg){.tool = args, .push = push});
+    }
     double way[2] = {0.0, 0.0};
     if (push)
     {

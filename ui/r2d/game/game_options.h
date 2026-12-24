@@ -16,7 +16,8 @@ typedef struct R2dSceneOptionsCfg R2dSceneOptionsCfg;
 #define R2D_OPTION_GIZMOS 1u
 #define R2D_OPTION_OPEN 2u
 // Then the kinds of gizmos: the handles of the instances, the places of their lights, and the boxes of the collisions.
-// Then the bones of the ragdolls, the limits of their joints, the points of the shapes, and the outlines of the camera
+// Then the bones of the ragdolls, the limits of their joints, the points of the shapes, and the outlines of the camera.
+// Last the outlines of the selection
 #define R2D_OPTION_INSTANCES 3u
 #define R2D_OPTION_LIGHTS 4u
 #define R2D_OPTION_COLLIDERS 5u
@@ -24,7 +25,8 @@ typedef struct R2dSceneOptionsCfg R2dSceneOptionsCfg;
 #define R2D_OPTION_LIMITS 7u
 #define R2D_OPTION_SHAPES 8u
 #define R2D_OPTION_CAMERA 9u
-#define R2D_OPTIONS 10u
+#define R2D_OPTION_OUTLINE 10u
+#define R2D_OPTIONS 11u
 
 // 1 where the switch `at` is on, else 0
 int r2d_scene_options_on(const R2dSceneOptionsCfg *args);

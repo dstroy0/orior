@@ -43,6 +43,7 @@ static const OptionsControl s_controls[R2D_GAMEVIEW_OPTIONS_CONTROLS] = {
     {R2D_OPTION_LIMITS, "check", "r2d.options-limits"},
     {R2D_OPTION_SHAPES, "check", "r2d.options-shapes"},
     {R2D_OPTION_CAMERA, "check", "r2d.options-camera"},
+    {R2D_OPTION_OUTLINE, "check", "r2d.options-outline"},
     {R2D_OPTIONS, "close", "r2d.options-exit"}};
 
 // the state of the eyes
@@ -74,7 +75,7 @@ void gameview_options_laid(const GameviewOptionsCfg *args)
     const int top = panel.y + pad + line;
     for (unsigned int at = 0u; at < R2D_GAMEVIEW_OPTIONS_CONTROLS; at += 1u)
     {
-        // a control is one of twelve, far inside an int
+        // a control is one of a few, far inside an int
         const int past = (at > R2D_GAMEVIEW_OPTIONS_EYES) ? count : 0;
         Rect rect = {left + ((int)at * side) + past, top, side + ((at == R2D_GAMEVIEW_OPTIONS_EYES) ? count : 0), side};
         int shows = 1;

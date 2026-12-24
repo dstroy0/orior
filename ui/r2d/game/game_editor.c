@@ -23,6 +23,7 @@
 #include "game_picks.h"
 #include "game_play.h"
 #include "game_profile.h"
+#include "game_region.h"
 #include "game_shape.h"
 #include "game_snap.h"
 #include "game_state.h"
@@ -151,6 +152,7 @@ static void editor_inspected(const char *text, unsigned long long length)
 static void editor_selection_ended(void)
 {
     game_tool_released(&(GameToolCfg){.runner = NULL});
+    game_region_cleared(&(R2dGameRegionCfg){.runner = NULL});
     game_shape_cleared(&(GameShapeCfg){.game = NULL});
     game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
 }
@@ -705,6 +707,27 @@ int r2d_game_editor_body(const R2dGameEditorCfg *args)
         .world = &s_editor.runner.world, .lens = editor_lens(), .index = args->index, .body_out = args->body_out});
 }
 
+// The press of `args` on the handle of the instance `nearest`. A press with no key on a selected instance makes it the
+// active one, and the release selects it alone
+static void editor_handle_pressed(const R2dGameEditorCfg *args, GameToolCfg *tool, unsigned int nearest)
+{
+    const int alone = args->how == R2D_GAME_PICK_ALONE;
+    const int kept = alone && r2d_game_picks.has(&(R2dGamePicksCfg){.index = nearest});
+    (void)r2d_game_picks.pressed(&(R2dGamePicksCfg){.index = nearest, .how = kept ? R2D_GAME_PICK_ADDED : args->how});
+    editor_followed();
+    if (kept)
+    {
+        game_region_waits(&(R2dGameRegionCfg){.index = nearest, .how = args->how, .x = args->x, .y = args->y});
+    }
+    const unsigned int picked = EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u);
+    if (alone && (picked != R2D_SCENE_TOOL_ROTATE) && (picked != R2D_SCENE_TOOL_SCALE))
+    {
+        tool->index = nearest;
+        tool->grip = R2D_SCENE_GRIP_PLANE;
+        game_tool_taken(tool);
+    }
+}
+
 int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
 {
     if (editor_listed())
@@ -715,6 +738,7 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     shape.x = args->x;
     shape.y = args->y;
     game_tool_released(&(GameToolCfg){.runner = NULL});
+    game_region_cleared(&(R2dGameRegionCfg){.runner = NULL});
     // the Scene changes no row whose hand is off, and a gizmo that does not show takes no press
     const int handed =
         (editor_picked().off == 0u) && EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS);
@@ -734,6 +758,11 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     if ((tool.grip != R2D_SCENE_GRIP_NONE) && !(other && (nearest != s_editor.selected)))
     {
         game_tool_taken(&tool);
+        // the press is one on the handle of the active instance too, where the gizmo stands over it
+        if ((nearest != R2D_GAME_EDITOR_NONE) && (nearest == s_editor.selected))
+        {
+            game_region_waits(&(R2dGameRegionCfg){.index = nearest, .how = args->how, .x = args->x, .y = args->y});
+        }
         return 0;
     }
     if (shaped && game_shape_pressed(&shape))
@@ -743,19 +772,22 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
         return 1;
     }
     const unsigned int before = s_editor.selected;
-    editor_chosen((nearest != R2D_GAME_EDITOR_NONE) ? R2D_GAME_TREE_INSTANCE : R2D_GAME_TREE_ROOM,
-                  (nearest != R2D_GAME_EDITOR_NONE) ? nearest : 0u);
-    const unsigned int picked = EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u);
-    if ((nearest != R2D_GAME_EDITOR_NONE) && (picked != R2D_SCENE_TOOL_ROTATE) && (picked != R2D_SCENE_TOOL_SCALE))
+    if (nearest != R2D_GAME_EDITOR_NONE)
     {
-        tool.index = nearest;
-        tool.grip = R2D_SCENE_GRIP_PLANE;
-        game_tool_taken(&tool);
+        editor_handle_pressed(args, &tool, nearest);
+    }
+    else if (args->how == R2D_GAME_PICK_ALONE)
+    {
+        editor_chosen(R2D_GAME_TREE_ROOM, 0u);
+    }
+    if ((nearest == R2D_GAME_EDITOR_NONE) && (s_editor.running != 0u))
+    {
+        game_region_begun(&(R2dGameRegionCfg){.how = args->how, .x = args->x, .y = args->y});
     }
     // a press that leaves the shapes takes the selected point back, and so the rows read again
     game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
     editor_rows_again();
-    return nearest != before;
+    return (s_editor.selected != before) || ((args->how != R2D_GAME_PICK_ALONE) && (nearest != R2D_GAME_EDITOR_NONE));
 }
 
 // the editor on the new selection of the tree
@@ -1063,6 +1095,17 @@ int r2d_game_editor_created(const R2dGameEditorCfg *args)
     return R2D_GAME_EDITOR_WRITTEN;
 }
 
+// the editor on the active instance of a selection that changed in the Scene, where `changed` is 1
+static void editor_joined(int changed)
+{
+    if (changed)
+    {
+        editor_followed();
+        game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+        editor_rows_again();
+    }
+}
+
 int r2d_game_editor_moved(const R2dGameEditorCfg *args)
 {
     GameShapeCfg shape = editor_shape(s_editor.key);
@@ -1072,6 +1115,10 @@ int r2d_game_editor_moved(const R2dGameEditorCfg *args)
     {
         return 1;
     }
+    // a press that begins a rectangle takes no part of a gizmo, and thus no drag of a tool follows here
+    editor_joined((s_editor.running != 0u) &&
+                  game_region_moved(&(R2dGameRegionCfg){
+                      .runner = &s_editor.runner, .lens = editor_lens(), .x = args->x, .y = args->y}));
     GameToolCfg tool = editor_tool(s_editor.key, args->size);
     tool.x = args->x;
     tool.y = args->y;
@@ -1094,6 +1141,22 @@ void r2d_game_editor_released(const R2dGameEditorCfg *args)
     (void)args;
     game_tool_released(&(GameToolCfg){.runner = NULL});
     game_shape_released(&(GameShapeCfg){.game = NULL});
+    editor_joined(game_region_released(&(R2dGameRegionCfg){.runner = NULL}));
+}
+
+unsigned int r2d_game_region_marked(const R2dGameRegionCfg *args)
+{
+    (void)args;
+    const int shows = (s_editor.running != 0u) && !editor_listed();
+    return shows ? game_region_marks(&(R2dGameRegionCfg){.runner = &s_editor.runner}) : 0u;
+}
+
+int r2d_game_region_outlined(const R2dGameRegionCfg *args)
+{
+    R2dGameRegionCfg region = *args;
+    region.runner = &s_editor.runner;
+    region.lens = editor_lens();
+    return game_region_outline(&region);
 }
 
 void r2d_game_editor_eyed(const R2dGameEditorCfg *args)

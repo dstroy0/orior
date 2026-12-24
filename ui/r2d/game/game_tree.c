@@ -29,14 +29,16 @@
 #define GAME_TREE_INSTANCE_ROWS 2u
 
 // The states of a row that a read keeps by the identity of the row. They are a closed arrow, a hand that is off, and an
-// eye that is off. Then come an eye that was off before an isolation, the default parent, and a selected instance
+// eye that is off. Then come an eye that was off before an isolation, the default parent, a selected instance, and an
+// instance that the camera follows
 #define GAME_TREE_CLOSED 0u
 #define GAME_TREE_OFF 1u
 #define GAME_TREE_HIDDEN 2u
 #define GAME_TREE_BEFORE 3u
 #define GAME_TREE_ADOPTS 4u
 #define GAME_TREE_CHOSEN 5u
-#define GAME_TREE_STATES 6u
+#define GAME_TREE_FOLLOWED 6u
+#define GAME_TREE_STATES 7u
 
 // the selection: its row, its kind and its identity, then its place among the rows of its kind and their count
 typedef struct
@@ -91,6 +93,11 @@ static GameTree s_tree;
 static unsigned short s_moved[REDDO2D_INSTANCES];
 static unsigned int s_moved_count;
 
+// The identity of each instance with a name, by its place in the text, and 0 for one with none. The first table is of
+// this read, and the second one is of the last read
+static unsigned long long s_named[REDDO2D_INSTANCES];
+static unsigned long long s_named_before[REDDO2D_INSTANCES];
+
 // 0 or less where the identity `left` comes at or before `right`
 static int tree_order(const void *left, const void *right)
 {
@@ -103,8 +110,8 @@ static int tree_order(const void *left, const void *right)
 // 1 where `row` is in the state `state`, else 0
 static unsigned int tree_stated(const R2dGameTreeRow *row, unsigned int state)
 {
-    const unsigned int states[GAME_TREE_STATES] = {row->closed, row->off,    row->hidden,
-                                                   row->before, row->adopts, row->chosen};
+    const unsigned int states[GAME_TREE_STATES] = {row->closed, row->off,    row->hidden,  row->before,
+                                                   row->adopts, row->chosen, row->followed};
     return states[state];
 }
 
@@ -164,13 +171,16 @@ static unsigned int tree_bits(unsigned int at)
     return bits;
 }
 
-void r2d_game_tree_moved(const R2dGameTreeCfg *args)
+// The states of each instance kept for the read of a text with `count` instances. The instance `at` goes to the place
+// `places[at]`, and to its own place where `places` is NULL
+static void tree_states_moved(const unsigned int *places, unsigned int count)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_moved, .val = 0, .bytes = sizeof(s_moved));
-    s_moved_count = args->count;
+    s_moved_count = count;
     for (unsigned int at = 0u; at < s_tree.instances; at += 1u)
     {
-        if (args->places[at] == REDDO2D_NONE)
+        const unsigned int to = (places != NULL) ? places[at] : at;
+        if (to == REDDO2D_NONE)
         {
             continue;
         }
@@ -178,9 +188,13 @@ void r2d_game_tree_moved(const R2dGameTreeCfg *args)
         const unsigned int light = row + 1u;
         const int carries = (light < s_tree.count) && (s_tree.rows[light].kind == R2D_GAME_TREE_CARRIED);
         // two times GAME_TREE_STATES bits are inside a short
-        s_moved[args->places[at]] =
-            (unsigned short)(tree_bits(row) | ((carries ? tree_bits(light) : 0u) << GAME_TREE_STATES));
+        s_moved[to] = (unsigned short)(tree_bits(row) | ((carries ? tree_bits(light) : 0u) << GAME_TREE_STATES));
     }
+}
+
+void r2d_game_tree_moved(const R2dGameTreeCfg *args)
+{
+    tree_states_moved(args->places, args->count);
     for (unsigned int place = 0u; (args->picks != NULL) && (place < args->count); place += 1u)
     {
         const unsigned int bits = (unsigned int)s_moved[place] & ~(1u << GAME_TREE_CHOSEN);
@@ -205,6 +219,7 @@ static void tree_moved_put(void)
             row->before = (bits >> GAME_TREE_BEFORE) & 1u;
             row->adopts = (bits >> GAME_TREE_ADOPTS) & 1u;
             row->chosen = (bits >> GAME_TREE_CHOSEN) & 1u;
+            row->followed = (bits >> GAME_TREE_FOLLOWED) & 1u;
         }
     }
 }
@@ -228,20 +243,54 @@ static void tree_seen_listed(void)
     }
 }
 
+// 1 where no name of the last text has another place in this one. The places of the instances then keep their states,
+// as a change of a name does not move its line. 0 too where the pool has no cell for the sort
+static int tree_names_stay(void)
+{
+    const size_t count = s_tree.instances;
+    unsigned long long *const ids =
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(2u * count * sizeof(*ids), g_game_editor_owner) : NULL;
+    if (ids == NULL)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ids, .src = s_named_before, .bytes = count * sizeof(*ids));
+    // the second half of the cell is the room of the sort
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ids, .bytes = sizeof(*ids), .scratch = ids + count, .count = count,
+                     .order = tree_order);
+    const GameTreeFolds names = {ids, s_tree.instances};
+    int stay = 1;
+    for (unsigned int at = 0u; stay && (at < s_tree.instances); at += 1u)
+    {
+        stay = (s_named[at] == 0ULL) || (s_named[at] == s_named_before[at]) || !tree_fold_held(&names, s_named[at]);
+    }
+    g_platform_guard->buf_release(ids, g_game_editor_owner);
+    return stay;
+}
+
 // The identity of each row, whether rows stand under it, and its states from the sorted rows `folds` of each state.
 // Until here the identity of an instance with no name is its turn among those of its object, from 1. It is 0 for each
-// other row. The answer is 1 where the states come from a write of the editor
-static int tree_folds_put(const GameTreeFolds *folds)
+// other row.
+//
+// The answer is 1 where the states come from the places of the instances. With `written`, those are the places that a
+// write of the editor gave. Else they are the places of the last text, and they count where its names stay
+static int tree_folds_put(const GameTreeFolds *folds, int written)
 {
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_named_before, .src = s_named, .bytes = sizeof(s_named));
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
         R2dGameTreeRow *const row = &s_tree.rows[at];
+        const int named = (row->kind == R2D_GAME_TREE_INSTANCE) && (row->id == 0ULL);
         // the row over a row comes before it, and thus it has its identity
         const int alone = (row->over == REDDO2D_NONE) || (row->kind == R2D_GAME_TREE_INSTANCE);
         const unsigned long long over = alone ? 0ULL : s_tree.rows[row->over].id;
         row->id = EMBED_CALL(
             compositor_kept_digest, CompositorDigestCfg, .seed = over + row->kind + (row->id << 8u), .bytes = row->name,
             .count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES));
+        if (row->kind == R2D_GAME_TREE_INSTANCE)
+        {
+            s_named[row->index] = named ? row->id : 0ULL;
+        }
         row->parent = (((at + 1u) < s_tree.count) && (s_tree.rows[at + 1u].depth > row->depth)) ? 1u : 0u;
         row->closed = row->parent & tree_fold_held(&folds[GAME_TREE_CLOSED], row->id);
         row->off = tree_fold_held(&folds[GAME_TREE_OFF], row->id);
@@ -249,8 +298,9 @@ static int tree_folds_put(const GameTreeFolds *folds)
         row->before = tree_fold_held(&folds[GAME_TREE_BEFORE], row->id);
         row->adopts = tree_fold_held(&folds[GAME_TREE_ADOPTS], row->id);
         row->chosen = tree_fold_held(&folds[GAME_TREE_CHOSEN], row->id);
+        row->followed = tree_fold_held(&folds[GAME_TREE_FOLLOWED], row->id);
     }
-    const int moved = (s_moved_count != 0u) && (s_moved_count == s_tree.instances);
+    const int moved = (s_moved_count != 0u) && (s_moved_count == s_tree.instances) && (written || tree_names_stay());
     if (moved)
     {
         tree_moved_put();
@@ -300,6 +350,16 @@ static unsigned int tree_pick_found(const GameTreePick *before)
         left -= alike ? 1u : 0u;
     }
     return 0u;
+}
+
+// The row of the instance `index`, or with `kind` of R2D_GAME_TREE_CARRIED that of its light. It is the row of the
+// instance where it has no light
+static unsigned int tree_row_of(unsigned int kind, unsigned int index)
+{
+    const unsigned int row = s_tree.placed[index];
+    const int carries = (kind == R2D_GAME_TREE_CARRIED) && ((row + 1u) < s_tree.count) &&
+                        (s_tree.rows[row + 1u].kind == R2D_GAME_TREE_CARRIED);
+    return carries ? (row + 1u) : row;
 }
 
 // The selected instances after the active row has its new place. Where `several` is 1, each one that the read kept
@@ -497,6 +557,12 @@ void r2d_game_tree_placed(const R2dGameTreeCfg *args)
 void r2d_game_tree_read(const R2dGameTreeCfg *args)
 {
     const Reddo2dPlay *const play = args->play_read;
+    const int written = s_moved_count != 0u;
+    if (!written)
+    {
+        tree_states_moved(NULL, s_tree.instances);
+    }
+    const unsigned int active = (s_tree.count != 0u) ? s_tree.rows[s_tree.pick.row].index : 0u;
     GameTreeFolds folds[GAME_TREE_STATES];
     for (unsigned int state = 0u; state < GAME_TREE_STATES; state += 1u)
     {
@@ -527,8 +593,11 @@ void r2d_game_tree_read(const R2dGameTreeCfg *args)
         g_platform_guard->buf_release(links, g_game_editor_owner);
         // The places of a write give each selected instance, whatever its name is now. The editor makes the active one
         // of them active after this read
-        const int moved = tree_folds_put(folds);
-        s_tree.pick = tree_pick_of(tree_pick_found(&before.pick));
+        const int moved = tree_folds_put(folds, written);
+        // an edit of a parent gives its row another place, and the place of its line stays
+        const int lined = moved && !written &&
+                          ((before.pick.kind == R2D_GAME_TREE_INSTANCE) || (before.pick.kind == R2D_GAME_TREE_CARRIED));
+        s_tree.pick = tree_pick_of(lined ? tree_row_of(before.pick.kind, active) : tree_pick_found(&before.pick));
         if (!moved)
         {
             tree_chosen_kept(folds[GAME_TREE_CHOSEN].count > 1u);
@@ -899,4 +968,18 @@ unsigned int game_tree_active(void)
 void game_tree_activated(unsigned int row)
 {
     s_tree.pick = tree_pick_of(row);
+}
+
+void game_tree_followed(const unsigned char *marks)
+{
+    for (unsigned int at = 0u; at < s_tree.instances; at += 1u)
+    {
+        s_tree.rows[s_tree.placed[at]].followed = (marks[at] != 0u) ? 1u : 0u;
+    }
+}
+
+int game_tree_follows(unsigned int index)
+{
+    const R2dGameTreeRow *const row = tree_instance(index);
+    return (row != NULL) && (row->followed != 0u);
 }

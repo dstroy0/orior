@@ -395,6 +395,18 @@ static void state_checked(void)
     cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_broken, .length = sizeof(s_broken) - 1u) &&
                   (EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u) == R2D_SCENE_TOOL_SCALE),
               "a line that does not read changes nothing");
+    static const char s_few[] = "options 0\n";
+    static const char s_many[] = "options 1 0 0 0 0 0 0 0 0 0 0 0\n";
+    const int read = EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_few, .length = sizeof(s_few) - 1u);
+    cli_check(read && !EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT) &&
+                  EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS) &&
+                  EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_OUTLINE),
+              "a line of options with one number changes one option");
+    cli_check(EMBED_CALL(r2d_scene_state.read, R2dSceneStateCfg, .text = s_many, .length = sizeof(s_many) - 1u) &&
+                  !EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT) &&
+                  EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_GIZMOS),
+              "a line with more numbers than the options changes none");
+    EMBED_CALL(r2d_scene_options.switched, R2dSceneOptionsCfg, .at = R2D_OPTION_LIT);
 }
 
 // the overlay goes under Grid and Snap where the Scene is not wide enough for both

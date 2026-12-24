@@ -17,16 +17,19 @@ typedef struct GameInspectorCfg GameInspectorCfg;
 // - a layer of the map of the room `room` of `play_read` has its own rows (game_layer_rows.h).
 // - the room has the rows of the head, then the rows of each layer. Each blend style and scale that a line gives shows
 //   its rows, and each other shows one row. The last row of the head is the Current Pixel Ratio.
+// - more than one selected instance have the rows of the active one, `index`. The rows of the light show where each
+//   object has one. An edit goes to each selected instance (game_inspector_group.h).
 // The rows of the line `point_line` at `point_at` come after those of an instance, where that line is not 0. An edit
 // ends where its row no longer stands
 void game_inspector_read(const GameInspectorCfg *args);
 // the rows and the edit gone, as a close or a refusal of the game leaves them
 void game_inspector_cleared(const GameInspectorCfg *args);
-// The edit of the name of the selected instance begun, as a press on its row begins it. 1, or 0 where the selection is
-// no instance
+// The edit of the name of the active instance begun. It goes to that instance alone, where a press on the row of the
+// name names each selected one. 1, or 0 where the selection is no instance
 int game_inspector_renamed(const GameInspectorCfg *args);
-// The state `active_self` of the selected instance turned round, in the text of the view `key`, or in the world while
-// the game plays. The key goes out of the line where the state is then that of the object. 1 where the state changed
+// The state `active_self` of the active instance turned round, in the text of the view `key`, or in the world while the
+// game plays. Each selected instance gets the new state. The key goes out of a line where the state is then that of the
+// object. 1 where a state changed
 int game_inspector_toggled(const GameInspectorCfg *args);
 // The count of the rows, the edit and its field into `shown_out`. The Current Pixel Ratio takes the scale that
 // `shown_out` has

@@ -8,6 +8,8 @@
 // axes take the turn of the instance, and with Global they go along the room. The axes of Scale and the box of Rect
 // take the turn of the instance with both. Transform has the parts of Scale with Local alone (game_tool.c).
 //
+// A selection of more than one instance has one gizmo for all of them (game_tool_group.h).
+//
 // The write of the line is in game_tool_write.c, and the overlays are in ui/r2d/view/gameview_tool.h
 #ifndef R2D_GAME_TOOL_H
 #define R2D_GAME_TOOL_H
@@ -115,6 +117,9 @@ EMBED_TABLE_STORAGE R2dSceneToolNs r2d_scene_tool EMBED_UNUSED = {
 #define GAME_TOOL_ANGLE 4u
 #define GAME_TOOL_VALUES 5u
 
+// the bound of a value on each side, as the read of a line holds it to 16.16
+#define GAME_TOOL_MOST 32767.0
+
 // where an instance is: its place and the middle of its gizmo in pixels of the room, and its turn in degrees
 typedef struct
 {
@@ -126,6 +131,9 @@ typedef struct
 // The gizmo of the instance `index` of the game of `runner` into `gizmo_out`, through the lens `lens`, with axes of
 // `size` pixels. 1, or 0 where the game has no such instance
 int game_tool_gizmo(const GameToolCfg *args);
+// The corners of the box of the instance `index` into `gizmo_out`, with each tool of the Scene. `boxed` is 0 where the
+// instance has no box. 1, or 0 where the game has no such instance
+int game_tool_box(const GameToolCfg *args);
 // The part of that gizmo at `x`, `y` of the frame, R2D_SCENE_GRIP_NONE for none
 unsigned int game_tool_grip(const GameToolCfg *args);
 // The drag of the part `grip` of that gizmo begun by a press at `x`, `y`
@@ -134,9 +142,12 @@ void game_tool_taken(const GameToolCfg *args);
 // the sprite where `even` is 1. The drag goes by increments where `stepped` is 1. The first write of a drag begins a
 // step of the undo in the view `key`, and each later write goes into that step. 1 where the text changed
 int game_tool_moved(const GameToolCfg *args);
-// where the instance `index` is into `place_out`. 1, or 0 where the game has no such instance
+// Where the instance `index` is into `place_out`. The middle is that of the group where the selection has one. 1, or 0
+// where the game has no such instance
 int game_tool_placed(const GameToolCfg *args);
 // The command `command` of Grid and Snap (game_snap.h) run on the instance `index`, on the axes of `parts` for a push.
+// A push and an align go to each top of a group.
+//
 // 1 where the grid or the text in the view `key` changed (game_tool_snap.c)
 int game_tool_snapped(const GameToolCfg *args);
 // the drag ended

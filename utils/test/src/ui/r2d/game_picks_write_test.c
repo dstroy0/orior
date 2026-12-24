@@ -8,33 +8,8 @@
 // Each write is one step of the undo. The selection goes with its instances, and a copy is the selection after it
 #include "game_picks_check.h"
 
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "memoria_operor/memoria_operor.h"
-
-// the room for the text of the game with the copies of the check
-#define WRITE_TEXT 4096u
-
 // the places of the instances that a copy adds, past those of the game
 #define ADDED INSTANCES
-
-// the text of a view copied into the text of the context, cut at its room
-static void text_copied(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the text of the check
-    char *const out = (char *)args->context;
-    // a length below WRITE_TEXT is inside a size
-    const size_t bytes = (args->length < (WRITE_TEXT - 1ULL)) ? (size_t)args->length : (WRITE_TEXT - 1u);
-    memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
-    out[bytes] = '\0';
-}
-
-// 1 where the whole text of the view is `text`
-static int view_is(const char *text)
-{
-    char now[WRITE_TEXT] = {0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_check.key, .each = text_copied, .context = now);
-    return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = sizeof(now)}) != 0;
-}
 
 // The selected instances as bits, those that a copy added among them
 static unsigned int wide_read(void)

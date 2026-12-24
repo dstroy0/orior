@@ -231,6 +231,47 @@ static void commands_checked(void)
     cli_check(picks_are(all, ONE), "Select All takes the instances below a closed arrow too");
 }
 
+// the hand of the row at the place `at`
+static unsigned int hand_off(unsigned int at)
+{
+    R2dGameTreeRow row = {0};
+    (void)EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = at, .row_out = &row);
+    return row.off;
+}
+
+// the states of the rows through a change of the text: a new name, no name, a new parent and a new order
+static void states_checked(void)
+{
+    row_pressed(ROW_OF(ONE), 0u);
+    row_pressed(ROW_OF(THREE), MOD_CONTROL);
+    EMBED_CALL(r2d_game_tree.handed, R2dGameTreeCfg, .at = ROW_OF(TWO));
+    lines_replaced(LINE_FIRST, LINE_FIRST + 1u, "instance crate 8 12 name box\n");
+    cli_check(picks_are(BIT(ONE) | BIT(THREE), THREE), "a new name in the text keeps the selection");
+    lines_replaced(LINE_FIRST, LINE_FIRST + 1u, "instance crate 8 12\n");
+    lines_replaced(LINE_FIRST + 4u, LINE_FIRST + 5u, "instance crate 16 4\n");
+    cli_check(picks_are(BIT(ONE) | BIT(THREE), THREE) && (hand_off(ROW_OF(TWO)) == 1u),
+              "two instances that lose their names keep it too, and a hand that is off stays off");
+    lines_replaced(LINE_FIRST, LINE_FIRST + 1u, "instance crate 8 12 name one\n");
+    cli_check(picks_are(BIT(ONE) | BIT(THREE), THREE), "a name for one of two instances with none keeps it");
+    undone();
+    undone();
+    undone();
+    undone();
+    cli_check(picks_are(BIT(ONE) | BIT(THREE), THREE), "and each undo keeps it");
+    // the row of a child goes below that of its parent, and thus the rows have another order
+    lines_replaced(LINE_FIRST + 4u, LINE_FIRST + 5u, "instance crate 16 4 name three parent one\n");
+    cli_check((picks_read() == (BIT(ONE) | BIT(THREE))) && (selected_read() == THREE),
+              "a new parent in the text keeps the selection and its active one");
+    undone();
+    lines_replaced(LINE_FIRST, LINE_FIRST + 2u, "instance crate 24 12 name two\ninstance crate 8 12 name one\n");
+    cli_check(picks_read() == (BIT(TWO) | BIT(THREE)),
+              "with a new order of the lines, the selection goes with the names");
+    undone();
+    row_pressed(ROW_OF(ONE), 0u);
+    EMBED_CALL(r2d_game_tree.handed, R2dGameTreeCfg, .at = ROW_OF(TWO));
+    cli_check(hand_off(ROW_OF(TWO)) == 0u, "the hand is on again");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -247,6 +288,7 @@ int program_main(int word_count, char **words)
     closed_checked();
     edits_checked();
     commands_checked();
+    states_checked();
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
     cli_check((picks_read() == 0u) && (mmgr_owner_in_use(g_game_editor_owner) == 0u),
               "a close clears the selection and gives each cell back");

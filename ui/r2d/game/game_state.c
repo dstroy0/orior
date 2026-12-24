@@ -180,9 +180,11 @@ static void state_line_read(StatementLine line)
     {
         state_snap_read(value);
     }
-    else if (statement_word_is(words[0], STATE_OPTIONS) && state_numbers(words, count, value, R2D_OPTIONS))
+    else if (statement_word_is(words[0], STATE_OPTIONS) && (count <= (R2D_OPTIONS + 1u)) &&
+             state_numbers(words, count, value, count - 1u))
     {
-        for (unsigned int at = 0u; at < R2D_OPTIONS; at += 1u)
+        // a line with fewer numbers leaves each switch past them as it is
+        for (unsigned int at = 0u; at < (count - 1u); at += 1u)
         {
             if ((value[at] > 0.0) != (EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = at) != 0))
             {

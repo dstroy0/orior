@@ -18,6 +18,9 @@
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
 // The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
 // runs the editor alone, with no window of r2d
 R2d g_r2d;
@@ -226,6 +229,28 @@ static inline void lines_replaced(unsigned long long from, unsigned long long to
         "the view takes the edit, and the step reads it");
 }
 
+// the room for the text of the game with the copies of the check
+#define WRITE_TEXT 4096u
+
+// the text of a view copied into the text of the context, cut at its room
+static inline void text_copied(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the text of the check
+    char *const out = (char *)args->context;
+    // a length below WRITE_TEXT is inside a size
+    const size_t bytes = (args->length < (WRITE_TEXT - 1ULL)) ? (size_t)args->length : (WRITE_TEXT - 1u);
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
+    out[bytes] = '\0';
+}
+
+// 1 where the whole text of the view is `text`
+static inline int view_is(const char *text)
+{
+    char now[WRITE_TEXT] = {0};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_check.key, .each = text_copied, .context = now);
+    return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = sizeof(now)}) != 0;
+}
+
 // one undo in the view of the game, then the step that reads it
 static inline void undone(void)
 {
@@ -277,6 +302,22 @@ static inline int picks_begun(const char *folder)
     cli_check((EMBED_CALL(r2d_game_tree.seen, R2dGameTreeCfg, .at = 0u) == PICKS_ROWS) && (picks_read() == 0u),
               "the tree has its rows, and no instance is selected");
     return 1;
+}
+
+// the instances `bits` selected by their rows, with `active` as the active one of them
+static inline void group_picked(unsigned int bits, unsigned int active)
+{
+    unsigned int mods = 0u;
+    for (unsigned int at = 0u; at < INSTANCES; at += 1u)
+    {
+        if (((bits & BIT(at)) != 0u) && (at != active))
+        {
+            row_pressed(ROW_OF(at), mods);
+            mods = MOD_CONTROL;
+        }
+    }
+    row_pressed(ROW_OF(active), mods);
+    cli_check(picks_are(bits, active), "the presses select the group");
 }
 
 #endif

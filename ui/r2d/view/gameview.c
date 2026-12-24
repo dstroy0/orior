@@ -14,6 +14,7 @@
 #include "gameview_options.h"
 #include "gameview_play.h"
 #include "gameview_profile.h"
+#include "gameview_region.h"
 #include "gameview_snap.h"
 #include "gameview_tool.h"
 #include "gameview_tree.h"
@@ -22,6 +23,8 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
 #include "../game/game_editor.h"
+#include "../game/game_picks.h"
+#include "../game/game_region.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // The color of the Scene where the game draws nothing. The draw takes it from the palette, and each other call lays the
@@ -156,8 +159,9 @@ static void gameview_bodies_draw(const WorkCfg *args, Rect place, const R2dGameE
     }
 }
 
-// The handles over the frame at `place`. Each instance has a square at its place. The square of the selection takes
-// the signal color, and each other square takes the link color. A light has a smaller square at its place
+// The handles over the frame at `place`, after the marks of the draw. Each instance has a square at its place. The
+// square of a selected one takes the signal color, and each other square takes the link color. A light has a smaller
+// square at its place
 static void gameview_handles_draw(const WorkCfg *args, Rect place, const R2dGameEditorShown *shown)
 {
     const int side = gameview_scaled(args, R2D_GAME_EDITOR_GRIP);
@@ -167,7 +171,8 @@ static void gameview_handles_draw(const WorkCfg *args, Rect place, const R2dGame
     for (unsigned int index = 0u;
          EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = index, .handle_out = &handle) != 0; index += 1u)
     {
-        const Color color = (index == shown->selected) ? args->palette->signal : args->palette->link;
+        const int chosen = EMBED_CALL(r2d_game_region.mark, R2dGameRegionCfg, .index = index) == R2D_GAME_REGION_CHOSEN;
+        const Color color = (chosen || (index == shown->selected)) ? args->palette->signal : args->palette->link;
         if (handle.hidden != 0u)
         {
             continue;
@@ -254,6 +259,7 @@ static void gameview_middle_draw(const WorkCfg *scene, Rect place, const R2dGame
         return;
     }
     gameview_bodies_draw(scene, place, shown);
+    gameview_outlines_draw(scene, place);
     gameview_handles_draw(scene, place, shown);
     // the points of a shape are of the text, which a play does not follow
     if ((shown->playing == 0u) && EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = R2D_OPTION_SHAPES))
@@ -293,6 +299,7 @@ static void gameview_drawn(const WorkCfg *args)
     }
     else if ((place.width != 0) && (shown.refusal_length == 0u))
     {
+        gameview_region_draw(&scene, place);
         EMBED_CALL(gameview_tool.draw, GameviewToolCfg, .work = &scene, .panel = scene.rect);
         EMBED_CALL(gameview_options.draw, GameviewOptionsCfg, .work = &scene, .panel = scene.rect);
         EMBED_CALL(gameview_snap.draw, GameviewSnapCfg, .work = &scene, .panel = scene.rect);
@@ -356,6 +363,9 @@ static int gameview_hit(const WorkCfg *args)
 }
 
 // A press on the frame selects the nearest handle and holds it, and the row of the selection comes into the Hierarchy.
+// With Shift that handle goes into the selection, and with Control it goes in or out. A press with no handle begins a
+// rectangle.
+//
 // A press on a row of the Hierarchy selects it, and a press on a row of the inspector opens its field. A
 // press on the head of a section closes or opens it. A press on a tab of the middle puts its panel on show. A press on
 // the frame of the Game selects nothing, and gives the keys to a game that plays. A press on the bar of the Game leaves
@@ -418,8 +428,10 @@ static unsigned int gameview_press(const WorkCfg *args)
     {
         return WORK_TAKEN;
     }
-    (void)EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = args->x - place.x, .y = args->y - place.y,
-                     .size = EMBED_CALL(gameview_tool.size, GameviewToolCfg, .work = args));
+    const unsigned int added = ((args->mods & MOD_SHIFT) != 0u) ? R2D_GAME_PICK_ADDED : R2D_GAME_PICK_ALONE;
+    const unsigned int how = ((args->mods & MOD_CONTROL) != 0u) ? R2D_GAME_PICK_TURNED : added;
+    (void)EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .how = how, .x = args->x - place.x,
+                     .y = args->y - place.y, .size = EMBED_CALL(gameview_tool.size, GameviewToolCfg, .work = args));
     gameview_tree_followed(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]);
     return WORK_TAKEN;
 }
