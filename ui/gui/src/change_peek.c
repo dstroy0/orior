@@ -4,16 +4,15 @@
 // over the change, and the controls from the right. Its rows are the change's lines as the store answers them. The box
 // and the controls are for the press that follows.
 //
-// The peek keeps the key and the place of the displayed change, and when the call displayed it. Every read of the
-// change itself is one pass of the store's diff
+// The CLI holds the key and the place of the change on display (editor/change_shown.h). Every read of the change itself
+// is one pass of the store's diff
 #include "change_peek.h"
 
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
-#include "../../cli/src/editor/document_changes.h"
-#include "../../cli/src/editor/view_edits.h"
+#include "../../cli/src/editor/change_shown.h"
 
 // The peek as last positioned: its box, empty for none, and each control's square, revert first
 typedef struct
@@ -24,17 +23,6 @@ typedef struct
 
 static ChangePeekPlaces s_places;
 
-// The change on display. It holds the key of the text it is in, and its place among the text's changes,
-// CLI_CHANGE_NONE for none. Last, the millisecond it came on display
-typedef struct
-{
-    char key[NAME_MAX_LEN];
-    unsigned int at;
-    unsigned long long displayed_ms;
-} ChangePeekShown;
-
-static ChangePeekShown s_displayed = {{0}, CLI_CHANGE_NONE, 0ULL};
-
 typedef struct
 {
     const GuiChangePeekCfg *peek;
@@ -42,10 +30,6 @@ typedef struct
     Rect rect;
     unsigned int which;
     Color color;
-    unsigned int at;
-    const char *key;
-    CliChange *change_out;
-    unsigned int *count_out;
     const CliChange *change;
 } ChangePeekCtx;
 
@@ -53,33 +37,6 @@ typedef struct
 EMBED_INLINE int peek_scaled(const ChangePeekCtx *args)
 {
     return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels, .scale = args->peek->scale);
-}
-
-// the change `at` of the text under `key` displayed from now
-EMBED_INLINE void peek_displayed(const ChangePeekCtx *args)
-{
-    VerbaLinea named = {s_displayed.key, sizeof(s_displayed.key), 0ULL};
-    mmgr_line_put(&named, args->key);
-    (void)mmgr_line_finish(&named);
-    s_displayed.at = args->at;
-    s_displayed.displayed_ms = clock_milliseconds();
-}
-
-// The change on display read anew off the store into `change_out`, and the count of changes into `count_out`. Returns
-// 1, or 0 where none is on display or the store has it no more, which closes the peek
-EMBED_INLINE int peek_change(const ChangePeekCtx *args)
-{
-    if (s_displayed.at == CLI_CHANGE_NONE)
-    {
-        return 0;
-    }
-    if (!EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = s_displayed.key, .at = s_displayed.at,
-                    .change_out = args->change_out, .count_out = args->count_out))
-    {
-        s_displayed.at = CLI_CHANGE_NONE;
-        return 0;
-    }
-    return 1;
 }
 
 // the control `which` drawn in its square `rect`: revert and close by their icons, the change before and after as a
@@ -132,10 +89,11 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     s_places = (ChangePeekPlaces){{0, 0, 0, 0}, {{0, 0, 0, 0}}};
     CliChange change;
     unsigned int count = 0u;
-    if (!EMBED_CALL(peek_change, ChangePeekCtx, .change_out = &change, .count_out = &count))
+    if (!cli_change_shown_read(&change, &count))
     {
         return;
     }
+    const CliChangeShown *const shown = cli_change_shown();
     const unsigned int removed = change.then_to - change.then_from;
     const unsigned int rows = removed + (change.now_to - change.now_from);
     Rect anchor;
@@ -177,7 +135,7 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     char title[64];
     VerbaLinea title_line = {title, sizeof(title), 0ULL};
     mmgr_line_put(&title_line, "Change ");
-    mmgr_line_decimal(&title_line, s_displayed.at + 1u, 1u);
+    mmgr_line_decimal(&title_line, shown->at + 1u, 1u);
     mmgr_line_put(&title_line, " of ");
     mmgr_line_decimal(&title_line, count, 1u);
     (void)mmgr_line_finish(&title_line);
@@ -212,13 +170,13 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
         unsigned long long units_count = 0ULL;
         if (is_removed)
         {
-            (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = s_displayed.key,
+            (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = shown->key,
                              .line = change.then_from + at, .count = &units_count, .dst = units,
                              .capacity = GUI_CHANGE_PEEK_LINE_UNITS);
         }
         else
         {
-            (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = s_displayed.key,
+            (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = shown->key,
                              .line = change.now_from + (at - removed), .count = &units_count, .dst = units,
                              .capacity = GUI_CHANGE_PEEK_LINE_UNITS);
         }
@@ -245,7 +203,7 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
 int gui_change_peek_hit(const GuiChangePeekCfg *args)
 {
     // a change closed since the last place of the box leaves no box to press
-    if ((s_displayed.at == CLI_CHANGE_NONE) ||
+    if ((cli_change_shown()->at == CLI_CHANGE_NONE) ||
         !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.box, .x = args->x, .y = args->y))
     {
         return 0;
@@ -268,105 +226,20 @@ Rect gui_change_peek_box(const GuiChangePeekCfg *args)
     return s_places.box;
 }
 
-int gui_change_peek_show(const GuiChangePeekCfg *args)
-{
-    unsigned int at = CLI_CHANGE_NONE;
-    if ((args->key == NULL) || !EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = args->key,
-                                           .at = CLI_CHANGE_NONE, .line = args->line, .at_out = &at))
-    {
-        return 0;
-    }
-    EMBED_CALL(peek_displayed, ChangePeekCtx, .key = args->key, .at = at);
-    return 1;
-}
-
-int gui_change_peek_step(const GuiChangePeekCfg *args)
-{
-    if (args->key == NULL)
-    {
-        return 0;
-    }
-    // from the change on display where this key has one on display, else from the line
-    const int same = (s_displayed.at != CLI_CHANGE_NONE) &&
-                     cellul.eq(&(CatenaFinitaCfg){.src = s_displayed.key, .other = args->key, .cap = NAME_MAX_LEN});
-    CliChange change;
-    unsigned int at = CLI_CHANGE_NONE;
-    if (!EMBED_CALL(cli_document_change.step, CliChangeCfg, .key = args->key,
-                    .at = same ? s_displayed.at : CLI_CHANGE_NONE, .line = args->line, .by = args->by,
-                    .change_out = &change, .at_out = &at))
-    {
-        return 0;
-    }
-    EMBED_CALL(peek_displayed, ChangePeekCtx, .key = args->key, .at = at);
-    if (args->line_out != NULL)
-    {
-        *args->line_out = EMBED_CALL(cli_document_change.marked_from, CliChangeCfg, .change = &change);
-    }
-    return 1;
-}
-
-void gui_change_peek_close(const GuiChangePeekCfg *args)
-{
-    (void)args;
-    s_displayed.at = CLI_CHANGE_NONE;
-}
-
 int gui_change_peek_key(const GuiChangePeekCfg *args)
 {
-    if ((s_displayed.at == CLI_CHANGE_NONE) ||
+    if ((cli_change_shown()->at == CLI_CHANGE_NONE) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
     {
         return 0;
     }
-    s_displayed.at = CLI_CHANGE_NONE;
+    cli_change_shown_close();
     return 1;
 }
 
 int gui_change_peek_settled(const GuiChangePeekCfg *args)
 {
     (void)args;
-    return (s_displayed.at == CLI_CHANGE_NONE) ||
-           (clock_milliseconds() >= s_displayed.displayed_ms + GUI_CHANGE_PEEK_SETTLE_MS);
-}
-
-// The revert the peek applies: the view's key, where why goes, and whether the view took the edit
-typedef struct
-{
-    const char *key;
-    VerbaLinea *err_msg;
-    int applied;
-} PeekRevertCtx;
-
-// The revert's text read into a buffer of this call, and the edit put into the view as one step. The buffer goes
-// back before the call returns
-static void peek_revert_applied(const CliChangeRevertCfg *each)
-{
-    PeekRevertCtx *const revert = each->context;
-    char *const text = g_platform_guard->temporary_buf_alloc(each->length + 1ULL, g_view_owner);
-    if (text == NULL)
-    {
-        mmgr_line_put(revert->err_msg, command_line_message("change-peek.revert-s-text-could"));
-        return;
-    }
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = each->cell, .offset = 0ULL, .dst = text, .bytes = each->length + 1ULL});
-    const Edit edit = {each->from, each->to, text, each->length};
-    revert->applied = EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = revert->key, .edit = &edit, .count = 1u,
-                                 .err_msg = revert->err_msg);
-    g_platform_guard->buf_release(text, g_view_owner);
-}
-
-int gui_change_peek_revert(const GuiChangePeekCfg *args)
-{
-    CliChange change;
-    unsigned int count = 0u;
-    if (!EMBED_CALL(peek_change, ChangePeekCtx, .change_out = &change, .count_out = &count))
-    {
-        mmgr_line_put(args->err_msg, command_line_message("change-peek.no-change-displayed"));
-        return 0;
-    }
-    PeekRevertCtx revert = {args->key, args->err_msg, 0};
-    (void)EMBED_CALL(cli_document_change.revert, CliChangeCfg, .key = s_displayed.key, .change = &change,
-                     .each = peek_revert_applied, .context = &revert, .err_msg = args->err_msg);
-    return revert.applied;
+    return (cli_change_shown()->at == CLI_CHANGE_NONE) ||
+           (clock_milliseconds() >= cli_change_shown()->shown_ms + GUI_CHANGE_PEEK_SETTLE_MS);
 }

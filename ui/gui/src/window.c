@@ -174,7 +174,6 @@ static unsigned int window_caret_color(const GuiWindowCtx *args);
 static int window_caret_cover(const GuiWindowCtx *args);
 static int window_is(const GuiWindowCtx *args);
 static unsigned int window_words_split(const GuiWindowCtx *args);
-static int window_words_ask(const GuiWindowCtx *args);
 static void window_theme_colored(const GuiWindowCtx *args);
 static void window_setting_save(const GuiWindowCtx *args);
 static void window_settings_layout(const GuiWindowCtx *args);
@@ -2043,68 +2042,6 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
     return answer;
 }
 
-// The commands that the window runs. It finds the part of the window that a command is for,
-// and writes where each command got to.
-
-// The commands of the view's changes and its crumbs. The cursor goes to a declaration's line, its word the line. The
-// crumbs show or not by their word `on` or `off`, else they turn. The change at the cursor's line shows. The cursor
-// goes on the change after or before it. Returns 1, or 0 where `name` is none of them
-EMBED_INLINE int window_widgets_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const char *const first = (args->count != 0u) ? args->words[0] : "";
-    const unsigned long long line = (window->editor.frame != NULL) ? window->editor.frame->cursor.line : 0ULL;
-    const int next = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "next-change");
-    Position place = {0ULL, 0ULL};
-    int placed = 0;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "symbol-go"))
-    {
-        placed = EMBED_CALL(cli_crumbs.go, CliCrumbsCfg, .text = first, .place_out = &place);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breadcrumbs"))
-    {
-        const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = first, .key = "on");
-        const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = first, .key = "off");
-        EMBED_CALL(cli_crumbs.displayed_set, CliCrumbsCfg,
-                   .on = on || (!off && !EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u)));
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "change-peek"))
-    {
-        (void)EMBED_CALL(gui_change_peek.show, GuiChangePeekCfg,
-                         .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .line = line);
-    }
-    else if ((next || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-change")) &&
-             EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u))
-    {
-        // The diff or merge view takes the id as a key of that name, as the editor's view does. The view is over the
-        // editor or in the floated window
-        (void)EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work,
-                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
-                                                                                    : &window->frame,
-                         .glyphs = &window->glyphs, .name = name);
-        window->pending = 1;
-    }
-    else if (next || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-change"))
-    {
-        placed = EMBED_CALL(gui_change_peek.step, GuiChangePeekCfg,
-                            .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .line = line,
-                            .by = next ? 1 : -1, .line_out = &place.line);
-    }
-    else
-    {
-        return 0;
-    }
-    if (placed)
-    {
-        const ViewInput positioned = {.type = VIEW_POSITION, .row = place.line, .column = place.col};
-        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
-        EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &positioned, .edited = 0);
-    }
-    return 1;
-}
-
 // the rename box's name accepted: the name the box opened on renamed to the box's text, and the box closed
 static void window_rename_accepted(const GuiWindowCtx *args)
 {
@@ -2122,188 +2059,48 @@ static void window_rename_accepted(const GuiWindowCtx *args)
     }
 }
 
-// A command of the catalog that impero runs at a terminal or in its console. The window runs it itself on a bounded
-// job, as impero runs it, and what it writes prints on a printed tab of the terminal. 1 where `name` is such a command,
-// whether the job starts or a notice tells why not; 0 where it is not one. The `item` that a person chose says which
-// item of the name it is
-EMBED_INLINE int window_terminal_item_run(const GuiWindowCtx *args)
-{
-    if (!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = args->name, .item = args->item))
-    {
-        return 0;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .item = args->item,
-                    .words = args->words, .count = args->count, .root = command_line_root(), .err_msg = &err_msg))
-    {
-        (void)mmgr_line_finish(&err_msg);
-        notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        return 1;
-    }
-    EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
-    return 1;
-}
-
-// The number of a cursor of the view in the word `word` into `number_out`: 1, or 0 where the word is no number or the
-// number is past VIEW_CURSORS
-static int window_cursor_number(const char *word, unsigned int *number_out)
-{
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
-    unsigned long long end = 0ULL;
-    const unsigned long long number =
-        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
-    if ((size == 0ULL) || (end != size) || (number > (unsigned long long)VIEW_CURSORS))
-    {
-        return 0;
-    }
-    // the number is no more than VIEW_CURSORS, which an unsigned int counts
-    *number_out = (unsigned int)number;
-    return 1;
-}
-
-// The place `<line>:<col>` of `text` at `at`, each counted from 1 as Go to Line counts them, into `place_out` counted
-// from 0, and the place past it into `end_out`. Returns 1, or 0 where no such place is there
-static int window_place_read(const char *text, unsigned long long size, unsigned long long at, Position *place_out,
-                             unsigned long long *end_out)
-{
-    unsigned long long line_end = at;
-    const unsigned long long line =
-        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = at, .size = size, .end = &line_end);
-    if ((line_end == at) || (line_end >= size) || (text[line_end] != ':'))
-    {
-        return 0;
-    }
-    unsigned long long col_end = line_end + 1ULL;
-    const unsigned long long col = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = line_end + 1ULL,
-                                              .size = size, .end = &col_end);
-    if ((col_end == line_end + 1ULL) || (line == 0ULL) || (col == 0ULL))
-    {
-        return 0;
-    }
-    *place_out = (Position){line - 1ULL, col - 1ULL};
-    *end_out = col_end;
-    return 1;
-}
-
-// The word `<line>:<col>` or `<anchor line>:<anchor col>-<line>:<col>` read into the cursor's `anchor_out` and
-// `place_out`. A single place puts both there. Returns 1, or 0 where the word is neither
-static int window_cursor_places(const char *word, Position *anchor_out, Position *place_out)
-{
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
-    unsigned long long end = 0ULL;
-    if (!window_place_read(word, size, 0ULL, anchor_out, &end))
-    {
-        return 0;
-    }
-    if (end == size)
-    {
-        *place_out = *anchor_out;
-        return 1;
-    }
-    unsigned long long last = end;
-    return (word[end] == '-') && window_place_read(word, size, end + 1ULL, place_out, &last) && (last == size);
-}
-
-// Whether the command `name` goes to the view by its name. The catalog's item says that it needs the editor, and the
-// view says that it runs the name
-EMBED_INLINE int window_view_named(const GuiWindowCtx *args)
-{
-    CommandLineItem item;
-    return menus_named(&(MenusCfg){.name = args->name, .item = &item}) && (item.needs != NULL) &&
-           EMBED_CALL(window_is, GuiWindowCtx, .name = item.needs, .key = "editor") &&
-           view_command_known(&(ViewAtCfg){.key = args->name});
-}
-
-// The command `name` run with its `count` `words`, whoever asked for it. The catalog's `item` comes where a person
-// chose a row or pressed the keys of one, and NULL where the command comes by its name alone
+// The command `name` run by the CLI with its `count` `words`, whoever asked for it. The window then draws what the
+// command left. The catalog's `item` comes where a person chose a row or pressed the keys of one, and NULL where the
+// command comes by its name alone. 1, or 0 where the CLI refused it or has no such command
 static int window_command_run(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    // 1 where a branch below runs the command, 0 where its part refused it or none takes it. Also where the command got
-    // to, a branch of the window's own until a fall below says other
-    int ran = 1;
-    const char *part = "window";
-    // what came of it where a fall below says, else ran or refused as `ran` says
-    const char *outcome = NULL;
-    if (EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = args->words,
+    int ran = 0;
+    cli_cursor_commands_compares(EMBED_CALL(window_work_compares, GuiWindowCtx, .at = 0u));
+    const int known =
+        EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = args->name, .words = args->words,
                    .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(), .ran_out = &ran,
-                   .console = (args->item != NULL) && args->item->console))
+                   .item = args->item, .console = (args->item != NULL) && args->item->console);
+    const int keyed = cli_item_commands_key_taken() != NULL;
+    const int terminal = cli_item_commands_terminal_taken();
+    if (known)
     {
-        // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_widgets_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
+    if (terminal)
     {
-        window->pending = 1;
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor"))
+    if (keyed)
     {
-        // `cursor <number> <line>:<col>[-<line>:<col>]` puts the view's cursor of that number there, its anchor at the
-        // first place where two come. Cursor 0 is the view's own, and a number one past the last adds a cursor
-        part = "view";
-        unsigned int cursor_number = 0u;
-        Position anchor = {0ULL, 0ULL};
-        Position place = {0ULL, 0ULL};
-        if (args->count == 0u)
-        {
-            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        else
-        {
-            ran = (args->count == 2u) && window_cursor_number(args->words[0], &cursor_number) &&
-                  (window->editor.frame != NULL) && (cursor_number <= window->editor.frame->others + 1u) &&
-                  window_cursor_places(args->words[1], &anchor, &place);
-            if (ran)
-            {
-                const ViewInput put = {.type = VIEW_CURSOR, .row = cursor_number, .from = anchor, .to = place};
-                EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
-                EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &put, .edited = 1);
-            }
-        }
-    }
-    else if (EMBED_CALL(window_terminal_item_run, GuiWindowCtx, .window = window, .name = name, .item = args->item,
-                        .words = args->words, .count = args->count))
-    {
-        // a command of the command line runs in a terminal tab of its own
-        part = "terminal";
-    }
-    else if (EMBED_CALL(window_view_named, GuiWindowCtx, .name = name))
-    {
-        // A command of the editor with no branch here goes to the view by its name, its keys or not. The catalog's
-        // item says that it needs the editor, and the view says that it runs the name. Keys of two strokes reach the
-        // view as no key that it knows, and so the name goes in their place
-        part = "view";
-        EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = name, .on = 0, .keyed = 1);
-    }
-    else if (args->keyed)
-    {
-        // the keys brought a command with no branch here, and their own path goes on with them
-        part = "keys";
-        outcome = "passed";
-        ran = 0;
-    }
-    else
-    {
-        ran = 0;
-        part = "none";
-        outcome = "none";
+        // a command of the editor goes to the part with the keys, as a key of its name
+        EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = args->name, .on = 0, .keyed = 1);
     }
     // The command's telemetry line to the error stream: `command <chain> <part> <outcome>`. The part is where it got
-    // to: a branch of the window, its keys, the view by its name, a terminal tab, or none. The outcome is ran, refused
-    // where its part refused it, passed where its keys go on down their own path, or none
+    // to: the window, its keys, the view by its name, a terminal tab, or none. The outcome is ran, refused where the
+    // CLI refused it, passed where its keys go on down their own path, or none
     if (window->telemetry)
     {
+        const char *const met = keyed ? "view" : (terminal ? "terminal" : "window");
+        const char *const outcome = known ? (ran ? "ran" : "refused") : (args->keyed ? "passed" : "none");
         char text[ERR_MSG_MAX_LEN];
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put(&line, "command ");
-        mmgr_line_put(&line, name);
+        mmgr_line_put(&line, args->name);
         mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, part);
+        mmgr_line_put(&line, known ? met : (args->keyed ? "keys" : "none"));
         mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, (outcome != NULL) ? outcome : (ran ? "ran" : "refused"));
+        mmgr_line_put(&line, outcome);
         mmgr_line_ch(&line, '\n');
         EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,
                    .length = mmgr_line_finish(&line));
@@ -3793,29 +3590,22 @@ EMBED_INLINE void window_change_peek_pressed(const GuiWindowCtx *args)
     {
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const int reverted = EMBED_CALL(gui_change_peek.revert, GuiChangePeekCfg, .key = key, .err_msg = &err_msg);
-        if (!reverted && (mmgr_line_finish(&err_msg) != 0ULL))
+        if (!cli_change_shown_revert(key, &err_msg) && (mmgr_line_finish(&err_msg) != 0ULL))
         {
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
-        EMBED_CALL(gui_change_peek.close, GuiChangePeekCfg, .x = 0);
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
         return;
     }
     if ((args->at == GUI_CHANGE_PEEK_PREVIOUS) || (args->at == GUI_CHANGE_PEEK_NEXT))
     {
-        unsigned long long line = 0ULL;
-        if (EMBED_CALL(gui_change_peek.step, GuiChangePeekCfg, .key = key,
-                       .by = (args->at == GUI_CHANGE_PEEK_NEXT) ? 1 : -1, .line_out = &line))
-        {
-            const ViewInput positioned = {.type = VIEW_POSITION, .row = line, .column = 0ULL};
-            EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &positioned, .edited = 0);
-        }
+        (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window,
+                         .name = (args->at == GUI_CHANGE_PEEK_NEXT) ? "next-change" : "previous-change");
         return;
     }
     if (args->at == GUI_CHANGE_PEEK_CLOSE)
     {
-        EMBED_CALL(gui_change_peek.close, GuiChangePeekCfg, .x = 0);
+        cli_change_shown_close();
     }
 }
 
@@ -3839,7 +3629,7 @@ EMBED_INLINE int window_change_mark_pressed(const GuiWindowCtx *args)
                       .scale = window->frame.scale) &&
            EMBED_CALL(view_row.position_at, ViewRowCfg, .key = key, .row = args->hit->row, .column = 0ULL,
                       .line = &line, .col = &col) &&
-           EMBED_CALL(gui_change_peek.show, GuiChangePeekCfg, .key = key, .line = line);
+           cli_change_shown_at(key, line);
 }
 
 // The table of the pane that the row or the action at `hit` is in, with that pane into `pane_out`. It is the foot
@@ -6796,13 +6586,6 @@ static void window_question_shown(const GuiWindowCtx *args)
     }
 }
 
-static int window_words_ask(const GuiWindowCtx *args)
-{
-    const int asked = EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
-    window_question_shown(args);
-    return asked;
-}
-
 static int window_words_rest_ask(const GuiWindowCtx *args)
 {
     const int asked =
@@ -6990,6 +6773,31 @@ static void window_tab_wish_done(const GuiWindowCtx *args)
     }
 }
 
+// What the commands of the cursor ask of the window. A step through the changes goes to the diff view or the merge view
+// over the editor as a key of its name. That view is in the main window or in the floated one
+static void window_cursor_wish_done(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    const unsigned int wish = cli_cursor_commands_wish_taken();
+    if ((wish & (CLI_CURSOR_WISH_NEXT | CLI_CURSOR_WISH_PREVIOUS)) != 0u)
+    {
+        (void)EMBED_CALL(window_work.key, WorkCfg, .work = &window->work,
+                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
+                                                                                    : &window->frame,
+                         .glyphs = &window->glyphs,
+                         .name = ((wish & CLI_CURSOR_WISH_NEXT) != 0u) ? "next-change" : "previous-change");
+    }
+    if ((wish & CLI_CURSOR_WISH_PLACED) != 0u)
+    {
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+    }
+    if ((wish & CLI_CURSOR_WISH_CRUMBS) != 0u)
+    {
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
+    }
+}
+
 // What the commands on the past of a file ask of the window. The menu of the saves opens at the corner of the editor
 static void window_history_wish_done(const GuiWindowCtx *args)
 {
@@ -7131,6 +6939,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_tool_wish_done(args);
     window_symbol_wish_done(args);
     window_history_wish_done(args);
+    window_cursor_wish_done(args);
     if (cli_macro_commands_played_taken())
     {
         EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);

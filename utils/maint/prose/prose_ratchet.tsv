@@ -894,7 +894,6 @@ utils/test/src/ui/cli/unit/validate/test_validate/test_validate.c	1
 utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c	3
 utils/test/src/ui/gui/base_test.c	5
 utils/test/src/ui/gui/busy_test.c	5
-utils/test/src/ui/gui/change_peek_test.c	2
 utils/test/src/ui/gui/comms_test.c	11
 utils/test/src/ui/gui/crumbs_test.c	4
 utils/test/src/ui/gui/debug_test.c	2

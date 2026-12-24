@@ -54,8 +54,8 @@ typedef struct
 } CliViewQuestion;
 
 // The command `name` with its `count` `words` run for the tree at `root` at the time `now_ms`. `ran_out` takes 1, or 0
-// where the command refused. 1 where `name` is a command of this module. `console` is 1 where a row of the menus that
-// runs in the console asks
+// where the command refused. 1 where `name` is a command of this module. `item` is the row of the menus that asks, NULL
+// where the command comes by its name alone. `console` is 1 where that row runs in the console
 int cli_view_commands_command(const CliViewCommandsCfg *args);
 // whether a person chose the command that runs next, as `on` says. Such a command asks for the words that it needs
 void cli_view_commands_person(const CliViewCommandsCfg *args);
@@ -87,6 +87,7 @@ struct CliViewCommandsCfg
     int *ran_out;
     int on;
     const char *given;
+    const CommandLineItem *item;
     int console;
 };
 

@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// change_peek_test.c: the change peek's check: a view with one line changed shows its change under the line, a removed
-// row with its minus in the first mark's color and an added row with its plus in the second's; a press lands on the box
-// and on each control; the revert puts the last commit's text back and one undo brings the change again; with two
-// changes the next wraps from the second to the first and the previous from the first to the last; Escape closes the
-// peek, after which no box is drawn or pressed; and a change just displayed has not settled against a scroll
+// change_peek_test.c: the check of the change peek. A view with one changed line shows its change under the line. The
+// removed row has its minus in the first mark's color, and the added row has its plus in the second's. A press lands on
+// the box and on each control.
+//
+// The revert puts the text of the last commit back, and one undo brings the change again. With two changes, the next
+// wraps from the second to the first, and the previous wraps from the first to the last. Escape closes the peek, which
+// then has no box to draw or to press. A change that just came on display has not settled against a scroll
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
-#include "../../../../../ui/cli/src/editor/document_changes.h"
-#include "../../../../../ui/cli/src/editor/view_edits.h"
+#include "../../../../../ui/cli/src/editor/change_shown.h"
 #include "../../../../../ui/gui/src/change_peek.h"
 #include "../cli/cli_check.h"
 
@@ -51,7 +52,7 @@ static void head_stored_each(const EachHunkCfg *args)
 static void opened(const char *now, GuiEditor *editor)
 {
     EditorShape shape;
-    EMBED_CALL(gui_change_peek.close, GuiChangePeekCfg, .key = s_key);
+    cli_change_shown_close();
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
     cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = now,
@@ -131,9 +132,9 @@ int program_main(int word_count, char **words)
     // one line changed: the peek under it and its two rows
     opened("one\nTWO\nthree\nfour\nfive\n", &editor);
     cli_check(changes_count() == 1u, "the text has one change");
-    cli_check(EMBED_CALL(gui_change_peek.show, GuiChangePeekCfg, .key = s_key, .line = 1ULL),
+    cli_check(cli_change_shown_at(s_key, 1ULL),
               "the changed line's change is displayed");
-    cli_check(!EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .key = s_key),
+    cli_check(!EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .x = 0),
               "a change just displayed has not settled");
     EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .glyphs = &glyphs, .palette = palette,
                .editor_read = &editor, .place = place, .bounds = place, .cell = cell, .scale = 100);
@@ -170,7 +171,7 @@ int program_main(int word_count, char **words)
     // the revert puts the last commit's text back as one step
     char edit_why[ERR_MSG_MAX_LEN];
     VerbaLinea edit_err = {edit_why, sizeof(edit_why), 0ULL};
-    cli_check(EMBED_CALL(gui_change_peek.revert, GuiChangePeekCfg, .key = s_key, .err_msg = &edit_err),
+    cli_check(cli_change_shown_revert(s_key, &edit_err),
               "the revert's edit is written into the view");
     cli_check(text_is(s_head), "the view's text is the last commit's again");
     const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
@@ -181,12 +182,12 @@ int program_main(int word_count, char **words)
     opened("ONE\ntwo\nthree\nfour\nFIVE\n", &editor);
     unsigned long long line = 99ULL;
     cli_check(changes_count() == 2u, "the text has two changes");
-    cli_check(EMBED_CALL(gui_change_peek.show, GuiChangePeekCfg, .key = s_key, .line = 4ULL),
+    cli_check(cli_change_shown_at(s_key, 4ULL),
               "the second change is displayed");
-    cli_check(EMBED_CALL(gui_change_peek.step, GuiChangePeekCfg, .key = s_key, .by = 1, .line_out = &line) &&
+    cli_check(cli_change_shown_step(s_key, 0ULL, 1, &line) &&
                   (line == 0ULL),
               "the next from the last wraps to the first");
-    cli_check(EMBED_CALL(gui_change_peek.step, GuiChangePeekCfg, .key = s_key, .by = -1, .line_out = &line) &&
+    cli_check(cli_change_shown_step(s_key, 0ULL, -1, &line) &&
                   (line == 4ULL),
               "the previous from the first wraps to the last");
 
@@ -201,7 +202,7 @@ int program_main(int word_count, char **words)
                .editor_read = &editor, .place = place, .bounds = place, .cell = cell, .scale = 100);
     const Rect closed = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
     cli_check(closed.width == 0, "a closed peek draws no box");
-    cli_check(EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .key = s_key),
+    cli_check(EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .x = 0),
               "with no change displayed a scroll moves the view");
 
     EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
