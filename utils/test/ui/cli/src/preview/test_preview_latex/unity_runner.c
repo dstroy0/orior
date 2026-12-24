@@ -73,6 +73,10 @@ extern void test_a_line_end_under_centering_ends_its_paragraph(void);
 extern void test_a_graphic_goes_into_its_line_as_one_box(void);
 extern void test_a_page_of_a_pdf_sets_as_a_picture_of_its_box(void);
 extern void test_a_png_sets_as_a_picture_of_its_size_and_its_scale(void);
+extern void test_an_fbox_draws_its_frame_around_its_text(void);
+extern void test_a_colorbox_draws_its_ground_under_its_text(void);
+extern void test_a_tikz_path_runs_between_its_coordinates(void);
+extern void test_a_tikz_arrow_has_one_tip_at_the_end_of_its_path(void);
 
 
 /*=======Mock Management=====*/
@@ -262,6 +266,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_png_sets_as_a_picture_of_its_size_and_its_scale");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_fbox_draws_its_frame_around_its_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_colorbox_draws_its_ground_under_its_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tikz_path_runs_between_its_coordinates");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tikz_arrow_has_one_tip_at_the_end_of_its_path");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -328,6 +340,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_graphic_goes_into_its_line_as_one_box, "test_a_graphic_goes_into_its_line_as_one_box", 2179);
   run_test(test_a_page_of_a_pdf_sets_as_a_picture_of_its_box, "test_a_page_of_a_pdf_sets_as_a_picture_of_its_box", 2226);
   run_test(test_a_png_sets_as_a_picture_of_its_size_and_its_scale, "test_a_png_sets_as_a_picture_of_its_size_and_its_scale", 2243);
+  run_test(test_an_fbox_draws_its_frame_around_its_text, "test_an_fbox_draws_its_frame_around_its_text", 2279);
+  run_test(test_a_colorbox_draws_its_ground_under_its_text, "test_a_colorbox_draws_its_ground_under_its_text", 2297);
+  run_test(test_a_tikz_path_runs_between_its_coordinates, "test_a_tikz_path_runs_between_its_coordinates", 2327);
+  run_test(test_a_tikz_arrow_has_one_tip_at_the_end_of_its_path, "test_a_tikz_arrow_has_one_tip_at_the_end_of_its_path", 2352);
 
   return UNITY_END();
 }

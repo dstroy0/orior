@@ -62,10 +62,10 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_ITEM_BLOCK 4u
 #define CLI_PREVIEW_ITEM_PICTURE 5u
 
-// the faces that a run uses: the interface's sans, the code face and the math face of the tree. Then the serif of the
-// LaTeX preview's roman text, and the symbol face of its characters that no other face holds. A run of the math face has its baseline at the foot of its rectangle. Also the flags of
-// an item: bold, italic, struck through, underlined, and marked by the cursor's line. A run with the foot flag also
-// has its baseline at the foot of its rectangle
+// The faces that a run uses: the interface's sans, the code face and the math face of the tree. Then the serif of the
+// LaTeX preview's roman text, and the symbol face of its characters that no other face holds. A run of the math face
+// has its baseline at the foot of its rectangle. Also the flags of an item: bold, italic, struck through, underlined,
+// and marked by the cursor's line. A run with the foot flag also has its baseline at the foot of its rectangle
 #define CLI_PREVIEW_FACE_SANS 0u
 #define CLI_PREVIEW_FACE_CODE 1u
 #define CLI_PREVIEW_FACE_MATH 2u

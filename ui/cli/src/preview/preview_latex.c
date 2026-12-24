@@ -3691,6 +3691,7 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_PROTRUSION 94u
 #define T_MICROTYPE 95u
 #define T_FVSET 96u
+#define T_FRAME 97u
 
 // The settings that a row of the plugin turns on. They are the box of a caption, the heads of classicthesis, and the
 // script sizes of the math face
@@ -8636,6 +8637,9 @@ static void contents_set(unsigned int at)
 #define LAY_TIKZ_LINES 4u
 #define LAY_TIKZ_DEPTH 4u
 
+// a place past each point of a picture, in the layout's unit
+#define LAY_TIKZ_FAR 0x3fffffff
+
 // the places of a node beside another, or of a label beside its point
 #define LAY_TIKZ_HERE 0u
 #define LAY_TIKZ_RIGHT 1u
@@ -8652,14 +8656,17 @@ typedef struct
     unsigned int options[2];
 } LayTikzStyle;
 
-// How a node or a path looks, as its options give it. The size and the role of its text, whether it has a border,
-// and the role of its fill, none for no fill. Its inner sep. Then its place beside the node from `of[0]` to before
-// `of[1]`, down and across from it. Last, whether a path ends in an arrow's tip
+// How a node or a path looks, as its options give it. First the size and the role of its text. Then whether it has a
+// border, the role of the border, and the role of its fill, none for no fill. Then its inner sep.
+//
+// Its place is beside the node from `of[0]` to before `of[1]`, down and across from it. Last, whether a path ends in
+// an arrow's tip, and whether it starts in one
 typedef struct
 {
     unsigned int size;
     unsigned int role;
     int drawn;
+    unsigned int ink;
     unsigned int fill;
     int sep;
     unsigned int place;
@@ -8667,6 +8674,7 @@ typedef struct
     int across;
     unsigned int of[2];
     int arrow;
+    int tail;
 } LayTikzLook;
 
 // A node of a picture: its name, its look, and its text's lines, each a range and the room added above it. Then its
@@ -8687,7 +8695,8 @@ typedef struct
     int skip;
 } LayTikzNode;
 
-// A picture: its styles, its nodes, and the distances between nodes down and across
+// A picture: its styles, its nodes, and the distances between nodes down and across. Last, the scale of its
+// coordinates in thousandths
 typedef struct
 {
     LayTikzStyle style[LAY_TIKZ_STYLES];
@@ -8696,6 +8705,7 @@ typedef struct
     unsigned int nodes;
     int down;
     int across;
+    int scale;
 } LayTikz;
 
 // the row that a node's line captures and draws from, one at a time
@@ -8766,7 +8776,8 @@ static void tikz_place_read(const LayTikz *tikz, unsigned int place, unsigned in
 }
 
 // The options from `from` to before `to` read into `look`. A style's name reads its options in its place, no deeper
-// than LAY_TIKZ_DEPTH. The keys read are draw, fill, text, font, inner sep, the places, and an arrow's tip
+// than LAY_TIKZ_DEPTH. The keys read are draw, fill, text, color, font, inner sep, the places, and an arrow's tips. A
+// key that is a color alone colors the border and the text
 static void tikz_look_read(const LayTikz *tikz, unsigned int from, unsigned int to, LayTikzLook *look,
                            unsigned int depth)
 {
@@ -8794,13 +8805,20 @@ static void tikz_look_read(const LayTikz *tikz, unsigned int from, unsigned int 
             tikz_look_read(tikz, tikz->style[style].options[0], tikz->style[style].options[1], look, depth + 1u);
             continue;
         }
-        look->drawn = range_named(key[0], key[1], "draw") ? 1 : look->drawn;
+        const int draws = range_named(key[0], key[1], "draw");
+        look->drawn = draws ? !range_named(value[0], value[1], "none") : look->drawn;
         // a fill or a text takes the color that xcolor names, and a fill with no color is black
         const unsigned int color = color_read(value[0], value[1]);
         const int named = color != CLI_PREVIEW_ROLE_TEXT;
         const unsigned int fill = (value[1] > value[0]) ? color : (CLI_PREVIEW_ROLE_INK | 0x000000u);
         look->fill = (range_named(key[0], key[1], "fill") && (named || (value[1] <= value[0]))) ? fill : look->fill;
         look->role = (range_named(key[0], key[1], "text") && named) ? color : look->role;
+        look->ink = (draws && named) ? color : look->ink;
+        const int keyed = range_named(key[0], key[1], "color");
+        const unsigned int alone =
+            keyed ? color : ((value[1] <= value[0]) ? color_read(key[0], key[1]) : CLI_PREVIEW_ROLE_TEXT);
+        look->role = (alone != CLI_PREVIEW_ROLE_TEXT) ? alone : look->role;
+        look->ink = (alone != CLI_PREVIEW_ROLE_TEXT) ? alone : look->ink;
         look->sep = range_named(key[0], key[1], "inner sep") ? latex_length_read(value[0], value[1]) : look->sep;
         look->arrow =
             look->arrow ||
@@ -8808,6 +8826,10 @@ static void tikz_look_read(const LayTikz *tikz, unsigned int from, unsigned int 
              ((cellul.find(&(CatenaFinitaCfg){
                    .src = text + key[0], .cap = key[1] - key[0], .other = "atex", .other_cap = 4u}) != NULL) ||
               (text[key[1] - 1u] == '>')));
+        // "<-" and "<->" start in a tip, and the second ends in one too
+        const int tailed = (key[1] >= key[0] + 2u) && (text[key[0]] == '<') && (text[key[0] + 1u] == '-');
+        look->tail = look->tail || tailed;
+        look->arrow = look->arrow || (tailed && (text[key[1] - 1u] == '>'));
         if (range_named(key[0], key[1], "font") && (value[1] > value[0] + 1u) && (text[value[0]] == '\\'))
         {
             const unsigned int found = command_found(value[0] + 1u, latex_name_end(value[0] + 1u, value[1]));
@@ -8900,16 +8922,19 @@ static void tikz_node_placed(LayTikzNode *node, const LayTikzNode *beside)
     node->y = (look->place == LAY_TIKZ_ABOVE) ? above : node->y;
 }
 
-// the label `node` put beside the point at `x` and `y`, as its look's place gives: above it, below it, left or right
+// The label `node` put beside the point at `x` and `y`, as its look's place gives. It is above, below, left, right, or
+// at a corner under the point
 static void tikz_label_placed(LayTikzNode *node, int x, int y)
 {
     const unsigned int place = node->look.place;
+    const int below_left = place == LAY_TIKZ_BELOW_LEFT;
+    const int below_right = place == LAY_TIKZ_BELOW_RIGHT;
     node->x = x;
     node->y = y;
-    node->x = (place == LAY_TIKZ_LEFT) ? x - node->half_width : node->x;
-    node->x = (place == LAY_TIKZ_RIGHT) ? x + node->half_width : node->x;
+    node->x = ((place == LAY_TIKZ_LEFT) || below_left) ? x - node->half_width : node->x;
+    node->x = ((place == LAY_TIKZ_RIGHT) || below_right) ? x + node->half_width : node->x;
     node->y = (place == LAY_TIKZ_ABOVE) ? y - node->half_height : node->y;
-    node->y = (place == LAY_TIKZ_BELOW) ? y + node->half_height : node->y;
+    node->y = ((place == LAY_TIKZ_BELOW) || below_left || below_right) ? y + node->half_height : node->y;
 }
 
 // the square root of `value`, rounded down, by Newton's steps from a root at least as large
@@ -8947,15 +8972,17 @@ static void tikz_border(const LayTikzNode *node, int x, int y, int out[2])
     out[1] = node->y + (int)((down * share) / 1000000LL);
 }
 
-// A segment from `from` to `to` in the picture, put as an item with the picture's left and top at `left` and `top`
-static void tikz_segment(const int from[2], const int to[2], int left, long long top, unsigned int line)
+// A segment from `from` to `to` in the picture, put as an item in the role `role`. The picture's left and
+// top are at `left` and `top`
+static void tikz_segment(const int from[2], const int to[2], unsigned int role, int left, long long top,
+                         unsigned int line)
 {
     (void)item_put(&(CliPreviewItem){.type = CLI_PREVIEW_ITEM_SEGMENT,
                                      .x = px(left + from[0]),
                                      .y = px(top + from[1]),
                                      .width = px(left + to[0]) - px(left + from[0]),
                                      .height = px(top + to[1]) - px(top + from[1]),
-                                     .role = CLI_PREVIEW_ROLE_TEXT,
+                                     .role = role,
                                      .stroke = CLI_PREVIEW_ROLE_NONE,
                                      .line = line});
 }
@@ -8973,7 +9000,7 @@ static void tikz_node_drawn(const LayTikzNode *node, int left, long long top, un
                                          .width = px(2 * node->half_width),
                                          .height = px(2 * node->half_height),
                                          .role = look->fill,
-                                         .stroke = look->drawn ? CLI_PREVIEW_ROLE_TEXT : CLI_PREVIEW_ROLE_NONE,
+                                         .stroke = look->drawn ? look->ink : CLI_PREVIEW_ROLE_NONE,
                                          .line = line_at(at)});
     }
     long long baseline = top + node->y - node->half_height + look->sep + node->first_height;
@@ -8991,6 +9018,7 @@ static LayTikzLook tikz_look_begun(const LayTikz *tikz)
 {
     LayTikzLook look = {.size = s_lay.scope.font.size,
                         .role = CLI_PREVIEW_ROLE_TEXT,
+                        .ink = CLI_PREVIEW_ROLE_TEXT,
                         .fill = CLI_PREVIEW_ROLE_NONE,
                         .sep = 333 * (int)s_lay.scope.font.size};
     static const char s_every[] = "every node";
@@ -9025,7 +9053,7 @@ static unsigned int tikz_name_read(unsigned int at, unsigned int to, unsigned in
     return (close < to) ? close + 1u : to;
 }
 
-// The options of a tikzpicture from `from` to before `to` read: its styles and its node distance
+// The options of a tikzpicture from `from` to before `to` read: its styles, its node distance and its scale
 static void tikz_options_read(LayTikz *tikz, unsigned int from, unsigned int to)
 {
     const char *const text = g_cli_latex.text;
@@ -9047,6 +9075,10 @@ static void tikz_options_read(LayTikz *tikz, unsigned int from, unsigned int to)
             tikz->styles += 1u;
             continue;
         }
+        if (range_named(key[0], key[1], "scale") && (thousandths_read(value[0], value[1]) > 0))
+        {
+            tikz->scale = thousandths_read(value[0], value[1]);
+        }
         if (range_named(key[0], key[1], "node distance"))
         {
             const char *const and_at = cellul.find(&(CatenaFinitaCfg){
@@ -9058,11 +9090,305 @@ static void tikz_options_read(LayTikz *tikz, unsigned int from, unsigned int to)
     }
 }
 
+// A point of a path: its place down and across the picture, and the node that it is the middle of. The node is
+// LAY_TIKZ_NODES where the point is a coordinate. `found` is 0 where no point reads
+typedef struct
+{
+    int at[2];
+    unsigned int node;
+    int found;
+} LayTikzPoint;
+
+// The number of a coordinate from `from` to before `to`, in the layout's unit. A number alone counts centimeters by the
+// picture's scale, and one with a unit is a length
+static int tikz_number(const LayTikz *tikz, unsigned int from, unsigned int to)
+{
+    const char *const text = g_cli_latex.text;
+    unsigned int at = latex_blank_end(from, to);
+    const int minus = (at < to) && (text[at] == '-');
+    at += minus ? 1u : 0u;
+    const unsigned int unit =
+        (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                 .size = to, .set = "0123456789. \t\r\n");
+    // a centimeter is 7227/254 points, and a coordinate is inside the page, far inside what a long long holds
+    const long long cm = ((long long)thousandths_read(at, to) * LAY_PT * 7227LL) / 254000LL;
+    const int size = (unit < to) ? latex_length_read(at, to) : (int)((cm * tikz->scale) / 1000LL);
+    return minus ? -size : size;
+}
+
+// The point in parentheses at `at` read into `point`: the place past it, or `at` where none opens there. It is a
+// coordinate, a node, or an anchor of a node, as "a.north east". A coordinate after + or ++ counts from `now`
+static unsigned int tikz_point_read(const LayTikz *tikz, unsigned int at, unsigned int to, const LayTikzPoint *now,
+                                    LayTikzPoint *point)
+{
+    const char *const text = g_cli_latex.text;
+    *point = (LayTikzPoint){.node = LAY_TIKZ_NODES};
+    const unsigned int start = latex_blank_end(at, to);
+    const unsigned int open = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
+                                                       .text = text, .at = start, .size = to, .set = "+");
+    unsigned int name[2];
+    const unsigned int past = tikz_name_read(open, to, name);
+    if ((past == open) || (name[1] <= name[0]))
+    {
+        return (past == open) ? at : past;
+    }
+    const unsigned int bytes = name[1] - name[0];
+    const char *const comma = memor.chr(&(MemoriaCfg){.src = text + name[0], .val = ',', .bytes = bytes});
+    if (comma != NULL)
+    {
+        // a place inside the text is far inside what a word holds
+        const unsigned int split = (unsigned int)(comma - text);
+        const int counts = open > start;
+        // a coordinate counts up, and the picture counts down
+        point->at[0] = tikz_number(tikz, name[0], split) + (counts ? now->at[0] : 0);
+        point->at[1] = (counts ? now->at[1] : 0) - tikz_number(tikz, split + 1u, name[1]);
+        point->found = 1;
+        return past;
+    }
+    const char *const dot = memor.chr(&(MemoriaCfg){.src = text + name[0], .val = '.', .bytes = bytes});
+    const unsigned int name_end = (dot != NULL) ? (unsigned int)(dot - text) : name[1];
+    const unsigned int node = tikz_node_found(tikz, name[0], name_end);
+    if (node == LAY_TIKZ_NODES)
+    {
+        return past;
+    }
+    const LayTikzNode *const found = &tikz->node[node];
+    point->found = 1;
+    point->node = (dot == NULL) ? node : LAY_TIKZ_NODES;
+    point->at[0] = found->x;
+    point->at[1] = found->y;
+    // the sides that an anchor names, each with its way across and down
+    static const struct
+    {
+        const char *name;
+        int across;
+        int down;
+    } s_sides[4] = {{"north", 0, -1}, {"south", 0, 1}, {"east", 1, 0}, {"west", -1, 0}};
+    for (unsigned int side = 0u; (dot != NULL) && (side < 4u); side += 1u)
+    {
+        if (cellul.find(&(CatenaFinitaCfg){
+                .src = dot, .cap = name[1] - name_end, .other = s_sides[side].name, .other_cap = 6u}) != NULL)
+        {
+            point->at[0] += s_sides[side].across * found->half_width;
+            point->at[1] += s_sides[side].down * found->half_height;
+        }
+    }
+    return past;
+}
+
+// the extent `box` of a picture grown to hold the point at `x` and `y` with `half_width` and `half_height` around it
+static void tikz_box_grown(int box[4], int x, int y, int half_width, int half_height)
+{
+    box[0] = (x - half_width < box[0]) ? x - half_width : box[0];
+    box[1] = (y - half_height < box[1]) ? y - half_height : box[1];
+    box[2] = (x + half_width > box[2]) ? x + half_width : box[2];
+    box[3] = (y + half_height > box[3]) ? y + half_height : box[3];
+}
+
+// The tip of an arrow at `to` on the segment from `from`: four points back along the line and a point and a half to
+// each side
+static void tikz_tip(const int from[2], const int to[2], unsigned int role, int left, long long top, unsigned int line)
+{
+    const long long run_x = (long long)from[0] - to[0];
+    const long long run_y = (long long)from[1] - to[1];
+    const long long length = tikz_root((run_x * run_x) + (run_y * run_y));
+    if (length <= 0LL)
+    {
+        return;
+    }
+    const long long back = 4LL * LAY_PT;
+    const long long side = (3LL * LAY_PT) / 2LL;
+    // a point of the tip is inside the picture, far inside what a word holds
+    const int foot_x = to[0] + (int)((run_x * back) / length);
+    const int foot_y = to[1] + (int)((run_y * back) / length);
+    const int wing_x = (int)((-run_y * side) / length);
+    const int wing_y = (int)((run_x * side) / length);
+    const int one_wing[2] = {foot_x + wing_x, foot_y + wing_y};
+    const int other_wing[2] = {foot_x - wing_x, foot_y - wing_y};
+    tikz_segment(to, one_wing, role, left, top, line);
+    tikz_segment(to, other_wing, role, left, top, line);
+    tikz_segment(one_wing, other_wing, role, left, top, line);
+}
+
+// How a path goes to its next point. It moves there, or it draws a line. A line in two parts goes across then down, or
+// down then across. A rectangle takes the point as its other corner
+#define LAY_TIKZ_MOVE 0u
+#define LAY_TIKZ_LINE 1u
+#define LAY_TIKZ_ACROSS 2u
+#define LAY_TIKZ_DOWN 3u
+#define LAY_TIKZ_RECTANGLE 4u
+
+// The way that the text at `at` gives a path, and the place past it into `past_out`. LAY_TIKZ_MOVE where it gives none
+static unsigned int tikz_way_read(unsigned int at, unsigned int to, unsigned int *past_out)
+{
+    static const struct
+    {
+        const char *name;
+        unsigned int bytes;
+        unsigned int way;
+    } s_ways[4] = {{"--", 2u, LAY_TIKZ_LINE},
+                   {"-|", 2u, LAY_TIKZ_ACROSS},
+                   {"|-", 2u, LAY_TIKZ_DOWN},
+                   {"rectangle", 9u, LAY_TIKZ_RECTANGLE}};
+    for (unsigned int way = 0u; way < 4u; way += 1u)
+    {
+        if ((at + s_ways[way].bytes <= to) && range_named(at, at + s_ways[way].bytes, s_ways[way].name))
+        {
+            *past_out = at + s_ways[way].bytes;
+            return s_ways[way].way;
+        }
+    }
+    *past_out = at;
+    return LAY_TIKZ_MOVE;
+}
+
+// A label node of a path set at the point `x` and `y`: its options from `options[0]`, its text from `body[0]`. It draws
+// where `drawn`, and the extent `box` grows by it
+static void tikz_label_set(const LayTikz *tikz, const unsigned int options[2], const unsigned int body[2], int x, int y,
+                           int drawn, int left, long long top, int box[4], unsigned int at)
+{
+    LayTikzNode label = {0};
+    label.look = tikz_look_begun(tikz);
+    tikz_look_read(tikz, options[0], options[1], &label.look, 0u);
+    tikz_node_measured(&label, body[0], body[1], at);
+    tikz_label_placed(&label, x, y);
+    if (drawn)
+    {
+        tikz_node_drawn(&label, left, top, at);
+    }
+    tikz_box_grown(box, label.x, label.y, label.half_width, label.half_height);
+}
+
+// The path from `from` to before `to` with the look `path` walked from point to point. A line between two nodes runs
+// from border to border. A node on the way is a label. After a point it stands at that point, and before one it stands
+// at the middle of the way there. Where `drawn` the lines go out, and the extent `box` grows by each point
+static void tikz_path(const LayTikz *tikz, const LayTikzLook *path, unsigned int from, unsigned int to, int drawn,
+                      int left, long long top, int box[4], unsigned int at)
+{
+    const unsigned int line = line_at(at);
+    const int stroked = drawn && path->drawn;
+    LayTikzPoint now = {.node = LAY_TIKZ_NODES};
+    LayTikzPoint begun = now;
+    unsigned int way = LAY_TIKZ_MOVE;
+    unsigned int label[4] = {0u, 0u, 0u, 0u};
+    int labeled = 0;
+    // the first segment and the last one, for the tips of an arrow
+    int ends[4][2] = {{0, 0}, {0, 0}, {0, 0}, {0, 0}};
+    int segments = 0;
+    for (unsigned int place = latex_blank_end(from, to); place < to; place = latex_blank_end(place, to))
+    {
+        const unsigned int word_end = latex_name_end(place, to);
+        if (range_named(place, word_end, "node"))
+        {
+            unsigned int name[2];
+            unsigned int past = option_read(word_end, to, label);
+            past = option_read(tikz_name_read(past, to, name), to, (label[1] > label[0]) ? name : label);
+            place = arg_read(past, to, label + 2);
+            labeled = way != LAY_TIKZ_MOVE;
+            if (!labeled && now.found)
+            {
+                tikz_label_set(tikz, label, label + 2, now.at[0], now.at[1], drawn, left, top, box, at);
+            }
+            continue;
+        }
+        unsigned int past = place;
+        const unsigned int read = tikz_way_read(place, to, &past);
+        if (read != LAY_TIKZ_MOVE)
+        {
+            way = read;
+            place = past;
+            continue;
+        }
+        LayTikzPoint next = begun;
+        past = range_named(place, word_end, "cycle") ? word_end : tikz_point_read(tikz, place, to, &now, &next);
+        if (past == place)
+        {
+            return;
+        }
+        place = past;
+        if (next.found)
+        {
+            tikz_box_grown(box, next.at[0], next.at[1], 0, 0);
+        }
+        const int joined = now.found && next.found;
+        int middle[2] = {(now.at[0] + next.at[0]) / 2, (now.at[1] + next.at[1]) / 2};
+        if (joined && (way == LAY_TIKZ_RECTANGLE) && drawn)
+        {
+            const int x = (now.at[0] < next.at[0]) ? now.at[0] : next.at[0];
+            const int y = (now.at[1] < next.at[1]) ? now.at[1] : next.at[1];
+            (void)item_put(&(CliPreviewItem){.type = CLI_PREVIEW_ITEM_BOX,
+                                             .x = px(left + x),
+                                             .y = px(top + y),
+                                             .width = px(now.at[0] + next.at[0] - (2 * x)),
+                                             .height = px(now.at[1] + next.at[1] - (2 * y)),
+                                             .role = path->fill,
+                                             .stroke = path->drawn ? path->ink : CLI_PREVIEW_ROLE_NONE,
+                                             .line = line});
+        }
+        if (joined && (way != LAY_TIKZ_RECTANGLE) && (way != LAY_TIKZ_MOVE))
+        {
+            // the corner of a line in two parts, and for one part the point that it goes to
+            const int bent = way != LAY_TIKZ_LINE;
+            int corner[2] = {next.at[0], next.at[1]};
+            corner[0] = (way == LAY_TIKZ_DOWN) ? now.at[0] : corner[0];
+            corner[1] = (way == LAY_TIKZ_ACROSS) ? now.at[1] : corner[1];
+            const int *const before = bent ? corner : now.at;
+            int start[2] = {now.at[0], now.at[1]};
+            int stop[2] = {next.at[0], next.at[1]};
+            if (now.node != LAY_TIKZ_NODES)
+            {
+                tikz_border(&tikz->node[now.node], corner[0], corner[1], start);
+            }
+            if (next.node != LAY_TIKZ_NODES)
+            {
+                tikz_border(&tikz->node[next.node], before[0], before[1], stop);
+            }
+            const int *const turn = bent ? corner : stop;
+            const int *const last = bent ? corner : start;
+            middle[0] = bent ? corner[0] : (start[0] + stop[0]) / 2;
+            middle[1] = bent ? corner[1] : (start[1] + stop[1]) / 2;
+            if (stroked)
+            {
+                tikz_segment(start, turn, path->ink, left, top, line);
+            }
+            if (stroked && bent)
+            {
+                tikz_segment(corner, stop, path->ink, left, top, line);
+            }
+            for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+            {
+                ends[0][axis] = (segments == 0) ? start[axis] : ends[0][axis];
+                ends[1][axis] = (segments == 0) ? turn[axis] : ends[1][axis];
+                ends[2][axis] = last[axis];
+                ends[3][axis] = stop[axis];
+            }
+            segments += 1;
+        }
+        if (joined && labeled)
+        {
+            tikz_label_set(tikz, label, label + 2, middle[0], middle[1], drawn, left, top, box, at);
+        }
+        begun = (way == LAY_TIKZ_MOVE) ? next : begun;
+        now = next;
+        way = LAY_TIKZ_MOVE;
+        labeled = 0;
+    }
+    if (stroked && (segments > 0) && path->arrow)
+    {
+        tikz_tip(ends[2], ends[3], path->ink, left, top, line);
+    }
+    if (stroked && (segments > 0) && path->tail)
+    {
+        tikz_tip(ends[1], ends[0], path->ink, left, top, line);
+    }
+}
+
 // The statements of a tikzpicture's body from `from` to before `to` read, each up to its semicolon. A \node takes its
-// options, its name and its text, and goes beside the node that its place names. A \draw runs from node to node, with a
-// label node on the way where it gives one. Where `drawn`, the nodes go out with the picture's left and top at `left`
-// and `top`. Where not, the call measures and places each node. The picture's extent grows into `box`: left, top, right
-// and foot
+// options, its name, its point after "at" and its text. With no point it goes beside the node that its place names. A
+// \coordinate is a node with no text and no size. A \draw, a \fill, a \filldraw or a \path is a path.
+//
+// Where `drawn`, each goes out with the picture's left and top at `left` and `top`. Where not, the call measures and
+// places each node. The picture's extent grows into `box`: left, top, right and foot
 static void tikz_statements(LayTikz *tikz, unsigned int from, unsigned int to, int drawn, int left, long long top,
                             int box[4], unsigned int at)
 {
@@ -9083,116 +9409,61 @@ static void tikz_statements(LayTikz *tikz, unsigned int from, unsigned int to, i
         place = (end < to) ? end + 1u : to;
         unsigned int options[2];
         unsigned int past = option_read(name_end, end, options);
-        if (range_named(command + 1u, name_end, "node") && (node_count < LAY_TIKZ_NODES))
+        const int pointed = range_named(command + 1u, name_end, "coordinate");
+        if ((pointed || range_named(command + 1u, name_end, "node")) && (node_count < LAY_TIKZ_NODES))
         {
             LayTikzNode *const node = &tikz->node[node_count];
             node_count += 1u;
             if (!drawn)
             {
-                node->look = tikz_look_begun(tikz);
+                *node = (LayTikzNode){.look = tikz_look_begun(tikz)};
                 tikz_look_read(tikz, options[0], options[1], &node->look, 0u);
                 past = tikz_name_read(past, end, node->name);
-                unsigned int body[2];
-                (void)arg_read(past, end, body);
-                tikz_node_measured(node, body[0], body[1], at);
+                const unsigned int word = latex_blank_end(past, end);
+                LayTikzPoint point = {.node = LAY_TIKZ_NODES};
+                if (range_named(word, latex_name_end(word, end), "at"))
+                {
+                    const LayTikzPoint origin = {.node = LAY_TIKZ_NODES};
+                    past = tikz_point_read(tikz, word + 2u, end, &origin, &point);
+                }
+                if (!pointed)
+                {
+                    unsigned int body[2];
+                    (void)arg_read(past, end, body);
+                    tikz_node_measured(node, body[0], body[1], at);
+                }
                 const unsigned int beside = tikz_node_found(tikz, node->look.of[0], node->look.of[1]);
-                node->x = 0;
-                node->y = 0;
-                if ((beside != LAY_TIKZ_NODES) && (node->look.place != LAY_TIKZ_HERE))
+                if (point.found)
+                {
+                    tikz_label_placed(node, point.at[0], point.at[1]);
+                }
+                else if ((beside != LAY_TIKZ_NODES) && (node->look.place != LAY_TIKZ_HERE))
                 {
                     tikz_node_placed(node, &tikz->node[beside]);
                 }
                 tikz->nodes = node_count;
             }
-            else
+            else if (!pointed)
             {
                 tikz_node_drawn(node, left, top, at);
             }
-            box[0] = (node->x - node->half_width < box[0]) ? node->x - node->half_width : box[0];
-            box[1] = (node->y - node->half_height < box[1]) ? node->y - node->half_height : box[1];
-            box[2] = (node->x + node->half_width > box[2]) ? node->x + node->half_width : box[2];
-            box[3] = (node->y + node->half_height > box[3]) ? node->y + node->half_height : box[3];
+            tikz_box_grown(box, node->x, node->y, node->half_width, node->half_height);
             continue;
         }
-        if (!range_named(command + 1u, name_end, "draw"))
+        const int filled = range_named(command + 1u, name_end, "fill");
+        const int both = range_named(command + 1u, name_end, "filldraw");
+        const int lined = range_named(command + 1u, name_end, "draw");
+        if (!filled && !both && !lined && !range_named(command + 1u, name_end, "path"))
         {
             continue;
         }
         LayTikzLook path = tikz_look_begun(tikz);
+        path.drawn = lined || both;
+        path.fill = CLI_PREVIEW_ROLE_NONE;
         tikz_look_read(tikz, options[0], options[1], &path, 0u);
-        unsigned int named[2];
-        past = tikz_name_read(past, end, named);
-        unsigned int from_node = tikz_node_found(tikz, named[0], named[1]);
-        for (;;)
-        {
-            const unsigned int dash = latex_blank_end(past, end);
-            if ((dash + 2u > end) || (text[dash] != '-') || (text[dash + 1u] != '-'))
-            {
-                break;
-            }
-            past = latex_blank_end(dash + 2u, end);
-            unsigned int label_options[2] = {past, past};
-            unsigned int label_body[2] = {past, past};
-            const int labeled = (past + 4u <= end) && range_named(past, past + 4u, "node");
-            if (labeled)
-            {
-                past = arg_read(option_read(past + 4u, end, label_options), end, label_body);
-            }
-            past = tikz_name_read(past, end, named);
-            const unsigned int to_node = tikz_node_found(tikz, named[0], named[1]);
-            if ((from_node == LAY_TIKZ_NODES) || (to_node == LAY_TIKZ_NODES))
-            {
-                from_node = to_node;
-                continue;
-            }
-            const LayTikzNode *const one = &tikz->node[from_node];
-            const LayTikzNode *const other = &tikz->node[to_node];
-            int start[2];
-            int stop[2];
-            tikz_border(one, other->x, other->y, start);
-            tikz_border(other, one->x, one->y, stop);
-            if (drawn)
-            {
-                const unsigned int line = line_at(at);
-                tikz_segment(start, stop, left, top, line);
-                const long long run_x = (long long)start[0] - stop[0];
-                const long long run_y = (long long)start[1] - stop[1];
-                const long long length = tikz_root((run_x * run_x) + (run_y * run_y));
-                if (path.arrow && (length > 0LL))
-                {
-                    // a tip of four points back along the line and a point and a half to each side
-                    const long long back = 4LL * LAY_PT;
-                    const long long side = (3LL * LAY_PT) / 2LL;
-                    // a point of the tip is inside the picture, far inside what a word holds
-                    const int foot_x = stop[0] + (int)((run_x * back) / length);
-                    const int foot_y = stop[1] + (int)((run_y * back) / length);
-                    const int wing_x = (int)((-run_y * side) / length);
-                    const int wing_y = (int)((run_x * side) / length);
-                    const int one_wing[2] = {foot_x + wing_x, foot_y + wing_y};
-                    const int other_wing[2] = {foot_x - wing_x, foot_y - wing_y};
-                    tikz_segment(stop, one_wing, left, top, line);
-                    tikz_segment(stop, other_wing, left, top, line);
-                    tikz_segment(one_wing, other_wing, left, top, line);
-                }
-            }
-            if (labeled)
-            {
-                LayTikzNode label = {0};
-                label.look = tikz_look_begun(tikz);
-                tikz_look_read(tikz, label_options[0], label_options[1], &label.look, 0u);
-                tikz_node_measured(&label, label_body[0], label_body[1], at);
-                tikz_label_placed(&label, (start[0] + stop[0]) / 2, (start[1] + stop[1]) / 2);
-                if (drawn)
-                {
-                    tikz_node_drawn(&label, left, top, at);
-                }
-                box[0] = (label.x - label.half_width < box[0]) ? label.x - label.half_width : box[0];
-                box[1] = (label.y - label.half_height < box[1]) ? label.y - label.half_height : box[1];
-                box[2] = (label.x + label.half_width > box[2]) ? label.x + label.half_width : box[2];
-                box[3] = (label.y + label.half_height > box[3]) ? label.y + label.half_height : box[3];
-            }
-            from_node = to_node;
-        }
+        // a fill with no color of its own takes the color of the path
+        path.fill = ((filled || both) && (path.fill == CLI_PREVIEW_ROLE_NONE)) ? path.ink : path.fill;
+        tikz_path(tikz, &path, past, end, drawn, left, top, box, at);
     }
 }
 
@@ -9208,10 +9479,16 @@ static void tikz_set(unsigned int options_from, unsigned int options_to, unsigne
         return;
     }
     static LayTikz s_tikz;
-    s_tikz = (LayTikz){.down = 10 * LAY_PT, .across = 10 * LAY_PT};
+    s_tikz = (LayTikz){.down = 10 * LAY_PT, .across = 10 * LAY_PT, .scale = 1000};
     tikz_options_read(&s_tikz, options_from, options_to);
-    int box[4] = {0, 0, 0, 0};
+    // an extent with its sides past each other holds no point yet
+    int box[4] = {LAY_TIKZ_FAR, LAY_TIKZ_FAR, -LAY_TIKZ_FAR, -LAY_TIKZ_FAR};
     tikz_statements(&s_tikz, from, to, 0, 0, 0, box, at);
+    if (box[2] < box[0])
+    {
+        text_goes_on();
+        return;
+    }
     const int width = box[2] - box[0];
     const long long baseline = vertical_box(box[3] - box[1], 0);
     const int left = s_lay.scope.left + ((s_lay.scope.align == LAY_CENTER) ? (s_lay.scope.width - width) / 2 : 0);
@@ -9327,6 +9604,88 @@ static void kept_set(unsigned int from, unsigned int to, int underlined, unsigne
         after->count = g_cli_latex.placed_count - after->first;
         after->depth = (200 * size > after->depth) ? 200 * size : after->depth;
     }
+}
+
+// The words of the paragraph from the word `first` on joined into it. The glue between two of them keeps its natural
+// width, as it does inside a box
+static void words_joined(unsigned int first)
+{
+    LayWord *const word = &s_words[first];
+    for (unsigned int at = first + 1u; at < s_lay.words; at += 1u)
+    {
+        const LayWord *const next = &s_words[at];
+        const int left = word->width + s_words[at - 1u].glue;
+        for (unsigned int glyph = next->first; glyph < next->first + next->count; glyph += 1u)
+        {
+            g_cli_latex.placed[glyph].x += left;
+        }
+        word->width = left + next->width;
+        word->height = (next->height > word->height) ? next->height : word->height;
+        word->depth = (next->depth > word->depth) ? next->depth : word->depth;
+    }
+    word->count = g_cli_latex.placed_count - word->first;
+    s_lay.words = first + 1u;
+    s_lay.word_open = 1;
+}
+
+// The text from `from` to before `to` set as one box in the line, on the ground of the role `ground` and in a frame of
+// the role `frame`. Each is CLI_PREVIEW_ROLE_NONE where the box has none. \fboxsep is the room around the text, and
+// \fboxrule the thickness of the frame. A text with an environment in it sets with no frame, as its blocks are not in
+// a line
+static void framed_set(unsigned int from, unsigned int to, unsigned int frame, unsigned int ground, unsigned int at)
+{
+    const char *const block = cellul.find(
+        &(CatenaFinitaCfg){.src = g_cli_latex.text + from, .cap = to - from, .other = "\\begin", .other_cap = 6u});
+    LayWord *const word = (s_lay.quiet || (block != NULL)) ? NULL : word_open(at);
+    if (word == NULL)
+    {
+        kept_set(from, to, 0, at);
+        return;
+    }
+    const unsigned int first = s_lay.words - 1u;
+    const int rule = (frame != CLI_PREVIEW_ROLE_NONE) ? lay_len(LEN_FBOXRULE) : 0;
+    const int room = lay_len(LEN_FBOXSEP) + rule;
+    const int left = word->width;
+    const int height_before = word->height;
+    const int depth_before = word->depth;
+    // the ground goes before the text, thus the text draws over it. Its size comes after the text
+    const unsigned int under = g_cli_latex.placed_count;
+    if ((ground != CLI_PREVIEW_ROLE_NONE) && !latex_placed_put(&(LatexPlaced){.x = left, .role = ground}))
+    {
+        return;
+    }
+    word->width = left + room;
+    word->height = 0;
+    word->depth = 0;
+    kept_set(from, to, 0, at);
+    words_joined(first);
+    const int width = word->width + room - left;
+    const int height = word->height + room;
+    const int depth = word->depth + room;
+    if (ground != CLI_PREVIEW_ROLE_NONE)
+    {
+        g_cli_latex.placed[under].y = -depth;
+        g_cli_latex.placed[under].width = width;
+        g_cli_latex.placed[under].height = height + depth;
+    }
+    if (rule > 0)
+    {
+        // the top, the foot, the left and the right of the frame
+        const LatexPlaced sides[4] = {
+            {.x = left, .y = height - rule, .width = width, .height = rule, .role = frame},
+            {.x = left, .y = -depth, .width = width, .height = rule, .role = frame},
+            {.x = left, .y = -depth, .width = rule, .height = height + depth, .role = frame},
+            {.x = left + width - rule, .y = -depth, .width = rule, .height = height + depth, .role = frame}};
+        for (unsigned int side = 0u; side < 4u; side += 1u)
+        {
+            (void)latex_placed_put(&sides[side]);
+        }
+    }
+    word->count = g_cli_latex.placed_count - word->first;
+    word->width = left + width;
+    word->height = (height > height_before) ? height : height_before;
+    word->depth = (depth > depth_before) ? depth : depth_before;
+    s_lay.sf = 1000;
 }
 
 // a rule `width` wide and `height` high put at the end of the open word, its foot `raise` above the baseline
@@ -10773,6 +11132,25 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         kept_set(range[0], range[1], 0, at);
         return past;
     }
+    case T_FRAME: {
+        // \framebox passes its width and its place in brackets. \colorbox names its ground, and \fcolorbox its frame
+        // before that. Each of those two takes the model of its color in brackets
+        unsigned int frame = (command->value == 1) ? CLI_PREVIEW_ROLE_NONE : font->role;
+        unsigned int ground = CLI_PREVIEW_ROLE_NONE;
+        unsigned int past = option_read(option_read(args_at, to, option), to, option);
+        for (int color = 0; color < command->value; color += 1)
+        {
+            past = arg_read(option_read(past, to, option), to, range);
+            const unsigned int role = color_read(range[0], range[1]);
+            const int framing = (command->value == 2) && (color == 0);
+            const int named = role != CLI_PREVIEW_ROLE_TEXT;
+            frame = (framing && named) ? role : frame;
+            ground = (!framing && named) ? role : ground;
+        }
+        past = arg_read(past, to, range);
+        framed_set(range[0], range[1], frame, ground, at);
+        return past;
+    }
     case T_UNDERLINE: {
         const unsigned int past = arg_read(args_at, to, range);
         kept_set(range[0], range[1], 1, at);
@@ -11543,6 +11921,7 @@ static const LayAction s_command_actions[] = {
     {"fontspec", T_FONTSPEC, {V_FAMILY, V_NUMBER, V_NUMBER}},
     {"foot", T_FOOT, {V_SLOT, V_NUMBER, V_NUMBER}},
     {"footnote", T_FOOTNOTE, {V_NUMBER, V_NUMBER, V_NUMBER}},
+    {"frame", T_FRAME, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"french", T_FRENCH, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"fvset", T_FVSET, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"geometry", T_GEOMETRY, {V_NUMBER, V_NUMBER, V_NUMBER}},

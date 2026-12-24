@@ -2255,3 +2255,110 @@ void test_a_png_sets_as_a_picture_of_its_size_and_its_scale(void)
     TEST_ASSERT_EQUAL_INT(10000, wide.width);
     TEST_ASSERT_INT_WITHIN(1, (int)((10000LL * natural.height) / natural.width), wide.height);
 }
+
+// the item number `which` of the type `type` among `items`, an empty one where there are fewer
+static CliPreviewItem item_typed(const CliPreviewItems *items, unsigned int type, unsigned int which)
+{
+    unsigned int seen = 0u;
+    for (unsigned int at = 0u; at < items->items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(items, at);
+        if (item.type != type)
+        {
+            continue;
+        }
+        if (seen == which)
+        {
+            return item;
+        }
+        seen += 1u;
+    }
+    return (CliPreviewItem){0};
+}
+
+void test_an_fbox_draws_its_frame_around_its_text(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\begin{document}\nBefore \\fbox{frame} after.\n\\end{document}\n", &items);
+    CliPreviewItem run = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "frame", &run));
+    TEST_ASSERT_EQUAL_UINT(4u, items_of(&items, CLI_PREVIEW_ITEM_RULE));
+    const CliPreviewItem side = item_typed(&items, CLI_PREVIEW_ITEM_RULE, 0u);
+    // \fboxsep is 3 points and \fboxrule 0.4 of a point, on each side of the text
+    TEST_ASSERT_INT_WITHIN(3, run.width + 680, side.width);
+    TEST_ASSERT_INT_WITHIN(1, 40, side.height);
+    TEST_ASSERT_INT_WITHIN(2, run.x - 340, side.x);
+    CliPreviewItem after = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "after.", &after));
+    TEST_ASSERT_TRUE(after.x > side.x + side.width);
+    released(&items);
+}
+
+void test_a_colorbox_draws_its_ground_under_its_text(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n"
+               "Before \\colorbox{yellow}{two words} and \\fcolorbox{red}{lime}{both}.\n\\end{document}\n",
+               &items);
+    CliPreviewItem run = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "both", &run));
+    // the first box is a ground alone, and the second a ground and the four sides of its frame
+    TEST_ASSERT_EQUAL_UINT(6u, items_of(&items, CLI_PREVIEW_ITEM_RULE));
+    const CliPreviewItem ground = item_typed(&items, CLI_PREVIEW_ITEM_RULE, 0u);
+    TEST_ASSERT_EQUAL_HEX32(CLI_PREVIEW_ROLE_INK | 0xffff00u, ground.role);
+    const CliPreviewItem other = item_typed(&items, CLI_PREVIEW_ITEM_RULE, 1u);
+    TEST_ASSERT_EQUAL_HEX32(CLI_PREVIEW_ROLE_INK | 0xbfff00u, other.role);
+    TEST_ASSERT_INT_WITHIN(3, run.width + 680, other.width);
+    TEST_ASSERT_EQUAL_HEX32(CLI_PREVIEW_ROLE_INK | 0xff0000u, item_typed(&items, CLI_PREVIEW_ITEM_RULE, 2u).role);
+    // the text comes after its ground, thus it draws over it
+    unsigned int ground_at = items.items;
+    unsigned int run_at = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        ground_at = ((item.type == CLI_PREVIEW_ITEM_RULE) && (item.role == other.role)) ? at : ground_at;
+        run_at = ((item.type == CLI_PREVIEW_ITEM_TEXT) && (item.x == run.x) && (item.y == run.y)) ? at : run_at;
+    }
+    TEST_ASSERT_TRUE(ground_at < run_at);
+    TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "yellow", NULL));
+    released(&items);
+}
+
+void test_a_tikz_path_runs_between_its_coordinates(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\n\\begin{tikzpicture}\n"
+               "\\draw (1,1) -- (3,2);\n\\draw[red] (1,1) rectangle (3,2);\n\\node at (2,1.5) {box};\n"
+               "\\end{tikzpicture}\n\\end{document}\n",
+               &items);
+    TEST_ASSERT_EQUAL_UINT(1u, items_of(&items, CLI_PREVIEW_ITEM_SEGMENT));
+    TEST_ASSERT_EQUAL_UINT(1u, items_of(&items, CLI_PREVIEW_ITEM_BOX));
+    const CliPreviewItem line = item_typed(&items, CLI_PREVIEW_ITEM_SEGMENT, 0u);
+    const CliPreviewItem box = item_typed(&items, CLI_PREVIEW_ITEM_BOX, 0u);
+    // two centimeters are 56.91 points, and a line up has its height below zero
+    TEST_ASSERT_INT_WITHIN(1, 5691, line.width);
+    TEST_ASSERT_INT_WITHIN(1, -2845, line.height);
+    TEST_ASSERT_INT_WITHIN(1, 5691, box.width);
+    TEST_ASSERT_INT_WITHIN(1, 2845, box.height);
+    TEST_ASSERT_INT_WITHIN(1, line.x, box.x);
+    TEST_ASSERT_INT_WITHIN(1, line.y, box.y + box.height);
+    TEST_ASSERT_EQUAL_HEX32(CLI_PREVIEW_ROLE_INK | 0xff0000u, box.stroke);
+    CliPreviewItem run = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "box", &run));
+    TEST_ASSERT_INT_WITHIN(3, box.x + (box.width / 2), run.x + (run.width / 2));
+    released(&items);
+}
+
+void test_a_tikz_arrow_has_one_tip_at_the_end_of_its_path(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\usepackage{tikz}\n\\begin{document}\n\\begin{tikzpicture}[scale=2]\n"
+               "\\coordinate (a) at (0,0);\n\\draw[->] (a) -- (1,0) node[right] {east} |- ++(-1,1) -- cycle;\n"
+               "\\end{tikzpicture}\n\\end{document}\n",
+               &items);
+    // one line, a line in two parts and the line back, then the three sides of the tip
+    TEST_ASSERT_EQUAL_UINT(7u, items_of(&items, CLI_PREVIEW_ITEM_SEGMENT));
+    TEST_ASSERT_INT_WITHIN(1, 5691, item_typed(&items, CLI_PREVIEW_ITEM_SEGMENT, 0u).width);
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "east", NULL));
+    released(&items);
+}

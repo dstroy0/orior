@@ -51,6 +51,9 @@ static const char s_sample[] =
     "\\includegraphics[width=80pt]{halves} \\includegraphics[width=60pt,height=40pt]{broken}\n\n"
     "\\begin{tikzpicture}\\draw (0,0) -- (2,1); \\draw (0,0) rectangle (2,1); \\node at (1,0.5) {box};"
     "\\end{tikzpicture}\n\n"
+    "\\fcolorbox{red}{lime}{both} \\begin{tikzpicture}\\coordinate (a) at (0,0);"
+    " \\node[draw=blue, fill=yellow] (b) at (4,1) {node}; \\fill[teal] (0,1) rectangle (1,2);"
+    " \\draw[->, red] (a) -| (b); \\draw[<->] (b.west) -- node[above] {label} (1,1.5);\\end{tikzpicture}\n\n"
     "\\newpage\n\\section{Characters}\nSnow \xe2\x98\x83 and star \xe2\x98\x85 and check \xe2\x9c\x93 and "
     "\xe4\xb8\xad\xe6\x96\x87 end, and $a + \xe2\x98\x83 = b$.\n\n\\begin{verbatim}\ntree \xe2\x94\x9c\xe2\x94\x80 \xe2\x94\x94\xe2\x94\x80 "
     "\xe2\x98\x83 \xe4\xb8\xad end\n\\end{verbatim}\n\\end{document}\n";
