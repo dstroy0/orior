@@ -30,7 +30,10 @@
 #include "../console.h"
 #include "skeleton_bits.h"
 #include "skeleton_change.h"
+#include "skeleton_curve_drag.h"
 #include "skeleton_deform.h"
+#include "skeleton_graph_store.h"
+#include "skeleton_plot.h"
 #include "skeleton_sorted.h"
 #include "skeleton_timeline_key.h"
 #include "skeleton_tree_search.h"
@@ -1482,11 +1485,6 @@ static void skeleton_editor_graph_read(void);
 // Shift and Alt flip key snapping for the move. The snap goes to the white line of the Graph (skeleton_editor.c)
 static float skeleton_editor_rise_snapped(const R2dSkeletonEditorCfg *args, float rise, unsigned int row, float start,
                                           int anchored);
-// The share of its length at the press that a handle takes from the pointer. Where `lengths` is 1, the pointer moves
-// onto the line of the handle through `key`. `origin` is the handle and `pressed` the pointer, each at the press. 1
-// where `lengths` is 0 (skeleton_editor.c)
-static double skeleton_editor_handle_reached(const float *key, const float *origin, const float *pressed, int lengths,
-                                             float *pointer);
 // The mask of the filters of the view `foot` at the foot, the bits of R2D_SKELETON_FILTER_*
 // (skeleton_editor.c)
 static unsigned int skeleton_editor_filter_mask(unsigned int foot);
@@ -4069,20 +4067,6 @@ static void skeleton_editor_box_edge_released(void)
 // One sort puts the kept curves in the order of the name of their record, their timeline and their curve. Each read
 // of the Graph finds the kept curve of each of its curves by a binary search
 
-// The curves of a store: the rows, the keys and the points of a trace of each curve, with their counts. Then the
-// places of the rows of the curves in their order, and the count of those curves
-typedef struct
-{
-    R2dSkeletonGraphRow rows[R2D_SKELETON_GRAPH_ROWS];
-    unsigned int rows_count;
-    R2dSkeletonGraphKey keys[R2D_SKELETON_GRAPH_KEYS];
-    unsigned int key_count;
-    R2dSkeletonGraphPoint points[R2D_SKELETON_GRAPH_POINTS];
-    unsigned int point_count;
-    unsigned int order[R2D_SKELETON_GRAPH_ROWS];
-    unsigned int curves;
-} StoreCurves;
-
 // The store of the Graph: the bytes of the kept body and their length, the name of its animation, and its curves.
 // Last comes whether the store holds
 typedef struct
@@ -4090,15 +4074,11 @@ typedef struct
     char text[R2D_SKELETON_TAKE_BYTES];
     unsigned int length;
     char animation[REDDO2D_CHAIN_BYTES];
-    StoreCurves curves;
+    R2dSkeletonGraphCurves curves;
     int held;
 } GraphStore;
 
 static GraphStore s_graph_store;
-
-// The curves that the order of a sort reads. The sort of `memor` gives no context to its order, and so the sort sets
-// this first
-static const StoreCurves *s_store_sorted;
 
 int r2d_skeleton_graph_curved(const R2dSkeletonEditorCfg *args)
 {
@@ -4118,68 +4098,27 @@ int r2d_skeleton_graph_shaped(const R2dSkeletonEditorCfg *args)
            skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
 }
 
-// the order of two curves: by the name of their record, then by their timeline, then by their curve
-static int store_row_compared(const R2dSkeletonGraphRow *one, const R2dSkeletonGraphRow *other)
-{
-    const int same =
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->record, .other = other->record, .cap = REDDO2D_CHAIN_BYTES);
-    const size_t differs = same ? 0u
-                                : EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = one->record, .other = other->record,
-                                             .cap = REDDO2D_CHAIN_BYTES - 1u);
-    // the first byte that differs gives the order, and the order takes a byte of a name without its sign
-    const int names =
-        same ? 0 : (((unsigned char)one->record[differs] < (unsigned char)other->record[differs]) ? -1 : 1);
-    const int timelines = (one->timeline < other->timeline) ? -1 : ((one->timeline > other->timeline) ? 1 : 0);
-    const int values = (one->value < other->value) ? -1 : ((one->value > other->value) ? 1 : 0);
-    return (names != 0) ? names : ((timelines != 0) ? timelines : values);
-}
-
-// the order of two places of rows of the curves that the sort reads
-static int store_order(const void *left, const void *right)
-{
-    return store_row_compared(&s_store_sorted->rows[*(const unsigned int *)left],
-                              &s_store_sorted->rows[*(const unsigned int *)right]);
-}
-
 // Each curve of the active animation of `skeleton` traced into the curves at `context`, and their rows sorted
 static void store_used(const Reddo2dSkeleton *skeleton, void *context)
 {
-    StoreCurves *const curves = (StoreCurves *)context;
-    curves->rows_count = 0u;
-    curves->key_count = 0u;
-    curves->point_count = 0u;
+    R2dSkeletonGraphCurves *const curves = (R2dSkeletonGraphCurves *)context;
     const unsigned int animation = skeleton_editor_animation_found(skeleton);
+    unsigned int rows = 0u;
     if (animation != REDDO2D_NONE)
     {
-        const R2dSkeletonCurvesCount traced =
-            EMBED_CALL(r2d_skeleton_curves.traced, R2dSkeletonCurvesCfg, .skeleton_read = skeleton,
-                       .animation = animation, .filter = skeleton_editor_filter_read(R2D_SKELETON_EDITOR_GRAPH),
-                       .key_kept = skeleton_editor_active_kept, .sheet_rows = R2D_SKELETON_EDITOR_SHEET_ROWS,
-                       .sheet_keys = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_out = curves->rows, .keys_out = curves->keys,
-                       .points_out = curves->points, .owner = g_skeleton_owner);
-        curves->rows_count = traced.rows;
-        curves->key_count = traced.keys;
-        curves->point_count = traced.points;
+        rows = EMBED_CALL(r2d_skeleton_curves.traced, R2dSkeletonCurvesCfg, .skeleton_read = skeleton,
+                          .animation = animation, .filter = skeleton_editor_filter_read(R2D_SKELETON_EDITOR_GRAPH),
+                          .key_kept = skeleton_editor_active_kept, .sheet_rows = R2D_SKELETON_EDITOR_SHEET_ROWS,
+                          .sheet_keys = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_out = curves->rows,
+                          .keys_out = curves->keys, .points_out = curves->points, .owner = g_skeleton_owner)
+                   .rows;
     }
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; at < curves->rows_count; at += 1u)
-    {
-        curves->order[count] = at;
-        // a row of a curve adds 1, and each other row 0
-        count += (unsigned int)(curves->rows[at].kind == REDDO2D_DOPESHEET_TIMELINE);
-    }
-    curves->curves = count;
-    unsigned int scratch[R2D_SKELETON_GRAPH_ROWS];
-    s_store_sorted = curves;
-    if (count > 1u)
-    {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = curves->order, .bytes = sizeof(unsigned int),
-                         .scratch = scratch, .count = count, .order = store_order);
-    }
+    EMBED_CALL(r2d_skeleton_graph_store.sorted, R2dSkeletonGraphStoreCfg, .curves = curves, .rows_count = rows,
+               .owner = g_skeleton_owner);
 }
 
 // each curve of the active animation of the text of the view traced into `curves`
-static void store_curves_traced(StoreCurves *curves)
+static void store_curves_traced(R2dSkeletonGraphCurves *curves)
 {
     skeleton_editor_text_used(s_skeleton_editor.key, store_used, curves, NULL);
 }
@@ -4188,27 +4127,10 @@ static void skeleton_editor_store_matched(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     const GraphStore *const store = &s_graph_store;
-    const StoreCurves *const curves = &store->curves;
     const int same = store->held && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = store->animation,
                                                .other = editor->span.name, .cap = REDDO2D_CHAIN_BYTES);
-    for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
-    {
-        R2dSkeletonGraphRow *const row = &editor->graph[at];
-        row->stored_first = 0u;
-        row->stored_points = 0u;
-        unsigned int low = 0u;
-        unsigned int high = (same && (row->kind == REDDO2D_DOPESHEET_TIMELINE)) ? curves->curves : 0u;
-        while (low < high)
-        {
-            const unsigned int middle = low + ((high - low) / 2u);
-            const R2dSkeletonGraphRow *const kept = &curves->rows[curves->order[middle]];
-            const int order = store_row_compared(kept, row);
-            row->stored_first = (order == 0) ? kept->first_point : row->stored_first;
-            row->stored_points = (order == 0) ? kept->points : row->stored_points;
-            low = (order < 0) ? (middle + 1u) : ((order == 0) ? high : low);
-            high = (order > 0) ? middle : high;
-        }
-    }
+    EMBED_CALL(r2d_skeleton_graph_store.matched, R2dSkeletonGraphStoreCfg, .rows = editor->graph,
+               .rows_count = editor->graph_rows, .curves_read = same ? &store->curves : NULL);
 }
 
 static const R2dSkeletonGraphPoint *skeleton_editor_store_points(void)
@@ -4262,7 +4184,8 @@ int r2d_skeleton_graph_swapped(const R2dSkeletonEditorCfg *args)
     const R2dSkeletonTake *const take = skeleton_editor_keys_take();
     // The curves of the body in the text go into a temporary cell before the write. The store takes them, and the
     // body, only where the view takes the write
-    StoreCurves *const curves = g_platform_guard->temporary_buf_alloc(sizeof(StoreCurves), g_skeleton_owner);
+    R2dSkeletonGraphCurves *const curves =
+        g_platform_guard->temporary_buf_alloc(sizeof(R2dSkeletonGraphCurves), g_skeleton_owner);
     char *const kept = g_platform_guard->temporary_buf_alloc((size_t)take->length + 1u, g_skeleton_owner);
     int taken = (curves != NULL) && (kept != NULL);
     if (taken)
@@ -4285,7 +4208,8 @@ int r2d_skeleton_graph_swapped(const R2dSkeletonEditorCfg *args)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = store->text, .src = kept, .bytes = length);
             store->length = length;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &store->curves, .src = curves, .bytes = sizeof(StoreCurves));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &store->curves, .src = curves,
+                       .bytes = sizeof(R2dSkeletonGraphCurves));
         }
     }
     void *const cells[2] = {kept, curves};
@@ -6125,74 +6049,7 @@ static void skeleton_editor_constraint_picks_states(void)
 // The cursor of the text names the record of the Graph. Thus each write puts the cursor back on the key that it was on,
 // or at its place against the body
 
-// A curve of a drag: the place of its key in the take and the place of the curve in the key. Then the first byte, the
-// bytes and the values of the key in the take at the press
-typedef struct
-{
-    unsigned int entry;
-    unsigned int value;
-    unsigned int from;
-    unsigned int bytes;
-    float values[REDDO2D_CURVES];
-} CurveHeld;
-
-// The drag of the keys of the Graph: its curves and their count, and the bytes of the take at the press. Then the frame
-// and the value of the press, and the shift and the rise of the last write. Then whether it holds and whether it wrote.
-//
-// A drag of a handle holds one curve. `handle` is 0 for the handle out of its key and 1 for the handle into the next
-// key, and REDDO2D_NONE for a drag of keys. `kept` is the key of the handle as the take holds it at the press, and
-// `origin` is the frame and the value of the handle there. `partner` is the place in the take of the key with the
-// other handle of the same key, REDDO2D_NONE for none. `partner_kept` is that key at the press.
-//
-// `key` is the frame and the value of the key of the handle. Then come whether the key is separate, and whether Alt
-// was down at the last move.
-//
-// A drag of an edge of the box of the selected keys holds `edge`, 0 for the left and 1 for the right, and
-// REDDO2D_NONE for another drag. `ends` are the first and the last frame of the box at the press.
-//
-// A drag of keys holds the key of its press as `anchor`, its place among the curves of the drag, and REDDO2D_NONE for
-// none. `anchor_row` is the row of the Graph of its curve, and `anchor_value` its value in the plot at the press. The
-// snaps of the drag move that key.
-//
-// The cursor ends the record. First comes whether the view gave one. Then comes the place in the take of the key that
-// it was on, REDDO2D_NONE for none. Then come its line from 0, or its lines past the body where `after` is 1, and its
-// column
-typedef struct
-{
-    CurveHeld curves[R2D_SKELETON_GRAPH_KEYS];
-    unsigned int count;
-    unsigned int length;
-    float pressed[2];
-    double shift;
-    float rise;
-    int held;
-    int written;
-    unsigned int handle;
-    Reddo2dDopesheetEntry kept;
-    float origin[2];
-    unsigned int partner;
-    Reddo2dDopesheetEntry partner_kept;
-    float key[2];
-    int separated;
-    int separating;
-    unsigned int edge;
-    float ends[2];
-    unsigned int anchor;
-    unsigned int anchor_row;
-    float anchor_value;
-    int placed;
-    unsigned int cursor_entry;
-    unsigned long long cursor_line;
-    int after;
-    unsigned long long cursor_column;
-    int carries;
-    int offsets;
-} CurveDrag;
-
-static CurveDrag s_curve_drag;
-
-// the row of the Graph whose curve holds the key `at`, REDDO2D_NONE where none does
-static unsigned int curve_row_found(unsigned int at);
+static R2dSkeletonCurveDrag s_curve_drag;
 
 unsigned long long r2d_skeleton_graph_keyed(const R2dSkeletonEditorCfg *args)
 {
@@ -6201,7 +6058,8 @@ unsigned long long r2d_skeleton_graph_keyed(const R2dSkeletonEditorCfg *args)
     {
         return 0ULL;
     }
-    editor->graph_anchor = curve_row_found(args->at);
+    editor->graph_anchor = EMBED_CALL(r2d_skeleton_plot.row, R2dSkeletonPlotCfg, .rows = editor->graph,
+                                      .rows_count = editor->graph_rows, .keys = editor->graph_keys, .at = args->at);
     const unsigned int line = editor->graph_keys[args->at].line;
     const float frame = editor->graph_keys[args->at].frame;
     skeleton_editor_line_chosen(line, args->adds);
@@ -6213,42 +6071,11 @@ unsigned long long r2d_skeleton_graph_keyed(const R2dSkeletonEditorCfg *args)
     return line;
 }
 
-// The curves on show of the selected keys put into the drag, each with its key as the take holds it. A deform has no
-// value to set, and stays out
-static void curve_curves_held(const R2dSkeletonTake *take)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    CurveDrag *const drag = &s_curve_drag;
-    drag->count = 0u;
-    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
-    {
-        const R2dSkeletonGraphRow *const curve = &editor->graph[row];
-        const int moves = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u) &&
-                          (curve->timeline != REDDO2D_TIMELINE_DEFORM);
-        for (unsigned int at = 0u; moves && (at < curve->keys); at += 1u)
-        {
-            const R2dSkeletonGraphKey *const key = &editor->graph_keys[curve->first_key + at];
-            const unsigned int entry = (key->selected != 0u) ? EMBED_CALL(r2d_skeleton_take.found, R2dSkeletonTakeCfg,
-                                                                          .take_read = take, .line = key->line)
-                                                             : REDDO2D_NONE;
-            if ((entry == REDDO2D_NONE) || (drag->count >= R2D_SKELETON_GRAPH_KEYS))
-            {
-                continue;
-            }
-            CurveHeld *const held = &drag->curves[drag->count];
-            *held = (CurveHeld){entry, curve->value, take->entries[entry].from, take->entries[entry].bytes, {0.0f}};
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = held->values, .src = take->entries[entry].values,
-                       .bytes = sizeof(held->values));
-            drag->count += 1u;
-        }
-    }
-}
-
 // The drag begun at the frame `x` and the value `y` of `args`, over the take at the press. The cursor of the text and
 // its place against the body go into the drag
 static void curve_drag_begun(const R2dSkeletonTake *take, const R2dSkeletonEditorCfg *args)
 {
-    CurveDrag *const drag = &s_curve_drag;
+    R2dSkeletonCurveDrag *const drag = &s_curve_drag;
     drag->length = take->length;
     drag->pressed[0] = args->x;
     drag->pressed[1] = args->y;
@@ -6266,25 +6093,10 @@ static void curve_drag_begun(const R2dSkeletonTake *take, const R2dSkeletonEdito
     drag->cursor_column = cursor.col;
 }
 
-// the row of the Graph whose curve holds the key `at`, REDDO2D_NONE where none does
-static unsigned int curve_row_found(unsigned int at)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
-    {
-        const R2dSkeletonGraphRow *const curve = &editor->graph[row];
-        const int holds = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (at >= curve->first_key) &&
-                          (at - curve->first_key < curve->keys);
-        found = holds ? row : found;
-    }
-    return found;
-}
-
 int r2d_skeleton_graph_grabbed(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    CurveDrag *const drag = &s_curve_drag;
+    R2dSkeletonCurveDrag *const drag = &s_curve_drag;
     drag->held = 0;
     drag->handle = REDDO2D_NONE;
     drag->edge = REDDO2D_NONE;
@@ -6293,13 +6105,19 @@ int r2d_skeleton_graph_grabbed(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     const R2dSkeletonTake *const take = skeleton_editor_keys_take();
-    curve_curves_held(take);
+    drag->count = EMBED_CALL(r2d_skeleton_curve_drag.kept, R2dSkeletonCurveDragCfg, .rows = editor->graph,
+                             .rows_count = editor->graph_rows, .keys = editor->graph_keys, .take_read = take,
+                             .curves_out = drag->curves);
     curve_drag_begun(take, args);
     skeleton_editor_drag_kept();
     drag->carries = 0;
     drag->offsets = 0;
     // the key of the press anchors the snaps of the drag
-    const unsigned int row = (args->at < editor->graph_key_count) ? curve_row_found(args->at) : REDDO2D_NONE;
+    const unsigned int row =
+        (args->at < editor->graph_key_count)
+            ? EMBED_CALL(r2d_skeleton_plot.row, R2dSkeletonPlotCfg, .rows = editor->graph,
+                         .rows_count = editor->graph_rows, .keys = editor->graph_keys, .at = args->at)
+            : REDDO2D_NONE;
     const unsigned int entry = (row != REDDO2D_NONE)
                                    ? EMBED_CALL(r2d_skeleton_take.found, R2dSkeletonTakeCfg, .take_read = take,
                                                 .line = editor->graph_keys[args->at].line)
@@ -6320,11 +6138,15 @@ int r2d_skeleton_graph_grabbed(const R2dSkeletonEditorCfg *args)
 int r2d_skeleton_graph_handled(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    CurveDrag *const drag = &s_curve_drag;
+    R2dSkeletonCurveDrag *const drag = &s_curve_drag;
     drag->held = 0;
     drag->handle = REDDO2D_NONE;
     drag->edge = REDDO2D_NONE;
-    const unsigned int row = (args->at < editor->graph_key_count) ? curve_row_found(args->at) : REDDO2D_NONE;
+    const unsigned int row =
+        (args->at < editor->graph_key_count)
+            ? EMBED_CALL(r2d_skeleton_plot.row, R2dSkeletonPlotCfg, .rows = editor->graph,
+                         .rows_count = editor->graph_rows, .keys = editor->graph_keys, .at = args->at)
+            : REDDO2D_NONE;
     if ((row == REDDO2D_NONE) || (args->handle > 1u) || (editor->graph_keys[args->at].handled == 0u))
     {
         return 0;
@@ -6342,7 +6164,8 @@ int r2d_skeleton_graph_handled(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     const R2dSkeletonTake *const take = skeleton_editor_keys_take();
-    drag->curves[0] = (CurveHeld){entry, value, take->entries[entry].from, take->entries[entry].bytes, {0.0f}};
+    (void)EMBED_CALL(r2d_skeleton_take.value_kept, R2dSkeletonTakeCfg, .take_read = take, .line = key.line,
+                     .value = value, .value_out = &drag->curves[0]);
     drag->count = 1u;
     drag->kept = take->entries[entry];
     // the other handle of the key is in the key before for the handle 0, and in the next key for the handle 1
@@ -6375,25 +6198,15 @@ int r2d_skeleton_graph_handled(const R2dSkeletonEditorCfg *args)
 int r2d_skeleton_graph_edged(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    CurveDrag *const drag = &s_curve_drag;
+    R2dSkeletonCurveDrag *const drag = &s_curve_drag;
     drag->held = 0;
     drag->handle = REDDO2D_NONE;
     drag->edge = REDDO2D_NONE;
     // the box of the selected keys of the curves on show, from its first frame to its last
-    float ends[2] = {3.0e38f, -3.0e38f};
-    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
-    {
-        const R2dSkeletonGraphRow *const curve = &editor->graph[row];
-        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
-        for (unsigned int at = 0u; shown && (at < curve->keys); at += 1u)
-        {
-            const R2dSkeletonGraphKey *const key = &editor->graph_keys[curve->first_key + at];
-            const int selected = key->selected != 0u;
-            ends[0] = (selected && (key->frame < ends[0])) ? key->frame : ends[0];
-            ends[1] = (selected && (key->frame > ends[1])) ? key->frame : ends[1];
-        }
-    }
-    if ((args->at > 1u) || !(ends[1] > ends[0]) || !skeleton_editor_keys_taken())
+    float ends[2] = {0.0f, 0.0f};
+    const int boxed = EMBED_CALL(r2d_skeleton_plot.ends, R2dSkeletonPlotCfg, .rows = editor->graph,
+                                 .rows_count = editor->graph_rows, .keys = editor->graph_keys, .box_out = ends);
+    if ((args->at > 1u) || !boxed || !skeleton_editor_keys_taken())
     {
         return 0;
     }
@@ -6410,7 +6223,7 @@ int r2d_skeleton_graph_edged(const R2dSkeletonEditorCfg *args)
 // stays, and `shift` of the drag keeps the factor of the last write. 1 where the text changed
 static int curve_edge_moved(const R2dSkeletonTake *take, float x, int free)
 {
-    CurveDrag *const drag = &s_curve_drag;
+    R2dSkeletonCurveDrag *const drag = &s_curve_drag;
     const double moving = (double)drag->ends[drag->edge];
     const double pivot = (double)drag->ends[drag->edge ^ 1u];
     // a drag across the plot is far inside the places of a double
@@ -6430,7 +6243,7 @@ static int curve_edge_moved(const R2dSkeletonTake *take, float x, int free)
 
 static void skeleton_editor_curve_cursor_kept(void)
 {
-    const CurveDrag *const drag = &s_curve_drag;
+    const R2dSkeletonCurveDrag *const drag = &s_curve_drag;
     if (!drag->held || !drag->placed)
     {
         return;
@@ -6448,60 +6261,9 @@ static void skeleton_editor_curve_cursor_kept(void)
                      .err_msg = &err_msg);
 }
 
-// The take with each curve of the drag at its value of the press plus `rise`. Each key goes back to its bytes of the
-// press first, and the take to its length of the press. 1, or 0 where a new value has no room
-static int curve_values_put(R2dSkeletonTake *take, float rise)
-{
-    const CurveDrag *const drag = &s_curve_drag;
-    take->length = drag->length;
-    for (unsigned int at = 0u; at < drag->count; at += 1u)
-    {
-        const CurveHeld *const held = &drag->curves[at];
-        Reddo2dDopesheetEntry *const entry = &take->entries[held->entry];
-        entry->from = held->from;
-        entry->bytes = held->bytes;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->values, .src = held->values, .bytes = sizeof(held->values));
-    }
-    int put = 1;
-    for (unsigned int at = 0u; (rise != 0.0f) && (at < drag->count); at += 1u)
-    {
-        const CurveHeld *const held = &drag->curves[at];
-        put = put &&
-              EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = take->entries,
-                         .entries_count = take->count, .entry = held->entry, .value = held->value,
-                         .number = (double)(held->values[held->value] + rise), .text_out = take->text,
-                         .length = take->length, .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length);
-    }
-    return put;
-}
-
-// The take with the handle of the drag at its place of the press, `shift` seconds and `rise` on. The key of the handle
-// and the key of its other handle go back to their records of the press first. Then the key takes the separate state
-// of the drag. A `factor` not 0 scales the other handle too. 1, or 0 where the key refuses the handle
-static int curve_handle_put(R2dSkeletonTake *take, double shift, float rise, double factor)
-{
-    const CurveDrag *const drag = &s_curve_drag;
-    const unsigned int entry = drag->curves[0].entry;
-    take->entries[entry] = drag->kept;
-    Reddo2dDopesheetEntry *const partner = (drag->partner != REDDO2D_NONE) ? &take->entries[drag->partner] : NULL;
-    if (partner != NULL)
-    {
-        *partner = drag->partner_kept;
-    }
-    Reddo2dDopesheetEntry *const pivot = (drag->handle == 0u) ? &take->entries[entry] : partner;
-    if (pivot != NULL)
-    {
-        pivot->separate = drag->separated ? 1u : 0u;
-    }
-    return EMBED_CALL(reddo2d_dopesheet.handled, Reddo2dDopesheetCfg, .entries = take->entries,
-                      .entries_count = take->count, .entry = entry, .value = drag->curves[0].value,
-                      .handle = drag->handle, .seconds = ((double)drag->origin[0] / take->fps) + shift,
-                      .number = (double)(drag->origin[1] + rise), .partner = partner, .factor = factor);
-}
-
 int r2d_skeleton_graph_moved(const R2dSkeletonEditorCfg *args)
 {
-    CurveDrag *const drag = &s_curve_drag;
+    R2dSkeletonCurveDrag *const drag = &s_curve_drag;
     if (s_skeleton_editor.plot_boxing)
     {
         skeleton_editor_plot_swept(args->x, args->y);
@@ -6530,9 +6292,10 @@ int r2d_skeleton_graph_moved(const R2dSkeletonEditorCfg *args)
     const int up = handles || ((axes & R2D_SKELETON_GRAPH_UP_DOWN) != 0u);
     // Shift holds a handle to its line through its key, and Ctrl with Shift scales the other handle too
     float pointer[2] = {args->x, args->y};
-    const double factor =
-        handles ? skeleton_editor_handle_reached(drag->key, drag->origin, drag->pressed, args->lengths != 0u, pointer)
-                : 0.0;
+    const double factor = (handles && (args->lengths != 0u))
+                              ? EMBED_CALL(r2d_skeleton_curve_drag.length, R2dSkeletonCurveDragCfg, .drag = drag,
+                                           .plot = s_skeleton_editor.plot, .pointer = pointer)
+                              : 0.0;
     // Alt down again in the drag turns the separate state of the key
     const int turned = handles && (args->separates != 0) && !drag->separating;
     drag->separated = turned ? !drag->separated : drag->separated;
@@ -6552,8 +6315,9 @@ int r2d_skeleton_graph_moved(const R2dSkeletonEditorCfg *args)
     }
     skeleton_editor_offset_restored();
     EMBED_CALL(r2d_skeleton_take.carried, R2dSkeletonTakeCfg, .take = take, .carries = carries);
-    const int put = (handles ? curve_handle_put(take, shift, rise, (args->lengths > 1u) ? factor : 0.0)
-                             : curve_values_put(take, rise)) &&
+    const R2dSkeletonCurveDragCfg turn = {
+        .take = take, .drag = drag, .shift = shift, .rise = rise, .factor = (args->lengths > 1u) ? factor : 0.0};
+    const int put = (handles ? r2d_skeleton_curve_drag.handled(&turn) : r2d_skeleton_curve_drag.risen(&turn)) &&
                     (!offsets || skeleton_editor_offset_wrapped(shift));
     const int written = put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, (handles || offsets) ? 0.0 : shift,
                                                             drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
@@ -9015,33 +8779,12 @@ static unsigned long long skeleton_editor_event_deadline(void)
 // A drag with no selection keys each curve on show at the frame on show first, as Key shown does. The new keys are
 // then the selection, and the keys and the drag are one step of undo
 
-// the distance in frames within which a key of the Graph stands at the frame on show
-#define FAVOR_NEAR 0.001f
-
-// A key of the slider: the line of its statement from 1, and its curve. Then its place in the take at the press, with
-// the first byte, the bytes and the values of its key there. Last come its frame, its value at the middle of the
-// slider, and its values at the left end and at the right end
+// The slider: its keys and their count. Then its mode and its place, -1 at the left end and 1 at the right end. Then
+// the bytes of the take at the press. Last come whether the keys hold their values, whether a drag holds the slider,
+// and whether the drag wrote
 typedef struct
 {
-    unsigned int line;
-    unsigned int value;
-    unsigned int entry;
-    unsigned int from;
-    unsigned int bytes;
-    float values[REDDO2D_CURVES];
-    float frame;
-    float middle;
-    float ends[2];
-} FavorKey;
-
-// The slider: its keys and their count, with the order of the keys by frame and the room of the sort of that order.
-// Then its mode and its place, -1 at the left end and 1 at the right end. Then the bytes of the take at the press. Last
-// come whether the keys hold their values, whether a drag holds the slider, and whether the drag wrote
-typedef struct
-{
-    FavorKey keys[R2D_SKELETON_GRAPH_KEYS];
-    unsigned int order[R2D_SKELETON_GRAPH_KEYS];
-    unsigned int scratch[R2D_SKELETON_GRAPH_KEYS];
+    R2dSkeletonFavorKey keys[R2D_SKELETON_GRAPH_KEYS];
     unsigned int count;
     unsigned int mode;
     float place;
@@ -9053,289 +8796,46 @@ typedef struct
 
 static FavorSlider s_favor;
 
-// The keys of a curve around its selected keys. Each key holds its frame and its value. First comes the key before the
-// first selected key, then the first and the last selected keys, then the key after the last. A key of the ends
-// that the curve does not have takes the nearest selected key. `beside` is 1 for each key of the ends that it has
-typedef struct
-{
-    float before[2];
-    float first[2];
-    float last[2];
-    float after[2];
-    int beside[2];
-} FavorRun;
-
-// the share `part` of `whole`, 1 where `whole` is not above 0
-static float favor_share(float part, float whole)
-{
-    return (whole > 0.0f) ? (part / whole) : 1.0f;
-}
-
-// the value of the key `key` with the slider at `place`
-static float favor_value(const FavorKey *key, float place)
-{
-    const int right = place >= 0.0f;
-    const float end = key->ends[right ? 1u : 0u];
-    return key->middle + ((right ? place : -place) * (end - key->middle));
-}
-
-// The value of the curve of the row `row` in the store of the Graph at `frame`, between the two points of the store
-// around it. A binary search finds them. The answer is `kept` where the store holds no point of the curve
-static float favor_stored(const R2dSkeletonGraphRow *row, float frame, float kept)
-{
-    const R2dSkeletonGraphPoint *const points = skeleton_editor_store_points() + row->stored_first;
-    const unsigned int count = skeleton_editor_store_held() ? row->stored_points : 0u;
-    if (count == 0u)
-    {
-        return kept;
-    }
-    // the first point past `frame`, from 1, as the points go in the order of their frames
-    unsigned int low = 1u;
-    unsigned int high = count;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) >> 1u);
-        const int below = points[middle].frame <= frame;
-        low = below ? (middle + 1u) : low;
-        high = below ? high : middle;
-    }
-    const R2dSkeletonGraphPoint *const left = &points[(low < count) ? (low - 1u) : (count - 1u)];
-    const R2dSkeletonGraphPoint *const right = &points[(low < count) ? low : (count - 1u)];
-    const float across = right->frame - left->frame;
-    const float part = (across > 0.0f) ? ((frame - left->frame) / across) : 0.0f;
-    const float held = (part < 0.0f) ? 0.0f : ((part > 1.0f) ? 1.0f : part);
-    return left->value + (held * (right->value - left->value));
-}
-
-// The ends of the key `key` of the run `run` of the row `row` for the mode of the slider. Average (frame) and Average
-// (all) take their targets after each curve gives its keys
-static void favor_ends(FavorKey *key, const FavorRun *run, const R2dSkeletonGraphRow *row)
-{
-    const float middle = key->middle;
-    const float frame = key->frame;
-    const float before = run->before[1];
-    const float after = run->after[1];
-    float left = middle;
-    float right = middle;
-    float target = middle;
-    const float across = run->after[0] - run->before[0];
-    switch (s_favor.mode)
-    {
-    case R2D_SKELETON_FAVOR_FAVOR:
-        // a key further from the key that it moves toward moves more slowly
-        left = middle + (favor_share(run->after[0] - frame, run->after[0] - run->first[0]) * (before - middle));
-        right = middle + (favor_share(frame - run->before[0], run->last[0] - run->before[0]) * (after - middle));
-        break;
-    case R2D_SKELETON_FAVOR_BLEND:
-        left = before;
-        right = after;
-        break;
-    case R2D_SKELETON_FAVOR_SHIFT:
-        left = middle + (before - run->first[1]);
-        right = middle + (after - run->last[1]);
-        break;
-    case R2D_SKELETON_FAVOR_LINEAR:
-        target = (across > 0.0f) ? (before + ((after - before) * (frame - run->before[0]) / across)) : before;
-        break;
-    case R2D_SKELETON_FAVOR_AVERAGE_CURVE:
-        target = 0.5f * (before + after);
-        break;
-    case R2D_SKELETON_FAVOR_DEFAULT:
-    case R2D_SKELETON_FAVOR_SETUP:
-        target = row->rest[s_favor.mode - R2D_SKELETON_FAVOR_DEFAULT];
-        break;
-    case R2D_SKELETON_FAVOR_STORE:
-        target = favor_stored(row, frame, middle);
-        break;
-    default:
-        break;
-    }
-    const int targeted = s_favor.mode > R2D_SKELETON_FAVOR_SHIFT;
-    // a key with no key before it, or after it, stays at that end in the modes of the keys beside it
-    key->ends[0] = targeted ? ((2.0f * middle) - target) : (run->beside[0] ? left : middle);
-    key->ends[1] = targeted ? target : (run->beside[1] ? right : middle);
-}
-
-// the run of the row `row` around its selected keys, from its first selected key `first` to its last `last`
-static FavorRun favor_run(const R2dSkeletonGraphRow *row, unsigned int first, unsigned int last)
-{
-    const R2dSkeletonGraphKey *const keys = &s_skeleton_editor.graph_keys[row->first_key];
-    const int before = first > 0u;
-    const int after = last + 1u < row->keys;
-    const R2dSkeletonGraphKey *const ahead = &keys[before ? (first - 1u) : first];
-    const R2dSkeletonGraphKey *const behind = &keys[after ? (last + 1u) : last];
-    return (FavorRun){{ahead->frame, ahead->value},
-                      {keys[first].frame, keys[first].value},
-                      {keys[last].frame, keys[last].value},
-                      {behind->frame, behind->value},
-                      {before, after}};
-}
-
-// the order of two keys of the slider by their frames
-static int favor_order(const void *left, const void *right)
-{
-    const float one = s_favor.keys[*(const unsigned int *)left].frame;
-    const float other = s_favor.keys[*(const unsigned int *)right].frame;
-    return (one > other) - (one < other);
-}
-
-// The targets of Average (frame) and of Average (all). A target of Average (frame) is the average of the keys of its
-// frame. Average (all) takes `sum` over `count`, the average of the keys around the selected keys of each curve
-static void favor_averaged(float sum, unsigned int count)
-{
-    FavorSlider *const favor = &s_favor;
-    const float whole = (count != 0u) ? (sum / (float)count) : 0.0f;
-    for (unsigned int at = 0u; at < favor->count; at += 1u)
-    {
-        favor->order[at] = at;
-    }
-    if (favor->count > 1u)
-    {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = favor->order, .bytes = sizeof(unsigned int),
-                         .scratch = favor->scratch, .count = favor->count, .order = favor_order);
-    }
-    // each run of keys of one frame takes the average of its values
-    unsigned int start = 0u;
-    while (start < favor->count)
-    {
-        const float frame = favor->keys[favor->order[start]].frame;
-        unsigned int end = start;
-        float frame_sum = 0.0f;
-        while ((end < favor->count) && (favor->keys[favor->order[end]].frame == frame))
-        {
-            frame_sum += favor->keys[favor->order[end]].middle;
-            end += 1u;
-        }
-        // a run holds the keys of the slider at most
-        const float target =
-            (favor->mode == R2D_SKELETON_FAVOR_AVERAGE_ALL) ? whole : (frame_sum / (float)(end - start));
-        for (unsigned int at = start; at < end; at += 1u)
-        {
-            FavorKey *const key = &favor->keys[favor->order[at]];
-            key->ends[0] = (2.0f * key->middle) - target;
-            key->ends[1] = target;
-        }
-        start = end;
-    }
-}
-
 // The selected keys of each curve on show put into the slider at their values now, with their ends for its mode. A
 // deform has no value to set, and stays out
 static void favor_based(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     FavorSlider *const favor = &s_favor;
-    favor->count = 0u;
-    float sum = 0.0f;
-    unsigned int summed = 0u;
-    for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
-    {
-        const R2dSkeletonGraphRow *const row = &editor->graph[at];
-        const int moves = (row->kind == REDDO2D_DOPESHEET_TIMELINE) && (row->shown != 0u) &&
-                          (row->timeline != REDDO2D_TIMELINE_DEFORM);
-        const R2dSkeletonGraphKey *const keys = &editor->graph_keys[row->first_key];
-        unsigned int first = REDDO2D_NONE;
-        unsigned int last = 0u;
-        for (unsigned int key = 0u; moves && (key < row->keys); key += 1u)
-        {
-            const int selected = keys[key].selected != 0u;
-            first = (selected && (first == REDDO2D_NONE)) ? key : first;
-            last = selected ? key : last;
-        }
-        if (first == REDDO2D_NONE)
-        {
-            continue;
-        }
-        const FavorRun run = favor_run(row, first, last);
-        sum += run.before[1] + run.after[1];
-        summed += 2u;
-        for (unsigned int key = first; (key <= last) && (favor->count < R2D_SKELETON_GRAPH_KEYS); key += 1u)
-        {
-            if (keys[key].selected == 0u)
-            {
-                continue;
-            }
-            FavorKey *const held = &favor->keys[favor->count];
-            *held = (FavorKey){
-                .line = keys[key].line, .value = row->value, .frame = keys[key].frame, .middle = keys[key].value};
-            favor_ends(held, &run, row);
-            favor->count += 1u;
-        }
-    }
-    if ((favor->mode == R2D_SKELETON_FAVOR_AVERAGE_FRAME) || (favor->mode == R2D_SKELETON_FAVOR_AVERAGE_ALL))
-    {
-        favor_averaged(sum, summed);
-    }
+    favor->count = EMBED_CALL(r2d_skeleton_favor_keys.keyed, R2dSkeletonFavorKeysCfg, .rows = editor->graph,
+                              .rows_count = editor->graph_rows, .keys = editor->graph_keys,
+                              .store = s_graph_store.held ? &s_graph_store.curves : NULL, .mode = favor->mode,
+                              .keys_out = favor->keys, .owner = g_skeleton_owner);
     favor->place = 0.0f;
     favor->based = favor->count != 0u;
-}
-
-// 1 where the selected keys of the curves on show are the keys of the slider, each at its value of the place of the
-// slider. The text keeps a value to its places, and a value within half of the last place matches
-static int favor_matched(void)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    const FavorSlider *const favor = &s_favor;
-    unsigned int at = 0u;
-    int matched = favor->based;
-    for (unsigned int index = 0u; matched && (index < editor->graph_rows); index += 1u)
-    {
-        const R2dSkeletonGraphRow *const row = &editor->graph[index];
-        const int moves = (row->kind == REDDO2D_DOPESHEET_TIMELINE) && (row->shown != 0u) &&
-                          (row->timeline != REDDO2D_TIMELINE_DEFORM);
-        for (unsigned int key = 0u; moves && matched && (key < row->keys); key += 1u)
-        {
-            const R2dSkeletonGraphKey *const graph_key = &editor->graph_keys[row->first_key + key];
-            if (graph_key->selected == 0u)
-            {
-                continue;
-            }
-            const float apart =
-                (at < favor->count) ? (graph_key->value - favor_value(&favor->keys[at], favor->place)) : 1.0f;
-            matched = (at < favor->count) && (favor->keys[at].line == graph_key->line) &&
-                      (favor->keys[at].value == row->value) && (apart <= 0.006f) && (apart >= -0.006f);
-            at += 1u;
-        }
-    }
-    return matched && (at == favor->count);
 }
 
 // the keys of the curves on show at the frame on show put into the selection
 static void favor_shown_selected(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const float at = skeleton_editor_frames();
-    unsigned int count = 0u;
-    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
-    {
-        const R2dSkeletonGraphRow *const curve = &editor->graph[row];
-        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
-        for (unsigned int key = 0u; shown && (key < curve->keys); key += 1u)
-        {
-            const R2dSkeletonGraphKey *const held = &editor->graph_keys[curve->first_key + key];
-            const float apart = held->frame - at;
-            editor->selection[count] = held->line;
-            // a key at the frame on show adds its line, and another key adds nothing
-            count += (unsigned int)((apart < FAVOR_NEAR) && (apart > -FAVOR_NEAR));
-        }
-    }
-    editor->selections = count;
+    editor->selections =
+        EMBED_CALL(r2d_skeleton_plot.lines, R2dSkeletonPlotCfg, .rows = editor->graph, .rows_count = editor->graph_rows,
+                   .keys = editor->graph_keys, .frame = skeleton_editor_frames(), .lines_out = editor->selection);
     skeleton_editor_selection_sorted();
 }
 
 int r2d_skeleton_favor_grabbed(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
+    const SkeletonEditor *const editor = &s_skeleton_editor;
     FavorSlider *const favor = &s_favor;
     favor->held = 0;
     // with no selection the keys of Key shown begin the step of undo of the drag, and the moves add to it
-    const int keyed = (s_skeleton_editor.selections == 0u) && skeleton_editor_key_shown(VIEW_DRAG_BEGUN);
+    const int keyed = (editor->selections == 0u) && skeleton_editor_key_shown(VIEW_DRAG_BEGUN);
     if (keyed)
     {
         favor_shown_selected();
     }
     favor->written = keyed;
-    if (!favor_matched())
+    if (!favor->based || !EMBED_CALL(r2d_skeleton_favor_keys.matched, R2dSkeletonFavorKeysCfg, .rows = editor->graph,
+                                     .rows_count = editor->graph_rows, .keys = editor->graph_keys,
+                                     .favor_read = favor->keys, .count = favor->count, .place = favor->place))
     {
         favor_based();
     }
@@ -9344,19 +8844,11 @@ int r2d_skeleton_favor_grabbed(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     const R2dSkeletonTake *const take = skeleton_editor_keys_take();
-    for (unsigned int at = 0u; at < favor->count; at += 1u)
+    if (!EMBED_CALL(r2d_skeleton_favor_keys.taken, R2dSkeletonFavorKeysCfg, .take_read = take, .favor = favor->keys,
+                    .count = favor->count))
     {
-        FavorKey *const key = &favor->keys[at];
-        key->entry = EMBED_CALL(r2d_skeleton_take.found, R2dSkeletonTakeCfg, .take_read = take, .line = key->line);
-        if (key->entry == REDDO2D_NONE)
-        {
-            favor->based = 0;
-            return 0;
-        }
-        key->from = take->entries[key->entry].from;
-        key->bytes = take->entries[key->entry].bytes;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key->values, .src = take->entries[key->entry].values,
-                   .bytes = sizeof(key->values));
+        favor->based = 0;
+        return 0;
     }
     favor->length = take->length;
     favor->held = 1;
@@ -9372,23 +8864,8 @@ int r2d_skeleton_favor_moved(const R2dSkeletonEditorCfg *args)
     }
     R2dSkeletonTake *const take = skeleton_editor_keys_take();
     take->length = favor->length;
-    for (unsigned int at = 0u; at < favor->count; at += 1u)
-    {
-        const FavorKey *const key = &favor->keys[at];
-        Reddo2dDopesheetEntry *const entry = &take->entries[key->entry];
-        entry->from = key->from;
-        entry->bytes = key->bytes;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->values, .src = key->values, .bytes = sizeof(key->values));
-    }
-    int put = 1;
-    for (unsigned int at = 0u; put && (at < favor->count); at += 1u)
-    {
-        const FavorKey *const key = &favor->keys[at];
-        put = EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = take->entries,
-                         .entries_count = take->count, .entry = key->entry, .value = key->value,
-                         .number = (double)favor_value(key, args->x), .text_out = take->text, .length = take->length,
-                         .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length);
-    }
+    const int put = EMBED_CALL(r2d_skeleton_favor_keys.put, R2dSkeletonFavorKeysCfg, .take = take,
+                               .favor_read = favor->keys, .count = favor->count, .place = args->x);
     const int written = put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0,
                                                             favor->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     favor->place = written ? args->x : favor->place;
@@ -15944,90 +15421,20 @@ int r2d_skeleton_editor_played(const R2dSkeletonEditorCfg *args)
 // curves, Auto fits it at each read, and the wheel zooms it round a place. A right drag pans the box, and Alt with a
 // right drag zooms each axis of it apart
 
-// the share of the plot that a fit leaves at each side of what it fits
-#define PLOT_MARGIN 0.1f
-// The zoom of one turn of the wheel, and the most turns that one call takes. Then the least and the most room of the
-// plot along an axis
+// The zoom of one turn of the wheel, and the most turns that one call takes. Then the least room of the plot along
+// an axis
 #define PLOT_ZOOM 1.1f
 #define PLOT_TURNS 64
 #define PLOT_LEAST 0.001f
-#define PLOT_MOST 1000000.0f
 // the turns of the wheel that Alt with a right drag across the whole plot zooms by
 #define PLOT_STRETCH 16.0f
-
-// The least and the most frame and value that a fit holds, and whether it holds any
-typedef struct
-{
-    float least[2];
-    float most[2];
-    int any;
-} PlotReach;
-
-// `reach` grown to hold the frame `frame` and the value `value`
-static void plot_reached(PlotReach *reach, float frame, float value)
-{
-    const float places[2] = {frame, value};
-    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
-    {
-        reach->least[axis] = (places[axis] < reach->least[axis]) ? places[axis] : reach->least[axis];
-        reach->most[axis] = (places[axis] > reach->most[axis]) ? places[axis] : reach->most[axis];
-    }
-    reach->any = 1;
-}
-
-// `reach` grown to hold each key of the curves whose dot is on, with its handles. Where `selected` is 1, it holds each
-// selected key alone
-static void plot_keys_reached(PlotReach *reach, int selected)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
-    {
-        const R2dSkeletonGraphRow *const row = &editor->graph[at];
-        const unsigned int keys = ((row->kind == REDDO2D_DOPESHEET_TIMELINE) && (row->shown != 0u)) ? row->keys : 0u;
-        for (unsigned int part = 0u; part < keys; part += 1u)
-        {
-            const R2dSkeletonGraphKey *const key = &editor->graph_keys[row->first_key + part];
-            if (selected && (key->selected == 0u))
-            {
-                continue;
-            }
-            plot_reached(reach, key->frame, key->value);
-            if (key->handled != 0u)
-            {
-                plot_reached(reach, key->handles[0], key->handles[1]);
-                plot_reached(reach, key->handles[2], key->handles[3]);
-            }
-        }
-    }
-}
 
 static void skeleton_editor_graph_fitted(int selected)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    PlotReach reach = {{PLOT_MOST, PLOT_MOST}, {-PLOT_MOST, -PLOT_MOST}, 0};
-    if (selected)
-    {
-        plot_keys_reached(&reach, 1);
-    }
-    if (!reach.any)
-    {
-        plot_keys_reached(&reach, 0);
-    }
-    // with no key, the plot shows each frame of the animation and the values from -1 to 1
-    const float frames = (editor->span.frames != 0u) ? (float)editor->span.frames : 1.0f;
-    if (!reach.any)
-    {
-        plot_reached(&reach, 0.0f, -1.0f);
-        plot_reached(&reach, frames, 1.0f);
-    }
-    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
-    {
-        const float apart = reach.most[axis] - reach.least[axis];
-        const float room = (apart > 1.0f) ? apart : 1.0f;
-        const float middle = (reach.most[axis] + reach.least[axis]) * 0.5f;
-        editor->plot[axis + 2u] = room * (1.0f + (2.0f * PLOT_MARGIN));
-        editor->plot[axis] = middle - (editor->plot[axis + 2u] * 0.5f);
-    }
+    EMBED_CALL(r2d_skeleton_plot.fitted, R2dSkeletonPlotCfg, .rows = editor->graph, .rows_count = editor->graph_rows,
+               .keys = editor->graph_keys, .selected = selected, .frames = editor->span.frames,
+               .box_out = editor->plot);
 }
 
 void r2d_skeleton_graph_tabbed(const R2dSkeletonEditorCfg *args)
@@ -16139,7 +15546,8 @@ void r2d_skeleton_graph_zoomed(const R2dSkeletonEditorCfg *args)
     {
         const float had = editor->plot[axis + 2u];
         const float asked = had * factor;
-        const float room = (asked < PLOT_LEAST) ? PLOT_LEAST : ((asked > PLOT_MOST) ? PLOT_MOST : asked);
+        const float room =
+            (asked < PLOT_LEAST) ? PLOT_LEAST : ((asked > R2D_SKELETON_PLOT_MOST) ? R2D_SKELETON_PLOT_MOST : asked);
         const float share = (had > 0.0f) ? (room / had) : 1.0f;
         editor->plot[axis] = places[axis] - ((places[axis] - editor->plot[axis]) * share);
         editor->plot[axis + 2u] = room;
@@ -16184,7 +15592,7 @@ int r2d_skeleton_graph_stretched(const R2dSkeletonEditorCfg *args)
         const float turns = (editor->plot_pressed[axis] - places[axis]) * PLOT_STRETCH;
         const float clamped = arith_min_f32(arith_max_f32(turns, -(float)PLOT_TURNS), (float)PLOT_TURNS);
         const float asked = editor->plot_held[axis + 2u] * arith_pow_f32(PLOT_ZOOM, clamped);
-        const float room = arith_min_f32(arith_max_f32(asked, PLOT_LEAST), PLOT_MOST);
+        const float room = arith_min_f32(arith_max_f32(asked, PLOT_LEAST), R2D_SKELETON_PLOT_MOST);
         const float pressed = editor->plot_held[axis] + (editor->plot_pressed[axis] * editor->plot_held[axis + 2u]);
         editor->plot[axis] = pressed - (editor->plot_pressed[axis] * room);
         editor->plot[axis + 2u] = room;
@@ -16201,21 +15609,11 @@ static void skeleton_editor_plot_swept(float frame, float value)
     const Reddo2dSelectBox box = box_dragged(editor->plot_box);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->selection, .src = editor->base,
                .bytes = (size_t)editor->bases * sizeof(unsigned int));
-    editor->selections = editor->bases;
-    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
-    {
-        const R2dSkeletonGraphRow *const curve = &editor->graph[row];
-        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
-        for (unsigned int at = 0u; shown && (at < curve->keys); at += 1u)
-        {
-            const R2dSkeletonGraphKey *const key = &editor->graph_keys[curve->first_key + at];
-            const int inside = (box.left <= key->frame) && (key->frame <= box.right) && (box.top <= key->value) &&
-                               (key->value <= box.bottom) && (editor->selections < R2D_SKELETON_EDITOR_SHEET_KEYS);
-            // a key inside adds its line, and the sort keeps each line once
-            editor->selection[editor->selections] = key->line;
-            editor->selections += (unsigned int)inside;
-        }
-    }
+    // the sort keeps each line once
+    editor->selections =
+        EMBED_CALL(r2d_skeleton_plot.inside, R2dSkeletonPlotCfg, .rows = editor->graph,
+                   .rows_count = editor->graph_rows, .keys = editor->graph_keys, .box = box,
+                   .lines_out = editor->selection, .count = editor->bases, .room = R2D_SKELETON_EDITOR_SHEET_KEYS);
     skeleton_editor_selection_sorted();
 }
 
@@ -21715,37 +21113,6 @@ int r2d_skeleton_slot_tinted(const R2dSkeletonEditorCfg *args)
 //
 // A drag of a handle with Shift keeps the handle on its line through its key, and changes its length alone
 
-// The value of a key of a curve on show outside the selection nearest to `target`, within `reach`, into `found`. A
-// key of the row `row` comes first, as Spine prefers a key of the same curve. 1, or 0 where no key is within reach
-static int snap_key_near(unsigned int row, float target, float reach, float *found)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    // the distances of the nearest key of the same curve and of any curve, past `reach` where none is near
-    float same = reach + 1.0f;
-    float any = reach + 1.0f;
-    float same_value = 0.0f;
-    float any_value = 0.0f;
-    for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
-    {
-        const R2dSkeletonGraphRow *const curve = &editor->graph[at];
-        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
-        for (unsigned int key = 0u; shown && (key < curve->keys); key += 1u)
-        {
-            const R2dSkeletonGraphKey *const held = &editor->graph_keys[curve->first_key + key];
-            const float apart = (held->value > target) ? (held->value - target) : (target - held->value);
-            const int free = held->selected == 0u;
-            const int nearer_same = free && (at == row) && (apart < same);
-            const int nearer_any = free && (apart < any);
-            same_value = nearer_same ? held->value : same_value;
-            same = nearer_same ? apart : same;
-            any_value = nearer_any ? held->value : any_value;
-            any = nearer_any ? apart : any;
-        }
-    }
-    *found = (same <= reach) ? same_value : any_value;
-    return (same <= reach) || (any <= reach);
-}
-
 static float skeleton_editor_rise_snapped(const R2dSkeletonEditorCfg *args, float rise, unsigned int row, float start,
                                           int anchored)
 {
@@ -21753,34 +21120,13 @@ static float skeleton_editor_rise_snapped(const R2dSkeletonEditorCfg *args, floa
     const int snapping = editor->graph_snap_off == 0;
     const int keys = anchored && (snapping != (args->flips != 0));
     float found = 0.0f;
-    const int near = keys && snap_key_near(row, start + rise, args->snap, &found);
+    const int near = keys && EMBED_CALL(r2d_skeleton_plot.near, R2dSkeletonPlotCfg, .rows = editor->graph,
+                                        .rows_count = editor->graph_rows, .keys = editor->graph_keys, .at = row,
+                                        .value = start + rise, .reach = args->snap, .value_out = &found);
     const int kept = snapping && !near && (rise <= args->snap) && (rise >= -args->snap);
     editor->plot_snapped = near || (kept && anchored);
     editor->plot_snap = near ? found : start;
     return near ? (found - start) : (kept ? 0.0f : rise);
-}
-
-static double skeleton_editor_handle_reached(const float *key, const float *origin, const float *pressed, int lengths,
-                                             float *pointer)
-{
-    // the handle at the pointer, from its place at the press
-    const float target[2] = {origin[0] + (pointer[0] - pressed[0]), origin[1] + (pointer[1] - pressed[1])};
-    // the line of the handle, in shares of the plot on show, so that one frame and one value weigh as on the screen
-    const float *const box = s_skeleton_editor.plot;
-    const float across = (box[2] > 0.0f) ? box[2] : 1.0f;
-    const float up = (box[3] > 0.0f) ? box[3] : 1.0f;
-    const float line[2] = {(origin[0] - key[0]) / across, (origin[1] - key[1]) / up};
-    const float reach[2] = {(target[0] - key[0]) / across, (target[1] - key[1]) / up};
-    const float length = (line[0] * line[0]) + (line[1] * line[1]);
-    if (!lengths || !(length > 0.0f))
-    {
-        return 1.0;
-    }
-    // the share of the length at the press, and a handle that does not pass through its key
-    const float share = arith_max_f32(((reach[0] * line[0]) + (reach[1] * line[1])) / length, 0.0f);
-    pointer[0] = pressed[0] + (key[0] + ((origin[0] - key[0]) * share) - origin[0]);
-    pointer[1] = pressed[1] + (key[1] + ((origin[1] - key[1]) * share) - origin[1]);
-    return (double)share;
 }
 
 // Sync of the Dopesheet, as Spine does it. While Sync is on, the Dopesheet shows the rows of

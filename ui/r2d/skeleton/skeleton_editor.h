@@ -49,6 +49,7 @@
 #include "skeleton_color.h"
 #include "skeleton_constraint_rule.h"
 #include "skeleton_curves.h"
+#include "skeleton_favor_keys.h"
 #include "skeleton_filter.h"
 #include "skeleton_key_put.h"
 #include "skeleton_number.h"
@@ -791,20 +792,6 @@ typedef struct
 #define R2D_SKELETON_GRAPH_LEFT_RIGHT 1u
 #define R2D_SKELETON_GRAPH_UP_DOWN 2u
 #define R2D_SKELETON_GRAPH_AXES 3u
-
-// The modes of the Favor slider of the Graph, as Spine names them. They are Favor, Blend, Shift, Linear, Average
-// (curve), Average (frame), Average (all), Default, Setup and Store. Last, their count
-#define R2D_SKELETON_FAVOR_FAVOR 0u
-#define R2D_SKELETON_FAVOR_BLEND 1u
-#define R2D_SKELETON_FAVOR_SHIFT 2u
-#define R2D_SKELETON_FAVOR_LINEAR 3u
-#define R2D_SKELETON_FAVOR_AVERAGE_CURVE 4u
-#define R2D_SKELETON_FAVOR_AVERAGE_FRAME 5u
-#define R2D_SKELETON_FAVOR_AVERAGE_ALL 6u
-#define R2D_SKELETON_FAVOR_DEFAULT 7u
-#define R2D_SKELETON_FAVOR_SETUP 8u
-#define R2D_SKELETON_FAVOR_STORE 9u
-#define R2D_SKELETON_FAVOR_MODES 10u
 
 // The paperclip icon of an attachment in the tree. First comes a row with no icon. Then comes an attachment that its
 // `slot` hides, and last the attachment that its `slot` shows
