@@ -263,11 +263,21 @@ def run_folder(root, build_suffix):
 KEYED_TOPS = ("ui", "includes", "src", SUITES_FOUND.replace("\\", "/"))
 
 
+def file_opens(path):
+    """Whether the file at `path` opens. A removed file stays in its folder on Windows until each program that has it
+    open lets it go. It opens for no other program. No build can read such a file."""
+    try:
+        with open(path, "rb"):
+            return True
+    except OSError:
+        return False
+
+
 def tree_ids(root):
     """Every file under KEYED_TOPS by its path from the top of the tree, with its git object id. A file that the working
     tree leaves as the index holds it has the id of the index. A file that the working tree changed, or that git does not
     track, has the id that git hash-object gives it as it stands. The ids leave out a file that the working tree
-    removed."""
+    removed, and a file that does not open."""
     def listed(*words):
         out = subprocess.run(["git", *words, "-z", "--", *KEYED_TOPS], cwd=root, capture_output=True, check=True).stdout
         return [path for path in out.decode("utf-8", "surrogateescape").split("\0") if path]
@@ -277,7 +287,7 @@ def tree_ids(root):
         described, path = entry.split("\t", 1)
         ids[path] = described.split()[1]
     changed = sorted(set(listed("diff", "--name-only") + listed("ls-files", "--others", "--exclude-standard")))
-    present = [path for path in changed if os.path.isfile(os.path.join(root, path))]
+    present = [path for path in changed if file_opens(os.path.join(root, path))]
     for path in changed:
         ids.pop(path, None)
     if present:
