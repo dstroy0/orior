@@ -23,6 +23,8 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args);
 // `save_all`. A roll back reads the view of each of its files again with `file_reread`. Both take `context`, and each
 // can be NULL
 void cli_pane_commands_views(const CliPaneCommandsCfg *args);
+// each changed view saved by the call of the program that holds the views, before a command that reads the files
+void cli_pane_commands_save(void);
 // the name of the command that the tool `which` of the Commit pane runs, empty where the tool runs none
 const char *cli_pane_commands_changes(const CliPaneCommandsCfg *args);
 // the name of the command that the choice `which` of the Search pane runs, empty where it runs none

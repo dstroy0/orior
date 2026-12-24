@@ -383,89 +383,6 @@ static void answered_given(const CliScriptsQuestionCfg *args)
     called("answered");
 }
 
-// The Run pane's runs: whether Select all finds lines, and the rows of the run on display. Then a job that the id
-// chooses, and a job's start and stop. A copy goes to the case's clipboard
-static int s_select_finds;
-static int s_selected;
-static unsigned int s_rows;
-static int s_job_chosen;
-// the id of the job chosen now, and whether the last choose kept the chosen job and its form
-static const char *s_chosen_id;
-static int s_chosen_stays;
-static char s_clipboard[64];
-
-static void select_all_given(void)
-{
-    s_selected = s_select_finds;
-}
-
-static int selected_given(void)
-{
-    return s_selected;
-}
-
-static unsigned int rows_given(const JobRunsRowCfg *args)
-{
-    (void)args;
-    return s_rows;
-}
-
-// a row of the run that gives no line, ~0 for none
-static unsigned int s_row_lineless;
-
-static int line_given(const JobRunsRowCfg *args)
-{
-    if ((args->row_at >= s_rows) || (args->row_at == s_row_lineless))
-    {
-        return 0;
-    }
-    *args->line_out = (JobRunLine){.text = "out", .length = 3ULL};
-    return 1;
-}
-
-static int choose_given(const JobRunsRowCfg *args)
-{
-    s_chosen_stays = args->chosen_stays;
-    if (s_job_chosen)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "jobs/build.json", .cap = PATH_MAX_LEN});
-    }
-    return s_job_chosen;
-}
-
-static int job_start_given(const JobRunsRunCfg *args)
-{
-    (void)args;
-    called("job-start");
-    return 1;
-}
-
-static int job_stop_given(const JobRunsRunCfg *args)
-{
-    (void)args;
-    called("job-stop");
-    return 1;
-}
-
-static const char *job_chosen_given(const JobRunsRunCfg *args)
-{
-    (void)args;
-    return s_chosen_id;
-}
-
-static int clipboard_write_given(const SizeTextCtx *args)
-{
-    VerbaLinea line = {s_clipboard, sizeof(s_clipboard), 0ULL};
-    mmgr_line_put_n(&line, args->text, args->size);
-    (void)mmgr_line_finish(&line);
-    return 1;
-}
-
-static void clipboard_put_given(const GuiWindowCtx *args)
-{
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_clipboard, .src = args->name, .cap = sizeof(s_clipboard)});
-}
-
 static void tabs_save_given(const GuiWindowCtx *args)
 {
     (void)args;
@@ -513,9 +430,6 @@ static const QueryNameValueNs s_test_environment = {.environment_read = environm
 static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
 static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
-static const JobRunsRowNs s_test_rows = {.rows = rows_given, .line = line_given, .choose = choose_given};
-static const JobRunsRunNs s_test_runs = {
-    .start = job_start_given, .stop = job_stop_given, .chosen = job_chosen_given};
 static const DebugRootNs s_test_debug_root = {.start = start_given};
 static const DebugPaneCommandNs s_test_pane_commands = {
     .command_is = command_is_given, .least = least_given, .command = command_given, .options = options_given};
@@ -535,7 +449,6 @@ static int(window_words_ask)(const GuiWindowCtx *args);
 static void(window_menus_positioned)(const GuiWindowCtx *args);
 static const char *(window_displayed_key)(const GuiWindowCtx *args);
 static void(window_file_open)(const GuiWindowCtx *args);
-static void(window_clipboard_put)(const GuiWindowCtx *args);
 static void(window_tabs_save)(const GuiWindowCtx *args);
 
 #define window_setting_save(args_) window_setting_save_source(args_)
@@ -568,12 +481,6 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #define gui_window_dialog_asking s_test_dialog
 #define cli_trust_folder s_test_trust
 #define cli_scripts_question_table s_test_question
-#define job_runs_select_all select_all_given
-#define job_runs_selected selected_given
-#define job_runs_row s_test_rows
-#define job_runs_run s_test_runs
-#define command_line_clipboard_text_write clipboard_write_given
-#define window_clipboard_put(args_) window_clipboard_put_source(args_)
 #define window_tabs_save(args_) window_tabs_save_source(args_)
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
@@ -609,12 +516,6 @@ static void(window_tabs_save)(const GuiWindowCtx *args);
 #undef gui_window_dialog_asking
 #undef cli_trust_folder
 #undef cli_scripts_question_table
-#undef job_runs_select_all
-#undef job_runs_selected
-#undef job_runs_row
-#undef job_runs_run
-#undef command_line_clipboard_text_write
-#undef window_clipboard_put
 #undef window_tabs_save
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) entry_(&(ArgsType_){__VA_ARGS__})
@@ -664,11 +565,6 @@ static void window_file_open(const GuiWindowCtx *args)
     file_open_given(args);
 }
 
-static void window_clipboard_put(const GuiWindowCtx *args)
-{
-    clipboard_put_given(args);
-}
-
 static void window_tabs_save(const GuiWindowCtx *args)
 {
     tabs_save_given(args);
@@ -703,14 +599,6 @@ void setUp(void)
     s_answer_refused = 0;
     s_question_waits = 1;
     s_rights_answer = 99u;
-    s_select_finds = 1;
-    s_selected = 0;
-    s_rows = 0u;
-    s_row_lineless = ~0u;
-    s_job_chosen = 1;
-    s_chosen_id = "";
-    s_chosen_stays = 0;
-    s_clipboard[0] = '\0';
     s_window_woken = NULL;
     memor.set(&(MemoriaCfg){.dst = &s_test_window, .val = 0, .bytes = sizeof(s_test_window)});
     cli_view_panes_begin();
@@ -1329,91 +1217,4 @@ void test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked(void)
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_REFUSED, s_rights_answer);
     rights_answered(1, DIALOG_CLOSED, 0u);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, s_rights_answer);
-}
-
-// ---- the jobs ----
-
-// the Run pane's command `name` with `count` words at `words`: what the call returns
-static int jobs_ran(const char *name, const char *const *words, unsigned int count)
-{
-    return window_jobs_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
-}
-
-void test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all(void)
-{
-    TEST_ASSERT_TRUE(window_jobs_is(&(GuiWindowCtx){.name = "output-select-all"}));
-    TEST_ASSERT_FALSE(window_jobs_is(&(GuiWindowCtx){.name = "debug"}));
-    s_select_finds = 0;
-    TEST_ASSERT_FALSE(jobs_ran("output-select-all", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("runs.none-shown"), s_notice);
-    s_select_finds = 1;
-    TEST_ASSERT_TRUE(jobs_ran("output-select-all", NULL, 0u));
-    s_rows = 2u;
-    TEST_ASSERT_TRUE(jobs_ran("output-copy", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING("out\nout\n", s_clipboard);
-    // Copy all with no lines copies nothing
-    // a row that gives no line stays out of the copy
-    s_rows = 3u;
-    s_row_lineless = 1u;
-    TEST_ASSERT_TRUE(jobs_ran("output-copy-all", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING("out\nout\n", s_clipboard);
-    s_row_lineless = ~0u;
-    s_rows = 0u;
-    TEST_ASSERT_FALSE(jobs_ran("output-copy-all", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("runs.nothing-to-copy"), s_notice);
-}
-
-void test_copy_all_with_no_cell_copies_nothing(void)
-{
-    s_rows = 2u;
-    cli_unity_pool_filled(g_view_owner);
-    const int copied = jobs_ran("output-copy-all", NULL, 0u);
-    cli_unity_pool_emptied();
-    TEST_ASSERT_FALSE(copied);
-    TEST_ASSERT_EQUAL_STRING("", s_clipboard);
-}
-
-void test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so(void)
-{
-    s_rows = 2u;
-    const char *const one[1] = {"1"};
-    TEST_ASSERT_TRUE(jobs_ran("output-copy", one, 1u));
-    TEST_ASSERT_EQUAL_STRING("out", s_clipboard);
-    static const char *const s_rows_named[3] = {"x", "4294967296", "7"};
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        s_notice[0] = '\0';
-        TEST_ASSERT_FALSE(jobs_ran("output-copy", &s_rows_named[at], 1u));
-        TEST_ASSERT_EQUAL_STRING(command_line_message("runs.not-output-line"), s_notice);
-    }
-    // no words: the window asks for them
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(jobs_ran("output-copy", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" ask-output-copy", s_calls);
-}
-
-void test_stop_of_the_run_menu_stops_the_run_on_display(void)
-{
-    TEST_ASSERT_TRUE(window_jobs_is(&(GuiWindowCtx){.name = "stop"}));
-    TEST_ASSERT_TRUE(jobs_ran("stop", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" job-stop", s_calls);
-}
-
-void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
-{
-    const char *const id[1] = {"build"};
-    TEST_ASSERT_TRUE(jobs_ran("job-copy-path", id, 1u));
-    TEST_ASSERT_EQUAL_STRING("jobs/build.json", s_clipboard);
-    TEST_ASSERT_TRUE(jobs_ran("job-edit", id, 1u));
-    TEST_ASSERT_TRUE(jobs_ran("job-stop", id, 1u));
-    TEST_ASSERT_TRUE(jobs_ran("job-start", id, 1u));
-    TEST_ASSERT_EQUAL_STRING(" open-jobs/build.json job-stop save-all job-start", s_calls);
-    TEST_ASSERT_FALSE(s_chosen_stays);
-    // the job chosen already keeps its form
-    s_chosen_id = "build";
-    TEST_ASSERT_TRUE(jobs_ran("job-start", id, 1u));
-    TEST_ASSERT_TRUE(s_chosen_stays);
-    s_job_chosen = 0;
-    TEST_ASSERT_FALSE(jobs_ran("job-start", id, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("jobs.unknown-id"), s_notice);
 }

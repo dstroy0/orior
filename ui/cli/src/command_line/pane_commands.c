@@ -6,6 +6,7 @@
 #include "pane_commands.h"
 
 #include "file_commands.h"
+#include "job_commands.h"
 #include "line_commands.h"
 #include "project_commands.h"
 #include "tab_commands.h"
@@ -53,13 +54,18 @@ static int pane_noticed(const char *text)
     return 0;
 }
 
-// the files taken go into a commit after each open view is on the disk, and Commit and Push pushes it too
-static int pane_commit(const CliViewCommandsCfg *args, unsigned int which)
+void cli_pane_commands_save(void)
 {
     if (s_views.save_all != NULL)
     {
         s_views.save_all(s_views.context);
     }
+}
+
+// the files taken go into a commit after each open view is on the disk, and Commit and Push pushes it too
+static int pane_commit(const CliViewCommandsCfg *args, unsigned int which)
+{
+    cli_pane_commands_save();
     const int push = which == CLI_CHANGES_COMMIT_PUSH;
     const int committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = args->root, .push = push);
     return pane_noticed(
@@ -194,10 +200,7 @@ static int pane_panels(const CliViewCommandsCfg *args, unsigned int which)
 // whose last outcome failed. With no failed test there is nothing to run, and that is no refusal
 static int pane_tests(const CliViewCommandsCfg *args, unsigned int which)
 {
-    if (s_views.save_all != NULL)
-    {
-        s_views.save_all(s_views.context);
-    }
+    cli_pane_commands_save();
     const int failed = which == CLI_TESTS_RUN_FAILED;
     return EMBED_CALL(cli_tests_pane.run, CliTestsPaneCfg, .root = args->root, .failed = failed,
                       .cover = which == CLI_TESTS_COVER) ||
@@ -320,7 +323,8 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
             pane_ran(s_panels, PANELS_COMMANDS, args) ||
             pane_ran(s_tests, TESTS_COMMANDS, args) || pane_ran(s_builds, BUILDS_COMMANDS, args) ||
             cli_view_panes_command(args) || cli_file_commands_command(args) ||
-            cli_project_commands_command(args) || cli_tab_commands_command(args) || cli_line_commands_command(args));
+            cli_project_commands_command(args) || cli_tab_commands_command(args) || cli_line_commands_command(args) ||
+            cli_job_commands_command(args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)

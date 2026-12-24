@@ -252,8 +252,6 @@ static void window_plugin_panels(const GuiWindowCtx *args);
 // The paints of the grounds of `window` that ended, shown in the step of each pass, each with a frame owed. The end of
 // a paint wakes the window, and the pass that it wakes runs no tick (window_ground.c)
 static void window_ground_step(const GuiWindowCtx *args);
-static int window_jobs_is(const GuiWindowCtx *args);
-static int window_jobs_run(const GuiWindowCtx *args);
 static int window_sql_run(const GuiWindowCtx *args);
 static int window_act(const GuiWindowCtx *args);
 static const char *window_refactor_kind(const GuiWindowCtx *args);
@@ -2783,12 +2781,6 @@ static int window_command_run(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_edit_is, GuiWindowCtx, .name = name))
     {
         ran = EMBED_CALL(window_edit_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                         .count = args->count);
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_jobs_is, GuiWindowCtx, .name = name))
-    {
-        ran = EMBED_CALL(window_jobs_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count);
         window->pending = 1;
     }
@@ -10571,121 +10563,6 @@ static void window_plugin_opened(const GuiWindowCtx *args)
     }
     EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = path, .place = &place);
     args->window->pending = 1;
-}
-
-// the Run pane's row commands run here: whether `name` is one
-static int window_jobs_is(const GuiWindowCtx *args)
-{
-    static const char *const s_jobs_commands[] = {
-        "stop",          "job-start",   "job-stop",        "job-edit",
-        "job-copy-path", "output-copy", "output-copy-all", "output-select-all"};
-    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_jobs_commands,
-                      .count = sizeof(s_jobs_commands) / sizeof(s_jobs_commands[0]));
-}
-
-// The Run menu's Stop stops the displayed run where it goes on.
-//
-// A job's commands with its id as the first of `words`, `count` of them. Start chooses the job, saves the tabs and
-// starts it. Stop chooses it and stops its run. Edit opens the job's file, and Copy path copies the file's path.
-//
-// A line's Copy copies the line of the row that the word numbers. Copy all copies each line of the displayed run, each
-// ended. Select all selects each line of the displayed run, and Copy then copies them all. 1 where one ran, 0 where
-// the window refused it with a notice
-static int window_jobs_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "stop"))
-    {
-        return EMBED_CALL(job_runs_run.stop, JobRunsRunCfg, .root = command_line_root());
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-select-all"))
-    {
-        job_runs_select_all();
-        if (!job_runs_selected())
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("runs.none-shown"), .failed = 1});
-        }
-        window->pending = 1;
-        return job_runs_selected();
-    }
-    // Copy of a line while Select all holds the lines copies each line, as Copy all does
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy-all") ||
-        (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy") && job_runs_selected()))
-    {
-        // the lines go in a cell of the temporary tier for this call alone
-        PlatformText text;
-        platform_text_begun(&text, GUI_WINDOW_CLIPBOARD_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
-        const unsigned int rows = EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u);
-        for (unsigned int row = 0u; (text.cell != NULL) && (row < rows); row += 1u)
-        {
-            JobRunLine line;
-            if (EMBED_CALL(job_runs_row.line, JobRunsRowCfg, .row_at = row, .line_out = &line))
-            {
-                mmgr_line_put_n(&text.line, line.text, line.length);
-                mmgr_line_ch(&text.line, '\n');
-            }
-        }
-        const unsigned long long length = (text.cell != NULL) ? mmgr_line_finish(&text.line) : 0ULL;
-        if (length != 0ULL)
-        {
-            (void)command_line_clipboard_text_write(&(SizeTextCtx){.size = length, .text = platform_text_bytes(&text)});
-        }
-        platform_text_ended(&text);
-        if (length == 0ULL)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("runs.nothing-to-copy"), .failed = 1});
-        }
-        return length != 0ULL;
-    }
-    if (args->count == 0u)
-    {
-        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-    }
-    const char *const first = args->words[0];
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "output-copy"))
-    {
-        const char *stop = NULL;
-        const unsigned long long row = cellul.to_ulong(&(TransfiguroCfg){.src = first, .end = &stop});
-        JobRunLine line;
-        // the row's number is far inside what an unsigned int counts where the store has such a row
-        if ((stop == first) || (row > 0xffffffffULL) ||
-            !EMBED_CALL(job_runs_row.line, JobRunsRowCfg, .row_at = (unsigned int)row, .line_out = &line))
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("runs.not-output-line"), .failed = 1});
-            return 0;
-        }
-        (void)command_line_clipboard_text_write(&(SizeTextCtx){.size = line.length, .text = line.text});
-        return 1;
-    }
-    const int copy_path = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-copy-path");
-    char path[PATH_MAX_LEN];
-    path[0] = '\0';
-    // the job already chosen keeps its form, the values typed in it among them
-    const int chosen_already = cellul.eq(&(CatenaFinitaCfg){
-        .src = EMBED_CALL(job_runs_run.chosen, JobRunsRunCfg, .root = NULL), .other = first, .cap = PATH_MAX_LEN});
-    if (!EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = first, .path_out = path,
-                    .chosen_stays = copy_path || chosen_already))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("jobs.unknown-id"), .failed = 1});
-        return 0;
-    }
-    if (copy_path)
-    {
-        EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = path);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-edit"))
-    {
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = path, .place = NULL);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-stop"))
-    {
-        return EMBED_CALL(job_runs_run.stop, JobRunsRunCfg, .root = command_line_root());
-    }
-    window_save_all(window);
-    return EMBED_CALL(job_runs_run.start, JobRunsRunCfg, .root = command_line_root());
 }
 
 // The keys, the start and the step of the window, and the frame that it draws.
