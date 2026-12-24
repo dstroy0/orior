@@ -227,3 +227,14 @@ int game_layers_replaced(const char *key, const char *text, unsigned long long l
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
 }
+
+unsigned int game_layers_sibling(const Reddo2dMapLayerPlace *places, const unsigned int *after, unsigned int layer,
+                                 unsigned int steps, int later)
+{
+    unsigned int target = layer;
+    for (unsigned int step = 0u; (step < steps) && (target != REDDO2D_NONE); step += 1u)
+    {
+        target = later ? after[target] : places[target].before;
+    }
+    return target;
+}

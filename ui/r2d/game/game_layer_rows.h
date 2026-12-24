@@ -66,6 +66,11 @@ void game_layers_move_read(const EachTextLengthCfg *args);
 // digit, or more digits than an order has
 int game_layers_order_of(const char *field, unsigned int field_length, unsigned int *order);
 
+// The layer `steps` siblings from the layer `layer`, later where `later` is 1, else earlier. `places` gives the sibling
+// before each layer and `after` the sibling after it. REDDO2D_NONE where the siblings end first
+unsigned int game_layers_sibling(const Reddo2dMapLayerPlace *places, const unsigned int *after, unsigned int layer,
+                                 unsigned int steps, int later);
+
 // The replace of the view `key` with the `length` bytes at `text` from `from` to `to`. 1 where the view takes it
 int game_layers_replaced(const char *key, const char *text, unsigned long long length, Position from, Position to);
 

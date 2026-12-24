@@ -14,4 +14,7 @@
 // whether the row `row` takes a truth
 int game_live_truth(unsigned int row);
 
+// the place of the frame at the share `share` of a step, between the place `before` the step and the place `after` it
+embed_i32 game_live_between(embed_i32 share, embed_i32 before, embed_i32 after);
+
 #endif

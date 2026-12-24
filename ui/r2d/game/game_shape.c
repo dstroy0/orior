@@ -170,3 +170,35 @@ int game_shape_point_added(const GameShapeCfg *args, const GameShapes *shapes, u
     added.y = back[1];
     return game_shape_added(&added);
 }
+
+unsigned int game_shapes_of(const Reddo2dGame *game, unsigned int selected, const Reddo2dTransform *frame,
+                            GameShapes *shapes)
+{
+    const Reddo2dObject *const object = &game->objects[game->placements[selected].object];
+    long long lit[2];
+    game_place_of(&(GamePlaceCfg){.frame = frame, .place_out = &shapes->way});
+    game_place_out(&(GamePlaceCfg){.place = &shapes->way,
+                                   .own_x = object->value[REDDO2D_OBJECT_LIGHT_X],
+                                   .own_y = object->value[REDDO2D_OBJECT_LIGHT_Y],
+                                   .way_out = lit});
+    shapes->place_x = frame->x;
+    shapes->place_y = frame->y;
+    shapes->light_x = frame->x + lit[0];
+    shapes->light_y = frame->y + lit[1];
+    if (object->lamp != REDDO2D_NONE)
+    {
+        const Reddo2dLight *const light = &game->lights[object->lamp];
+        const int pointed = (light->kind == REDDO2D_LIGHT_FREEFORM) || (light->kind == REDDO2D_LIGHT_MESH);
+        // the square of a freeform light with no points has no line of its own, and its place in the text is 0
+        const int lined = pointed && (light->points != 0u) && (game->light_points[light->point_first].at != 0u);
+        shapes->lamp_first = light->point_first;
+        shapes->lamp_count = lined ? light->points : 0u;
+        shapes->mesh = (light->kind == REDDO2D_LIGHT_MESH) ? 1u : 0u;
+    }
+    if (object->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SHAPE_EDITOR))
+    {
+        shapes->caster_first = object->caster_first;
+        shapes->caster_count = object->caster_points;
+    }
+    return shapes->lamp_count + shapes->caster_count;
+}

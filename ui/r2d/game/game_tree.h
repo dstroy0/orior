@@ -16,8 +16,55 @@ typedef struct
     unsigned int count;
 } GameTreeFolds;
 
+// the rows of the tree and their count
+typedef struct
+{
+    const R2dGameTreeRow *rows;
+    unsigned int count;
+} GameTreeRows;
+
+// the selection: its row, its kind and its identity, then its place among the rows of its kind and their count
+typedef struct
+{
+    unsigned int row;
+    unsigned int kind;
+    unsigned long long id;
+    unsigned int place;
+    unsigned int count;
+} GameTreePick;
+
 // 0 or less where the identity `left` comes at or before `right`
 int game_tree_order(const void *left, const void *right);
+
+// The identities of the `count` rows `rows` in the state `state`, sorted, in a temporary cell of the game editor that
+// the caller gives back. With no such row or no cell, the count is 0
+GameTreeFolds game_tree_folds_taken(const R2dGameTreeRow *rows, unsigned int count, unsigned int state);
+
+// the states of the row `at` of the `count` rows `rows` as bits, and 0 where it is past them
+unsigned int game_tree_bits(const R2dGameTreeRow *rows, unsigned int count, unsigned int at);
+
+// 1 where no name of the `count` names `before` of the last text has another place among the names `named` of this
+// one. A name of 0 is an instance with no name. 0 too where the pool has no cell for the sort
+int game_tree_names_stay(const unsigned long long *named, const unsigned long long *before, unsigned int count);
+
+// the row `row` of the `count` rows `rows` as a selection, or the room where it is past them
+GameTreePick game_tree_pick_of(const R2dGameTreeRow *rows, unsigned int count, unsigned int row);
+
+// The row of the selection `before` among the `count` rows `rows`. It keeps its place among the rows of its kind where
+// their count stays. Else it is the first row with its identity, and 0 where no row has it
+unsigned int game_tree_pick_found(const R2dGameTreeRow *rows, unsigned int count, const GameTreePick *before);
+
+// The row of an instance at the row `row` of the `count` rows `rows`, or with `kind` of R2D_GAME_TREE_CARRIED that of
+// its light. It is the row of the instance where it has no light
+unsigned int game_tree_row_of(const R2dGameTreeRow *rows, unsigned int count, unsigned int row, unsigned int kind);
+
+// 1 where a row under the row `row` of the `count` rows `rows` has the other state `state`, else 0
+unsigned int game_tree_mixed(const R2dGameTreeRow *rows, unsigned int count, unsigned int row, unsigned int state);
+
+// 1 where the row of depth `depth` is one of those that a change goes to, or is below one of them where `every` is 1.
+// `named` is 1 for one of those rows. `top` is the depth of the last one of them, or REDDO2D_NONE, and the walk begins
+// with that
+int game_tree_reached(unsigned int depth, int named, int every, unsigned int *top);
 
 // 1 where `row` is in the state `state`, else 0
 unsigned int game_tree_stated(const R2dGameTreeRow *row, unsigned int state);

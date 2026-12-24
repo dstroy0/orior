@@ -60,3 +60,74 @@ int r2d_game_picks_named(const R2dGamePicksCfg *args)
 {
     return game_picks_command(args->name) < PICKS_COMMANDS;
 }
+
+unsigned int game_picks_row(const GameTreeRows *tree, unsigned int index)
+{
+    unsigned int at = 0u;
+    while ((at < tree->count) && ((tree->rows[at].kind != R2D_GAME_TREE_INSTANCE) || (tree->rows[at].index != index)))
+    {
+        at += 1u;
+    }
+    return (at < tree->count) ? at : REDDO2D_NONE;
+}
+
+int game_picks_instances(const GameTreeRows *tree)
+{
+    unsigned int first = 0u;
+    while ((first < tree->count) && (tree->rows[first].kind != R2D_GAME_TREE_INSTANCE))
+    {
+        first += 1u;
+    }
+    return first < tree->count;
+}
+
+void game_picks_marked(const GameTreeRows *tree, const R2dGamePicksCfg *args)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->tops_out, .val = 0, .bytes = args->count);
+    unsigned int top = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < tree->count; at += 1u)
+    {
+        const R2dGameTreeRow *const read = &tree->rows[at];
+        const int below = !game_picks_top(read, read->chosen != 0u, &top) && (top != REDDO2D_NONE);
+        if ((read->kind == R2D_GAME_TREE_INSTANCE) && (read->index < args->count))
+        {
+            args->tops_out[read->index] = (read->chosen != 0u) ? 1u : (below ? 2u : 0u);
+        }
+    }
+}
+
+unsigned int game_picks_count(const GameTreeRows *tree, const R2dGamePicksCfg *args)
+{
+    unsigned int top = REDDO2D_NONE;
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < tree->count; at += 1u)
+    {
+        const R2dGameTreeRow *const read = &tree->rows[at];
+        const int is = game_picks_top(read, read->chosen != 0u, &top);
+        count += (args->tops ? is : (read->chosen != 0u)) ? 1u : 0u;
+    }
+    return count;
+}
+
+void game_picks_tops(const GameTreeRows *tree, const R2dGamePicksCfg *args, int has)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->tops_out, .val = 0, .bytes = args->count);
+    if (!has)
+    {
+        if ((args->index < args->count) && !args->heads)
+        {
+            args->tops_out[args->index] = 1u;
+        }
+        return;
+    }
+    unsigned int top = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < tree->count; at += 1u)
+    {
+        const R2dGameTreeRow *const read = &tree->rows[at];
+        const int chosen = (read->chosen != 0u) && !(args->heads && (read->index == args->index));
+        if (game_picks_top(read, chosen, &top) && (read->index < args->count))
+        {
+            args->tops_out[read->index] = 1u;
+        }
+    }
+}

@@ -14,4 +14,18 @@
 // `value` of the row `row` as text into the GAME_PROFILE_NUMBER_BYTES of `text`: a time in milliseconds, or a count
 void game_profile_number(unsigned int row, unsigned long long value, char *text);
 
+// The ring of the frames: its R2D_GAME_EDITOR_SAMPLES frames, the place of the next frame and the count of the frames
+typedef struct
+{
+    const Reddo2dProfile *frame;
+    unsigned int next;
+    unsigned int count;
+} GameProfileRing;
+
+// the value of the row `row` in the frame `at` of `ring`, where 0 is the oldest frame and `at` is below the count
+unsigned long long game_profile_value(const GameProfileRing *ring, unsigned int row, unsigned int at);
+
+// the greatest value of the row `row` in the frames of `ring`, 0 where it has none
+unsigned long long game_profile_most(const GameProfileRing *ring, unsigned int row);
+
 #endif

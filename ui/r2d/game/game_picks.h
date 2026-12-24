@@ -6,6 +6,7 @@
 #ifndef R2D_GAME_PICKS_H
 #define R2D_GAME_PICKS_H
 #include "game_editor.h"
+#include "game_tree.h"
 
 #define PICKS_COMMANDS 4u
 
@@ -16,5 +17,22 @@ int game_picks_top(const R2dGameTreeRow *read, int chosen, unsigned int *top);
 
 // the place of the command `name` among the commands, PICKS_COMMANDS where it is none of them
 unsigned int game_picks_command(const char *name);
+
+// the row of the instance `index` among the rows of `tree`, or REDDO2D_NONE
+unsigned int game_picks_row(const GameTreeRows *tree, unsigned int index);
+
+// 1 where a row of `tree` is an instance, else 0
+int game_picks_instances(const GameTreeRows *tree);
+
+// A mark for each instance of `tree` into `tops_out` of `args`, at a bound of `count`. The mark is 1 where the instance
+// is in the selection, 2 where a row of the selection is over it, else 0
+void game_picks_marked(const GameTreeRows *tree, const R2dGamePicksCfg *args);
+
+// the count of the selected rows of `tree`, or with `tops` of `args` the count of those with no selected row over them
+unsigned int game_picks_count(const GameTreeRows *tree, const R2dGamePicksCfg *args);
+
+// A mark into the `count` bytes of `tops_out` of `args` for each selected instance of `tree` with no selected row over
+// it. Where `has` is 0, the instance `index` alone gets the mark, and with `heads` none does
+void game_picks_tops(const GameTreeRows *tree, const R2dGamePicksCfg *args, int has);
 
 #endif

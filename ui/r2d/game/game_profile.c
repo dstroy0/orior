@@ -52,3 +52,21 @@ void game_profile_number(unsigned int row, unsigned long long value, char *text)
     }
     (void)mmgr_line_finish(&line);
 }
+
+unsigned long long game_profile_value(const GameProfileRing *ring, unsigned int row, unsigned int at)
+{
+    const unsigned int place = (ring->next + R2D_GAME_EDITOR_SAMPLES - ring->count + at) % R2D_GAME_EDITOR_SAMPLES;
+    const Reddo2dProfile *const frame = &ring->frame[place];
+    return (row < REDDO2D_PROFILE_TIMES) ? frame->ns[row] : frame->count[row - REDDO2D_PROFILE_TIMES];
+}
+
+unsigned long long game_profile_most(const GameProfileRing *ring, unsigned int row)
+{
+    unsigned long long most = 0ULL;
+    for (unsigned int at = 0u; at < ring->count; at += 1u)
+    {
+        const unsigned long long value = game_profile_value(ring, row, at);
+        most = (value > most) ? value : most;
+    }
+    return most;
+}

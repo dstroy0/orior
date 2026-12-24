@@ -35,3 +35,9 @@ int game_live_truth(unsigned int row)
 {
     return (row == (LIVE_PLACES + REDDO2D_PLACEMENT_VISIBLE)) || (row == (LIVE_PLACES + REDDO2D_PLACEMENT_ACTIVE));
 }
+
+embed_i32 game_live_between(embed_i32 share, embed_i32 before, embed_i32 after)
+{
+    // the share is below 65536, and thus the place lies between two numbers of 32 bits
+    return before + (embed_i32)((((embed_i64)after - before) * share) / REDDO2D_FIXED(1));
+}

@@ -20,4 +20,26 @@ typedef struct
 // 1 where the section has a head, else 0
 unsigned int game_sections_headed(const GameSection *section);
 
+// The sections and their count, then the count of the rows of the inspector. Last, 1 for each kind whose section hides
+// its rows
+typedef struct
+{
+    const GameSection *sections;
+    unsigned int count;
+    unsigned int rows;
+    const unsigned char *closed;
+} GameSectionsView;
+
+// 1 where the section `section` of `view` has a head and hides its rows, else 0
+unsigned int game_sections_closed(const GameSectionsView *view, const GameSection *section);
+
+// the count of the lines on show of all the sections of `view`
+unsigned int game_sections_lines(const GameSectionsView *view);
+
+// The line `at` of those on show of `view` into `line_out`. 0 where `view` has no such line, else 1
+int game_sections_line(const GameSectionsView *view, unsigned int at, R2dGameSectionLine *line_out);
+
+// 1 where the row `row` of the inspector is in a section of `view` that shows its rows, else 0
+int game_sections_shows(const GameSectionsView *view, unsigned int row);
+
 #endif

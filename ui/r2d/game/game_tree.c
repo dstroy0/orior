@@ -118,3 +118,130 @@ unsigned int game_tree_state_bits(const R2dGameTreeState *states, unsigned int c
     }
     return ((low < count) && (states[low].id == id)) ? states[low].bits : 0u;
 }
+
+GameTreeFolds game_tree_folds_taken(const R2dGameTreeRow *rows, unsigned int count, unsigned int state)
+{
+    GameTreeFolds folds = {NULL, 0u};
+    unsigned int held = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        held += game_tree_stated(&rows[at], state);
+    }
+    // the second half of the cell is the room of the sort
+    folds.ids = (held != 0u)
+                    ? g_platform_guard->temporary_buf_alloc(2u * (size_t)held * sizeof(*folds.ids), g_game_editor_owner)
+                    : NULL;
+    if (folds.ids == NULL)
+    {
+        return folds;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (game_tree_stated(&rows[at], state) != 0u)
+        {
+            folds.ids[folds.count] = rows[at].id;
+            folds.count += 1u;
+        }
+    }
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = folds.ids, .bytes = sizeof(*folds.ids), .scratch = folds.ids + held,
+                     .count = (size_t)held, .order = game_tree_order);
+    return folds;
+}
+
+unsigned int game_tree_bits(const R2dGameTreeRow *rows, unsigned int count, unsigned int at)
+{
+    unsigned int bits = 0u;
+    for (unsigned int state = 0u; (at < count) && (state < GAME_TREE_STATES); state += 1u)
+    {
+        bits |= game_tree_stated(&rows[at], state) << state;
+    }
+    return bits;
+}
+
+int game_tree_names_stay(const unsigned long long *named, const unsigned long long *before, unsigned int count)
+{
+    unsigned long long *const ids =
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(2u * (size_t)count * sizeof(*ids), g_game_editor_owner)
+                      : NULL;
+    if (ids == NULL)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ids, .src = before, .bytes = (size_t)count * sizeof(*ids));
+    // the second half of the cell is the room of the sort
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ids, .bytes = sizeof(*ids), .scratch = ids + count,
+                     .count = (size_t)count, .order = game_tree_order);
+    const GameTreeFolds names = {ids, count};
+    int stay = 1;
+    for (unsigned int at = 0u; stay && (at < count); at += 1u)
+    {
+        stay = (named[at] == 0ULL) || (named[at] == before[at]) || !game_tree_fold_held(&names, named[at]);
+    }
+    g_platform_guard->buf_release(ids, g_game_editor_owner);
+    return stay;
+}
+
+GameTreePick game_tree_pick_of(const R2dGameTreeRow *rows, unsigned int count, unsigned int row)
+{
+    GameTreePick pick = {.row = row, .kind = R2D_GAME_TREE_ROOM};
+    if (row < count)
+    {
+        pick.kind = rows[row].kind;
+        pick.id = rows[row].id;
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int alike = (rows[at].kind == pick.kind) ? 1u : 0u;
+        pick.count += alike;
+        pick.place += (at < row) ? alike : 0u;
+    }
+    return pick;
+}
+
+unsigned int game_tree_pick_found(const R2dGameTreeRow *rows, unsigned int count, const GameTreePick *before)
+{
+    unsigned int alike_count = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        alike_count += (rows[at].kind == before->kind) ? 1u : 0u;
+    }
+    const int kept = alike_count == before->count;
+    unsigned int left = kept ? before->place : 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const int alike = kept ? (rows[at].kind == before->kind) : (rows[at].id == before->id);
+        if (alike && (left == 0u))
+        {
+            return at;
+        }
+        left -= alike ? 1u : 0u;
+    }
+    return 0u;
+}
+
+unsigned int game_tree_row_of(const R2dGameTreeRow *rows, unsigned int count, unsigned int row, unsigned int kind)
+{
+    const int carries =
+        (kind == R2D_GAME_TREE_CARRIED) && ((row + 1u) < count) && (rows[row + 1u].kind == R2D_GAME_TREE_CARRIED);
+    return carries ? (row + 1u) : row;
+}
+
+unsigned int game_tree_mixed(const R2dGameTreeRow *rows, unsigned int count, unsigned int row, unsigned int state)
+{
+    const unsigned int depth = rows[row].depth;
+    const unsigned int own = game_tree_stated(&rows[row], state);
+    unsigned int at = row + 1u;
+    while ((at < count) && (rows[at].depth > depth) && (game_tree_stated(&rows[at], state) == own))
+    {
+        at += 1u;
+    }
+    return ((at < count) && (rows[at].depth > depth)) ? 1u : 0u;
+}
+
+int game_tree_reached(unsigned int depth, int named, int every, unsigned int *top)
+{
+    *top = (depth <= *top) ? REDDO2D_NONE : *top;
+    const int below = every && (*top != REDDO2D_NONE);
+    *top = (named && (*top == REDDO2D_NONE)) ? depth : *top;
+    return named || below;
+}

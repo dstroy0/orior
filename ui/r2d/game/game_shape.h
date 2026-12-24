@@ -43,6 +43,11 @@ typedef struct
     long long origin_y;
 } GameShapePoint;
 
+// The shapes of the instance `selected` of `game` into `shapes`, with `frame` its Transform in the room. The answer is
+// the count of their points
+unsigned int game_shapes_of(const Reddo2dGame *game, unsigned int selected, const Reddo2dTransform *frame,
+                            GameShapes *shapes);
+
 // The point `index` of `shapes` of `game` into `point`. 1, or 0 where there is no such point. The edge of a mesh point
 // goes round its triangle. The edge of each other point goes to the next point of its shape, the last to the first
 int game_shape_point_at(const Reddo2dGame *game, const GameShapes *shapes, unsigned int index, GameShapePoint *point);
