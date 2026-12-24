@@ -51,6 +51,7 @@
 #include "skeleton_curves.h"
 #include "skeleton_filter.h"
 #include "skeleton_number.h"
+#include "skeleton_take.h"
 #include "skeleton_tree_row.h"
 
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
@@ -84,7 +85,7 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 
 // The rows and the keys of the Dopesheet at most, and the records that stay expanded at most
 #define R2D_SKELETON_EDITOR_SHEET_ROWS 1024u
-#define R2D_SKELETON_EDITOR_SHEET_KEYS 8192u
+#define R2D_SKELETON_EDITOR_SHEET_KEYS R2D_SKELETON_TAKE_KEYS
 #define R2D_SKELETON_EDITOR_EXPANDED 64u
 
 // A row of the Dopesheet: its kind, one of REDDO2D_DOPESHEET_*. Then come 1 for a row that can expand or else 0, 1 for
