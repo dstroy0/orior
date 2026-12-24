@@ -5,6 +5,7 @@
 // notice says what came of a command of git
 #include "pane_commands.h"
 
+#include "../print/print_form.h"
 #include "comment_commands.h"
 #include "file_commands.h"
 #include "job_commands.h"
@@ -65,8 +66,8 @@ static int pane_commit(const CliViewCommandsCfg *args, unsigned int which)
     (void)cli_save_commands_all(0);
     const int push = which == CLI_CHANGES_COMMIT_PUSH;
     const int committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = args->root, .push = push);
-    return pane_noticed(
-        committed ? command_line_message(push ? "changes.committed-pushed" : "changes.committed") : NULL);
+    return pane_noticed(committed ? command_line_message(push ? "changes.committed-pushed" : "changes.committed")
+                                  : NULL);
 }
 
 static int pane_refresh(const CliViewCommandsCfg *args, unsigned int which)
@@ -317,11 +318,12 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
     return !args->console &&
            (pane_ran(s_changes, CHANGES_COMMANDS, args) || pane_ran(s_search, SEARCH_COMMANDS, args) ||
             pane_ran(s_git, GIT_COMMANDS, args) || pane_ran(s_problems, PROBLEMS_COMMANDS, args) ||
-            pane_ran(s_panels, PANELS_COMMANDS, args) ||
-            pane_ran(s_tests, TESTS_COMMANDS, args) || pane_ran(s_builds, BUILDS_COMMANDS, args) ||
-            cli_view_panes_command(args) || cli_file_commands_command(args) ||
-            cli_project_commands_command(args) || cli_tab_commands_command(args) || cli_line_commands_command(args) ||
-            cli_job_commands_command(args) || cli_save_commands_command(args) || cli_tool_commands_command(args) || cli_comment_commands_command(args) || cli_theme_commands_command(args) || cli_place_commands_command(args));
+            pane_ran(s_panels, PANELS_COMMANDS, args) || pane_ran(s_tests, TESTS_COMMANDS, args) ||
+            pane_ran(s_builds, BUILDS_COMMANDS, args) || cli_view_panes_command(args) ||
+            cli_file_commands_command(args) || cli_project_commands_command(args) || cli_tab_commands_command(args) ||
+            cli_line_commands_command(args) || cli_job_commands_command(args) || cli_save_commands_command(args) ||
+            cli_tool_commands_command(args) || cli_comment_commands_command(args) || cli_theme_commands_command(args) ||
+            cli_place_commands_command(args) || cli_print_form_command(args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)

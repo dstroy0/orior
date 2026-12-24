@@ -130,7 +130,8 @@ static int window_floated_terminal(const GuiWindowCtx *args);
 static void window_floated_layout(const GuiWindowCtx *args);
 // The view over the editor and the preview in the floated window (window.c). First the host of the views
 // over the main window's editor: the window's host, or a host with no view while the view floats. Then the part `at`,
-// one of CLI_VIEW_FLOATED_*, set floated, with CLI_VIEW_FLOATED_TOOL for none. Last, the part's frame, its draw and its input
+// one of CLI_VIEW_FLOATED_*, set floated, with CLI_VIEW_FLOATED_TOOL for none. Last, the part's frame, its draw and its
+// input
 static Work *window_work_here(const GuiWindowCtx *args);
 static void window_floated_part_set(const GuiWindowCtx *args);
 static void window_floated_part_frame(const GuiWindowCtx *args);
@@ -212,7 +213,6 @@ static void window_notebook_follow(const GuiWindowCtx *args);
 // r2d started on the file at `name` from the top of the tree, a program of its own that tab lets go
 // (window.c). 1, or 0 with a notice
 static int window_r2d_started(const GuiWindowCtx *args);
-static int window_print_run(const GuiWindowCtx *args);
 static void window_margin_step(const GuiWindowCtx *args);
 static void window_joined_notice(const GuiWindowCtx *args);
 static void window_failed_notice(const GuiWindowCtx *args);
@@ -378,8 +378,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     cli_file_commands_begin();
     s_window_panes = *cli_view_panes();
     if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &args->window->chrome, .tools = g_tools,
-                    .tools_count = g_tools_count, .panes = cli_view_panes_sides(),
-                    .time_ms = clock_milliseconds()))
+                    .tools_count = g_tools_count, .panes = cli_view_panes_sides(), .time_ms = clock_milliseconds()))
     {
         mmgr_line_put(err_msg, command_line_message("window.lattice-no-slot-left"));
         return 0;
@@ -595,9 +594,9 @@ static const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
 static GuiPane *window_right_pane(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return &args->window
-                ->panes[(args->window->chrome.side_menu.panes->right >= 0) ? (unsigned int)args->window->chrome.side_menu.panes->right
-                                                                    : 0u];
+    return &args->window->panes[(args->window->chrome.side_menu.panes->right >= 0)
+                                    ? (unsigned int)args->window->chrome.side_menu.panes->right
+                                    : 0u];
 }
 
 static const GuiPane *window_right_pane_read(const GuiWindowCtx *args)
@@ -611,9 +610,9 @@ static const GuiPane *window_right_pane_read(const GuiWindowCtx *args)
 static GuiPane *window_foot_pane(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return &args->window
-                ->panes[(args->window->chrome.side_menu.panes->foot >= 0) ? (unsigned int)args->window->chrome.side_menu.panes->foot
-                                                                   : 0u];
+    return &args->window->panes[(args->window->chrome.side_menu.panes->foot >= 0)
+                                    ? (unsigned int)args->window->chrome.side_menu.panes->foot
+                                    : 0u];
 }
 
 static const GuiPane *window_foot_pane_read(const GuiWindowCtx *args)
@@ -2143,7 +2142,8 @@ EMBED_INLINE int window_widgets_run(const GuiWindowCtx *args)
         // The diff or merge view takes the id as a key of that name, as the editor's view does. The view is over the
         // editor or in the floated window
         (void)EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work,
-                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame : &window->frame,
+                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame
+                                                                                    : &window->frame,
                          .glyphs = &window->glyphs, .name = name);
         window->pending = 1;
     }
@@ -2386,9 +2386,8 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
     const int last = editor_view_last();
     if (right || down)
     {
-        const unsigned int at = (tab && (args->count != 0u))
-                                    ? cli_tab_commands_at(args->words[0])
-                                    : editor_view_count();
+        const unsigned int at =
+            (tab && (args->count != 0u)) ? cli_tab_commands_at(args->words[0]) : editor_view_count();
         // the tab's view where it is not the one on display, else the one on display before, else the one on display
         const int other = (last >= 0) ? last : displayed;
         // the count of views is far inside what an int counts
@@ -2552,8 +2551,8 @@ static int window_command_run(const GuiWindowCtx *args)
     // what came of it where a fall below says, else ran or refused as `ran` says
     const char *outcome = NULL;
     if (EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = args->words,
-                        .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(),
-                        .ran_out = &ran, .console = (args->item != NULL) && args->item->console))
+                   .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(), .ran_out = &ran,
+                   .console = (args->item != NULL) && args->item->console))
     {
         // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
@@ -2577,11 +2576,6 @@ static int window_command_run(const GuiWindowCtx *args)
     {
         ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
-    }
-    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name))
-    {
-        // a print command ran
-        window->pending = 1;
     }
     else if (EMBED_CALL(window_debug_is, GuiWindowCtx, .name = name))
     {
@@ -8314,8 +8308,8 @@ static void window_tab_wish_done(const GuiWindowCtx *args)
     }
 }
 
-// What the commands of the tools ask of the window. The window draws the terminal as its tabs now are. It also tells the
-// quick open how many rows its box shows
+// What the commands of the tools ask of the window. The window draws the terminal as its tabs now are. It also tells
+// the quick open how many rows its box shows
 static void window_tool_wish_done(const GuiWindowCtx *args)
 {
     const unsigned int wish = cli_tool_commands_wish_taken();
@@ -8361,10 +8355,11 @@ static void window_project_wish_done(const GuiWindowCtx *args)
 static void window_view_result_shown(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    static const WorkTable *const s_over[4] = {
+    static const WorkTable *const s_over[5] = {
         [CLI_VIEW_OVER_CHANGES] = &gui_diffview_table,
         [CLI_VIEW_OVER_CONFLICTS] = &gui_mergeview_table,
         [CLI_VIEW_OVER_REVIEW] = &gui_reviewview_table,
+        [CLI_VIEW_OVER_PRINT] = &gui_printform_table,
     };
     window_question_shown(args);
     const CliViewWish wish = cli_view_commands_wish_taken();
@@ -9352,50 +9347,6 @@ static int window_debug_run(const GuiWindowCtx *args)
     return ran ? 1 : 2;
 }
 
-// Print and Print Here for the displayed file. Print opens the print's form over the editor, its path the file's own
-// with .pdf after it where the form has none. Print Here prints with the form's settings, and a notice tells where the
-// PDF went or why it failed. 1 where `name` is one of them
-static int window_print_run(const GuiWindowCtx *args)
-{
-    const int here = EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "print-here");
-    if (!here && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "print"))
-    {
-        return 0;
-    }
-    char path[PATH_MAX_LEN];
-    unsigned long long row = 0ULL;
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    if ((key == NULL) || !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window,
-                                     .value_out = path, .row_out = &row))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("print.no-file"), .failed = 1});
-        return 1;
-    }
-    char whole[PATH_MAX_LEN];
-    VerbaLinea pdf = {whole, sizeof(whole), 0ULL};
-    mmgr_line_put(&pdf, (command_line_root() != NULL) ? command_line_root() : "");
-    mmgr_line_ch(&pdf, '/');
-    mmgr_line_put(&pdf, path);
-    mmgr_line_put(&pdf, ".pdf");
-    EMBED_CALL(gui_printform_set, GuiPrintformCfg, .key = key, .title = path,
-               .path = (mmgr_line_finish(&pdf) != 0ULL) ? whole : NULL);
-    if (!here)
-    {
-        EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = &gui_printform_table,
-                   .frame = &args->window->frame);
-        return 1;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int printed = EMBED_CALL(gui_printform_print, GuiPrintformCfg, .err_msg = &err_msg);
-    notice_post(&(NoticesCfg){
-        .text = printed
-                    ? whole
-                    : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.print-failed")),
-        .failed = !printed});
-    return 1;
-}
-
 // The formatter's line width of the editor's file read again where the file is not the one it is for. The file's
 // language comes from its extension, and the width from the project's settings for that language's formatter. A file
 // with no formatter, or no file, has no width
@@ -9977,8 +9928,7 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
             }
             // the pane is there as the window opens, with no slide
             (void)EMBED_CALL(window_sides.follow, SidesCfg, .sides = &args->window->chrome.sides,
-                             .side_menu = &args->window->chrome.side_menu, .still = 1,
-                             .time_ms = clock_milliseconds());
+                             .side_menu = &args->window->chrome.side_menu, .still = 1, .time_ms = clock_milliseconds());
         }
     }
     EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = args->window, .event = GUI_PANE_DISPLAYED);
@@ -10037,8 +9987,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = args->woken);
-    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = window_file_reread,
-               .context = args->window);
+    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .file_reread = window_file_reread, .context = args->window);
     EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = entries);
     EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = entries);
     EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = args->woken);
@@ -10687,13 +10636,14 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     if (foot != NULL)
     {
         // the footer tool is among the tools
-        EMBED_CALL(
-            gui_pane.draw, GuiPaneCfg, .table = foot,
-            .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
-            .frame = &arriving, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-            .palette = palette, .title = command_line_message(g_tools[args->window->chrome.side_menu.panes->foot].label),
-            .tree = (args->window->title != NULL) ? args->window->title : "",
-            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
+                   .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
+                   .frame = &arriving, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
+                   .palette = palette,
+                   .title = command_line_message(g_tools[args->window->chrome.side_menu.panes->foot].label),
+                   .tree = (args->window->title != NULL) ? args->window->title : "",
+                   .cursor_line =
+                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
     else
     {
@@ -11641,8 +11591,7 @@ static int window_item_disabled(const CommandLineItem *item)
     char key[NAME_MAX_LEN];
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        changed = changed || (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) &&
-                              cli_tab_commands_changed(key));
+        changed = changed || (editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) && cli_tab_commands_changed(key));
     }
     const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const int displayed_changed = (displayed != NULL) && cli_tab_commands_changed(displayed);
@@ -11883,8 +11832,7 @@ static void window_palette_rebuild(const GuiWindowCtx *args)
     const CliTheme *const theme = cli_theme_commands_displayed();
     for (unsigned int at = 0u; (theme != NULL) && (at < theme->colors); at += 1u)
     {
-        const unsigned int place =
-            cli_theme_commands_place(theme->color[at].name);
+        const unsigned int place = cli_theme_commands_place(theme->color[at].name);
         if (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette))
         {
             EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = place,
@@ -11936,15 +11884,13 @@ static void window_theme_wish_done(const GuiWindowCtx *args)
     window_theme_row(args);
     EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     // A color put back takes the one of the scheme here. Its setting goes with the next start
-    const Palette *const scheme =
-        EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = cli_theme_commands_scheme());
+    const Palette *const scheme = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = cli_theme_commands_scheme());
     const unsigned int place = cli_theme_commands_place(wish.color);
-    if ((wish.color[0] != '\0') &&
-        (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = scheme)))
+    if ((wish.color[0] != '\0') && (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = scheme)))
     {
-        EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = place,
-                   .color = EMBED_CALL(palette_scheme.color, PaletteCfg, .scheme = cli_theme_commands_scheme(),
-                                       .at = place));
+        EMBED_CALL(
+            window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = place,
+            .color = EMBED_CALL(palette_scheme.color, PaletteCfg, .scheme = cli_theme_commands_scheme(), .at = place));
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
     }
     window->chrome.stages_stale = wish.scheme || window->chrome.stages_stale;

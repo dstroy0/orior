@@ -271,29 +271,6 @@ static void file_open_given(const GuiWindowCtx *args)
     called(word);
 }
 
-// The print's form: the path it got, "(none)" for none. Whether its print works, with why where it does not
-static char s_print_path[PATH_MAX_LEN];
-static int s_prints;
-static const char *s_print_why;
-
-static void printform_set_given(const GuiPrintformCfg *args)
-{
-    (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = s_print_path, .src = (args->path != NULL) ? args->path : "(none)", .cap = sizeof(s_print_path)});
-}
-
-static int printform_print_given(const GuiPrintformCfg *args)
-{
-    mmgr_line_put(args->err_msg, s_prints ? "" : s_print_why);
-    return s_prints;
-}
-
-static void work_open_given(const WorkCfg *args)
-{
-    (void)args;
-    called("print-form");
-}
-
 // the formatter's language of a file, NULL for none, and its width, 0 for none
 static const char *s_format_language;
 static unsigned int s_format_width;
@@ -423,7 +400,6 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     return cell;
 }
 
-static const WorkNs s_test_work = {.open = work_open_given};
 static const CliFormatNs s_test_format = {.language_get = language_get_given};
 static const CliFormatPathLanguageNs s_test_format_width = {.width = width_given};
 static const PathErrMsgNameNs s_test_mount = {.mount = mount_given};
@@ -470,9 +446,6 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #define debug_pane_view s_test_pane_view
 #define window_displayed_key(args_) window_displayed_key_source(args_)
 #define window_file_open(args_) window_file_open_source(args_)
-#define gui_printform_set printform_set_given
-#define gui_printform_print printform_print_given
-#define window_work s_test_work
 #define cli_format_table s_test_format
 #define cli_format_path_language s_test_format_width
 #define path_err_msg_name_internal s_test_mount
@@ -505,9 +478,6 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #undef debug_pane_view
 #undef window_displayed_key
 #undef window_file_open
-#undef gui_printform_set
-#undef gui_printform_print
-#undef window_work
 #undef cli_format_table
 #undef cli_format_path_language
 #undef path_err_msg_name_internal
@@ -579,9 +549,6 @@ void setUp(void)
     s_refused_size = 0u;
     s_filled_after = 0u;
     s_key_given = NULL;
-    s_print_path[0] = '\0';
-    s_prints = 1;
-    s_print_why = "";
     s_format_language = NULL;
     s_format_width = 0u;
     s_mount_refused = 0;
@@ -970,56 +937,6 @@ void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_words_as
     s_calls[0] = '\0';
     TEST_ASSERT_TRUE(debug_ran("attach-address", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" ask-attach-address", s_calls);
-}
-
-// ---- the print ----
-
-// the print's command `name`: what the call returns
-static int print_ran(const char *name)
-{
-    return window_print_run(&(GuiWindowCtx){.window = &s_test_window, .name = name});
-}
-
-void test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_went(void)
-{
-    TEST_ASSERT_FALSE(print_ran("nowhere"));
-    // no key on display, and a key with no file
-    TEST_ASSERT_TRUE(print_ran("print"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("print.no-file"), s_notice);
-    s_key_given = "view-1";
-    s_notice[0] = '\0';
-    TEST_ASSERT_TRUE(print_ran("print"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("print.no-file"), s_notice);
-    displayed("a.c", 0ULL);
-    TEST_ASSERT_TRUE(print_ran("print"));
-    TEST_ASSERT_EQUAL_STRING(" print-form", s_calls);
-    char pdf[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "a.c.pdf", .joined = pdf);
-    TEST_ASSERT_EQUAL_STRING(pdf, s_print_path);
-    TEST_ASSERT_TRUE(print_ran("print-here"));
-    TEST_ASSERT_EQUAL_STRING(pdf, s_notice);
-    // a print that fails, with why and with no why
-    s_prints = 0;
-    s_print_why = "no printer";
-    TEST_ASSERT_TRUE(print_ran("print-here"));
-    TEST_ASSERT_EQUAL_STRING("no printer", s_notice);
-    s_print_why = "";
-    TEST_ASSERT_TRUE(print_ran("print-here"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.print-failed"), s_notice);
-}
-
-void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
-{
-    s_key_given = "view-1";
-    displayed("a.c", 0ULL);
-    s_root = NULL;
-    TEST_ASSERT_TRUE(print_ran("print"));
-    TEST_ASSERT_EQUAL_STRING("/a.c.pdf", s_print_path);
-    static char s_long[PATH_MAX_LEN - 2u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = sizeof(s_long) - 1u});
-    displayed(s_long, 0ULL);
-    TEST_ASSERT_TRUE(print_ran("print"));
-    TEST_ASSERT_EQUAL_STRING("(none)", s_print_path);
 }
 
 // ---- the margin ----

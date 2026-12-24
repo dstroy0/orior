@@ -1,14 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// printform.c: the print's form drawn over the editor, its settings kept for the next print. The print itself goes to
-// the CLI's print with the view's text
+// printform.c: the form of the print drawn over the editor. The CLI holds its settings and prints
+// (print/print_form.h)
 #include "printform.h"
 
-#include "../../../includes/command_line/command_line.h"
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/editor/document.h"
-#include "../../../includes/messages/messages.h"
-#include "../../cli/src/print/print.h"
+#include "../../cli/src/print/print_form.h"
 
 // the rows: the fields path and uri, the paper's choice, the boxes landscape and gray, the fields pages and copies,
 // and the print button
@@ -21,28 +17,9 @@
 #define PRINTFORM_COPIES 6u
 #define PRINTFORM_BUTTON 7u
 #define PRINTFORM_ROWS 8u
-// the max bytes of a field's text with its end
-#define PRINTFORM_FIELD PATH_MAX_LEN
-
-// A field's text and its bytes
-typedef struct
-{
-    char text[PRINTFORM_FIELD];
-    unsigned long long length;
-} PrintformField;
-
-// The form, the process's own. It holds the fields path, uri, pages and copies, and the paper's place among the
-// papers. Then the boxes, the row with the keys, and the view to print with its title
-static PrintformField s_fields[4];
-static unsigned int s_paper;
-static int s_landscape;
-static int s_gray;
+// the row with the keys
 static unsigned int s_focused;
-static char s_key[NAME_MAX_LEN];
-static char s_title[PATH_MAX_LEN];
 
-// the papers in the order a press steps them, as the listing's layout names them
-static const char *const s_papers[2] = {"a4", "letter"};
 // each row's label, its name in the listing's layout, and the print button's text, the command's name
 static const char *const s_labels[PRINTFORM_ROWS] = {"path", "uri",   "paper",  "landscape",
                                                      "gray", "pages", "copies", "print"};
@@ -126,6 +103,7 @@ EMBED_INLINE void printform_row_draw(const PrintformCtx *args)
 {
     const WorkCfg *const work = args->work;
     const Palette *const palette = work->palette;
+    const CliPrintForm *const form = cli_print_form();
     const Rect row = EMBED_CALL(printform_row, PrintformCtx, .work = work, .row = args->row);
     const int label = EMBED_CALL(printform_scaled, PrintformCtx, .work = work, .pixels = GUI_PRINTFORM_LABEL);
     const int pad = EMBED_CALL(printform_scaled, PrintformCtx, .work = work, .pixels = GUI_PRINTFORM_PAD);
@@ -142,7 +120,7 @@ EMBED_INLINE void printform_row_draw(const PrintformCtx *args)
     {
         const int side = EMBED_CALL(printform_scaled, PrintformCtx, .work = work, .pixels = GUI_PRINTFORM_BOX);
         const Rect box = {value.x, row.y + ((row.height - side) / 2), side, side};
-        const int on = (args->row == PRINTFORM_LANDSCAPE) ? s_landscape : s_gray;
+        const int on = (args->row == PRINTFORM_LANDSCAPE) ? form->landscape : form->gray;
         EMBED_CALL(printform_fill, PrintformCtx, .work = work, .rect = box, .color = palette->line);
         EMBED_CALL(printform_fill, PrintformCtx, .work = work,
                    .rect = (Rect){box.x + one, box.y + one, box.width - (2 * one), box.height - (2 * one)},
@@ -152,12 +130,12 @@ EMBED_INLINE void printform_row_draw(const PrintformCtx *args)
     const int button = args->row == PRINTFORM_BUTTON;
     const unsigned int field = EMBED_CALL(printform_field_of, PrintformCtx, .row = args->row);
     const char *const text = button                           ? s_labels[args->row]
-                             : (args->row == PRINTFORM_PAPER) ? s_papers[s_paper]
-                                                              : s_fields[field].text;
+                             : (args->row == PRINTFORM_PAPER) ? form->paper
+                                                              : form->text[field];
     const unsigned long long length = button ? label_length
                                       : (args->row == PRINTFORM_PAPER)
-                                          ? cellul.len(&(CatenaFinitaCfg){.src = s_papers[s_paper], .cap = 8ULL})
-                                          : s_fields[field].length;
+                                          ? cellul.len(&(CatenaFinitaCfg){.src = form->paper, .cap = 8ULL})
+                                          : form->length[field];
     const int keys = (field < 4u) && (s_focused == args->row);
     const Rect frame = button ? (Rect){value.x, value.y, label, value.height} : value;
     EMBED_CALL(printform_fill, PrintformCtx, .work = work, .rect = frame,
@@ -200,102 +178,22 @@ static int printform_hit(const WorkCfg *args)
     return 0;
 }
 
-// The text that the view under the form's key holds, printed with the form's settings. The context is the
-// configuration of gui_printform_print, and its `err_msg` takes why a print failed
-typedef struct
-{
-    const GuiPrintformCfg *print;
-    int printed;
-} PrintformRun;
-
-static void printform_text_printed(const EachTextLengthCfg *args)
-{
-    PrintformRun *const run = args->context;
-    // the copies the field names, 1 where it names none
-    const char *stop = NULL;
-    const unsigned long long copies = cellul.to_ulong(&(TransfiguroCfg){.src = s_fields[3].text, .end = &stop});
-    // the path as typed, under the tree's top where it starts at no root
-    char whole[PATH_MAX_LEN];
-    const char *const root = command_line_root();
-    const int top = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = s_fields[0].text) != 0ULL;
-    if (!top && (root != NULL))
-    {
-        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = s_fields[0].text, .joined = whole);
-    }
-    run->printed = cli_print_document(&(CliPrintTextOutCfg){
-        .title = s_title,
-        .text = args->text,
-        .size = args->length,
-        .paper = s_papers[s_paper],
-        .landscape = s_landscape,
-        .gray = s_gray,
-        .pages = s_fields[2].text,
-        // the copies a field names are far fewer than an unsigned int counts
-        .copies = ((stop != s_fields[3].text) && (copies > 0ULL) && (copies < 1000ULL)) ? (unsigned int)copies : 1u,
-        .uri = s_fields[1].text,
-        .path = (!top && (root != NULL)) ? whole : s_fields[0].text,
-        .err_msg = run->print->err_msg});
-}
-
-int gui_printform_print(const GuiPrintformCfg *args)
-{
-    PrintformRun run = {args, 0};
-    if ((s_fields[0].length == 0ULL) && (s_fields[1].length == 0ULL))
-    {
-        mmgr_line_put(args->err_msg, command_line_message("printform.path-uri-empty"));
-        return 0;
-    }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_key, .each = printform_text_printed,
-                     .context = &run);
-    return run.printed;
-}
-
-void gui_printform_set(const GuiPrintformCfg *args)
-{
-    VerbaLinea key = {s_key, sizeof(s_key), 0ULL};
-    mmgr_line_put(&key, args->key);
-    (void)mmgr_line_finish(&key);
-    VerbaLinea title = {s_title, sizeof(s_title), 0ULL};
-    mmgr_line_put(&title, args->title);
-    (void)mmgr_line_finish(&title);
-    if ((s_fields[0].length == 0ULL) && (args->path != NULL))
-    {
-        VerbaLinea path = {s_fields[0].text, PRINTFORM_FIELD, 0ULL};
-        mmgr_line_put(&path, args->path);
-        s_fields[0].length = mmgr_line_finish(&path);
-    }
-    s_focused = (s_focused < PRINTFORM_ROWS) ? s_focused : PRINTFORM_PATH;
-}
-
-// the print run, a notice of where the PDF went or why it failed
-EMBED_INLINE void printform_printed(const PrintformCtx *args)
-{
-    (void)args;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int printed = gui_printform_print(&(GuiPrintformCfg){.err_msg = &err_msg});
-    notice_post(&(NoticesCfg){.text = printed
-                                          ? ((s_fields[1].length != 0ULL) ? s_fields[1].text : s_fields[0].text)
-                                          : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : s_labels[PRINTFORM_BUTTON]),
-                              .failed = !printed});
-}
-
 // A press on a row: a field takes the keys, the paper steps to the next, a box turns, and the button prints
 static unsigned int printform_press(const WorkCfg *args)
 {
     switch (args->index)
     {
     case PRINTFORM_PAPER:
-        s_paper = (s_paper + 1u) % 2u;
+        cli_print_form_turned(CLI_PRINT_FORM_PAPER);
         break;
     case PRINTFORM_LANDSCAPE:
-        s_landscape = !s_landscape;
+        cli_print_form_turned(CLI_PRINT_FORM_LANDSCAPE);
         break;
     case PRINTFORM_GRAY:
-        s_gray = !s_gray;
+        cli_print_form_turned(CLI_PRINT_FORM_GRAY);
         break;
     case PRINTFORM_BUTTON:
-        EMBED_CALL(printform_printed, PrintformCtx, .work = args);
+        (void)cli_print_form_printed();
         return WORK_CLOSES;
     default:
         s_focused = (args->index < PRINTFORM_ROWS) ? args->index : s_focused;
@@ -308,28 +206,6 @@ static unsigned int printform_wheel(const WorkCfg *args)
 {
     (void)args;
     return WORK_TAKEN;
-}
-
-// The last character of the field with the keys erased: the continuation bytes before its lead byte go with it
-EMBED_INLINE void printform_erased(const PrintformCtx *args)
-{
-    (void)args;
-    // a row with no field, 4, has no text to erase, as for the text typed
-    const unsigned int at = EMBED_CALL(printform_field_of, PrintformCtx, .row = s_focused);
-    if (at >= 4u)
-    {
-        return;
-    }
-    PrintformField *const field = &s_fields[at];
-    while (field->length > 0ULL)
-    {
-        field->length -= 1ULL;
-        if (((unsigned char)field->text[field->length] & 0xC0u) != 0x80u)
-        {
-            break;
-        }
-    }
-    field->text[field->length] = '\0';
 }
 
 // Tab and Down give the keys to the next field, Shift+Tab and Up to the one before. Backspace erases. Enter prints and
@@ -350,30 +226,23 @@ static unsigned int printform_key(const WorkCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
-        EMBED_CALL(printform_erased, PrintformCtx, .work = args);
+        // a row with no text gives 4, which the CLI takes as none
+        cli_print_form_erased(EMBED_CALL(printform_field_of, PrintformCtx, .row = s_focused));
         return WORK_TAKEN;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Enter", .cap = 16ULL}))
     {
-        EMBED_CALL(printform_printed, PrintformCtx, .work = args);
+        (void)cli_print_form_printed();
         return WORK_CLOSES;
     }
     return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}) ? WORK_PASSED : WORK_TAKEN;
 }
 
-// text typed goes after the text of the field with the keys, what passes its bound left off
+// the text typed goes after the text of the field with the keys
 static unsigned int printform_text_typed(const WorkCfg *args)
 {
-    const unsigned int at = EMBED_CALL(printform_field_of, PrintformCtx, .row = s_focused);
-    if (at < 4u)
-    {
-        PrintformField *const field = &s_fields[at];
-        const unsigned long long room = PRINTFORM_FIELD - 1ULL - field->length;
-        const unsigned long long bytes = (args->length < room) ? args->length : room;
-        memor.cpy(&(MemoriaCfg){.dst = field->text + field->length, .src = args->text, .bytes = (embed_word)bytes});
-        field->length += bytes;
-        field->text[field->length] = '\0';
-    }
+    (void)cli_print_form_typed(EMBED_CALL(printform_field_of, PrintformCtx, .row = s_focused), args->text,
+                               args->length);
     return WORK_TAKEN;
 }
 

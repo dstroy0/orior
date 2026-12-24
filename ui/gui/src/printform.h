@@ -8,8 +8,6 @@
 #define GUI_WINDOW_PRINTFORM_H
 #include "../../../includes/window/work.h"
 
-typedef struct GuiPrintformCfg GuiPrintformCfg;
-
 // the sizes in unscaled pixels: a row's height, the label column's width, the padding and a box's side. Then the text
 // size
 #define GUI_PRINTFORM_ROW 26
@@ -17,18 +15,6 @@ typedef struct GuiPrintformCfg GuiPrintformCfg;
 #define GUI_PRINTFORM_PAD 10
 #define GUI_PRINTFORM_BOX 12
 #define GUI_PRINTFORM_SIZE 13u
-
-// The form set for the view under `key`, titled `title`. Its path is `path`, a whole path, where the form has none yet.
-// Then the view under `key` printed with the form's settings as they stand. 1, or 0 with why into `err_msg`
-void gui_printform_set(const GuiPrintformCfg *args);
-int gui_printform_print(const GuiPrintformCfg *args);
-struct GuiPrintformCfg
-{
-    const char *key;
-    const char *title;
-    const char *path;
-    VerbaLinea *err_msg;
-};
 
 // the form's table of the work's views
 extern const WorkTable gui_printform_table;

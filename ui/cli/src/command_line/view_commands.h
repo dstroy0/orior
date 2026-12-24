@@ -9,11 +9,13 @@
 #include "../../../../includes/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 
-// the views that a command opens over the editor: none, a file's changes, a merge's conflicts, and a review
+// the views that a command opens over the editor: none, a file's changes, a merge's conflicts, a review and
+// the form of the print
 #define CLI_VIEW_OVER_NONE 0u
 #define CLI_VIEW_OVER_CHANGES 1u
 #define CLI_VIEW_OVER_CONFLICTS 2u
 #define CLI_VIEW_OVER_REVIEW 3u
+#define CLI_VIEW_OVER_PRINT 4u
 
 // what a command asks of the zoom: nothing, a step in, a step out, or its default
 #define CLI_VIEW_ZOOM_NONE 0u
