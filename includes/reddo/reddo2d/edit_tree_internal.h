@@ -1,0 +1,95 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// edit_tree_internal.h: the new names of the things of a skeleton, which Rename and Duplicate of the tree share
+// (edit_tree_names.c)
+#ifndef REDDO2D_EDIT_TREE_INTERNAL_H
+#define REDDO2D_EDIT_TREE_INTERNAL_H
+
+#include "edit_internal.h"
+#include "edit_tree.h"
+
+// the bytes of ` path ` with the quotes of its name
+#define TREE_PATH_BYTES (REDDO2D_CHAIN_BYTES + 16u)
+// the changes of a line: one for each of its words, and one for a `path` after the last word
+#define TREE_PARTS (REDDO2D_WORDS + 1u)
+
+// How the text of a change goes: as it is, as a name, or as a name after a blank. A name with a blank takes quotes
+#define TREE_PART_TEXT 0u
+#define TREE_PART_NAME 1u
+#define TREE_PART_ADDED 2u
+
+// a change of a line: the bytes of the line that go, the text in their place, and how that text goes
+typedef struct
+{
+    const char *from;
+    const char *to;
+    const char *put;
+    unsigned int how;
+} TreePart;
+
+// The changes of the line on show in the order of the line. `own` is the kind of the thing that the
+// statement or the key is about, 0 where that thing has no new name. `place` is the place of its record. `held` is 1
+// for a key of `deform` or of `sequence` whose attachment has a new name. Last come the texts of a new chain and of a
+// new `path`
+typedef struct
+{
+    TreePart part[TREE_PARTS];
+    unsigned int count;
+    unsigned int own;
+    unsigned int place;
+    int held;
+    char chain[REDDO2D_CHAIN_BYTES];
+    char path[TREE_PATH_BYTES];
+} TreeLine;
+
+// The new names. First come the arguments of the edit and those of the shared text calls. Then come the new chains of
+// the bones, the slots and the constraints. The new names of the other things follow, NULL for one that stays.
+//
+// `path` is the new name of an attachment under a placeholder, which its key `path` holds. `slot_named` is 1 for a
+// `slot` with an attachment that takes a new name. `keeps` is 1 where each image stays. `kept` is a check of the new
+// skeleton against the old one, NULL for none. Last come the line on show, the byte of the text that `out` has, whether
+// a change began, and whether each chain fits
+typedef struct
+{
+    const Reddo2dEditTreeCfg *args;
+    Reddo2dEditCfg edit;
+    char bone[REDDO2D_BONES][REDDO2D_CHAIN_BYTES];
+    char slot[REDDO2D_SLOTS][REDDO2D_CHAIN_BYTES];
+    char constraint[REDDO2D_CONSTRAINTS][REDDO2D_CHAIN_BYTES];
+    const char *event[REDDO2D_EVENTS];
+    const char *skin[REDDO2D_SKINS];
+    const char *animation[REDDO2D_ANIMATIONS];
+    const char *attachment[REDDO2D_ATTACHMENTS];
+    const char *path[REDDO2D_ATTACHMENTS];
+    unsigned char slot_named[REDDO2D_SLOTS];
+    int keeps;
+    int (*kept)(const Reddo2dSkeleton *skeleton, const Reddo2dSkeleton *made);
+    TreeLine line;
+    unsigned int put;
+    int begun;
+    int fits;
+} TreeNames;
+
+// The names of the edit `args` with no new one, on the temporary tier of its owner. NULL where the pool has no cell
+TreeNames *tree_names_begun(const Reddo2dEditTreeCfg *args);
+// 1 where the names `one` and `other` are the same
+int tree_names_same(const char *one, const char *other);
+// the bytes of the name `name`
+size_t tree_names_length(const char *name);
+// The place of the longest front of `name` that names a thing of a kind of `kinds`, a bit for each kind. `whole` is 1
+// where the front can be the name itself. The length of the front goes into `length_out`. REDDO2D_NONE for none
+unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kinds, int whole,
+                              size_t *length_out);
+// `front`, a dot and `link` into `chain`, or `link` alone where `front` is NULL. 1, or 0 where it is too long
+int tree_names_chain_put(const char *front, const char *link, char *chain);
+// The changes of the line `line` of the number `number` into `names`. `animated` is 1 for a line of an animation
+void tree_names_taken(TreeNames *names, StatementLine line, unsigned int number, int animated);
+// the line `line` onto `out` with the changes of the line on show
+void tree_names_line_put(const TreeNames *names, StatementLine line);
+// The run opened at the byte `at` of the line `line`. The text since the last change goes onto `out`, and the change
+// takes the text up to the byte `to`, where the line `next` starts
+void tree_names_opened(TreeNames *names, unsigned int at, unsigned int line, unsigned int to, unsigned int next);
+// 1 where the whole text reads with the run of `out` from its byte `first` in its place
+int tree_names_run_reads(const TreeNames *names, size_t first);
+
+#endif

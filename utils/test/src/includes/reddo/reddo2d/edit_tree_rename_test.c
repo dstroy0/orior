@@ -1,0 +1,239 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// edit_tree_rename_test.c: the check of Rename of the nodes of the tree. One skeleton has each statement that can name
+// another thing. Each case renames some nodes and puts the change into the text, which must read with each new name
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/edit_tree.h"
+#include "../../../../../../includes/reddo/reddo2d/statement.h"
+#include "../../../ui/cli/cli_check.h"
+
+// the cell of the tables of the check, at the alignment of a double, and the bytes of a text
+#define CHECK_CELL_DOUBLES (1u << 16u)
+#define CHECK_TEXT 8192u
+static double s_cell[CHECK_CELL_DOUBLES];
+static Reddo2dSkeleton s_skeleton;
+static char s_text[CHECK_TEXT];
+static unsigned int s_length;
+
+static const char s_whole[] = "skeleton t\n"
+                              "bone root\n"
+                              "bone root.arm x 10 length 10 icon arm\n"
+                              "bone root.arm.hand x 10 length 10\n"
+                              "bone root.goal x 30\n"
+                              "slot root.body attachment sheet\n"
+                              "slot root.arm.hand.glove attachment glove\n"
+                              "slot root.hat attachment hat\n"
+                              "slot root.rail attachment rail\n"
+                              "ik root.arm.reach bones root.arm root.arm.hand target root.goal\n"
+                              "path slide bones root.goal target root.rail\n"
+                              "event step string \"step\"\n"
+                              "placeholder root.hat.cap\n"
+                              "skin default\n"
+                              "attachment root.body.sheet mesh path art hull 4 width 20 height 4\n"
+                              "uvs 0 0 1 0 1 1 0 1\n"
+                              "triangles 0 1 2 0 2 3\n"
+                              "bind root.arm 1 0 0 1 10 0\n"
+                              "bind root.arm.hand 1 0 0 1 20 0\n"
+                              "vertices 1 root.arm -10 0 1 1 root.arm.hand 0 0 1\n"
+                              "vertices 1 root.arm.hand 0 4 1 2 root.arm -10 4 0.5 root.arm.hand -20 4 0.5\n"
+                              "end\n"
+                              "attachment root.body.cut clipping end root.hat\n"
+                              "vertices 0 0 4 0 4 4\n"
+                              "end\n"
+                              "attachment root.rail.rail path\n"
+                              "vertices -1 0 0 0 1 0 9 0 10 0 11 0\n"
+                              "end\n"
+                              "attachment root.hat.hat region width 4 height 4\n"
+                              "end\n"
+                              "skin red bones root.arm.hand ik root.arm.reach\n"
+                              "attachment root.hat.hat region path red-hat width 4 height 4\n"
+                              "attachment root.body.copy linkedmesh parent sheet skin default\n"
+                              "end\n"
+                              "animation walk start 0.5\n"
+                              "time 0\n"
+                              "root.body.deform(sheet)\n"
+                              "vertices 0 1 0 1 0 1 0 1 0 1\n"
+                              "root.body.deform(copy skin red)\n"
+                              "vertices 0 1\n"
+                              "root.rail.draworder(-3)\n"
+                              "event step\n"
+                              "time 0.5\n"
+                              "root.arm.hand.rotate(deg 20) curve stepped\n"
+                              "root.arm.reach.mix(1 0 true false false)\n"
+                              "root.hat.attachment(hat)\n"
+                              "end\n";
+
+// the text of the check read: 1 where it reads
+static int taken(void)
+{
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = s_length,
+                    .counts_out = &counts) != REDDO2D_READ) ||
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+    {
+        return 0;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
+    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_text, .length = s_length,
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+}
+
+static unsigned int length_of(const char *text)
+{
+    // a text of the check is under CHECK_TEXT
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_TEXT);
+}
+
+static int begun(const char *text)
+{
+    s_length = length_of(text);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = text, .bytes = (size_t)s_length + 1u);
+    return taken();
+}
+
+// the byte of the line `line` of the text of the check from 1, or its length for 0
+static unsigned int line_byte(unsigned int line)
+{
+    unsigned int at = 0u;
+    for (unsigned int passed = 1u; (line != 0u) && (passed < line) && (at < s_length); passed += 1u)
+    {
+        at = statement_line(s_text, s_length, at).next;
+    }
+    return (line != 0u) ? at : s_length;
+}
+
+// the place of the thing `name` of the table of names, REDDO2D_NONE for none
+static unsigned int named(const char *name)
+{
+    return EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton, .name = name);
+}
+
+// the attachment `name` of the skin `skin` as a node of the kind `kind`, REDDO2D_NONE for none
+static unsigned int attached(const char *name, const char *skin, unsigned int kind)
+{
+    const unsigned int owner = REDDO2D_SKELETON_INDEX(named(skin));
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < s_skeleton.count.attachments; at += 1u)
+    {
+        const int same = (s_skeleton.attachments[at].skin == owner) &&
+                         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_skeleton.attachments[at].name, .other = name,
+                                     .cap = REDDO2D_CHAIN_BYTES) != EMBED_FALSE);
+        found = same ? REDDO2D_SKELETON_PLACE(kind, at) : found;
+    }
+    return found;
+}
+
+// The `count` nodes at `nodes` with the names at `names` in the text of the check: 1 where the change goes and the new
+// text reads
+static int renamed(const unsigned int *nodes, const char *const *names, unsigned int count, unsigned int options)
+{
+    static char s_change[CHECK_TEXT];
+    static char s_made[CHECK_TEXT];
+    unsigned int places[2] = {0u, 0u};
+    VerbaLinea out = mmgr_line_over(s_change, sizeof(s_change));
+    if (!EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .text = s_text,
+                    .length = s_length, .nodes_read = nodes, .names_read = names, .nodes = count, .options = options,
+                    .out = &out, .places_out = places, .owner = g_view_owner))
+    {
+        return 0;
+    }
+    const unsigned int to = line_byte(places[1]);
+    VerbaLinea all = mmgr_line_over(s_made, sizeof(s_made));
+    (void)mmgr_line_put_n(&all, s_text, line_byte(places[0]));
+    (void)mmgr_line_put_n(&all, s_change, out.at);
+    (void)mmgr_line_put_n(&all, s_text + to, (size_t)s_length - to);
+    (void)mmgr_line_finish(&all);
+    return begun(s_made);
+}
+
+static int renamed_one(unsigned int node, const char *name, unsigned int options)
+{
+    return renamed(&node, &name, 1u, options);
+}
+
+// 1 where the text of the check holds the terminated `part`
+static int said(const char *part)
+{
+    return EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_text, .cap = s_length, .other = part,
+                      .other_len = length_of(part)) != NULL;
+}
+
+static void chain_checked(void)
+{
+    const int ready = begun(s_whole);
+    cli_check(ready && renamed_one(named("root.arm"), "leg", 0u) && !said("root.arm") && said("icon arm\n"),
+              "a bone takes a new name, and its icon stays");
+    cli_check(said("bone root.leg.hand x 10") && said("slot root.leg.hand.glove attachment glove\n") &&
+                  said("ik root.leg.reach bones root.leg root.leg.hand target root.goal\n") &&
+                  said("skin red bones root.leg.hand ik root.leg.reach\n"),
+              "the bones, the slots and the constraints under a bone take its new name");
+    cli_check(said("bind root.leg 1 0 0 1 10 0\nbind root.leg.hand 1 0 0 1 20 0\n") &&
+                  said("vertices 1 root.leg.hand 0 4 1 2 root.leg -10 4 0.5 root.leg.hand -20 4 0.5\n"),
+              "the weights take the new name of a bone");
+    cli_check(said("root.leg.hand.rotate(deg 20) curve stepped\nroot.leg.reach.mix(1 0 true false false)\n"),
+              "the keys take the new name of a bone and keep their curve");
+    cli_check(renamed_one(named("root"), "base", 0u) && !said("root") && said("bone base\n"),
+              "the root takes a new name");
+    (void)begun(s_whole);
+    const unsigned int slots[3] = {named("root.hat"), named("root.rail"), named("root.body")};
+    const char *const names[3] = {"rail", "hat", "torso"};
+    cli_check(renamed(slots, names, 3u, 0u) && said("slot root.rail attachment hat\nslot root.hat attachment rail\n") &&
+                  said("clipping end root.rail\n") && said("target root.hat\n") && said("root.hat.draworder(-3)\n") &&
+                  said("placeholder root.rail.cap\n") && said("root.torso.deform(copy skin red)\n"),
+              "two slots change their names with each other at once");
+}
+
+static void attachment_checked(void)
+{
+    (void)begun(s_whole);
+    cli_check(renamed_one(attached("sheet", "default", REDDO2D_NODE_ATTACHMENT), "cloth", 0u) &&
+                  said("slot root.body attachment cloth\n") && said("root.body.cloth mesh hull 4") &&
+                  said("linkedmesh parent cloth skin default\n") && said("root.body.deform(cloth)\n"),
+              "an attachment takes a new name, and its image follows");
+    cli_check(renamed_one(attached("hat", "default", REDDO2D_NODE_PLACEHOLDER), "crown", REDDO2D_RENAME_KEEP_PATH) &&
+                  said("attachment root.hat.crown region width 4 height 4 path hat\n") &&
+                  said("attachment root.hat.crown region path red-hat width 4 height 4\n") &&
+                  said("root.hat.attachment(crown)\n"),
+              "a placeholder takes a new name in each skin, and the images stay");
+    cli_check(renamed_one(attached("crown", "red", REDDO2D_NODE_ATTACHMENT), "blue-hat", 0u) &&
+                  said("attachment root.hat.crown region path blue-hat width 4 height 4\n"),
+              "an attachment under a placeholder has a name of its own");
+    cli_check(renamed_one(attached("copy", "red", REDDO2D_NODE_PLACEHOLDER), "twin", 0u) &&
+                  said("root.body.twin linkedmesh parent cloth skin default path copy\n") &&
+                  said("root.body.deform(twin skin red)\n"),
+              "an attachment of a skin keeps its image where its placeholder takes a new name");
+    cli_check(!renamed_one(attached("twin", "red", REDDO2D_NODE_PLACEHOLDER), "cloth", 0u),
+              "two placeholders of one slot do not take one name");
+}
+
+static void others_checked(void)
+{
+    (void)begun(s_whole);
+    const unsigned int nodes[4] = {named("step"), named("red"), named("walk"), named("slide")};
+    const char *const names[4] = {"foot/step", "blue", "run", "glide"};
+    cli_check(renamed(nodes, names, 4u, 0u) && said("event foot/step string \"step\"\n") &&
+                  said("event foot/step\ntime 0.5\n") && said("skin blue bones") && said("(copy skin blue)\n") &&
+                  said("animation run start 0.5\n") && said("path glide bones root.goal\n") == 0 &&
+                  said("path glide bones root.goal target root.rail\n"),
+              "an event, a skin, an animation and a constraint take new names at once");
+    (void)begun(s_whole);
+    const unsigned int arm = named("root.arm");
+    cli_check(!renamed_one(named("default"), "plain", 0u) && !renamed_one(arm, "", 0u) &&
+                  !renamed_one(arm, "left arm", 0u) && !renamed_one(arm, "arm(1)", 0u) && !renamed_one(arm, "a..b", 0u),
+              "the skin default stays, and a name with a blank or a bracket is a refusal");
+    cli_check(!renamed_one(arm, "goal", 0u) && !renamed_one(arm, "goal.arm", 0u) && !renamed_one(arm, "arm", 0u),
+              "a name of another thing, a name under another bone and the old name are refusals");
+    cli_check(!renamed_one(named("root.arm.hand"), "rotate", 0u), "a bone does not take the word of its keys");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    chain_checked();
+    attachment_checked();
+    others_checked();
+    return cli_on_check();
+}

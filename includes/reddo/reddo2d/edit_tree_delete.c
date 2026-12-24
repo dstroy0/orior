@@ -92,7 +92,7 @@ static int tree_name_same(const char *one, const char *other)
 static int tree_name_lost(const TreeDelete *tree, unsigned int slot, const char *name)
 {
     const Reddo2dSkeleton *const skeleton = tree->args->skeleton_read;
-    const int keeps = (tree->args->options & REDDO2D_TREE_PLACEHOLDERS) == 0u;
+    const int keeps = (tree->args->options & REDDO2D_DELETE_PLACEHOLDERS) == 0u;
     int lost = 0;
     int stays = tree->gone.slot_lost[slot] == 0u;
     for (unsigned int at = 0u; !stays && (at < skeleton->count.attachments); at += 1u)
@@ -119,20 +119,20 @@ static int tree_nodes_marked(TreeDelete *tree)
     {
         const unsigned int at = REDDO2D_SKELETON_INDEX(tree->args->nodes_read[node]);
         const unsigned int kind = REDDO2D_SKELETON_KIND(tree->args->nodes_read[node]);
-        const unsigned int counts[REDDO2D_TREE_PLACEHOLDER + 1u] = {
+        const unsigned int counts[REDDO2D_NODE_PLACEHOLDER + 1u] = {
             0u,           count->bones,      count->slots,       count->constraints, count->events,
             count->skins, count->animations, count->attachments, count->attachments};
-        fits = (kind <= REDDO2D_TREE_PLACEHOLDER) && (at < counts[kind]) &&
+        fits = (kind <= REDDO2D_NODE_PLACEHOLDER) && (at < counts[kind]) &&
                ((kind != REDDO2D_SKELETON_SKIN) || !tree_name_same(skeleton->skins[at].name, "default"));
         if (!fits)
         {
             return 0;
         }
-        unsigned char *const marks[REDDO2D_TREE_PLACEHOLDER + 1u] = {
+        unsigned char *const marks[REDDO2D_NODE_PLACEHOLDER + 1u] = {
             NULL,       gone->bone,      gone->slot,       gone->constraint, gone->event,
             gone->skin, gone->animation, gone->attachment, gone->attachment};
-        marks[kind][at] = (kind == REDDO2D_TREE_ATTACHMENT) ? TREE_MARKED : TREE_LOST;
-        for (unsigned int other = 0u; (kind == REDDO2D_TREE_PLACEHOLDER) && (other < count->attachments); other += 1u)
+        marks[kind][at] = (kind == REDDO2D_NODE_ATTACHMENT) ? TREE_MARKED : TREE_LOST;
+        for (unsigned int other = 0u; (kind == REDDO2D_NODE_PLACEHOLDER) && (other < count->attachments); other += 1u)
         {
             const Reddo2dAttachment *const one = &skeleton->attachments[other];
             const int same = (one->slot == skeleton->attachments[at].slot) &&
@@ -223,7 +223,7 @@ static int tree_attachment_leaves(const TreeDelete *tree, unsigned int at)
     const Reddo2dSkeleton *const skeleton = tree->args->skeleton_read;
     const Reddo2dAttachment *const one = &skeleton->attachments[at];
     int leaves =
-        (tree->gone.attachment[at] == TREE_LEAVES) && ((tree->args->options & REDDO2D_TREE_PLACEHOLDERS) == 0u);
+        (tree->gone.attachment[at] == TREE_LEAVES) && ((tree->args->options & REDDO2D_DELETE_PLACEHOLDERS) == 0u);
     for (unsigned int other = 0u; leaves && (other < skeleton->count.attachments); other += 1u)
     {
         const Reddo2dAttachment *const has = &skeleton->attachments[other];
@@ -736,14 +736,14 @@ static void tree_order_put(const TreeDelete *tree, const TreeChange *change)
     const Reddo2dSkeleton *const skeleton = tree->args->skeleton_read;
     long long places[REDDO2D_SLOTS];
     unsigned int order[REDDO2D_SLOTS];
-    // the slots that stay, and the place of each `slot` among them
-    unsigned int slots[REDDO2D_SLOTS];
+    // the names of the slots that stay, and the place of each `slot` among them
+    const char *slots[REDDO2D_SLOTS];
     unsigned int now[REDDO2D_SLOTS];
     unsigned int count = 0u;
     for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
     {
         places[slot] = DRAW_ORDER_UNMOVED;
-        slots[count] = slot;
+        slots[count] = skeleton->slots[slot].name;
         now[slot] = count;
         count += (tree->gone.slot[slot] == 0u) ? 1u : 0u;
     }

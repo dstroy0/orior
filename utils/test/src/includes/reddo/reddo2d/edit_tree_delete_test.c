@@ -207,12 +207,12 @@ static void slot_checked(void)
 static void attachment_checked(void)
 {
     (void)begun(s_whole);
-    const unsigned int sheet = attached("sheet", REDDO2D_TREE_ATTACHMENT);
+    const unsigned int sheet = attached("sheet", REDDO2D_NODE_ATTACHMENT);
     cli_check(deleted(&sheet, 1u, 0u) && !said("sheet") && !said("deform") && (s_gone.linked_meshes == 1u) &&
                   said("slot root.body\n") && said("placeholder root.body.copy\nskin red"),
               "a linked mesh goes with its source mesh, and its name stays as a placeholder");
     (void)begun(s_whole);
-    const unsigned int hat = attached("hat", REDDO2D_TREE_PLACEHOLDER);
+    const unsigned int hat = attached("hat", REDDO2D_NODE_PLACEHOLDER);
     cli_check(deleted(&hat, 1u, 0u) && !said("placeholder") && !said("root.hat.") && said("slot root.hat\n") &&
                   (s_gone.attachment_keys == 1u),
               "a placeholder goes with its attachment in each skin and with the keys that show it");
@@ -226,7 +226,7 @@ static void others_checked(void)
                   said("placeholder root.body.copy\n") && said("root.hat.attachment(hat)\n"),
               "a skin goes, and its names stay as placeholders");
     (void)begun(s_whole);
-    cli_check(deleted(&red, 1u, REDDO2D_TREE_PLACEHOLDERS) && !said("placeholder") && !said("hat.attachment") &&
+    cli_check(deleted(&red, 1u, REDDO2D_DELETE_PLACEHOLDERS) && !said("placeholder") && !said("hat.attachment") &&
                   (s_gone.attachment_keys == 1u),
               "a skin goes with its placeholders, and the keys that show them go");
     (void)begun(s_whole);

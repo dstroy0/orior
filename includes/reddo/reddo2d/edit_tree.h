@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_tree.h: the edits of the selected nodes of the tree of Spine, any count of them and of any type. Each edit is
-// one run of the text. Delete is in edit_tree_delete.c
+// one run of the text. Delete is in edit_tree_delete.c, Rename is in edit_tree_rename.c, and Duplicate is in
+// edit_tree_duplicate.c
 #ifndef REDDO2D_EDIT_TREE_H
 #define REDDO2D_EDIT_TREE_H
 
@@ -9,15 +10,26 @@
 
 typedef struct Reddo2dEditTreeCfg Reddo2dEditTreeCfg;
 
-// The kinds of a node that no name of the table of names gives, after the kinds of skeleton.h. The index of an
+// The kinds of a node that no name of the table of names gives, after the kinds of skeleton.h. The rows of the tree
+// have kinds of their own (tree.h). The index of an
 // attachment is its place in the table of attachments. A placeholder is each attachment of one name in one `slot`, and
 // its index is the place of one of them
-#define REDDO2D_TREE_ATTACHMENT 7u
-#define REDDO2D_TREE_PLACEHOLDER 8u
+#define REDDO2D_NODE_ATTACHMENT 7u
+#define REDDO2D_NODE_PLACEHOLDER 8u
 
 // The option of Delete of a skin that deletes the skin placeholders that no other skin fills. Without it, each of them
 // stays as a statement `placeholder`
-#define REDDO2D_TREE_PLACEHOLDERS 1u
+#define REDDO2D_DELETE_PLACEHOLDERS 1u
+
+// The option of Rename that keeps the image of a region or a mesh of the skin `default`. Its `path` takes the old name
+// where it has none. Without the option, the statement loses its `path`, and the new name gives the image
+#define REDDO2D_RENAME_KEEP_PATH 2u
+
+// The options of Duplicate besides REDDO2D_DUPLICATE_KEYS (edit.h), which copies the keys of the constraints and those
+// of `deform` and `sequence` of the attachments. Constraints copies each constraint whose bones all take a copy. Bones
+// copies the bones and the target of a constraint
+#define REDDO2D_DUPLICATE_CONSTRAINTS 16u
+#define REDDO2D_DUPLICATE_BONES 32u
 
 // What a delete takes away besides the nodes that it names, for the message of the editor
 typedef struct
@@ -43,6 +55,35 @@ typedef struct
 // can be NULL. 1, or 0 where the nodes give no change, where they name the skin `default`, where `out` is full or where
 // the pool of `owner` has no cell
 int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args);
+// Rename of Spine for the `nodes` nodes at `nodes_read`, each with its new name at `names_read`. The name of a bone, a
+// `slot` or a constraint is the part of its chain after the bone that it is under. Each statement and each key that
+// names one of the nodes takes the new name, and so does each chain under it. Two nodes can take each other's names.
+//
+// A placeholder takes its new name in each skin, and the attachments in the skins keep their images. An attachment of
+// the skin `default` takes its name as a placeholder does. A region or a mesh of another skin has a name of its own as
+// in Spine, and its `path` holds that name.
+//
+// A bone, a `slot` and a constraint do not take the word of a timeline, as a key of the parent would then name them.
+//
+// The change goes onto `out` and into `places_out` as that of Delete does. 1, or 0 where a name is empty, has a blank,
+// a bracket, a comma or a quote, or is the name of another thing. 0 too where a thing gets another parent by its name,
+// and where a node is the skin `default`. The last two are no change, and no room in `out` or in the pool of `owner`
+int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args);
+// Duplicate of Spine for the `nodes` nodes at `nodes_read`. A copy takes the name of its source and the first number
+// from 2 that no thing has. The name of the copy of each node goes into its row of `names_out`. The row is empty for a
+// node under another node that takes a copy.
+//
+// - A bone takes the bones, the slots and the attachments under it with it, and each of their keys.
+// - The weights, the clips and the constraints of the copies use the new bones and the new slots. A constraint keeps
+//   its bones where one of them takes no copy.
+// - The new bones and constraints are in the skins of their sources.
+// - An attachment takes its copy in its own skin, and a placeholder takes one in each skin. The images stay.
+// - The new slots draw right over their sources, and in each key of the draw order too.
+//
+// The change goes onto `out` and into `places_out` as that of Delete does. 1, or 0 where a node
+// is a skin or a bone with no parent, or where a name is too long. 0 too where the new text does not read, and
+// where `out` or the pool of `owner` is full
+int reddo2d_edit_tree_duplicated(const Reddo2dEditTreeCfg *args);
 
 struct Reddo2dEditTreeCfg
 {
@@ -51,6 +92,8 @@ struct Reddo2dEditTreeCfg
     const char *text;
     unsigned int length;
     const unsigned int *nodes_read;
+    const char *const *names_read;
+    char (*names_out)[REDDO2D_CHAIN_BYTES];
     unsigned int nodes;
     unsigned int options;
     VerbaLinea *out;
@@ -62,10 +105,14 @@ struct Reddo2dEditTreeCfg
 typedef struct
 {
     int (*deleted)(const Reddo2dEditTreeCfg *args);
+    int (*renamed)(const Reddo2dEditTreeCfg *args);
+    int (*duplicated)(const Reddo2dEditTreeCfg *args);
 } Reddo2dEditTreeNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted);
+EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, renamed, duplicated);
 EMBED_TABLE_STORAGE Reddo2dEditTreeNs reddo2d_edit_tree EMBED_UNUSED = {
     .deleted = reddo2d_edit_tree_deleted,
+    .renamed = reddo2d_edit_tree_renamed,
+    .duplicated = reddo2d_edit_tree_duplicated,
 };
 
 #endif

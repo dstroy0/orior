@@ -130,12 +130,14 @@ static void order_key_put(const OrderWalk *walk, const OrderKey *key)
     }
     unsigned int order[REDDO2D_SLOTS];
     draw_order_made(places, slots, order);
+    const char *names[REDDO2D_SLOTS];
     for (unsigned int place = 0u; place < slots; place += 1u)
     {
         order[place] = walk->place[order[place]];
+        names[place] = skeleton->slots[walk->args->order_read[place]].name;
     }
     unsigned int lines = 0u;
-    draw_order_put(skeleton, order, walk->args->order_read, slots, walk->args->out, &lines);
+    draw_order_put(skeleton, order, names, slots, walk->args->out, &lines);
 }
 
 int reddo2d_dopesheet_reordered(const Reddo2dDopesheetCfg *args)

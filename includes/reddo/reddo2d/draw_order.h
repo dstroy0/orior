@@ -19,8 +19,8 @@ void draw_order_made(const long long *places, unsigned int slots, unsigned int *
 // `slot`, and DRAW_ORDER_UNMOVED for each other one. The answer is the count of the moved slots
 unsigned int draw_order_moves(const unsigned int *order, unsigned int slots, long long *places_out);
 // The `draworder` statements that give the order `order` of `count` slots onto `out`, and the count of their lines into
-// `lines`. `slots` has the place of each of them in the table of `skeleton`, NULL where the places are the same
-void draw_order_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, const unsigned int *slots,
+// `lines`. `names` has the chain of each of them, NULL where they are the slots of `skeleton`
+void draw_order_put(const Reddo2dSkeleton *skeleton, const unsigned int *order, const char *const *names,
                     unsigned int count, VerbaLinea *out, unsigned int *lines);
 // 1 where `order` holds each of the `slots` slots once
 int draw_order_whole(const unsigned int *order, unsigned int slots);
