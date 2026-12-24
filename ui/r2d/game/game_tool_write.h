@@ -13,7 +13,7 @@
 #define TOOL_ADDED_BYTES 256u
 
 // The write of a line. First the instance, its object, and its new values with the bits of those that go in. Then the
-// text that goes in, and the span that it replaces
+// text that goes in, the keys of the line, and the span that it replaces
 typedef struct
 {
     const Reddo2dPlacement *placement;
@@ -21,6 +21,7 @@ typedef struct
     const double *value;
     unsigned int written;
     char put[TOOL_LINE_BYTES + TOOL_ADDED_BYTES];
+    Reddo2dGameKey keys[REDDO2D_GAME_KEYS];
     GameReplace replace;
 } GameToolEntry;
 
@@ -46,5 +47,9 @@ unsigned int game_tool_next(const GameToolEntry *entry, const Reddo2dGameKey *ke
 
 // 1 where the line has no key for the value `value` and needs one, as the object has another value
 int game_tool_needed(const GameToolEntry *entry, const Reddo2dGameKey *keys, unsigned int value);
+
+// The new values laid against the line of the instance, inside the call that reads the text. The context is a
+// GameToolEntry
+void game_tool_line_read(const EachTextLengthCfg *args);
 
 #endif
