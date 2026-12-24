@@ -1,0 +1,47 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_vertex_number.h: the numbers of the tools on an attachment with vertices, for the number fields of the
+// toolbar. The calls hold no state (skeleton_vertex_number.c)
+#ifndef R2D_SKELETON_VERTEX_NUMBER_H
+#define R2D_SKELETON_VERTEX_NUMBER_H
+#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/reddo/reddo2d/edit.h"
+
+typedef struct R2dSkeletonVertexNumberCfg R2dSkeletonVertexNumberCfg;
+
+// The numbers of the attachment whose vertices `vertices_read` has in the pose `pose_read`, into `drag_out`. Its place
+// is the centroid of the vertices with a bit in `picks_read`. With NULL or no bit, it is that of the hull of a mesh, or
+// of all the vertices of another attachment. A whole mesh has the turn and the scale of its statement with `setup`
+// at 1. 1, or 0 where the bone of its `slot` has no scale
+int r2d_skeleton_vertex_number_read(const R2dSkeletonVertexNumberCfg *args);
+// The drag of the tool `tool` that takes the numbers `from_read` to `to_read` under the bone `parent_read`, from the
+// origin of the tool. The press goes into `press_out`, and the last place into `place_out`. 1, or 0 for a scale of 0
+int r2d_skeleton_vertex_number_moved(const R2dSkeletonVertexNumberCfg *args);
+
+struct R2dSkeletonVertexNumberCfg
+{
+    const Reddo2dPose *pose_read;
+    const Reddo2dEditVertices *vertices_read;
+    const unsigned long long *picks_read;
+    int setup;
+    Reddo2dEditDrag *drag_out;
+    unsigned int tool;
+    const Reddo2dEditMatrix *parent_read;
+    const Reddo2dPoseValues *from_read;
+    const Reddo2dPoseValues *to_read;
+    float *press_out;
+    float *place_out;
+};
+
+typedef struct
+{
+    int (*read)(const R2dSkeletonVertexNumberCfg *args);
+    int (*moved)(const R2dSkeletonVertexNumberCfg *args);
+} R2dSkeletonVertexNumberNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonVertexNumberNs, read, moved);
+EMBED_TABLE_STORAGE R2dSkeletonVertexNumberNs r2d_skeleton_vertex_number EMBED_UNUSED = {
+    .read = r2d_skeleton_vertex_number_read,
+    .moved = r2d_skeleton_vertex_number_moved,
+};
+
+#endif

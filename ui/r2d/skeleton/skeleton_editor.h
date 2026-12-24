@@ -46,6 +46,7 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
+#include "skeleton_bone_fact.h"
 #include "skeleton_choose.h"
 #include "skeleton_color.h"
 #include "skeleton_constraint_rule.h"
@@ -388,14 +389,6 @@ typedef struct
     int open;
     unsigned int bone;
 } R2dSkeletonPosition;
-
-// the color 0xRRGGBBAA of a bone, 1 where a constraint moves it, and its icon, empty for the shape of a bone
-typedef struct
-{
-    unsigned int color;
-    unsigned int constrained;
-    char icon[REDDO2D_CHAIN_BYTES];
-} R2dSkeletonBoneLook;
 
 // The properties of the bone of the cursor. `offered` is 0 where the selection has no bone. Then come a bit for each
 // property that is on, and one for each that takes no press. Last come the text of the length, and 1 where it takes no

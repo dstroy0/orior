@@ -33,15 +33,18 @@
 #include "skeleton_deform.h"
 #include "skeleton_graph_store.h"
 #include "skeleton_plot.h"
+#include "skeleton_separate.h"
 #include "skeleton_sequence.h"
 #include "skeleton_sheet_view.h"
 #include "skeleton_skin_link.h"
+#include "skeleton_slot_order.h"
 #include "skeleton_sorted.h"
 #include "skeleton_timeline_key.h"
 #include "skeleton_transform_copy.h"
 #include "skeleton_tree_find.h"
 #include "skeleton_tree_fold.h"
 #include "skeleton_tree_search.h"
+#include "skeleton_vertex_number.h"
 #include "skeleton_vertex_text.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -2850,17 +2853,6 @@ static void skeleton_editor_bone_color_released(void)
 // the places after the point of a length, as a factor
 #define BONE_KEYS_PLACES 100.0
 
-// The properties of a bone as the text gives them. `bound` is 1 for a bone of an IK constraint
-typedef struct
-{
-    unsigned int inherit;
-    int bound;
-    int named;
-    int selects;
-    int rooted;
-    float length;
-} BoneKeysRead;
-
 // the write of a key: its word, and the word of the value for each bone, NULL for the default
 typedef struct
 {
@@ -2871,7 +2863,7 @@ typedef struct
     R2dSkeletonRun run;
 } BoneKeysWrite;
 
-static BoneKeysRead s_bone_keys[REDDO2D_BONES];
+static R2dSkeletonBoneFact s_bone_keys[REDDO2D_BONES];
 static unsigned int s_bone_keys_count;
 static R2dSkeletonBoneLook s_bone_looks[REDDO2D_BONES];
 // the length on show, and the new length of each bone of a write
@@ -2881,39 +2873,8 @@ static char s_bone_lengths[REDDO2D_BONES][R2D_SKELETON_FIELD_BYTES];
 static void skeleton_editor_bone_keys_read(const Reddo2dSkeleton *skeleton)
 {
     s_bone_keys_count = skeleton->count.bones;
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        const double *const value = skeleton->bones[at].value;
-        s_bone_keys[at] = (BoneKeysRead){// a code of REDDO2D_INHERIT_* is a small whole number
-                                         .inherit = (unsigned int)value[REDDO2D_BONE_INHERIT],
-                                         .named = value[REDDO2D_BONE_NAME] != 0.0,
-                                         .selects = value[REDDO2D_BONE_SELECT] != 0.0,
-                                         .rooted = skeleton->bones[at].parent == REDDO2D_NONE,
-                                         // a length of a few thousand pixels fits a float
-                                         .length = (float)value[REDDO2D_BONE_LENGTH]};
-    }
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        // a color of eight digits fits an unsigned int
-        s_bone_looks[at].color = (unsigned int)skeleton->bones[at].value[REDDO2D_BONE_COLOR];
-        s_bone_looks[at].constrained = 0u;
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_bone_looks[at].icon, .src = skeleton->bones[at].icon,
-                   .cap = REDDO2D_CHAIN_BYTES);
-    }
-    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
-    {
-        const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
-        const int chained = constraint->kind == REDDO2D_CONSTRAINT_IK;
-        for (unsigned int link = 0u; link < constraint->links; link += 1u)
-        {
-            const unsigned int bone = REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link + link]);
-            if (bone < skeleton->count.bones)
-            {
-                s_bone_keys[bone].bound |= chained;
-                s_bone_looks[bone].constrained = 1u;
-            }
-        }
-    }
+    EMBED_CALL(r2d_skeleton_bone_fact.read, R2dSkeletonBoneFactCfg, .skeleton_read = skeleton, .facts_out = s_bone_keys,
+               .looks_out = s_bone_looks);
 }
 
 static int skeleton_editor_bone_named(unsigned int bone)
@@ -3139,7 +3100,7 @@ static void skeleton_editor_bone_keys_shown(R2dSkeletonBoneShown *shown_out)
     {
         return;
     }
-    const BoneKeysRead *const read = &s_bone_keys[lead];
+    const R2dSkeletonBoneFact *const read = &s_bone_keys[lead];
     const unsigned int checks = EMBED_CALL(reddo2d_edit_bone.checks, Reddo2dEditCfg,
                                            .options = skeleton_editor_inherit_shown(lead, read->inherit));
     const int setup = s_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP;
@@ -6528,23 +6489,12 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
 // A `slot` has its place in the text as its number in the editor. A new order gives the slots new numbers, and an undo
 // gives them back. Thus each read of the tree finds the picked slots again by their names
 
-// the bytes of a statement of a key of the draw order past the name of its `slot`, at most
-#define DRAWN_ADDS 32u
-
-// a move of a `slot` by a key of the active animation: its frame, its `slot`, and its places
-typedef struct
-{
-    unsigned int frame;
-    unsigned int slot;
-    long long places;
-} DrawnMove;
-
 // First come the moves of the keys, with their count. Then come the names of the slots of the text, with their count,
 // and the row of Draw Order, REDDO2D_NONE for none. Then comes the order of a change, the `slot` at each place. Last
 // come whether a change waits for a key, and whether the next put of keys keys it
 typedef struct
 {
-    DrawnMove moves[R2D_SKELETON_EDITOR_SHEET_KEYS];
+    R2dSkeletonSlotMove moves[R2D_SKELETON_EDITOR_SHEET_KEYS];
     unsigned int move_count;
     char names[REDDO2D_SLOTS][REDDO2D_CHAIN_BYTES];
     unsigned int slots;
@@ -6561,22 +6511,9 @@ static void skeleton_editor_drawn_followed(const Reddo2dSkeleton *skeleton)
     SkeletonEditor *const editor = &s_skeleton_editor;
     SkeletonDrawn *const drawn = &s_drawn;
     unsigned int places[REDDO2D_SLOTS];
-    int moved = 0;
-    for (unsigned int slot = 0u; slot < drawn->slots; slot += 1u)
-    {
-        const char *const name = drawn->names[slot];
-        const int stays =
-            (slot < skeleton->count.slots) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->slots[slot].name,
-                                                         .other = name, .cap = REDDO2D_CHAIN_BYTES);
-        const unsigned int found =
-            stays ? REDDO2D_NONE
-                  : EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
-        // a `slot` with a new name keeps its number
-        const int renumbered = (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == REDDO2D_SKELETON_SLOT);
-        places[slot] = renumbered ? REDDO2D_SKELETON_INDEX(found) : slot;
-        moved = moved || renumbered;
-    }
-    if (moved)
+    if (EMBED_CALL(r2d_skeleton_slot_order.renumbered, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton,
+                   .names_read = (const char (*)[REDDO2D_CHAIN_BYTES])drawn->names, .slots = drawn->slots,
+                   .order_out = places))
     {
         editor->slot_picked = (editor->slot_picked < drawn->slots) ? places[editor->slot_picked] : editor->slot_picked;
         editor->slot_first = (editor->slot_first < drawn->slots) ? places[editor->slot_first] : editor->slot_first;
@@ -6599,59 +6536,30 @@ static void skeleton_editor_drawn_rows(void)
 
 static void skeleton_editor_drawn_keys(const Reddo2dSkeleton *skeleton, unsigned int animation)
 {
-    const Reddo2dAnimation *const held = &skeleton->animations[animation];
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; (at < held->keys) && (count < R2D_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
-    {
-        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
-        if (key->timeline == REDDO2D_TIMELINE_DRAWORDER)
-        {
-            // a place in the draw order is a whole number far inside 32 bits
-            s_drawn.moves[count] = (DrawnMove){skeleton_editor_key_place(skeleton, key),
-                                               REDDO2D_SKELETON_INDEX(key->target), (long long)key->value[0]};
-            count += 1u;
-        }
-    }
-    s_drawn.move_count = count;
+    s_drawn.move_count =
+        EMBED_CALL(r2d_skeleton_slot_order.keys, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton,
+                   .animation = animation, .moves_out = s_drawn.moves, .room = R2D_SKELETON_EDITOR_SHEET_KEYS);
 }
 
 // The place of the last key of the draw order up to the place on show, REDDO2D_NONE for none
 static unsigned int drawn_key_frame(void)
 {
-    unsigned int found = REDDO2D_NONE;
-    const unsigned int shown = skeleton_editor_place();
-    for (unsigned int at = 0u; skeleton_editor_inherit_animates() && (at < s_drawn.move_count); at += 1u)
-    {
-        const unsigned int frame = s_drawn.moves[at].frame;
-        found = ((frame <= shown) && ((found == REDDO2D_NONE) || (frame > found))) ? frame : found;
-    }
-    return found;
+    return EMBED_CALL(r2d_skeleton_slot_order.last, R2dSkeletonSlotOrderCfg, .moves_read = s_drawn.moves,
+                      .count = skeleton_editor_inherit_animates() ? s_drawn.move_count : 0u,
+                      .place = skeleton_editor_place());
 }
 
 // the order on show into `order`, the `slot` at each place, with the change that no key holds
 static void drawn_order_shown(unsigned int *order)
 {
     const SkeletonDrawn *const drawn = &s_drawn;
-    const unsigned int frame = drawn_key_frame();
-    long long places[REDDO2D_SLOTS];
-    for (unsigned int slot = 0u; slot < drawn->slots; slot += 1u)
-    {
-        places[slot] = DRAW_ORDER_UNMOVED;
-    }
-    for (unsigned int at = 0u; (frame != REDDO2D_NONE) && (at < drawn->move_count); at += 1u)
-    {
-        const DrawnMove *const move = &drawn->moves[at];
-        if ((move->frame == frame) && (move->slot < drawn->slots))
-        {
-            places[move->slot] = (long long)move->slot + move->places;
-        }
-    }
     if (drawn->changed && draw_order_whole(drawn->change, drawn->slots))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = order, .src = drawn->change, .bytes = sizeof(drawn->change));
         return;
     }
-    draw_order_made(places, drawn->slots, order);
+    EMBED_CALL(r2d_skeleton_slot_order.shown, R2dSkeletonSlotOrderCfg, .moves_read = drawn->moves,
+               .count = drawn->move_count, .place = drawn_key_frame(), .slots = drawn->slots, .order_out = order);
 }
 
 static void skeleton_editor_drawn_states(void)
@@ -6762,32 +6670,6 @@ typedef struct
     unsigned int line;
 } DrawnSetup;
 
-// The bytes that the keys of the draw order of `skeleton` take in their new form, at most. Each key can move each
-// `slot`, and a new time begins a key
-static size_t drawn_keys_room(const Reddo2dSkeleton *skeleton)
-{
-    size_t each = 0u;
-    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
-    {
-        each += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = skeleton->slots[slot].name, .cap = REDDO2D_CHAIN_BYTES) +
-                DRAWN_ADDS;
-    }
-    size_t keys = 0u;
-    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
-    {
-        const Reddo2dAnimation *const animation = &skeleton->animations[at];
-        double time = -1.0;
-        for (unsigned int place = 0u; place < animation->keys; place += 1u)
-        {
-            const Reddo2dKey *const key = &skeleton->keys[animation->first_key + place];
-            const int begins = (key->timeline == REDDO2D_TIMELINE_DRAWORDER) && (key->time != time);
-            keys += begins ? 1u : 0u;
-            time = begins ? key->time : time;
-        }
-    }
-    return keys * each;
-}
-
 // the `slot` statements and the keys of the draw order as one run
 static void drawn_setup_made(const Reddo2dSkeleton *skeleton, void *context)
 {
@@ -6798,7 +6680,9 @@ static void drawn_setup_made(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     // the last line can have no line end, and each `slot` statement takes one
-    const size_t room = (size_t)setup->run.length + drawn_keys_room(skeleton) + 1u;
+    const size_t room = (size_t)setup->run.length +
+                        EMBED_CALL(r2d_skeleton_slot_order.room, R2dSkeletonSlotOrderCfg, .skeleton_read = skeleton) +
+                        1u;
     setup->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
     if (setup->run.cell == NULL)
     {
@@ -6821,22 +6705,11 @@ static int drawn_moved(unsigned int slot, unsigned int place)
     SkeletonEditor *const editor = &s_skeleton_editor;
     unsigned int order[REDDO2D_SLOTS] = {0u};
     drawn_order_shown(order);
-    unsigned int from = 0u;
-    while ((from < s_drawn.slots) && (order[from] != slot))
-    {
-        from += 1u;
-    }
-    if ((from >= s_drawn.slots) || (place >= s_drawn.slots) || (from == place))
+    if (!EMBED_CALL(r2d_skeleton_slot_order.moved, R2dSkeletonSlotOrderCfg, .order_out = order, .slots = s_drawn.slots,
+                    .slot = slot, .place = place))
     {
         return 0;
     }
-    while (from != place)
-    {
-        const unsigned int next = (from < place) ? (from + 1u) : (from - 1u);
-        order[from] = order[next];
-        from = next;
-    }
-    order[place] = slot;
     if (editor->mode != R2D_SKELETON_EDITOR_SETUP)
     {
         return skeleton_editor_inherit_animates() && drawn_changed(order, 0);
@@ -16373,16 +16246,7 @@ static void skeleton_editor_selects_cleared(void)
 // The keys of X and of Y in the text say that a bone has Separate on. A bone with no key of the tool has no such place
 // in the text. The editor then holds the check, up to a change of the animation or of the file
 
-// A bit for each tool of each bone whose keys hold X and Y apart. Then 1 for each `slot` whose keys hold the color
-// and the alpha apart. Last is the animation that they belong to
-typedef struct
-{
-    unsigned int tools[REDDO2D_BONES];
-    unsigned int faded[REDDO2D_SLOTS];
-    char animation[REDDO2D_CHAIN_BYTES];
-} SkeletonSeparate;
-
-static SkeletonSeparate s_separate;
+static R2dSkeletonSeparate s_separate;
 
 static void skeleton_editor_separate_cleared(void)
 {
@@ -16391,45 +16255,9 @@ static void skeleton_editor_separate_cleared(void)
 
 static void skeleton_editor_separate_read(const Reddo2dSkeleton *skeleton, unsigned int animation)
 {
-    const Reddo2dAnimation *const held = &skeleton->animations[animation];
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_separate.animation, .other = held->name,
-                    .cap = REDDO2D_CHAIN_BYTES))
-    {
-        skeleton_editor_separate_cleared();
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_separate.animation, .src = held->name,
-                   .cap = REDDO2D_CHAIN_BYTES);
-    }
-    unsigned int apart[REDDO2D_BONES] = {0u};
-    unsigned int joined[REDDO2D_BONES] = {0u};
-    // for each `slot`, 1 for a key of the color with its alpha, and 2 for a key of one of them
-    unsigned int colors[REDDO2D_SLOTS] = {0u};
-    for (unsigned int at = 0u; at < held->keys; at += 1u)
-    {
-        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
-        const unsigned int tool = EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = key->timeline);
-        const unsigned int bone = REDDO2D_SKELETON_INDEX(key->target);
-        if ((REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_BONE) && (tool != REDDO2D_NONE) &&
-            (bone < REDDO2D_BONES))
-        {
-            unsigned int *const bits = (R2D_SKELETON_KEY_AXIS(key->timeline) != 0u) ? apart : joined;
-            bits[bone] |= 1u << tool;
-        }
-        const int color = (key->timeline >= REDDO2D_TIMELINE_RGBA) && (key->timeline <= REDDO2D_TIMELINE_RGB2);
-        const int whole = (key->timeline == REDDO2D_TIMELINE_RGBA) || (key->timeline == REDDO2D_TIMELINE_RGBA2);
-        if (color && (bone < REDDO2D_SLOTS))
-        {
-            // the target of a color key is a `slot`, and its place is that of the `slot`
-            colors[bone] |= whole ? 1u : 2u;
-        }
-    }
-    for (unsigned int bone = 0u; bone < REDDO2D_BONES; bone += 1u)
-    {
-        s_separate.tools[bone] = (s_separate.tools[bone] & ~joined[bone]) | apart[bone];
-    }
-    for (unsigned int slot = 0u; slot < REDDO2D_SLOTS; slot += 1u)
-    {
-        s_separate.faded[slot] = (colors[slot] != 0u) ? (colors[slot] >> 1u) : s_separate.faded[slot];
-    }
+    const R2dSkeletonSeparate before = s_separate;
+    EMBED_CALL(r2d_skeleton_separate.followed, R2dSkeletonSeparateCfg, .skeleton_read = skeleton,
+               .animation = animation, .before_read = &before, .after_out = &s_separate);
 }
 
 static unsigned int skeleton_editor_separate_tools(unsigned int bone)
@@ -16526,10 +16354,11 @@ int r2d_skeleton_bone_keys_separated(const R2dSkeletonEditorCfg *args)
     }
     const int written = separate_written(&press);
     // a write that the view refuses leaves each check as it was
-    for (unsigned int bone = 0u; (written || !press.changed) && (bone < REDDO2D_BONES); bone += 1u)
+    if (written || !press.changed)
     {
-        const unsigned int own = (((press.picks[bone / 64u] >> (bone % 64u)) & 1ULL) != 0ULL) ? bit : 0u;
-        s_separate.tools[bone] = (s_separate.tools[bone] & ~own) | ((press.separate != 0u) ? own : 0u);
+        const R2dSkeletonSeparate before = s_separate;
+        EMBED_CALL(r2d_skeleton_separate.turned, R2dSkeletonSeparateCfg, .before_read = &before,
+                   .picks_read = press.picks, .tool = press.tool, .separate = press.separate, .after_out = &s_separate);
     }
     return written;
 }
@@ -20513,13 +20342,6 @@ void r2d_skeleton_vertices_shaped(const R2dSkeletonEditorCfg *args)
 // A new number is a move of the drag of the vertices, from a computed press to a computed place
 // (skeleton_editor.c)
 
-// the reach of the computed press from the origin of the tool, in the units of the pose
-#define VERTICES_REACH 64.0f
-// the degrees of half a turn
-#define VERTICES_HALF 180.0f
-// the least determinant or scale that a number divides by
-#define VERTICES_SMALL 0.0001f
-
 // the vertices of the selection in the last read, kept here until the read gives all of them
 static Reddo2dEditVertices s_vertices_taken;
 // the numbers of the attachment at the press of a drag of a field
@@ -20528,9 +20350,6 @@ static Reddo2dPoseValues s_vertices_pressed;
 static int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose,
                                              unsigned int slot, const unsigned long long *picks, Reddo2dEditDrag *drag)
 {
-    static const unsigned long long s_none[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned long long *const held = (picks != NULL) ? picks : s_none;
     const unsigned int at = (slot < skeleton->count.slots) ? pose->slots[slot].attachment : REDDO2D_NONE;
     if ((at == REDDO2D_NONE) || (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_REGION) ||
         !EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose, .slot = slot,
@@ -20543,83 +20362,24 @@ static int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, co
     {
         skeleton_editor_deform_marked(skeleton, &s_vertices_taken);
     }
-    unsigned long long picked = 0ULL;
-    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
-    {
-        picked |= held[word];
-    }
-    // a linked mesh has the vertices and the transform of its parent
-    const double *const value = skeleton->attachments[s_vertices_taken.attachment].value;
-    const int whole = (s_vertices_taken.type == REDDO2D_ATTACHMENT_MESH) && (picked == 0ULL);
-    // the count of a hull is a small whole number, not negative
-    const unsigned int hull = whole ? (unsigned int)value[REDDO2D_ATTACHMENT_HULL] : 0u;
-    const unsigned int count = ((hull != 0u) && (hull < s_vertices_taken.vertices)) ? hull : s_vertices_taken.vertices;
-    // a deform key keeps no rotation and no scale, as in Spine
-    const int turned = whole && (editor->mode == R2D_SKELETON_EDITOR_SETUP);
-    float center[2] = {0.0f, 0.0f};
-    (void)EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = s_vertices_taken.world,
-                     .count = count, .options = s_vertices_taken.type, .vertex_picks = held, .transform_out = center);
-    const Reddo2dPoseBone *const bone = &pose->bones[skeleton->slots[s_vertices_taken.slot].bone];
-    const float size = (bone->a * bone->d) - (bone->b * bone->c);
-    if (arith_abs_f32(size) < VERTICES_SMALL)
-    {
-        return 0;
-    }
-    const float across = center[0] - bone->world_x;
-    const float down = center[1] - bone->world_y;
-    // the keys of an attachment are far inside the range of a float
-    const Reddo2dPoseValues local = {.x = ((bone->d * across) - (bone->b * down)) / size,
-                                     .y = ((bone->a * down) - (bone->c * across)) / size,
-                                     .rotation = turned ? (float)value[REDDO2D_ATTACHMENT_ROTATION] : 0.0f,
-                                     .scale_x = turned ? (float)value[REDDO2D_ATTACHMENT_SCALE_X] : 1.0f,
-                                     .scale_y = turned ? (float)value[REDDO2D_ATTACHMENT_SCALE_Y] : 1.0f,
-                                     .inherit = REDDO2D_INHERIT_NORMAL};
-    EMBED_CALL(reddo2d_edit_region.placed, Reddo2dEditCfg, .pose_read = pose,
-               .bone = skeleton->slots[s_vertices_taken.slot].bone, .values_read = &local, .drag = drag);
-    return 1;
+    return EMBED_CALL(r2d_skeleton_vertex_number.read, R2dSkeletonVertexNumberCfg, .pose_read = pose,
+                      .vertices_read = &s_vertices_taken, .picks_read = picks,
+                      .setup = s_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP, .drag_out = drag);
 }
 
 static int skeleton_editor_vertices_number_put(const char *key, unsigned int tool, const Reddo2dEditDrag *from,
                                                const Reddo2dPoseValues *to, int continues)
 {
-    const Reddo2dEditMatrix *const bone = &from->parent;
     if (!continues)
     {
         s_vertices_pressed = from->local;
     }
-    const Reddo2dPoseValues *const pressed = &s_vertices_pressed;
-    float press[2] = {VERTICES_REACH, 0.0f};
-    float place[2] = {VERTICES_REACH, 0.0f};
-    if (tool == REDDO2D_TOOL_ROTATE)
-    {
-        // a bone that mirrors turns its attachment the other way in the world
-        const int mirrors = ((bone->a * bone->d) - (bone->b * bone->c)) < 0.0f;
-        const float turn = (to->rotation - pressed->rotation) * (mirrors ? -1.0f : 1.0f);
-        // an angle of a few turns is far inside the range of a float
-        const float angle = turn * ((float)ARITH_PI / VERTICES_HALF);
-        place[0] = VERTICES_REACH * (float)arith_cos((double)angle);
-        place[1] = VERTICES_REACH * (float)arith_sin((double)angle);
-    }
-    else if (tool == REDDO2D_TOOL_TRANSLATE)
-    {
-        const float across = to->x - pressed->x;
-        const float down = to->y - pressed->y;
-        place[0] = press[0] + (bone->a * across) + (bone->b * down);
-        place[1] = press[1] + (bone->c * across) + (bone->d * down);
-    }
-    else
-    {
-        if ((arith_abs_f32(pressed->scale_x) < VERTICES_SMALL) || (arith_abs_f32(pressed->scale_y) < VERTICES_SMALL))
-        {
-            return 0;
-        }
-        const float share[2] = {to->scale_x / pressed->scale_x, to->scale_y / pressed->scale_y};
-        press[0] = VERTICES_REACH * (bone->a + bone->b);
-        press[1] = VERTICES_REACH * (bone->c + bone->d);
-        place[0] = VERTICES_REACH * ((bone->a * share[0]) + (bone->b * share[1]));
-        place[1] = VERTICES_REACH * ((bone->c * share[0]) + (bone->d * share[1]));
-    }
-    return skeleton_editor_vertices_tool_moved(key, tool, press, place, continues);
+    float press[2];
+    float place[2];
+    return EMBED_CALL(r2d_skeleton_vertex_number.moved, R2dSkeletonVertexNumberCfg, .tool = tool,
+                      .parent_read = &from->parent, .from_read = &s_vertices_pressed, .to_read = to, .press_out = press,
+                      .place_out = place) &&
+           skeleton_editor_vertices_tool_moved(key, tool, press, place, continues);
 }
 
 // The attachment that each `slot` shows, as Spine sets it from the tree. Each attachment has
