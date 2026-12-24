@@ -3,17 +3,9 @@
 // test_symbols.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/symbols.c
-//
-// Its cases come from the first suites test_symbols and test_trunk.
-//
-// test_symbols.c: Python's, Rust's, scripts', C's and the other languages' declarations are read; scores rank the name
-// itself first; a first reading reports how far it has gone and a stop stores what it read; the tree is read and a file
-// read again once it changes; a call's signature is read from the tree; a name's definition in effect is found through
-// includes, conditions and the compilation database's defines; a slice is cut for a view; and a name's usages,
-// definition, completions, hints, spans, bracket pair and call hierarchy are read
 #include "ui/cli/src/code/git.h"
 #include "includes/code/symbols.h"
-#include "ui/cli/src/code/symbols_tree.h"
+#include "ui/cli/src/code/symbols.c"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/watch_internal.h"
@@ -290,7 +282,7 @@ void test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not
 
 static char s_root[PATH_MAX_LEN];
 
-static unsigned long long s_listing_at;
+static unsigned long long s_listing_before;
 
 // the file `name` of the tree written with `text`, and its folder made where `folder` names one
 static void file_written(const char *folder, const char *name, const char *text)
@@ -319,7 +311,7 @@ static void path_mirrored(const char *path)
     EMBED_CALL(symbols_root.tree_mirror, SymbolsRootCfg, .root = s_root, .paths = paths, .count = 1u);
 }
 
-// a repository at `name` with two folders of files and an ignore rule, listed; s_listing_at when it was
+// a repository at `name` with two folders of files and an ignore rule, listed; s_listing_before when it was
 static void repository_listing(const char *name)
 {
     static const char *const s_init[2] = {"init", "-q"};
@@ -336,7 +328,7 @@ static void repository_listing(const char *name)
                                 .request = s_init, .count = 2u, .out = &out, .err_msg = &err_msg));
     tree_forgotten();
     EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_root);
-    s_listing_at = tree_listing_at();
+    s_listing_before = tree_listing_at();
 }
 
 static void trunk_set_up(void)
@@ -420,7 +412,7 @@ void test_nothing_of_the_list_remains_after_it(void)
 void test_the_tree_is_listing_as_it_opens(void)
 {
     repository_listing("trunk_is");
-    TEST_ASSERT_NOT_EQUAL(0ULL, s_listing_at);
+    TEST_ASSERT_NOT_EQUAL(0ULL, s_listing_before);
 }
 
 void test_the_tree_is_not_listing_again_for_the_time_that_passed(void)
@@ -431,7 +423,7 @@ void test_the_tree_is_not_listing_again_for_the_time_that_passed(void)
                .files = EMBED_CALL(cli_files_view_internal.view, FilesRootPathsCfg, .root = s_root));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 500u);
     EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_root);
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
+    TEST_ASSERT_EQUAL_UINT64(s_listing_before, tree_listing_at());
 }
 
 void test_a_file_added_joins_and_the_tree_is_not_listing_for_it(void)
@@ -440,7 +432,7 @@ void test_a_file_added_joins_and_the_tree_is_not_listing_for_it(void)
     file_written(NULL, "src/new.c", "n");
     path_mirrored("src/new.c");
     TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src/new.c"));
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
+    TEST_ASSERT_EQUAL_UINT64(s_listing_before, tree_listing_at());
 }
 
 void test_a_file_added_leaves_the_other_branches_in_position(void)
@@ -499,7 +491,7 @@ void test_a_folder_that_received_in_joins_its_files_and_the_tree_is_not_listing(
     path_mirrored("came");
     TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "came/in.c"));
     TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "came/under/in.c"));
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
+    TEST_ASSERT_EQUAL_UINT64(s_listing_before, tree_listing_at());
 }
 
 void test_a_file_that_joined_already_joins_once(void)
@@ -557,7 +549,7 @@ void test_a_branch_left_is_reused(void)
         !left.used ||
         (EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "src/after.c") == place) ||
         (EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "src/after.c") <
-         g_cli_branch_count));
+         s_cli_branch_count));
 }
 
 void test_a_removed_folder_allocs_all_under_it_and_the_tree_is_not_listing(void)
@@ -570,7 +562,7 @@ void test_a_removed_folder_allocs_all_under_it_and_the_tree_is_not_listing(void)
     path_mirrored("lone");
     TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "lone"));
     TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "lone/one.c"));
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
+    TEST_ASSERT_EQUAL_UINT64(s_listing_before, tree_listing_at());
 }
 
 void test_changed_rules_remove_what_they_now_leave_out(void)

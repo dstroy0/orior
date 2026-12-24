@@ -419,13 +419,13 @@ typedef struct
     unsigned int scale;
 } CliEffect;
 
-// the text at `at` among the walk's texts (symbols_effect.c)
+// the text at `at` among the walk's texts (symbols.c)
 const char *cli_effect_text(const CliSymbolsCtx *args);
 // the macro of `name`, `length` bytes, that the walk met last, by its place. It is JSON_NONE where the walk met
-// none or met it at an undefine (symbols_effect.c)
+// none or met it at an undefine (symbols.c)
 unsigned int cli_effect_macro(const CliSymbolsNameCtx *args);
 // the `length` bytes of `text` that the code puts after the walk's texts with a zero after them, by their place. Else
-// JSON_NONE, and the walk refused, where the line is full (symbols_effect.c)
+// JSON_NONE, and the walk refused, where the line is full (symbols.c)
 unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args);
 // the max entries a walk's list takes, and its values' and one branch's declarations'
 #define CLI_EFFECT_LIST_MAX (1u << 15u)
@@ -435,17 +435,17 @@ unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args);
 // texts at 8 MiB. Each scale under it halves them, and scale 0 holds a sixty-fourth
 #define CLI_EFFECT_SCALES 7u
 // A walk made for the tree's file at `path` and the name `name`, a slice's walk where `slicing` is 1, its cell at
-// `scale`. Returns the walk, or NULL with why given where the cells cannot meet it (symbols_effect.c)
+// `scale`. Returns the walk, or NULL with why given where the cells cannot meet it (symbols.c)
 CliEffect *cli_effect_init(const CliSymbolsPathNameCtx *args);
-// the walk taken from the file's first line to before line `line` (symbols_effect.c)
+// the walk taken from the file's first line to before line `line` (symbols.c)
 void cli_effect_alloc(const CliSymbolsPathEffectCtx *args);
-// the walk's cells given back (symbols_effect.c)
+// the walk's cells given back (symbols.c)
 void cli_effect_input_back(const CliSymbolsTextLengthCtx *args);
-// The scale a walk starts at: the least that fit the last walk taken whole (symbols_effect.c)
+// The scale a walk starts at: the least that fit the last walk taken whole (symbols.c)
 unsigned int cli_effect_scale_first(void);
 // for a walk that ended, whether to take it again a scale up. A walk that the cells refused at a scale under the max
 // goes again. A walk taken whole sets the least scale that fit it as the scale that the next walk starts at
-// (symbols_effect.c)
+// (symbols.c)
 int cli_effect_scale_again(const CliEffect *effect);
 // the integer that the `count` leaves `token` of a condition give, read by the roles that their grammar names. A number
 // is in the base that its leaf names, past its prefix. An operator goes by how tightly it binds. One named `unary`, or

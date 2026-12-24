@@ -4,21 +4,20 @@
 // Each function of the source gets a case that shows what it does. The source:
 // includes/system_calls/programs.c
 //
-// Its cases come from the first suites test_container, test_debug and test_ssh.
-//
-// test_container.c: a group's end ends every process its first started and their output, descendants are every process
-// under a root and no other, a process dying too often is not restarted, and a container's members end with it while
-// what it starts outside does not. The last two run this program again as the head of a container: setUp sees the
-// variable and the program ends as the head before any case runs
+// Two cases run this program again as the head of a container. setUp reads the variable. The program then ends as the
+// head before a case runs
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/platform/platform.h"
 #include "includes/command_line/command_line.h"
 #include "includes/container/container.h"
+#include "includes/platform/platform.h"
+#include "includes/runner/runner.h"
+#include "includes/servers/servers.h"
+#include "includes/text/text.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/comms/link.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/remote/remote_mode.h"
@@ -27,11 +26,7 @@
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "includes/runner/runner.h"
-#include "includes/servers/servers.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/text/text.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static Process s_list_result[1u << 14u];
@@ -80,8 +75,8 @@ static int process_alive(unsigned int id)
     (void)mmgr_line_finish(&line);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)stat, sizeof(stat) - 1u);
     stat[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
-    const char *const close = EMBED_CALL(text_byte.last, TextByteCfg, .text = stat,
-                                         .length_value = CLI_UNITY_LENGTH(stat), .byte = ')');
+    const char *const close =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = stat, .length_value = CLI_UNITY_LENGTH(stat), .byte = ')');
     list_entries &= (close != NULL) && (close[1] == ' ') && (close[2] != 'Z');
 #endif
     return list_entries;
@@ -105,8 +100,8 @@ static unsigned long long output_read(PlatformProgram *spawned)
     for (;;)
     {
         const unsigned long long piece =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned->out, .piece = s_output + size, .capacity = sizeof(s_output) - 1u - size);
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned->out,
+                       .piece = s_output + size, .capacity = sizeof(s_output) - 1u - size);
         if (piece == 0ULL)
         {
             break;
@@ -117,7 +112,8 @@ static unsigned long long output_read(PlatformProgram *spawned)
     return size;
 }
 
-// this program run again with `variable` set: the ids its head reports, into `ids`, which is sized for 2: their count
+// This program runs again with `variable` set. The ids that its head reports go into `ids`, which has room for 2. The
+// result is their count
 static unsigned int head_run_result(const char *variable, unsigned int *ids)
 {
     char program[PATH_MAX_LEN];
@@ -128,16 +124,16 @@ static unsigned int head_run_result(const char *variable, unsigned int *ids)
     const char *const words[2] = {program, NULL};
     const PlatformSetting settings[1] = {{variable, "1"}};
     PlatformProgram spawned;
-    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = words,
-                    .folder = NULL, .settings = settings, .count = 1u, .detached = 0, .err_msg = &err_msg))
+    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = words, .folder = NULL,
+                    .settings = settings, .count = 1u, .detached = 0, .err_msg = &err_msg))
     {
         return 0u;
     }
     (void)output_read(&spawned);
     const long long code = EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &spawned);
     EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &spawned);
-    const char *at = cellul.find(
-        &(CatenaFinitaCfg){.src = s_output, .cap = POOL_BYTES, .other = "ids ", .other_cap = POOL_BYTES});
+    const char *at =
+        cellul.find(&(CatenaFinitaCfg){.src = s_output, .cap = POOL_BYTES, .other = "ids ", .other_cap = POOL_BYTES});
     unsigned int count = 0u;
     if ((code != 0LL) || (at == NULL))
     {
@@ -197,8 +193,7 @@ static int head_code(void)
         return 1;
     }
     unsigned int members[256];
-    const unsigned int count =
-        EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = members, .capacity_u32 = 256u);
+    const unsigned int count = EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = members, .capacity_u32 = 256u);
     int lists_inside = 0;
     int lists_outside = 0;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -259,9 +254,8 @@ void test_windows_a_process_started_in_a_group_has_its_own_job_and_runs(void)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
-    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned,
-                                .words = s_ran, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = s_ran,
+                                .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, spawned.group);
     (void)output_read(&spawned);
     (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &spawned);
@@ -279,9 +273,8 @@ void test_windows_a_groups_end_ends_every_process_and_their_output(void)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
-    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned,
-                                .words = s_late, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = s_late,
+                                .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 800u);
     const unsigned long long ended = clock_milliseconds();
     EMBED_CALL(group_internal.spawn_group_end, GroupCtx, .group = spawned.group);
@@ -302,9 +295,8 @@ void test_windows_a_group_released_as_orior_ends_ends_every_process_in_it(void)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
-    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned,
-                                .words = s_late, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = s_late,
+                                .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg));
     // a process id fits 32 bits
     const unsigned int left = (unsigned int)spawned.id;
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 800u);
@@ -327,16 +319,15 @@ void test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher
     }
     const char *const script[4] = {bash, "-c", "echo began; sleep 20; echo late", NULL};
     PlatformProgram spawned;
-    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned,
-                                .words = script, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = script,
+                                .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg));
     char first[8] = "";
     unsigned long long size = 0ULL;
     while (size < 5ULL)
     {
         const unsigned long long piece =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned.out, .piece = first + size, .capacity = 5ULL - size);
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned.out,
+                       .piece = first + size, .capacity = 5ULL - size);
         size += piece;
         if (piece == 0ULL)
         {
@@ -365,16 +356,15 @@ void test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output(voi
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     PlatformProgram spawned;
-    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned,
-                                .words = s_late, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
-                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &spawned, .words = s_late,
+                                .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg));
     char first[8] = "";
     unsigned long long size = 0ULL;
     while (size < 5ULL)
     {
         const unsigned long long piece =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned.out, .piece = first + size, .capacity = 5ULL - size);
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned.out,
+                       .piece = first + size, .capacity = 5ULL - size);
         size += piece;
         if (piece == 0ULL)
         {
@@ -449,14 +439,14 @@ static int process_listing(unsigned long long pid)
     const Json *const json = cli_unity_parsed(s_out, out.at, &read);
     s_child_line[0] = '\0';
     int found = 0;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = read, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = read, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = read, .index = at);
-        const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = one, .name = "pid");
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = read, .index = at);
+        const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = one, .name = "pid");
         unsigned long long value = 0ULL;
         for (unsigned long long digit = 0ULL; (number != JSON_NONE) && (digit < json->node[number].length);
              digit += 1ULL)
@@ -491,9 +481,8 @@ static void processes_run_result(void)
         return;
     }
     s_processes_run_result = 1;
-    s_process_started =
-        EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &child, .words = words,
-                   .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg);
+    s_process_started = EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &child, .words = words,
+                                   .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = &err_msg);
     if (!s_process_started)
     {
         return;
@@ -509,8 +498,7 @@ static void processes_run_result(void)
     for (unsigned int tries = 0u;
          (!s_child_listing ||
           (cellul.find(&(CatenaFinitaCfg){
-               .src = s_child_line, .cap = POOL_BYTES, .other = s_expected, .other_cap = POOL_BYTES}) ==
-           NULL)) &&
+               .src = s_child_line, .cap = POOL_BYTES, .other = s_expected, .other_cap = POOL_BYTES}) == NULL)) &&
          (tries < 40u);
          tries += 1u)
     {
@@ -595,8 +583,8 @@ static unsigned long long ssh_output_read(PlatformProgram *spawned, char *out, u
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned->out,
+                       .piece = &out[size], .capacity = capacity - 1u - size);
         if (got == 0ULL)
         {
             break;

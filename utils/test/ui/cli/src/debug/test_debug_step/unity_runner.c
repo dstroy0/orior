@@ -4,8 +4,8 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
+#include "ui/cli/src/debug/debug_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -163,32 +163,32 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_step/test_debug_step.c");
-  run_test(test_an_lldb_command_is_evaluated_in_the_repl_and_its_answer_given_whole, "test_an_lldb_command_is_evaluated_in_the_repl_and_its_answer_given_whole", 304);
-  run_test(test_an_lldb_command_that_lldb_reports_failed_gives_its_error_trimmed, "test_an_lldb_command_that_lldb_reports_failed_gives_its_error_trimmed", 314);
-  run_test(test_an_lldb_answer_short_blank_or_missing_is_no_failure, "test_an_lldb_answer_short_blank_or_missing_is_no_failure", 322);
-  run_test(test_an_lldb_command_whose_request_fails_gives_why, "test_an_lldb_command_whose_request_fails_gives_why", 337);
-  run_test(test_orior_s_script_is_written_and_imported_once, "test_orior_s_script_is_written_and_imported_once", 345);
-  run_test(test_a_script_lldb_does_not_import_leaves_the_session_unscripted, "test_a_script_lldb_does_not_import_leaves_the_session_unscripted", 361);
-  run_test(test_a_script_whose_folder_or_file_cannot_be_made_says_where, "test_a_script_whose_folder_or_file_cannot_be_made_says_where", 369);
-  run_test(test_a_script_whose_file_cannot_be_written_says_where, "test_a_script_whose_file_cannot_be_written_says_where", 378);
-  run_test(test_a_word_that_is_not_a_step_is_refused, "test_a_word_that_is_not_a_step_is_refused", 401);
-  run_test(test_a_step_of_a_session_that_is_not_there_fails, "test_a_step_of_a_session_that_is_not_there_fails", 408);
-  run_test(test_a_step_of_a_session_with_no_native_one_waits_for_its_answer, "test_a_step_of_a_session_with_no_native_one_waits_for_its_answer", 414);
-  run_test(test_a_step_whose_answer_does_not_come_fails, "test_a_step_whose_answer_does_not_come_fails", 421);
-  run_test(test_a_step_of_a_session_a_native_one_debugs_too_is_sent_and_not_waited_on, "test_a_step_of_a_session_a_native_one_debugs_too_is_sent_and_not_waited_on", 429);
-  run_test(test_a_pause_waits_for_its_answer_whatever_debugs_the_process, "test_a_pause_waits_for_its_answer_whatever_debugs_the_process", 441);
-  run_test(test_a_step_out_of_the_native_session_into_the_python_lets_the_c_run_and_pauses_the_python, "test_a_step_out_of_the_native_session_into_the_python_lets_the_c_run_and_pauses_the_python", 447);
-  run_test(test_a_step_out_whose_caller_has_no_file_leaves_for_the_python, "test_a_step_out_whose_caller_has_no_file_leaves_for_the_python", 458);
-  run_test(test_a_step_out_whose_caller_is_a_file_steps_out_in_the_c, "test_a_step_out_whose_caller_is_a_file_steps_out_in_the_c", 470);
-  run_test(test_a_step_out_whose_stack_does_not_come_fails, "test_a_step_out_whose_stack_does_not_come_fails", 484);
-  run_test(test_a_step_out_into_a_python_that_is_gone_or_does_not_answer_fails, "test_a_step_out_into_a_python_that_is_gone_or_does_not_answer_fails", 492);
-  run_test(test_a_step_out_of_a_session_with_no_parent_steps_as_usual, "test_a_step_out_of_a_session_with_no_parent_steps_as_usual", 511);
-  run_test(test_a_step_out_of_a_session_whose_parent_debugs_another_native_one_steps_as_usual, "test_a_step_out_of_a_session_whose_parent_debugs_another_native_one_steps_as_usual", 517);
-  run_test(test_a_step_across_marks_both_sessions_where_the_script_set_a_breakpoint, "test_a_step_across_marks_both_sessions_where_the_script_set_a_breakpoint", 527);
-  run_test(test_a_step_across_that_set_no_breakpoint_marks_nothing, "test_a_step_across_that_set_no_breakpoint_marks_nothing", 541);
-  run_test(test_a_step_across_with_no_native_session_steps_in, "test_a_step_across_with_no_native_session_steps_in", 555);
-  run_test(test_a_step_across_whose_script_or_command_fails_lets_both_go, "test_a_step_across_whose_script_or_command_fails_lets_both_go", 563);
-  run_test(test_a_step_across_of_a_session_that_is_not_there_fails, "test_a_step_across_of_a_session_that_is_not_there_fails", 577);
+  run_test(test_an_lldb_command_is_evaluated_in_the_repl_and_its_answer_given_whole, "test_an_lldb_command_is_evaluated_in_the_repl_and_its_answer_given_whole", 340);
+  run_test(test_an_lldb_command_that_lldb_reports_failed_gives_its_error_trimmed, "test_an_lldb_command_that_lldb_reports_failed_gives_its_error_trimmed", 350);
+  run_test(test_an_lldb_answer_short_blank_or_missing_is_no_failure, "test_an_lldb_answer_short_blank_or_missing_is_no_failure", 358);
+  run_test(test_an_lldb_command_whose_request_fails_gives_why, "test_an_lldb_command_whose_request_fails_gives_why", 373);
+  run_test(test_orior_s_script_is_written_and_imported_once, "test_orior_s_script_is_written_and_imported_once", 381);
+  run_test(test_a_script_lldb_does_not_import_leaves_the_session_unscripted, "test_a_script_lldb_does_not_import_leaves_the_session_unscripted", 397);
+  run_test(test_a_script_whose_folder_or_file_cannot_be_made_says_where, "test_a_script_whose_folder_or_file_cannot_be_made_says_where", 405);
+  run_test(test_a_script_whose_file_cannot_be_written_says_where, "test_a_script_whose_file_cannot_be_written_says_where", 414);
+  run_test(test_a_word_that_is_not_a_step_is_refused, "test_a_word_that_is_not_a_step_is_refused", 437);
+  run_test(test_a_step_of_a_session_that_is_not_there_fails, "test_a_step_of_a_session_that_is_not_there_fails", 444);
+  run_test(test_a_step_of_a_session_with_no_native_one_waits_for_its_answer, "test_a_step_of_a_session_with_no_native_one_waits_for_its_answer", 450);
+  run_test(test_a_step_whose_answer_does_not_come_fails, "test_a_step_whose_answer_does_not_come_fails", 457);
+  run_test(test_a_step_of_a_session_a_native_one_debugs_too_is_sent_and_not_waited_on, "test_a_step_of_a_session_a_native_one_debugs_too_is_sent_and_not_waited_on", 465);
+  run_test(test_a_pause_waits_for_its_answer_whatever_debugs_the_process, "test_a_pause_waits_for_its_answer_whatever_debugs_the_process", 477);
+  run_test(test_a_step_out_of_the_native_session_into_the_python_lets_the_c_run_and_pauses_the_python, "test_a_step_out_of_the_native_session_into_the_python_lets_the_c_run_and_pauses_the_python", 483);
+  run_test(test_a_step_out_whose_caller_has_no_file_leaves_for_the_python, "test_a_step_out_whose_caller_has_no_file_leaves_for_the_python", 494);
+  run_test(test_a_step_out_whose_caller_is_a_file_steps_out_in_the_c, "test_a_step_out_whose_caller_is_a_file_steps_out_in_the_c", 506);
+  run_test(test_a_step_out_whose_stack_does_not_come_fails, "test_a_step_out_whose_stack_does_not_come_fails", 520);
+  run_test(test_a_step_out_into_a_python_that_is_gone_or_does_not_answer_fails, "test_a_step_out_into_a_python_that_is_gone_or_does_not_answer_fails", 528);
+  run_test(test_a_step_out_of_a_session_with_no_parent_steps_as_usual, "test_a_step_out_of_a_session_with_no_parent_steps_as_usual", 547);
+  run_test(test_a_step_out_of_a_session_whose_parent_debugs_another_native_one_steps_as_usual, "test_a_step_out_of_a_session_whose_parent_debugs_another_native_one_steps_as_usual", 553);
+  run_test(test_a_step_across_marks_both_sessions_where_the_script_set_a_breakpoint, "test_a_step_across_marks_both_sessions_where_the_script_set_a_breakpoint", 563);
+  run_test(test_a_step_across_that_set_no_breakpoint_marks_nothing, "test_a_step_across_that_set_no_breakpoint_marks_nothing", 578);
+  run_test(test_a_step_across_with_no_native_session_steps_in, "test_a_step_across_with_no_native_session_steps_in", 592);
+  run_test(test_a_step_across_whose_script_or_command_fails_lets_both_go, "test_a_step_across_whose_script_or_command_fails_lets_both_go", 600);
+  run_test(test_a_step_across_of_a_session_that_is_not_there_fails, "test_a_step_across_of_a_session_that_is_not_there_fails", 614);
 
   return UNITY_END();
 }

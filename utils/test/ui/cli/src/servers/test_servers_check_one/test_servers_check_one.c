@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_check_one.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_check_one.c
+// ui/cli/src/servers/servers_start.c
 //
 // Stand-ins take the language server, its requests and its slices, the store, the clock and the waits. A wait moves the
 // clock or lands a wake, and no case sleeps. The files of a folder of the case, the keys, the JSON and the jobs of the
@@ -177,9 +177,9 @@ static int slices_cut_given(const ServersPathSizeRootErrMsgCtx *args)
     for (unsigned int at = 0u; at < s_windows; at += 1u)
     {
         s_window_answers[at] = args->window(&(ServersWindowCfg){.context = args->context,
-                                                                   .cut = (const ServersCut *)&s_cut_token,
-                                                                   .first = at * 10u,
-                                                                   .last = (at * 10u) + 9u});
+                                                                .cut = (const ServersCut *)&s_cut_token,
+                                                                .first = at * 10u,
+                                                                .last = (at * 10u) + 9u});
         if (!s_window_answers[at])
         {
             break;
@@ -258,13 +258,11 @@ static const ServersPathSizeNsTable s_test_mapped = {.slice_diagnostics = slice_
 static const ServersNsTable s_test_servers = {
     .slicing = slicing_given, .request_begin = request_begin_given, .request_end = request_begin_given};
 static const ServersPathSizeRootErrMsgNs s_test_cut = {.slices_cut = slices_cut_given};
-static const ServersErrMsgServerNs s_test_cut_send = {.cut_send = cut_send_given};
-static const ServersSinkKeyNs s_test_sink = {.emit_file = emit_file_given};
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = system_calls_wake_wait_seen,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = wait_seen_for_given};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = system_calls_wake_wait_seen,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = wait_seen_for_given};
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
 static const MinimumSecurityGuard *pool_guard(void)
@@ -286,6 +284,16 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 // name in its body stays the tree's
 static int s_tree_own;
 
+// the send of a cut of the case, or the tree's own
+static int cut_send_chosen(const ServersErrMsgServerCtx *args)
+{
+    return s_tree_own ? servers_cut_send(args) : cut_send_given(args);
+}
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static void(servers_emit_file)(const ServersSinkKeyCtx *args);
+
 // the source compiled here, with the test's server, store, sink, clock, waits and guard
 #define g_platform_guard s_test_guard
 #define lsp_path_out (*(s_tree_own ? &lsp_path_out : &s_test_has))
@@ -297,17 +305,18 @@ static int s_tree_own;
 #define servers_path_lsp_internal (*(s_tree_own ? &servers_path_lsp_internal : &s_test_slice))
 #define servers_path_size_internal (*(s_tree_own ? &servers_path_size_internal : &s_test_mapped))
 #define servers_internal (*(s_tree_own ? &servers_internal : &s_test_servers))
-#define servers_path_size_root_err_msg_internal                                                                    \
-    (*(s_tree_own ? &servers_path_size_root_err_msg_internal : &s_test_cut))
-#define servers_err_msg_server_internal (*(s_tree_own ? &servers_err_msg_server_internal : &s_test_cut_send))
-#define servers_sink_key_internal (*(s_tree_own ? &servers_sink_key_internal : &s_test_sink))
-#define servers_store_put (s_tree_own ? servers_store_put : store_put_given)
+#define servers_path_size_root_err_msg_internal (*(s_tree_own ? &servers_path_size_root_err_msg_internal : &s_test_cut))
 #define platform_text_begun (s_tree_own ? platform_text_begun : text_begun_given)
 #define clock_milliseconds (s_tree_own ? clock_milliseconds : clock_given)
 #define wake_internal (*(s_tree_own ? &wake_internal : &s_test_wake))
+#define keyed_append (s_tree_own ? keyed_append : store_put_given)
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/servers/servers_check_one.c"
+#define servers_cut_send cut_send_chosen
+#define servers_emit_file(args_) servers_emit_file_source(args_)
+#include "ui/cli/src/servers/servers_start.c"
+#undef servers_cut_send
+#undef servers_emit_file
 #undef g_platform_guard
 #undef lsp_path_out
 #undef lsp_err_msg_text
@@ -319,12 +328,20 @@ static int s_tree_own;
 #undef servers_path_size_internal
 #undef servers_internal
 #undef servers_path_size_root_err_msg_internal
-#undef servers_err_msg_server_internal
-#undef servers_sink_key_internal
-#undef servers_store_put
 #undef platform_text_begun
 #undef clock_milliseconds
 #undef wake_internal
+#undef keyed_append
+
+static void servers_emit_file(const ServersSinkKeyCtx *args)
+{
+    if (s_tree_own)
+    {
+        servers_emit_file_source(args);
+        return;
+    }
+    emit_file_given(args);
+}
 
 // the checker `checker` set to wait on the file of `key`, as a check of a file it does not gather sets it
 static void waiting_set(const char *key, unsigned int checker)
@@ -353,8 +370,8 @@ static void file_made(const char *name, const char *text)
 // the file checked by the checker 0
 static void checked(void)
 {
-    servers_check_one(&(ServersPathSinkCtx){
-        .path = s_path, .sink = &s_sink, .checker = 0u, .one_servers_waiting_pointer = &s_one});
+    servers_check_one(
+        &(ServersPathSinkCtx){.path = s_path, .sink = &s_sink, .checker = 0u, .one_servers_waiting_pointer = &s_one});
 }
 
 // the file's diagnostics woken in, as the server's reader gives them
@@ -889,14 +906,14 @@ static void release_run_result(void)
     diagnostics_published(s_written, 0u);
     memor.cpy(&(MemoriaCfg){.dst = s_passed_on_after_clear, .src = s_passed_on, .bytes = sizeof(s_passed_on)});
     const unsigned int place =
-        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &g_servers_published, .key = key);
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_servers_published, .key = key);
     if (place != KEYED_NONE)
     {
         // the diagnostics published read out of their cell into the check's own bytes for the parse
         static char s_published[1u << 16u];
         KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_servers_published.page[place / KEYED_PAGE],
+            &(CarcerMovableCfg){.cell = s_servers_published.page[place / KEYED_PAGE],
                                 .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});

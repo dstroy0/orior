@@ -4,18 +4,12 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/comms/cli_comms.c
 //
-// Its cases come from the first suite test_comms.
-//
-// test_comms.c: a grant names its channel and every channel under it, a key is a secret of the system's own, a listener
-// receives what is sent on its channels and nothing else, a channel the key does not name is refused, a part grants
-// what it starts only channels of its own, the container stores each channel's traffic, a listener by call receives in
-// the speaker's thread in the order sent, and a part that leaves receives nothing more. The cases share the one
-// container a process maintains, each group with parts and channels of its own, run once for the process
+// The cases share the one container of the process. Each group has parts and channels of its own, and runs once
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/comms/comms.h"
-#include "includes/comms/comms_internal.h"
-#include "includes/transfer/transfer.h"
 #include "includes/messages/messages.h"
+#include "includes/transfer/transfer.h"
+#include "ui/cli/src/comms/cli_comms.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what a listener received: its count, and the last channel, speaker and body
@@ -74,17 +68,16 @@ static int message_recorded(const CommsRecvCfg *args)
     return 1;
 }
 
-// a part registered: 1 with its key into `key`, which is sized for COMMS_KEY, or 0 with why into `why`, which is
-// sized for 256
+// A part registers. The result is 1 with its key in `key`, which has room for COMMS_KEY. Else it is 0 with the reason in
+// `why`, which has room for 256
 static int part_registered(const char *name, int has_process, unsigned int process, const char *const *listen,
                            unsigned int listens, const char *const *send_grant, unsigned int send_grants, char *key,
                            char *why)
 {
     VerbaLinea err_msg = {why, 256u, 0ULL};
-    const int made =
-        EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = name, .has_process = has_process,
-                   .process = process, .listen = listen, .listens = listens, .send_grant = send_grant,
-                   .send_grants = send_grants, .key_out = key, .err_msg = &err_msg);
+    const int made = EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = name, .has_process = has_process,
+                                .process = process, .listen = listen, .listens = listens, .send_grant = send_grant,
+                                .send_grants = send_grants, .key_out = key, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return made;
 }
@@ -96,14 +89,14 @@ static long long body_sent(const char *key, const char *channel, const char *bod
     unsigned long long delivered = 0ULL;
     VerbaLinea err_msg = {why, 256u, 0ULL};
     const int sent =
-        EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel,
-                   .body = body, .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
+        EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel, .body = body,
+                   .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     // a count of listeners fits a signed word
     return sent ? (long long)delivered : -1LL;
 }
 
-// `key`'s part listening on `channel`: 1, or 0 with why into `why`
+// the part of `key` listens on `channel`. The result is 1, or 0 with the reason in `why`
 static int part_listening(const char *key, const char *channel, CommsReceived *received, char *why)
 {
     unsigned int listener = 0u;
@@ -128,7 +121,7 @@ static void keys_run_result(void)
     (void)part_registered("two", 0, 0u, NULL, 0u, NULL, 0u, s_key_two, why);
 }
 
-// a part of runs/* registering others under it, recorded once for the process
+// a part of the channels below runs that registers other parts below it, once for the process
 static void under_run_result(void)
 {
     static const char *const s_runs[1] = {"runs/*"};
@@ -162,7 +155,7 @@ static void under_run_result(void)
                                .send_grants = 1u, .key_out = greedy, .err_msg = &err_msg);
 }
 
-// a listener that leaves, recorded once for the process
+// a listener that leaves, once for the process
 static void leave_run_result(void)
 {
     static const char *const s_all[1] = {"*"};
@@ -246,8 +239,7 @@ void test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pendin
 {
     keys_run_result();
     TEST_ASSERT_FALSE(EMBED_CALL(comms_process.is_persistent, CommsProcessCfg, .key = s_key_one, .process = 0u));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(comms_process.is_persistent, CommsProcessCfg, .key = "no such key", .process = 0u));
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_process.is_persistent, CommsProcessCfg, .key = "no such key", .process = 0u));
 #if !defined(_WIN32)
     // descriptors go with bytes on a socket off Windows alone
     Descriptors pending = {{0}, 0u, 0u};

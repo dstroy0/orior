@@ -6,7 +6,7 @@
 #define TESSERA_LEDGER_CORE_HEAP_H
 
 // the ledger decisions of tessera, as one source that the host and the device both compile. There are two tesseras.
-// The daemon of the host (tessera_daemon_*.c) runs them through tessera_ledger.c over arrays that it grows, with no
+// The daemon of the host (tessera_daemon_main.c) runs them through tessera_ledger.c over arrays that it grows, with no
 // CUDA context of its own. The tessera of the device (tessera.cu) runs them in one thread, over arrays that it
 // arranged in the memory of the device.
 //

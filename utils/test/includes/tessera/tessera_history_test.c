@@ -6,7 +6,10 @@
 // one byte, or with no seal does not read. Restored, it reads, and each tracked peak is there. The test runs the
 // daemon's own save and read, and starts no daemon: the system has one, which other jobs hold.
 #include "../../../../includes/platform/platform.h"
-#include "../../../../includes/tessera/tessera_daemon_internal.h"
+// The test has an entry of its own. The macro gives the entry of the daemon another name
+#define program_main daemon_main
+#include "../../../../includes/tessera/tessera_daemon_main.c"
+#undef program_main
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -72,8 +75,8 @@ static int history_file_write(const char *path, const unsigned char *bytes, unsi
 // the daemon's ledger emptied, and the history at the root read into it again: what the read answers
 static int history_read_fresh(void)
 {
-    tessera_ledger_close(&g_daemon.ledger);
-    return tessera_ledger_open(&g_daemon.ledger, &g_daemon.ledger_room) && daemon_history_load();
+    tessera_ledger_close(&s_daemon.ledger);
+    return tessera_ledger_open(&s_daemon.ledger, &s_daemon.ledger_room) && daemon_history_load();
 }
 
 int program_main(int count, char **arguments)
@@ -86,14 +89,14 @@ int program_main(int count, char **arguments)
         platform_line_out_ended();
         return 2;
     }
-    VerbaLinea root = mmgr_line_over(g_daemon.root, sizeof(g_daemon.root));
+    VerbaLinea root = mmgr_line_over(s_daemon.root, sizeof(s_daemon.root));
     mmgr_line_put(&root, arguments[1]);
-    const int rooted = (mmgr_line_finish(&root) != 0ULL) && platform_folders_made(g_daemon.root, 0700u);
+    const int rooted = (mmgr_line_finish(&root) != 0ULL) && platform_folders_made(s_daemon.root, 0700u);
     history_check(rooted, "the scratch root is made");
     char history[ENGINE_PATH_CAPACITY];
     const int named = rooted && daemon_state_file("history", history);
     TesseraHistory saved[HISTORY_TEST_ENTRIES];
-    int remembered = named && tessera_ledger_open(&g_daemon.ledger, &g_daemon.ledger_room);
+    int remembered = named && tessera_ledger_open(&s_daemon.ledger, &s_daemon.ledger_room);
     for (unsigned int entry = 0u; entry < HISTORY_TEST_ENTRIES; entry += 1u)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &saved[entry], .bytes = sizeof(saved[entry]), .val = 0);
@@ -109,7 +112,7 @@ int program_main(int count, char **arguments)
         }
         saved[entry].peak = 4096ULL << entry;
         saved[entry].duration = 1000000ULL + entry;
-        remembered = remembered && tessera_ledger_remember(&g_daemon.ledger, &saved[entry]);
+        remembered = remembered && tessera_ledger_remember(&s_daemon.ledger, &saved[entry]);
     }
     history_check(remembered && daemon_history_save(), "the history saves under the root");
     unsigned long long length = 0ULL;
@@ -117,11 +120,11 @@ int program_main(int count, char **arguments)
     history_check((sealed != NULL) && (length > (TESSERA_HISTORY_HEAD + OBSIGNATIO_SIGNUM_BYTES)) &&
                       (((length - TESSERA_HISTORY_HEAD - OBSIGNATIO_SIGNUM_BYTES) % TESSERA_HISTORY_RECORD) == 0ULL),
                   "the history on disk is its head, whole records and a seal");
-    int whole = history_read_fresh() && (g_daemon.ledger.history_count == HISTORY_TEST_ENTRIES);
+    int whole = history_read_fresh() && (s_daemon.ledger.history_count == HISTORY_TEST_ENTRIES);
     for (unsigned int entry = 0u; whole && (entry < HISTORY_TEST_ENTRIES); entry += 1u)
     {
         const TesseraHistory *const read =
-            tessera_ledger_history(&g_daemon.ledger, &saved[entry].owner, &saved[entry].signum);
+            tessera_ledger_history(&s_daemon.ledger, &saved[entry].owner, &saved[entry].signum);
         whole = (read != NULL) && (read->peak == saved[entry].peak) && (read->duration == saved[entry].duration);
     }
     history_check(whole, "read back, each tracked peak and duration is the one saved");
@@ -142,7 +145,7 @@ int program_main(int count, char **arguments)
         const TesseraHistory *restored = NULL;
         if (history_file_write(history, sealed, length) && history_read_fresh())
         {
-            restored = tessera_ledger_history(&g_daemon.ledger, &saved[HISTORY_TEST_ENTRIES - 1u].owner,
+            restored = tessera_ledger_history(&s_daemon.ledger, &saved[HISTORY_TEST_ENTRIES - 1u].owner,
                                               &saved[HISTORY_TEST_ENTRIES - 1u].signum);
         }
         history_check((restored != NULL) && (restored->peak == saved[HISTORY_TEST_ENTRIES - 1u].peak),
@@ -161,7 +164,7 @@ int program_main(int count, char **arguments)
                       "a history of the form before owners, its seal whole, does not read");
         platform_cell_released(sealed, platform_place_g_program_owner);
     }
-    tessera_ledger_close(&g_daemon.ledger);
+    tessera_ledger_close(&s_daemon.ledger);
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "  tessera history test: ");
     mmgr_line_decimal(output_line, s_history_checks, 1u);

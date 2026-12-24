@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_pane_bar.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_pane_bar.c
+// ui/cli/src/debug/debug_pane.c
 //
 // Its cases come from the first suite test_debug_pane.
 //

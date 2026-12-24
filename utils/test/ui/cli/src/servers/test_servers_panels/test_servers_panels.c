@@ -3,21 +3,15 @@
 // test_servers_panels.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/servers/servers_panels.c
-//
-// Its cases come from the first suite test_references.
-//
-// test_references.c: the tree lists the references of a name by file, and the callers of a function, each with its
-// line. A file's row closes and opens its references, and a reference's row names its place. The tree finds the
-// definition in effect. A rename writes the name in every file's view. The rename refuses a new name that is no name.
-// A place on no name gives nothing
-#include "ui/cli/src/code/references.h"
-#include "includes/code/symbols.h"
 #include "includes/callback_cfg/callback_cfg.h"
+#include "includes/code/symbols.h"
+#include "includes/command_line/command_line.h"
 #include "includes/editor/document.h"
 #include "includes/editor/view.h"
 #include "includes/plugins/plugins.h"
 #include "includes/servers/servers_internal.h"
-#include "ui/cli/src/servers/servers_panels_internal.h"
+#include "ui/cli/src/code/references.h"
+#include "ui/cli/src/remote/remote_symbols.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----
@@ -160,8 +154,7 @@ static unsigned int name_place_given(const DocumentNamesCfg *args)
     {
         return 1u;
     }
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = "identifier.local", .cap = POOL_BYTES}) ? 2u
-                                                                                                                : 3u;
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = "identifier.local", .cap = POOL_BYTES}) ? 2u : 3u;
 }
 
 static const DocumentNamesNs s_test_names = {
@@ -219,7 +212,7 @@ static unsigned long long line_units_given(const DocumentLineUnitsCfg *args)
 }
 
 static const DocumentLineUnitsNs s_test_line_units = {.line_units = line_units_given,
-                                                         .head_line_units = document_head_line_units};
+                                                      .head_line_units = document_head_line_units};
 
 static int lines_read_given(const DocumentKeyCfg *args)
 {
@@ -263,9 +256,8 @@ static int language_given(const PluginsLanguagesPathCfg *args)
         return plugins_language_for(args);
     }
     const char *const language =
-        cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = "src/use.c", .cap = POOL_BYTES})
-            ? s_language
-            : s_found_language;
+        cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = "src/use.c", .cap = POOL_BYTES}) ? s_language
+                                                                                                  : s_found_language;
     if (language == NULL)
     {
         return 0;
@@ -275,7 +267,7 @@ static int language_given(const PluginsLanguagesPathCfg *args)
 }
 
 static const PluginsLanguagesPathNs s_test_language = {.language_for = language_given,
-                                                          .grammar_of = plugins_grammar_of};
+                                                       .grammar_of = plugins_grammar_of};
 
 static int declarations_given(const SymbolsQueryMaxCfg *args)
 {
@@ -323,10 +315,10 @@ static void wait_given(const WakeCtx *args)
 }
 
 static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
-                                      .wake_read = system_calls_wake_read,
-                                      .wake_wait_seen = wait_given,
-                                      .wake_wait_for = system_calls_wake_wait_for,
-                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
+                                   .wake_read = system_calls_wake_read,
+                                   .wake_wait_seen = wait_given,
+                                   .wake_wait_for = system_calls_wake_wait_for,
+                                   .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // The test's guard: the pool's, which refuses its next movable cell where the case asks
 static MinimumSecurityGuard s_guard;
@@ -724,8 +716,8 @@ static void panels_given(void)
     panels_hover_ring_positioned();
     panels_hover_answers_taken(&(PanelsCtx){.at = 0u});
     servers_panels_hide();
-    g_cli_servers_panels.root = s_tree;
-    g_cli_servers_panels.pointer_in_text = 0;
+    s_cli_servers_panels.root = s_tree;
+    s_cli_servers_panels.pointer_in_text = 0;
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_waiting, 0u);
 }
 
@@ -734,67 +726,67 @@ void test_the_hover_lingers_where_the_pointer_leaves_its_word_and_stays_where_it
     panels_given();
     // with no view shown, the pointer is off the text and asks nothing
     pointed(1, 1ULL, 2ULL, 0);
-    TEST_ASSERT_FALSE(g_cli_servers_panels.pointer_in_text);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_due_ms);
+    TEST_ASSERT_FALSE(s_cli_servers_panels.pointer_in_text);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_due_ms);
     // on the text, a move sets the hover's time, and a pointer at rest keeps it
     s_displayed = 0;
     pointed(1, 1ULL, 2ULL, 0);
-    const unsigned long long due = g_cli_servers_panels.hover_due_ms;
+    const unsigned long long due = s_cli_servers_panels.hover_due_ms;
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, due);
     pointed(1, 1ULL, 2ULL, 0);
-    TEST_ASSERT_EQUAL_UINT64(due, g_cli_servers_panels.hover_due_ms);
+    TEST_ASSERT_EQUAL_UINT64(due, s_cli_servers_panels.hover_due_ms);
     // a hover on the word of line 3 from 4 to 8: the pointer on it keeps it, and off it starts the linger once
-    g_cli_servers_panels.hover_displayed = 1;
-    g_cli_servers_panels.hover_line = 3ULL;
-    g_cli_servers_panels.hover_from = 4ULL;
-    g_cli_servers_panels.hover_to = 8ULL;
+    s_cli_servers_panels.hover_displayed = 1;
+    s_cli_servers_panels.hover_line = 3ULL;
+    s_cli_servers_panels.hover_from = 4ULL;
+    s_cli_servers_panels.hover_to = 8ULL;
     s_place_found = 1;
     s_place_line = 3ULL;
     s_place_col = 5ULL;
     pointed(1, 1ULL, 3ULL, 0);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_hide_ms);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_hide_ms);
     s_place_col = 20ULL;
     pointed(1, 1ULL, 4ULL, 0);
-    const unsigned long long hide = g_cli_servers_panels.hover_hide_ms;
+    const unsigned long long hide = s_cli_servers_panels.hover_hide_ms;
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, hide);
     pointed(1, 1ULL, 5ULL, 0);
-    TEST_ASSERT_EQUAL_UINT64(hide, g_cli_servers_panels.hover_hide_ms);
+    TEST_ASSERT_EQUAL_UINT64(hide, s_cli_servers_panels.hover_hide_ms);
     // the pointer on the hover's box keeps it
     pointed(1, 1ULL, 5ULL, 1);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_hide_ms);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_hide_ms);
     // a unit before the word, another line, a place past the word, and no place are each off it
     s_place_col = 2ULL;
     pointed(1, 1ULL, 6ULL, 0);
-    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_hide_ms);
-    g_cli_servers_panels.hover_hide_ms = 0ULL;
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_hide_ms);
+    s_cli_servers_panels.hover_hide_ms = 0ULL;
     s_place_col = 5ULL;
     s_place_line = 4ULL;
     pointed(1, 1ULL, 7ULL, 0);
-    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_hide_ms);
-    g_cli_servers_panels.hover_hide_ms = 0ULL;
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_hide_ms);
+    s_cli_servers_panels.hover_hide_ms = 0ULL;
     s_place_line = 3ULL;
     s_place_col = 9ULL;
     pointed(1, 1ULL, 8ULL, 0);
-    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_hide_ms);
-    g_cli_servers_panels.hover_hide_ms = 0ULL;
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_hide_ms);
+    s_cli_servers_panels.hover_hide_ms = 0ULL;
     s_place_found = 0;
     pointed(1, 1ULL, 9ULL, 0);
-    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_hide_ms);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_hide_ms);
     // off the text, the pointer asks nothing and leaves its place
     pointed(0, 7ULL, 7ULL, 0);
-    TEST_ASSERT_EQUAL_UINT64(9ULL, g_cli_servers_panels.pointer_column);
+    TEST_ASSERT_EQUAL_UINT64(9ULL, s_cli_servers_panels.pointer_column);
 }
 
 // a declaration that the tree finds: its name, type, path, line and text
 static void found_put(const char *name, const char *path, unsigned int line, const char *text)
 {
     s_found[s_founds] = (EachFoundCfg){.name = name,
-                                          .name_length = CLI_UNITY_LENGTH(name),
-                                          .type = "function",
-                                          .path = path,
-                                          .text = text,
-                                          .text_length = CLI_UNITY_LENGTH(text),
-                                          .line = line};
+                                       .name_length = CLI_UNITY_LENGTH(name),
+                                       .type = "function",
+                                       .path = path,
+                                       .text = text,
+                                       .text_length = CLI_UNITY_LENGTH(text),
+                                       .line = line};
     s_founds += 1u;
 }
 
@@ -805,8 +797,8 @@ static void hover_asked(const char *word)
     s_place_found = 1;
     s_word = word;
     s_path_found = 1;
-    g_cli_servers_panels.pointer_in_text = 1;
-    g_cli_servers_panels.hover_displayed = 0;
+    s_cli_servers_panels.pointer_in_text = 1;
+    s_cli_servers_panels.hover_displayed = 0;
     panels_hover_ask(&(PanelsCtx){.at = 0u});
     panels_hover_answers_taken(&(PanelsCtx){.at = 0u});
 }
@@ -817,14 +809,14 @@ void test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answe
     // no view, no tree, and the pointer on the hover's word ask nothing
     panels_hover_ask(&(PanelsCtx){.at = 0u});
     s_displayed = 0;
-    g_cli_servers_panels.root = NULL;
+    s_cli_servers_panels.root = NULL;
     panels_hover_ask(&(PanelsCtx){.at = 0u});
-    g_cli_servers_panels.root = s_tree;
+    s_cli_servers_panels.root = s_tree;
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
     // no place, and a place with no word, hide the hover
-    g_cli_servers_panels.hover_displayed = 1;
+    s_cli_servers_panels.hover_displayed = 1;
     panels_hover_ask(&(PanelsCtx){.at = 0u});
-    TEST_ASSERT_FALSE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
     hover_asked(NULL);
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
     // a word whose declarations the tree finds shows them, one apart from the next
@@ -834,29 +826,29 @@ void test_the_hover_asks_a_worker_for_the_words_declarations_and_shows_the_answe
     found_put("area", "src/shape.h", 2u, "int area(int side);");
     hover_asked("area");
     TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
-    TEST_ASSERT_TRUE(g_cli_servers_panels.hover_displayed);
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = g_cli_servers_panels.hover_text,
-                                                        .cap = sizeof(g_cli_servers_panels.hover_text),
+    TEST_ASSERT_TRUE(s_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_cli_servers_panels.hover_text,
+                                                        .cap = sizeof(s_cli_servers_panels.hover_text),
                                                         .other = "int area(int n)",
                                                         .other_cap = POOL_BYTES}));
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = g_cli_servers_panels.hover_text,
-                                                        .cap = sizeof(g_cli_servers_panels.hover_text),
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_cli_servers_panels.hover_text,
+                                                        .cap = sizeof(s_cli_servers_panels.hover_text),
                                                         .other = CLI_PANELS_HOVER_BETWEEN,
                                                         .other_cap = POOL_BYTES}));
     // the pointer at rest on the word asks no more
     s_place_col = 1ULL;
-    g_cli_servers_panels.hover_line = 0ULL;
-    g_cli_servers_panels.hover_from = 0ULL;
-    g_cli_servers_panels.hover_to = 8ULL;
+    s_cli_servers_panels.hover_line = 0ULL;
+    s_cli_servers_panels.hover_from = 0ULL;
+    s_cli_servers_panels.hover_to = 8ULL;
     panels_hover_ask(&(PanelsCtx){.at = 0u});
     TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
     // a view with no path asks all the same, and a worker that takes no job sets no time to take it
     s_path_found = 0;
     s_job_refused = 1;
-    g_cli_servers_panels.hover_take_ms = 0ULL;
+    s_cli_servers_panels.hover_take_ms = 0ULL;
     hover_asked("area");
     TEST_ASSERT_EQUAL_UINT(2u, s_jobs);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_take_ms);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_take_ms);
 }
 
 void test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarations(void)
@@ -873,7 +865,7 @@ void test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarat
     memor.set(&(MemoriaCfg){.dst = s_long_name, .val = 'a', .bytes = sizeof(s_long_name) - 1u});
     found_put(s_long_name, "src/area.c", 1u, "int area(int n)");
     hover_asked("area");
-    TEST_ASSERT_FALSE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
     // where the case knows no language of the hovered file, any file's declaration counts, cut to a line's max. The
     // hover shows CLI_PANELS_HOVER_DECLARATIONS of them at most
     s_language = NULL;
@@ -885,13 +877,12 @@ void test_the_hover_keeps_to_its_files_language_its_word_and_its_max_of_declarat
         found_put("area", "src/area.c", at, (at == 0u) ? s_long_text : "int area(int n)");
     }
     hover_asked("area");
-    TEST_ASSERT_TRUE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_TRUE(s_cli_servers_panels.hover_displayed);
     unsigned int parts = 1u;
-    for (const char *at = g_cli_servers_panels.hover_text;
-         (at = cellul.find(&(CatenaFinitaCfg){.src = at,
-                                              .cap = CLI_PANELS_HOVER_MAX,
-                                              .other = CLI_PANELS_HOVER_BETWEEN,
-                                              .other_cap = POOL_BYTES})) != NULL;
+    for (const char *at = s_cli_servers_panels.hover_text;
+         (at = cellul.find(&(CatenaFinitaCfg){
+              .src = at, .cap = CLI_PANELS_HOVER_MAX, .other = CLI_PANELS_HOVER_BETWEEN, .other_cap = POOL_BYTES})) !=
+         NULL;
          at += 1)
     {
         parts += 1u;
@@ -906,13 +897,13 @@ void test_a_hover_answer_lands_only_for_the_ask_that_still_runs_and_asks_again_w
     panels_hover_job(&(ServersJobCfg){.job = "", .size = 1u});
     s_movable_refused = 1;
     hover_asked("area");
-    TEST_ASSERT_FALSE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
     // an answer of nothing while the tree still walks asks again after a rest
     s_walking = 1;
-    g_cli_servers_panels.hover_due_ms = 0ULL;
+    s_cli_servers_panels.hover_due_ms = 0ULL;
     hover_asked("nothing");
-    TEST_ASSERT_FALSE(g_cli_servers_panels.hover_displayed);
-    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, g_cli_servers_panels.hover_due_ms);
+    TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, s_cli_servers_panels.hover_due_ms);
     // the view thread drops an answer to an ask that the pointer left
     s_walking = 0;
     s_founds = 0u;
@@ -920,10 +911,10 @@ void test_a_hover_answer_lands_only_for_the_ask_that_still_runs_and_asks_again_w
     s_job_refused = 1;
     hover_asked("area");
     s_job_refused = 0;
-    PanelsHoverJob job = {g_cli_servers_panels.hover_ask + 7ULL, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
+    PanelsHoverJob job = {s_cli_servers_panels.hover_ask + 7ULL, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
     panels_hover_job(&(ServersJobCfg){.job = &job, .size = sizeof(job)});
     panels_hover_answers_taken(&(PanelsCtx){.at = 0u});
-    TEST_ASSERT_FALSE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
 }
 
 // The fifth answer of a worker, which waits for a free entry of the ring of four; and whether it landed
@@ -932,7 +923,7 @@ static embed_atomic_u32 s_fifth_landed;
 static void fifth_answered(void *context)
 {
     (void)context;
-    PanelsHoverJob job = {g_cli_servers_panels.hover_ask, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
+    PanelsHoverJob job = {s_cli_servers_panels.hover_ask, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
     panels_hover_job(&(ServersJobCfg){.job = &job, .size = sizeof(job)});
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_fifth_landed, 1u);
 }
@@ -942,7 +933,7 @@ void test_a_worker_waits_for_a_free_entry_of_the_hover_ring_until_the_view_threa
     panels_given();
     found_put("area", "src/area.c", 1u, "int area(int n)");
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_fifth_landed, 0u);
-    PanelsHoverJob job = {g_cli_servers_panels.hover_ask, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
+    PanelsHoverJob job = {s_cli_servers_panels.hover_ask, "area", "view", "src/use.c", 0ULL, 0ULL, 4ULL};
     for (unsigned int at = 0u; at < (1u << PANELS_HOVER_RING_SHIFT); at += 1u)
     {
         panels_hover_job(&(ServersJobCfg){.job = &job, .size = sizeof(job)});
@@ -965,7 +956,7 @@ void test_a_worker_waits_for_a_free_entry_of_the_hover_ring_until_the_view_threa
     }
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_ADD_32(&s_fifth_landed, 0u));
     panels_hover_answers_taken(&(PanelsCtx){.at = 0u});
-    TEST_ASSERT_TRUE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_TRUE(s_cli_servers_panels.hover_displayed);
 }
 
 void test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_and_a_name(void)
@@ -978,11 +969,11 @@ void test_the_caret_asks_the_hover_at_its_place_and_a_definition_needs_a_root_an
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
     // with no tree, the caret's ask hides the hover
     s_cursor_found = 1;
-    g_cli_servers_panels.root = NULL;
-    g_cli_servers_panels.hover_displayed = 1;
+    s_cli_servers_panels.root = NULL;
+    s_cli_servers_panels.hover_displayed = 1;
     servers_panels_caret_hover();
-    TEST_ASSERT_FALSE(g_cli_servers_panels.hover_displayed);
-    g_cli_servers_panels.root = s_tree;
+    TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
+    s_cli_servers_panels.root = s_tree;
     s_word = "area";
     servers_panels_caret_hover();
     TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
@@ -1061,9 +1052,9 @@ void test_a_parameter_or_a_local_is_its_own_declaration_up_to_its_functions_head
     s_place_line = 2ULL;
     s_place_col = 4ULL;
     hover_asked("a");
-    TEST_ASSERT_TRUE(g_cli_servers_panels.hover_displayed);
-    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = g_cli_servers_panels.hover_text,
-                                                        .cap = sizeof(g_cli_servers_panels.hover_text),
+    TEST_ASSERT_TRUE(s_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_cli_servers_panels.hover_text,
+                                                        .cap = sizeof(s_cli_servers_panels.hover_text),
                                                         .other = "parameter `src/use.c:2`",
                                                         .other_cap = POOL_BYTES}));
     // a line the document cannot read, and runs the document cannot walk, give no declaration of their own
@@ -1127,7 +1118,7 @@ void test_a_declaration_with_a_name_past_a_words_room_shows_nothing_in_the_files
     // another name in the same language shows nothing either
     found_put("areas", "src/area.c", 1u, "int areas(int n)");
     hover_asked("area");
-    TEST_ASSERT_FALSE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_FALSE(s_cli_servers_panels.hover_displayed);
 }
 
 void test_in_the_remote_mode_the_far_imp_gives_the_hovers_declarations(void)
@@ -1137,5 +1128,5 @@ void test_in_the_remote_mode_the_far_imp_gives_the_hovers_declarations(void)
     found_put("area", "src/area.c", 1u, "int area(int n)");
     hover_asked("area");
     TEST_ASSERT_EQUAL_UINT(1u, s_remote_asks);
-    TEST_ASSERT_TRUE(g_cli_servers_panels.hover_displayed);
+    TEST_ASSERT_TRUE(s_cli_servers_panels.hover_displayed);
 }

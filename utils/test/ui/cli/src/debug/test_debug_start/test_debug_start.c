@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_start.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_start.c
-#include "ui/cli/src/builds/compile_db.h"
-#include "includes/pool/pool.h"
-#include "ui/cli/src/debug/debug_start.h"
+// ui/cli/src/debug/debug_session.c
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "ui/cli/src/builds/compile_db.h"
+#include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/tests/cargo_tests.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -63,8 +63,7 @@ static int program_get_given(const CliCompileDbRootFileCfg *args)
         return 0;
     }
     put(args->program->program, s_db_program);
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = args->program->compiler, .src = s_db_compiler, .cap = NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->program->compiler, .src = s_db_compiler, .cap = NAME_MAX_LEN});
     return 1;
 }
 
@@ -80,8 +79,8 @@ static int adapter_given(const CliDebugErrMsgCtx *args)
         mmgr_line_put(args->err_msg, "no debugger");
         return 0;
     }
-    *args->spec = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = args->json_out,
-                             .from = &s_spec, .node = s_spec_root);
+    *args->spec = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = args->json_out, .from = &s_spec,
+                             .node = s_spec_root);
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool, .src = "LLVM", .cap = NAME_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool_id, .src = "llvm", .cap = NAME_MAX_LEN});
     put(args->program, "/usr/bin/lldb-dap");
@@ -132,28 +131,46 @@ static void full_given(const JupyterRootCtx *args)
 
 static const CliCargoTestsIdNs s_test_cargo = {.cargo_is_rust = is_rust_given, .cargo_binary = binary_given};
 static const CliCompileDbRootFileNs s_test_db = {.program_get = program_get_given};
-static const CliDebugErrMsgNs s_test_adapter = {.adapter = adapter_given};
-static const CliDebugErrMsgProgramNs s_test_build_program = {.build_program = build_program_given};
-static const CliDebugErrMsgLanguageNs s_test_build = {.build = build_given};
 static const CliTestRunsNs s_test_python = {.test_python = python_given};
 static const RootNs s_test_root = {.full = full_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static int(cli_debug_adapter)(const CliDebugErrMsgCtx *args);
+static int(cli_debug_build_program)(const CliDebugErrMsgProgramCtx *args);
+static int(cli_debug_build)(const CliDebugErrMsgLanguageCtx *args);
 
 // the source compiled here, with the test's Rust tests, compile database, adapter, builds, Python and root
 #define cli_cargo_tests_id s_test_cargo
 #define cli_compile_db_root_file s_test_db
-#define cli_debug_err_msg_internal s_test_adapter
-#define cli_debug_err_msg_program_internal s_test_build_program
-#define cli_debug_err_msg_language_internal s_test_build
 #define cli_test_runs s_test_python
 #define root_internal s_test_root
-#include "ui/cli/src/debug/debug_start.c"
+#define cli_debug_adapter(args_) cli_debug_adapter_source(args_)
+#define cli_debug_build_program(args_) cli_debug_build_program_source(args_)
+#define cli_debug_build(args_) cli_debug_build_source(args_)
+#include "ui/cli/src/debug/debug_session.c"
+#undef cli_debug_adapter
+#undef cli_debug_build_program
+#undef cli_debug_build
 #undef cli_cargo_tests_id
 #undef cli_compile_db_root_file
-#undef cli_debug_err_msg_internal
-#undef cli_debug_err_msg_program_internal
-#undef cli_debug_err_msg_language_internal
 #undef cli_test_runs
 #undef root_internal
+
+static int cli_debug_adapter(const CliDebugErrMsgCtx *args)
+{
+    return adapter_given(args);
+}
+
+static int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
+{
+    return build_program_given(args);
+}
+
+static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
+{
+    return build_given(args);
+}
 
 // The place that the plan stores the session's start in, and the plan. Also what a plan says of why it failed, and the
 // arguments that it made, written
@@ -172,8 +189,8 @@ static int planned(const char *start, const char *options)
 {
     // the spec of the adapter that the search gives, read anew for the case
     g_platform_guard->buf_release(s_spec.node, mmgr_owner_of_buf(platform_pool_series(), s_spec.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_spec,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_spec, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     s_spec_root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_spec,
                              .text = s_spec_text, .size = CLI_UNITY_LENGTH(s_spec_text), .nodes_more = 0u,
                              .text_more = 0ULL, .err_msg = &s_err, .owner = g_checks_owner);
@@ -194,19 +211,19 @@ static int planned(const char *start, const char *options)
         cli_unity_pool_filled(g_debug_owner);
     }
     const int made = EMBED_CALL(cli_debug_plan, CliDebugStartCfg, .place = s_place, .root = "/r", .json = json,
-                                .start = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                    .json_read = json, .object = root, .name = "start"),
+                                .start = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                    .object = root, .name = "start"),
                                 .options = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                       .json_read = json, .object = root, .name = "options"),
                                 .plan = &s_plan, .err_msg = &s_err);
     s_arguments[0] = '\0';
     Json stored;
-    if (made && EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .stored_read = &s_place->start,
-                           .json = &stored))
+    if (made &&
+        EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .stored_read = &s_place->start, .json = &stored))
     {
         VerbaLinea written = {s_arguments, sizeof(s_arguments), 0ULL};
-        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &stored,
-                   .node = s_plan.arguments, .out = &written, .indent = 0u, .sorted = 1);
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &stored, .node = s_plan.arguments,
+                   .out = &written, .indent = 0u, .sorted = 1);
         (void)mmgr_line_finish(&written);
         g_platform_guard->buf_release(stored.node, g_debug_owner);
     }
@@ -230,8 +247,8 @@ static int arguments_hold(const char *part)
 void setUp(void)
 {
     cli_unity_begun();
-    s_place = &g_cli_debug.sessions[0];
-    memor.set(&(MemoriaCfg){.dst = g_cli_debug.sessions, .val = 0, .bytes = sizeof(g_cli_debug.sessions)});
+    s_place = &s_cli_debug.sessions[0];
+    memor.set(&(MemoriaCfg){.dst = s_cli_debug.sessions, .val = 0, .bytes = sizeof(s_cli_debug.sessions)});
     s_rust = 0;
     s_cargo_builds = 1;
     s_db_program = NULL;
@@ -249,7 +266,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    json_stored_release(&(JsonStoredCfg){.stored = &g_cli_debug.sessions[0].start});
+    json_stored_release(&(JsonStoredCfg){.stored = &s_cli_debug.sessions[0].start});
     g_platform_guard->buf_release(s_spec.node, mmgr_owner_of_buf(platform_pool_series(), s_spec.node));
     s_spec.node = NULL;
     cli_unity_parsed_released();
@@ -503,17 +520,17 @@ void test_a_child_of_a_session_that_ended_says_so(void)
 // session 5 listed in the second place, in `language`
 static void parent_listed(const char *language)
 {
-    CliDebugSession *const parent = &g_cli_debug.sessions[1];
+    CliDebugSession *const parent = &s_cli_debug.sessions[1];
     parent->reserved = 1;
     parent->list_entries = 1;
     parent->info.id = 5ULL;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = parent->info.language, .src = language, .cap = NAME_MAX_LEN});
     // a place of another session that the list does not hold, and a listed session of another number
-    g_cli_debug.sessions[2].reserved = 1;
-    g_cli_debug.sessions[2].info.id = 5ULL;
-    g_cli_debug.sessions[3].reserved = 1;
-    g_cli_debug.sessions[3].list_entries = 1;
-    g_cli_debug.sessions[3].info.id = 9ULL;
+    s_cli_debug.sessions[2].reserved = 1;
+    s_cli_debug.sessions[2].info.id = 5ULL;
+    s_cli_debug.sessions[3].reserved = 1;
+    s_cli_debug.sessions[3].list_entries = 1;
+    s_cli_debug.sessions[3].info.id = 9ULL;
 }
 
 void test_a_child_named_in_its_config_attaches_in_its_parents_language(void)
@@ -551,8 +568,7 @@ static const char *long_start(const char *head, unsigned int size, const char *t
 void test_a_field_or_a_childs_host_past_its_room_names_the_field_and_one_that_fits_plans(void)
 {
     // an address's host of NAME_MAX_LEN bytes has no room for its end, and one byte less fits
-    TEST_ASSERT_FALSE(
-        planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", NAME_MAX_LEN, "\"}"), "{}"));
+    TEST_ASSERT_FALSE(planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", NAME_MAX_LEN, "\"}"), "{}"));
     TEST_ASSERT_EQUAL_STRING("field `host` is longer than impero holds", why_read());
     s_err.at = 0ULL;
     TEST_ASSERT_TRUE(

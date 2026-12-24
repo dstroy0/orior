@@ -2,19 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_emit.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_emit.c
-//
-// Its cases come from the first suite test_servers.
-//
-// test_servers.c: the projects a server is sent are found to six folders down, in order; a check stopped releases its
-// files waiting and reports it is done; clangd serves C and names CUDA files as CUDA; the box of rust's server reads
-// cargo's folder, runs rustup's and names the setting of its builds' folder; rust-analyzer and pyright find a type
-// error in their boxes, which needs the folders of their toolchains; a hover reads as Markdown in each
-// shape; a workspace edit reads in either shape; edits are written by UTF-16 columns and preserve line ends; a
-// signature names each parameter by its span; a server requesting settings is sent its defaults; a file the check
-// releases stores its diagnostics and wakes its checker; a file names another in its includes and imports only; a
-// report of an attribute names it and its class; a completion is named by what it inserts; and the check slices a file
-// a view's height at a time
+// ui/cli/src/servers/servers_start.c
 //
 // The source compiles here under a stand-in of the pool's guard, which refuses the cell that a case names
 #include "embed_atomic.h"
@@ -23,8 +11,8 @@
 #include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// the temporary cell at count `s_refused` that the pool refuses, none where 0, and whether it refuses each movable cell
-static unsigned int s_refused;
+// the temporary cell at count `s_cell_refused` that the pool refuses, none where 0, and whether it refuses each movable cell
+static unsigned int s_cell_refused;
 static unsigned int s_taken;
 static int s_movable_refused;
 static MinimumSecurityGuard s_guard;
@@ -33,7 +21,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(size_t size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_cell_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
@@ -42,7 +30,7 @@ static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *own
 }
 
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/servers/servers_emit.c"
+#include "ui/cli/src/servers/servers_start.c"
 #undef g_platform_guard
 
 static char s_out[1u << 16u];
@@ -123,19 +111,19 @@ static const char *files_edited(const char *edit)
     static char s_written[4096];
     const unsigned int read = text_parsed(edit);
     VerbaLinea written = {s_written, sizeof(s_written), 0ULL};
-    EMBED_CALL(servers_json_tree_out_internal.workspace_edit_get, ServersJsonTreeOutCtx, .json = s_json,
-               .edit = read, .tree = NULL, .out = &written);
+    EMBED_CALL(servers_json_tree_out_internal.workspace_edit_get, ServersJsonTreeOutCtx, .json = s_json, .edit = read,
+               .tree = NULL, .out = &written);
     (void)mmgr_line_finish(&written);
     const unsigned int files = text_parsed(s_written);
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = s_json, .array = files, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                          .array = files, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int file = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                              .json_read = s_json, .array = files, .index = at);
-        const unsigned int edits = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = s_json, .object = file, .name = "edits");
+        const unsigned int edits = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                              .object = file, .name = "edits");
         mmgr_line_put(&out, (at > 0u) ? "|" : "");
         mmgr_line_ch(&out, ':');
         for (unsigned int one = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -143,10 +131,9 @@ static const char *files_edited(const char *edit)
              one += 1u)
         {
             mmgr_line_put(&out, (one > 0u) ? "," : "");
-            mmgr_line_put(
-                &out, cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                       .json_read = s_json, .array = edits, .index = one),
-                                            "text"));
+            mmgr_line_put(&out, cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                                 .json_read = s_json, .array = edits, .index = one),
+                                                      "text"));
         }
     }
     (void)mmgr_line_finish(&out);
@@ -235,10 +222,10 @@ static const char *full_of(const char *path)
 static void stored(Keyed *keyed, const EmitFile *file, const char *text)
 {
     TEST_ASSERT_TRUE(servers_store_put(&(KeyedKeyAdjacentCfg){.keyed_out = keyed,
-                                                                     .key = file->key,
-                                                                     .adjacent_value = file->uri,
-                                                                     .text = text,
-                                                                     .size_value = CLI_UNITY_LENGTH(text)}));
+                                                              .key = file->key,
+                                                              .adjacent_value = file->uri,
+                                                              .text = text,
+                                                              .size_value = CLI_UNITY_LENGTH(text)}));
 }
 
 // the file's diagnostics emitted to the sink: how many times it got a report
@@ -283,12 +270,11 @@ static const char *diagnostics_of(const char *const *messages, unsigned int coun
 // each store emptied, as a case finds it
 static void stores_emptied(void)
 {
-    Keyed *const stores[4] = {&g_servers_published, &g_servers_checked, &g_servers_input,
-                                 &g_servers_supplied};
+    Keyed *const stores[4] = {&s_servers_published, &s_servers_checked, &s_servers_input, &s_servers_supplied};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        servers_store_cleared(&(KeyedNameCfg){
-            .keyed_out = stores[at], .name = stores[at]->name, .entries_max = stores[at]->entries_max});
+        servers_store_cleared(
+            &(KeyedNameCfg){.keyed_out = stores[at], .name = stores[at]->name, .entries_max = stores[at]->entries_max});
     }
 }
 
@@ -301,7 +287,7 @@ void setUp(void)
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
     s_guard.movable_buf_alloc = movable_given;
-    s_refused = 0u;
+    s_cell_refused = 0u;
     s_taken = 0u;
     s_movable_refused = 0;
     s_take = 0;
@@ -397,10 +383,10 @@ void test_another_report_names_no_attribute(void)
                                             "Cannot access attribute \"render\" for class \"Saving"};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        TEST_ASSERT_FALSE(
-            EMBED_CALL(servers_length_internal.attribute_get, ServersLengthCtx, .message = s_broken[at],
-                       .length = (at == 0u) ? 0ULL : CLI_UNITY_LENGTH(s_broken[at]), .name_pointer = &name,
-                       .name_size = &name_size, .class_name = &class_name, .class_size = &class_size));
+        TEST_ASSERT_FALSE(EMBED_CALL(servers_length_internal.attribute_get, ServersLengthCtx, .message = s_broken[at],
+                                     .length = (at == 0u) ? 0ULL : CLI_UNITY_LENGTH(s_broken[at]),
+                                     .name_pointer = &name, .name_size = &name_size, .class_name = &class_name,
+                                     .class_size = &class_size));
     }
 }
 
@@ -412,11 +398,11 @@ void test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers(void)
     file_named("a.py", &file);
     // the server's second report gives its message as an object of a value, and its third gives none
     stored(
-        &g_servers_published, &file,
+        &s_servers_published, &file,
         "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,"
         "\"message\":\"a\"},{\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":1}},"
         "\"severity\":2,\"message\":{\"kind\":\"markdown\",\"value\":\"b\"}}]");
-    stored(&g_servers_checked, &file,
+    stored(&s_servers_checked, &file,
            "{\"c1\":[{\"range\":{\"start\":{\"line\":2,\"character\":0},\"end\":{\"line\":2,\"character\":1}},"
            "\"severity\":3,\"message\":\"c\"}],\"c2\":[{\"range\":{\"start\":{\"line\":3,\"character\":0},\"end\":{"
            "\"line\":3,\"character\":1}},\"severity\":4,\"message\":\"d\"}],\"c3\":{}}");
@@ -440,7 +426,7 @@ void test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored(v
 {
     EmitFile file;
     file_named("b.py", &file);
-    stored(&g_servers_published, &file, diagnostics_of((const char *const[]){"a"}, 1u));
+    stored(&s_servers_published, &file, diagnostics_of((const char *const[]){"a"}, 1u));
     s_emit_sink.diagnostics = NULL;
     TEST_ASSERT_EQUAL_UINT(0u, emitted(&file));
     s_emit_sink.diagnostics = diagnostics_recorded;
@@ -458,7 +444,7 @@ void test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there(void)
 {
     EmitFile file;
     file_named("sub/c.py", &file);
-    stored(&g_servers_published, &file, diagnostics_of((const char *const[]){"a"}, 1u));
+    stored(&s_servers_published, &file, diagnostics_of((const char *const[]){"a"}, 1u));
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_emit_sink.tree, .src = s_folder, .cap = sizeof(s_emit_sink.tree)});
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&file));
     TEST_ASSERT_EQUAL_STRING("sub/c.py", s_shown);
@@ -491,8 +477,7 @@ static const char *shown_from(const char *tree, const char *path)
 {
     static char s_text[PATH_MAX_LEN * 2u];
     VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
-    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = tree, .path = path,
-               .out = &out);
+    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = tree, .path = path, .out = &out);
     (void)mmgr_line_finish(&out);
     return s_text;
 }
@@ -530,7 +515,7 @@ void test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out(void)
 {
     EmitFile file;
     file_named("d.py", &file);
-    stored(&g_servers_supplied, &file, "Other x\nSaving render\n");
+    stored(&s_servers_supplied, &file, "Other x\nSaving render\n");
     static char s_long[1200];
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&line, "Cannot access attribute \\\"");
@@ -540,7 +525,7 @@ void test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out(void)
     }
     mmgr_line_put(&line, "\\\" for class \\\"Saving\\\"");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
-    stored(&g_servers_published, &file,
+    stored(&s_servers_published, &file,
            diagnostics_of((const char *const[]){"Cannot access attribute \\\"render\\\" for class \\\"Saving*\\\"",
                                                 "Cannot access attribute \\\"paint\\\" for class \\\"Saving\\\"",
                                                 "Cannot access attribute \\\"rend\\\" for class \\\"Saving\\\"",
@@ -563,8 +548,8 @@ void test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out(void)
     }
     mmgr_line_put(&lines, "\nSavinx render\nSaving rendex\nSaving render");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&lines));
-    stored(&g_servers_supplied, &other, s_lines);
-    stored(&g_servers_published, &other,
+    stored(&s_servers_supplied, &other, s_lines);
+    stored(&s_servers_published, &other,
            "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,"
            "\"message\":{\"value\":\"Cannot access attribute \\\"render\\\" for class \\\"Saving\\\"\"}},"
            "{\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":1}},\"severity\":1,"
@@ -581,7 +566,7 @@ void test_a_name_that_a_build_tool_gives_is_not_reported_undefined(void)
         EmitFile file;
         file_named(s_files[at], &file);
         cli_unity_file(s_folder, s_files[at], "Import('env')\n");
-        stored(&g_servers_published, &file,
+        stored(&s_servers_published, &file,
                diagnostics_of((const char *const[]){"\\\"env\\\" is not defined", "\\\"Environment\\\" is not defined",
                                                     "\\\"zzz\\\" is not defined", "env is not defined", "\\\""},
                               5u));
@@ -604,7 +589,7 @@ void test_a_name_that_a_build_tool_gives_is_not_reported_undefined(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = more_folder));
     cli_unity_file(more_folder, "SConstruct", "Import('env')\n");
-    stored(&g_servers_published, &more,
+    stored(&s_servers_published, &more,
            "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1},"
            "{\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":1}},\"severity\":1,"
            "\"message\":\"\\\"env\\\" is defined in another file\"},"
@@ -623,16 +608,16 @@ void test_a_name_that_a_build_tool_gives_is_not_reported_undefined(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = full_folder));
     cli_unity_file(full_folder, "SConstruct", "Import('env')\n");
-    stored(&g_servers_published, &full, diagnostics_of((const char *const[]){"\\\"env\\\" is not defined"}, 1u));
-    const unsigned int room = g_servers_input.entries_max;
-    g_servers_input.entries_max = g_servers_input.entries;
+    stored(&s_servers_published, &full, diagnostics_of((const char *const[]){"\\\"env\\\" is not defined"}, 1u));
+    const unsigned int room = s_servers_input.entries_max;
+    s_servers_input.entries_max = s_servers_input.entries;
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&full));
-    g_servers_input.entries_max = room;
+    s_servers_input.entries_max = room;
     TEST_ASSERT_EQUAL_UINT(1u, s_count);
     // a build file that is not there gives no names
     EmitFile gone;
     file_named("gone/SConstruct", &gone);
-    stored(&g_servers_published, &gone, diagnostics_of((const char *const[]){"\\\"env\\\" is not defined"}, 1u));
+    stored(&s_servers_published, &gone, diagnostics_of((const char *const[]){"\\\"env\\\" is not defined"}, 1u));
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&gone));
     TEST_ASSERT_EQUAL_UINT(1u, s_count);
 }
@@ -641,16 +626,16 @@ void test_a_cell_that_the_pool_refuses_leaves_its_part_out(void)
 {
     EmitFile file;
     file_named("e.py", &file);
-    stored(&g_servers_published, &file, diagnostics_of((const char *const[]){"a", "b"}, 2u));
+    stored(&s_servers_published, &file, diagnostics_of((const char *const[]){"a", "b"}, 2u));
     // the copy of the server's text, the tokens, then the diagnostics' cell
     for (unsigned int at = 1u; at <= 3u; at += 1u)
     {
         s_taken = 0u;
-        s_refused = at;
+        s_cell_refused = at;
         (void)emitted(&file);
         TEST_ASSERT_EQUAL_UINT(0u, s_count);
     }
-    s_refused = 0u;
+    s_cell_refused = 0u;
     s_movable_refused = 1;
     TEST_ASSERT_EQUAL_UINT(0u, emitted(&file));
     // the cell of the names that a build file gives, the fourth: the file then gives none
@@ -658,9 +643,9 @@ void test_a_cell_that_the_pool_refuses_leaves_its_part_out(void)
     EmitFile build;
     file_named("SConstruct", &build);
     cli_unity_file(s_folder, "SConstruct", "Import('env')\n");
-    stored(&g_servers_published, &build, diagnostics_of((const char *const[]){"\\\"env\\\" is not defined"}, 1u));
+    stored(&s_servers_published, &build, diagnostics_of((const char *const[]){"\\\"env\\\" is not defined"}, 1u));
     s_taken = 0u;
-    s_refused = 4u;
+    s_cell_refused = 4u;
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&build));
     TEST_ASSERT_EQUAL_UINT(1u, s_count);
 }
@@ -675,14 +660,14 @@ void test_a_paths_published_diagnostics_are_copied_out(void)
     TEST_ASSERT_NULL(servers_published_alloc(
         &(ServersPathSizeCtx){.path = file.path, .mapped_size = &size, .owner = g_servers_owner}));
     TEST_ASSERT_EQUAL_UINT64(0ULL, size);
-    stored(&g_servers_published, &file, "[]");
+    stored(&s_servers_published, &file, "[]");
     char *const copy = servers_published_alloc(
         &(ServersPathSizeCtx){.path = file.path, .mapped_size = &size, .owner = g_servers_owner});
     TEST_ASSERT_NOT_NULL(copy);
     CLI_TEST_ASSERT_TEXT("[]", copy, size);
     g_platform_guard->buf_release(copy, g_servers_owner);
     s_taken = 0u;
-    s_refused = 1u;
+    s_cell_refused = 1u;
     TEST_ASSERT_NULL(servers_published_alloc(
         &(ServersPathSizeCtx){.path = file.path, .mapped_size = &size, .owner = g_servers_owner}));
 }
@@ -693,9 +678,9 @@ void test_the_files_that_report_an_attribute_go_out_again(void)
     EmitFile other;
     file_named("g.py", &reporting);
     file_named("h.py", &other);
-    stored(&g_servers_published, &reporting,
+    stored(&s_servers_published, &reporting,
            diagnostics_of((const char *const[]){"Cannot access attribute \\\"x\\\" for class \\\"C\\\""}, 1u));
-    stored(&g_servers_published, &other, diagnostics_of((const char *const[]){"other"}, 1u));
+    stored(&s_servers_published, &other, diagnostics_of((const char *const[]){"other"}, 1u));
     s_reports = 0u;
     EMBED_CALL(servers_sink_key_internal.emit_reporting_attributes, ServersSinkKeyCtx, .sink = &s_emit_sink);
     TEST_ASSERT_EQUAL_UINT(1u, s_reports);
@@ -703,21 +688,21 @@ void test_the_files_that_report_an_attribute_go_out_again(void)
     // the cell of the files reporting, refused: none goes out again
     s_reports = 0u;
     s_taken = 0u;
-    s_refused = 1u;
+    s_cell_refused = 1u;
     EMBED_CALL(servers_sink_key_internal.emit_reporting_attributes, ServersSinkKeyCtx, .sink = &s_emit_sink);
     TEST_ASSERT_EQUAL_UINT(0u, s_reports);
     // The store takes a key and a URI past a path's room, and the call cuts each to it. The cut URI names no file there
-    s_refused = 0u;
+    s_cell_refused = 0u;
     static char s_long_key[PATH_MAX_LEN + 64u];
     static char s_long_uri[PATH_MAX_LEN + 64u];
     memor.set(&(MemoriaCfg){.dst = s_long_key, .val = 'k', .bytes = sizeof(s_long_key) - 1u});
     memor.set(&(MemoriaCfg){.dst = s_long_uri, .val = 'u', .bytes = sizeof(s_long_uri) - 1u});
     static const char s_text[] = "[{\"message\":\"Cannot access attribute \\\"x\\\" for class \\\"C\\\"\"}]";
-    TEST_ASSERT_TRUE(servers_store_put(&(KeyedKeyAdjacentCfg){.keyed_out = &g_servers_published,
-                                                                     .key = s_long_key,
-                                                                     .adjacent_value = s_long_uri,
-                                                                     .text = s_text,
-                                                                     .size_value = sizeof(s_text) - 1u}));
+    TEST_ASSERT_TRUE(servers_store_put(&(KeyedKeyAdjacentCfg){.keyed_out = &s_servers_published,
+                                                              .key = s_long_key,
+                                                              .adjacent_value = s_long_uri,
+                                                              .text = s_text,
+                                                              .size_value = sizeof(s_text) - 1u}));
     s_reports = 0u;
     EMBED_CALL(servers_sink_key_internal.emit_reporting_attributes, ServersSinkKeyCtx, .sink = &s_emit_sink);
     TEST_ASSERT_EQUAL_UINT(1u, s_reports);
@@ -727,11 +712,11 @@ void test_a_stores_entry_goes_once_removed_and_all_once_cleared(void)
 {
     EmitFile file;
     file_named("i.py", &file);
-    stored(&g_servers_published, &file, "[]");
-    servers_store_removed(&(KeyedKeyAdjacentCfg){.keyed_out = &g_servers_published, .key = file.key});
+    stored(&s_servers_published, &file, "[]");
+    servers_store_removed(&(KeyedKeyAdjacentCfg){.keyed_out = &s_servers_published, .key = file.key});
     TEST_ASSERT_EQUAL_UINT(KEYED_NONE, EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg,
-                                                      .keyed = &g_servers_published, .key = file.key));
-    stored(&g_servers_published, &file, "[]");
+                                                  .keyed = &s_servers_published, .key = file.key));
+    stored(&s_servers_published, &file, "[]");
     stores_emptied();
-    TEST_ASSERT_EQUAL_UINT(0u, g_servers_published.entries);
+    TEST_ASSERT_EQUAL_UINT(0u, s_servers_published.entries);
 }

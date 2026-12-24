@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/pool/pool.h"
 #include "includes/debug/dap_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -159,31 +159,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_dap_within/test_dap_within.c");
-  run_test(test_an_adapter_in_impero_starts_its_serve_and_its_reader, "test_an_adapter_in_impero_starts_its_serve_and_its_reader", 125);
-  run_test(test_no_adapter_starts_where_every_place_is_in_use, "test_no_adapter_starts_where_every_place_is_in_use", 136);
-  run_test(test_an_adapter_whose_thread_does_not_start_gives_its_place_back, "test_an_adapter_whose_thread_does_not_start_gives_its_place_back", 147);
-  run_test(test_a_framed_request_and_one_the_adapter_passes_itself_are_served_in_turn, "test_a_framed_request_and_one_the_adapter_passes_itself_are_served_in_turn", 158);
-  run_test(test_a_request_written_a_byte_at_a_time_with_other_head_lines_is_served_whole, "test_a_request_written_a_byte_at_a_time_with_other_head_lines_is_served_whole", 171);
-  run_test(test_two_requests_in_one_write_are_each_served, "test_two_requests_in_one_write_are_each_served", 184);
-  run_test(test_a_head_with_no_length_is_refused, "test_a_head_with_no_length_is_refused", 192);
-  run_test(test_a_length_that_is_not_a_number_is_refused, "test_a_length_that_is_not_a_number_is_refused", 198);
-  run_test(test_an_empty_length_is_refused, "test_an_empty_length_is_refused", 204);
-  run_test(test_a_line_shorter_than_the_lengths_name_is_passed, "test_a_line_shorter_than_the_lengths_name_is_passed", 210);
-  run_test(test_a_head_past_its_room_is_refused, "test_a_head_past_its_room_is_refused", 218);
-  run_test(test_a_body_that_is_no_json_is_refused, "test_a_body_that_is_no_json_is_refused", 228);
-  run_test(test_a_request_whose_cell_the_pool_cannot_meet_is_refused, "test_a_request_whose_cell_the_pool_cannot_meet_is_refused", 236);
-  run_test(test_a_request_of_no_bytes_is_no_json_and_is_refused, "test_a_request_of_no_bytes_is_no_json_and_is_refused", 244);
-  run_test(test_a_request_whose_check_the_pool_cannot_meet_is_refused, "test_a_request_whose_check_the_pool_cannot_meet_is_refused", 250);
-  run_test(test_each_message_the_adapter_sends_is_read_framed_in_pieces, "test_each_message_the_adapter_sends_is_read_framed_in_pieces", 258);
-  run_test(test_the_let_go_of_the_adapter_closes_both_ways, "test_the_let_go_of_the_adapter_closes_both_ways", 272);
-  run_test(test_a_new_adapter_gives_back_what_the_one_before_left, "test_a_new_adapter_gives_back_what_the_one_before_left", 280);
-  run_test(test_a_serve_that_goes_no_further_ends_the_adapter, "test_a_serve_that_goes_no_further_ends_the_adapter", 301);
-  run_test(test_a_serve_whose_pass_the_pool_refuses_ends_unserved, "test_a_serve_whose_pass_the_pool_refuses_ends_unserved", 311);
-  run_test(test_a_request_whose_bytes_the_pool_cannot_meet_ends_the_serve, "test_a_request_whose_bytes_the_pool_cannot_meet_ends_the_serve", 321);
-  run_test(test_an_empty_request_is_served_empty, "test_an_empty_request_is_served_empty", 330);
-  run_test(test_the_client_waits_on_an_empty_queue_until_the_adapter_sends, "test_the_client_waits_on_an_empty_queue_until_the_adapter_sends", 370);
-  run_test(test_a_new_adapter_waits_while_the_one_before_still_serves, "test_a_new_adapter_waits_while_the_one_before_still_serves", 383);
-  run_test(test_a_message_past_every_slot_waits_until_the_client_reads_one, "test_a_message_past_every_slot_waits_until_the_client_reads_one", 393);
+  run_test(test_an_adapter_in_impero_starts_its_serve_and_its_reader, "test_an_adapter_in_impero_starts_its_serve_and_its_reader", 132);
+  run_test(test_no_adapter_starts_where_every_place_is_in_use, "test_no_adapter_starts_where_every_place_is_in_use", 143);
+  run_test(test_an_adapter_whose_thread_does_not_start_gives_its_place_back, "test_an_adapter_whose_thread_does_not_start_gives_its_place_back", 154);
+  run_test(test_a_framed_request_and_one_the_adapter_passes_itself_are_served_in_turn, "test_a_framed_request_and_one_the_adapter_passes_itself_are_served_in_turn", 165);
+  run_test(test_a_request_written_a_byte_at_a_time_with_other_head_lines_is_served_whole, "test_a_request_written_a_byte_at_a_time_with_other_head_lines_is_served_whole", 178);
+  run_test(test_two_requests_in_one_write_are_each_served, "test_two_requests_in_one_write_are_each_served", 191);
+  run_test(test_a_head_with_no_length_is_refused, "test_a_head_with_no_length_is_refused", 199);
+  run_test(test_a_length_that_is_not_a_number_is_refused, "test_a_length_that_is_not_a_number_is_refused", 205);
+  run_test(test_an_empty_length_is_refused, "test_an_empty_length_is_refused", 211);
+  run_test(test_a_line_shorter_than_the_lengths_name_is_passed, "test_a_line_shorter_than_the_lengths_name_is_passed", 217);
+  run_test(test_a_head_past_its_room_is_refused, "test_a_head_past_its_room_is_refused", 225);
+  run_test(test_a_body_that_is_no_json_is_refused, "test_a_body_that_is_no_json_is_refused", 235);
+  run_test(test_a_request_whose_cell_the_pool_cannot_meet_is_refused, "test_a_request_whose_cell_the_pool_cannot_meet_is_refused", 243);
+  run_test(test_a_request_of_no_bytes_is_no_json_and_is_refused, "test_a_request_of_no_bytes_is_no_json_and_is_refused", 251);
+  run_test(test_a_request_whose_check_the_pool_cannot_meet_is_refused, "test_a_request_whose_check_the_pool_cannot_meet_is_refused", 257);
+  run_test(test_each_message_the_adapter_sends_is_read_framed_in_pieces, "test_each_message_the_adapter_sends_is_read_framed_in_pieces", 265);
+  run_test(test_the_let_go_of_the_adapter_closes_both_ways, "test_the_let_go_of_the_adapter_closes_both_ways", 279);
+  run_test(test_a_new_adapter_gives_back_what_the_one_before_left, "test_a_new_adapter_gives_back_what_the_one_before_left", 287);
+  run_test(test_a_serve_that_goes_no_further_ends_the_adapter, "test_a_serve_that_goes_no_further_ends_the_adapter", 308);
+  run_test(test_a_serve_whose_pass_the_pool_refuses_ends_unserved, "test_a_serve_whose_pass_the_pool_refuses_ends_unserved", 318);
+  run_test(test_a_request_whose_bytes_the_pool_cannot_meet_ends_the_serve, "test_a_request_whose_bytes_the_pool_cannot_meet_ends_the_serve", 328);
+  run_test(test_an_empty_request_is_served_empty, "test_an_empty_request_is_served_empty", 337);
+  run_test(test_the_client_waits_on_an_empty_queue_until_the_adapter_sends, "test_the_client_waits_on_an_empty_queue_until_the_adapter_sends", 377);
+  run_test(test_a_new_adapter_waits_while_the_one_before_still_serves, "test_a_new_adapter_waits_while_the_one_before_still_serves", 390);
+  run_test(test_a_message_past_every_slot_waits_until_the_client_reads_one, "test_a_message_past_every_slot_waits_until_the_client_reads_one", 400);
 
   return UNITY_END();
 }

@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/builds/builds.h"
-#include "ui/cli/src/code/schema.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/servers/servers_internal.h"
+#include "ui/cli/src/builds/builds.h"
+#include "ui/cli/src/code/schema.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -133,22 +133,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_own/test_servers_own.c");
-  run_test(test_orior_reads_build_files_and_json_itself, "test_orior_reads_build_files_and_json_itself", 253);
-  run_test(test_a_build_file_is_checked_as_its_text_is_and_its_names_recorded, "test_a_build_file_is_checked_as_its_text_is_and_its_names_recorded", 262);
-  run_test(test_json_is_checked_by_its_schema, "test_json_is_checked_by_its_schema", 273);
-  run_test(test_a_check_whose_run_is_no_longer_the_last_stores_nothing, "test_a_check_whose_run_is_no_longer_the_last_stores_nothing", 279);
-  run_test(test_a_file_orior_does_not_read_or_past_the_largest_is_not_checked, "test_a_file_orior_does_not_read_or_past_the_largest_is_not_checked", 287);
-  run_test(test_findings_past_their_room_are_not_stored, "test_findings_past_their_room_are_not_stored", 294);
-  run_test(test_a_check_whose_names_cell_the_pool_refuses_records_no_names, "test_a_check_whose_names_cell_the_pool_refuses_records_no_names", 301);
-  run_test(test_a_check_whose_job_cell_the_pool_refuses_runs_no_job, "test_a_check_whose_job_cell_the_pool_refuses_runs_no_job", 311);
-  run_test(test_a_job_shorter_than_its_text_does_nothing, "test_a_job_shorter_than_its_text_does_nothing", 318);
-  run_test(test_the_tree_s_files_are_checked_as_the_disk_stores_them, "test_the_tree_s_files_are_checked_as_the_disk_stores_them", 329);
-  run_test(test_a_file_had_findings_only_where_orior_s_were_a_list_of_some, "test_a_file_had_findings_only_where_orior_s_were_a_list_of_some", 356);
-  run_test(test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job, "test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job", 370);
-  run_test(test_a_file_whose_record_cell_the_pool_refuses_had_no_findings, "test_a_file_whose_record_cell_the_pool_refuses_had_no_findings", 381);
-  run_test(test_a_file_s_findings_past_their_room_are_left_out, "test_a_file_s_findings_past_their_room_are_left_out", 392);
-  run_test(test_a_tree_s_findings_past_their_room_are_not_stored, "test_a_tree_s_findings_past_their_room_are_not_stored", 400);
-  run_test(test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings, "test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings", 413);
+  run_test(test_orior_reads_build_files_and_json_itself, "test_orior_reads_build_files_and_json_itself", 273);
+  run_test(test_a_build_file_is_checked_as_its_text_is_and_its_names_recorded, "test_a_build_file_is_checked_as_its_text_is_and_its_names_recorded", 282);
+  run_test(test_json_is_checked_by_its_schema, "test_json_is_checked_by_its_schema", 293);
+  run_test(test_a_check_whose_run_is_no_longer_the_last_stores_nothing, "test_a_check_whose_run_is_no_longer_the_last_stores_nothing", 299);
+  run_test(test_a_file_orior_does_not_read_or_past_the_largest_is_not_checked, "test_a_file_orior_does_not_read_or_past_the_largest_is_not_checked", 307);
+  run_test(test_findings_past_their_room_are_not_stored, "test_findings_past_their_room_are_not_stored", 314);
+  run_test(test_a_check_whose_names_cell_the_pool_refuses_records_no_names, "test_a_check_whose_names_cell_the_pool_refuses_records_no_names", 321);
+  run_test(test_a_check_whose_job_cell_the_pool_refuses_runs_no_job, "test_a_check_whose_job_cell_the_pool_refuses_runs_no_job", 331);
+  run_test(test_a_job_shorter_than_its_text_does_nothing, "test_a_job_shorter_than_its_text_does_nothing", 338);
+  run_test(test_the_tree_s_files_are_checked_as_the_disk_stores_them, "test_the_tree_s_files_are_checked_as_the_disk_stores_them", 349);
+  run_test(test_a_file_had_findings_only_where_orior_s_were_a_list_of_some, "test_a_file_had_findings_only_where_orior_s_were_a_list_of_some", 376);
+  run_test(test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job, "test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job", 390);
+  run_test(test_a_file_whose_record_cell_the_pool_refuses_had_no_findings, "test_a_file_whose_record_cell_the_pool_refuses_had_no_findings", 401);
+  run_test(test_a_file_s_findings_past_their_room_are_left_out, "test_a_file_s_findings_past_their_room_are_left_out", 412);
+  run_test(test_a_tree_s_findings_past_their_room_are_not_stored, "test_a_tree_s_findings_past_their_room_are_not_stored", 420);
+  run_test(test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings, "test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings", 433);
 
   return UNITY_END();
 }

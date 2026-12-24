@@ -2,20 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cli_profile.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/cli_profile.c
-//
-// Its cases come from the first suite test_debug.
-//
-// test_debug.c: the checks read a function's bytecode with its lines. The machine's list of processes gives each one
-// with the line that it started with. Launch arguments read the program and the folder, and a frame counts its line
-// from zero. Breakpoints carry their conditions, counts and messages, and memory comes as base64. A step sets
-// debugpy's rules and lldb's patterns, and C, Rust and Python each have a debugger
-#include "ui/cli/src/debug/debug_internal.h"
+// ui/cli/src/debug/debug_session.c
+#include "includes/runner/runner.h"
+#include "includes/toolchains/toolchains.h"
+#include "ui/cli/src/debug/debug_session.c"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

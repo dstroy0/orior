@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_start.h: a session's start, as the call plans it and then carries it out. That is its target and its
-// adapter, and the request that it starts with (debug_start.c, debug_launch.c)
+// adapter, and the request that it starts with (debug_session.c)
 #ifndef DEBUG_START_H
 #define DEBUG_START_H
 #include "debug_internal.h"
@@ -42,7 +42,7 @@ typedef struct
 } CliDebugPlan;
 
 // the start `start` of `json` planned in the session's place, with `options`, into `plan`: 1, or 0 with why given
-// (debug_start.c)
+// (debug_session.c)
 int cli_debug_plan(const CliDebugStartCfg *args);
 
 struct CliDebugStartCfg

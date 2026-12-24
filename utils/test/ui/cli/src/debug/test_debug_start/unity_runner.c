@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/builds/compile_db.h"
-#include "includes/pool/pool.h"
-#include "ui/cli/src/debug/debug_start.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "ui/cli/src/builds/compile_db.h"
+#include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/tests/cargo_tests.h"
 #include "ui/cli/src/tests/test_runs.h"
 
@@ -195,42 +195,42 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_start/test_debug_start.c");
-  run_test(test_a_start_with_no_room_for_its_tree_says_so, "test_a_start_with_no_room_for_its_tree_says_so", 259);
-  run_test(test_a_start_with_no_type_names_the_field, "test_a_start_with_no_type_names_the_field", 270);
-  run_test(test_a_start_of_a_type_no_one_knows_names_the_types_there_are, "test_a_start_of_a_type_no_one_knows_names_the_types_there_are", 276);
-  run_test(test_a_file_with_no_language_names_the_field, "test_a_file_with_no_language_names_the_field", 284);
-  run_test(test_a_file_for_which_no_adapter_is_found_fails, "test_a_file_for_which_no_adapter_is_found_fails", 290);
-  run_test(test_a_python_file_launches_itself_and_its_subprocesses, "test_a_python_file_launches_itself_and_its_subprocesses", 298);
-  run_test(test_a_file_whose_language_builds_launches_its_program, "test_a_file_whose_language_builds_launches_its_program", 311);
-  run_test(test_a_file_whose_build_fails_fails, "test_a_file_whose_build_fails_fails", 319);
-  run_test(test_a_file_with_no_path_names_the_field, "test_a_file_with_no_path_names_the_field", 326);
-  run_test(test_a_c_file_of_a_gnu_build_launches_the_program_its_build_makes_and_asks_gdb_first, "test_a_c_file_of_a_gnu_build_launches_the_program_its_build_makes_and_asks_gdb_first", 332);
-  run_test(test_a_c_file_of_another_compiler_asks_llvm_first, "test_a_c_file_of_another_compiler_asks_llvm_first", 341);
-  run_test(test_a_c_file_whose_build_program_fails_fails, "test_a_c_file_whose_build_program_fails_fails", 349);
-  run_test(test_a_c_file_outside_any_build_asks_no_toolchain_first, "test_a_c_file_outside_any_build_asks_no_toolchain_first", 357);
-  run_test(test_a_c_file_with_no_path_names_the_field_before_its_adapter, "test_a_c_file_with_no_path_names_the_field_before_its_adapter", 364);
-  run_test(test_a_test_with_no_id_names_the_field, "test_a_test_with_no_id_names_the_field", 371);
-  run_test(test_a_rust_test_launches_its_program_for_itself_alone_in_its_crate, "test_a_rust_test_launches_its_program_for_itself_alone_in_its_crate", 377);
-  run_test(test_a_rust_test_with_no_launch_in_its_spec_gets_arguments_of_its_own, "test_a_rust_test_with_no_launch_in_its_spec_gets_arguments_of_its_own", 388);
-  run_test(test_a_rust_test_whose_program_does_not_build_fails, "test_a_rust_test_whose_program_does_not_build_fails", 396);
-  run_test(test_a_python_test_runs_pytest_on_it_with_the_tests_python, "test_a_python_test_runs_pytest_on_it_with_the_tests_python", 404);
-  run_test(test_a_python_test_with_no_python_found_names_none, "test_a_python_test_with_no_python_found_names_none", 415);
-  run_test(test_a_python_test_with_no_launch_in_its_spec_takes_its_entry_on_arguments_of_its_own, "test_a_python_test_with_no_launch_in_its_spec_takes_its_entry_on_arguments_of_its_own", 421);
-  run_test(test_a_process_with_no_pid_or_one_past_32_bits_names_the_field, "test_a_process_with_no_pid_or_one_past_32_bits_names_the_field", 428);
-  run_test(test_a_process_is_attached_to_by_its_number, "test_a_process_is_attached_to_by_its_number", 437);
-  run_test(test_a_process_a_session_started_is_attached_to_as_its_native_code, "test_a_process_a_session_started_is_attached_to_as_its_native_code", 449);
-  run_test(test_an_address_is_connected_to_with_its_paths_mapped, "test_an_address_is_connected_to_with_its_paths_mapped", 459);
-  run_test(test_an_address_with_no_remote_maps_no_paths, "test_an_address_with_no_remote_maps_no_paths", 471);
-  run_test(test_an_address_with_no_host_or_port_names_the_field, "test_an_address_with_no_host_or_port_names_the_field", 479);
-  run_test(test_a_child_with_no_parent_names_the_field, "test_a_child_with_no_parent_names_the_field", 491);
-  run_test(test_a_child_of_a_session_that_ended_says_so, "test_a_child_of_a_session_that_ended_says_so", 497);
-  run_test(test_a_child_named_in_its_config_attaches_in_its_parents_language, "test_a_child_named_in_its_config_attaches_in_its_parents_language", 519);
-  run_test(test_a_field_or_a_childs_host_past_its_room_names_the_field_and_one_that_fits_plans, "test_a_field_or_a_childs_host_past_its_room_names_the_field_and_one_that_fits_plans", 551);
-  run_test(test_a_child_with_a_process_number_is_named_by_it_and_connects_locally, "test_a_child_with_a_process_number_is_named_by_it_and_connects_locally", 581);
-  run_test(test_a_child_with_no_config_is_a_child_with_null_arguments, "test_a_child_with_no_config_is_a_child_with_null_arguments", 590);
-  run_test(test_a_recording_replays_in_impero_with_the_tests_python, "test_a_recording_replays_in_impero_with_the_tests_python", 598);
-  run_test(test_a_recording_with_no_path_names_the_field, "test_a_recording_with_no_path_names_the_field", 613);
-  run_test(test_a_start_past_its_tree_says_it_does_not_fit, "test_a_start_past_its_tree_says_it_does_not_fit", 619);
+  run_test(test_a_start_with_no_room_for_its_tree_says_so, "test_a_start_with_no_room_for_its_tree_says_so", 276);
+  run_test(test_a_start_with_no_type_names_the_field, "test_a_start_with_no_type_names_the_field", 287);
+  run_test(test_a_start_of_a_type_no_one_knows_names_the_types_there_are, "test_a_start_of_a_type_no_one_knows_names_the_types_there_are", 293);
+  run_test(test_a_file_with_no_language_names_the_field, "test_a_file_with_no_language_names_the_field", 301);
+  run_test(test_a_file_for_which_no_adapter_is_found_fails, "test_a_file_for_which_no_adapter_is_found_fails", 307);
+  run_test(test_a_python_file_launches_itself_and_its_subprocesses, "test_a_python_file_launches_itself_and_its_subprocesses", 315);
+  run_test(test_a_file_whose_language_builds_launches_its_program, "test_a_file_whose_language_builds_launches_its_program", 328);
+  run_test(test_a_file_whose_build_fails_fails, "test_a_file_whose_build_fails_fails", 336);
+  run_test(test_a_file_with_no_path_names_the_field, "test_a_file_with_no_path_names_the_field", 343);
+  run_test(test_a_c_file_of_a_gnu_build_launches_the_program_its_build_makes_and_asks_gdb_first, "test_a_c_file_of_a_gnu_build_launches_the_program_its_build_makes_and_asks_gdb_first", 349);
+  run_test(test_a_c_file_of_another_compiler_asks_llvm_first, "test_a_c_file_of_another_compiler_asks_llvm_first", 358);
+  run_test(test_a_c_file_whose_build_program_fails_fails, "test_a_c_file_whose_build_program_fails_fails", 366);
+  run_test(test_a_c_file_outside_any_build_asks_no_toolchain_first, "test_a_c_file_outside_any_build_asks_no_toolchain_first", 374);
+  run_test(test_a_c_file_with_no_path_names_the_field_before_its_adapter, "test_a_c_file_with_no_path_names_the_field_before_its_adapter", 381);
+  run_test(test_a_test_with_no_id_names_the_field, "test_a_test_with_no_id_names_the_field", 388);
+  run_test(test_a_rust_test_launches_its_program_for_itself_alone_in_its_crate, "test_a_rust_test_launches_its_program_for_itself_alone_in_its_crate", 394);
+  run_test(test_a_rust_test_with_no_launch_in_its_spec_gets_arguments_of_its_own, "test_a_rust_test_with_no_launch_in_its_spec_gets_arguments_of_its_own", 405);
+  run_test(test_a_rust_test_whose_program_does_not_build_fails, "test_a_rust_test_whose_program_does_not_build_fails", 413);
+  run_test(test_a_python_test_runs_pytest_on_it_with_the_tests_python, "test_a_python_test_runs_pytest_on_it_with_the_tests_python", 421);
+  run_test(test_a_python_test_with_no_python_found_names_none, "test_a_python_test_with_no_python_found_names_none", 432);
+  run_test(test_a_python_test_with_no_launch_in_its_spec_takes_its_entry_on_arguments_of_its_own, "test_a_python_test_with_no_launch_in_its_spec_takes_its_entry_on_arguments_of_its_own", 438);
+  run_test(test_a_process_with_no_pid_or_one_past_32_bits_names_the_field, "test_a_process_with_no_pid_or_one_past_32_bits_names_the_field", 445);
+  run_test(test_a_process_is_attached_to_by_its_number, "test_a_process_is_attached_to_by_its_number", 454);
+  run_test(test_a_process_a_session_started_is_attached_to_as_its_native_code, "test_a_process_a_session_started_is_attached_to_as_its_native_code", 466);
+  run_test(test_an_address_is_connected_to_with_its_paths_mapped, "test_an_address_is_connected_to_with_its_paths_mapped", 476);
+  run_test(test_an_address_with_no_remote_maps_no_paths, "test_an_address_with_no_remote_maps_no_paths", 488);
+  run_test(test_an_address_with_no_host_or_port_names_the_field, "test_an_address_with_no_host_or_port_names_the_field", 496);
+  run_test(test_a_child_with_no_parent_names_the_field, "test_a_child_with_no_parent_names_the_field", 508);
+  run_test(test_a_child_of_a_session_that_ended_says_so, "test_a_child_of_a_session_that_ended_says_so", 514);
+  run_test(test_a_child_named_in_its_config_attaches_in_its_parents_language, "test_a_child_named_in_its_config_attaches_in_its_parents_language", 536);
+  run_test(test_a_field_or_a_childs_host_past_its_room_names_the_field_and_one_that_fits_plans, "test_a_field_or_a_childs_host_past_its_room_names_the_field_and_one_that_fits_plans", 568);
+  run_test(test_a_child_with_a_process_number_is_named_by_it_and_connects_locally, "test_a_child_with_a_process_number_is_named_by_it_and_connects_locally", 597);
+  run_test(test_a_child_with_no_config_is_a_child_with_null_arguments, "test_a_child_with_no_config_is_a_child_with_null_arguments", 606);
+  run_test(test_a_recording_replays_in_impero_with_the_tests_python, "test_a_recording_replays_in_impero_with_the_tests_python", 614);
+  run_test(test_a_recording_with_no_path_names_the_field, "test_a_recording_with_no_path_names_the_field", 629);
+  run_test(test_a_start_past_its_tree_says_it_does_not_fit, "test_a_start_past_its_tree_says_it_does_not_fit", 635);
 
   return UNITY_END();
 }

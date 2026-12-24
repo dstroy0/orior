@@ -166,7 +166,7 @@ PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 # come as the two clients, then the three that the clients and the daemon both link, then the daemon's own
 shared_objects_built DAEMON_WORDS "$ENGINE/../../../includes/tessera"/tessera_client_{socket,jobs}.c \
     "$ENGINE/../../../includes/tessera"/tessera_{paths,frame,self,ledger,measure}.c \
-    "$ENGINE/../../../includes/tessera"/tessera_daemon_{state,admission,peers,main}.c || exit 1
+    "$ENGINE/../../../includes/tessera"/tessera_daemon_main.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
 TESSERA_DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
 # the daemon takes its calls into the system from the platform: those of its measure, then those of its endpoint

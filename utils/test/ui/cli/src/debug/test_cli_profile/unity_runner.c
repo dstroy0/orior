@@ -2,12 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/debug/debug_internal.h"
+#include "includes/runner/runner.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

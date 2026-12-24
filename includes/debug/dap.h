@@ -7,7 +7,7 @@
 // A response that names the sequence number of a request answers it. An event goes to the function that the adapter
 // started with. The adapter is a program started for the session, or one that listens at an address that the client
 // connects to. It can also run in impero itself, with the same frames. The client refuses a request from the adapter,
-// such as one to run the program in a terminal. The adapter then runs it itself (dap.c, dap_start.c, dap_waiters.c).
+// such as one to run the program in a terminal. The adapter then runs it itself (dap.c).
 #ifndef DAP_H
 #define DAP_H
 #include "../command_line/command_line_base.h"
@@ -47,13 +47,13 @@ typedef int (*DapServe)(const DapServeCfg *args);
 
 // `program` started as the adapter with `args`, `count` of them, in `folder`, with its PATH `path`. `emit` takes its
 // events. Where `ends_program`, the end of the session ends the program. The call references it once for its starter.
-// Or NULL, with why (dap_start.c)
+// Or NULL, with why (dap.c)
 Dap *dap_start(const DapProgramCfg *args);
 // a connection to the adapter that listens at `host`:`port`, within 5 s. The call references it once for its starter.
-// Or NULL, with why (dap_start.c)
+// Or NULL, with why (dap.c)
 Dap *dap_connect(const DapEndsProgramCfg *args);
 // an adapter that runs in impero, started on a thread of its own, with each request passed to `serve`. The call
-// references it once for its starter. Or NULL, with why (dap_within.c)
+// references it once for its starter. Or NULL, with why (dap.c)
 Dap *dap_within(const DapEmitCfg *args);
 // the adapter referenced once more (dap.c)
 void dap_ref(const DapCfg *args);
@@ -61,7 +61,7 @@ void dap_ref(const DapCfg *args);
 void dap_unref(const DapCfg *args);
 
 // what an adapter in impero sends to the client, `size` bytes of a message's JSON. 1, or 0 where it could not, as where
-// the client let it go (dap_within.c)
+// the client let it go (dap.c)
 int dap_send(const DapMessageCfg *args);
 // what an adapter in impero passes itself, the same way
 int dap_itself(const DapMessageCfg *args);
@@ -75,7 +75,7 @@ int dap_wait(const DapErrMsgCommandSeqCfg *args);
 // the two calls above in turn. It answers as dap_on_send does
 int dap_request(const DapErrMsgCfg *args);
 // whether the request of sequence number `seq` has its answer. The call does not wait, and the answer stays awaited
-// after it. 1 where the request succeeded, 0 with why where it failed, and -1 where it has none yet (dap_waiters.c)
+// after it. 1 where the request succeeded, 0 with why where it failed, and -1 where it has none yet (dap.c)
 int debug_dap_answer(const DapErrMsgCommandSeqCfg *args);
 // the request let go of. The call passes over its answer when it comes
 void dap_forgotten(const DapErrMsgCommandSeqCfg *args);

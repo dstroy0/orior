@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_findings.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_findings.c
+// ui/cli/src/servers/servers_start.c
 #include "includes/pool/pool.h"
 #include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -29,9 +29,6 @@ static void emit_given(const ServersSinkKeyCtx *args)
     s_emits += 1u;
 }
 
-static const ServersSinkKeyNs s_test_emit = {.emit_file = emit_given,
-                                                .emit_reporting_attributes = servers_emit_reporting_attributes};
-
 static int reserve_given(const JsonTreeNodesMaxCfg *args)
 {
     return !s_reserve_refused && json_tree_json_reserve(args);
@@ -49,14 +46,23 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_temporaries == s_temporary_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static void(servers_emit_file)(const ServersSinkKeyCtx *args);
+
 // the source compiled here, with the test's emit, reserve and guard
-#define servers_sink_key_internal s_test_emit
 #define json_tree_nodes_max s_test_reserve
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/servers/servers_findings.c"
-#undef servers_sink_key_internal
+#define servers_emit_file(args_) servers_emit_file_source(args_)
+#include "ui/cli/src/servers/servers_start.c"
+#undef servers_emit_file
 #undef json_tree_nodes_max
 #undef g_platform_guard
+
+static void servers_emit_file(const ServersSinkKeyCtx *args)
+{
+    emit_given(args);
+}
 
 void setUp(void)
 {
@@ -68,12 +74,12 @@ void setUp(void)
     s_reserve_refused = 0;
     s_temporaries = 0u;
     s_temporary_refused = 0u;
-    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &g_servers_checked);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &s_servers_checked);
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &g_servers_checked);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &s_servers_checked);
 }
 
 // ---- the findings of each checker stored by file, and the files whose findings changed ----
@@ -97,7 +103,7 @@ static const char *entry_of(const char *path)
     EMBED_CALL(servers_path_uri_internal.uri_get, ServersPathUriCtx, .path = path, .uri_out = uri);
     EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = uri, .length = CLI_UNITY_LENGTH(uri), .key = key);
     const unsigned int place =
-        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &g_servers_checked, .key = key);
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_servers_checked, .key = key);
     s_entry[0] = '\0';
     if (place == KEYED_NONE)
     {
@@ -105,7 +111,7 @@ static const char *entry_of(const char *path)
     }
     KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = g_servers_checked.page[place / KEYED_PAGE],
+        &(CarcerMovableCfg){.cell = s_servers_checked.page[place / KEYED_PAGE],
                             .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
                             .dst = &one,
                             .bytes = sizeof(one)});
@@ -122,7 +128,7 @@ static void entry_put(const char *path, const char *text)
     char key[PATH_MAX_LEN];
     EMBED_CALL(servers_path_uri_internal.uri_get, ServersPathUriCtx, .path = path, .uri_out = uri);
     EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = uri, .length = CLI_UNITY_LENGTH(uri), .key = key);
-    TEST_ASSERT_TRUE(EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_checked,
+    TEST_ASSERT_TRUE(EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_servers_checked,
                                 .key = key, .adjacent_value = uri, .text = text, .size_value = CLI_UNITY_LENGTH(text)));
 }
 

@@ -2,17 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_symbols_table.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/code/symbols_table.c
-//
-// Its cases come from the first suite test_symbols.
-//
-// test_symbols.c: Python's, Rust's, scripts', C's and the other languages' declarations are read; scores rank the name
-// itself first; a first reading reports how far it has gone and a stop stores what it read; the tree is read and a file
-// read again once it changes; a call's signature is read from the tree; a name's definition in effect is found through
-// includes, conditions and the compilation database's defines; a slice is cut for a view; and a name's usages,
-// definition, completions, hints, spans, bracket pair and call hierarchy are read
+// ui/cli/src/code/symbols.c
 #include "includes/code/symbols.h"
-#include "ui/cli/src/code/symbols_tree.h"
+#include "ui/cli/src/code/symbols.c"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

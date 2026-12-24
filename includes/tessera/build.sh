@@ -60,7 +60,7 @@ else
         SHARED+=("$(compiled "$source")") || exit 1
     done
     DAEMON_OBJECTS=()
-    for source in "$DAEMON_DIRECTORY"/tessera_{ledger,measure}.c "$DAEMON_DIRECTORY"/tessera_daemon_{state,admission,peers,main}.c \
+    for source in "$DAEMON_DIRECTORY"/tessera_{ledger,measure}.c "$DAEMON_DIRECTORY"/tessera_daemon_main.c \
                   "${PLATFORM_TESSERA_MEASURE[@]}" "${PLATFORM_TESSERA_SERVE[@]}"; do
         DAEMON_OBJECTS+=("$(compiled "$source")") || exit 1
     done

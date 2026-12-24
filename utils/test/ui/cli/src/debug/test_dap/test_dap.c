@@ -3,9 +3,9 @@
 // test_dap.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/dap.c
-#include "includes/pool/pool.h"
 #include "includes/debug/dap_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The messages that the test's adapter writes, read one at a time. The read gives the reason at their end, NULL for
@@ -190,8 +190,10 @@ static const ColsNs s_test_cols = {.spawn_group_kill = group_kill_given};
 static const SockNs s_test_sock = {.socket_end = socket_end_given};
 static const SpawnedNs s_test_spawned = {.spawn_wait = spawn_wait_given, .spawn_close = spawn_close_given};
 static const ErrMsgNs s_test_err_msg = {.socket_close = socket_close_given};
-static const DapNs s_test_dap = {
-    .readers_start = dap_readers_start, .end = dap_end, .within_let_go = let_go_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static void(dap_within_let_go)(const DebugDapCtx *args);
 
 // the source compiled here, with the test's reader, writer, threads, lines, ends, pool, hook and clock
 #define lsp_reader_size s_test_reader
@@ -202,12 +204,13 @@ static const DapNs s_test_dap = {
 #define sock_internal s_test_sock
 #define spawned_internal s_test_spawned
 #define err_msg_internal s_test_err_msg
-#define dap_internal s_test_dap
 #define platform_at_close at_close_given
 #define platform_program_ended_within ended_within_given
 #define platform_pool_pass_entered pass_given
 #define clock_milliseconds clock_given
+#define dap_within_let_go(args_) dap_within_let_go_source(args_)
 #include "ui/cli/src/debug/dap.c"
+#undef dap_within_let_go
 #undef lsp_reader_size
 #undef lsp_writer_lock
 #undef thread_internal
@@ -216,11 +219,15 @@ static const DapNs s_test_dap = {
 #undef sock_internal
 #undef spawned_internal
 #undef err_msg_internal
-#undef dap_internal
 #undef platform_at_close
 #undef platform_program_ended_within
 #undef platform_pool_pass_entered
 #undef clock_milliseconds
+
+static void dap_within_let_go(const DebugDapCtx *args)
+{
+    let_go_given(args);
+}
 
 // what a call says of why it failed
 static char s_why[ERR_MSG_MAX_LEN];
@@ -269,16 +276,16 @@ static const char *why_read(void)
 static unsigned long long sent(Dap *dap, const char *command)
 {
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = command,
-                                .arguments = NULL, .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = command, .arguments = NULL,
+                                .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
     return seq;
 }
 
 // the answer to the request of `seq` waited for: whether it succeeded, its answer into `answer`
 static int waited(Dap *dap, unsigned long long seq, LspAnswer *answer)
 {
-    return EMBED_CALL(dap_wait, DapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = seq,
-                      .wait = 0ULL, .answer = answer, .err_msg = &s_err);
+    return EMBED_CALL(dap_wait, DapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = seq, .wait = 0ULL,
+                      .answer = answer, .err_msg = &s_err);
 }
 
 // the answer that s_answer names, read as the adapter's response to the request just sent
@@ -301,14 +308,14 @@ static void answered_now(void)
 // whether what the writer sent last holds `part`
 static int sent_holds(const char *part)
 {
-    return cellul.find(&(CatenaFinitaCfg){.src = s_sent, .cap = sizeof(s_sent), .other = part,
-                                          .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = s_sent, .cap = sizeof(s_sent), .other = part, .other_cap = POOL_BYTES}) != NULL;
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = g_daps, .val = 0, .bytes = sizeof(g_daps)});
+    memor.set(&(MemoriaCfg){.dst = s_daps, .val = 0, .bytes = sizeof(s_daps)});
     s_message_count = 0u;
     s_message_at = 0u;
     s_refusal = NULL;
@@ -364,7 +371,7 @@ void test_a_place_is_taken_referenced_once_and_empty_until_every_place_is_in_use
 void test_the_close_of_the_pool_ends_each_adapter_that_runs(void)
 {
     (void)dap_position_alloc();
-    Dap *const program = &g_daps[0];
+    Dap *const program = &s_daps[0];
     program->type = DAP_PROGRAM;
     program->socket.handle = 3ULL;
     program->spawned.process = 7ULL;
@@ -412,8 +419,7 @@ void test_a_successful_response_passes_its_body_to_the_request_that_waits(void)
     TEST_ASSERT_EQUAL_UINT64(1ULL, seq);
     TEST_ASSERT_TRUE(sent_holds("\"command\":\"threads\",\"arguments\":{}"));
     messages_given(
-        (const char *const[]){
-            "{\"type\":\"response\",\"request_seq\":1,\"success\":true,\"body\":{\"threads\":[]}}"},
+        (const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"success\":true,\"body\":{\"threads\":[]}}"},
         1u);
     read_through(dap, 0);
     LspAnswer answer;
@@ -479,11 +485,12 @@ void test_a_response_whose_request_number_is_not_whole_answers_nothing(void)
 {
     Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "threads");
-    messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":\"x\",\"success\":true}",
-                                         "{\"type\":\"response\",\"request_seq\":99999999999999999999999,\"success\":true}",
-                                         "{\"type\":\"response\",\"success\":true}",
-                                         "{\"type\":\"response\",\"request_seq\":5,\"success\":true}"},
-                   4u);
+    messages_given(
+        (const char *const[]){"{\"type\":\"response\",\"request_seq\":\"x\",\"success\":true}",
+                              "{\"type\":\"response\",\"request_seq\":99999999999999999999999,\"success\":true}",
+                              "{\"type\":\"response\",\"success\":true}",
+                              "{\"type\":\"response\",\"request_seq\":5,\"success\":true}"},
+        4u);
     read_through(dap, 0);
     // none answered the request, and the end of the adapter's output then told it that the adapter stopped
     LspAnswer answer;
@@ -516,7 +523,8 @@ void test_a_refused_request_with_no_number_or_command_names_null(void)
 void test_a_message_of_no_type_that_the_call_knows_is_let_go(void)
 {
     Dap *const dap = dap_made(DAP_SOCKET);
-    messages_given((const char *const[]){"{\"seq\":1}", "{\"type\":\"a type longer than thirty-two bytes, read as none\"}",
+    messages_given((const char *const[]){"{\"seq\":1}",
+                                         "{\"type\":\"a type longer than thirty-two bytes, read as none\"}",
                                          "{\"type\":\"other\"}"},
                    3u);
     read_through(dap, 0);
@@ -618,11 +626,11 @@ void test_a_request_with_null_arguments_sends_an_empty_object_and_given_ones_as_
 {
     Dap *const dap = dap_made(DAP_SOCKET);
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
-                                .arguments = "null", .length = 4ULL, .seq_pointer = &seq, .err_msg = &s_err));
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause", .arguments = "null",
+                                .length = 4ULL, .seq_pointer = &seq, .err_msg = &s_err));
     TEST_ASSERT_TRUE(sent_holds("{\"seq\":1,\"type\":\"request\",\"command\":\"pause\",\"arguments\":{}}"));
-    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
-                                .arguments = "nul!", .length = 4ULL, .seq_pointer = &seq, .err_msg = &s_err));
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause", .arguments = "nul!",
+                                .length = 4ULL, .seq_pointer = &seq, .err_msg = &s_err));
     TEST_ASSERT_TRUE(sent_holds("\"arguments\":nul!}"));
     TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
                                 .arguments = "{\"threadId\":1}", .length = 14ULL, .seq_pointer = &seq,
@@ -639,8 +647,8 @@ void test_a_request_past_the_waiters_is_refused(void)
         dap->waiters[at].state = DAP_WAIT_ASKED;
     }
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
-                                 .arguments = NULL, .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
+    TEST_ASSERT_FALSE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause", .arguments = NULL,
+                                 .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING(command_line_message("dap.no-more-requests-wait"), why_read());
     TEST_ASSERT_EQUAL_UINT(0u, s_sends);
 }

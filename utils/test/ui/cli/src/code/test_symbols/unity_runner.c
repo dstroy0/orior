@@ -4,7 +4,6 @@
 #include "unity.h"
 #include "ui/cli/src/code/git.h"
 #include "includes/code/symbols.h"
-#include "ui/cli/src/code/symbols_tree.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/watch_internal.h"

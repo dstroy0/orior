@@ -11,8 +11,8 @@
 // it into the rows.
 //
 // The rows are in sections, each with its first row, and a binary search over those starts finds a row. The counts
-// change as the data changes. The file job_runs.c holds the store, the sink and the runs, job_runs_rows.c the sections
-// and the rows, and job_runs_form.c the filter and the form.
+// change as the data changes. The file job_runs.c holds the store, the sink and the runs, job_runs.c the sections
+// and the rows, and job_runs.c the filter and the form.
 #ifndef RUNS_JOB_RUNS_H
 #define RUNS_JOB_RUNS_H
 #include "../command_line/catalog.h"

@@ -95,10 +95,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_findings/test_servers_findings.c");
-  run_test(test_each_checkers_findings_go_in_their_files_entry_and_a_change_emits_the_file, "test_each_checkers_findings_go_in_their_files_entry_and_a_change_emits_the_file", 129);
-  run_test(test_findings_that_name_no_file_or_no_list_or_are_no_list_are_passed_over, "test_findings_that_name_no_file_or_no_list_or_are_no_list_are_passed_over", 148);
-  run_test(test_an_entry_that_is_no_object_or_empty_becomes_one_of_the_checkers_findings, "test_an_entry_that_is_no_object_or_empty_becomes_one_of_the_checkers_findings", 167);
-  run_test(test_a_cell_or_a_tree_the_pool_refuses_stores_nothing_of_its_file, "test_a_cell_or_a_tree_the_pool_refuses_stores_nothing_of_its_file", 176);
+  run_test(test_each_checkers_findings_go_in_their_files_entry_and_a_change_emits_the_file, "test_each_checkers_findings_go_in_their_files_entry_and_a_change_emits_the_file", 135);
+  run_test(test_findings_that_name_no_file_or_no_list_or_are_no_list_are_passed_over, "test_findings_that_name_no_file_or_no_list_or_are_no_list_are_passed_over", 154);
+  run_test(test_an_entry_that_is_no_object_or_empty_becomes_one_of_the_checkers_findings, "test_an_entry_that_is_no_object_or_empty_becomes_one_of_the_checkers_findings", 173);
+  run_test(test_a_cell_or_a_tree_the_pool_refuses_stores_nothing_of_its_file, "test_a_cell_or_a_tree_the_pool_refuses_stores_nothing_of_its_file", 182);
 
   return UNITY_END();
 }

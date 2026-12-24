@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane_internal.h: what the Debug pane's sources share. That is the stores that its rows are in, the session that
 // it follows, and the events that the sink stores for the view's thread. Also the helpers that fill the stores
-// (debug_pane.c, debug_pane_rows.c, debug_pane_bar.c)
+// (debug_pane.c)
 #ifndef DEBUG_PANE_INTERNAL_H
 #define DEBUG_PANE_INTERNAL_H
 #include "../text/typed.h"
@@ -108,86 +108,5 @@ typedef struct
     void (*woken)(void);
     const DebugPaneRequestsNs *requests;
 } DebugPaneState;
-
-extern DebugPaneState g_debug_pane;
-
-// `length` bytes of `text` put at the end of the store's text cell with an end after them. The code takes the cell anew
-// at twice the live bytes where they outgrow it. Their offset, DEBUG_PANE_NONE where the cells cannot meet them
-// (debug_pane.c)
-unsigned long long debug_pane_text_put(const DebugDebugPaneCtx *args);
-// an entry put after the store's last, all zero. The code takes the cell anew at twice its count where the entries
-// outgrow it. Its place, DEBUG_PANE_NO_ENTRY where the cells cannot meet it
-unsigned int debug_pane_entry_put(const DebugDebugPaneCtx *args);
-// `length` bytes of the store's text at `offset` copied into `text_out` of `capacity` bytes with an end, cut to the
-// capacity
-void debug_pane_text_read(const DebugDebugPaneCtx *args);
-// the store's cells released, with the store empty
-void debug_pane_store_empty(const DebugDebugPaneCtx *args);
-// the status line set to `length` bytes of `text`, a failure's where `failed`, in a cell sized to it (debug_pane.c)
-void debug_pane_status_set(const DebugDebugPaneCtx *args);
-// the status line set to the sentence of the followed session that runs, with its name and its tool
-void debug_pane_running_said(const DebugDebugPaneCtx *args);
-// the bar's flags set from the followed session: whether each step can act, and whether the bar shows it
-// (debug_pane_bar.c)
-void debug_pane_bar_settle(const DebugDebugPaneCtx *args);
-// `length` bytes of `text` written to the console as `type`. A piece runs on into the last line of its type where that
-// has no line end, and each line end ends a line. The oldest line goes once the console holds more than
-// DEBUG_CONSOLE_LINES (debug_pane_rows.c)
-void debug_pane_line_write(const DebugDebugPaneCtx *args);
-// the chosen frame's variables read again into the store of Variables, each watch evaluated in it, for the tree at
-// `root`
-void debug_pane_variables_read(const DebugDebugPaneCtx *args);
-// the frames of the stopped thread read into the store of Frames
-void debug_pane_frames_read(const DebugDebugPaneCtx *args);
-// the followed session let go, with `text` the status line, and every view's rows of it empty
-void debug_pane_ended(const DebugDebugPaneCtx *args);
-// a path that the adapter wrote, as the JSON string that the pane reads it as. It goes from the tree's top where it is
-// under the tree that `context` carries, else as it came (debug_pane_rows.c)
-void debug_pane_path_written(const DebugPathWrittenCfg *args);
-struct DebugDebugPaneCtx
-{
-    DebugPaneStore *store;
-    const char *text;
-    unsigned long long length;
-    unsigned int type;
-    int failed;
-    const char *root;
-    unsigned int at;
-    DebugPaneEntry *entry_out;
-    const DebugPaneEntry *entry;
-    unsigned long long offset;
-    char *text_out;
-    unsigned long long capacity;
-};
-
-typedef struct
-{
-    unsigned long long (*text_put)(const DebugDebugPaneCtx *args);
-    unsigned int (*entry_put)(const DebugDebugPaneCtx *args);
-    void (*text_read)(const DebugDebugPaneCtx *args);
-    void (*store_empty)(const DebugDebugPaneCtx *args);
-    void (*status_set)(const DebugDebugPaneCtx *args);
-    void (*running_said)(const DebugDebugPaneCtx *args);
-    void (*bar_settle)(const DebugDebugPaneCtx *args);
-    void (*line_write)(const DebugDebugPaneCtx *args);
-    void (*variables_read)(const DebugDebugPaneCtx *args);
-    void (*frames_read)(const DebugDebugPaneCtx *args);
-    void (*ended)(const DebugDebugPaneCtx *args);
-} DebugPaneNs;
-EMBED_TABLE_LAYOUT(DebugPaneNs, text_put, entry_put, text_read, store_empty, status_set, running_said, bar_settle,
-                   line_write, variables_read, frames_read, ended);
-EMBED_TABLE_STORAGE DebugPaneNs debug_pane_internal EMBED_UNUSED = {
-    .text_put = debug_pane_text_put,
-    .entry_put = debug_pane_entry_put,
-    .text_read = debug_pane_text_read,
-    .store_empty = debug_pane_store_empty,
-    .status_set = debug_pane_status_set,
-    .running_said = debug_pane_running_said,
-    .bar_settle = debug_pane_bar_settle,
-    .line_write = debug_pane_line_write,
-    .variables_read = debug_pane_variables_read,
-    .frames_read = debug_pane_frames_read,
-    .ended = debug_pane_ended,
-};
 
 #endif

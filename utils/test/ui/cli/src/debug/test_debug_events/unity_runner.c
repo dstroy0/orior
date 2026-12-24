@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
+#include "ui/cli/src/debug/debug_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -120,18 +120,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_events/test_debug_events.c");
-  run_test(test_an_initialized_adapter_marks_the_session_and_passes_the_event_on, "test_an_initialized_adapter_marks_the_session_and_passes_the_event_on", 192);
-  run_test(test_a_process_event_records_the_process_that_the_adapter_debugs, "test_a_process_event_records_the_process_that_the_adapter_debugs", 199);
-  run_test(test_a_stop_ends_a_step_across_and_takes_its_breakpoints_away, "test_a_stop_ends_a_step_across_and_takes_its_breakpoints_away", 209);
-  run_test(test_a_clear_on_its_own_thread_runs_as_the_thread_starts, "test_a_clear_on_its_own_thread_runs_as_the_thread_starts", 223);
-  run_test(test_a_stop_with_no_step_across_or_one_already_clearing_clears_nothing, "test_a_stop_with_no_step_across_or_one_already_clearing_clears_nothing", 237);
-  run_test(test_a_clear_with_no_native_session_or_no_pass_of_the_pool_sends_nothing, "test_a_clear_with_no_native_session_or_no_pass_of_the_pool_sends_nothing", 246);
-  run_test(test_the_last_clear_of_a_session_whose_adapter_ended_frees_its_place, "test_the_last_clear_of_a_session_whose_adapter_ended_frees_its_place", 262);
-  run_test(test_an_adapter_that_stops_frees_the_session_s_place_once_nothing_uses_it, "test_an_adapter_that_stops_frees_the_session_s_place_once_nothing_uses_it", 286);
-  run_test(test_a_stop_at_a_breakpoint_the_reader_did_not_place_is_a_data_breakpoint_s_stop, "test_a_stop_at_a_breakpoint_the_reader_did_not_place_is_a_data_breakpoint_s_stop", 305);
-  run_test(test_a_stop_at_a_breakpoint_the_reader_placed_or_with_none_stays_as_it_came, "test_a_stop_at_a_breakpoint_the_reader_placed_or_with_none_stays_as_it_came", 316);
-  run_test(test_a_stop_of_another_reason_or_unwatched_or_not_json_stays_as_it_came, "test_a_stop_of_another_reason_or_unwatched_or_not_json_stays_as_it_came", 332);
-  run_test(test_a_stop_whose_rewrite_cell_the_pool_refuses_stays_as_it_came, "test_a_stop_whose_rewrite_cell_the_pool_refuses_stays_as_it_came", 346);
+  run_test(test_an_initialized_adapter_marks_the_session_and_passes_the_event_on, "test_an_initialized_adapter_marks_the_session_and_passes_the_event_on", 205);
+  run_test(test_a_process_event_records_the_process_that_the_adapter_debugs, "test_a_process_event_records_the_process_that_the_adapter_debugs", 212);
+  run_test(test_a_stop_ends_a_step_across_and_takes_its_breakpoints_away, "test_a_stop_ends_a_step_across_and_takes_its_breakpoints_away", 222);
+  run_test(test_a_clear_on_its_own_thread_runs_as_the_thread_starts, "test_a_clear_on_its_own_thread_runs_as_the_thread_starts", 237);
+  run_test(test_a_stop_with_no_step_across_or_one_already_clearing_clears_nothing, "test_a_stop_with_no_step_across_or_one_already_clearing_clears_nothing", 251);
+  run_test(test_a_clear_with_no_native_session_or_no_pass_of_the_pool_sends_nothing, "test_a_clear_with_no_native_session_or_no_pass_of_the_pool_sends_nothing", 260);
+  run_test(test_the_last_clear_of_a_session_whose_adapter_ended_frees_its_place, "test_the_last_clear_of_a_session_whose_adapter_ended_frees_its_place", 276);
+  run_test(test_an_adapter_that_stops_frees_the_session_s_place_once_nothing_uses_it, "test_an_adapter_that_stops_frees_the_session_s_place_once_nothing_uses_it", 300);
+  run_test(test_a_stop_at_a_breakpoint_the_reader_did_not_place_is_a_data_breakpoint_s_stop, "test_a_stop_at_a_breakpoint_the_reader_did_not_place_is_a_data_breakpoint_s_stop", 319);
+  run_test(test_a_stop_at_a_breakpoint_the_reader_placed_or_with_none_stays_as_it_came, "test_a_stop_at_a_breakpoint_the_reader_placed_or_with_none_stays_as_it_came", 330);
+  run_test(test_a_stop_of_another_reason_or_unwatched_or_not_json_stays_as_it_came, "test_a_stop_of_another_reason_or_unwatched_or_not_json_stays_as_it_came", 346);
+  run_test(test_a_stop_whose_rewrite_cell_the_pool_refuses_stays_as_it_came, "test_a_stop_whose_rewrite_cell_the_pool_refuses_stays_as_it_came", 360);
 
   return UNITY_END();
 }

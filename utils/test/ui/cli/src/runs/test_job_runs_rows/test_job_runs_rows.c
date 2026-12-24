@@ -2,22 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_job_runs_rows.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/runs/job_runs_rows.c
-//
-// Its cases come from the first suite test_job_runs.
-//
-// test_job_runs.c: the store of the Run pane against a catalog of the suite's own. The checks are these:
-//   - the jobs listed by group in the catalog's order, the groups opened and closed, and the filter typed and erased.
-//   - a job chosen with its file, its params and the choices of the focused param. For every row, the rows that the
-//     store reads agree with the sections.
-//   - the form typed, its choices taken, and its values with their defaults. Also a start that the runner refuses
-//     with its sentence.
-//   - what a run reports, taken in on the step: its lines plain with their spans, and its end ok or failed. The lines
-//     past LINES_MAX and the ended runs past JOB_RUNS_RETAINED go.
-//   - Select all on the lines of a run, and the follow of the last row.
-//   - a real run with its lines and its end, and a run stopped.
-//   - every cell let go as the store reads the catalog again and as the store ends.
-#include "includes/runner/job_runs_internal.h"
+// ui/cli/src/runs/job_runs.c
+#include "ui/cli/src/runs/job_runs.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the catalog's storage, and the tree a real run runs in
@@ -45,8 +31,8 @@ static void catalog_positioned(const char *script)
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha",
                      .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
-    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "target",
-               .type = "choice", .required = 0);
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "target", .type = "choice",
+               .required = 0);
     EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "this machine");
     EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "arm");
     EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "parts", .type = "many",
@@ -59,9 +45,8 @@ static void catalog_positioned(const char *script)
                .program = PROGRAM_BASH);
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/beta",
                      .group = "build", .title = "Beta", .file = "src/beta.sh", .about = "beta things", .opens = "");
-    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma",
-                     .group = "sim", .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation",
-                     .opens = "");
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma", .group = "sim",
+                     .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation", .opens = "");
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "view/delta",
                      .group = "view", .title = "", .file = "src/delta.sh", .about = "views delta", .opens = "");
 }
@@ -114,8 +99,7 @@ static unsigned int row_of(unsigned int type, unsigned int from)
 static void reported(unsigned int type, unsigned long long run, const char *job, const char *stream, const char *text,
                      long long code, int stopped)
 {
-    const RunEvent event = {type, run,     job,  stream, text, type == JOB_RUNS_ENDED,
-                               code, stopped, NULL, 0u,     NULL, 0.0};
+    const RunEvent event = {type, run, job, stream, text, type == JOB_RUNS_ENDED, code, stopped, NULL, 0u, NULL, 0.0};
     EMBED_CALL(job_runs_sink.emit, EachEventCfg, .context = NULL, .event = &event);
 }
 
@@ -228,8 +212,8 @@ void test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays(void)
     // a second choice of the same job keeps it chosen, where a press lets it go
     TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/beta", .path_out = NULL));
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(2u).flags & JOB_RUN_CHOSEN);
-    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/alpha", .path_out = path,
-                                .chosen_stays = 1));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/alpha", .path_out = path, .chosen_stays = 1));
     TEST_ASSERT_EQUAL_STRING("src/alpha.sh", path);
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(2u).flags & JOB_RUN_CHOSEN);
     TEST_ASSERT_FALSE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/none", .path_out = path));
@@ -246,8 +230,7 @@ void test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spa
     TEST_ASSERT_FALSE(EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL));
     const unsigned int run = row_of(JOB_RUN_RUN, 0u);
     CLI_TEST_ASSERT_TEXT("#901 running", row(run).text, row(run).text_length);
-    TEST_ASSERT_EQUAL_UINT(JOB_RUN_LIVE | JOB_RUN_DISPLAYED,
-                           row(run).flags & (JOB_RUN_LIVE | JOB_RUN_DISPLAYED));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_LIVE | JOB_RUN_DISPLAYED, row(run).flags & (JOB_RUN_LIVE | JOB_RUN_DISPLAYED));
     TEST_ASSERT_EQUAL_UINT(JOB_RUN_LIVE, row(1u).flags & JOB_RUN_LIVE);
     TEST_ASSERT_TRUE(EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = "."));
     reported(JOB_RUNS_LINE, 901ULL, NULL, "command", "bash job.sh", 0LL, 0);
@@ -363,8 +346,7 @@ void test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it(void)
     }
     (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
     TEST_ASSERT_EQUAL_UINT(before + 20u, rows());
-    TEST_ASSERT_EQUAL_UINT(rows() - 5u, EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg,
-                                                   .scroll_top = before - 5u, .capacity = 5u));
     TEST_ASSERT_EQUAL_UINT(
-        0u, EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg, .scroll_top = 0u, .capacity = 5u));
+        rows() - 5u, EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg, .scroll_top = before - 5u, .capacity = 5u));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg, .scroll_top = 0u, .capacity = 5u));
 }

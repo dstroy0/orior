@@ -2,15 +2,15 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/pool/pool.h"
 #include "includes/debug/dap_internal.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "ui/cli/src/debug/debug_internal.h"
+#include "includes/runner/runner.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -192,40 +192,40 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_session/test_debug_session.c");
-  run_test(test_a_place_is_taken_with_its_lists_until_every_place_is_in_use, "test_a_place_is_taken_with_its_lists_until_every_place_is_in_use", 182);
-  run_test(test_the_lists_of_a_place_go_back_whole_and_twice_is_none, "test_the_lists_of_a_place_go_back_whole_and_twice_is_none", 196);
-  run_test(test_a_listed_session_is_taken_by_its_number_and_its_adapter_referenced, "test_a_listed_session_is_taken_by_its_number_and_its_adapter_referenced", 206);
-  run_test(test_a_session_that_is_not_listed_is_not_taken, "test_a_session_that_is_not_listed_is_not_taken", 215);
-  run_test(test_the_last_use_of_a_session_off_the_list_whose_adapter_ended_frees_its_place, "test_the_last_use_of_a_session_off_the_list_whose_adapter_ended_frees_its_place", 223);
-  run_test(test_the_native_code_of_a_session_is_its_child_in_another_language_with_a_process, "test_the_native_code_of_a_session_is_its_child_in_another_language_with_a_process", 246);
-  run_test(test_a_request_sends_its_arguments_and_reads_its_answer, "test_a_request_sends_its_arguments_and_reads_its_answer", 283);
-  run_test(test_a_request_with_no_arguments_sends_an_empty_object, "test_a_request_with_no_arguments_sends_an_empty_object", 293);
-  run_test(test_a_request_that_the_adapter_fails_or_answers_with_no_json_fails, "test_a_request_that_the_adapter_fails_or_answers_with_no_json_fails", 300);
-  run_test(test_a_request_whose_arguments_pass_their_line_is_not_sent, "test_a_request_whose_arguments_pass_their_line_is_not_sent", 311);
-  run_test(test_what_a_session_is_is_written_with_its_filters_and_capabilities, "test_what_a_session_is_is_written_with_its_filters_and_capabilities", 327);
-  run_test(test_a_session_with_no_parent_or_process_writes_null_for_each, "test_a_session_with_no_parent_or_process_writes_null_for_each", 357);
-  run_test(test_the_listed_sessions_are_written_in_the_order_they_started, "test_the_listed_sessions_are_written_in_the_order_they_started", 372);
-  run_test(test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request, "test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request", 405);
-  run_test(test_breakpoints_past_a_sessions_list_are_not_kept, "test_breakpoints_past_a_sessions_list_are_not_kept", 421);
-  run_test(test_breakpoints_the_adapter_does_not_set_fail, "test_breakpoints_the_adapter_does_not_set_fail", 433);
-  run_test(test_a_files_breakpoints_go_to_each_session_of_its_language_and_report_the_first, "test_a_files_breakpoints_go_to_each_session_of_its_language_and_report_the_first", 444);
-  run_test(test_a_file_that_no_session_sets_writes_null, "test_a_file_that_no_session_sets_writes_null", 462);
-  run_test(test_a_session_that_leaves_the_list_after_the_call_listed_it_is_passed_over, "test_a_session_that_leaves_the_list_after_the_call_listed_it_is_passed_over", 477);
-  run_test(test_the_process_a_session_reports_is_kept_with_it, "test_the_process_a_session_reports_is_kept_with_it", 489);
-  run_test(test_an_end_takes_the_session_off_the_list_and_gives_its_use_back, "test_an_end_takes_the_session_off_the_list_and_gives_its_use_back", 503);
-  run_test(test_an_end_whose_thread_starts_gives_its_use_back_there, "test_an_end_whose_thread_starts_gives_its_use_back_there", 515);
-  run_test(test_an_end_after_the_pool_closed_gives_nothing_back, "test_an_end_after_the_pool_closed_gives_nothing_back", 525);
-  run_test(test_a_stop_ends_the_session_and_every_session_it_started, "test_a_stop_ends_the_session_and_every_session_it_started", 534);
-  run_test(test_a_stop_of_every_session_ends_each_listed, "test_a_stop_of_every_session_ends_each_listed", 551);
-  run_test(test_an_answer_past_every_place_waits_until_one_is_given_back, "test_an_answer_past_every_place_waits_until_one_is_given_back", 572);
-  run_test(test_the_use_of_a_place_that_was_freed_frees_nothing_more, "test_the_use_of_a_place_that_was_freed_frees_nothing_more", 592);
-  run_test(test_an_answer_of_more_breakpoints_than_a_list_holds_keeps_the_lists_max, "test_an_answer_of_more_breakpoints_than_a_list_holds_keeps_the_lists_max", 601);
-  run_test(test_a_place_whose_lists_find_no_cells_is_taken_with_none, "test_a_place_whose_lists_find_no_cells_is_taken_with_none", 621);
-  run_test(test_a_session_off_the_list_whose_adapter_ended_stays_while_it_is_used, "test_a_session_off_the_list_whose_adapter_ended_stays_while_it_is_used", 649);
-  run_test(test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts, "test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts", 705);
-  run_test(test_a_positions_start_is_a_tree_of_its_own, "test_a_positions_start_is_a_tree_of_its_own", 717);
-  run_test(test_all_of_a_position_is_released_as_it_is_freed, "test_all_of_a_position_is_released_as_it_is_freed", 725);
-  run_test(test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing, "test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing", 735);
+  run_test(test_a_place_is_taken_with_its_lists_until_every_place_is_in_use, "test_a_place_is_taken_with_its_lists_until_every_place_is_in_use", 184);
+  run_test(test_the_lists_of_a_place_go_back_whole_and_twice_is_none, "test_the_lists_of_a_place_go_back_whole_and_twice_is_none", 198);
+  run_test(test_a_listed_session_is_taken_by_its_number_and_its_adapter_referenced, "test_a_listed_session_is_taken_by_its_number_and_its_adapter_referenced", 208);
+  run_test(test_a_session_that_is_not_listed_is_not_taken, "test_a_session_that_is_not_listed_is_not_taken", 217);
+  run_test(test_the_last_use_of_a_session_off_the_list_whose_adapter_ended_frees_its_place, "test_the_last_use_of_a_session_off_the_list_whose_adapter_ended_frees_its_place", 225);
+  run_test(test_the_native_code_of_a_session_is_its_child_in_another_language_with_a_process, "test_the_native_code_of_a_session_is_its_child_in_another_language_with_a_process", 248);
+  run_test(test_a_request_sends_its_arguments_and_reads_its_answer, "test_a_request_sends_its_arguments_and_reads_its_answer", 285);
+  run_test(test_a_request_with_no_arguments_sends_an_empty_object, "test_a_request_with_no_arguments_sends_an_empty_object", 295);
+  run_test(test_a_request_that_the_adapter_fails_or_answers_with_no_json_fails, "test_a_request_that_the_adapter_fails_or_answers_with_no_json_fails", 302);
+  run_test(test_a_request_whose_arguments_pass_their_line_is_not_sent, "test_a_request_whose_arguments_pass_their_line_is_not_sent", 313);
+  run_test(test_what_a_session_is_is_written_with_its_filters_and_capabilities, "test_what_a_session_is_is_written_with_its_filters_and_capabilities", 329);
+  run_test(test_a_session_with_no_parent_or_process_writes_null_for_each, "test_a_session_with_no_parent_or_process_writes_null_for_each", 359);
+  run_test(test_the_listed_sessions_are_written_in_the_order_they_started, "test_the_listed_sessions_are_written_in_the_order_they_started", 373);
+  run_test(test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request, "test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request", 406);
+  run_test(test_breakpoints_past_a_sessions_list_are_not_kept, "test_breakpoints_past_a_sessions_list_are_not_kept", 422);
+  run_test(test_breakpoints_the_adapter_does_not_set_fail, "test_breakpoints_the_adapter_does_not_set_fail", 434);
+  run_test(test_a_files_breakpoints_go_to_each_session_of_its_language_and_report_the_first, "test_a_files_breakpoints_go_to_each_session_of_its_language_and_report_the_first", 445);
+  run_test(test_a_file_that_no_session_sets_writes_null, "test_a_file_that_no_session_sets_writes_null", 463);
+  run_test(test_a_session_that_leaves_the_list_after_the_call_listed_it_is_passed_over, "test_a_session_that_leaves_the_list_after_the_call_listed_it_is_passed_over", 478);
+  run_test(test_the_process_a_session_reports_is_kept_with_it, "test_the_process_a_session_reports_is_kept_with_it", 490);
+  run_test(test_an_end_takes_the_session_off_the_list_and_gives_its_use_back, "test_an_end_takes_the_session_off_the_list_and_gives_its_use_back", 504);
+  run_test(test_an_end_whose_thread_starts_gives_its_use_back_there, "test_an_end_whose_thread_starts_gives_its_use_back_there", 516);
+  run_test(test_an_end_after_the_pool_closed_gives_nothing_back, "test_an_end_after_the_pool_closed_gives_nothing_back", 526);
+  run_test(test_a_stop_ends_the_session_and_every_session_it_started, "test_a_stop_ends_the_session_and_every_session_it_started", 535);
+  run_test(test_a_stop_of_every_session_ends_each_listed, "test_a_stop_of_every_session_ends_each_listed", 552);
+  run_test(test_an_answer_past_every_place_waits_until_one_is_given_back, "test_an_answer_past_every_place_waits_until_one_is_given_back", 573);
+  run_test(test_the_use_of_a_place_that_was_freed_frees_nothing_more, "test_the_use_of_a_place_that_was_freed_frees_nothing_more", 593);
+  run_test(test_an_answer_of_more_breakpoints_than_a_list_holds_keeps_the_lists_max, "test_an_answer_of_more_breakpoints_than_a_list_holds_keeps_the_lists_max", 602);
+  run_test(test_a_place_whose_lists_find_no_cells_is_taken_with_none, "test_a_place_whose_lists_find_no_cells_is_taken_with_none", 622);
+  run_test(test_a_session_off_the_list_whose_adapter_ended_stays_while_it_is_used, "test_a_session_off_the_list_whose_adapter_ended_stays_while_it_is_used", 650);
+  run_test(test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts, "test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts", 706);
+  run_test(test_a_positions_start_is_a_tree_of_its_own, "test_a_positions_start_is_a_tree_of_its_own", 718);
+  run_test(test_all_of_a_position_is_released_as_it_is_freed, "test_all_of_a_position_is_released_as_it_is_freed", 726);
+  run_test(test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing, "test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing", 736);
 
   return UNITY_END();
 }

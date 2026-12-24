@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // job_runs_internal.h: the Run pane's store, as its three sources share it. It holds the listed catalog, the groups,
 // the chosen job and its form, the runs with their lines, and the sections of the rows. Also the entries that one
-// source answers for the others (job_runs.c, job_runs_rows.c, job_runs_form.c).
+// source answers for the others (job_runs.c).
 //
 // Every group, run and section of the store is a movable cell of its own, taken as it comes and given back as it goes.
 // Its token is in the store's table of its type. The jobs' order and their passes are each one cell with the size of
@@ -10,7 +10,6 @@
 // of a text copies it out. A run's lines are in MMgr's rings, over the pane's part of the rings block.
 #ifndef RUNS_JOB_RUNS_INTERNAL_H
 #define RUNS_JOB_RUNS_INTERNAL_H
-
 #include "../command_line/command_line_internal.h"
 #include "../command_line/rings.h"
 #include "../text/typed.h"
@@ -173,55 +172,7 @@ typedef struct
     unsigned long long lines_selected;
 } JobRunsStore;
 
-// the one store the three sources share, read and written on the view's thread alone (job_runs.c)
-extern JobRunsStore g_job_runs_store;
-
-// the sink that a run the pane starts reports to. Its emit stores each event as a report from the run's thread
-// (job_runs.c)
-extern const RunSink job_runs_sink;
-
-// a group's, a run's or a section's copy written whole into the cell at `at`, with the cell taken where none is there.
-// 1, or 0 where the cells cannot meet it (job_runs.c)
-typedef struct
-{
-    unsigned int at;
-    JobRunsGroup *group;
-    JobRunsRun *run;
-    const JobRunsSection *section;
-} JobRunsCellCfg;
-int job_runs_group_write(const JobRunsCellCfg *args);
-int job_runs_run_write(const JobRunsCellCfg *args);
-int job_runs_section_write(const JobRunsCellCfg *args);
-
-typedef struct
-{
-    int (*group_write)(const JobRunsCellCfg *args);
-    int (*run_write)(const JobRunsCellCfg *args);
-    int (*section_write)(const JobRunsCellCfg *args);
-} JobRunsCellsNs;
-EMBED_TABLE_LAYOUT(JobRunsCellsNs, group_write, run_write, section_write);
-EMBED_TABLE_STORAGE JobRunsCellsNs job_runs_cells EMBED_UNUSED = {
-    .group_write = job_runs_group_write,
-    .run_write = job_runs_run_write,
-    .section_write = job_runs_section_write,
-};
-
 typedef struct RunnerJobRunsCtx RunnerJobRunsCtx;
-
-// the sections and the rows set out anew from the store (job_runs_rows.c)
-void job_runs_sections_settle(const RunnerJobRunsCtx *args);
-// the form set out empty for the chosen job, none where none is (job_runs_form.c)
-void job_runs_form_clear(const RunnerJobRunsCtx *args);
-// the byte for each job set anew from the filter, and each group's count of those it lets through
-void job_runs_filter_apply(const RunnerJobRunsCtx *args);
-// the values of the form's params into `values`. Each param that the form leaves empty takes its default
-void job_runs_values_fill(const RunnerJobRunsCtx *args);
-// the value of the param `param`, copied out of the form's cell into `value_out` of JOB_RUNS_FIELD_MAX bytes with
-// its end. The call returns its bytes
-unsigned long long job_runs_form_value(const RunnerJobRunsCtx *args);
-// the choice `choice` of the param `param` taken, or let go where the param already had it. A choice of many goes among
-// the other taken ones
-void job_runs_choice_take(const RunnerJobRunsCtx *args);
 
 struct RunnerJobRunsCtx
 {
@@ -229,26 +180,6 @@ struct RunnerJobRunsCtx
     unsigned int param;
     unsigned int choice;
     char *value_out;
-};
-
-typedef struct
-{
-    void (*sections_settle)(const RunnerJobRunsCtx *args);
-    void (*form_clear)(const RunnerJobRunsCtx *args);
-    void (*filter_apply)(const RunnerJobRunsCtx *args);
-    void (*values_fill)(const RunnerJobRunsCtx *args);
-    unsigned long long (*form_value)(const RunnerJobRunsCtx *args);
-    void (*choice_take)(const RunnerJobRunsCtx *args);
-} JobRunsInternalNs;
-EMBED_TABLE_LAYOUT(JobRunsInternalNs, sections_settle, form_clear, filter_apply, values_fill, form_value,
-                   choice_take);
-EMBED_TABLE_STORAGE JobRunsInternalNs job_runs_internal EMBED_UNUSED = {
-    .sections_settle = job_runs_sections_settle,
-    .form_clear = job_runs_form_clear,
-    .filter_apply = job_runs_filter_apply,
-    .values_fill = job_runs_values_fill,
-    .form_value = job_runs_form_value,
-    .choice_take = job_runs_choice_take,
 };
 
 #endif

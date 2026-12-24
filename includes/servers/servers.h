@@ -105,7 +105,7 @@ typedef struct
     int *taken;
 } ServerDiagnosticsCfg;
 
-// a report's cell released (servers_emit.c)
+// a report's cell released (servers_start.c)
 typedef struct
 {
     const CarcerMovableEntry *report;
@@ -254,7 +254,7 @@ typedef struct
     unsigned int hints;
 } ServersPanelsCfg;
 // The hints that the window asks for, `hints` as HINTS_TYPES and HINTS_PARAMETERS set them, 0 for none. The
-// panels ask for them on the lines about the view displayed, once the view rests (servers_panels_hints.c). Then the
+// panels ask for them on the lines about the view displayed, once the view rests (servers_panels.c). Then the
 // hints that they show
 void servers_panels_hints_want(const ServersPanelsCfg *args);
 const HintsShown *servers_panels_hints(void);
@@ -395,7 +395,7 @@ void servers_problems_check(const ServersProblemsCfg *args);
 
 // the file at `path` passed to its language's server, and its text to the checkers. The server starts at `root` where
 // it does not run. The call writes `true` or `false` as a server took it. Then the file's new text, and the file let go
-// as the editor closes it, read again as the disk keeps it. Each 1, or 0 with why (servers_files.c)
+// as the editor closes it, read again as the disk keeps it. Each 1, or 0 with why (servers_start.c)
 int servers_open(const ServersRootCfg *args);
 int servers_change(const ServersRootCfg *args);
 int servers_close(const ServersPathOutErrMsgFromToCfg *args);
@@ -415,7 +415,7 @@ int servers_view(const ServersPathOutErrMsgCfg *args);
 //
 // Then a request sent to it, with a wait of up to `wait` milliseconds for its answer into `result`. Then a
 // notification sent to it. Last, an answer to a request it sent, of the id `request` the window got, with `length`
-// bytes of JSON `result`. Each 1, or 0 with why (servers_plugins.c)
+// bytes of JSON `result`. Each 1, or 0 with why (servers_start.c)
 int servers_plugin_start(const ServersRootSinkCfg *args);
 void servers_plugin_stop(const ServersRootSinkCfg *args);
 int servers_plugin_request(const ServersErrMsgCfg *args);
@@ -472,7 +472,7 @@ int servers_signature_read(const ServersAskCfg *args);
 //
 // Those come from the parse where it reads the file whole. Else they come from the branch under `key`, NULL for none,
 // or from the text the servers got. Then the hints its server writes on the lines `from` to `to`. Last, the parses from
-// servers forgotten, for a new ask of each. Each 1, or 0 with why (servers_parse.c)
+// servers forgotten, for a new ask of each. Each 1, or 0 with why (servers_start.c)
 void servers_forget_tokens(void);
 
 // A server running: its toolchain's id, its program's name, and its process
@@ -487,12 +487,12 @@ typedef struct
 // `languages`, `count` of them, into `tools`, sized for `capacity`: their count. The servers of `tools`, `count` of
 // them, stopped without a wait, with the files they had open written as an array. Every server stopped with a wait for
 // each, as the app closes. Every server let go as another tree opens, and each server told that its settings changed
-// (`servers_running.c`)
+// (`servers_start.c`)
 unsigned int servers_list(const ServersCfg *args);
 unsigned int servers_tools_for(const ServersCapacityCfg *args);
 void servers_stop_all(void);
 // each running server that has none of the `count` files at `paths` open, stopped on a thread of the servers' with no
-// wait. A server that starts stays. The count stopped (servers_running.c)
+// wait. A server that starts stays. The count stopped (servers_start.c)
 unsigned int servers_stop_idle(const ServersPathsCfg *args);
 void servers_let_go(void);
 
@@ -501,7 +501,7 @@ void servers_let_go(void);
 // files that change after. Then whether it has files that wait or are in a check.
 //
 // Last, a batch of `count` files changed on the disk, each by its path in the tree. Each gets a new check with the
-// files whose includes or imports name it. A file gone loses its diagnostics (servers_check.c, servers_changed.c)
+// files whose includes or imports name it. A file gone loses its diagnostics (servers_check.c, servers_start.c)
 unsigned int servers_check_tree(const ServersRootSinkCountCfg *args);
 void servers_stop_check(void);
 // the jobs ring put over its entries, its part of the rings block, as the pool starts (servers_jobs.c)
@@ -794,5 +794,10 @@ EMBED_TABLE_STORAGE ServersAskNs servers_ask EMBED_UNUSED = {
     .items_alloc = servers_items_alloc,
     .signature_read = servers_signature_read,
 };
+
+// The record that the panels have of the pointer and of the hover, as words into `out` for a trace. It gives the place
+// of the pointer, the place of the hover, and the asks of the hover with their times against `now_ms`
+// (servers_panels.c)
+void servers_panels_hover_noted(VerbaLinea *out, unsigned long long now_ms);
 
 #endif

@@ -6,11 +6,14 @@
 #include "embed_types.h"
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/platform/platform.h"
 #include "includes/command_line/command_line.h"
 #include "includes/container/container.h"
+#include "includes/platform/platform.h"
+#include "includes/runner/runner.h"
+#include "includes/servers/servers.h"
+#include "includes/text/text.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/comms/link.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/remote/remote_mode.h"
@@ -19,11 +22,7 @@
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
-#include "includes/runner/runner.h"
-#include "includes/servers/servers.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/text/text.h"
-#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -142,19 +141,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_cli_programs/test_cli_programs.c");
-  run_test(test_windows_a_process_started_in_a_group_has_its_own_job_and_runs, "test_windows_a_process_started_in_a_group_has_its_own_job_and_runs", 255);
-  run_test(test_windows_a_groups_end_ends_every_process_and_their_output, "test_windows_a_groups_end_ends_every_process_and_their_output", 275);
-  run_test(test_windows_a_group_released_as_orior_ends_ends_every_process_in_it, "test_windows_a_group_released_as_orior_ends_ends_every_process_in_it", 298);
-  run_test(test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher, "test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher", 318);
-  run_test(test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output, "test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output", 359);
-  run_test(test_the_head_starts_a_member_and_one_outside, "test_the_head_starts_a_member_and_one_outside", 395);
-  run_test(test_the_member_ended_with_the_container, "test_the_member_ended_with_the_container", 401);
-  run_test(test_what_was_started_outside_lives_on, "test_what_was_started_outside_lives_on", 407);
-  run_test(test_the_machines_processes_are_listing_with_the_lines_they_started_with, "test_the_machines_processes_are_listing_with_the_lines_they_started_with", 534);
-  run_test(test_this_process_is_not_listing, "test_this_process_is_not_listing", 542);
-  run_test(test_the_processes_are_listing_in_their_own_cells_released_once_written, "test_the_processes_are_listing_in_their_own_cells_released_once_written", 548);
-  run_test(test_the_list_is_quick_enough_for_a_picker, "test_the_list_is_quick_enough_for_a_picker", 555);
-  run_test(test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link, "test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link", 610);
+  run_test(test_windows_a_process_started_in_a_group_has_its_own_job_and_runs, "test_windows_a_process_started_in_a_group_has_its_own_job_and_runs", 250);
+  run_test(test_windows_a_groups_end_ends_every_process_and_their_output, "test_windows_a_groups_end_ends_every_process_and_their_output", 269);
+  run_test(test_windows_a_group_released_as_orior_ends_ends_every_process_in_it, "test_windows_a_group_released_as_orior_ends_ends_every_process_in_it", 291);
+  run_test(test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher, "test_windows_a_groups_end_ends_a_scripts_processes_under_gits_bash_launcher", 310);
+  run_test(test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output, "test_posix_a_tree_end_ends_a_detached_groups_processes_and_their_output", 350);
+  run_test(test_the_head_starts_a_member_and_one_outside, "test_the_head_starts_a_member_and_one_outside", 385);
+  run_test(test_the_member_ended_with_the_container, "test_the_member_ended_with_the_container", 391);
+  run_test(test_what_was_started_outside_lives_on, "test_what_was_started_outside_lives_on", 397);
+  run_test(test_the_machines_processes_are_listing_with_the_lines_they_started_with, "test_the_machines_processes_are_listing_with_the_lines_they_started_with", 522);
+  run_test(test_this_process_is_not_listing, "test_this_process_is_not_listing", 530);
+  run_test(test_the_processes_are_listing_in_their_own_cells_released_once_written, "test_the_processes_are_listing_in_their_own_cells_released_once_written", 536);
+  run_test(test_the_list_is_quick_enough_for_a_picker, "test_the_list_is_quick_enough_for_a_picker", 543);
+  run_test(test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link, "test_in_the_remote_mode_a_program_runs_on_the_far_host_and_its_output_input_and_code_cross_the_link", 598);
 
   return UNITY_END();
 }

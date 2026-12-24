@@ -27,7 +27,7 @@ typedef char *(*OpenText)(const OpenTextCfg *args);
 // every file of the tree.
 //
 // 1, or 0 with nothing passed on where the place names no name. 0 also where the tree knows no definition of it. -1
-// with why where the cells cannot meet it (symbols_usages.c)
+// with why where the cells cannot meet it (symbols.c)
 int symbols_usages(const SymbolsPathContextCfg *args);
 // the definition in effect of the name at `line`, `col` in UTF-16 units of the tree's file at `path`, passed to `each`
 // as a usage. For a local or a parameter, it is the first leaf in the function that declares it. For any other name, it
@@ -35,7 +35,7 @@ int symbols_usages(const SymbolsPathContextCfg *args);
 // declaration's own file. Each file's text comes from `open_text`.
 //
 // 1, or 0 with nothing passed on where the place names no name or the tree knows no definition of it. A define from the
-// compile database has no definition here. -1 with why where the cells cannot meet it (symbols_usages.c)
+// compile database has no definition here. -1 with why where the cells cannot meet it (symbols.c)
 int symbols_definition(const SymbolsPathContextCfg *args);
 // the names that complete the word that ends at `line`, `col` in UTF-16 units of `size` bytes of `text`. The text is
 // the editor's text of the tree's file at `path`. Each name goes to `each` once, with what it is and its line. First
@@ -51,7 +51,7 @@ typedef void (*Hinted)(const HintedCfg *args);
 // the hints on the lines `from` to `to` of `size` bytes of `text`, the editor's text of the tree's file at `path`. At
 // each call there, a hint comes before each argument. It names the parameter of the call's definition in effect that
 // takes the argument. A hint needs a parameter with a name, and an argument other than that name alone. Each hint goes
-// to `each` in the order of the text. 1, or 0 with why where the cells cannot meet it (symbols_hints.c)
+// to `each` in the order of the text. 1, or 0 with why where the cells cannot meet it (symbols.c)
 int symbols_hints(const SymbolsPathTextSizeContextCfg *args);
 // a place in a file: its line counted from 0 and its column in UTF-16 units
 typedef struct
@@ -83,7 +83,7 @@ typedef void (*CallReached)(const CallReachedCfg *args);
 //
 // The third passes each function it calls, with the places of those calls. Each of those is the definition in effect of
 // a call in its body. A function is a region that a bracket `{` opens at no depth. Its head has a bracket `(` after a
-// leaf that declares its name. Each returns 1, 0 where no function is there, or -1 with why (symbols_calls.c)
+// leaf that declares its name. Each returns 1, 0 where no function is there, or -1 with why (symbols.c)
 int symbols_function_at(const SymbolsPathContextLineCfg *args);
 int symbols_callers(const SymbolsPathContextLineCfg *args);
 int symbols_callees(const SymbolsPathContextLineCfg *args);

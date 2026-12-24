@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// interface_serve.h: the interface's container side (interface_serve.c, interface_requests.c). That is each joined
+// interface_serve.h: the interface's container side (cli_comms.c). That is each joined
 // process's place, its end, its key, what it listens on, and the queue of what it receives
 #ifndef INTERFACE_SERVE_H
 #define INTERFACE_SERVE_H
@@ -71,19 +71,6 @@ typedef struct
     Thread accepter;
 } IpcServed;
 
-// the interface's container side, and the cells its places and the processes it lists occupy
-extern IpcServed g_ipc_served;
-
-// the channel `channel` listened on for the joined process: 1, or 0 with why given (interface_serve.c)
-int comms_ipc_listen_request(const IpcServeChannelCfg *args);
-// a refusal answered, `size` bytes of why: 1, or 0 where its end is broken (interface_serve.c)
-int comms_ipc_reject(const IpcServeErrorCfg *args);
-// an answer of `size` bytes passed to the writer of its end: 1, or 0 where its end is broken (interface_serve.c)
-int comms_ipc_answer(const IpcServeCfg *args);
-
-// what a joined process requests, a frame at a time, answered until its end breaks (interface_requests.c)
-void comms_ipc_requests_serve(const IpcServeCfg *args);
-
 struct IpcServeCfg
 {
     IpcJoined *joined;
@@ -103,35 +90,6 @@ struct IpcServeErrorCfg
     IpcJoined *joined;
     const char *why;
     unsigned long long size;
-};
-
-typedef struct
-{
-    int (*ipc_listen_request)(const IpcServeChannelCfg *args);
-} IpcServeChannelNs;
-EMBED_TABLE_LAYOUT(IpcServeChannelNs, ipc_listen_request);
-EMBED_TABLE_STORAGE IpcServeChannelNs ipc_serve_channel EMBED_UNUSED = {
-    .ipc_listen_request = comms_ipc_listen_request,
-};
-
-typedef struct
-{
-    int (*ipc_reject)(const IpcServeErrorCfg *args);
-} IpcServeErrorNs;
-EMBED_TABLE_LAYOUT(IpcServeErrorNs, ipc_reject);
-EMBED_TABLE_STORAGE IpcServeErrorNs ipc_serve_error EMBED_UNUSED = {
-    .ipc_reject = comms_ipc_reject,
-};
-
-typedef struct
-{
-    int (*ipc_answer)(const IpcServeCfg *args);
-    void (*ipc_requests_serve)(const IpcServeCfg *args);
-} IpcServeNs;
-EMBED_TABLE_LAYOUT(IpcServeNs, ipc_answer, ipc_requests_serve);
-EMBED_TABLE_STORAGE IpcServeNs ipc_serve EMBED_UNUSED = {
-    .ipc_answer = comms_ipc_answer,
-    .ipc_requests_serve = comms_ipc_requests_serve,
 };
 
 #endif

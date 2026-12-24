@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_watch.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_watch.c
+// ui/cli/src/debug/debug_session.c
 //
 // The session and its adapter are the case's. The adapter answers what data a name watches with the case's JSON, and
 // the session holds no room for a data breakpoint
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/debug/debug.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -32,10 +32,9 @@ static int request_given(const CliDebugSessionCommandCtx *args)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    args->answer->root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                   .json = &args->answer->json, .text = s_info, .size = CLI_UNITY_LENGTH(s_info), .nodes_more = 0u,
-                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_debug_owner);
+    args->answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                    .json = &args->answer->json, .text = s_info, .size = CLI_UNITY_LENGTH(s_info),
+                                    .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_debug_owner);
     return args->answer->root != JSON_NONE;
 }
 
@@ -44,18 +43,35 @@ static void let_go_given(const CliDebugSessionErrMsgCtx *args)
     (void)args;
 }
 
-static CliDebugErrMsgIdNs s_test_take;
-static CliDebugSessionCommandNs s_test_request;
-static CliDebugSessionErrMsgNs s_test_let_go;
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static CliDebugSession *(cli_debug_alloc)(const CliDebugErrMsgIdCtx *args);
+static int(cli_debug_request)(const CliDebugSessionCommandCtx *args);
+static void(cli_debug_let_go)(const CliDebugSessionErrMsgCtx *args);
 
 // the source compiled here, with the case's session and adapter
-#define cli_debug_err_msg_id_internal s_test_take
-#define cli_debug_session_command_internal s_test_request
-#define cli_debug_session_err_msg_internal s_test_let_go
-#include "ui/cli/src/debug/debug_watch.c"
-#undef cli_debug_err_msg_id_internal
-#undef cli_debug_session_command_internal
-#undef cli_debug_session_err_msg_internal
+#define cli_debug_alloc(args_) cli_debug_alloc_source(args_)
+#define cli_debug_request(args_) cli_debug_request_source(args_)
+#define cli_debug_let_go(args_) cli_debug_let_go_source(args_)
+#include "ui/cli/src/debug/debug_session.c"
+#undef cli_debug_alloc
+#undef cli_debug_request
+#undef cli_debug_let_go
+
+static CliDebugSession *cli_debug_alloc(const CliDebugErrMsgIdCtx *args)
+{
+    return take_given(args);
+}
+
+static int cli_debug_request(const CliDebugSessionCommandCtx *args)
+{
+    return request_given(args);
+}
+
+static void cli_debug_let_go(const CliDebugSessionErrMsgCtx *args)
+{
+    let_go_given(args);
+}
 
 // ---- the fixture ----
 
@@ -67,12 +83,6 @@ static VerbaLinea s_err_msg;
 void setUp(void)
 {
     cli_unity_begun();
-    s_test_take = cli_debug_err_msg_id_internal;
-    s_test_take.take = take_given;
-    s_test_request = cli_debug_session_command_internal;
-    s_test_request.request = request_given;
-    s_test_let_go = cli_debug_session_err_msg_internal;
-    s_test_let_go.let_go = let_go_given;
     memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = sizeof(s_session)});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_session.program, .src = "debugpy", .cap = sizeof(s_session.program)});
     s_out_line = (VerbaLinea){s_out, sizeof(s_out), 0ULL};

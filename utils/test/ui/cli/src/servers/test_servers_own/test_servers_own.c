@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_own.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_own.c
+// ui/cli/src/servers/servers_start.c
 //
 // The checks of a build file and of JSON are stand-ins, as are the names that a build gives a file. A job runs at once
 // on the case's thread, and the findings stored land in the case's record. A file's key is its path. The stores of the
 // servers are real, and so are the files of a tree, which a folder of the case holds
-#include "ui/cli/src/builds/builds.h"
-#include "ui/cli/src/code/schema.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/servers/servers_internal.h"
+#include "ui/cli/src/builds/builds.h"
+#include "ui/cli/src/code/schema.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -128,8 +128,8 @@ static void findings_store_given(const ServersSizeCtx *args)
     s_stores += 1u;
 }
 
-// the pool's temporary cells, the one at count `s_refused` refused, none where it is 0
-static unsigned int s_refused;
+// the pool's temporary cells, the one at count `s_cell_refused` refused, none where it is 0
+static unsigned int s_cell_refused;
 static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
@@ -137,34 +137,55 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(size_t size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_cell_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CliBuildsPathNs s_test_builds = {.build_type_get = build_type_get_given, .build_check = build_check_given};
 static const CliSchemaNs s_test_schema = {.reads = schema_reads_given, .check = schema_check_given};
 static const CliBuildsPathTextNs s_test_names = {.build_input_names = input_names_given};
-static const ServersKeyNs s_test_key = {.run_count = run_count_given, .run_last = run_last_given};
 static const ServersPathKeyNs s_test_key_get = {.key_get = key_get_given};
 static const ServersRunNs s_test_run = {.later = later_given};
-static const ServersSizeNs s_test_size = {.findings_store = findings_store_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static unsigned long long(servers_run_count)(const ServersKeyCtx *args);
+static int(servers_run_last)(const ServersKeyCtx *args);
+static void(servers_findings_store)(const ServersSizeCtx *args);
 
 #define cli_builds_path s_test_builds
 #define cli_schema s_test_schema
 #define cli_builds_path_text s_test_names
-#define servers_key_internal s_test_key
 #define servers_path_key_internal s_test_key_get
 #define servers_run_internal s_test_run
-#define servers_size_internal s_test_size
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/servers/servers_own.c"
+#define servers_run_count(args_) servers_run_count_source(args_)
+#define servers_run_last(args_) servers_run_last_source(args_)
+#define servers_findings_store(args_) servers_findings_store_source(args_)
+#include "ui/cli/src/servers/servers_start.c"
+#undef servers_run_count
+#undef servers_run_last
+#undef servers_findings_store
 #undef cli_builds_path
 #undef cli_schema
 #undef cli_builds_path_text
-#undef servers_key_internal
 #undef servers_path_key_internal
 #undef servers_run_internal
-#undef servers_size_internal
 #undef g_platform_guard
+
+static unsigned long long servers_run_count(const ServersKeyCtx *args)
+{
+    return run_count_given(args);
+}
+
+static int servers_run_last(const ServersKeyCtx *args)
+{
+    return run_last_given(args);
+}
+
+static void servers_findings_store(const ServersSizeCtx *args)
+{
+    findings_store_given(args);
+}
 
 // ---- the fixture ----
 
@@ -174,8 +195,7 @@ static ServersSink s_sink;
 // the text the store `keyed` keeps under `key`, into `out` with a 0 after it, sized 256: 1, or 0 where it keeps none
 static int stored(const Keyed *keyed, const char *key, char *out)
 {
-    const unsigned int place =
-        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = keyed, .key = key);
+    const unsigned int place = EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = keyed, .key = key);
     if (place == KEYED_NONE)
     {
         return 0;
@@ -196,11 +216,11 @@ static int stored(const Keyed *keyed, const char *key, char *out)
 // the checked findings of `key` stored as `text`
 static void checked_put(const char *key, const char *text)
 {
-    TEST_ASSERT_TRUE(servers_store_put(&(KeyedKeyAdjacentCfg){.keyed_out = &g_servers_checked,
-                                                                     .key = key,
-                                                                     .adjacent_value = "",
-                                                                     .text = text,
-                                                                     .size_value = CLI_UNITY_LENGTH(text)}));
+    TEST_ASSERT_TRUE(servers_store_put(&(KeyedKeyAdjacentCfg){.keyed_out = &s_servers_checked,
+                                                              .key = key,
+                                                              .adjacent_value = "",
+                                                              .text = text,
+                                                              .size_value = CLI_UNITY_LENGTH(text)}));
 }
 
 // the file at `path` checked as its text `text` is
@@ -240,7 +260,7 @@ void setUp(void)
     s_stores = 0u;
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
-    s_refused = 0u;
+    s_cell_refused = 0u;
     s_taken = 0u;
 }
 
@@ -266,7 +286,7 @@ void test_a_build_file_is_checked_as_its_text_is_and_its_names_recorded(void)
     TEST_ASSERT_EQUAL_STRING("[[\"/tree/CMakeLists.txt\",[\"build\"]]]", s_found);
     TEST_ASSERT_EQUAL_INT(1, s_always);
     char names[256];
-    TEST_ASSERT_TRUE(stored(&g_servers_input, "/tree/CMakeLists.txt", names));
+    TEST_ASSERT_TRUE(stored(&s_servers_input, "/tree/CMakeLists.txt", names));
     TEST_ASSERT_EQUAL_STRING("alpha\nbeta\n", names);
 }
 
@@ -300,17 +320,17 @@ void test_findings_past_their_room_are_not_stored(void)
 
 void test_a_check_whose_names_cell_the_pool_refuses_records_no_names(void)
 {
-    s_refused = 1u;
+    s_cell_refused = 1u;
     own_checked("/tree/CMakeLists.txt", "project(x)", 10ULL);
     char names[256];
-    TEST_ASSERT_TRUE(stored(&g_servers_input, "/tree/CMakeLists.txt", names));
+    TEST_ASSERT_TRUE(stored(&s_servers_input, "/tree/CMakeLists.txt", names));
     TEST_ASSERT_EQUAL_STRING("", names);
     TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
 }
 
 void test_a_check_whose_job_cell_the_pool_refuses_runs_no_job(void)
 {
-    s_refused = 2u;
+    s_cell_refused = 2u;
     own_checked("/tree/a.json", "{}", 2ULL);
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
 }
@@ -373,7 +393,7 @@ void test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_n
     tree_checked(files, 1u);
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
     const char *const json[1] = {"a.json"};
-    s_refused = 1u;
+    s_cell_refused = 1u;
     tree_checked(json, 1u);
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
 }
@@ -384,7 +404,7 @@ void test_a_file_whose_record_cell_the_pool_refuses_had_no_findings(void)
     checked_put(full_of("had.json"), "{\"orior\":[[\"x\"]]}");
     const char *const files[1] = {"had.json"};
     // the job's cell, then the cell of the record read
-    s_refused = 2u;
+    s_cell_refused = 2u;
     tree_checked(files, 1u);
     TEST_ASSERT_EQUAL_STRING("[]", s_found);
 }

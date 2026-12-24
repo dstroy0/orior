@@ -3,26 +3,18 @@
 // test_toolchains.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // includes/toolchains/toolchains.c
-//
-// Its cases come from the first suites test_debug, test_format, test_run_file and test_toolchains.
-//
-// test_debug.c: the checks read a function's bytecode with its lines. The machine's list of processes gives each one
-// with the line that it started with. Launch arguments read the program and the folder, and a frame counts its line
-// from zero. Breakpoints carry their conditions, counts and messages, and memory comes as base64. A step sets
-// debugpy's rules and lldb's patterns, and C, Rust and Python each have a debugger
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/command_line/command_line_base.h"
-#include "ui/cli/src/debug/debug_internal.h"
+#include "includes/runner/runner.h"
+#include "includes/text/text.h"
+#include "includes/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/runs/run_file.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
-#include "includes/toolchains/toolchains.h"
-#include "includes/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // whether a tool of the manifest debugs `language`, or builds `type`
@@ -37,8 +29,8 @@ static int tool_has(const Json *json, unsigned int manifest, const char *languag
         if (type != NULL)
         {
             if (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                           .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = json, .object = tool, .name = "builds"),
+                           .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                .object = tool, .name = "builds"),
                            .name = type) != JSON_NONE)
             {
                 return 1;
@@ -50,14 +42,14 @@ static int tool_has(const Json *json, unsigned int manifest, const char *languag
                        .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = tool, .name = "debugger"),
                        .name = "languages");
-        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = languages, .index = at) != JSON_NONE;
+        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = languages, .index = at) != JSON_NONE;
              at += 1u)
         {
             const char *const one =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = languages, .index = at),
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = languages, .index = at),
                            .length_pointer = NULL);
             if ((one != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = one, .other = language, .cap = POOL_BYTES}))
             {
@@ -86,8 +78,8 @@ void test_c_rust_and_python_each_have_a_debugger(void)
     const int rust_debugger = tool_has(&json, manifest, "rust", NULL);
     const int python_debugger = tool_has(&json, manifest, "python", NULL);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     TEST_ASSERT_TRUE(c_debugger);
     TEST_ASSERT_TRUE(rust_debugger);
     TEST_ASSERT_TRUE(python_debugger);
@@ -102,8 +94,8 @@ void test_c_and_rust_have_a_build_and_python_does_not(void)
     const int rust_build = tool_has(&json, manifest, NULL, "rust");
     const int python_build = tool_has(&json, manifest, NULL, "python");
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     TEST_ASSERT_TRUE(c_build);
     TEST_ASSERT_TRUE(rust_build);
     TEST_ASSERT_FALSE(python_build);
@@ -136,14 +128,14 @@ void test_each_formatter_names_a_language(void)
                                              .json_out = &s_json, .nodes_more = 0u, .text_more = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json,
                                 .node = manifest, .type = CFG_JSON_ARRAY));
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = manifest, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = manifest, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int tool = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                              .json_read = &s_json, .array = manifest, .index = at);
-        const unsigned int formats = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = &s_json, .object = tool, .name = "formats");
+        const unsigned int formats = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                                .object = tool, .name = "formats");
         TEST_ASSERT_TRUE((EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                      .object = tool, .name = "format") == JSON_NONE) ||
                          (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json,
@@ -151,8 +143,8 @@ void test_each_formatter_names_a_language(void)
                           (s_json.node[formats].count > 0u)));
     }
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 // ---- the cases of the first suite test_run_file ----
@@ -175,10 +167,10 @@ void test_every_run_line_of_the_manifest_closes_its_placeholders(void)
                                 .node = manifest, .type = CFG_JSON_ARRAY));
     for (unsigned int tool = s_json.node[manifest].first; tool != JSON_NONE; tool = s_json.node[tool].next)
     {
-        const unsigned int runs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = &s_json, .object = tool, .name = "runs");
-        const unsigned int first = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                              .json_read = &s_json, .node = runs, .type = CFG_JSON_OBJECT)
+        const unsigned int runs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                             .object = tool, .name = "runs");
+        const unsigned int first = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json,
+                                              .node = runs, .type = CFG_JSON_OBJECT)
                                        ? s_json.node[runs].first
                                        : JSON_NONE;
         for (unsigned int run = first; run != JSON_NONE; run = s_json.node[run].next)
@@ -188,8 +180,7 @@ void test_every_run_line_of_the_manifest_closes_its_placeholders(void)
             int open = 0;
             // the running depth of the braces, each brace reached from the one before it
             const char *at = (text != NULL) ? text : "";
-            for (at += cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES, .other = "{}"});
-                 *at != '\0';
+            for (at += cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES, .other = "{}"}); *at != '\0';
                  at += 1 + cellul.span_not(&(CatenaFinitaCfg){.src = at + 1, .cap = POOL_BYTES, .other = "{}"}))
             {
                 open += (*at == '{') ? 1 : -1;
@@ -198,8 +189,8 @@ void test_every_run_line_of_the_manifest_closes_its_placeholders(void)
         }
     }
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 // ---- the cases of the first suite test_toolchains ----
@@ -250,16 +241,16 @@ void test_the_jobs_need_git_bash_and_python(void)
         {
             const char *const id =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = tool, .name = "id"),
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = tool, .name = "id"),
                            .length_pointer = NULL);
             mmgr_line_put(&line, (line.at > 0ULL) ? "|" : "");
             mmgr_line_put(&line, (id != NULL) ? id : "");
         }
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     CLI_TEST_ASSERT_TEXT("git|bash|python", needed, line.at);
 }
 
@@ -271,14 +262,14 @@ void test_a_star_matches_the_run_after_it(void)
 
 void test_a_star_matches_a_run_with_dots(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(toolchains_pattern_internal.matches, ToolchainsPatternCtx, .pattern = "R-*",
-                                .name = "R-4.6.1"));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(toolchains_pattern_internal.matches, ToolchainsPatternCtx, .pattern = "R-*", .name = "R-4.6.1"));
 }
 
 void test_the_end_after_a_star_must_match(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(toolchains_pattern_internal.matches, ToolchainsPatternCtx, .pattern = "v*x",
-                                 .name = "v13.3"));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(toolchains_pattern_internal.matches, ToolchainsPatternCtx, .pattern = "v*x", .name = "v13.3"));
 }
 
 void test_versions_sort_as_numbers(void)
@@ -312,11 +303,11 @@ void test_a_tool_in_a_chosen_folder_is_found_there_first(void)
                                           .json_out = &json, .nodes_more = 0u, .text_more = 0ULL),
                    .id = "ghdl", .err_msg = &err_msg);
     Found found;
-    EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = NULL,
-               .count = 0u, .found = &found);
+    EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = NULL, .count = 0u,
+               .found = &found);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, tool);
     TEST_ASSERT_EQUAL_STRING("chosen", found.state);
     EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = file, .key = required);
@@ -339,11 +330,11 @@ void test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems
     cli_unity_file(dir, "prog", "x");
     cli_unity_file(dir, "prog.exe", "x");
     const Json *const json = cli_unity_parsed(s_tool, sizeof(s_tool) - 1u, &root);
-    TEST_ASSERT_TRUE(EMBED_CALL(toolchains_json_dir.tool_program_in, ToolchainsJsonDirCfg, .json = json,
-                                .dir = dir, .tool = root, .path = path));
+    TEST_ASSERT_TRUE(EMBED_CALL(toolchains_json_dir.tool_program_in, ToolchainsJsonDirCfg, .json = json, .dir = dir,
+                                .tool = root, .path = path));
     CLI_TEST_ASSERT_CONTAINS("prog", path);
-    const unsigned int map = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                        .object = root, .name = "map");
+    const unsigned int map =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = root, .name = "map");
     const unsigned int chosen =
         EMBED_CALL(toolchains_json_map.for_system, ToolchainsJsonMapCfg, .json = json, .map = map);
     TEST_ASSERT_NOT_EQUAL(JSON_NONE, chosen);
@@ -353,8 +344,8 @@ void test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems
                                                        .json_read = json, .node = chosen, .length_pointer = NULL),
                                      .other = "a",
                                      .cap = 4ULL}));
-    const unsigned int only = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                         .object = root, .name = "only");
+    const unsigned int only =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = root, .name = "only");
     const unsigned int any =
         EMBED_CALL(toolchains_json_map.for_system, ToolchainsJsonMapCfg, .json = json, .map = only);
     TEST_ASSERT_EQUAL_STRING("fallback", EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,

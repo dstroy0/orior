@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_references.c: the references to the name at a place, and its rename, each the tree's answer (symbols_usages.c).
+// cli_references.c: the references to the name at a place, and its rename, each the tree's answer (symbols.c).
 // The references come in the order of their files, lines and columns, and each file's text is the editor's where it
 // holds one. The references found go into one table in one movable cell. That is a record a file and a record a
 // reference, then the paths and the lines' texts. A rename edits each file's view, from the file's last reference to

@@ -78,37 +78,10 @@ struct Dap
     LspReader reader;
 };
 
-extern Dap g_daps[DAPS_MAX];
-
-// a place for an adapter, taken, referenced once and made empty, NULL where every place is in use (dap.c)
-Dap *dap_position_alloc(void);
-// the adapter's readers started. A thread of its own reads what the adapter writes, and passes each response to the
-// request that waits on it. It receives each event and refuses each request of the adapter's. For a program, it keeps
-// what the program writes to its errors (dap.c)
-void dap_readers_start(const DebugDapCtx *args);
-// the adapter ended: its connection ended, its process ended and waited on, an adapter in impero notified no more
-// comes
-void dap_end(const DebugDapCtx *args);
-// what an adapter in impero connects through, let go as it is (dap_within.c)
-void dap_within_let_go(const DebugDapCtx *args);
-
 struct DebugDapCtx
 {
     Dap *dap;
     int complaints;
-};
-
-typedef struct
-{
-    void (*readers_start)(const DebugDapCtx *args);
-    void (*end)(const DebugDapCtx *args);
-    void (*within_let_go)(const DebugDapCtx *args);
-} DapNs;
-EMBED_TABLE_LAYOUT(DapNs, readers_start, end, within_let_go);
-EMBED_TABLE_STORAGE DapNs dap_internal EMBED_UNUSED = {
-    .readers_start = dap_readers_start,
-    .end = dap_end,
-    .within_let_go = dap_within_let_go,
 };
 
 #endif

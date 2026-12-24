@@ -37,13 +37,13 @@ ui/cli/src/code/python_paths_eval.c	cli_folder_each	folders->text + folders->use
 ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	top	root	1	bounded	cb7e36e200908149	top is PATH_MAX_LEN, and the one caller of cli_python_paths, servers_recv.c, passes a language server's root, a PATH_MAX_LEN room
 ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	head.root	root	1	bounded	095b900c92b9c864	head.root is PATH_MAX_LEN, and the one caller of cli_python_paths, servers_recv.c, passes a language server's root, a PATH_MAX_LEN room
 ui/cli/src/code/symbols.c	cli_leaf_declare	read_state->read_text + type_at	args->type	1	bounded	9974753a340d7829	the check above refuses a name and type past CLI_SYMBOLS_LARGEST, the room of read_text
-ui/cli/src/code/symbols.c	cli_walk_begun_job	root	g_cli_tree_root	1	bounded	3cb9e588de13e919	g_cli_tree_root is PATH_MAX_LEN, and the one run passes a PATH_MAX_LEN local as the context
-ui/cli/src/code/symbols.c	cli_tree_rooted_job	g_cli_tree_root	root	1	bounded	0369c5c3a9d12a5e	g_cli_tree_root is PATH_MAX_LEN, and the callers that list the tree pass its root, a PATH_MAX_LEN room
-ui/cli/src/code/symbols_effect.c	cli_effect_include_run	args->out	stored_path	1	bounded	a4ea90fda56e46a9	the check above copies only a path below PATH_MAX_LEN, the room of out
+ui/cli/src/code/symbols.c	cli_walk_begun_job	root	s_cli_tree_root	1	bounded	14683b6afe2e5701	g_cli_tree_root is PATH_MAX_LEN, and the one run passes a PATH_MAX_LEN local as the context
+ui/cli/src/code/symbols.c	cli_tree_rooted_job	s_cli_tree_root	root	1	bounded	e9fd353acb867e4e	g_cli_tree_root is PATH_MAX_LEN, and the callers that list the tree pass its root, a PATH_MAX_LEN room
+ui/cli/src/code/symbols.c	cli_effect_include_run	args->out	stored_path	1	bounded	cc6240ad1f4c01a0	the check above copies only a path below PATH_MAX_LEN, the room of out
 ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	bounded	afae11858470d1f6	the check above copies only a state below CLI_SYMBOLS_STATE, the room of starting
-ui/cli/src/code/symbols_signature.c	cli_signature_tree_type	args->signature->needle	path	1	bounded	8d41f72d6b31dc85	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and needle is PATH_MAX_LEN
-ui/cli/src/code/symbols_signature.c	cli_signature_heads	head->path	path	1	bounded	880de780a1c83e98	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and head->path is PATH_MAX_LEN
-ui/cli/src/code/symbols_table.c	cli_branch_exists	above	args->path	1	bounded	17ad681b9a40867a	the check above refuses a path of PATH_MAX_LEN or more, the room of above
+ui/cli/src/code/symbols.c	cli_signature_tree_type	args->signature->needle	path	1	bounded	564074fb47966bc6	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and needle is PATH_MAX_LEN
+ui/cli/src/code/symbols.c	cli_signature_heads	head->path	path	1	bounded	27c5f6fc12908864	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and head->path is PATH_MAX_LEN
+ui/cli/src/code/symbols.c	cli_branch_exists	above	args->path	1	bounded	17ad681b9a40867a	the check above refuses a path of PATH_MAX_LEN or more, the room of above
 includes/command_line/catalog.c	command_line_catalog_text	args->catalog->text + at	args->text	1	bounded	78158707fe41d6db	the check above refuses a text past text_max, the room that the catalog's begin gives
 includes/command_line/catalog.c	command_line_values_append	args->values_out->key[at]	args->key	1	bounded	631255a084761634	each key is NAME_MAX_LEN; a key is a literal param name of the code, or one that command_line.c checks against NAME_MAX_LEN
 includes/command_line/catalog.c	command_line_values_append	args->values_out->text + args->values_out->used	args->value	1	bounded	fe85b607ac0754c8	the check above refuses a value past VALUES_TEXT, the room of the values' text
@@ -55,18 +55,18 @@ ui/cli/src/command_line/command_line_console.c	command_line_file_word	supplied	a
 ui/cli/src/command_line/command_line_run.c	run_launch	args->outcome->text + args->outcome->used	arguments[at]	1	bounded	6905528fc34f91df	the check above refuses an argument past LAUNCH_TEXT, the room of the outcome's text
 ui/cli/src/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	bounded	ef53924199e23eb0	copy is a cell of size plus 1 bytes, measured from the same text the copy takes
 ui/cli/src/command_line/notices.c	notices_built	positioned	args->text	1	bounded	2c86af2d0e7b5474	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
-ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.key	args->key_out	1	bounded	801f5892aba5dd27	the call writes key_out just above as a line of COMMS_KEY, the key's room
-ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.name	args->name	1	bounded	b404a1491e79874c	both callers, in reach.c, name the part with a literal
-ui/cli/src/comms/cli_comms.c	cli_comms_register_run	name	grant	1	bounded	ce56ac6dd9dc4d38	both callers, in reach.c, grant the literals command and answer/*
-ui/cli/src/comms/cli_comms.c	cli_comms_name_get_run	args->name_out	part.name	1	bounded	382702a80de091f6	the contract sizes name_out for NAME_MAX_LEN, part.name's own room
-ui/cli/src/comms/cli_comms.c	cli_comms_listen_run	place.pattern	args->channel	1	bounded	cc08bb6b0f91d8ab	comms_channel_fits refuses a channel past a name's room at the call's start
-ui/cli/src/comms/cli_comms.c	comms_traffic_get	made.name	args->channel	1	bounded	62bc137fa1b5c3ad	the send and the transfer, its two callers, check the channel with comms_channel_fits first
+ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.key	args->key_out	1	bounded	bfdbc4305aeac214	the call writes key_out just above as a line of COMMS_KEY, the key's room
+ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.name	args->name	1	bounded	f7393a81fe3d4f82	both callers, in reach.c, name the part with a literal
+ui/cli/src/comms/cli_comms.c	cli_comms_register_run	name	grant	1	bounded	4a77b7de4db01776	both callers, in reach.c, grant the literals command and answer/*
+ui/cli/src/comms/cli_comms.c	cli_comms_name_get_run	args->name_out	part.name	1	bounded	1a2d0784189f4b93	the contract sizes name_out for NAME_MAX_LEN, part.name's own room
+ui/cli/src/comms/cli_comms.c	cli_comms_listen_run	place.pattern	args->channel	1	bounded	a9ee8d04104f98a8	comms_channel_fits refuses a channel past a name's room at the call's start
+ui/cli/src/comms/cli_comms.c	comms_traffic_get	made.name	args->channel	1	bounded	28ba2f838131e19d	the send and the transfer, its two callers, check the channel with comms_channel_fits first
 ui/cli/src/comms/interface_client.c	ipc_next	args->channel_out	entry->channel	1	bounded	e86c2741a46ee518	the entry's channel is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
 ui/cli/src/comms/interface_client.c	ipc_next	args->from	entry->from	1	bounded	07492503d88674bb	the entry's from is a bounded line of NAME_MAX_LEN, and the contract and its one caller give that room
-ui/cli/src/comms/interface_serve.c	serve_recv	entry->channel	args->channel	1	bounded	7d2417d44918decc	the comms' send refuses a channel past a name's room before it calls a listener
-ui/cli/src/comms/interface_serve.c	serve_recv	entry->from	args->from	1	bounded	60f87e834a0b0ac2	from is the sender's name, a part's name of NAME_MAX_LEN
-ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_ipc_served.address	1	bounded	df6a6f3edf8102b9	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
-ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_ipc_served.address	2	bounded	d65a7929d9472289	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
+ui/cli/src/comms/cli_comms.c	serve_recv	entry->channel	args->channel	1	bounded	7d2417d44918decc	the comms' send refuses a channel past a name's room before it calls a listener
+ui/cli/src/comms/cli_comms.c	serve_recv	entry->from	args->from	1	bounded	60f87e834a0b0ac2	from is the sender's name, a part's name of NAME_MAX_LEN
+ui/cli/src/comms/cli_comms.c	cli_ipc_open_run	args->address	s_ipc_served.address	1	bounded	6c4df229472cb0bb	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
+ui/cli/src/comms/cli_comms.c	cli_ipc_open_run	args->address	s_ipc_served.address	2	bounded	6e330dc8a0a10415	the source is a PATH_MAX_LEN field; the contract sizes address for PATH_MAX_LEN, and the one caller, reach.c, passes a PATH_MAX_LEN local
 ui/cli/src/databases/db_open.c	cli_db_connect	open->root	args->root	1	bounded	aeec6dbace93fff4	open->root is PATH_MAX_LEN, and the root comes from the window's tree root, a PATH_MAX_LEN room
 ui/cli/src/databases/db_open.c	cli_db_connect	open->password	args->password	1	bounded	1c9338ab4e994f2e	the call refuses a password past its room at its start
 ui/cli/src/databases/db_results.c	results_row	column->type	column_type	1	bounded	7097af7192a6e488	a literal: integer, real or text
@@ -79,13 +79,13 @@ ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.user	args->use
 ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args->password	1	bounded	a25f4daaf8eed581	db_link gives the place's password, refused past NAME_MAX_LEN by cli_db_connect, or the cancel's of that room
 ui/cli/src/databases/pg_rows.c	cli_pg_finish	args->tag	done_tag	1	bounded	5dd608ef2fe5b189	the one caller gives a tag of CLI_DB_TAG, done_tag's room, as pg.h states
 ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host	1	bounded	a1f881585b1e045d	pg.c gives the host of db_link, a connection's field of NAME_MAX_LEN or a literal
-ui/cli/src/debug/dap_start.c	dap_start	dap->path	args->path	1	bounded	eecf3dca0df53a9c	the one caller, debug_launch, gives s_path, a room of PATH_TEXT into one of the same size
-ui/cli/src/debug/debug_find.c	cli_debug_build_program	args->program	args->made->program	1	bounded	3ca364a8d285bba4	the made program of a plan is a room of a path, and the one caller gives a local of that size
-ui/cli/src/debug/debug_find.c	cli_debug_build	keys[1]	args->language	1	bounded	46a95059540deb98	the plan's language is a room of NAME_MAX_LEN, into a key of the same size
-ui/cli/src/debug/debug_find.c	cli_debug_build	args->program	out	1	bounded	6ecd97dbe60b395f	out is a local of a path's room, and the one caller gives a program of that size
-ui/cli/src/debug/debug_processes.c	processes_text_store	args->listing->text + at	args->text	1	bounded	041a13b9e18947f5	the check just above refuses a text past the listing's capacity
-ui/cli/src/debug/debug_start.c	start_parent_language_run	args->language	session->info.language	1	bounded	91d25a858f82fef0	a session's language and the plan's are rooms of NAME_MAX_LEN
-ui/cli/src/debug/debug_start.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	bounded	8288416bb5d8de6e	a literal of 7 bytes at most into a language of NAME_MAX_LEN
+ui/cli/src/debug/dap.c	dap_start	dap->path	args->path	1	bounded	eecf3dca0df53a9c	the one caller, debug_launch, gives s_path, a room of PATH_TEXT into one of the same size
+ui/cli/src/debug/debug_session.c	cli_debug_build_program	args->program	args->made->program	1	bounded	3ca364a8d285bba4	the made program of a plan is a room of a path, and the one caller gives a local of that size
+ui/cli/src/debug/debug_session.c	cli_debug_build	keys[1]	args->language	1	bounded	46a95059540deb98	the plan's language is a room of NAME_MAX_LEN, into a key of the same size
+ui/cli/src/debug/debug_session.c	cli_debug_build	args->program	out	1	bounded	6fd0cdf56f1d235f	out is a local of a path's room, and the one caller gives a program of that size
+ui/cli/src/debug/debug_session.c	processes_text_store	args->listing->text + at	args->text	1	bounded	041a13b9e18947f5	the check just above refuses a text past the listing's capacity
+ui/cli/src/debug/debug_session.c	start_parent_language_run	args->language	session->info.language	1	bounded	cd9471be47846af7	a session's language and the plan's are rooms of NAME_MAX_LEN
+ui/cli/src/debug/debug_session.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	bounded	8288416bb5d8de6e	a literal of 7 bytes at most into a language of NAME_MAX_LEN
 ui/cli/src/debug/recording_replay.c	cli_recording_read	recording->path	args->path	1	bounded	1c9300e882e79319	the one caller, recording_serve, writes its path through a line of a path's room
 ui/cli/src/debug/recording_replay.c	cli_replay_full	args->full	s_cli_replay->root	1	bounded	3c1e7113ee7d2c5e	the root is a room of a path, and the three callers give locals of that size
 ui/cli/src/debug/recording_replay.c	cli_recording_begin	s_cli_replay->root	args->root	1	bounded	5ed0b8e151f46f1f	the one chain gives the command line window's root, a room of a path
@@ -190,9 +190,9 @@ ui/cli/src/runs/runner_run.c	cli_created_written	args->created_out	args->made->f
 ui/cli/src/runs/runner_run.c	cli_run_unpinned	run->root	args->root	1	bounded	1a7c509a9a411e41	the roots come from the window's or the console's root, rooms of a path
 ui/cli/src/servers/servers_check_files.c	check_files_language	one->id	args->id	1	bounded	f43e7d66c186cd43	the one caller gives a local of NAME_MAX_LEN, into an id of that room
 ui/cli/src/servers/servers_check_files.c	servers_check_files	text + used	full	1	bounded	e98c0e70c2acd3a5	the check just above skips a path past the bytes left
-ui/cli/src/servers/servers_check_one.c	received_waited_job	wait->key	change->key	1	bounded	baa61aa6ef6f24d4	both waits give the key that lsp_key_get made in a local of a path's room
+ui/cli/src/servers/servers_start.c	received_waited_job	wait->key	change->key	1	bounded	baa61aa6ef6f24d4	both waits give the key that lsp_key_get made in a local of a path's room
 ui/cli/src/servers/servers_edits.c	edits_file	args->editing->edited[file]	args->path	1	bounded	f723127de276ebc4	both callers give locals of a path's room, into an edited room of the same size
-ui/cli/src/servers/servers_own.c	servers_check_tree_own	job + at_byte	path	1	bounded	c1c87d9947168a68	the cell holds the sum of the same lengths, measured in the loop above
+ui/cli/src/servers/servers_start.c	servers_check_tree_own	job + at_byte	path	1	bounded	c1c87d9947168a68	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_request.c	request_items_alloc	text	one->type	1	bounded	404854d45a1b09f9	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_start.c	start_spec	args->spec->id_extension[args->spec->ids]	key	1	bounded	83669f643a7e62ae	the call checks the key against id_extension's room just above
 ui/cli/src/tests/cargo_scan.c	found_visit	args->walk->seen_text + args->walk->seen_used	args->file	1	bounded	77618304737c45b5	the check above refuses a name past seen_text_capacity, CLI_CARGO_TEXT, the size of the text's part of the seen cell

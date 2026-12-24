@@ -66,7 +66,7 @@ tessera_build()
     tessera_words words
     shared_objects_built words "$daemon_directory"/tessera_client_{socket,jobs}.c \
         "$daemon_directory"/tessera_{paths,frame,self,ledger,measure}.c \
-        "$daemon_directory"/tessera_daemon_{state,admission,peers,main}.c || return 1
+        "$daemon_directory"/tessera_daemon_main.c || return 1
     TESSERA_OBJECTS=("${SHARED_OBJECTS[@]:0:5}")
     daemon_objects=("${SHARED_OBJECTS[@]:2}")
     local listed=("${SHARED_OBJECTS[@]}")

@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_running.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_running.c
+// ui/cli/src/servers/servers_start.c
 //
-// Its cases come from the first suite test_servers.
+// The projects of a server go to it in order, from six folders down at most. A stop of a check releases the files that
+// wait, and the check gives its end. Clangd serves C, and a CUDA file goes to it as CUDA. The box of the server of Rust
+// reads the folder of cargo and runs the programs of rustup. It names the setting of the folder of its builds.
 //
-// test_servers.c: the projects a server is sent are found to six folders down, in order; a check stopped releases its
-// files waiting and reports it is done; clangd serves C and names CUDA files as CUDA; the box of rust's server reads
-// cargo's folder, runs rustup's and names the setting of its builds' folder; rust-analyzer and pyright find a type
-// error in their boxes, which needs the folders of their toolchains; a hover reads as Markdown in each
-// shape; a workspace edit reads in either shape; edits are written by UTF-16 columns and preserve line ends; a
-// signature names each parameter by its span; a server requesting settings is sent its defaults; a file the check
-// releases stores its diagnostics and wakes its checker; a file names another in its includes and imports only; a
-// report of an attribute names it and its class; a completion is named by what it inserts; and the check slices a file
-// a view's height at a time
+// The servers of Rust and of Python find a type error in their boxes, which need the folders of their toolchains. A
+// hover reads as Markdown in each shape. A workspace edit reads in each of its two shapes. An edit goes in by its UTF-16
+// columns and does not change the line ends. A signature names each parameter by its span.
+//
+// A server that requests settings gets its defaults. A file that the check releases stores its diagnostics and wakes its
+// checker. A file names another file in its includes and its imports only. A report of an attribute names it and its
+// class. A completion has the name of the text that it inserts. The check slices a file, one height of a view at a time
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/servers/servers_internal.h"

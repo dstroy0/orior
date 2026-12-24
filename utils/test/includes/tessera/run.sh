@@ -225,7 +225,7 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
     OBJECTS=()
     for source in "$MODULE"/tessera_ledger.c "$MODULE"/tessera_measure.c "$MODULE"/tessera_paths.c \
                   "$MODULE"/tessera_frame.c "$MODULE"/tessera_self.c "$MODULE"/tessera_client_{socket,jobs}.c \
-                  "$MODULE"/tessera_daemon_{state,admission,peers,main}.c "${PLATFORM_PROGRAMS[@]}" \
+                  "$MODULE"/tessera_daemon_main.c "${PLATFORM_PROGRAMS[@]}" \
                   "${PLATFORM_TESSERA_MEASURE[@]}" "${PLATFORM_TESSERA_LINK[@]}" "${PLATFORM_TESSERA_SERVE[@]}"; do
         object="$OUT/$(basename "$source" .c)_tessera.$OBJECT"
         rm -f "$object"
@@ -242,7 +242,7 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         SEAL_OBJECTS+=("${SEAL_OBJECT:-$object}")
     done
     # the client starts the system's daemon through the programs of the platform, and joins it through its link. The
-    # daemon links neither. The history test links the daemon's state, its ledger and its paths
+    # daemon links neither. The history test compiles the source of the daemon and links the other objects of the daemon
     DAEMON_OBJECTS=()
     CLIENT_OBJECTS=()
     HISTORY_OBJECTS=()
@@ -250,20 +250,20 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         case "$object" in
             *tessera_client_*_tessera.$OBJECT|*platform_*_programs_tessera.$OBJECT|*_tessera_link_tessera.$OBJECT)
                 CLIENT_OBJECTS+=("$object") ;;
-            *tessera_daemon_state_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); HISTORY_OBJECTS+=("$object") ;;
-            *tessera_daemon_*_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
-            *tessera_ledger_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); HISTORY_OBJECTS+=("$object") ;;
+            *tessera_daemon_*_tessera.$OBJECT|*tessera_ledger_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
             # the daemon's measure, and its calls into the system from the platform
             *tessera_measure_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
             # the calls of the daemon's endpoint into the system, from the platform
             *_tessera_serve_tessera.$OBJECT) DAEMON_OBJECTS+=("$object") ;;
-            *tessera_paths_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); CLIENT_OBJECTS+=("$object")
-                HISTORY_OBJECTS+=("$object") ;;
+            *tessera_paths_tessera.$OBJECT) DAEMON_OBJECTS+=("$object"); CLIENT_OBJECTS+=("$object") ;;
             *) DAEMON_OBJECTS+=("$object"); CLIENT_OBJECTS+=("$object") ;;
         esac
     done
     build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "${DAEMON_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DEVICE_LINK[@]}" "${LONG_PATHS[@]}" -o "$OUT/tessera_daemon$SUFFIX"
     [ -f "$OUT/tessera_daemon$SUFFIX" ] || { echo "  build failed: the daemon did not link"; FAILED=1; }
+    for object in "${DAEMON_OBJECTS[@]}"; do
+        case "$object" in *tessera_daemon_main_tessera.$OBJECT) ;; *) HISTORY_OBJECTS+=("$object") ;; esac
+    done
     rm -f "$OUT/tessera_history_test$SUFFIX" "$OUT/tessera_history_test.$OBJECT"
     build_host -c "$TEST/tessera_history_test.c" -o "$OUT/tessera_history_test.$OBJECT"
     build_device "${FILE_DEFS_LTO_NVCC_LINK[@]}" "$OUT/tessera_history_test.$OBJECT" "${HISTORY_OBJECTS[@]}" \

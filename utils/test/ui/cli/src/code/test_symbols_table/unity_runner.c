@@ -3,7 +3,6 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/code/symbols.h"
-#include "ui/cli/src/code/symbols_tree.h"
 #include "includes/callback_cfg/callback_cfg.h"
 
 /*=======External Functions This Runner Calls=====*/

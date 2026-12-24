@@ -96,11 +96,11 @@ typedef struct
     unsigned int line;
 } EachFoundCfg;
 // the declarations whose names answer `query`, at max `max` of them, each passed to `each` with `context`, the best
-// first. 1 where the first read of the tree still runs, else 0 (symbols_find.c)
+// first. 1 where the first read of the tree still runs, else 0 (symbols.c)
 int code_tree_declarations_each(const SymbolsQueryMaxCfg *args);
 // The names the tree holds for the file at `path`, as its last walk or save joined the file's branch. Each name goes to
 // `each` with `context`. The read copies the branch's cell once and walks no text. Returns 1, or 0 where the tree holds
-// no branch at `path` or the cells cannot meet the copy (symbols_find.c)
+// no branch at `path` or the cells cannot meet the copy (symbols.c)
 typedef struct
 {
     const char *path;
@@ -119,7 +119,7 @@ int tree_names_each(const SymbolsPathEachCfg *args);
 //
 // The call also writes the first declaration that fits the call into `store` as a panel. The panel marks the call's
 // parameter and the parameters the arguments differ from. 1, or 0 with why where the cursor is in no call. It also
-// gives 0 where the tree knows no declaration or the cells cannot meet the read (symbols_signature.c)
+// gives 0 where the tree knows no declaration or the cells cannot meet the read (symbols.c)
 int symbols_signature_read(const SymbolsPathTextSizeOutCfg *args);
 // the line of no branch, for a bracket the slice closes. Then the call that takes each line of a slice: the path of the
 // branch it came from, or NULL. Its line there, or SLICE_NOWHERE, and its text, `length` bytes. Last, the same

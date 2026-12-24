@@ -3,21 +3,7 @@
 // test_job_runs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/runs/job_runs.c
-//
-// Its cases come from the first suite test_job_runs.
-//
-// test_job_runs.c: the store of the Run pane against a catalog of the suite's own. The checks are these:
-//   - the jobs listed by group in the catalog's order, the groups opened and closed, and the filter typed and erased.
-//   - a job chosen with its file, its params and the choices of the focused param. For every row, the rows that the
-//     store reads agree with the sections.
-//   - the form typed, its choices taken, and its values with their defaults. Also a start that the runner refuses
-//     with its sentence.
-//   - what a run reports, taken in on the step: its lines plain with their spans, and its end ok or failed. The lines
-//     past LINES_MAX and the ended runs past JOB_RUNS_RETAINED go.
-//   - Select all on the lines of a run, and the follow of the last row.
-//   - a real run with its lines and its end, and a run stopped.
-//   - every cell let go as the store reads the catalog again and as the store ends.
-#include "includes/runner/job_runs_internal.h"
+#include "ui/cli/src/runs/job_runs.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the catalog's storage, and the tree a real run runs in
@@ -47,8 +33,8 @@ static void catalog_positioned(const char *script)
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha",
                      .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
-    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "target",
-               .type = "choice", .required = 0);
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "target", .type = "choice",
+               .required = 0);
     EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "this machine");
     EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "arm");
     EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "parts", .type = "many",
@@ -61,9 +47,8 @@ static void catalog_positioned(const char *script)
                .program = PROGRAM_BASH);
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/beta",
                      .group = "build", .title = "Beta", .file = "src/beta.sh", .about = "beta things", .opens = "");
-    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma",
-                     .group = "sim", .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation",
-                     .opens = "");
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma", .group = "sim",
+                     .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation", .opens = "");
     (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "view/delta",
                      .group = "view", .title = "", .file = "src/delta.sh", .about = "views delta", .opens = "");
 }
@@ -116,8 +101,7 @@ static unsigned int row_of(unsigned int type, unsigned int from)
 static void reported(unsigned int type, unsigned long long run, const char *job, const char *stream, const char *text,
                      long long code, int stopped)
 {
-    const RunEvent event = {type, run,     job,  stream, text, type == JOB_RUNS_ENDED,
-                               code, stopped, NULL, 0u,     NULL, 0.0};
+    const RunEvent event = {type, run, job, stream, text, type == JOB_RUNS_ENDED, code, stopped, NULL, 0u, NULL, 0.0};
     EMBED_CALL(job_runs_sink.emit, EachEventCfg, .context = NULL, .event = &event);
 }
 
@@ -137,8 +121,7 @@ static int run_ended(void)
     while (clock_milliseconds() < until)
     {
         (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
-        if (!EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = s_root) &&
-            (row_of(JOB_RUN_END, 0u) < rows()))
+        if (!EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = s_root) && (row_of(JOB_RUN_END, 0u) < rows()))
         {
             return 1;
         }

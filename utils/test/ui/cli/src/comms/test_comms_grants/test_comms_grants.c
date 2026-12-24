@@ -2,19 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_comms_grants.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/comms/comms_grants.c
+// ui/cli/src/comms/cli_comms.c
 //
-// Its cases come from the first suite test_comms.
-//
-// test_comms.c: a grant names its channel and every channel under it, a key is a secret of the system's own, a listener
-// receives what is sent on its channels and nothing else, a channel the key does not name is refused, a part grants
-// what it starts only channels of its own, the container stores each channel's traffic, a listener by call receives in
-// the speaker's thread in the order sent, and a part that leaves receives nothing more. The cases share the one
-// container a process maintains, each group with parts and channels of its own, run once for the process
+// The cases share the one container of the process. Each group has parts and channels of its own, and runs once
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/comms/comms.h"
-#include "includes/comms/comms_internal.h"
 #include "includes/transfer/transfer.h"
+#include "ui/cli/src/comms/cli_comms.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)
@@ -39,8 +33,7 @@ void test_a_grant_names_no_other_channel(void)
 {
     TEST_ASSERT_FALSE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/*", .channel = "lsp"));
     TEST_ASSERT_FALSE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/*", .channel = "lspx/rust"));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/rust", .channel = "lsp/python"));
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/rust", .channel = "lsp/python"));
 }
 
 void test_a_grant_is_within_one_that_names_every_channel_it_names(void)

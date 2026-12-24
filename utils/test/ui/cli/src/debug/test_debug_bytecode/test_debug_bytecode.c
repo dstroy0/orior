@@ -2,20 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_bytecode.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_bytecode.c
-//
-// Its cases come from the first suite test_debug.
-//
-// test_debug.c: the checks read a function's bytecode with its lines. The machine's list of processes gives each one
-// with the line that it started with. Launch arguments read the program and the folder, and a frame counts its line
-// from zero. Breakpoints carry their conditions, counts and messages, and memory comes as base64. A step sets
-// debugpy's rules and lldb's patterns, and C, Rust and Python each have a debugger
-#include "ui/cli/src/debug/debug_internal.h"
+// ui/cli/src/debug/debug_session.c
+#include "includes/runner/runner.h"
+#include "includes/toolchains/toolchains.h"
+#include "ui/cli/src/debug/debug_session.c"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_out[1u << 20u];
@@ -44,8 +37,8 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
     EMBED_CALL(runner_name.python, RunnerNameCfg, .path = python);
     const char *const version[3] = {python, "--version", NULL};
     RunResult *const run_result = run_result_alloc();
-    const int has_python = EMBED_CALL(words_internal.run, WordsCtx, .words = version, .folder = NULL,
-                                      .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
+    const int has_python = EMBED_CALL(words_internal.run, WordsCtx, .words = version, .folder = NULL, .settings = NULL,
+                                      .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                            (run_result->code == 0LL);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     if (!has_python)
@@ -58,11 +51,11 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
                                 .out = &out, .err_msg = &err_msg));
     unsigned int read = JSON_NONE;
     const Json *const json = cli_unity_parsed(s_out, out.at, &read);
-    TEST_ASSERT_EQUAL_STRING(
-        "area", EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = read, .index = 0u),
-                           .length_pointer = NULL));
+    TEST_ASSERT_EQUAL_STRING("area",
+                             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                           .json_read = json, .array = read, .index = 0u),
+                                        .length_pointer = NULL));
     const unsigned int instructions = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = read, .index = 1u);
     int found = 0;
@@ -71,14 +64,13 @@ void test_a_functions_bytecode_is_read_with_its_name_and_lines(void)
                                .array = instructions, .index = at) != JSON_NONE);
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = instructions, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = instructions, .index = at);
         const unsigned int line = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                              .object = one, .name = "line");
         found = cellul.starts(&(CatenaFinitaCfg){
                     .src = cli_unity_member_text(one, "text"), .other = "BINARY_OP", .cap = POOL_BYTES}) &&
-                (line != JSON_NONE) && (json->node[line].length == 1ULL) &&
-                (json->text[json->node[line].text] == '4');
+                (line != JSON_NONE) && (json->node[line].length == 1ULL) && (json->text[json->node[line].text] == '4');
     }
     TEST_ASSERT_TRUE(found);
 }

@@ -21,9 +21,7 @@
 // rules for Python, and by lldb's step-avoid pattern for the rest.
 //
 // Lines here count from 0, as the editor counts them, and the code tells the adapter that they count from 1. The code
-// writes what a call gives as JSON, as the window reads it. The sources are these (debug_session.c, debug_start.c,
-// debug_launch.c, debug_events.c, debug_find.c, debug_arguments.c, debug_requests.c, debug_step.c, debug_watch.c,
-// debug_lldb.c, debug_processes.c, debug_bytecode.c)
+// writes what a call gives as JSON, as the window reads it. The sources are these (debug_session.c)
 #ifndef DEBUG_H
 #define DEBUG_H
 #include "../callback_cfg/callback_cfg.h"
@@ -64,7 +62,7 @@ typedef void (*DebugPathWritten)(const DebugPathWrittenCfg *args);
 // no tree is open. The tag of `start` is its `"type"`: `"file"` with `"path"` and `"language"`, `"test"` with `"id"`,
 // and `"process"` with `"pid"`, `"language"` and `"parent"`. Also `"address"` with `"host"`, `"port"` and `"remote"`,
 // `"child"` with `"parent"` and `"config"`, and `"record"` with `"path"`. The object `options` holds `"breakpoints"`,
-// by file, `"exceptions"`, `"stepping"` with `"ours_only"` and `"skip"`, and `"entry"` (debug_launch.c)
+// by file, `"exceptions"`, `"stepping"` with `"ours_only"` and `"skip"`, and `"entry"` (debug_session.c)
 int debug_start(const DebugRootCfg *args);
 
 // the sessions that run, the first started first, into `out` (debug_session.c)
@@ -85,7 +83,7 @@ void debug_stop(const DebugCfg *args);
 // every session ended (debug_session.c)
 void debug_stop_all(void);
 
-// What the code asks session `id`. Each call writes its answer into `out`: 1, or 0 with why given (debug_requests.c)
+// What the code asks session `id`. Each call writes its answer into `out`: 1, or 0 with why given (debug_session.c)
 //
 // the exceptions that it stops on, the array of strings `on` of `json`
 int debug_exceptions(const DebugJsonCfg *args);
@@ -111,7 +109,7 @@ int debug_memory(const DebugOutErrMsgIdReferenceOffsetCfg *args);
 // the `count` instructions from `offset` instructions past that address
 int debug_instructions(const DebugOutErrMsgIdReferenceCfg *args);
 
-// Steps and stops of session `id`. Each call answers 1, or 0 with why given (debug_step.c, and debug_watch.c for the
+// Steps and stops of session `id`. Each call answers 1, or 0 with why given (debug_session.c, and debug_session.c for the
 // stop)
 //
 // the step `how`, one of continue, next, stepIn, stepOut, pause, stepBack and reverseContinue, for `thread`
@@ -126,12 +124,12 @@ int debug_watch_data(const DebugOutCfg *args);
 
 // the processes of the machine by their names, each with its number and its program's name. Also the line that it
 // started with, where the system reports it. The code writes them into `out` from cells sized to the processes found,
-// counted to g_debug_processes_owner (debug_processes.c)
+// counted to g_debug_processes_owner (debug_session.c)
 void debug_processes(const DebugOutErrMsgIdStepCfg *args);
 
 // the bytecode of the function of the Python file at `path` that holds `line`, counted from 0, as the tree's Python
 // compiles it. That is its name, then each instruction with the line it is of, written into `out`. 1, or 0 with why
-// given (debug_bytecode.c)
+// given (debug_session.c)
 int debug_bytecode(const DebugRootOutCfg *args);
 
 struct DebugOutCfg

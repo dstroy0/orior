@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_step.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_step.c
+// ui/cli/src/debug/debug_session.c
 //
 // The sessions, their adapters and lldb are stand-ins. A session is one of three of the case: the Python session 1,
 // the native session 2 under it, and another session 3. The answers of the adapters are texts of the case. The temp
 // folder that lldb's script lands in is a folder of the case
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
+#include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -107,16 +107,11 @@ static int request_given(const CliDebugSessionCommandCtx *args)
         mmgr_line_put(args->err_msg, "no answer");
         return 0;
     }
-    args->answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                    .json = &args->answer->json, .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply),
-                                    .nodes_more = 0u, .text_more = 0ULL, .err_msg = args->err_msg,
-                                    .owner = g_debug_owner);
+    args->answer->root =
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &args->answer->json,
+                   .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply), .nodes_more = 0u, .text_more = 0ULL,
+                   .err_msg = args->err_msg, .owner = g_debug_owner);
     return args->answer->root != JSON_NONE;
-}
-
-static void answer_free_given(const CliDebugSessionCommandCtx *args)
-{
-    EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = args->answer);
 }
 
 // the adapter: whether it answers a request that the step waits on, and whether it takes one that the step does not
@@ -168,46 +163,88 @@ static char s_temporary[PATH_MAX_LEN];
 
 static void temp_folder_given(const FolderCtx *args)
 {
-    memor.cpy(&(MemoriaCfg){
-        .dst = args->folder_out, .src = s_temporary, .bytes = CLI_UNITY_LENGTH(s_temporary) + 1ULL});
+    memor.cpy(
+        &(MemoriaCfg){.dst = args->folder_out, .src = s_temporary, .bytes = CLI_UNITY_LENGTH(s_temporary) + 1ULL});
 }
 
 // a job of the sessions, run at once
-static void run_given(void (*run)(void *context), void *context)
+static void run_given(JobRing *ring, void (*run)(void *context), void *context)
 {
+    (void)ring;
     said("job");
     run(context);
 }
 
-static const CliDebugErrMsgIdNs s_test_id = {.take = take_given, .native_get = native_get_given};
-static const CliDebugSessionErrMsgNs s_test_session = {
-    .let_go = let_go_given, .lldb_command = lldb_command_given, .lldb_script = lldb_script_given};
-static const CliDebugSessionCommandNs s_test_command = {.request = request_given, .answer_free = answer_free_given};
 static const DapErrMsgNs s_test_dap = {.request = dap_request_given};
 static const DapErrMsgCommandNs s_test_send = {.send = dap_send_given};
 static const DapErrMsgCommandSeqNs s_test_seq = {.forgotten = forgotten_given};
 static const DebugOutErrMsgIdThreadHowNs s_test_step = {.step = step_given};
 static const FolderNs s_test_folder = {.temp_folder = temp_folder_given};
 
-#define cli_debug_err_msg_id_internal s_test_id
-#define cli_debug_session_err_msg_internal s_test_session
-#define cli_debug_session_command_internal s_test_command
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static CliDebugSession *(cli_debug_alloc)(const CliDebugErrMsgIdCtx *args);
+static CliDebugSession *(cli_debug_native_get)(const CliDebugErrMsgIdCtx *args);
+static void(cli_debug_let_go)(const CliDebugSessionErrMsgCtx *args);
+static int(cli_debug_lldb_command)(const CliDebugSessionErrMsgCtx *args);
+static int(cli_debug_lldb_script)(const CliDebugSessionErrMsgCtx *args);
+static int(cli_debug_request)(const CliDebugSessionCommandCtx *args);
+
 #define dap_err_msg s_test_dap
 #define dap_err_msg_command s_test_send
 #define dap_err_msg_command_seq s_test_seq
 #define debug_out_err_msg_id_thread_how s_test_step
 #define folder_internal s_test_folder
-#define cli_debug_run run_given
-#include "ui/cli/src/debug/debug_step.c"
-#undef cli_debug_err_msg_id_internal
-#undef cli_debug_session_err_msg_internal
-#undef cli_debug_session_command_internal
+#define job_ring_run run_given
+#define cli_debug_alloc(args_) cli_debug_alloc_source(args_)
+#define cli_debug_native_get(args_) cli_debug_native_get_source(args_)
+#define cli_debug_let_go(args_) cli_debug_let_go_source(args_)
+#define cli_debug_lldb_command(args_) cli_debug_lldb_command_source(args_)
+#define cli_debug_lldb_script(args_) cli_debug_lldb_script_source(args_)
+#define cli_debug_request(args_) cli_debug_request_source(args_)
+#include "ui/cli/src/debug/debug_session.c"
+#undef cli_debug_alloc
+#undef cli_debug_native_get
+#undef cli_debug_let_go
+#undef cli_debug_lldb_command
+#undef cli_debug_lldb_script
+#undef cli_debug_request
 #undef dap_err_msg
 #undef dap_err_msg_command
 #undef dap_err_msg_command_seq
 #undef debug_out_err_msg_id_thread_how
 #undef folder_internal
-#undef cli_debug_run
+#undef job_ring_run
+
+static CliDebugSession *cli_debug_alloc(const CliDebugErrMsgIdCtx *args)
+{
+    return take_given(args);
+}
+
+static CliDebugSession *cli_debug_native_get(const CliDebugErrMsgIdCtx *args)
+{
+    return native_get_given(args);
+}
+
+static void cli_debug_let_go(const CliDebugSessionErrMsgCtx *args)
+{
+    let_go_given(args);
+}
+
+static int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
+{
+    return lldb_command_given(args);
+}
+
+static int cli_debug_lldb_script(const CliDebugSessionErrMsgCtx *args)
+{
+    return lldb_script_given(args);
+}
+
+static int cli_debug_request(const CliDebugSessionCommandCtx *args)
+{
+    return request_given(args);
+}
 
 // ---- the fixture ----
 
@@ -238,7 +275,7 @@ static int stepped_across(unsigned long long id)
 // lldb's command `text` run: what the call answers
 static int commanded(const char *text)
 {
-    const int done = cli_debug_lldb_command(
+    const int done = cli_debug_lldb_command_source(
         &(CliDebugSessionErrMsgCtx){.session = &s_sessions[2], .err_msg = &s_why, .out = &s_out, .text = text});
     (void)mmgr_line_finish(&s_out);
     (void)mmgr_line_finish(&s_why);
@@ -248,8 +285,7 @@ static int commanded(const char *text)
 // orior's script loaded in lldb: what the call answers
 static int scripted(void)
 {
-    const int done =
-        cli_debug_lldb_script(&(CliDebugSessionErrMsgCtx){.session = &s_sessions[2], .err_msg = &s_why});
+    const int done = cli_debug_lldb_script_source(&(CliDebugSessionErrMsgCtx){.session = &s_sessions[2], .err_msg = &s_why});
     (void)mmgr_line_finish(&s_why);
     return done;
 }
@@ -388,10 +424,10 @@ void test_a_script_whose_file_cannot_be_written_says_where(void)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_temporary, .relative = "orior-lldb/orior_lldb.py",
                .joined = script);
     command_line_message_put(&(MessageCfg){.id = "debug-step.cannot-write-lldb-script",
-                                     .out = &line,
-                                     .names = (const char *const[]){"script"},
-                                     .values = (const char *const[]){script},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"script"},
+                                           .values = (const char *const[]){script},
+                                           .count = 1u});
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(expected, s_why_buf);
 }
@@ -528,9 +564,10 @@ void test_a_step_across_marks_both_sessions_where_the_script_set_a_breakpoint(vo
 {
     s_command_answer = " 3\n";
     TEST_ASSERT_TRUE(stepped_across(1ULL));
-    CLI_TEST_ASSERT_CONTAINS("|take:1|script:2|command|script print(orior_lldb.across(lldb.debugger.GetSelectedTarget(), "
-                             "\"/tree\", \"",
-                             s_said);
+    CLI_TEST_ASSERT_CONTAINS(
+        "|take:1|script:2|command|script print(orior_lldb.across(lldb.debugger.GetSelectedTarget(), "
+        "\"/tree\", \"",
+        s_said);
     CLI_TEST_ASSERT_CONTAINS("|job|let-go:2|let-go:1|step:1|stepIn", s_said);
     TEST_ASSERT_TRUE(s_sessions[1].has_across);
     TEST_ASSERT_EQUAL_UINT64(2ULL, s_sessions[1].across);

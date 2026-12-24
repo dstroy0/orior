@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_events.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_events.c
+// ui/cli/src/debug/debug_session.c
 //
 // A session of the case gets each event. The sessions' jobs run at once on the case's thread. The native session of a
 // step across, lldb's answer, the let-go of a session and the thread of a clear are stand-ins. So are the pool's pass
 // and its temporary cells, which refuse the one that a case names. The sink of the session records each event passed
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
+#include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -24,11 +24,6 @@ static void said(const char *word, const char *text, unsigned long long size)
     mmgr_line_put(&line, word);
     mmgr_line_put_n(&line, text, size);
     (void)mmgr_line_finish(&line);
-}
-
-static void run_given(void (*run)(void *context), void *context)
-{
-    run(context);
 }
 
 // the native session of a step across, none where `s_native_there` is 0
@@ -52,11 +47,6 @@ static int request_given(const CliDebugSessionCommandCtx *args)
          CLI_UNITY_LENGTH(args->command));
     said("", args->answer->args.line.out, args->answer->args.line.at);
     return 1;
-}
-
-static void answer_free_given(const CliDebugSessionCommandCtx *args)
-{
-    EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = args->answer);
 }
 
 static void let_go_given(const CliDebugSessionErrMsgCtx *args)
@@ -98,27 +88,50 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliDebugErrMsgIdNs s_test_id = {.take = take_given};
-static const CliDebugSessionCommandNs s_test_command = {.request = request_given, .answer_free = answer_free_given};
-static const CliDebugSessionErrMsgNs s_test_session = {.let_go = let_go_given,
-                                                       .lists_released = lists_released_given};
 static const ThreadNs s_test_thread = {.thread_start = thread_start_given};
 
-#define cli_debug_run run_given
-#define cli_debug_err_msg_id_internal s_test_id
-#define cli_debug_session_command_internal s_test_command
-#define cli_debug_session_err_msg_internal s_test_session
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static CliDebugSession *(cli_debug_alloc)(const CliDebugErrMsgIdCtx *args);
+static int(cli_debug_request)(const CliDebugSessionCommandCtx *args);
+static void(cli_debug_let_go)(const CliDebugSessionErrMsgCtx *args);
+static void(cli_debug_lists_released)(const CliDebugSessionErrMsgCtx *args);
+
 #define thread_internal s_test_thread
 #define platform_pool_pass_entered pass_entered_given
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/debug/debug_events.c"
-#undef cli_debug_run
-#undef cli_debug_err_msg_id_internal
-#undef cli_debug_session_command_internal
-#undef cli_debug_session_err_msg_internal
+#define cli_debug_alloc(args_) cli_debug_alloc_source(args_)
+#define cli_debug_request(args_) cli_debug_request_source(args_)
+#define cli_debug_let_go(args_) cli_debug_let_go_source(args_)
+#define cli_debug_lists_released(args_) cli_debug_lists_released_source(args_)
+#include "ui/cli/src/debug/debug_session.c"
+#undef cli_debug_alloc
+#undef cli_debug_request
+#undef cli_debug_let_go
+#undef cli_debug_lists_released
 #undef thread_internal
 #undef platform_pool_pass_entered
 #undef g_platform_guard
+
+static CliDebugSession *cli_debug_alloc(const CliDebugErrMsgIdCtx *args)
+{
+    return take_given(args);
+}
+
+static int cli_debug_request(const CliDebugSessionCommandCtx *args)
+{
+    return request_given(args);
+}
+
+static void cli_debug_let_go(const CliDebugSessionErrMsgCtx *args)
+{
+    let_go_given(args);
+}
+
+static void cli_debug_lists_released(const CliDebugSessionErrMsgCtx *args)
+{
+    lists_released_given(args);
+}
 
 // ---- the fixture ----
 
@@ -211,9 +224,10 @@ void test_a_stop_ends_a_step_across_and_takes_its_breakpoints_away(void)
     s_session.has_across = 1;
     s_session.across = 9ULL;
     received("stopped", "{\"reason\":\"step\"}");
-    TEST_ASSERT_EQUAL_STRING("|thread|take:9|request:evaluate|{\"expression\":\"`breakpoint delete --force orior_across\","
-                             "\"context\":\"repl\"}|let-go",
-                             s_said);
+    TEST_ASSERT_EQUAL_STRING(
+        "|thread|take:9|request:evaluate|{\"expression\":\"`breakpoint delete --force orior_across\","
+        "\"context\":\"repl\"}|let-go",
+        s_said);
     TEST_ASSERT_FALSE(s_session.has_across);
     TEST_ASSERT_FALSE(s_session.clearing);
     TEST_ASSERT_EQUAL_UINT(0u, s_session.users);

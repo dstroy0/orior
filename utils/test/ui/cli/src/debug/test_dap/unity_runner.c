@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/pool/pool.h"
 #include "includes/debug/dap_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -216,50 +216,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_dap/test_dap.c");
-  run_test(test_a_place_is_taken_referenced_once_and_empty_until_every_place_is_in_use, "test_a_place_is_taken_referenced_once_and_empty_until_every_place_is_in_use", 347);
-  run_test(test_the_close_of_the_pool_ends_each_adapter_that_runs, "test_the_close_of_the_pool_ends_each_adapter_that_runs", 364);
-  run_test(test_an_event_goes_to_the_adapters_receiver_with_its_body, "test_an_event_goes_to_the_adapters_receiver_with_its_body", 382);
-  run_test(test_an_event_with_no_name_or_body_goes_with_an_empty_name_and_null, "test_an_event_with_no_name_or_body_goes_with_an_empty_name_and_null", 398);
-  run_test(test_a_successful_response_passes_its_body_to_the_request_that_waits, "test_a_successful_response_passes_its_body_to_the_request_that_waits", 408);
-  run_test(test_a_successful_response_with_no_body_answers_null, "test_a_successful_response_with_no_body_answers_null", 427);
-  run_test(test_a_failed_response_gives_the_format_of_its_bodys_error, "test_a_failed_response_gives_the_format_of_its_bodys_error", 440);
-  run_test(test_a_failed_response_with_no_format_gives_its_message, "test_a_failed_response_with_no_format_gives_its_message", 454);
-  run_test(test_a_failed_response_that_says_nothing_is_a_refusal, "test_a_failed_response_that_says_nothing_is_a_refusal", 467);
-  run_test(test_a_response_whose_request_number_is_not_whole_answers_nothing, "test_a_response_whose_request_number_is_not_whole_answers_nothing", 478);
-  run_test(test_a_request_of_the_adapters_own_is_refused, "test_a_request_of_the_adapters_own_is_refused", 494);
-  run_test(test_a_refused_request_with_no_number_or_command_names_null, "test_a_refused_request_with_no_number_or_command_names_null", 505);
-  run_test(test_a_message_of_no_type_that_the_call_knows_is_let_go, "test_a_message_of_no_type_that_the_call_knows_is_let_go", 516);
-  run_test(test_a_refused_read_ends_the_adapters_group_and_tells_each_request_why, "test_a_refused_read_ends_the_adapters_group_and_tells_each_request_why", 527);
-  run_test(test_a_refused_read_of_an_adapter_with_no_process_kills_nothing, "test_a_refused_read_of_an_adapter_with_no_process_kills_nothing", 540);
-  run_test(test_a_reader_that_the_pool_refuses_a_pass_counts_its_end_alone, "test_a_reader_that_the_pool_refuses_a_pass_counts_its_end_alone", 548);
-  run_test(test_a_reader_whose_thread_starts_reads_there_and_counts_as_reading, "test_a_reader_whose_thread_starts_reads_there_and_counts_as_reading", 559);
-  run_test(test_the_adapters_errors_are_kept_trimmed_and_the_last_line_reports_why, "test_the_adapters_errors_are_kept_trimmed_and_the_last_line_reports_why", 570);
-  run_test(test_an_adapter_that_wrote_no_errors_reports_nothing, "test_an_adapter_that_wrote_no_errors_reports_nothing", 585);
-  run_test(test_the_kept_errors_are_cut_to_their_last_bytes_at_a_characters_start, "test_the_kept_errors_are_cut_to_their_last_bytes_at_a_characters_start", 595);
-  run_test(test_a_request_with_null_arguments_sends_an_empty_object_and_given_ones_as_they_are, "test_a_request_with_null_arguments_sends_an_empty_object_and_given_ones_as_they_are", 617);
-  run_test(test_a_request_past_the_waiters_is_refused, "test_a_request_past_the_waiters_is_refused", 634);
-  run_test(test_a_request_that_does_not_send_waits_on_nothing, "test_a_request_that_does_not_send_waits_on_nothing", 648);
-  run_test(test_a_request_answered_as_it_is_sent_gives_its_answer, "test_a_request_answered_as_it_is_sent_gives_its_answer", 659);
-  run_test(test_a_request_that_no_answer_reaches_in_time_says_so, "test_a_request_that_no_answer_reaches_in_time_says_so", 674);
-  run_test(test_a_wait_on_a_request_never_sent_says_it_did_not_answer, "test_a_wait_on_a_request_never_sent_says_it_did_not_answer", 686);
-  run_test(test_a_stop_ends_the_program_that_the_session_ends, "test_a_stop_ends_the_program_that_the_session_ends", 694);
-  run_test(test_a_stop_of_a_connection_lets_the_program_go_and_ends_the_socket, "test_a_stop_of_a_connection_lets_the_program_go_and_ends_the_socket", 708);
-  run_test(test_the_end_of_an_adapter_in_impero_lets_its_queues_go, "test_the_end_of_an_adapter_in_impero_lets_its_queues_go", 720);
-  run_test(test_the_end_of_a_program_already_ended_waits_on_nothing, "test_the_end_of_a_program_already_ended_waits_on_nothing", 727);
-  run_test(test_the_last_reference_ends_the_adapter_and_frees_its_place, "test_the_last_reference_ends_the_adapter_and_frees_its_place", 739);
-  run_test(test_the_last_reference_of_a_connection_closes_no_program, "test_the_last_reference_of_a_connection_closes_no_program", 758);
-  run_test(test_the_last_reference_keeps_the_place_of_an_adapter_whose_reader_still_reads, "test_the_last_reference_keeps_the_place_of_an_adapter_whose_reader_still_reads", 767);
-  run_test(test_the_close_of_the_pool_kills_no_program_that_has_no_process, "test_the_close_of_the_pool_kills_no_program_that_has_no_process", 777);
-  run_test(test_a_second_response_to_an_answered_request_answers_nothing, "test_a_second_response_to_an_answered_request_answers_nothing", 785);
-  run_test(test_a_success_of_four_bytes_that_is_not_true_is_a_failure, "test_a_success_of_four_bytes_that_is_not_true_is_a_failure", 799);
-  run_test(test_a_line_of_spaces_alone_is_kept_as_an_empty_line, "test_a_line_of_spaces_alone_is_kept_as_an_empty_line", 810);
-  run_test(test_kept_errors_cut_inside_one_character_keep_the_line_end_after_it, "test_kept_errors_cut_inside_one_character_keep_the_line_end_after_it", 820);
-  run_test(test_a_wait_passes_the_waiters_of_other_requests, "test_a_wait_passes_the_waiters_of_other_requests", 834);
-  run_test(test_a_wait_sleeps_on_the_wake_until_its_time_ends, "test_a_wait_sleeps_on_the_wake_until_its_time_ends", 843);
-  run_test(test_a_stop_of_a_program_with_no_process_waits_on_nothing, "test_a_stop_of_a_program_with_no_process_waits_on_nothing", 855);
-  run_test(test_the_last_reference_sleeps_on_the_wake_while_its_reader_reads, "test_the_last_reference_sleeps_on_the_wake_while_its_reader_reads", 864);
-  run_test(test_a_response_with_no_success_is_a_failure, "test_a_response_with_no_success_is_a_failure", 874);
-  run_test(test_a_stop_of_a_program_that_ended_waits_on_nothing, "test_a_stop_of_a_program_that_ended_waits_on_nothing", 885);
+  run_test(test_a_place_is_taken_referenced_once_and_empty_until_every_place_is_in_use, "test_a_place_is_taken_referenced_once_and_empty_until_every_place_is_in_use", 354);
+  run_test(test_the_close_of_the_pool_ends_each_adapter_that_runs, "test_the_close_of_the_pool_ends_each_adapter_that_runs", 371);
+  run_test(test_an_event_goes_to_the_adapters_receiver_with_its_body, "test_an_event_goes_to_the_adapters_receiver_with_its_body", 389);
+  run_test(test_an_event_with_no_name_or_body_goes_with_an_empty_name_and_null, "test_an_event_with_no_name_or_body_goes_with_an_empty_name_and_null", 405);
+  run_test(test_a_successful_response_passes_its_body_to_the_request_that_waits, "test_a_successful_response_passes_its_body_to_the_request_that_waits", 415);
+  run_test(test_a_successful_response_with_no_body_answers_null, "test_a_successful_response_with_no_body_answers_null", 433);
+  run_test(test_a_failed_response_gives_the_format_of_its_bodys_error, "test_a_failed_response_gives_the_format_of_its_bodys_error", 446);
+  run_test(test_a_failed_response_with_no_format_gives_its_message, "test_a_failed_response_with_no_format_gives_its_message", 460);
+  run_test(test_a_failed_response_that_says_nothing_is_a_refusal, "test_a_failed_response_that_says_nothing_is_a_refusal", 473);
+  run_test(test_a_response_whose_request_number_is_not_whole_answers_nothing, "test_a_response_whose_request_number_is_not_whole_answers_nothing", 484);
+  run_test(test_a_request_of_the_adapters_own_is_refused, "test_a_request_of_the_adapters_own_is_refused", 501);
+  run_test(test_a_refused_request_with_no_number_or_command_names_null, "test_a_refused_request_with_no_number_or_command_names_null", 512);
+  run_test(test_a_message_of_no_type_that_the_call_knows_is_let_go, "test_a_message_of_no_type_that_the_call_knows_is_let_go", 523);
+  run_test(test_a_refused_read_ends_the_adapters_group_and_tells_each_request_why, "test_a_refused_read_ends_the_adapters_group_and_tells_each_request_why", 535);
+  run_test(test_a_refused_read_of_an_adapter_with_no_process_kills_nothing, "test_a_refused_read_of_an_adapter_with_no_process_kills_nothing", 548);
+  run_test(test_a_reader_that_the_pool_refuses_a_pass_counts_its_end_alone, "test_a_reader_that_the_pool_refuses_a_pass_counts_its_end_alone", 556);
+  run_test(test_a_reader_whose_thread_starts_reads_there_and_counts_as_reading, "test_a_reader_whose_thread_starts_reads_there_and_counts_as_reading", 567);
+  run_test(test_the_adapters_errors_are_kept_trimmed_and_the_last_line_reports_why, "test_the_adapters_errors_are_kept_trimmed_and_the_last_line_reports_why", 578);
+  run_test(test_an_adapter_that_wrote_no_errors_reports_nothing, "test_an_adapter_that_wrote_no_errors_reports_nothing", 593);
+  run_test(test_the_kept_errors_are_cut_to_their_last_bytes_at_a_characters_start, "test_the_kept_errors_are_cut_to_their_last_bytes_at_a_characters_start", 603);
+  run_test(test_a_request_with_null_arguments_sends_an_empty_object_and_given_ones_as_they_are, "test_a_request_with_null_arguments_sends_an_empty_object_and_given_ones_as_they_are", 625);
+  run_test(test_a_request_past_the_waiters_is_refused, "test_a_request_past_the_waiters_is_refused", 642);
+  run_test(test_a_request_that_does_not_send_waits_on_nothing, "test_a_request_that_does_not_send_waits_on_nothing", 656);
+  run_test(test_a_request_answered_as_it_is_sent_gives_its_answer, "test_a_request_answered_as_it_is_sent_gives_its_answer", 667);
+  run_test(test_a_request_that_no_answer_reaches_in_time_says_so, "test_a_request_that_no_answer_reaches_in_time_says_so", 682);
+  run_test(test_a_wait_on_a_request_never_sent_says_it_did_not_answer, "test_a_wait_on_a_request_never_sent_says_it_did_not_answer", 694);
+  run_test(test_a_stop_ends_the_program_that_the_session_ends, "test_a_stop_ends_the_program_that_the_session_ends", 702);
+  run_test(test_a_stop_of_a_connection_lets_the_program_go_and_ends_the_socket, "test_a_stop_of_a_connection_lets_the_program_go_and_ends_the_socket", 716);
+  run_test(test_the_end_of_an_adapter_in_impero_lets_its_queues_go, "test_the_end_of_an_adapter_in_impero_lets_its_queues_go", 728);
+  run_test(test_the_end_of_a_program_already_ended_waits_on_nothing, "test_the_end_of_a_program_already_ended_waits_on_nothing", 735);
+  run_test(test_the_last_reference_ends_the_adapter_and_frees_its_place, "test_the_last_reference_ends_the_adapter_and_frees_its_place", 747);
+  run_test(test_the_last_reference_of_a_connection_closes_no_program, "test_the_last_reference_of_a_connection_closes_no_program", 766);
+  run_test(test_the_last_reference_keeps_the_place_of_an_adapter_whose_reader_still_reads, "test_the_last_reference_keeps_the_place_of_an_adapter_whose_reader_still_reads", 775);
+  run_test(test_the_close_of_the_pool_kills_no_program_that_has_no_process, "test_the_close_of_the_pool_kills_no_program_that_has_no_process", 785);
+  run_test(test_a_second_response_to_an_answered_request_answers_nothing, "test_a_second_response_to_an_answered_request_answers_nothing", 793);
+  run_test(test_a_success_of_four_bytes_that_is_not_true_is_a_failure, "test_a_success_of_four_bytes_that_is_not_true_is_a_failure", 807);
+  run_test(test_a_line_of_spaces_alone_is_kept_as_an_empty_line, "test_a_line_of_spaces_alone_is_kept_as_an_empty_line", 818);
+  run_test(test_kept_errors_cut_inside_one_character_keep_the_line_end_after_it, "test_kept_errors_cut_inside_one_character_keep_the_line_end_after_it", 828);
+  run_test(test_a_wait_passes_the_waiters_of_other_requests, "test_a_wait_passes_the_waiters_of_other_requests", 842);
+  run_test(test_a_wait_sleeps_on_the_wake_until_its_time_ends, "test_a_wait_sleeps_on_the_wake_until_its_time_ends", 851);
+  run_test(test_a_stop_of_a_program_with_no_process_waits_on_nothing, "test_a_stop_of_a_program_with_no_process_waits_on_nothing", 863);
+  run_test(test_the_last_reference_sleeps_on_the_wake_while_its_reader_reads, "test_the_last_reference_sleeps_on_the_wake_while_its_reader_reads", 872);
+  run_test(test_a_response_with_no_success_is_a_failure, "test_a_response_with_no_success_is_a_failure", 882);
+  run_test(test_a_stop_of_a_program_that_ended_waits_on_nothing, "test_a_stop_of_a_program_that_ended_waits_on_nothing", 893);
 
   return UNITY_END();
 }

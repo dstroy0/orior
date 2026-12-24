@@ -2,20 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_arguments.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_arguments.c
-//
-// Its cases come from the first suite test_debug.
-//
-// test_debug.c: the checks read a function's bytecode with its lines. The machine's list of processes gives each one
-// with the line that it started with. Launch arguments read the program and the folder, and a frame counts its line
-// from zero. Breakpoints carry their conditions, counts and messages, and memory comes as base64. A step sets
-// debugpy's rules and lldb's patterns, and C, Rust and Python each have a debugger
-#include "ui/cli/src/debug/debug_internal.h"
+// ui/cli/src/debug/debug_session.c
+#include "includes/runner/runner.h"
+#include "includes/toolchains/toolchains.h"
+#include "ui/cli/src/debug/debug_session.c"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_out[1u << 20u];
@@ -67,9 +60,8 @@ void test_launch_arguments_read_the_program_and_the_folder(void)
     unsigned int read = JSON_NONE;
     const Json *const json = cli_unity_parsed(
         "{\"program\":\"{program}\",\"cwd\":\"{root}\",\"args\":[],\"deep\":{\"file\":\"{path}\"}}", 73ULL, &read);
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &to,
-               .node_json_node_pointer = s_to_nodes, .nodes_max = 1024u, .text_out = s_to_text,
-               .text_max = sizeof(s_to_text));
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &to, .node_json_node_pointer = s_to_nodes,
+               .nodes_max = 1024u, .text_out = s_to_text, .text_max = sizeof(s_to_text));
     const unsigned int filled =
         EMBED_CALL(cli_debug_json_internal.fill, CliDebugJsonCtx, .to = &to, .json = json, .from = read,
                    .names = s_names, .withs = s_withs, .count = 3u, .numbered = 0);
@@ -84,9 +76,8 @@ void test_a_number_filled_in_is_a_number(void)
     Json to;
     unsigned int read = JSON_NONE;
     const Json *const json = cli_unity_parsed("{\"processId\":\"{pid}\"}", 21ULL, &read);
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &to,
-               .node_json_node_pointer = s_to_nodes, .nodes_max = 1024u, .text_out = s_to_text,
-               .text_max = sizeof(s_to_text));
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &to, .node_json_node_pointer = s_to_nodes,
+               .nodes_max = 1024u, .text_out = s_to_text, .text_max = sizeof(s_to_text));
     const unsigned int filled = EMBED_CALL(cli_debug_json_internal.fill, CliDebugJsonCtx, .to = &to, .json = json,
                                            .from = read, .names = s_pid, .withs = s_number, .count = 1u, .numbered = 1);
     TEST_ASSERT_EQUAL_STRING("{\"processId\":412}", node_written(&to, filled));

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_dap_within.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/dap_within.c
-#include "includes/pool/pool.h"
+// ui/cli/src/debug/dap.c
 #include "includes/debug/dap_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // whether the serve's thread starts, and how many times the readers of an adapter started
@@ -32,17 +32,24 @@ static int pass_given(PlatformPoolPass *pass)
 }
 
 static const ThreadNs s_test_threads = {.thread_start = thread_given};
-static const DapNs s_test_dap = {
-    .readers_start = readers_given, .end = dap_end, .within_let_go = dap_within_let_go};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static void(dap_readers_start)(const DebugDapCtx *args);
 
 // the source compiled here, with the test's thread, readers and pool
 #define thread_internal s_test_threads
-#define dap_internal s_test_dap
 #define platform_pool_pass_entered pass_given
-#include "ui/cli/src/debug/dap_within.c"
+#define dap_readers_start(args_) dap_readers_start_source(args_)
+#include "ui/cli/src/debug/dap.c"
+#undef dap_readers_start
 #undef thread_internal
-#undef dap_internal
 #undef platform_pool_pass_entered
+
+static void dap_readers_start(const DebugDapCtx *args)
+{
+    readers_given(args);
+}
 
 // the requests that the adapter served, each after a bar, how many, and whether the serve goes on after each
 static char s_served[512];
@@ -66,7 +73,7 @@ static Dap *started(void)
 {
     s_thread_runs = 1;
     Dap *const dap = EMBED_CALL(dap_within, DapEmitCfg, .emit = NULL, .context = NULL, .err_msg = &s_err,
-                                   .serve = serve_given, .serve_context = NULL);
+                                .serve = serve_given, .serve_context = NULL);
     TEST_ASSERT_NOT_NULL(dap);
     return dap;
 }
@@ -84,8 +91,8 @@ static void read_all(unsigned long long capacity, char *out, unsigned long long 
     VerbaLinea line = {out, out_size, 0ULL};
     char piece[64];
     unsigned long long count = 0ULL;
-    while ((count = within_unframed(&(SourcePieceCapacityCfg){
-                .source = NULL, .piece = piece, .capacity = capacity})) != 0ULL)
+    while ((count = within_unframed(&(SourcePieceCapacityCfg){.source = NULL, .piece = piece, .capacity = capacity})) !=
+           0ULL)
     {
         mmgr_line_put_n(&line, piece, count);
     }
@@ -103,7 +110,7 @@ static void served_through(Dap *dap)
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = g_daps, .val = 0, .bytes = sizeof(g_daps)});
+    memor.set(&(MemoriaCfg){.dst = s_daps, .val = 0, .bytes = sizeof(s_daps)});
     EMBED_ATOMIC_STORE(&s_serving, 0u);
     s_thread_runs = 1;
     s_readers = 0u;
@@ -137,7 +144,7 @@ void test_no_adapter_starts_where_every_place_is_in_use(void)
 {
     for (unsigned int at = 0u; at < DAPS_MAX; at += 1u)
     {
-        g_daps[at].reserved = 1;
+        s_daps[at].reserved = 1;
     }
     TEST_ASSERT_NULL(EMBED_CALL(dap_within, DapEmitCfg, .err_msg = &s_err, .serve = serve_given));
     (void)mmgr_line_finish(&s_err);
@@ -150,7 +157,7 @@ void test_an_adapter_whose_thread_does_not_start_gives_its_place_back(void)
     TEST_ASSERT_NULL(EMBED_CALL(dap_within, DapEmitCfg, .err_msg = &s_err, .serve = serve_given));
     (void)mmgr_line_finish(&s_err);
     TEST_ASSERT_EQUAL_STRING(command_line_message("dap-within.adapter-s-thread-did"), s_why);
-    TEST_ASSERT_FALSE(g_daps[0].reserved);
+    TEST_ASSERT_FALSE(s_daps[0].reserved);
     TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_serving));
     TEST_ASSERT_EQUAL_UINT(0u, s_readers);
 }
@@ -265,8 +272,8 @@ void test_each_message_the_adapter_sends_is_read_framed_in_pieces(void)
     TEST_ASSERT_EQUAL_STRING("Content-Length: 7\r\n\r\n{\"a\":1}Content-Length: 2\r\n\r\n{}", read);
     // a read after the end reads nothing again
     char piece[8];
-    TEST_ASSERT_EQUAL_UINT64(
-        0ULL, within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = sizeof(piece)}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL,
+                             within_unframed(&(SourcePieceCapacityCfg){.piece = piece, .capacity = sizeof(piece)}));
 }
 
 void test_the_let_go_of_the_adapter_closes_both_ways(void)

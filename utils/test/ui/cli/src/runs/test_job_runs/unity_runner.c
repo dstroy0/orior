@@ -2,7 +2,6 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/runner/job_runs_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -94,10 +93,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/runs/test_job_runs/test_job_runs.c");
-  run_test(test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence, "test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence", 161);
-  run_test(test_a_real_run_starts_reads_its_lines_and_ends, "test_a_real_run_starts_reads_its_lines_and_ends", 176);
-  run_test(test_a_live_run_stopped_ends_stopped, "test_a_live_run_stopped_ends_stopped", 212);
-  run_test(test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends, "test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends", 236);
+  run_test(test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence, "test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence", 158);
+  run_test(test_a_real_run_starts_reads_its_lines_and_ends, "test_a_real_run_starts_reads_its_lines_and_ends", 173);
+  run_test(test_a_live_run_stopped_ends_stopped, "test_a_live_run_stopped_ends_stopped", 209);
+  run_test(test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends, "test_every_cell_goes_as_the_catalog_is_read_again_and_as_the_store_ends", 233);
 
   return UNITY_END();
 }

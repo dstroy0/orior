@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_panels_serve.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_panels_serve.c
+// ui/cli/src/servers/servers_panels.c
 //
 // Each case opens a view on a C text and begins the panels on a tree of the case, with no language server. The
 // completion lists the file's own words, and the keys move through it, as the window sends them

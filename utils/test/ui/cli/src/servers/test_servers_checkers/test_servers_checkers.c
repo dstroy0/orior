@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_checkers.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_checkers.c
+// ui/cli/src/servers/servers_start.c
 //
 // The checkers are stand-ins: `ruff` checks Python and reads the editor's text, `mypy` checks Python from the disk,
 // and `treechk` checks a tree whole. The reader's settings, a file's language and key, and the findings stored are
@@ -36,7 +36,8 @@ static int by_name_given(const CliCheckersNameCfg *args)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_known[at], .cap = 64u, .ci = EMBED_TRUE}))
         {
-            memor.cpy(&(MemoriaCfg){.dst = args->id_out, .src = s_known[at], .bytes = CLI_UNITY_LENGTH(s_known[at]) + 1u});
+            memor.cpy(
+                &(MemoriaCfg){.dst = args->id_out, .src = s_known[at], .bytes = CLI_UNITY_LENGTH(s_known[at]) + 1u});
             return 1;
         }
     }
@@ -152,10 +153,10 @@ static void reader_given(const SettingsPathCfg *args)
     }
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    args->chain->values[0] = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                        .json = &args->chain->json, .text = s_reader_json,
-                                        .size = CLI_UNITY_LENGTH(s_reader_json), .nodes_more = 0u, .text_more = 0ULL,
-                                        .err_msg = &err_msg, .owner = g_servers_owner);
+    args->chain->values[0] =
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &args->chain->json,
+                   .text = s_reader_json, .size = CLI_UNITY_LENGTH(s_reader_json), .nodes_more = 0u, .text_more = 0ULL,
+                   .err_msg = &err_msg, .owner = g_servers_owner);
     args->chain->files = 1u;
 }
 
@@ -170,8 +171,8 @@ static const char *layer_given(const SettingsKeyCfg *args)
     return args->over ? s_over : s_under;
 }
 
-// the pool's temporary cells, the one at count `s_refused` refused, none where it is 0
-static unsigned int s_refused;
+// the pool's temporary cells, the one at count `s_cell_refused` refused, none where it is 0
+static unsigned int s_cell_refused;
 static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *s_test_guard = &s_guard;
@@ -179,7 +180,7 @@ static const MinimumSecurityGuard *s_test_guard = &s_guard;
 static void *temporary_given(size_t size, const CellOwner *owner)
 {
     s_taken += 1u;
-    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+    return (s_taken == s_cell_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const CliCheckersNameNs s_test_name = {.by_name = by_name_given};
@@ -189,10 +190,13 @@ static const CliCheckersOutNs s_test_out = {.check_file = check_file_given, .che
 static const PluginsLanguagesPathNs s_test_language = {.language_for = language_for_given};
 static const ServersPathKeyNs s_test_key_get = {.key_get = key_get_given};
 static const ServersRunNs s_test_run = {.later = later_given};
-static const ServersSizeNs s_test_size = {.findings_store = findings_store_given};
 static const SettingsPathNs s_test_reader = {.reader = reader_given};
 static const SettingsRootNs s_test_layers = {.layers = layers_given};
 static const SettingsKeyNs s_test_layer = {.layer = layer_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static void(servers_findings_store)(const ServersSizeCtx *args);
 
 #define cli_checkers_name s_test_name
 #define cli_checkers s_test_checkers
@@ -200,23 +204,28 @@ static const SettingsKeyNs s_test_layer = {.layer = layer_given};
 #define plugins_languages_path s_test_language
 #define servers_path_key_internal s_test_key_get
 #define servers_run_internal s_test_run
-#define servers_size_internal s_test_size
 #define settings_path_table s_test_reader
 #define settings_root s_test_layers
 #define settings_key s_test_layer
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/servers/servers_checkers.c"
+#define servers_findings_store(args_) servers_findings_store_source(args_)
+#include "ui/cli/src/servers/servers_start.c"
+#undef servers_findings_store
 #undef cli_checkers_name
 #undef cli_checkers
 #undef cli_checkers_out
 #undef plugins_languages_path
 #undef servers_path_key_internal
 #undef servers_run_internal
-#undef servers_size_internal
 #undef settings_path_table
 #undef settings_root
 #undef settings_key
 #undef g_platform_guard
+
+static void servers_findings_store(const ServersSizeCtx *args)
+{
+    findings_store_given(args);
+}
 
 // ---- the fixture ----
 
@@ -227,10 +236,10 @@ static const char *named(void)
 {
     static char s_named[SERVERS_CHECKERS * NAME_MAX_LEN];
     VerbaLinea line = {s_named, sizeof(s_named), 0ULL};
-    for (unsigned int at = 0u; at < g_servers.checkers; at += 1u)
+    for (unsigned int at = 0u; at < s_servers.checkers; at += 1u)
     {
         mmgr_line_ch(&line, '|');
-        mmgr_line_put(&line, g_servers.checker[at]);
+        mmgr_line_put(&line, s_servers.checker[at]);
     }
     (void)mmgr_line_finish(&line);
     return s_named;
@@ -239,12 +248,12 @@ static const char *named(void)
 // the checkers `first` and `second` named, NULL for none
 static void checkers_set(const char *first, const char *second)
 {
-    g_servers.checkers = 0u;
+    s_servers.checkers = 0u;
     const char *const ids[2] = {first, second};
     for (unsigned int at = 0u; (at < 2u) && (ids[at] != NULL); at += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = g_servers.checker[at], .src = ids[at], .bytes = CLI_UNITY_LENGTH(ids[at]) + 1u});
-        g_servers.checkers += 1u;
+        memor.cpy(&(MemoriaCfg){.dst = s_servers.checker[at], .src = ids[at], .bytes = CLI_UNITY_LENGTH(ids[at]) + 1u});
+        s_servers.checkers += 1u;
     }
 }
 
@@ -266,10 +275,10 @@ void setUp(void)
     s_reader_json = NULL;
     s_over = NULL;
     s_under = NULL;
-    g_servers.checkers = 0u;
+    s_servers.checkers = 0u;
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
-    s_refused = 0u;
+    s_cell_refused = 0u;
     s_taken = 0u;
 }
 
@@ -327,15 +336,15 @@ void test_names_past_their_room_or_the_count_of_checkers_are_left_out(void)
     (void)mmgr_line_finish(&line);
     s_over = s_names;
     servers_checkers_named();
-    TEST_ASSERT_EQUAL_UINT(SERVERS_CHECKERS, g_servers.checkers);
-    TEST_ASSERT_EQUAL_STRING("c0", g_servers.checker[0]);
+    TEST_ASSERT_EQUAL_UINT(SERVERS_CHECKERS, s_servers.checkers);
+    TEST_ASSERT_EQUAL_STRING("c0", s_servers.checker[0]);
 }
 
 void test_a_read_whose_cell_the_pool_refuses_names_nothing_new(void)
 {
     checkers_set("ruff", NULL);
     s_over = "mypy";
-    s_refused = 1u;
+    s_cell_refused = 1u;
     servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("|ruff", named());
 }
@@ -432,7 +441,7 @@ void test_a_run_that_a_later_one_took_the_place_of_stores_nothing(void)
 void test_a_check_whose_job_cell_the_pool_refuses_goes_on_to_the_next_checker(void)
 {
     checkers_set("ruff", "mypy");
-    s_refused = 1u;
+    s_cell_refused = 1u;
     run_on("/tree/a.py", "x", 1ULL, 1);
     TEST_ASSERT_EQUAL_STRING("|file:mypy|text:x|stored:[\"mypy\"]", s_said);
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_changed.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_changed.c
+// ui/cli/src/servers/servers_start.c
 //
 // A round of changes runs over real files in a folder of the case. Stand-ins take the check's own parts: the round's
 // start, the tree's files, the checkers and the check. They also take the servers, a language's spec and the store of
@@ -236,7 +236,6 @@ static const ServersLanguageNs s_test_spec = {.spec_for = spec_given};
 static const ServersFilesCountNs s_test_change = {.check_files_change = change_given};
 static const LspContextNs s_test_lsp = {.ref = ref_given, .unref = unref_given};
 static const LspErrMsgLengthNs s_test_notify = {.notify = notify_given};
-static const ServersServerCommandNs s_test_reread = {.reread_open = reread_given};
 static const KeyedNs s_test_listed = {.listed_size = listed_size_given};
 static const KeyedEachNs s_test_each = {.each = each_given};
 static const KeyedKeyAdjacentNs s_test_remove = {.remove = remove_given};
@@ -245,18 +244,19 @@ static const ServersPathSizeRootSinkNs s_test_checkers = {.run_checkers = checke
 static const ServersRootSizeNs s_test_tree = {.check_tree_files = tree_files_given};
 static const ServersFilesNs s_test_check = {.check_files = check_files_given};
 
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static void(servers_reread_open)(const ServersServerCommandCtx *args);
+
 // the source compiled here, with the test's parts of the check, servers, languages, store and guard
 #define g_platform_guard s_test_guard
-#define g_servers s_test_servers
-#define g_servers_published s_test_published
+#define s_servers s_test_servers
+#define s_servers_published s_test_published
 #define plugins_languages_path s_test_languages
 #define servers_language_internal s_test_spec
 #define servers_files_count_internal s_test_change
-#define servers_table_run table_run_given
-#define servers_stores_run table_run_given
 #define lsp_context s_test_lsp
 #define lsp_err_msg_length s_test_notify
-#define servers_server_command_internal s_test_reread
 #define keyed_table s_test_listed
 #define keyed_each_table s_test_each
 #define keyed_key_adjacent s_test_remove
@@ -264,18 +264,17 @@ static const ServersFilesNs s_test_check = {.check_files = check_files_given};
 #define servers_path_size_root_sink_internal s_test_checkers
 #define servers_root_size_internal s_test_tree
 #define servers_files_internal s_test_check
-#include "ui/cli/src/servers/servers_changed.c"
+#define servers_reread_open(args_) servers_reread_open_source(args_)
+#include "ui/cli/src/servers/servers_start.c"
+#undef servers_reread_open
 #undef g_platform_guard
-#undef g_servers
-#undef g_servers_published
+#undef s_servers
+#undef s_servers_published
 #undef plugins_languages_path
 #undef servers_language_internal
 #undef servers_files_count_internal
-#undef servers_table_run
-#undef servers_stores_run
 #undef lsp_context
 #undef lsp_err_msg_length
-#undef servers_server_command_internal
 #undef keyed_table
 #undef keyed_each_table
 #undef keyed_key_adjacent
@@ -283,6 +282,11 @@ static const ServersFilesNs s_test_check = {.check_files = check_files_given};
 #undef servers_path_size_root_sink_internal
 #undef servers_root_size_internal
 #undef servers_files_internal
+
+static void servers_reread_open(const ServersServerCommandCtx *args)
+{
+    reread_given(args);
+}
 
 // ---- the fixture ----
 
@@ -332,8 +336,7 @@ static void entry_put(const char *key, unsigned int key_size, const char *uri, u
 // the round of the `count` files at `files` run under the case's folder
 static void round_run(const char *const *files, unsigned int count)
 {
-    servers_on_change(
-        &(ServersRootSinkCountCfg){.root = s_root, .sink = &s_sink, .count = count, .files = files});
+    servers_on_change(&(ServersRootSinkCountCfg){.root = s_root, .sink = &s_sink, .count = count, .files = files});
 }
 
 // a running server, its spec checking a file at a time where `checks` names no check

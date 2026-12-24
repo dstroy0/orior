@@ -4,7 +4,6 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/comms/comms.h"
-#include "includes/comms/comms_internal.h"
 #include "includes/transfer/transfer.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -99,8 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/ui/cli/src/comms/test_comms_grants/test_comms_grants.c");
   run_test(test_a_grant_names_its_channel_and_every_channel_under_it, "test_a_grant_names_its_channel_and_every_channel_under_it", 29);
   run_test(test_a_grant_names_no_other_channel, "test_a_grant_names_no_other_channel", 38);
-  run_test(test_a_grant_is_within_one_that_names_every_channel_it_names, "test_a_grant_is_within_one_that_names_every_channel_it_names", 46);
-  run_test(test_a_grant_is_not_within_a_narrower_one, "test_a_grant_is_not_within_a_narrower_one", 53);
+  run_test(test_a_grant_is_within_one_that_names_every_channel_it_names, "test_a_grant_is_within_one_that_names_every_channel_it_names", 45);
+  run_test(test_a_grant_is_not_within_a_narrower_one, "test_a_grant_is_not_within_a_narrower_one", 52);
 
   return UNITY_END();
 }

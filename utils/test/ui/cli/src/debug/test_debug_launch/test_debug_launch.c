@@ -2,17 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_launch.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_launch.c
-#include "includes/pool/pool.h"
+// ui/cli/src/debug/debug_session.c
 #include "includes/debug/dap_internal.h"
+#include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/recording.h"
-#include "includes/messages/messages.h"
-#include "includes/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// The place that the test's search gives, NULL where every place is in use
+// The place that a start takes, the first of the sessions
 static CliDebugSession *s_place;
+// The process that the adapter reports as it is ready, 0 for none
+static unsigned long long s_pid;
 // Whether the test's plan fails, and the plan that it gives otherwise. Its spec and its arguments are nodes of the
 // case's tree, which the plan stores as the session's start
 static int s_plan_fails;
@@ -66,8 +68,8 @@ static int listed(const char *list, const char *word)
     mmgr_line_put(&line, word);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = list, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = list, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) !=
+           NULL;
 }
 
 // `text` put after what `out` holds, which has room for `size`, ended
@@ -75,15 +77,6 @@ static void appended(char *out, unsigned long long size, const char *text)
 {
     const unsigned long long at = cellul.len(&(CatenaFinitaCfg){.src = out, .cap = size});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = out + at, .src = text, .cap = size - at});
-}
-
-static CliDebugSession *position_given(void)
-{
-    if (s_place != NULL)
-    {
-        s_place->reserved = 1;
-    }
-    return s_place;
 }
 
 static int plan_given(const CliDebugStartCfg *args)
@@ -217,15 +210,14 @@ static int request_given(const CliDebugSessionCommandCtx *args)
         return 0;
     }
     const char *const reply =
-        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "initialize", .cap = POOL_BYTES})
-            ? s_capabilities
-            : "{}";
+        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "initialize", .cap = POOL_BYTES}) ? s_capabilities
+                                                                                                      : "{}";
     g_platform_guard->buf_release(answer->json.node, mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                              .json = &answer->json, .text = reply, .size = CLI_UNITY_LENGTH(reply), .nodes_more = 0u,
-                              .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_debug_owner);
+    answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &answer->json,
+                              .text = reply, .size = CLI_UNITY_LENGTH(reply), .nodes_more = 0u, .text_more = 0ULL,
+                              .err_msg = args->err_msg, .owner = g_debug_owner);
     return answer->root != JSON_NONE;
 }
 
@@ -334,9 +326,10 @@ static void info_given(const CliDebugInfoCtx *args)
 static unsigned long long clock_given(void)
 {
     s_reads += 1u;
-    if ((s_ready_at != 0u) && (s_reads == s_ready_at) && (s_place != NULL))
+    if ((s_ready_at != 0u) && (s_reads == s_ready_at))
     {
         EMBED_ATOMIC_STORE(&s_place->initialized, 1u);
+        EMBED_ATOMIC_STORE(&s_place->pid, s_pid);
     }
     s_now += s_step;
     return s_now;
@@ -350,17 +343,20 @@ static const DapProgramNs s_test_start = {.start = start_given};
 static const ToolchainsIdFolderNs s_test_found = {.found = found_given};
 static const ToolchainsCountPathNs s_test_path = {.run_path_with = path_given};
 static const DapNsTable s_test_dap = {.complaint = complaint_given, .stop = stop_given};
-static const CliDebugSessionCommandNs s_test_request = {.request = request_given, .answer_free = cli_debug_answer_free};
-static const CliDebugSessionErrMsgNs s_test_session = {.let_go = let_go_given, .lists_released = released_given};
-static const CliDebugFileNs s_test_file = {.allocs = allocs_given};
 static const RootNs s_test_root = {.full = full_given};
-static const CliDebugSessionNs s_test_set = {.set = set_given};
 static const DapErrMsgCommandNs s_test_send = {.send = send_given};
 static const DapErrMsgCommandSeqNs s_test_seq = {.wait = wait_given, .answer = answer_given};
-static const CliDebugInfoNs s_test_info = {.info_write = info_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static int(cli_debug_request)(const CliDebugSessionCommandCtx *args);
+static void(cli_debug_let_go)(const CliDebugSessionErrMsgCtx *args);
+static void(cli_debug_lists_released)(const CliDebugSessionErrMsgCtx *args);
+static int(cli_debug_allocs)(const CliDebugFileCtx *args);
+static int(cli_debug_set)(const CliDebugSessionCtx *args);
+static void(cli_debug_info_write)(const CliDebugInfoCtx *args);
 
 // the source compiled here, with the test's place, plan, adapters, tools, requests, files, launch, listing and clock
-#define cli_debug_position position_given
 #define cli_debug_start_table s_test_plan
 #define cli_recording s_test_recording
 #define dap_emit s_test_within
@@ -369,17 +365,23 @@ static const CliDebugInfoNs s_test_info = {.info_write = info_given};
 #define toolchains_id_folder s_test_found
 #define toolchains_count_path s_test_path
 #define debug_dap s_test_dap
-#define cli_debug_session_command_internal s_test_request
-#define cli_debug_session_err_msg_internal s_test_session
-#define cli_debug_file_internal s_test_file
 #define root_internal s_test_root
-#define cli_debug_session_internal s_test_set
 #define dap_err_msg_command s_test_send
 #define dap_err_msg_command_seq s_test_seq
-#define cli_debug_info_internal s_test_info
 #define clock_milliseconds clock_given
-#include "ui/cli/src/debug/debug_launch.c"
-#undef cli_debug_position
+#define cli_debug_request(args_) cli_debug_request_source(args_)
+#define cli_debug_let_go(args_) cli_debug_let_go_source(args_)
+#define cli_debug_lists_released(args_) cli_debug_lists_released_source(args_)
+#define cli_debug_allocs(args_) cli_debug_allocs_source(args_)
+#define cli_debug_set(args_) cli_debug_set_source(args_)
+#define cli_debug_info_write(args_) cli_debug_info_write_source(args_)
+#include "ui/cli/src/debug/debug_session.c"
+#undef cli_debug_request
+#undef cli_debug_let_go
+#undef cli_debug_lists_released
+#undef cli_debug_allocs
+#undef cli_debug_set
+#undef cli_debug_info_write
 #undef cli_debug_start_table
 #undef cli_recording
 #undef dap_emit
@@ -388,15 +390,40 @@ static const CliDebugInfoNs s_test_info = {.info_write = info_given};
 #undef toolchains_id_folder
 #undef toolchains_count_path
 #undef debug_dap
-#undef cli_debug_session_command_internal
-#undef cli_debug_session_err_msg_internal
-#undef cli_debug_file_internal
 #undef root_internal
-#undef cli_debug_session_internal
 #undef dap_err_msg_command
 #undef dap_err_msg_command_seq
-#undef cli_debug_info_internal
 #undef clock_milliseconds
+
+static int cli_debug_request(const CliDebugSessionCommandCtx *args)
+{
+    return request_given(args);
+}
+
+static void cli_debug_let_go(const CliDebugSessionErrMsgCtx *args)
+{
+    let_go_given(args);
+}
+
+static void cli_debug_lists_released(const CliDebugSessionErrMsgCtx *args)
+{
+    released_given(args);
+}
+
+static int cli_debug_allocs(const CliDebugFileCtx *args)
+{
+    return allocs_given(args);
+}
+
+static int cli_debug_set(const CliDebugSessionCtx *args)
+{
+    return set_given(args);
+}
+
+static void cli_debug_info_write(const CliDebugInfoCtx *args)
+{
+    info_given(args);
+}
 
 // The case's tree: the session's start, with its adapter's spec and the launch's arguments. Also the options of the
 // session, with its exceptions and its breakpoints by file
@@ -412,6 +439,15 @@ static VerbaLinea s_out = {s_written, sizeof(s_written), 0ULL};
 static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
+// each place of the sessions in use, or free
+static void places_reserved(int reserved)
+{
+    for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
+    {
+        s_cli_debug.sessions[at].reserved = reserved;
+    }
+}
+
 // the case's tree read from `text`, its start and options found
 static void tree_given(const char *text)
 {
@@ -421,8 +457,8 @@ static void tree_given(const char *text)
                          .name = "start");
     s_options = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_tree, .object = root,
                            .name = "options");
-    s_plan.spec = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_tree,
-                             .object = s_start, .name = "spec");
+    s_plan.spec = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_tree, .object = s_start,
+                             .name = "spec");
     s_plan.arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_tree,
                                   .object = s_start, .name = "arguments");
 }
@@ -430,8 +466,8 @@ static void tree_given(const char *text)
 // the session started in /r: what the start answers
 static int started(void)
 {
-    return EMBED_CALL(debug_start, DebugRootCfg, .root = "/r", .json = s_tree, .start = s_start,
-                      .options = s_options, .sink = NULL, .out = &s_out, .err_msg = &s_err);
+    return EMBED_CALL(debug_start, DebugRootCfg, .root = "/r", .json = s_tree, .start = s_start, .options = s_options,
+                      .sink = NULL, .out = &s_out, .err_msg = &s_err);
 }
 
 // the text of what `line` holds, ended
@@ -444,8 +480,10 @@ static const char *text_of(VerbaLinea *line)
 void setUp(void)
 {
     cli_unity_begun();
-    s_place = &g_cli_debug.sessions[0];
+    s_place = &s_cli_debug.sessions[0];
     memor.set(&(MemoriaCfg){.dst = s_place, .val = 0, .bytes = sizeof(*s_place)});
+    places_reserved(0);
+    s_pid = 0ULL;
     s_plan_fails = 0;
     s_plan_stores = 1;
     s_start_dropped = 0;
@@ -490,14 +528,14 @@ void setUp(void)
 
 void tearDown(void)
 {
-    json_stored_release(&(JsonStoredCfg){.stored = &g_cli_debug.sessions[0].start});
+    json_stored_release(&(JsonStoredCfg){.stored = &s_cli_debug.sessions[0].start});
     cli_unity_parsed_released();
     cli_unity_pool_emptied();
 }
 
 void test_a_start_with_every_place_in_use_says_so(void)
 {
-    s_place = NULL;
+    places_reserved(1);
     TEST_ASSERT_FALSE(started());
     TEST_ASSERT_EQUAL_STRING(command_line_message("debug-launch.four-debug-sessions-run"), text_of(&s_err));
 }
@@ -550,7 +588,7 @@ void test_an_adapter_with_no_tools_ahead_starts_on_the_path_alone(void)
 
 void test_an_adapter_that_is_ready_before_the_launch_has_its_breakpoints_set_first(void)
 {
-    EMBED_ATOMIC_STORE(&s_place->initialized, 1u);
+    s_ready_at = 1u;
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_EQUAL_STRING(",initialize,setExceptionBreakpoints,configurationDone", s_requests);
     TEST_ASSERT_EQUAL_STRING(" /r/a.c", s_set);
@@ -570,10 +608,9 @@ void test_a_recorded_run_replays_in_impero(void)
     s_ready_at = 3u;
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_EQUAL_STRING("within", s_started);
-    TEST_ASSERT_TRUE(
-        cellul.find(&(CatenaFinitaCfg){
-            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|recorded|", .other_cap = POOL_BYTES}) !=
-        NULL);
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
+                         .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|recorded|", .other_cap = POOL_BYTES}) !=
+                     NULL);
 }
 
 void test_a_recording_with_no_memory_to_replay_gives_its_place_back(void)
@@ -661,8 +698,8 @@ void test_a_configuration_that_fails_fails_the_start(void)
     s_ready_at = 3u;
     s_failing = " configurationDone ";
     TEST_ASSERT_FALSE(started());
-    TEST_ASSERT_TRUE(cellul.starts(
-        &(CatenaFinitaCfg){.src = text_of(&s_err), .cap = POOL_BYTES, .other = "the adapter refused"}));
+    TEST_ASSERT_TRUE(
+        cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = POOL_BYTES, .other = "the adapter refused"}));
 }
 
 void test_a_launch_that_does_not_answer_fails_the_start(void)
@@ -677,11 +714,11 @@ void test_a_launch_that_does_not_answer_fails_the_start(void)
 void test_the_process_the_adapter_reports_is_listed_by_its_low_bits(void)
 {
     s_ready_at = 3u;
-    EMBED_ATOMIC_STORE(&s_place->pid, 0x100000005ULL);
+    s_pid = 0x100000005ULL;
     TEST_ASSERT_TRUE(started());
-    TEST_ASSERT_TRUE(
-        cellul.find(&(CatenaFinitaCfg){
-            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|run|5|", .other_cap = POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
+                         .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|run|5|", .other_cap = POOL_BYTES}) !=
+                     NULL);
 }
 
 void test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_them(void)
@@ -691,12 +728,11 @@ void test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_the
     s_plan.pid = 42u;
     s_plan.has_parent = 1;
     s_plan.parent = 9ULL;
-    EMBED_ATOMIC_STORE(&s_place->pid, 7ULL);
+    s_pid = 7ULL;
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|run|42|child", .other_cap = POOL_BYTES}) !=
-        NULL);
+            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "|run|42|child", .other_cap = POOL_BYTES}) != NULL);
 }
 
 void test_more_filters_than_a_session_holds_are_cut_at_its_max(void)
@@ -740,11 +776,10 @@ void test_a_filter_past_its_room_is_skipped_and_a_label_past_its_room_shows_cut(
     TEST_ASSERT_TRUE(started());
     // the info's filters, between its third and fourth bars, are the one that fits with its label cut
     const char *const info = text_of(&s_out);
-    const char *const filters = cellul.find(
-        &(CatenaFinitaCfg){.src = info, .cap = POOL_BYTES, .other = "|ok=", .other_cap = POOL_BYTES});
+    const char *const filters =
+        cellul.find(&(CatenaFinitaCfg){.src = info, .cap = POOL_BYTES, .other = "|ok=", .other_cap = POOL_BYTES});
     TEST_ASSERT_NOT_NULL(filters);
-    TEST_ASSERT_EQUAL_INT(0,
-                          memor.cmp(&(MemoriaCfg){.src = filters + 4, .other = label, .bytes = NAME_MAX_LEN - 1u}));
+    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = filters + 4, .other = label, .bytes = NAME_MAX_LEN - 1u}));
     TEST_ASSERT_EQUAL_CHAR('-', filters[4u + NAME_MAX_LEN - 1u]);
     TEST_ASSERT_EQUAL_CHAR('|', filters[5u + NAME_MAX_LEN - 1u]);
 }

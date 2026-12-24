@@ -3,7 +3,7 @@
 // servers_problems.c: the problems: each file's diagnostics, worst first. A file's report, when it comes again, takes
 // the whole place of the last.
 //
-// A report comes on the thread that read it, decoded once where the servers store it (servers_emit.c). That thread
+// A report comes on the thread that read it, decoded once where the servers store it (servers_start.c). That thread
 // builds the file's head and puts it in a movable cell. A job of the problems' job ring adds the cell to the reports
 // that wait. The thread sleeps while CLI_PROBLEMS_WAITING reports wait.
 //

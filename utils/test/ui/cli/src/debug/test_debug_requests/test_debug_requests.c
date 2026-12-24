@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_requests.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_requests.c
+// ui/cli/src/debug/debug_session.c
 #include "includes/pool/pool.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -50,34 +50,55 @@ static int request_given(const CliDebugSessionCommandCtx *args)
     g_platform_guard->buf_release(answer->json.node, mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    answer->root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &answer->json,
-                   .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply), .nodes_more = 0u, .text_more = 0ULL,
-                   .err_msg = args->err_msg, .owner = g_debug_owner);
+    answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &answer->json,
+                              .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply), .nodes_more = 0u, .text_more = 0ULL,
+                              .err_msg = args->err_msg, .owner = g_debug_owner);
     return answer->root != JSON_NONE;
 }
-
-static const CliDebugErrMsgIdNs s_test_take = {.take = take_given, .native_get = cli_debug_native_get};
-static const CliDebugSessionCommandNs s_test_request = {.request = request_given, .answer_free = cli_debug_answer_free};
-static const CliDebugSessionErrMsgNs s_test_let_go = {.let_go = let_go_given};
 
 // whether each stand-in below reads the tree's own part, for the cases of the first suite test_debug. A macro's own
 // name in its body stays the tree's
 static int s_tree_own;
 
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static CliDebugSession *(cli_debug_alloc)(const CliDebugErrMsgIdCtx *args);
+static int(cli_debug_request)(const CliDebugSessionCommandCtx *args);
+static void(cli_debug_let_go)(const CliDebugSessionErrMsgCtx *args);
+
 // the source compiled here, with the test's session, adapter and let-go
-#define cli_debug_err_msg_id_internal (*(s_tree_own ? &cli_debug_err_msg_id_internal : &s_test_take))
-#define cli_debug_session_command_internal (*(s_tree_own ? &cli_debug_session_command_internal : &s_test_request))
-#define cli_debug_session_err_msg_internal (*(s_tree_own ? &cli_debug_session_err_msg_internal : &s_test_let_go))
-#include "ui/cli/src/debug/debug_requests.c"
+#define cli_debug_alloc(args_) cli_debug_alloc_source(args_)
+#define cli_debug_request(args_) cli_debug_request_source(args_)
+#define cli_debug_let_go(args_) cli_debug_let_go_source(args_)
+#include "ui/cli/src/debug/debug_session.c"
+#undef cli_debug_alloc
+#undef cli_debug_request
+#undef cli_debug_let_go
+#include "includes/runner/runner.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/toolchains/toolchains.h"
-#undef cli_debug_err_msg_id_internal
-#undef cli_debug_session_command_internal
-#undef cli_debug_session_err_msg_internal
+
+static CliDebugSession *cli_debug_alloc(const CliDebugErrMsgIdCtx *args)
+{
+    return s_tree_own ? cli_debug_alloc_source(args) : take_given(args);
+}
+
+static int cli_debug_request(const CliDebugSessionCommandCtx *args)
+{
+    return s_tree_own ? cli_debug_request_source(args) : request_given(args);
+}
+
+static void cli_debug_let_go(const CliDebugSessionErrMsgCtx *args)
+{
+    if (s_tree_own)
+    {
+        cli_debug_let_go_source(args);
+        return;
+    }
+    let_go_given(args);
+}
 
 // what a call wrote, and what it says of why it failed
 static char s_written[2048];
@@ -128,22 +149,21 @@ static void every_call_made(int results[12])
 {
     unsigned int root = 0u;
     const Json *const json = cli_unity_parsed("[\"uncaught\"]", 12ULL, &root);
-    results[0] = EMBED_CALL(debug_exceptions, DebugJsonCfg, .json = json, .on = root, .out = &s_out,
-                            .err_msg = &s_err, .id = 1ULL);
-    results[1] = EMBED_CALL(debug_raise, DebugOutErrMsgIdThreadHowCfg, .out = &s_out, .err_msg = &s_err,
-                            .id = 1ULL, .thread = 1LL);
-    results[2] =
-        EMBED_CALL(debug_threads, DebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL);
-    results[3] = EMBED_CALL(debug_stack, DebugOutErrMsgIdThreadCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
+    results[0] = EMBED_CALL(debug_exceptions, DebugJsonCfg, .json = json, .on = root, .out = &s_out, .err_msg = &s_err,
+                            .id = 1ULL);
+    results[1] = EMBED_CALL(debug_raise, DebugOutErrMsgIdThreadHowCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
                             .thread = 1LL);
+    results[2] = EMBED_CALL(debug_threads, DebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL);
+    results[3] =
+        EMBED_CALL(debug_stack, DebugOutErrMsgIdThreadCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .thread = 1LL);
     results[4] =
         EMBED_CALL(debug_scopes, DebugOutErrMsgCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .frame = 1LL);
     results[5] =
         EMBED_CALL(debug_variables, DebugOutCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .reference = 1LL);
     results[6] = EMBED_CALL(debug_evaluate, DebugOutErrMsgCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
                             .expression = "x", .context_text = "watch");
-    results[7] = EMBED_CALL(debug_history, DebugOutErrMsgIdCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
-                            .name = "x");
+    results[7] =
+        EMBED_CALL(debug_history, DebugOutErrMsgIdCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .name = "x");
     results[8] = EMBED_CALL(debug_debug_goto, DebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
                             .step = 1ULL);
     results[9] = EMBED_CALL(debug_memory, DebugOutErrMsgIdReferenceOffsetCfg, .out = &s_out, .err_msg = &s_err,
@@ -225,8 +245,8 @@ void test_the_exceptions_named_are_sent_and_turned_on_and_the_rest_off(void)
 void test_the_exception_stopped_on_gives_its_id_description_and_stack(void)
 {
     s_reply = "{\"exceptionId\":\"ValueError\",\"description\":\"bad\",\"details\":{\"stackTrace\":\"at f\"}}";
-    TEST_ASSERT_TRUE(EMBED_CALL(debug_raise, DebugOutErrMsgIdThreadHowCfg, .out = &s_out, .err_msg = &s_err,
-                                .id = 1ULL, .thread = -2LL));
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_raise, DebugOutErrMsgIdThreadHowCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
+                                .thread = -2LL));
     TEST_ASSERT_EQUAL_STRING("exceptionInfo", s_command);
     TEST_ASSERT_EQUAL_STRING("{\"threadId\":-2}", s_args);
     TEST_ASSERT_EQUAL_STRING("{\"id\":\"ValueError\",\"description\":\"bad\",\"stack\":\"at f\"}", text_of(&s_out));
@@ -235,8 +255,7 @@ void test_the_exception_stopped_on_gives_its_id_description_and_stack(void)
 void test_the_threads_are_written_with_their_ids_and_names(void)
 {
     s_reply = "{\"threads\":[{\"id\":1,\"name\":\"main\"},{\"id\":2}]}";
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(debug_threads, DebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_threads, DebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL));
     TEST_ASSERT_EQUAL_STRING("threads", s_command);
     TEST_ASSERT_EQUAL_STRING("{}", s_args);
     TEST_ASSERT_EQUAL_STRING("[{\"id\":1,\"name\":\"main\"},{\"id\":2,\"name\":\"\"}]", text_of(&s_out));
@@ -246,8 +265,8 @@ void test_a_stack_writes_each_frame_with_its_place_counted_from_zero(void)
 {
     s_reply = "{\"stackFrames\":[{\"id\":1,\"name\":\"f\",\"source\":{\"path\":\"/a.c\"},\"line\":3,\"column\":2,"
               "\"instructionPointerReference\":\"0x10\"},{\"id\":2,\"name\":\"g\",\"line\":0}]}";
-    TEST_ASSERT_TRUE(EMBED_CALL(debug_stack, DebugOutErrMsgIdThreadCfg, .out = &s_out, .err_msg = &s_err,
-                                .id = 1ULL, .thread = 4LL));
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_stack, DebugOutErrMsgIdThreadCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
+                                .thread = 4LL));
     TEST_ASSERT_EQUAL_STRING("stackTrace", s_command);
     TEST_ASSERT_EQUAL_STRING("{\"threadId\":4,\"startFrame\":0,\"levels\":200}", s_args);
     TEST_ASSERT_EQUAL_STRING("[{\"id\":1,\"name\":\"f\",\"path\":\"/a.c\",\"line\":2,\"col\":1,\"ip\":\"0x10\"},"
@@ -258,8 +277,8 @@ void test_a_stack_writes_each_frame_with_its_place_counted_from_zero(void)
 void test_a_stack_writes_each_path_as_the_caller_names_it(void)
 {
     s_reply = "{\"stackFrames\":[{\"id\":1,\"source\":{\"path\":\"/a.c\"}}]}";
-    TEST_ASSERT_TRUE(EMBED_CALL(debug_stack, DebugOutErrMsgIdThreadCfg, .out = &s_out, .err_msg = &s_err,
-                                .id = 1ULL, .named = path_named, .context = "at "));
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_stack, DebugOutErrMsgIdThreadCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
+                                .named = path_named, .context = "at "));
     TEST_ASSERT_EQUAL_STRING("[{\"id\":1,\"name\":\"\",\"path\":at </a.c>,\"line\":0,\"col\":0,\"ip\":null}]",
                              text_of(&s_out));
 }
@@ -280,8 +299,8 @@ void test_the_variables_are_written_with_a_result_where_they_have_no_value(void)
 {
     s_reply = "{\"variables\":[{\"name\":\"x\",\"value\":\"1\",\"type\":\"int\",\"variablesReference\":3,"
               "\"memoryReference\":\"0x1\"},{\"name\":\"y\",\"result\":\"2\"}]}";
-    TEST_ASSERT_TRUE(EMBED_CALL(debug_variables, DebugOutCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
-                                .reference = 3LL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(debug_variables, DebugOutCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .reference = 3LL));
     TEST_ASSERT_EQUAL_STRING("variables", s_command);
     TEST_ASSERT_EQUAL_STRING("{\"variablesReference\":3}", s_args);
     TEST_ASSERT_EQUAL_STRING("[{\"name\":\"x\",\"value\":\"1\",\"type\":\"int\",\"reference\":3,\"memory\":\"0x1\"},"
@@ -330,8 +349,8 @@ void test_a_names_history_writes_each_path_as_the_caller_names_it(void)
 
 void test_a_step_gone_to_is_sent_by_its_number(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(debug_debug_goto, DebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err,
-                                .id = 1ULL, .step = 7ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_debug_goto, DebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
+                                .step = 7ULL));
     TEST_ASSERT_EQUAL_STRING("orior/goto", s_command);
     TEST_ASSERT_EQUAL_STRING("{\"step\":7}", s_args);
     TEST_ASSERT_EQUAL_STRING("null", text_of(&s_out));
@@ -340,9 +359,8 @@ void test_a_step_gone_to_is_sent_by_its_number(void)
 void test_memory_read_writes_its_address_its_bytes_decoded_and_what_was_unreadable(void)
 {
     s_reply = "{\"address\":\"0x20\",\"data\":\"AQID\",\"unreadableBytes\":2}";
-    TEST_ASSERT_TRUE(EMBED_CALL(debug_memory, DebugOutErrMsgIdReferenceOffsetCfg, .out = &s_out,
-                                .err_msg = &s_err, .id = 1ULL, .reference_text = "0x10", .offset = -1LL,
-                                .count = 3ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_memory, DebugOutErrMsgIdReferenceOffsetCfg, .out = &s_out, .err_msg = &s_err,
+                                .id = 1ULL, .reference_text = "0x10", .offset = -1LL, .count = 3ULL));
     TEST_ASSERT_EQUAL_STRING("readMemory", s_command);
     TEST_ASSERT_EQUAL_STRING("{\"memoryReference\":\"0x10\",\"offset\":-1,\"count\":3}", s_args);
     TEST_ASSERT_EQUAL_STRING("{\"address\":\"0x20\",\"bytes\":[1,2,3],\"unreadable\":2}", text_of(&s_out));
@@ -352,9 +370,8 @@ void test_the_instructions_are_written_with_their_lines_counted_from_zero_or_nul
 {
     s_reply = "{\"instructions\":[{\"address\":\"0x1\",\"instruction\":\"nop\",\"instructionBytes\":\"90\","
               "\"symbol\":\"main\",\"line\":5},{\"address\":\"0x2\",\"line\":0},{\"address\":\"0x3\"}]}";
-    TEST_ASSERT_TRUE(EMBED_CALL(debug_instructions, DebugOutErrMsgIdReferenceCfg, .out = &s_out,
-                                .err_msg = &s_err, .id = 1ULL, .reference_text = "0x1", .offset = -2LL,
-                                .count_i64 = 3LL));
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_instructions, DebugOutErrMsgIdReferenceCfg, .out = &s_out, .err_msg = &s_err,
+                                .id = 1ULL, .reference_text = "0x1", .offset = -2LL, .count_i64 = 3LL));
     TEST_ASSERT_EQUAL_STRING("disassemble", s_command);
     TEST_ASSERT_EQUAL_STRING(
         "{\"memoryReference\":\"0x1\",\"instructionOffset\":-2,\"instructionCount\":3,\"resolveSymbols\":true}",

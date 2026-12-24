@@ -3,12 +3,12 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_atomic.h"
-#include "ui/cli/src/builds/compile_db.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/job_ring/job_ring.h"
-#include "ui/cli/src/machine/overseer.h"
 #include "includes/servers/servers_internal.h"
 #include "includes/toolchains/toolchains.h"
+#include "ui/cli/src/builds/compile_db.h"
+#include "ui/cli/src/machine/overseer.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -151,27 +151,27 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_start/test_servers_start.c");
-  run_test(test_clangd_serves_c, "test_clangd_serves_c", 549);
-  run_test(test_clangd_names_cuda_files_as_cuda, "test_clangd_names_cuda_files_as_cuda", 557);
-  run_test(test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder, "test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder", 571);
-  run_test(test_rust_analyzer_in_its_box_reads_std_through_rustup_and_cargo, "test_rust_analyzer_in_its_box_reads_std_through_rustup_and_cargo", 597);
-  run_test(test_pyright_in_its_box_reads_its_own_typeshed, "test_pyright_in_its_box_reads_its_own_typeshed", 608);
-  run_test(test_plain_text_has_no_server, "test_plain_text_has_no_server", 616);
-  run_test(test_zig_mojo_ansible_rust_and_python_each_have_a_server, "test_zig_mojo_ansible_rust_and_python_each_have_a_server", 622);
-  run_test(test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes, "test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes", 631);
-  run_test(test_a_spec_reads_each_list_and_text_to_its_room, "test_a_spec_reads_each_list_and_text_to_its_room", 813);
-  run_test(test_a_files_id_comes_from_its_extension_else_from_its_language, "test_a_files_id_comes_from_its_extension_else_from_its_language", 850);
-  run_test(test_a_server_starts_once_and_serves_again_while_it_lives, "test_a_server_starts_once_and_serves_again_while_it_lives", 864);
-  run_test(test_another_tree_stops_the_servers_of_the_one_before, "test_another_tree_stops_the_servers_of_the_one_before", 889);
-  run_test(test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again, "test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again", 899);
-  run_test(test_a_server_that_ends_too_often_stays_stopped_and_says_why, "test_a_server_that_ends_too_often_stays_stopped_and_says_why", 929);
-  run_test(test_a_launch_that_fails_is_not_tried_again, "test_a_launch_that_fails_is_not_tried_again", 949);
-  run_test(test_a_start_waits_for_a_launch_that_holds_the_place, "test_a_start_waits_for_a_launch_that_holds_the_place", 960);
-  run_test(test_a_server_that_another_start_replaced_is_looked_at_again, "test_a_server_that_another_start_replaced_is_looked_at_again", 971);
-  run_test(test_a_box_whose_writes_pass_their_room_is_not_whole, "test_a_box_whose_writes_pass_their_room_is_not_whole", 987);
-  run_test(test_the_tree_and_its_sink_read_back_as_a_file_opens, "test_the_tree_and_its_sink_read_back_as_a_file_opens", 995);
-  run_test(test_with_every_place_in_use_a_server_starts_with_no_place, "test_with_every_place_in_use_a_server_starts_with_no_place", 1012);
-  run_test(test_failures_and_ends_past_their_room_go_uncounted, "test_failures_and_ends_past_their_room_go_uncounted", 1025);
+  run_test(test_clangd_serves_c, "test_clangd_serves_c", 546);
+  run_test(test_clangd_names_cuda_files_as_cuda, "test_clangd_names_cuda_files_as_cuda", 554);
+  run_test(test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder, "test_rusts_server_box_reads_cargo_runs_rustup_and_builds_in_its_own_folder", 568);
+  run_test(test_rust_analyzer_in_its_box_reads_std_through_rustup_and_cargo, "test_rust_analyzer_in_its_box_reads_std_through_rustup_and_cargo", 593);
+  run_test(test_pyright_in_its_box_reads_its_own_typeshed, "test_pyright_in_its_box_reads_its_own_typeshed", 604);
+  run_test(test_plain_text_has_no_server, "test_plain_text_has_no_server", 612);
+  run_test(test_zig_mojo_ansible_rust_and_python_each_have_a_server, "test_zig_mojo_ansible_rust_and_python_each_have_a_server", 618);
+  run_test(test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes, "test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes", 627);
+  run_test(test_a_spec_reads_each_list_and_text_to_its_room, "test_a_spec_reads_each_list_and_text_to_its_room", 809);
+  run_test(test_a_files_id_comes_from_its_extension_else_from_its_language, "test_a_files_id_comes_from_its_extension_else_from_its_language", 846);
+  run_test(test_a_server_starts_once_and_serves_again_while_it_lives, "test_a_server_starts_once_and_serves_again_while_it_lives", 860);
+  run_test(test_another_tree_stops_the_servers_of_the_one_before, "test_another_tree_stops_the_servers_of_the_one_before", 884);
+  run_test(test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again, "test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again", 894);
+  run_test(test_a_server_that_ends_too_often_stays_stopped_and_says_why, "test_a_server_that_ends_too_often_stays_stopped_and_says_why", 924);
+  run_test(test_a_launch_that_fails_is_not_tried_again, "test_a_launch_that_fails_is_not_tried_again", 944);
+  run_test(test_a_start_waits_for_a_launch_that_holds_the_place, "test_a_start_waits_for_a_launch_that_holds_the_place", 955);
+  run_test(test_a_server_that_another_start_replaced_is_looked_at_again, "test_a_server_that_another_start_replaced_is_looked_at_again", 966);
+  run_test(test_a_box_whose_writes_pass_their_room_is_not_whole, "test_a_box_whose_writes_pass_their_room_is_not_whole", 982);
+  run_test(test_the_tree_and_its_sink_read_back_as_a_file_opens, "test_the_tree_and_its_sink_read_back_as_a_file_opens", 990);
+  run_test(test_with_every_place_in_use_a_server_starts_with_no_place, "test_with_every_place_in_use_a_server_starts_with_no_place", 1007);
+  run_test(test_failures_and_ends_past_their_room_go_uncounted, "test_failures_and_ends_past_their_room_go_uncounted", 1020);
 
   return UNITY_END();
 }

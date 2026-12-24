@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_pane.h: the Debug pane as the window reads it (debug_pane.c, debug_pane_rows.c, debug_pane_bar.c). One sink
+// debug_pane.h: the Debug pane as the window reads it (debug_pane.c). One sink
 // takes every session's events on the adapter's thread. It pushes them on a ticket ring and wakes the view's thread,
 // whose step pops them in order.
 //
@@ -332,7 +332,7 @@ EMBED_TABLE_STORAGE DebugPaneInputNs debug_pane_input EMBED_UNUSED = {
     .key = debug_pane_key,
 };
 
-// The pane's own commands (debug_pane_commands.c). Whether `name` is one, and the least words that it takes. Then the
+// The pane's own commands (debug_pane.c). Whether `name` is one, and the least words that it takes. Then the
 // command `name` run with `count` words for the tree at `root`. With no session, Open Disassembly View reads
 // the bytecode of line `line` of the Python file at `path`, counted from 0, where `path` is not NULL. It writes what it
 // did to the console: 1, or 0 where it refused, with the reason on the console

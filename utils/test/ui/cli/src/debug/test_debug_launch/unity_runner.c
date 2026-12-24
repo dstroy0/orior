@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/pool/pool.h"
 #include "includes/debug/dap_internal.h"
+#include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/recording.h"
-#include "includes/messages/messages.h"
-#include "includes/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -162,31 +162,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_launch/test_debug_launch.c");
-  run_test(test_a_start_with_every_place_in_use_says_so, "test_a_start_with_every_place_in_use_says_so", 498);
-  run_test(test_a_start_with_no_tree_open_is_refused_before_it_takes_a_place, "test_a_start_with_no_tree_open_is_refused_before_it_takes_a_place", 505);
-  run_test(test_a_start_whose_plan_fails_gives_its_place_back, "test_a_start_whose_plan_fails_gives_its_place_back", 513);
-  run_test(test_a_program_adapter_starts_with_its_words_in_the_root_on_a_path_with_its_tools_first, "test_a_program_adapter_starts_with_its_words_in_the_root_on_a_path_with_its_tools_first", 522);
-  run_test(test_an_adapter_with_no_tools_ahead_starts_on_the_path_alone, "test_an_adapter_with_no_tools_ahead_starts_on_the_path_alone", 539);
-  run_test(test_an_adapter_that_is_ready_before_the_launch_has_its_breakpoints_set_first, "test_an_adapter_that_is_ready_before_the_launch_has_its_breakpoints_set_first", 551);
-  run_test(test_the_wait_for_ready_sleeps_on_the_wake_until_its_time_ends, "test_the_wait_for_ready_sleeps_on_the_wake_until_its_time_ends", 559);
-  run_test(test_a_recorded_run_replays_in_impero, "test_a_recorded_run_replays_in_impero", 567);
-  run_test(test_a_recording_with_no_memory_to_replay_gives_its_place_back, "test_a_recording_with_no_memory_to_replay_gives_its_place_back", 579);
-  run_test(test_a_debugger_that_listens_is_connected_to, "test_a_debugger_that_listens_is_connected_to", 588);
-  run_test(test_a_debugger_that_listens_and_stays_silent_serves_another_client, "test_a_debugger_that_listens_and_stays_silent_serves_another_client", 600);
-  run_test(test_an_adapter_that_does_not_start_gives_its_place_back, "test_an_adapter_that_does_not_start_gives_its_place_back", 613);
-  run_test(test_an_adapter_that_refuses_to_initialize_reports_its_complaint, "test_an_adapter_that_refuses_to_initialize_reports_its_complaint", 621);
-  run_test(test_a_failed_start_with_no_setup_names_no_install, "test_a_failed_start_with_no_setup_names_no_install", 630);
-  run_test(test_a_launch_that_does_not_send_fails, "test_a_launch_that_does_not_send_fails", 638);
-  run_test(test_an_adapter_that_never_reports_ready_says_so_unless_the_launch_failed, "test_an_adapter_that_never_reports_ready_says_so_unless_the_launch_failed", 646);
-  run_test(test_a_configuration_that_fails_fails_the_start, "test_a_configuration_that_fails_fails_the_start", 659);
-  run_test(test_a_launch_that_does_not_answer_fails_the_start, "test_a_launch_that_does_not_answer_fails_the_start", 668);
-  run_test(test_the_process_the_adapter_reports_is_listed_by_its_low_bits, "test_the_process_the_adapter_reports_is_listed_by_its_low_bits", 677);
-  run_test(test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_them, "test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_them", 687);
-  run_test(test_more_filters_than_a_session_holds_are_cut_at_its_max, "test_more_filters_than_a_session_holds_are_cut_at_its_max", 702);
-  run_test(test_a_filter_past_its_room_is_skipped_and_a_label_past_its_room_shows_cut, "test_a_filter_past_its_room_is_skipped_and_a_label_past_its_room_shows_cut", 718);
-  run_test(test_a_start_that_was_not_stored_cannot_start_its_adapter, "test_a_start_that_was_not_stored_cannot_start_its_adapter", 752);
-  run_test(test_a_start_that_cannot_be_read_after_its_adapter_starts_stops_it, "test_a_start_that_cannot_be_read_after_its_adapter_starts_stops_it", 761);
-  run_test(test_launch_arguments_past_their_line_are_not_sent, "test_launch_arguments_past_their_line_are_not_sent", 770);
+  run_test(test_a_start_with_every_place_in_use_says_so, "test_a_start_with_every_place_in_use_says_so", 536);
+  run_test(test_a_start_with_no_tree_open_is_refused_before_it_takes_a_place, "test_a_start_with_no_tree_open_is_refused_before_it_takes_a_place", 543);
+  run_test(test_a_start_whose_plan_fails_gives_its_place_back, "test_a_start_whose_plan_fails_gives_its_place_back", 551);
+  run_test(test_a_program_adapter_starts_with_its_words_in_the_root_on_a_path_with_its_tools_first, "test_a_program_adapter_starts_with_its_words_in_the_root_on_a_path_with_its_tools_first", 560);
+  run_test(test_an_adapter_with_no_tools_ahead_starts_on_the_path_alone, "test_an_adapter_with_no_tools_ahead_starts_on_the_path_alone", 577);
+  run_test(test_an_adapter_that_is_ready_before_the_launch_has_its_breakpoints_set_first, "test_an_adapter_that_is_ready_before_the_launch_has_its_breakpoints_set_first", 589);
+  run_test(test_the_wait_for_ready_sleeps_on_the_wake_until_its_time_ends, "test_the_wait_for_ready_sleeps_on_the_wake_until_its_time_ends", 597);
+  run_test(test_a_recorded_run_replays_in_impero, "test_a_recorded_run_replays_in_impero", 605);
+  run_test(test_a_recording_with_no_memory_to_replay_gives_its_place_back, "test_a_recording_with_no_memory_to_replay_gives_its_place_back", 616);
+  run_test(test_a_debugger_that_listens_is_connected_to, "test_a_debugger_that_listens_is_connected_to", 625);
+  run_test(test_a_debugger_that_listens_and_stays_silent_serves_another_client, "test_a_debugger_that_listens_and_stays_silent_serves_another_client", 637);
+  run_test(test_an_adapter_that_does_not_start_gives_its_place_back, "test_an_adapter_that_does_not_start_gives_its_place_back", 650);
+  run_test(test_an_adapter_that_refuses_to_initialize_reports_its_complaint, "test_an_adapter_that_refuses_to_initialize_reports_its_complaint", 658);
+  run_test(test_a_failed_start_with_no_setup_names_no_install, "test_a_failed_start_with_no_setup_names_no_install", 667);
+  run_test(test_a_launch_that_does_not_send_fails, "test_a_launch_that_does_not_send_fails", 675);
+  run_test(test_an_adapter_that_never_reports_ready_says_so_unless_the_launch_failed, "test_an_adapter_that_never_reports_ready_says_so_unless_the_launch_failed", 683);
+  run_test(test_a_configuration_that_fails_fails_the_start, "test_a_configuration_that_fails_fails_the_start", 696);
+  run_test(test_a_launch_that_does_not_answer_fails_the_start, "test_a_launch_that_does_not_answer_fails_the_start", 705);
+  run_test(test_the_process_the_adapter_reports_is_listed_by_its_low_bits, "test_the_process_the_adapter_reports_is_listed_by_its_low_bits", 714);
+  run_test(test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_them, "test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_them", 724);
+  run_test(test_more_filters_than_a_session_holds_are_cut_at_its_max, "test_more_filters_than_a_session_holds_are_cut_at_its_max", 738);
+  run_test(test_a_filter_past_its_room_is_skipped_and_a_label_past_its_room_shows_cut, "test_a_filter_past_its_room_is_skipped_and_a_label_past_its_room_shows_cut", 754);
+  run_test(test_a_start_that_was_not_stored_cannot_start_its_adapter, "test_a_start_that_was_not_stored_cannot_start_its_adapter", 787);
+  run_test(test_a_start_that_cannot_be_read_after_its_adapter_starts_stops_it, "test_a_start_that_cannot_be_read_after_its_adapter_starts_stops_it", 796);
+  run_test(test_launch_arguments_past_their_line_are_not_sent, "test_launch_arguments_past_their_line_are_not_sent", 805);
 
   return UNITY_END();
 }

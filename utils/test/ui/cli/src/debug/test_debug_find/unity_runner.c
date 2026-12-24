@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/pool/pool.h"
-#include "ui/cli/src/debug/debug_internal.h"
-#include "includes/messages/messages.h"
 #include "includes/executables/executables.h"
+#include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 #include "includes/text/text.h"
 #include "includes/toolchains/toolchains.h"
+#include "ui/cli/src/debug/debug_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

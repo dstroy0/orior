@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_debug_find.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/debug_find.c
-#include "includes/pool/pool.h"
-#include "ui/cli/src/debug/debug_internal.h"
-#include "includes/messages/messages.h"
+// ui/cli/src/debug/debug_session.c
 #include "includes/executables/executables.h"
+#include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 #include "includes/text/text.h"
 #include "includes/toolchains/toolchains.h"
+#include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The toolchains that the test's manifest holds
@@ -57,8 +57,8 @@ static int listed(const char *list, const char *word)
     mmgr_line_put(&line, word);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = list, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = list, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) !=
+           NULL;
 }
 
 // the test's manifest read into `json_out`, as the tree reads its own: its array of toolchains
@@ -79,8 +79,8 @@ static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
         EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
     g_platform_guard->buf_release(tokens, g_toolchains_owner);
-    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
-                      .object = root, .name = "tools");
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out, .object = root,
+                      .name = "tools");
 }
 
 // a toolchain found in /t/<id>, with its program /t/<id>/<id>, where its id is among s_found
@@ -188,9 +188,9 @@ static const ToolchainsJsonNs s_test_find = {.find = find_given};
 static const ToolchainsDirNs s_test_dir = {.program_in = program_in_given};
 static const ExecutablesToolNs s_test_tool = {.program = tool_given};
 static const WordsNs s_test_words = {.run_result_free = runner_run_result_free,
-                                        .run = run_given,
-                                        .run_result_feed = runner_run_result_feed,
-                                        .run_result_within = run_given};
+                                     .run = run_given,
+                                     .run_result_feed = runner_run_result_feed,
+                                     .run_result_within = run_given};
 
 // the source compiled here, with the test's manifest, search, system, tool, runs and facts
 #define toolchains_json_nodes_more s_test_manifest
@@ -200,7 +200,7 @@ static const WordsNs s_test_words = {.run_result_free = runner_run_result_free,
 #define executables_tool s_test_tool
 #define words_internal s_test_words
 #define g_system_facts s_facts
-#include "ui/cli/src/debug/debug_find.c"
+#include "ui/cli/src/debug/debug_session.c"
 #undef toolchains_json_nodes_more
 #undef toolchains_json
 #undef toolchains_dir

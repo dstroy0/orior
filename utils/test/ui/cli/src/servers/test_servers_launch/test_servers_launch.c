@@ -2,22 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_servers_launch.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/servers/servers_launch.c
-//
-// Its cases come from the first suite test_servers.
-//
-// test_servers.c: the projects a server is sent are found to six folders down, in order; a check stopped releases its
-// files waiting and reports it is done; clangd serves C and names CUDA files as CUDA; the box of rust's server reads
-// cargo's folder, runs rustup's and names the setting of its builds' folder; rust-analyzer and pyright find a type
-// error in their boxes, which needs the folders of their toolchains; a hover reads as Markdown in each
-// shape; a workspace edit reads in either shape; edits are written by UTF-16 columns and preserve line ends; a
-// signature names each parameter by its span; a server requesting settings is sent its defaults; a file the check
-// releases stores its diagnostics and wakes its checker; a file names another in its includes and imports only; a
-// report of an attribute names it and its class; a completion is named by what it inserts; and the check slices a file
-// a view's height at a time
+// ui/cli/src/servers/servers_start.c
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/servers/servers_internal.h"
+#include "ui/cli/src/servers/servers_start.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_events[16][4096];

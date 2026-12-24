@@ -2,7 +2,7 @@
 
 **Purpose:** how to start tessera's daemon, submit a device job to it, and read what it tells you back.
 
-**Scope:** `includes/tessera`: the daemon (`tessera_daemon_*.c`), the client calls (`tessera.h`,
+**Scope:** `includes/tessera`: the daemon (`tessera_daemon_main.c`), the client calls (`tessera.h`,
 `tessera_client_*.c`), and the suite in `utils/test/includes/tessera/`. The theory (the accounting, backfill, the deadline heap) is in
 [tessera_scheduler.md](../../theory/workbooks/engine/tessera_scheduler.md).
 

@@ -3,10 +3,10 @@
 // test_debug_session.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/debug_session.c
-#include "includes/pool/pool.h"
 #include "includes/debug/dap_internal.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
+#include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // how many times the call referenced, let go of and stopped an adapter
@@ -61,19 +61,6 @@ static int request_given(const DapErrMsgCfg *args)
 // whether a session leaves the list as the call lists it, as an end on another thread takes it off
 static int s_unlisted;
 
-// A file that a session's language debugs: a file of the language's name after its dot. Where the case asks, every
-// session leaves the list here, after the call listed the first
-static int allocs_given(const CliDebugFileCtx *args)
-{
-    const char *const dot = cellul.chr(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES, .byte = '.'});
-    for (unsigned int at = 0u; s_unlisted && (at < CLI_DEBUG_SESSIONS); at += 1u)
-    {
-        g_cli_debug.sessions[at].list_entries = 0;
-    }
-    return (dot != NULL) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = POOL_BYTES});
-}
-
 static void full_given(const JupyterRootCtx *args)
 {
     VerbaLinea line = {args->joined, PATH_MAX_LEN, 0ULL};
@@ -97,7 +84,6 @@ static int pass_given(PlatformPoolPass *pass)
 static const DapNsTable s_test_dap = {
     .ref = ref_given, .unref = unref_given, .complaint = dap_complaint, .stop = stop_given};
 static const DapErrMsgNs s_test_request = {.request = request_given};
-static const CliDebugFileNs s_test_file = {.allocs = allocs_given};
 static const RootNs s_test_root = {.full = full_given};
 static const ThreadNs s_test_threads = {.thread_start = thread_given};
 
@@ -105,25 +91,41 @@ static const ThreadNs s_test_threads = {.thread_start = thread_given};
 // name in its body stays the tree's
 static int s_tree_own;
 
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+static int(cli_debug_allocs)(const CliDebugFileCtx *args);
+
 // the source compiled here, with the test's adapter, its request, files, root, thread and pool
 #define debug_dap (*(s_tree_own ? &debug_dap : &s_test_dap))
 #define dap_err_msg (*(s_tree_own ? &dap_err_msg : &s_test_request))
-#define cli_debug_file_internal (*(s_tree_own ? &cli_debug_file_internal : &s_test_file))
 #define root_internal (*(s_tree_own ? &root_internal : &s_test_root))
 #define thread_internal (*(s_tree_own ? &thread_internal : &s_test_threads))
 #define platform_pool_pass_entered (s_tree_own ? platform_pool_pass_entered : pass_given)
+#define cli_debug_allocs(args_) cli_debug_allocs_source(args_)
 #include "ui/cli/src/debug/debug_session.c"
+#undef cli_debug_allocs
+#include "includes/runner/runner.h"
+#include "includes/toolchains/toolchains.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/toolchains/toolchains.h"
 #undef debug_dap
 #undef dap_err_msg
-#undef cli_debug_file_internal
 #undef root_internal
 #undef thread_internal
 #undef platform_pool_pass_entered
+
+// A file that a session's language debugs: a file of the language's name after its dot. Where the case asks, every
+// session leaves the list here, after the call listed the first
+static int cli_debug_allocs(const CliDebugFileCtx *args)
+{
+    const char *const dot = cellul.chr(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES, .byte = '.'});
+    for (unsigned int at = 0u; s_unlisted && (at < CLI_DEBUG_SESSIONS); at += 1u)
+    {
+        s_cli_debug.sessions[at].list_entries = 0;
+    }
+    return (dot != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = POOL_BYTES});
+}
 
 // what a call wrote, and what it says of why it failed
 static char s_written[2048];
@@ -153,7 +155,7 @@ static void debug_session_set_up(void)
 {
     s_tree_own = 0;
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = g_cli_debug.sessions, .val = 0, .bytes = sizeof(g_cli_debug.sessions)});
+    memor.set(&(MemoriaCfg){.dst = s_cli_debug.sessions, .val = 0, .bytes = sizeof(s_cli_debug.sessions)});
     s_refs = 0u;
     s_unrefs = 0u;
     s_stops = 0u;
@@ -173,7 +175,7 @@ static void debug_session_tear_down(void)
 {
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
     {
-        EMBED_CALL(cli_debug_lists_released, CliDebugSessionErrMsgCtx, .session = &g_cli_debug.sessions[at]);
+        EMBED_CALL(cli_debug_lists_released, CliDebugSessionErrMsgCtx, .session = &s_cli_debug.sessions[at]);
     }
     cli_unity_parsed_released();
     cli_unity_pool_emptied();
@@ -257,7 +259,7 @@ void test_the_native_code_of_a_session_is_its_child_in_another_language_with_a_p
     other_parent->info.parent = 9ULL;
     other_parent->info.has_process = 1;
     TEST_ASSERT_NULL(EMBED_CALL(cli_debug_native_get, CliDebugErrMsgIdCtx, .id = 1ULL, .err_msg = &s_err));
-    CliDebugSession *const native = &g_cli_debug.sessions[1];
+    CliDebugSession *const native = &s_cli_debug.sessions[1];
     native->info.has_process = 1;
     TEST_ASSERT_EQUAL_PTR(native, EMBED_CALL(cli_debug_native_get, CliDebugErrMsgIdCtx, .id = 1ULL, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_UINT(1u, s_refs);
@@ -273,7 +275,7 @@ static int requested(const char *command, const char *arguments, unsigned int *r
 {
     CliDebugAnswer *const answer = cli_debug_answer_alloc();
     mmgr_line_put(&answer->args.line, arguments);
-    const int answered = EMBED_CALL(cli_debug_request, CliDebugSessionCommandCtx, .session = &g_cli_debug.sessions[0],
+    const int answered = EMBED_CALL(cli_debug_request, CliDebugSessionCommandCtx, .session = &s_cli_debug.sessions[0],
                                     .command = command, .answer = answer, .wait = 1000ULL, .err_msg = &s_err);
     *root = answer->root;
     EMBED_CALL(cli_debug_answer_free, CliDebugSessionCommandCtx, .answer = answer);
@@ -317,7 +319,7 @@ void test_a_request_whose_arguments_pass_their_line_is_not_sent(void)
         memor.set(&(MemoriaCfg){.dst = kilobyte, .val = 'x', .bytes = 1024u});
         mmgr_line_put(&answer->args.line, kilobyte);
     }
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_debug_request, CliDebugSessionCommandCtx, .session = &g_cli_debug.sessions[0],
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_debug_request, CliDebugSessionCommandCtx, .session = &s_cli_debug.sessions[0],
                                  .command = "evaluate", .answer = answer, .wait = 1000ULL, .err_msg = &s_err));
     EMBED_CALL(cli_debug_answer_free, CliDebugSessionCommandCtx, .answer = answer);
     TEST_ASSERT_EQUAL_STRING(command_line_message("debug-session.arguments-request-too-large"), text_of(&s_err));
@@ -361,8 +363,7 @@ void test_a_session_with_no_parent_or_process_writes_null_for_each(void)
     EMBED_CALL(cli_debug_info_write, CliDebugInfoCtx, .info = &info, .out = &s_out);
     TEST_ASSERT_TRUE(
         cellul.find(&(CatenaFinitaCfg){
-            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "\"parent\":null", .other_cap = POOL_BYTES}) !=
-        NULL);
+            .src = text_of(&s_out), .cap = POOL_BYTES, .other = "\"parent\":null", .other_cap = POOL_BYTES}) != NULL);
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_written,
                                                     .cap = POOL_BYTES,
                                                     .other = "\"process\":null,\"step_back\":false,\"recorded\":false}",
@@ -496,7 +497,7 @@ void test_the_process_a_session_reports_is_kept_with_it(void)
     EMBED_CALL(debug_process, DebugCfg, .id = 6ULL, .pid = 4242u);
     TEST_ASSERT_TRUE(session->info.has_process);
     TEST_ASSERT_EQUAL_UINT(4242u, session->info.process);
-    TEST_ASSERT_FALSE(g_cli_debug.sessions[1].info.has_process);
+    TEST_ASSERT_FALSE(s_cli_debug.sessions[1].info.has_process);
     TEST_ASSERT_FALSE(unlisted->info.has_process);
 }
 
@@ -591,7 +592,7 @@ void test_an_answer_past_every_place_waits_until_one_is_given_back(void)
 
 void test_the_use_of_a_place_that_was_freed_frees_nothing_more(void)
 {
-    CliDebugSession *const session = &g_cli_debug.sessions[2];
+    CliDebugSession *const session = &s_cli_debug.sessions[2];
     session->users = 1u;
     EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
     TEST_ASSERT_FALSE(session->reserved);

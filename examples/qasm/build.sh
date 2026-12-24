@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Sourced by run.sh and test/run.sh with TOP set. qasm_build <label> builds the qasm objects, the
-# record machine's modules and the tessera daemon into $OUT; qasm_link <name> <source>... then links one program there
-# as $BINARY.
+# The scripts run.sh and test/run.sh source this file with TOP set. The call qasm_build <label> builds the objects of
+# qasm, the modules of the record machine and the tessera daemon into $OUT. The call qasm_link <name> <source>... then
+# links one program there as $BINARY.
 
 QASM="$TOP/examples/qasm/src"
 
@@ -103,7 +103,7 @@ qasm_build()
     # three that the clients and the daemon both link, then the daemon's own
     shared_objects_built c_words "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c \
         "$DAEMON_DIRECTORY"/tessera_{paths,frame,self,ledger,measure}.c \
-        "$DAEMON_DIRECTORY"/tessera_daemon_{state,admission,peers,main}.c || return 1
+        "$DAEMON_DIRECTORY"/tessera_daemon_main.c || return 1
     OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
     DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
     # the daemon takes its calls into the system from the platform: those of its measure, then those of its endpoint

@@ -6,19 +6,19 @@
 // them, the checkers' findings, and what a build tool and a family give. Last, the shapes of the servers' answers
 #ifndef SERVERS_INTERNAL_H
 #define SERVERS_INTERNAL_H
-#include "../code/symbols.h"
 #include "../callback_cfg/callback_cfg.h"
-#include "../pool/pool.h"
+#include "../code/symbols.h"
+#include "../command_line/command_line_base.h"
 #include "../container/container.h"
-#include "../plugins/plugins.h"
 #include "../json_tree/json_tree.h"
+#include "../plugins/plugins.h"
+#include "../pool/pool.h"
 #include "../text/keyed.h"
 #include "../text/text.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
 #include "lsp.h"
 #include "servers.h"
-#include "../command_line/command_line_base.h"
 
 typedef struct ServersPathCtx ServersPathCtx;
 typedef struct ServersPathErrMsgCtx ServersPathErrMsgCtx;
@@ -233,15 +233,6 @@ typedef struct
     int has_sink;
 } ServersState;
 
-extern ServersState g_servers;
-// `run` with `context` run as one job of the servers' table. Every read and write of `running`, `failed`,
-// `restarted`, `restarts` and `root` of g_servers runs in such a job, and no job of it waits on a launch
-// (servers_start.c)
-void servers_table_run(void (*run)(void *context), void *context);
-// every running server taken out of its place into `taken`, sized for SERVERS_MAX, with the failures and the
-// restarts forgotten: their count. The call runs in a job of the servers' table (servers_running.c)
-unsigned int servers_running_taken(Lsp **taken);
-
 // The tree that the servers serve, the tree that they check, and where their reports go, as a call copies them
 typedef struct
 {
@@ -254,18 +245,9 @@ typedef struct
 // the tree that the servers serve and check, and where their reports go, copied into `tree` in a job of the
 // servers' table. Then the tree checked and the sink written in such a job, as a file opens (servers_start.c)
 void servers_tree_read(ServersTree *tree);
-void servers_tree_checked(const char *checked_root, const ServersSink *sink);
 // the checkers that the reader's setting `checkers` names read into the servers' table, each by its toolchain's id
-// (servers_checkers.c)
+// (servers_start.c)
 void servers_checkers_named(void);
-// `run` with `context` run as one job of the stores ring, which every read and write of the servers' shared stores
-// runs in. The stores are the diagnostics published, the checkers' findings and the names that builds give. Also the
-// names supplied, the editor's texts and the parses. No sink call and no send runs in one. Then a put, a remove and a
-// clear of one of them, each one job (servers_emit.c)
-void servers_stores_run(void (*run)(void *context), void *context);
-int servers_store_put(const KeyedKeyAdjacentCfg *args);
-void servers_store_removed(const KeyedKeyAdjacentCfg *args);
-void servers_store_cleared(const KeyedNameCfg *args);
 
 // One file that waits for the check of the tree, apart from its path. `server` is the server that it goes to,
 // referenced for it. `id` is the name of its language in the protocol
@@ -299,7 +281,7 @@ typedef struct
 #define SERVERS_CHECK_FIRST_SHIFT 6u
 // the bytes that the entries of the two rings take, those of the ring that waits first. They are the part of the check
 // in the rings block
-#define SERVERS_CHECK_RING_BYTES                                                                                   \
+#define SERVERS_CHECK_RING_BYTES                                                                                       \
     (((1ULL << SERVERS_CHECK_RING_SHIFT) + (1ULL << SERVERS_CHECK_FIRST_SHIFT)) * sizeof(EmbedTicketRingSlot))
 // the hover answers on their way to the thread of the view at once, a power of two. Then the bytes that the entries of
 // their ring take: the part of the hover answers in the rings block
@@ -382,22 +364,6 @@ unsigned int servers_check_waiting(const ServersQueueCfg *args);
 // the files of the tree recorded: those of `files`, and those recorded before
 void servers_check_files_append(const ServersQueueFilesCtx *args);
 
-// the texts of the files that the editor has open, by their keys with their paths (servers_files.c)
-extern Keyed g_servers_texts;
-// the parses as last read, by their keys with the hashes of their texts
-extern Keyed g_servers_parses;
-
-// the diagnostics of each file as its server last gave them (servers_emit.c). Each is a JSON
-// array by its key with its URI
-extern Keyed g_servers_published;
-// the findings of the checkers, by the key of the file. Each is a JSON object of the
-// array of each checker by its id, its ids in order, with the URI
-extern Keyed g_servers_checked;
-// the names that a build tool gives the file, by its key, one to a line
-extern Keyed g_servers_input;
-// what the family of each Python class sets, `class attribute` one to a line, by the key of the file
-extern Keyed g_servers_supplied;
-
 // the max bytes of a job of the servers: the text of a file and the report on it
 #define SERVERS_JOB_CAPACITY (SERVERS_LARGEST + (64ULL << 10u))
 
@@ -421,14 +387,14 @@ Lsp *servers_server(const ServersLanguageCtx *args);
 Lsp *servers_owner_get(const ServersPathLspCtx *args);
 // whether `server` gets the slices of the tree in place of files, as its spec says
 int servers_slicing(const ServersCtx *args);
-// the server that gets a slice of the file at `path`, referenced for the caller (servers_slices.c). Where it gets the
+// the server that gets a slice of the file at `path`, referenced for the caller (servers_start.c). Where it gets the
 // slices of the tree and the watcher let it go, it starts again. The file opens in it with its stored slice and the
 // text of the editor. The return is NULL where none has the file open and none starts
 Lsp *servers_owner_start(const ServersPathLspCtx *args);
 // the server to ask a request about the file at `path`, referenced for the caller. The return is NULL where none has it
 // open, or where its server gets it as slices. The call asks such a server for no more than the problems it publishes
 Lsp *servers_owner_answering(const ServersPathLspCtx *args);
-// an ask of `server` begun. Between it and its end, a server that gets the slices of the tree waits (servers_slices.c).
+// an ask of `server` begun. Between it and its end, a server that gets the slices of the tree waits (servers_start.c).
 //
 // A watcher lets those servers go once nothing waits on them, no slice owes its diagnostics, and the check of the tree
 // does not run. Each must also be quiet for as long as its asks of the last minute earn it. The watcher runs on a
@@ -447,18 +413,14 @@ void servers_language_forgotten(const ServersPathLspCtx *args);
 void servers_id_get(const ServersPathLanguageCtx *args);
 
 // the server of `spec`, started for the tree at `root` with the options and the environment that it takes, and
-// referenced once for the servers that run. The return is the server, or NULL with the reason (servers_launch.c)
+// referenced once for the servers that run. The return is the server, or NULL with the reason (servers_start.c)
 Lsp *servers_launch(const ServersRootCtx *args);
-// what a server sends with no request, with its context where it goes (servers_recv.c). That is the diagnostics of a
-// file, an edit to make, the settings that it requests, and the hints and tokens to request again
-void servers_recv(const LspRecvCfg *args);
 // The methods that servers_recv takes, SERVERS_METHODS of them. They are the five that it acts on and the two
 // of the capability window.workDoneProgress. The last two are the notifications of the window that the protocol grants
 // each server
 #define SERVERS_METHODS 9u
-extern const char *const g_servers_methods[SERVERS_METHODS];
 // a server stopped on a thread of its own, with its reference given back, or here where no thread is free
-// (servers_running.c)
+// (servers_start.c)
 void servers_stop_later(const ServersPathLspCtx *args);
 
 // `size` bytes of JSON, read into the tree of `read_state`, taken to their size. The call gives back the tree that it
@@ -482,9 +444,6 @@ void servers_path_write(const ServersPathErrMsgCtx *args);
 // `[{"path", "edits"}]`. The first edit of each file in the file comes first. A file made, moved or removed is not
 // among them (servers_edits.c)
 void servers_workspace_edit_get(const ServersJsonTreeOutCtx *args);
-// every file named `name` in the tree at `root`, outside the folders that a build writes, and at max six folders down.
-// The call sorts them, and writes them as a JSON array into `out` (servers_launch.c)
-void servers_projects_in(const ServersRootOutCtx *args);
 // the contents of a hover as Markdown, from any of the shapes that the protocol allows, with its characters as they are
 void servers_markdown_get(const ServersJsonOutCtx *args);
 // a completion item of the server, put among `items`
@@ -511,7 +470,7 @@ int servers_capable_command(const ServersServerCommandCtx *args);
 int servers_selection(const ServersPathErrMsgOutCtx *args);
 
 // the hash of `size` bytes of `text`, FNV-1a over its bytes. It tells whether what the call read of a text is still
-// what it reads (servers_parse.c)
+// what it reads (servers_start.c)
 unsigned long long servers_hash_get(const ServersReadStateCtx *args);
 
 // a file that the editor has open, `size` bytes of `text`, given to `server` as the slice of the tree for its view
@@ -543,7 +502,7 @@ int servers_slice_ranged_in(const ServersPathJsonCtx *args);
 char *servers_slice_diagnostics(const ServersPathSizeCtx *args);
 // the diagnostics that the server of the file at `path` last published. The call copies out the JSON array as the
 // store keeps it, as a job of the stores. The return is a cell counted to `owner` that the caller gives back, with its
-// size into `mapped_size`. It is NULL where the server published none (servers_emit.c)
+// size into `mapped_size`. It is NULL where the server published none (servers_start.c)
 char *servers_published_alloc(const ServersPathSizeCtx *args);
 // The slice of a window of a file that the check gives its server in slices (servers_slice.c)
 typedef struct ServersCut ServersCut;
@@ -568,39 +527,16 @@ int servers_cut_send(const ServersErrMsgServerCtx *args);
 
 // The text of a file in the editor goes into a temporary cell of the servers with a 0 after it, and its size into
 // `size`. The return is the cell, or NULL where the editor has no text or the pool cannot meet the cell. The call that
-// asks gives the cell back (servers_files.c)
+// asks gives the cell back (servers_start.c)
 char *servers_text_alloc(const ServersPathSizeTypeCtx *args);
-// the key of a file, into a line of PATH_MAX_LEN (servers_emit.c)
+// the key of a file, into a line of PATH_MAX_LEN (servers_start.c)
 void servers_key_get(const ServersPathKeyCtx *args);
 // the URI of a file, into a line of PATH_MAX_LEN
 void servers_uri_get(const ServersPathUriCtx *args);
-// the diagnostics of a file, passed on whole (servers_emit.c). First come those of its server, less some of its
-// reports. Those are the reports of an attribute that the family of a class sets, and of a name that a build tool gives
-// the file. Then come those of each checker
-void servers_emit_file(const ServersSinkKeyCtx *args);
-// the findings of a checker, stored, `[[path, [diagnostic]]]` (servers_findings.c). The call passes on the diagnostics
-// of each file whose findings changed. Where `always`, it passes on every file that they name, changed or the same, as
-// a file that the editor opens gets its findings
-void servers_findings_store(const ServersSizeCtx *args);
 // a path as it is in `tree`, its slashes forward, or whole where it is outside it or `tree` is NULL
 void servers_tree_path(const ServersPathErrMsgCtx *args);
-
-// the diagnostics of each file whose server reports that a class has no such attribute, passed on whole again
-// (servers_emit.c). The call does this as what the family of a class sets moves
-void servers_emit_reporting_attributes(const ServersSinkKeyCtx *args);
-
-// a file of `language` that the editor opens, passed to each plugin server that serves the language. The return is 1
-// where one took it (servers_plugins.c)
-int servers_plugins_open(const ServersPathSizeLanguageCtx *args);
-// the new text of the file, sent to each that has it open
-void servers_plugins_change(const ServersPathSizeLanguageCtx *args);
 // the close of the file, sent to each that has it open
 void servers_plugins_close(const ServersPathLspCtx *args);
-// the server of plugin `id`, referenced. The return is NULL with the reason where none runs (servers_plugins.c)
-Lsp *servers_plugin_get(const ServersErrMsgServerCtx *args);
-// the next plugin server from the place `at` that has `path` open, referenced, with the id of its plugin into `id`,
-// sized for NAME_MAX_LEN, and `at` moved past it. The return is NULL where no server remains
-Lsp *servers_plugin_owner_get(const ServersPathIdCtx *args);
 // the program that the server of a plugin starts as, found by its toolchain where `server` in `json` names one, into
 // `program` (servers_plugins_program.c). The folder that the call found it in goes into `folder`. Each holds
 // PATH_MAX_LEN bytes. The return is 1, or 0 with the reason
@@ -610,7 +546,7 @@ int servers_plugin_program(const ServersErrMsgJsonCtx *args);
 void servers_plugin_folder_append(const ServersTextCtx *args);
 // the arguments of `server`, put into `words` in the same way
 void servers_plugin_args(const ServersJsonServerCtx *args);
-// one file, checked with each checker named for its language, on a thread of its own (servers_checkers.c)
+// one file, checked with each checker named for its language, on a thread of its own (servers_start.c)
 void servers_run_checkers(const ServersPathSizeRootSinkCtx *args);
 // a file that impero reads itself, checked as its text is
 void servers_check_own(const ServersPathSizeRootSinkCtx *args);
@@ -618,13 +554,8 @@ void servers_check_own(const ServersPathSizeRootSinkCtx *args);
 void servers_check_tree_own(const ServersServersFilesCtx *args);
 // each checker that reads a whole tree, run over the tree as a job of the servers
 void servers_check_tree_with_checkers(const ServersServersFilesCtx *args);
-// whether impero reads the file at `path` itself, as a build file or as JSON by its schema (servers_own.c)
+// whether impero reads the file at `path` itself, as a build file or as JSON by its schema (servers_start.c)
 int servers_own_reads(const ServersPathSizeRootSinkCtx *args);
-// a run of the checker `id` over the file of `key`, counted. The return is its number. A later run of the same checker
-// over the same file replaces it (servers_checkers.c)
-unsigned long long servers_run_count(const ServersKeyCtx *args);
-// whether the run `run` is still the last
-int servers_run_last(const ServersKeyCtx *args);
 // whether the check of the tree is on (servers_check.c)
 int servers_check_on(void);
 
@@ -632,15 +563,12 @@ int servers_check_on(void);
 // references the server. The return is 1 where the check is on and took it, 0 where the caller closes it
 // (servers_check.c)
 int servers_check_allocs(const ServersPathLspCtx *args);
-// whether the check takes a file, and the editor does not (servers_check_one.c)
+// whether the check takes a file, and the editor does not (servers_start.c)
 int servers_check_open(const ServersUriCtx *args);
 // a file taken for the check, or let go
 void servers_check_open_set(const ServersUriCtx *args);
-// every file that the check took, let go of it (servers_check_one.c)
+// every file that the check took, let go of it (servers_start.c)
 void servers_check_open_clear(void);
-// each file that `server` has open and the check does not take, given to it again, thus it reads it against what
-// changed under it
-void servers_reread_open(const ServersServerCommandCtx *args);
 // the files of the tree that the check got, by their paths in the tree, each ended by a 0 (servers_check.c). They go in
 // a cell of their size counted to g_servers_owner, with their size into `size`. The return is the cell, or NULL
 // where the check is off or on another tree, or the call cannot take the cell
@@ -651,43 +579,20 @@ int servers_check_files_change(const ServersFilesCountCtx *args);
 // the files `paths`, `count` of them, each with its server, referenced for it, and its language, queued once each,
 // behind those that wait. Where none waits, the call tells the check that it finished. The return is `count`
 unsigned int servers_check_queue(const ServersCountCtx *args);
-// the files that the editor opens and the check took, let go of the check
-void servers_let_go_clear(const ServersKeyCheckerCtx *args);
 // the queue of the check made empty, and the files that it took let go, as another tree opens
 void servers_check_let_go(void);
 // the files of `files`, `count` of them, queued for the check of the tree, or their servers made to check their
 // projects. The return is how many wait
 unsigned int servers_check_files(const ServersServersFilesCtx *args);
-// the file at `path`, passed by the checker thread `checker` to its server as the disk stores it (servers_check_one.c).
+// the file at `path`, passed by the checker thread `checker` to its server as the disk stores it (servers_start.c).
 // Where the server gets the slices of the tree, the call passes a window of its slices at a time. The call queries the
 // server for its diagnostics. Where the server refuses the query, the call waits on it to give them. Then it lets the
 // file go, where the check still takes it. The call leaves a file that the editor has open to the editor
 void servers_check_one(const ServersPathSinkCtx *args);
-// the wait of the check on a file, by its key, which the first diagnostics of its server wake
-void servers_wake(const ServersKeyCheckerCtx *args);
-// the diagnostics `all`, `size` bytes, moved to the lines of the file of `key`. The checker that gathers its
-// diagnostics a window of its slices at a time takes them, in place of those of last time. Its wait wakes. The return
-// is 1, or 0 where no checker gathers them, and those who got them pass them on
-int servers_gather(const ServersSizeKeyCtx *args);
-// the collection of the diagnostics of the file of `key`, ended as the editor takes it
-void servers_gathering_end(const ServersKeyCheckerCtx *args);
-// whether the check lets go of a file whose diagnostics come empty, as it closes it. The return is 1 where the call
-// does not pass them on
-int servers_letting_go(const ServersKeyCheckerCtx *args);
 // the check of the servers set on or off, with where it reports how far it went (servers_check.c)
 void servers_check_set(const ServersSinkCtx *args);
 // how far the check went, read back with how many files wait
 void servers_check_count(const ServersOnCtx *args);
-// whether something woke that checker since
-int servers_was_wake(const ServersKeyCheckerCtx *args);
-// the file of `key`, let go as the check lets go of one
-void servers_let_go_get(const ServersKeyCheckerCtx *args);
-// whether a line that includes, imports or uses another names `size` bytes of `stem` as a word (servers_changed.c)
-int servers_line_names(const ServersSizeLengthCtx *args);
-// the attribute and the class that a report of a server names, where a class has no such attribute (servers_emit.c).
-// Pyright writes it as `Cannot access attribute "name" for class "Class*"`. Each comes with its size. The return is 1,
-// or 0 where the report is none
-int servers_attribute_get(const ServersLengthCtx *args);
 
 struct ServersPathCtx
 {
@@ -1285,15 +1190,6 @@ EMBED_TABLE_STORAGE ServersRootNsTable servers_root_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*recv)(const LspRecvCfg *args);
-} LspRecvNs;
-EMBED_TABLE_LAYOUT(LspRecvNs, recv);
-EMBED_TABLE_STORAGE LspRecvNs lsp_recv EMBED_UNUSED = {
-    .recv = servers_recv,
-};
-
-typedef struct
-{
     unsigned int (*read)(const ServersReadStateCtx *args);
     unsigned long long (*hash_get)(const ServersReadStateCtx *args);
 } ServersReadStateNs;
@@ -1354,15 +1250,6 @@ EMBED_TABLE_STORAGE ServersJsonTreeOutNs servers_json_tree_out_internal EMBED_UN
 
 typedef struct
 {
-    void (*projects_in)(const ServersRootOutCtx *args);
-} ServersRootOutNs;
-EMBED_TABLE_LAYOUT(ServersRootOutNs, projects_in);
-EMBED_TABLE_STORAGE ServersRootOutNs servers_root_out_internal EMBED_UNUSED = {
-    .projects_in = servers_projects_in,
-};
-
-typedef struct
-{
     void (*markdown_get)(const ServersJsonOutCtx *args);
 } ServersJsonOutNs;
 EMBED_TABLE_LAYOUT(ServersJsonOutNs, markdown_get);
@@ -1415,17 +1302,6 @@ EMBED_TABLE_LAYOUT(ServersServerNs, capable, capable_true);
 EMBED_TABLE_STORAGE ServersServerNs servers_server_internal EMBED_UNUSED = {
     .capable = servers_capable,
     .capable_true = servers_capable_true,
-};
-
-typedef struct
-{
-    int (*capable_command)(const ServersServerCommandCtx *args);
-    void (*reread_open)(const ServersServerCommandCtx *args);
-} ServersServerCommandNs;
-EMBED_TABLE_LAYOUT(ServersServerCommandNs, capable_command, reread_open);
-EMBED_TABLE_STORAGE ServersServerCommandNs servers_server_command_internal EMBED_UNUSED = {
-    .capable_command = servers_capable_command,
-    .reread_open = servers_reread_open,
 };
 
 typedef struct
@@ -1495,17 +1371,6 @@ EMBED_TABLE_STORAGE ServersPathSizeRootErrMsgNs servers_path_size_root_err_msg_i
 
 typedef struct
 {
-    int (*cut_send)(const ServersErrMsgServerCtx *args);
-    Lsp *(*plugin_get)(const ServersErrMsgServerCtx *args);
-} ServersErrMsgServerNs;
-EMBED_TABLE_LAYOUT(ServersErrMsgServerNs, cut_send, plugin_get);
-EMBED_TABLE_STORAGE ServersErrMsgServerNs servers_err_msg_server_internal EMBED_UNUSED = {
-    .cut_send = servers_cut_send,
-    .plugin_get = servers_plugin_get,
-};
-
-typedef struct
-{
     char *(*text_alloc)(const ServersPathSizeTypeCtx *args);
 } ServersPathSizeTypeInternalNs;
 EMBED_TABLE_LAYOUT(ServersPathSizeTypeInternalNs, text_alloc);
@@ -1533,26 +1398,6 @@ EMBED_TABLE_STORAGE ServersPathUriNs servers_path_uri_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*emit_file)(const ServersSinkKeyCtx *args);
-    void (*emit_reporting_attributes)(const ServersSinkKeyCtx *args);
-} ServersSinkKeyNs;
-EMBED_TABLE_LAYOUT(ServersSinkKeyNs, emit_file, emit_reporting_attributes);
-EMBED_TABLE_STORAGE ServersSinkKeyNs servers_sink_key_internal EMBED_UNUSED = {
-    .emit_file = servers_emit_file,
-    .emit_reporting_attributes = servers_emit_reporting_attributes,
-};
-
-typedef struct
-{
-    void (*findings_store)(const ServersSizeCtx *args);
-} ServersSizeNs;
-EMBED_TABLE_LAYOUT(ServersSizeNs, findings_store);
-EMBED_TABLE_STORAGE ServersSizeNs servers_size_internal EMBED_UNUSED = {
-    .findings_store = servers_findings_store,
-};
-
-typedef struct
-{
     void (*run_checkers)(const ServersPathSizeRootSinkCtx *args);
     void (*check_own)(const ServersPathSizeRootSinkCtx *args);
     int (*own_reads)(const ServersPathSizeRootSinkCtx *args);
@@ -1562,26 +1407,6 @@ EMBED_TABLE_STORAGE ServersPathSizeRootSinkNs servers_path_size_root_sink_intern
     .run_checkers = servers_run_checkers,
     .check_own = servers_check_own,
     .own_reads = servers_own_reads,
-};
-
-typedef struct
-{
-    int (*plugins_open)(const ServersPathSizeLanguageCtx *args);
-    void (*plugins_change)(const ServersPathSizeLanguageCtx *args);
-} ServersPathSizeLanguageNs;
-EMBED_TABLE_LAYOUT(ServersPathSizeLanguageNs, plugins_open, plugins_change);
-EMBED_TABLE_STORAGE ServersPathSizeLanguageNs servers_path_size_language_internal EMBED_UNUSED = {
-    .plugins_open = servers_plugins_open,
-    .plugins_change = servers_plugins_change,
-};
-
-typedef struct
-{
-    Lsp *(*plugin_owner_get)(const ServersPathIdCtx *args);
-} ServersPathIdNs;
-EMBED_TABLE_LAYOUT(ServersPathIdNs, plugin_owner_get);
-EMBED_TABLE_STORAGE ServersPathIdNs servers_path_id_internal EMBED_UNUSED = {
-    .plugin_owner_get = servers_plugin_owner_get,
 };
 
 typedef struct
@@ -1626,17 +1451,6 @@ EMBED_TABLE_STORAGE ServersFilesNs servers_files_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    unsigned long long (*run_count)(const ServersKeyCtx *args);
-    int (*run_last)(const ServersKeyCtx *args);
-} ServersKeyNs;
-EMBED_TABLE_LAYOUT(ServersKeyNs, run_count, run_last);
-EMBED_TABLE_STORAGE ServersKeyNs servers_key_internal EMBED_UNUSED = {
-    .run_count = servers_run_count,
-    .run_last = servers_run_last,
-};
-
-typedef struct
-{
     int (*check_open)(const ServersUriCtx *args);
     void (*check_open_set)(const ServersUriCtx *args);
 } ServersUriNs;
@@ -1675,39 +1489,11 @@ EMBED_TABLE_STORAGE ServersCountNs servers_count_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*let_go_clear)(const ServersKeyCheckerCtx *args);
-    void (*wake)(const ServersKeyCheckerCtx *args);
-    void (*gathering_end)(const ServersKeyCheckerCtx *args);
-    int (*letting_go)(const ServersKeyCheckerCtx *args);
-    int (*was_wake)(const ServersKeyCheckerCtx *args);
-    void (*let_go_get)(const ServersKeyCheckerCtx *args);
-} ServersKeyCheckerNs;
-EMBED_TABLE_LAYOUT(ServersKeyCheckerNs, let_go_clear, wake, gathering_end, letting_go, was_wake, let_go_get);
-EMBED_TABLE_STORAGE ServersKeyCheckerNs servers_key_checker_internal EMBED_UNUSED = {
-    .let_go_clear = servers_let_go_clear,
-    .wake = servers_wake,
-    .gathering_end = servers_gathering_end,
-    .letting_go = servers_letting_go,
-    .was_wake = servers_was_wake,
-    .let_go_get = servers_let_go_get,
-};
-
-typedef struct
-{
     void (*check_one)(const ServersPathSinkCtx *args);
 } ServersPathSinkNs;
 EMBED_TABLE_LAYOUT(ServersPathSinkNs, check_one);
 EMBED_TABLE_STORAGE ServersPathSinkNs servers_path_sink_internal EMBED_UNUSED = {
     .check_one = servers_check_one,
-};
-
-typedef struct
-{
-    int (*gather)(const ServersSizeKeyCtx *args);
-} ServersSizeKeyNs;
-EMBED_TABLE_LAYOUT(ServersSizeKeyNs, gather);
-EMBED_TABLE_STORAGE ServersSizeKeyNs servers_size_key_internal EMBED_UNUSED = {
-    .gather = servers_gather,
 };
 
 typedef struct
@@ -1726,24 +1512,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(ServersOnNs, check_count);
 EMBED_TABLE_STORAGE ServersOnNs servers_on_internal EMBED_UNUSED = {
     .check_count = servers_check_count,
-};
-
-typedef struct
-{
-    int (*line_names)(const ServersSizeLengthCtx *args);
-} ServersSizeLengthNs;
-EMBED_TABLE_LAYOUT(ServersSizeLengthNs, line_names);
-EMBED_TABLE_STORAGE ServersSizeLengthNs servers_size_length_internal EMBED_UNUSED = {
-    .line_names = servers_line_names,
-};
-
-typedef struct
-{
-    int (*attribute_get)(const ServersLengthCtx *args);
-} ServersLengthNs;
-EMBED_TABLE_LAYOUT(ServersLengthNs, attribute_get);
-EMBED_TABLE_STORAGE ServersLengthNs servers_length_internal EMBED_UNUSED = {
-    .attribute_get = servers_attribute_get,
 };
 
 #endif

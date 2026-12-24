@@ -5,9 +5,9 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/debug/debug.h"
-#include "ui/cli/src/debug/debug_internal.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/debug/debug_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -96,9 +96,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_watch/test_debug_watch.c");
-  run_test(test_a_data_id_past_its_room_watches_nothing_and_says_why, "test_a_data_id_past_its_room_watches_nothing_and_says_why", 111);
-  run_test(test_a_data_id_that_fits_goes_on_to_the_breakpoints_set, "test_a_data_id_that_fits_goes_on_to_the_breakpoints_set", 118);
-  run_test(test_an_answer_with_no_data_id_gives_the_adapters_reason, "test_an_answer_with_no_data_id_gives_the_adapters_reason", 126);
+  run_test(test_a_data_id_past_its_room_watches_nothing_and_says_why, "test_a_data_id_past_its_room_watches_nothing_and_says_why", 121);
+  run_test(test_a_data_id_that_fits_goes_on_to_the_breakpoints_set, "test_a_data_id_that_fits_goes_on_to_the_breakpoints_set", 128);
+  run_test(test_an_answer_with_no_data_id_gives_the_adapters_reason, "test_an_answer_with_no_data_id_gives_the_adapters_reason", 136);
 
   return UNITY_END();
 }

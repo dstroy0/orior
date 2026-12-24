@@ -4,17 +4,16 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/command_line/command_line_base.h"
-#include "ui/cli/src/debug/debug_internal.h"
+#include "includes/runner/runner.h"
+#include "includes/text/text.h"
+#include "includes/toolchains/toolchains.h"
+#include "includes/toolchains/toolchains_internal.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/runs/run_file.h"
-#include "includes/runner/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "includes/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
-#include "includes/toolchains/toolchains.h"
-#include "includes/toolchains/toolchains_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -127,17 +126,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_toolchains/test_toolchains.c");
-  run_test(test_c_rust_and_python_each_have_a_debugger, "test_c_rust_and_python_each_have_a_debugger", 80);
-  run_test(test_c_and_rust_have_a_build_and_python_does_not, "test_c_and_rust_have_a_build_and_python_does_not", 96);
-  run_test(test_each_formatter_names_a_language, "test_each_formatter_names_a_language", 132);
-  run_test(test_every_run_line_of_the_manifest_closes_its_placeholders, "test_every_run_line_of_the_manifest_closes_its_placeholders", 169);
-  run_test(test_the_jobs_need_git_bash_and_python, "test_the_jobs_need_git_bash_and_python", 233);
-  run_test(test_a_star_matches_the_run_after_it, "test_a_star_matches_the_run_after_it", 266);
-  run_test(test_a_star_matches_a_run_with_dots, "test_a_star_matches_a_run_with_dots", 272);
-  run_test(test_the_end_after_a_star_must_match, "test_the_end_after_a_star_must_match", 278);
-  run_test(test_versions_sort_as_numbers, "test_versions_sort_as_numbers", 284);
-  run_test(test_a_tool_in_a_chosen_folder_is_found_there_first, "test_a_tool_in_a_chosen_folder_is_found_there_first", 292);
-  run_test(test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems_or_any, "test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems_or_any", 330);
+  run_test(test_c_rust_and_python_each_have_a_debugger, "test_c_rust_and_python_each_have_a_debugger", 72);
+  run_test(test_c_and_rust_have_a_build_and_python_does_not, "test_c_and_rust_have_a_build_and_python_does_not", 88);
+  run_test(test_each_formatter_names_a_language, "test_each_formatter_names_a_language", 124);
+  run_test(test_every_run_line_of_the_manifest_closes_its_placeholders, "test_every_run_line_of_the_manifest_closes_its_placeholders", 161);
+  run_test(test_the_jobs_need_git_bash_and_python, "test_the_jobs_need_git_bash_and_python", 224);
+  run_test(test_a_star_matches_the_run_after_it, "test_a_star_matches_the_run_after_it", 257);
+  run_test(test_a_star_matches_a_run_with_dots, "test_a_star_matches_a_run_with_dots", 263);
+  run_test(test_the_end_after_a_star_must_match, "test_the_end_after_a_star_must_match", 269);
+  run_test(test_versions_sort_as_numbers, "test_versions_sort_as_numbers", 275);
+  run_test(test_a_tool_in_a_chosen_folder_is_found_there_first, "test_a_tool_in_a_chosen_folder_is_found_there_first", 283);
+  run_test(test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems_or_any, "test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems_or_any", 321);
 
   return UNITY_END();
 }

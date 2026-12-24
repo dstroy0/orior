@@ -52,20 +52,13 @@ typedef struct
     unsigned int below;
 } CliTreeBranch;
 
-// the folder that the tree reads, its top, written by a job of the tree as a tree opens (symbols.c)
-extern char g_cli_tree_root[PATH_MAX_LEN];
-// how many of the CLI_BRANCHES_MAX places the branches took (symbols_table.c)
-extern unsigned int g_cli_branch_count;
-// whether a walk goes (symbols.c)
-extern embed_atomic_u32 g_cli_tree_walking;
-
 // `run` with `context` run as one job of the tree, after the jobs pushed before it, and returned from as it ends.
 // A job that runs a job of the tree runs it at once (symbols.c)
 void cli_tree_run(void (*run)(void *context), void *context);
 
 // the branch at the place `file`, read into `branch_out`. The caller runs in a job of the tree for this call and
 // each below
-// (symbols_table.c)
+// (symbols.c)
 void cli_branch_read(const CliSymbolsTreeAtCfg *args);
 // `branch` written at the place `file`
 void cli_branch_write(const CliSymbolsTreeAtCfg *args);
@@ -78,20 +71,11 @@ const char *cli_branch_copy_path(const CliSymbolsTreeBranchScratchCfg *args);
 const CliDeclaration *cli_branch_copy_declarations(const CliSymbolsTreeBranchScratchCfg *args);
 // a stored file's path, copied into `path`, sized for PATH_MAX_LEN
 void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args);
-// a cell's bytes, counted toward the largest stored
-void cli_branch_cell_count(const CliSymbolsTreeCfg *args);
 // the branch of `path` found, joined where none is, with every folder down to it joined as it goes, a cell of its path
 // alone. Its place, or CLI_BRANCHES_MAX where the table or the cells cannot meet it
 unsigned int cli_branch_get(const CliSymbolsTreePathCfg *args);
 // the place of a path's branch, CLI_BRANCHES_MAX where the tree stores none
 unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args);
-// a branch let go: its place taken out of the paths' table and its cell given back. Each folder over it left with
-// nothing under it goes in turn
-void cli_branch_leave(const CliSymbolsTreeFileCfg *args);
-// the found files, how many and the bytes of their paths with their ends
-void cli_branch_files_count(const CliSymbolsTreeCountCfg *args);
-// every branch let go with the table's cells
-void cli_tree_clear(void);
 
 struct CliSymbolsTreeBranchScratchCfg
 {
@@ -167,15 +151,6 @@ EMBED_TABLE_STORAGE CliSymbolsTreeBranchPathNs cli_symbols_tree_branch_path EMBE
 
 typedef struct
 {
-    void (*branch_cell_count)(const CliSymbolsTreeCfg *args);
-} CliSymbolsTreeNs;
-EMBED_TABLE_LAYOUT(CliSymbolsTreeNs, branch_cell_count);
-EMBED_TABLE_STORAGE CliSymbolsTreeNs cli_symbols_tree EMBED_UNUSED = {
-    .branch_cell_count = cli_branch_cell_count,
-};
-
-typedef struct
-{
     unsigned int (*branch_get)(const CliSymbolsTreePathCfg *args);
     unsigned int (*branch_exists)(const CliSymbolsTreePathCfg *args);
 } CliSymbolsTreePathNs;
@@ -183,24 +158,6 @@ EMBED_TABLE_LAYOUT(CliSymbolsTreePathNs, branch_get, branch_exists);
 EMBED_TABLE_STORAGE CliSymbolsTreePathNs cli_symbols_tree_path EMBED_UNUSED = {
     .branch_get = cli_branch_get,
     .branch_exists = cli_branch_exists,
-};
-
-typedef struct
-{
-    void (*branch_leave)(const CliSymbolsTreeFileCfg *args);
-} CliSymbolsTreeFileNs;
-EMBED_TABLE_LAYOUT(CliSymbolsTreeFileNs, branch_leave);
-EMBED_TABLE_STORAGE CliSymbolsTreeFileNs cli_symbols_tree_file EMBED_UNUSED = {
-    .branch_leave = cli_branch_leave,
-};
-
-typedef struct
-{
-    void (*branch_files_count)(const CliSymbolsTreeCountCfg *args);
-} CliSymbolsTreeCountNs;
-EMBED_TABLE_LAYOUT(CliSymbolsTreeCountNs, branch_files_count);
-EMBED_TABLE_STORAGE CliSymbolsTreeCountNs cli_symbols_tree_count EMBED_UNUSED = {
-    .branch_files_count = cli_branch_files_count,
 };
 
 #endif
