@@ -1,0 +1,186 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_change_test.c: the check of the changes of the setup of a skeleton, with no editor. Each check puts the run
+// of a change into a text, and it compares the text after the change
+#include "../../../../../includes/platform/platform.h"
+#include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/skeleton/skeleton_change.h"
+#include "../cli/cli_check.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
+// the bytes of a text of this check at most
+#define TEXT_BYTES 1024u
+
+void r2d_said(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+}
+
+int r2d_refused(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+    return 1;
+}
+
+static const char s_bones[] =
+    "skeleton o\nfps 30\nbone root\nbone root.arm x 4\nslot root.arm.hand attachment fist\n"
+    "skin default\nattachment root.arm.hand.fist region\nrect 0 0 4 4 color ffffffff\nend\nend\n";
+static const char s_plays[] = "skeleton o\nfps 30\nbone root\nanimation walk\ntime 0\nroot.rotate(deg 0)\ntime 0.1\n"
+                              "root.rotate(deg 0)\nend\nanimation run\ntime 0\nroot.rotate(deg 5)\nend\n";
+
+// the text after the last change
+static char s_made[TEXT_BYTES];
+
+// the count of the bytes of `text`
+static size_t text_length(const char *text)
+{
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = TEXT_BYTES);
+}
+
+// The change `use` of `context` made from the text `text`, and its run put into the text after the change. The answer
+// is the line that the cursor takes, 0 for no change
+static unsigned int changed(const char *text, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
+                            void *context, R2dSkeletonRun *run)
+{
+    R2dSkeletonRunUse used = {.use = use, .context = context, .run = run, .owner = g_view_owner};
+    s_made[0] = '\0';
+    r2d_skeleton_run_used(&(EachTextLengthCfg){.text = text, .length = text_length(text), .context = &used});
+    if (used.read && (run->line != 0u))
+    {
+        const char *ends[2];
+        for (unsigned int at = 0u; at < 2u; at += 1u)
+        {
+            const char *walk = text;
+            for (unsigned long long line = 0ULL; line < run->ends[at].line; line += 1ULL)
+            {
+                walk = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = walk, .val = '\n',
+                                                .bytes = text_length(walk)) +
+                       1;
+            }
+            // each character of these texts has one byte, and a column is thus a count of bytes
+            ends[at] = walk + run->ends[at].col;
+        }
+        VerbaLinea out = mmgr_line_over(s_made, sizeof(s_made));
+        // the ends of a run are in the text, the first one before the last
+        (void)mmgr_line_put_n(&out, text, (size_t)(ends[0] - text));
+        (void)mmgr_line_put_n(&out, run->cell, run->bytes);
+        (void)mmgr_line_put(&out, ends[1]);
+        (void)mmgr_line_finish(&out);
+    }
+    if (run->cell != NULL)
+    {
+        g_platform_guard->buf_release(run->cell, g_view_owner);
+        run->cell = NULL;
+    }
+    return run->line;
+}
+
+// 1 where the text after the last change holds `part`
+static int made_has(const char *part)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_made, .cap = sizeof(s_made), .other = part,
+                      .other_len = text_length(part)) != EMBED_FALSE;
+}
+
+static void blocks_checked(void)
+{
+    R2dSkeletonChangeBlock skin = {.slot = REDDO2D_NONE, .block_made = reddo2d_edit.skin_made};
+    const unsigned int line = changed(s_bones, r2d_skeleton_change.block, &skin, &skin.run);
+    cli_check((line != 0u) && made_has("\nskin skin"), "a block of a new skin goes into the text");
+    R2dSkeletonChangeBlock open = {.slot = REDDO2D_NONE, .block_made = reddo2d_edit_animation.made};
+    cli_check((changed("skeleton o\nbone root", r2d_skeleton_change.block, &open, &open.run) == 3u) &&
+                  made_has("bone root\nanimation "),
+              "a text with no line break at its end takes one before the block");
+}
+
+static void words_checked(void)
+{
+    R2dSkeletonChangeWord none = {.slot = 0u, .attachment = REDDO2D_NONE};
+    cli_check((changed(s_bones, r2d_skeleton_change.word, &none, &none.run) == 5u) &&
+                  made_has("\nslot root.arm.hand\nskin default"),
+              "a slot with no attachment loses the key");
+    R2dSkeletonChangeWord blend = {.slot = 0u, .attachment = REDDO2D_NONE, .key_word = "blend", .word = "screen"};
+    cli_check((changed(s_bones, r2d_skeleton_change.word, &blend, &blend.run) == 5u) && made_has(" blend screen\n"),
+              "a key of a slot takes its word");
+    R2dSkeletonChangeWord line = {
+        .slot = REDDO2D_NONE, .attachment = REDDO2D_NONE, .key_word = "length", .word = "9", .line = 4u};
+    cli_check((changed(s_bones, r2d_skeleton_change.word, &line, &line.run) == 4u) &&
+                  made_has("\nbone root.arm x 4 length 9\nslot"),
+              "a line takes the key in place of a slot");
+    R2dSkeletonChangeWord past = {.slot = 7u, .attachment = REDDO2D_NONE};
+    cli_check(changed(s_bones, r2d_skeleton_change.word, &past, &past.run) == 0u,
+              "a slot past the table changes nothing");
+}
+
+static void bones_checked(void)
+{
+    static R2dSkeletonBonesSet s_set;
+    s_set.line = 4u;
+    s_set.count = 1u;
+    s_set.bones[0] = 1u;
+    s_set.values[0] = (Reddo2dPoseValues){.x = 7.0f, .scale_x = 1.0f, .scale_y = 1.0f};
+    s_set.changed[0] = REDDO2D_EDIT_BIT(REDDO2D_BONE_X);
+    R2dSkeletonChangeBones bones = {.set = &s_set};
+    cli_check((changed(s_bones, r2d_skeleton_change.bones, &bones, &bones.run) == 4u) &&
+                  made_has("\nbone root\nbone root.arm x 7\nslot"),
+              "a bone takes its new value on its line");
+    R2dSkeletonChangeAttachment box = {.type = REDDO2D_ATTACHMENT_BOUNDINGBOX, .slot = REDDO2D_NONE, .bone = 0u};
+    cli_check((changed(s_bones, r2d_skeleton_change.attachment, &box, &box.run) != 0u) && made_has(" boundingbox"),
+              "a new attachment goes into the text");
+    R2dSkeletonChangeAttachment linked = {.type = REDDO2D_ATTACHMENT_LINKEDMESH, .line = 3u};
+    cli_check(changed(s_bones, r2d_skeleton_change.attachment, &linked, &linked.run) == 0u,
+              "a linked mesh with no mesh changes nothing");
+}
+
+static void animations_checked(void)
+{
+    const unsigned int nodes[2] = {REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, 0u),
+                                   REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_ANIMATION, 1u)};
+    R2dSkeletonChangeAnimations both = {.nodes = nodes, .count = 2u, .lead = 1u};
+    cli_check((changed(s_plays, r2d_skeleton_change.layered, &both, &both.run) == 4u) &&
+                  made_has("animation walk layered true\n") && made_has("animation run layered true\ntime 0\n"),
+              "each selected animation takes the state of the lead one");
+    R2dSkeletonChangeAnimations clean = {.nodes = nodes, .count = 1u, .lead = 0u};
+    cli_check((changed(s_plays, r2d_skeleton_change.cleaned, &clean, &clean.run) != 0u) &&
+                  !made_has("time 0\nroot.rotate(deg 0)") && made_has("time 0.1\nroot.rotate(deg 0)") &&
+                  made_has("root.rotate(deg 5)"),
+              "Clean Up takes the keys out of the selected animation alone");
+    const unsigned int bone = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u);
+    R2dSkeletonChangeAnimations other = {.nodes = &bone, .count = 1u, .lead = 0u};
+    cli_check((changed(s_plays, r2d_skeleton_change.layered, &other, &other.run) == 0u) &&
+                  (changed(s_plays, r2d_skeleton_change.cleaned, &other, &other.run) == 0u),
+              "a node of another kind changes nothing");
+}
+
+static void numbers_checked(void)
+{
+    R2dSkeletonChangeRate rate = {.fps = 60.0};
+    cli_check((changed(s_plays, r2d_skeleton_change.rate, &rate, &rate.run) != 0u) && made_has("\nfps 60\n"),
+              "the text takes the Timeline FPS");
+    R2dSkeletonChangeTint tint = {.slot = 0u, .tint = 1u};
+    cli_check((changed(s_bones, r2d_skeleton_change.tint, &tint, &tint.run) == 5u) && made_has(" dark "),
+              "Tint Black gives the slot its dark color");
+    static const char s_two[] = "skeleton o\nbone root\nbone root.a length 4\nbone root.b x 3\n"
+                                "transform one bones root.a target root.b\ntransform two bones root.a target root.b\n";
+    R2dSkeletonChangeOrder order = {.moved = 1u, .before = 0u};
+    cli_check((changed(s_two, r2d_skeleton_change.order, &order, &order.run) == 6u) && made_has(" order "),
+              "a constraint goes before another one");
+    R2dSkeletonChangeOrder empty = {.moved = REDDO2D_NONE, .before = REDDO2D_NONE};
+    cli_check(changed(s_bones, r2d_skeleton_change.order, &empty, &empty.run) == 0u,
+              "a skeleton with no constraint has no order");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(1u << 26u);
+    blocks_checked();
+    words_checked();
+    bones_checked();
+    animations_checked();
+    numbers_checked();
+    return cli_on_check();
+}

@@ -48,6 +48,7 @@ void r2d_skeleton_run_used(const EachTextLengthCfg *args)
     {
         used->run->text = args->text;
         used->run->length = args->length;
+        used->run->owner = used->owner;
     }
     used->read = EMBED_CALL(r2d_skeleton_run_read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
                             .use = used->use, .context = used->context, .owner = used->owner);

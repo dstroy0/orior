@@ -114,3 +114,28 @@ void constraint_order_settled(const Reddo2dSkeleton *skeleton, unsigned int *ord
         left &= ~(1ULL << next);
     }
 }
+
+int constraint_order_moved(unsigned int *order, unsigned int count, unsigned int moved, unsigned int before)
+{
+    unsigned int from = 0u;
+    while ((from < count) && (order[from] != moved))
+    {
+        from += 1u;
+    }
+    if (from == count)
+    {
+        return 0;
+    }
+    // the constraints after it close its place, and those from the other one on make room
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = &order[from], .src = &order[from + 1u],
+               .bytes = (size_t)(count - from - 1u) * sizeof(order[0]));
+    unsigned int to = 0u;
+    while ((to < (count - 1u)) && (order[to] != before))
+    {
+        to += 1u;
+    }
+    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = &order[to + 1u], .src = &order[to],
+               .bytes = (size_t)(count - to - 1u) * sizeof(order[0]));
+    order[to] = moved;
+    return 1;
+}

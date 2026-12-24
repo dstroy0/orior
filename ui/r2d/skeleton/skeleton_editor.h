@@ -46,9 +46,11 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
+#include "skeleton_color.h"
 #include "skeleton_constraint_rule.h"
 #include "skeleton_curves.h"
 #include "skeleton_filter.h"
+#include "skeleton_number.h"
 #include "skeleton_tree_row.h"
 
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
@@ -226,20 +228,7 @@ typedef struct
     unsigned int held;
 } R2dSkeletonListsShown;
 
-// The Slot Color view of Spine. Its numbers are the hue, the saturation and the brightness, then red, green, blue and
-// the alpha. The first six have a radio button, and the bar shows the number of the one that is on. The area shows the
-// two others of its three. The last field has the hex digits
-#define R2D_SKELETON_TINT_HUE 0u
-#define R2D_SKELETON_TINT_SATURATION 1u
-#define R2D_SKELETON_TINT_BRIGHTNESS 2u
-#define R2D_SKELETON_TINT_RED 3u
-#define R2D_SKELETON_TINT_GREEN 4u
-#define R2D_SKELETON_TINT_BLUE 5u
-#define R2D_SKELETON_TINT_CHANNELS 6u
-#define R2D_SKELETON_TINT_ALPHA 6u
-#define R2D_SKELETON_TINT_HEX 7u
-#define R2D_SKELETON_TINT_FIELDS 8u
-// what a press of the view holds: the bar of the alpha, the area, or the bar of the channel
+// what a press of Slot Color holds: the bar of the alpha, the area, or the bar of the channel
 #define R2D_SKELETON_TINT_HELD_ALPHA 0u
 #define R2D_SKELETON_TINT_HELD_AREA 1u
 #define R2D_SKELETON_TINT_HELD_BAR 2u
@@ -623,7 +612,6 @@ typedef struct
 #define R2D_SKELETON_FIELD_SLIDER (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
 #define R2D_SKELETON_SLIDER(pane_, at_) (R2D_SKELETON_FIELD_SLIDER + ((pane_) * R2D_SKELETON_PANE_SLIDERS) + (at_))
 #define R2D_SKELETON_FIELD_DIGITS 7u
-#define R2D_SKELETON_FIELD_BYTES 24u
 // the bytes of the string and of the audio path of an event, with the end
 #define R2D_SKELETON_FIELD_LONG 256u
 
@@ -2276,8 +2264,6 @@ int r2d_skeleton_bone_color_iconed(const R2dSkeletonEditorCfg *args);
 void r2d_skeleton_bone_color_pressed(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_bone_color_held(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_bone_color_dragged(const R2dSkeletonEditorCfg *args);
-// the color 0xRRGGBB of the hue `place`, the saturation `x` and the value `y`, each from 0 to 1
-unsigned int r2d_skeleton_bone_color_made(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -2286,16 +2272,14 @@ typedef struct
     void (*pressed)(const R2dSkeletonEditorCfg *args);
     int (*held)(const R2dSkeletonEditorCfg *args);
     int (*dragged)(const R2dSkeletonEditorCfg *args);
-    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonBoneColorNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonBoneColorNs, opened, iconed, pressed, held, dragged, made);
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneColorNs, opened, iconed, pressed, held, dragged);
 EMBED_TABLE_STORAGE R2dSkeletonBoneColorNs r2d_skeleton_bone_color EMBED_UNUSED = {
     .opened = r2d_skeleton_bone_color_opened,
     .iconed = r2d_skeleton_bone_color_iconed,
     .pressed = r2d_skeleton_bone_color_pressed,
     .held = r2d_skeleton_bone_color_held,
     .dragged = r2d_skeleton_bone_color_dragged,
-    .made = r2d_skeleton_bone_color_made,
 };
 
 // The pane of Split of Spine opened for the selected bones, or closed (skeleton_editor.c). The next calls
@@ -2822,10 +2806,6 @@ EMBED_TABLE_STORAGE R2dSkeletonListsNs r2d_skeleton_lists EMBED_UNUSED = {
     .moved = r2d_skeleton_lists_moved,
 };
 
-// The color 0xRRGGBB of the place `x`, `y` of the area of Slot Color, from 0 to 1 and from the top left. The channel
-// `at` has the number `place`, from 0 to 1. For the brightness the area is a wheel, with the hue round it and the
-// saturation from its middle (skeleton_editor.c)
-unsigned int r2d_skeleton_tint_made(const R2dSkeletonEditorCfg *args);
 // the channel `at` on the bar of Slot Color, and its numbers shown or hidden (skeleton_editor.c)
 void r2d_skeleton_tint_channeled(const R2dSkeletonEditorCfg *args);
 void r2d_skeleton_tint_sized(const R2dSkeletonEditorCfg *args);
@@ -2839,16 +2819,14 @@ unsigned int r2d_skeleton_tint_held(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
-    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
     void (*channeled)(const R2dSkeletonEditorCfg *args);
     void (*sized)(const R2dSkeletonEditorCfg *args);
     void (*pressed)(const R2dSkeletonEditorCfg *args);
     int (*dragged)(const R2dSkeletonEditorCfg *args);
     unsigned int (*held)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTintNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTintNs, made, channeled, sized, pressed, dragged, held);
+EMBED_TABLE_LAYOUT(R2dSkeletonTintNs, channeled, sized, pressed, dragged, held);
 EMBED_TABLE_STORAGE R2dSkeletonTintNs r2d_skeleton_tint EMBED_UNUSED = {
-    .made = r2d_skeleton_tint_made,
     .channeled = r2d_skeleton_tint_channeled,
     .sized = r2d_skeleton_tint_sized,
     .pressed = r2d_skeleton_tint_pressed,

@@ -13,7 +13,8 @@ typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
 
 // A run of the text of a view that takes the place of some lines. First come the text of the view and its length. Then
 // come the temporary cell of the run with the bytes in it, and the two ends of the lines. Then comes the line from 1
-// that the cursor takes, 0 where the text does not change. Last is the step of undo of the run, one of VIEW_DRAG_*
+// that the cursor takes, 0 where the text does not change. The step of undo of the run follows, one of VIEW_DRAG_*.
+// Last is the owner of the cell
 typedef struct
 {
     const char *text;
@@ -23,10 +24,11 @@ typedef struct
     Position ends[2];
     unsigned int line;
     unsigned int drag;
+    const CellOwner *owner;
 } R2dSkeletonRun;
 
-// A use of the skeleton of a text, with its context. The run `run` takes the text first, NULL for a use with no run.
-// The cell of the skeleton comes from `owner`. `read` then is 1 where the text reads as a skeleton
+// A use of the skeleton of a text, with its context. The run `run` takes the text and the owner first, NULL for a use
+// with no run. The cell of the skeleton comes from `owner`. `read` then is 1 where the text reads as a skeleton
 typedef struct
 {
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);

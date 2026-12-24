@@ -63,8 +63,8 @@ static void tint_area_followed(int side, unsigned int channel, float bar)
         {
             const float across = (float)x / last;
             const float down = (float)y / last;
-            const Color color = EMBED_CALL(r2d_skeleton_tint.made, R2dSkeletonEditorCfg, .at = channel, .x = across,
-                                           .y = down, .place = bar);
+            const Color color = EMBED_CALL(r2d_skeleton_color.area, R2dSkeletonColorCfg, .field = channel, .x = across,
+                                           .y = down, .number = bar);
             // the pixel at the edge of the wheel has a part of the color
             const float reach = arith_hypot_f32((2.0f * across) - 1.0f, (2.0f * down) - 1.0f);
             const float inside = arith_clamp_f32(((1.0f - reach) * last * 0.5f) + 0.5f, 0.0f, 1.0f);
@@ -211,8 +211,8 @@ static void tint_bar_draw(const SkeletonviewCtx *args, int alphas)
                        .color = tint->color >> 8u, .at = (unsigned int)(arith_max_f32(1.0f - down, 0.0f) * 255.0f));
             continue;
         }
-        const Color color = EMBED_CALL(r2d_skeleton_tint.made, R2dSkeletonEditorCfg, .at = tint->channel,
-                                       .x = tint->mark[0], .y = tint->mark[1], .place = number);
+        const Color color = EMBED_CALL(r2d_skeleton_color.area, R2dSkeletonColorCfg, .field = tint->channel,
+                                       .x = tint->mark[0], .y = tint->mark[1], .number = number);
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = args->work, .rect = cell, .color = color | 0xff000000u);
     }
     // a byte fits a float

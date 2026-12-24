@@ -315,8 +315,9 @@ static void pane_alpha_draw(const SkeletonviewCtx *args)
     const R2dSkeletonPickerShown *const picker = &args->shown->picker;
     const Rect bar = args->laid->bone_pane[R2D_SKELETONVIEW_BONE_PANE_ALPHA];
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = PANE_CELL);
-    const Color color = EMBED_CALL(r2d_skeleton_bone_color.made, R2dSkeletonEditorCfg, .place = picker->hue,
-                                   .x = picker->saturation, .y = picker->value);
+    const Color color =
+        EMBED_CALL(r2d_skeleton_color.rgb, R2dSkeletonColorCfg,
+                   .pick = {.hue = picker->hue, .saturation = picker->saturation, .value = picker->value});
     for (int y = 0; y < bar.height; y += 2 * side)
     {
         const int high = ((y + (2 * side)) < bar.height) ? (2 * side) : (bar.height - y);
@@ -353,14 +354,15 @@ static void pane_picker_draw(const SkeletonviewCtx *args)
         for (int x = 0; x < square.width; x += side)
         {
             const int wide = ((x + side) < square.width) ? side : (square.width - x);
-            const Color color =
-                0xff000000u | EMBED_CALL(r2d_skeleton_bone_color.made, R2dSkeletonEditorCfg, .place = picker->hue,
-                                         .x = (float)x / (float)square.width, .y = 1.0f - down);
+            const Color color = 0xff000000u | EMBED_CALL(r2d_skeleton_color.rgb, R2dSkeletonColorCfg,
+                                                         .pick = {.hue = picker->hue,
+                                                                  .saturation = (float)x / (float)square.width,
+                                                                  .value = 1.0f - down});
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                        .rect = (Rect){square.x + x, square.y + y, wide, high}, .color = color);
         }
-        const Color turned = 0xff000000u | EMBED_CALL(r2d_skeleton_bone_color.made, R2dSkeletonEditorCfg, .place = down,
-                                                      .x = 1.0f, .y = 1.0f);
+        const Color turned = 0xff000000u | EMBED_CALL(r2d_skeleton_color.rgb, R2dSkeletonColorCfg,
+                                                      .pick = {.hue = down, .saturation = 1.0f, .value = 1.0f});
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){hue.x, hue.y + y, hue.width, high},
                    .color = turned);
     }
