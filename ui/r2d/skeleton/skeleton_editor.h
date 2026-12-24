@@ -55,8 +55,10 @@
 #include "skeleton_ghost.h"
 #include "skeleton_key_put.h"
 #include "skeleton_number.h"
+#include "skeleton_replace.h"
 #include "skeleton_sheet_key.h"
 #include "skeleton_take.h"
+#include "skeleton_tree_edit.h"
 #include "skeleton_tree_row.h"
 #include "skeleton_value_field.h"
 
@@ -67,11 +69,10 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 // The rows of the tree at most: its groups, and the most records of each kind that a skeleton holds. An attachment
 // can show twice, as a placeholder and under it, and the active skin can have a row under each placeholder. Each skin
 // can show the names of its keys, at most the words of a statement less 2. The editor takes a cell at the count of the
-// rows of the file. Then the deepest depth of a row
+// rows of the file
 #define R2D_SKELETON_EDITOR_TREE_ROWS                                                                                  \
     (REDDO2D_TREE_GROUPS + REDDO2D_BONES + (2u * REDDO2D_SLOTS) + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +         \
      REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)))
-#define R2D_SKELETON_EDITOR_TREE_DEEPEST 16u
 
 // the modes of the editor
 #define R2D_SKELETON_EDITOR_SETUP 0u
@@ -553,35 +554,6 @@ typedef struct
 #define R2D_SKELETON_FIELD_SLIDER (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
 #define R2D_SKELETON_SLIDER(pane_, at_) (R2D_SKELETON_FIELD_SLIDER + ((pane_) * R2D_SKELETON_PANE_SLIDERS) + (at_))
 #define R2D_SKELETON_FIELD_DIGITS 7u
-// the bytes of the string and of the audio path of an event, with the end
-#define R2D_SKELETON_FIELD_LONG R2D_SKELETON_EVENT_BYTES
-
-// The options of Find and replace, each the place of its bit, and their count. In order they are `Match case`,
-// `First occurence`, `Regular expression`, `Unused` and `Missing images`
-#define R2D_SKELETON_REPLACE_CASE 0u
-#define R2D_SKELETON_REPLACE_FIRST 1u
-#define R2D_SKELETON_REPLACE_REGEX 2u
-#define R2D_SKELETON_REPLACE_UNUSED 3u
-#define R2D_SKELETON_REPLACE_MISSING 4u
-#define R2D_SKELETON_REPLACE_OPTIONS 5u
-// its scopes, and their count: Entire project, Tree selection and Current skin
-#define R2D_SKELETON_REPLACE_PROJECT 0u
-#define R2D_SKELETON_REPLACE_SELECTION 1u
-#define R2D_SKELETON_REPLACE_SKIN 2u
-#define R2D_SKELETON_REPLACE_SCOPES 3u
-// the matches that the pane has room for
-#define R2D_SKELETON_REPLACE_ROWS 14u
-
-// A match of Find and replace: its name, and the name after the replace. Then come whether its check is on, whether the
-// replace changes the name, and whether the new name can go
-typedef struct
-{
-    char name[REDDO2D_CHAIN_BYTES];
-    char made[REDDO2D_CHAIN_BYTES];
-    int on;
-    int changes;
-    int fits;
-} R2dSkeletonReplaceRow;
 
 // The pane of Find and replace: whether it is open, its two texts, the bits of its options, and its scope. Then come
 // whether it looks at the paths, and the bits of its types (edit_tree.h). `wrong` is 1 where its regular expression
@@ -839,16 +811,6 @@ typedef struct
 } R2dSkeletonWire;
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
-
-// The edits of the selected nodes of the tree, in the order of their buttons in the Inspector. Then come the options of
-// their panes: Delete placeholders, Rename slot, Rename attachment and Keep image path. Duplicate keys, Duplicate
-// constraints and Duplicate bones and targets follow
-#define R2D_SKELETON_TREE_NONE 0u
-#define R2D_SKELETON_TREE_DUPLICATE 1u
-#define R2D_SKELETON_TREE_RENAME 2u
-#define R2D_SKELETON_TREE_DELETE 3u
-#define R2D_SKELETON_TREE_ACTIONS 4u
-#define R2D_SKELETON_TREE_OPTIONS 7u
 
 // The pane of an edit of the tree. First come the edit that is open, and a bit for each edit that the selection takes.
 // Then come a bit for each option that the pane shows, and a bit for each one that is on. The name of the node follows,

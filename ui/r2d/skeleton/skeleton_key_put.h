@@ -28,6 +28,8 @@ _Static_assert((R2D_SKELETON_KEY_AXIS(REDDO2D_TIMELINE_TRANSLATE) == 0u) &&
 #define R2D_SKELETON_SEQUENCE_VALUES (REDDO2D_SEQUENCE_DELAY + 1u)
 // the bytes of the string of an event at most
 #define R2D_SKELETON_EVENT_BYTES 256u
+// the bytes of the text of a long field, with its end
+#define R2D_SKELETON_FIELD_LONG R2D_SKELETON_EVENT_BYTES
 
 // The values of an event: its numbers at REDDO2D_EVENT_INT to REDDO2D_EVENT_BALANCE, and its string with a 0 at its
 // end. `whole` is 0 for a string past the room, which no edit takes

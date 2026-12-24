@@ -7,7 +7,6 @@
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/command_line_base_calls.h"
-#include "../../../includes/compositor/compositor_internal.h"
 #include "../../../includes/editor/document.h"
 #include "../../../includes/editor/view.h"
 #include "../../../includes/platform/platform.h"
@@ -25,7 +24,6 @@
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/reddo/reddo2d/warning.h"
-#include "../../../includes/regexp/regexp.h"
 #include "../../../includes/text/text.h"
 #include "../console.h"
 #include "skeleton_bits.h"
@@ -40,9 +38,9 @@
 #include "skeleton_sorted.h"
 #include "skeleton_timeline_key.h"
 #include "skeleton_transform_copy.h"
+#include "skeleton_tree_fold.h"
 #include "skeleton_tree_search.h"
 
-#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "clz/clz.h"
 #include "memoria_operor/memoria_operor.h"
@@ -534,19 +532,10 @@ static void skeleton_editor_tree_read(void);
 // The rows read again where the text changed since their last read. An undo can give back a text that the store has,
 // and no bake comes for it. 1 where the rows changed (skeleton_editor.c)
 static int skeleton_editor_tree_followed(void);
-// the sorted identities of the rows of the tree with a state to keep, in a temporary cell, NULL for none
-typedef struct
-{
-    unsigned long long *ids;
-    unsigned int count;
-} SkeletonFolds;
-// The closed rows of the tree on show taken before a read makes its rows again. With `hidden` at 1, they are the rows
-// whose visibility dot is off. The put gives each new row its identity and its two states, and lists the rows on show.
-// The end gives the cell back (skeleton_editor.c)
-static SkeletonFolds skeleton_editor_folds_taken(unsigned int state);
-static void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden,
-                                      const SkeletonFolds *taken);
-static void skeleton_editor_folds_ended(const SkeletonFolds *folds);
+// The states of the rows of the tree on show taken before a read makes its rows again. The put gives each new row its
+// identity and its states from `folds`, and lists the rows on show (skeleton_editor.c)
+static R2dSkeletonFolds skeleton_editor_folds_taken(void);
+static void skeleton_editor_folds_put(const R2dSkeletonFolds *folds);
 // the properties of each bone of `skeleton` read, as the text gives them (skeleton_editor.c)
 static void skeleton_editor_bone_keys_read(const Reddo2dSkeleton *skeleton);
 // the properties of the bone of the cursor into `shown_out` (skeleton_editor.c)
@@ -7177,15 +7166,6 @@ unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
 // pane. The pane of Delete says what else goes. Rename asks for each node in turn, and each name is one step of undo.
 // Duplicate selects the new nodes
 
-// the bytes of the line that says what else a delete takes away
-#define TREE_NOTE_BYTES 96u
-// The room of the change of Duplicate. It is some times the text for the copies and their new names. Then comes a part
-// for the keys of the draw order
-#define TREE_COPY_TIMES 8u
-#define TREE_COPY_ADDS (1u << 16u)
-// the bytes that one use of a name takes at most: the new name, and a `path` with the old one
-#define TREE_NAME_ADDS ((2u * REDDO2D_CHAIN_BYTES) + 16u)
-
 // The open pane of the tree: its edit of R2D_SKELETON_TREE_*, and the node that Rename asks for. Then come the options
 // that the pane shows and those that are on, the bits of edit_tree.h. The name in the title, the typed name and the
 // line of Delete follow
@@ -7197,7 +7177,7 @@ typedef struct
     unsigned int options;
     char name[REDDO2D_CHAIN_BYTES];
     char typed[REDDO2D_CHAIN_BYTES];
-    char note[TREE_NOTE_BYTES];
+    char note[R2D_SKELETON_TREE_NOTE];
 } SkeletonTreeEdit;
 
 // the images stay at a rename until a press turns Keep image path off
@@ -7206,39 +7186,9 @@ typedef struct
 static unsigned int s_rows_staying;
 static SkeletonTreeEdit s_tree_edit = {.options = REDDO2D_RENAME_KEEP_PATH};
 
-// the options of the panes in the order of their rows, and those of each edit
-static const unsigned int s_tree_options[R2D_SKELETON_TREE_OPTIONS] = {
-    REDDO2D_DELETE_PLACEHOLDERS, REDDO2D_RENAME_SLOT,           REDDO2D_RENAME_ATTACHMENT, REDDO2D_RENAME_KEEP_PATH,
-    REDDO2D_DUPLICATE_KEYS,      REDDO2D_DUPLICATE_CONSTRAINTS, REDDO2D_DUPLICATE_BONES};
-static const unsigned int s_tree_action_options[R2D_SKELETON_TREE_ACTIONS] = {
-    0u, REDDO2D_DUPLICATE_KEYS | REDDO2D_DUPLICATE_CONSTRAINTS | REDDO2D_DUPLICATE_BONES,
-    REDDO2D_RENAME_SLOT | REDDO2D_RENAME_ATTACHMENT | REDDO2D_RENAME_KEEP_PATH, REDDO2D_DELETE_PLACEHOLDERS};
-_Static_assert((R2D_SKELETON_TREE_DUPLICATE == 1u) && (R2D_SKELETON_TREE_RENAME == 2u) &&
-                   (R2D_SKELETON_TREE_DELETE == 3u),
-               "skeleton_editor.c: the options of the tree stand in the order of its edits");
-
-// A read of an edit of the tree. First come the run of the text, the edit, and the nodes with their count. Then come
-// the names of the copies, a row for each node, and the `slot` and the skin of an attachment that takes a copy. The
-// selection after the edit follows: the kind and the place of its first node, and the count of the copies at `nodes`.
-// Last is whether the edit has something to do
-typedef struct
-{
-    R2dSkeletonRun run;
-    unsigned int action;
-    unsigned int *nodes;
-    unsigned int count;
-    char (*names)[REDDO2D_CHAIN_BYTES];
-    char slot[REDDO2D_CHAIN_BYTES];
-    char skin[REDDO2D_CHAIN_BYTES];
-    unsigned int kind;
-    unsigned int place;
-    unsigned int copies;
-    int ready;
-} TreeEditRead;
-
 // the text of the view `key` read as a skeleton, and given to `use` with `read`
 static void tree_edit_text_each(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
-                                TreeEditRead *read)
+                                R2dSkeletonTreeEditRead *read)
 {
     skeleton_editor_text_used(key, use, read, &read->run);
 }
@@ -7332,123 +7282,16 @@ static unsigned int *tree_nodes_taken(unsigned int *count_out)
     return nodes;
 }
 
-// The nodes of `read` that its edit takes, in the place of all of them. Rename takes the one that the pane asks for
-static void tree_nodes_kept(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
+// a read of the edit `action` of the tree, with the state of its pane
+static R2dSkeletonTreeEditRead tree_edit_read_begun(unsigned int action)
 {
-    unsigned int kept = 0u;
-    for (unsigned int node = 0u; node < read->count; node += 1u)
-    {
-        const unsigned int place = read->nodes[node];
-        const unsigned int kind = REDDO2D_SKELETON_KIND(place);
-        const unsigned int at = REDDO2D_SKELETON_INDEX(place);
-        const int bone = (kind == REDDO2D_SKELETON_BONE) && (at < skeleton->count.bones);
-        const int rooted = bone && (skeleton->bones[at].parent == REDDO2D_NONE);
-        const int plain = (kind == REDDO2D_SKELETON_SKIN) && (at == s_skeleton_editor.skin_plain);
-        const int stays =
-            plain || ((read->action == R2D_SKELETON_TREE_DELETE) && rooted && (at == 0u)) ||
-            ((read->action == R2D_SKELETON_TREE_DUPLICATE) && (rooted || (kind == REDDO2D_SKELETON_SKIN))) ||
-            ((read->action == R2D_SKELETON_TREE_RENAME) && (node != s_tree_edit.at));
-        read->nodes[kept] = place;
-        kept += stays ? 0u : 1u;
-    }
-    read->count = kept;
-}
-
-// the options that the nodes of `read` have a use for in its edit, with the options that are on now
-static unsigned int tree_offers_found(const Reddo2dSkeleton *skeleton, const TreeEditRead *read)
-{
-    return EMBED_CALL(reddo2d_edit_tree.offered, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                      .nodes_read = read->nodes, .nodes = read->count, .options = s_tree_edit.options) &
-           s_tree_action_options[read->action];
-}
-
-// The change of Delete of the nodes of `read` onto its run, and what else goes into `gone`. 1, or 0 where nothing
-// changes
-static int tree_deleted(const Reddo2dSkeleton *skeleton, TreeEditRead *read, Reddo2dEditTreeGone *gone)
-{
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
-    // each statement of the change is one of the text, with fewer names. A weight that moves takes a few digits more
-    const size_t room = (2u * (size_t)read->run.length) + TREE_COPY_ADDS;
-    read->run.cell = (pose != NULL) ? g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner) : NULL;
-    int made = 0;
-    if (read->run.cell != NULL)
-    {
-        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE,
-                   .every_bone = 1);
-        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
-        VerbaLinea out = mmgr_line_over(read->run.cell, room);
-        unsigned int places[2] = {0u, 0u};
-        made = EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
-                          // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                          .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
-                          .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers, .out = &out,
-                          .places_out = places, .gone_out = gone, .owner = g_skeleton_owner);
-        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-                   .line = made ? 1u : 0u);
-    }
-    if (pose != NULL)
-    {
-        g_platform_guard->buf_release(pose, g_skeleton_owner);
-    }
-    return made;
-}
-
-// the line of the pane of Delete, with the count of each kind of thing that goes besides the nodes
-static void tree_note_put(const Reddo2dEditTreeGone *gone)
-{
-    const char *const words[3] = {"Constraints ", "Linked meshes ", "Attachment keys "};
-    const unsigned int counts[3] = {gone->constraints, gone->linked_meshes, gone->attachment_keys};
-    VerbaLinea line = {s_tree_edit.note, sizeof(s_tree_edit.note), 0u, NULL, NULL, 0u};
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        if (counts[at] != 0u)
-        {
-            (void)mmgr_line_put_n(&line, "  ", (line.at != 0u) ? 2u : 0u);
-            (void)mmgr_line_put_n(&line, words[at],
-                                  EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = words[at], .cap = TREE_NOTE_BYTES));
-            mmgr_line_decimal(&line, counts[at], 1u);
-        }
-    }
-    s_tree_edit.note[line.at] = '\0';
-}
-
-// The pane of the edit of `read` opened on its nodes: the name in the title, the options, and the line of Delete
-static void tree_opened_read(const Reddo2dSkeleton *skeleton, void *context)
-{
-    TreeEditRead *const read = (TreeEditRead *)context;
-    tree_nodes_kept(skeleton, read);
-    if (read->count == 0u)
-    {
-        return;
-    }
-    const char *const name = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                        .nodes_read = read->nodes, .nodes = read->count);
-    if (name == NULL)
-    {
-        return;
-    }
-    s_tree_edit.offers = tree_offers_found(skeleton, read);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_tree_edit.name, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-    if (read->count > 1u)
-    {
-        // several nodes show their count in the place of a name
-        VerbaLinea line = {s_tree_edit.name, sizeof(s_tree_edit.name), 0u, NULL, NULL, 0u};
-        mmgr_line_decimal(&line, read->count, 1u);
-        s_tree_edit.name[line.at] = '\0';
-    }
-    s_tree_edit.note[0] = '\0';
-    read->ready = 1;
-    if (read->action == R2D_SKELETON_TREE_DELETE)
-    {
-        Reddo2dEditTreeGone gone = {0u, 0u, 0u};
-        read->ready = tree_deleted(skeleton, read, &gone);
-        tree_note_put(&gone);
-        if (read->run.cell != NULL)
-        {
-            g_platform_guard->buf_release(read->run.cell, g_skeleton_owner);
-            read->run.cell = NULL;
-        }
-    }
+    return (R2dSkeletonTreeEditRead){.action = action,
+                                     .at = s_tree_edit.at,
+                                     .options = s_tree_edit.options,
+                                     .plain = s_skeleton_editor.skin_plain,
+                                     .name = s_tree_edit.name,
+                                     .typed = s_tree_edit.typed,
+                                     .offers = s_tree_edit.offers};
 }
 
 static void skeleton_editor_tree_edit_closed(void)
@@ -7464,15 +7307,22 @@ static int tree_edit_begun(const char *key, unsigned int action, unsigned int at
 {
     skeleton_editor_tree_edit_closed();
     s_tree_edit.at = at;
-    TreeEditRead read = {.action = action};
+    R2dSkeletonTreeEditRead read = tree_edit_read_begun(action);
     read.nodes = tree_nodes_taken(&read.count);
     if (read.nodes == NULL)
     {
         return 0;
     }
-    tree_edit_text_each(key, tree_opened_read, &read);
+    tree_edit_text_each(key, r2d_skeleton_tree_edit_opened, &read);
     g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
     s_tree_edit.action = read.ready ? action : R2D_SKELETON_TREE_NONE;
+    if (read.ready)
+    {
+        s_tree_edit.offers = read.offers;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tree_edit.name, .src = read.title,
+                   .bytes = sizeof(s_tree_edit.name));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tree_edit.note, .src = read.note, .bytes = sizeof(s_tree_edit.note));
+    }
     if (read.ready && (action == R2D_SKELETON_TREE_RENAME))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tree_edit.typed, .src = s_tree_edit.name,
@@ -7505,26 +7355,19 @@ void r2d_skeleton_tree_closed(const R2dSkeletonEditorCfg *args)
     skeleton_editor_tree_edit_closed();
 }
 
-// the options that the pane shows, read again for the options that are on now
-static void tree_offers_read(const Reddo2dSkeleton *skeleton, void *context)
-{
-    TreeEditRead *const read = (TreeEditRead *)context;
-    tree_nodes_kept(skeleton, read);
-    s_tree_edit.offers = tree_offers_found(skeleton, read);
-}
-
 void r2d_skeleton_tree_turned(const R2dSkeletonEditorCfg *args)
 {
     if ((s_tree_edit.action == R2D_SKELETON_TREE_NONE) || (args->at >= R2D_SKELETON_TREE_OPTIONS))
     {
         return;
     }
-    s_tree_edit.options ^= s_tree_options[args->at] & s_tree_edit.offers;
-    TreeEditRead read = {.action = s_tree_edit.action};
+    s_tree_edit.options ^= r2d_skeleton_tree_edit_option(args->at) & s_tree_edit.offers;
+    R2dSkeletonTreeEditRead read = tree_edit_read_begun(s_tree_edit.action);
     read.nodes = tree_nodes_taken(&read.count);
     if (read.nodes != NULL)
     {
-        tree_edit_text_each(args->key, tree_offers_read, &read);
+        tree_edit_text_each(args->key, r2d_skeleton_tree_edit_offered, &read);
+        s_tree_edit.offers = read.offers;
         g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
     }
     if (s_tree_edit.action == R2D_SKELETON_TREE_RENAME)
@@ -7550,95 +7393,10 @@ static int tree_names_equal(const char *one, const char *other)
            EMBED_FALSE;
 }
 
-// the change of Rename of the one node of `read`, onto its run
-static void tree_renamed(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
-{
-    const char *const name = s_tree_edit.typed;
-    // each place that holds the old name takes the new name at most, and an attachment takes a `path` too
-    const size_t room =
-        (size_t)read->run.length +
-        ((EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &read->run, .name = s_tree_edit.name) + 1u) *
-         TREE_NAME_ADDS);
-    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
-    if (read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
-                   .names_read = &name, .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers,
-                   .out = &out, .places_out = places, .owner = g_skeleton_owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? 1u : 0u);
-}
-
-// the change of Duplicate of the nodes of `read` onto its run, with the names of the copies
-static void tree_duplicated(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
-{
-    const size_t room = (TREE_COPY_TIMES * (size_t)read->run.length) + TREE_COPY_ADDS;
-    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
-    if (read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_tree.duplicated, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
-                   .names_out = read->names, .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers,
-                   .out = &out, .places_out = places, .owner = g_skeleton_owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? 1u : 0u);
-    // the first attachment keeps the names of its `slot` and of its skin, as its copy stands there
-    for (unsigned int node = read->count; node > 0u; node -= 1u)
-    {
-        const unsigned int at = REDDO2D_SKELETON_INDEX(read->nodes[node - 1u]);
-        if ((REDDO2D_SKELETON_KIND(read->nodes[node - 1u]) >= REDDO2D_NODE_ATTACHMENT) &&
-            (at < skeleton->count.attachments))
-        {
-            const Reddo2dAttachment *const one = &skeleton->attachments[at];
-            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->slot, .src = skeleton->slots[one->slot].name,
-                       .cap = REDDO2D_CHAIN_BYTES);
-            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->skin,
-                       .src = (one->skin != REDDO2D_NONE) ? skeleton->skins[one->skin].name : "",
-                       .cap = REDDO2D_CHAIN_BYTES);
-        }
-    }
-}
-
-static void tree_put_read(const Reddo2dSkeleton *skeleton, void *context)
-{
-    TreeEditRead *const read = (TreeEditRead *)context;
-    Reddo2dEditTreeGone gone = {0u, 0u, 0u};
-    tree_nodes_kept(skeleton, read);
-    if (read->count == 0u)
-    {
-        return;
-    }
-    if (read->action == R2D_SKELETON_TREE_DELETE)
-    {
-        (void)tree_deleted(skeleton, read, &gone);
-    }
-    else if (read->action == R2D_SKELETON_TREE_RENAME)
-    {
-        tree_renamed(skeleton, read);
-    }
-    else if (read->names != NULL)
-    {
-        tree_duplicated(skeleton, read);
-    }
-}
-
 // The names that the editor holds of what it shows, from the text after a rename. Each thing keeps its place
 static void tree_names_read(const Reddo2dSkeleton *skeleton, void *context)
 {
-    const TreeEditRead *const read = (const TreeEditRead *)context;
+    const R2dSkeletonTreeEditRead *const read = (const R2dSkeletonTreeEditRead *)context;
     SkeletonEditor *const editor = &s_skeleton_editor;
     if (editor->event_picked < skeleton->count.events)
     {
@@ -7670,60 +7428,8 @@ static void tree_names_read(const Reddo2dSkeleton *skeleton, void *context)
     }
 }
 
-// The place in its table of the copy of the node `node` of `read`, REDDO2D_NONE where it has none of its own
-static unsigned int tree_copy_found(const Reddo2dSkeleton *skeleton, const TreeEditRead *read, unsigned int node)
-{
-    const char *const name = read->names[node];
-    const unsigned int kind = REDDO2D_SKELETON_KIND(read->nodes[node]);
-    if (name[0] == '\0')
-    {
-        return REDDO2D_NONE;
-    }
-    if (kind < REDDO2D_NODE_ATTACHMENT)
-    {
-        const unsigned int found =
-            EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name);
-        return ((found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == kind)) ? REDDO2D_SKELETON_INDEX(found)
-                                                                                   : REDDO2D_NONE;
-    }
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; (found == REDDO2D_NONE) && (at < skeleton->count.attachments); at += 1u)
-    {
-        const Reddo2dAttachment *const one = &skeleton->attachments[at];
-        const char *const skin = (one->skin != REDDO2D_NONE) ? skeleton->skins[one->skin].name : "";
-        const int same = tree_names_equal(skeleton->slots[one->slot].name, read->slot) &&
-                         tree_names_equal(skin, read->skin) &&
-                         (tree_names_equal(one->name, name) || tree_names_equal(one->path, name));
-        found = same ? at : found;
-    }
-    return found;
-}
-
-// the selection of the copies of `read` found in the text that has them
-static void tree_copies_read(const Reddo2dSkeleton *skeleton, void *context)
-{
-    TreeEditRead *const read = (TreeEditRead *)context;
-    for (unsigned int node = 0u; node < read->count; node += 1u)
-    {
-        const unsigned int kind = REDDO2D_SKELETON_KIND(read->nodes[node]);
-        const unsigned int place = tree_copy_found(skeleton, read, node);
-        if (place == REDDO2D_NONE)
-        {
-            continue;
-        }
-        if (read->kind == 0u)
-        {
-            read->kind = kind;
-            read->place = place;
-        }
-        // the node of the copy takes the place of its source
-        read->nodes[read->copies] = REDDO2D_SKELETON_PLACE(kind, place);
-        read->copies += 1u;
-    }
-}
-
 // The copies of `read` selected in the tree of the view `key`. The line of the first one from 1, or 1 for none
-static unsigned int tree_copies_selected(const char *key, TreeEditRead *read)
+static unsigned int tree_copies_selected(const char *key, R2dSkeletonTreeEditRead *read)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     // the copy of the active animation has its frames, and it becomes the active one at the next bake
@@ -7733,7 +7439,7 @@ static unsigned int tree_copies_selected(const char *key, TreeEditRead *read)
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->span.name, .src = read->names[0],
                    .cap = REDDO2D_CHAIN_BYTES);
     }
-    tree_edit_text_each(key, tree_copies_read, read);
+    tree_edit_text_each(key, r2d_skeleton_tree_edit_copied, read);
     skeleton_editor_tree_read();
     unsigned int row = 0u;
     const unsigned int first = (read->kind != 0u) ? REDDO2D_SKELETON_PLACE(read->kind, read->place) : REDDO2D_NONE;
@@ -7760,14 +7466,14 @@ static unsigned int tree_copies_selected(const char *key, TreeEditRead *read)
 // the line of the statement of the active animation in `skeleton` into the run of the read
 static void tree_animation_read(const Reddo2dSkeleton *skeleton, void *context)
 {
-    TreeEditRead *const read = (TreeEditRead *)context;
+    R2dSkeletonTreeEditRead *const read = (R2dSkeletonTreeEditRead *)context;
     const unsigned int animation = skeleton_editor_animation_found(skeleton);
     read->run.line = (animation != REDDO2D_NONE) ? skeleton->animations[animation].line : 1u;
 }
 
 // Nothing selected in the view `key`. The line from 1 that the cursor of the text takes: that of the active animation
 // in animate mode, else the first line
-static unsigned int tree_selection_cleared(const char *key, TreeEditRead *read)
+static unsigned int tree_selection_cleared(const char *key, R2dSkeletonTreeEditRead *read)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     read->run.line = 1u;
@@ -7782,7 +7488,7 @@ static unsigned int tree_selection_cleared(const char *key, TreeEditRead *read)
 }
 
 // The nodes of `read` stay the selection after their rename, and the cursor of the text stays on its line
-static unsigned int tree_names_followed(const char *key, TreeEditRead *read, unsigned long long line)
+static unsigned int tree_names_followed(const char *key, R2dSkeletonTreeEditRead *read, unsigned long long line)
 {
     tree_edit_text_each(key, tree_names_read, read);
     skeleton_editor_cursor_placed(key, (line != 0ULL) ? line : 1ULL);
@@ -7815,7 +7521,7 @@ unsigned int r2d_skeleton_tree_put(const R2dSkeletonEditorCfg *args)
         tree_rename_next(args->key, 1);
         return 0u;
     }
-    TreeEditRead read = {.action = action};
+    R2dSkeletonTreeEditRead read = tree_edit_read_begun(action);
     read.nodes = (action != R2D_SKELETON_TREE_NONE) ? tree_nodes_taken(&read.count) : NULL;
     if (read.nodes == NULL)
     {
@@ -7827,7 +7533,7 @@ unsigned int r2d_skeleton_tree_put(const R2dSkeletonEditorCfg *args)
         read.names =
             g_platform_guard->temporary_buf_alloc(((size_t)read.count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner);
     }
-    tree_edit_text_each(args->key, tree_put_read, &read);
+    tree_edit_text_each(args->key, r2d_skeleton_tree_edit_put, &read);
     unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     if (line != 0u)
     {
@@ -7956,15 +7662,11 @@ static void skeleton_editor_tree_edit_shown(R2dSkeletonTreeEditShown *shown_out)
 {
     *shown_out = (R2dSkeletonTreeEditShown){.action = s_tree_edit.action,
                                             .actions = tree_actions_offered(),
+                                            .offers = r2d_skeleton_tree_edit_rows(s_tree_edit.offers),
+                                            .options = r2d_skeleton_tree_edit_rows(s_tree_edit.options),
                                             .name = s_tree_edit.name,
                                             .typed = s_tree_edit.typed,
                                             .note = s_tree_edit.note};
-    for (unsigned int at = 0u; at < R2D_SKELETON_TREE_OPTIONS; at += 1u)
-    {
-        // a row has 0 or 1 at its bit, and the rows are a few
-        shown_out->offers |= ((s_tree_edit.offers & s_tree_options[at]) != 0u) ? (1u << at) : 0u;
-        shown_out->options |= ((s_tree_edit.options & s_tree_options[at]) != 0u) ? (1u << at) : 0u;
-    }
 }
 
 // The properties of the picked event, as Spine gives them: Integer, Float, String and Audio
@@ -9111,75 +8813,19 @@ void r2d_skeleton_filter_reset(const R2dSkeletonEditorCfg *args)
     skeleton_editor_foot_read();
 }
 
-// The arrows of the tree. A row with rows under it opens and closes, as a parent in the
-// Hierarchy of Unity does. The table of the editor holds each row, and `tree_seen` lists the rows on show.
-//
-// A row keeps its state over a read of the text by its identity. That is a digest of its kind, its name and the
-// identity of its parent. The read puts the identities of the closed rows into one temporary cell at their count. It
-// sorts the cell once, and then finds each new row in it with a binary search
+// The arrows of the tree (skeleton_tree_fold.h). The table of the editor holds each row, and `tree_seen` lists the rows
+// on show
 
-// The states of a row that the identities keep: a closed arrow, a dot in the state off, and a place in the selection
-#define FOLD_CLOSED 0u
-#define FOLD_HIDDEN 1u
-#define FOLD_TAKEN 2u
-
-// 1 where the row `row` has the state `state` of FOLD_*, else 0
-static unsigned int fold_kept(const R2dSkeletonTreeRow *row, unsigned int state)
-{
-    const unsigned int hides = (unsigned int)(row->viewport == R2D_SKELETON_TREE_DOT_OFF);
-    return (state == FOLD_TAKEN) ? row->taken : ((state == FOLD_HIDDEN) ? hides : row->closed);
-}
-
-static SkeletonFolds skeleton_editor_folds_taken(unsigned int state)
+static R2dSkeletonFolds skeleton_editor_folds_taken(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    SkeletonFolds folds = {NULL, 0u};
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        count += fold_kept(&editor->tree[at], state);
-    }
-    if (count == 0u)
-    {
-        return folds;
-    }
-    unsigned long long *const ids =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(*ids), g_skeleton_owner);
-    if (ids == NULL)
-    {
-        return folds;
-    }
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        if (fold_kept(&editor->tree[at], state) != 0u)
-        {
-            ids[folds.count] = editor->tree[at].id;
-            folds.count += 1u;
-        }
-    }
-    folds.count = EMBED_CALL(r2d_skeleton_sorted.made, R2dSkeletonSortedCfg, .dst = ids, .count = count,
-                             .bytes = sizeof(*ids), .order = r2d_skeleton_sorted.name_order, .owner = g_skeleton_owner);
-    folds.ids = ids;
-    return folds;
-}
-
-static void skeleton_editor_folds_ended(const SkeletonFolds *folds)
-{
-    if (folds->ids != NULL)
-    {
-        g_platform_guard->buf_release(folds->ids, g_skeleton_owner);
-    }
+    return EMBED_CALL(r2d_skeleton_tree_fold.taken, R2dSkeletonTreeFoldCfg, .rows_read = editor->tree,
+                      .count = editor->rows, .owner = g_skeleton_owner);
 }
 
 static unsigned int tree_filter_bits(void)
 {
     return s_skeleton_editor.tree_filtering ? s_skeleton_editor.tree_filter_out : 0u;
-}
-
-// 1 where the filters take the bones out. The slots then stand in the draw order, and Draw Order goes
-static int tree_filter_boneless(void)
-{
-    return ((tree_filter_bits() >> R2D_SKELETON_TREE_FILTER_BONES) & 1u) != 0u;
 }
 
 // 1 where the filters take out each node that does not match the text of the search
@@ -9189,104 +8835,16 @@ static int tree_search_filters(void)
     return editor->tree_filtering && editor->search_filters && (editor->search_length != 0ULL) && !editor->search_wrong;
 }
 
-// The rows that the filters take out, with the indent of each other row, and whether a row under it can show
-static void fold_rows_filtered(void)
-{
-    SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int bits = tree_filter_bits();
-    const int boneless = tree_filter_boneless();
-    const unsigned int matching = tree_search_filters() ? 1u : 0u;
-    // for each depth, the count of the rows over it that are out
-    unsigned int lost[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0u};
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        R2dSkeletonTreeRow *const row = &editor->tree[at];
-        const unsigned int depth =
-            (row->depth <= R2D_SKELETON_EDITOR_TREE_DEEPEST) ? row->depth : R2D_SKELETON_EDITOR_TREE_DEEPEST;
-        const int ordered = (row->kind == REDDO2D_TREE_DRAWN) ||
-                            ((row->kind == REDDO2D_TREE_GROUP) && (editor->tree_places[at] == REDDO2D_TREE_DRAW_ORDER));
-        // the bit R2D_SKELETON_TREE_FILTERS is in no filter. Thus a row with no type stays
-        row->out =
-            ((bits >> row->filter) & 1u) | (unsigned int)(boneless && ordered) | (matching & (row->matched ^ 1u));
-        row->indent = depth - lost[depth];
-        lost[depth + 1u] = lost[depth] + row->out;
-    }
-    // for each depth, 1 where a row at it shows between here and the last row over it
-    unsigned int below[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0u};
-    for (unsigned int at = editor->rows; at > 0u; at -= 1u)
-    {
-        R2dSkeletonTreeRow *const row = &editor->tree[at - 1u];
-        const unsigned int depth =
-            (row->depth <= R2D_SKELETON_EDITOR_TREE_DEEPEST) ? row->depth : R2D_SKELETON_EDITOR_TREE_DEEPEST;
-        row->leads = below[depth + 1u];
-        below[depth] |= below[depth + 1u] | (row->out ^ 1u);
-        below[depth + 1u] = 0u;
-    }
-}
-
-// The rows on show from the row `from` to the row before `to` put on the list. A row under a closed row is not on show,
-// and a closed row that is out hides none
-static void fold_rows_listed(unsigned int from, unsigned int to)
-{
-    SkeletonEditor *const editor = &s_skeleton_editor;
-    // the depth of the closed row that hides the rows after it, and a depth past each row for none
-    unsigned int hiding = REDDO2D_NONE;
-    for (unsigned int at = from; at < to; at += 1u)
-    {
-        const R2dSkeletonTreeRow *const row = &editor->tree[at];
-        hiding = (row->depth <= hiding) ? REDDO2D_NONE : hiding;
-        if ((hiding != REDDO2D_NONE) || (row->out != 0u))
-        {
-            continue;
-        }
-        editor->tree_seen[editor->seen] = at;
-        editor->seen += 1u;
-        hiding = (row->closed != 0u) ? row->depth : REDDO2D_NONE;
-    }
-}
-
-// The rows on show listed again. With no bones, each `slot` stands with the rows under it in the draw order, the one in
-// front first. The groups follow
+// the rows that the filters leave, and those of them on show listed again
 static void fold_seen_listed(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    fold_rows_filtered();
-    editor->seen = 0u;
-    if (!tree_filter_boneless())
-    {
-        fold_rows_listed(0u, editor->rows);
-        return;
-    }
-    // the row of each `slot` in the hierarchy, and then the first group
-    unsigned int slots[REDDO2D_SLOTS];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = slots, .val = 0xff, .bytes = sizeof(slots));
-    unsigned int groups = 0u;
-    while ((groups < editor->rows) && (editor->tree[groups].kind != REDDO2D_TREE_GROUP))
-    {
-        const unsigned int place = editor->tree_places[groups];
-        if ((editor->tree[groups].kind == REDDO2D_TREE_SLOT) && (place < REDDO2D_SLOTS))
-        {
-            slots[place] = groups;
-        }
-        groups += 1u;
-    }
-    for (unsigned int at = groups; at < editor->rows; at += 1u)
-    {
-        const unsigned int place = editor->tree_places[at];
-        const unsigned int row =
-            ((editor->tree[at].kind == REDDO2D_TREE_DRAWN) && (place < REDDO2D_SLOTS)) ? slots[place] : REDDO2D_NONE;
-        if (row == REDDO2D_NONE)
-        {
-            continue;
-        }
-        unsigned int end = row + 1u;
-        while ((end < groups) && (editor->tree[end].depth > editor->tree[row].depth))
-        {
-            end += 1u;
-        }
-        fold_rows_listed(row, end);
-    }
-    fold_rows_listed(groups, editor->rows);
+    const unsigned int bits = tree_filter_bits();
+    EMBED_CALL(r2d_skeleton_tree_fold.filtered, R2dSkeletonTreeFoldCfg, .rows_out = editor->tree, .count = editor->rows,
+               .places_read = editor->tree_places, .bits = bits, .matching = tree_search_filters());
+    editor->seen = EMBED_CALL(r2d_skeleton_tree_fold.listed, R2dSkeletonTreeFoldCfg, .rows_read = editor->tree,
+                              .count = editor->rows, .places_read = editor->tree_places, .bits = bits,
+                              .seen_out = editor->tree_seen);
 }
 
 // The place of the row `row` among the rows on show. A row that is not on show has the place of the next row after it
@@ -9440,52 +8998,11 @@ unsigned int r2d_skeleton_search_stepped(const R2dSkeletonEditorCfg *args)
                       .rows = editor->rows, .at = tree_row_one(), .forward = args->on);
 }
 
-static void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden,
-                                      const SkeletonFolds *taken)
+static void skeleton_editor_folds_put(const R2dSkeletonFolds *folds)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const int stays = (s_rows_staying != 0u) && (s_rows_staying == editor->rows);
-    // the identity of the last row at each depth
-    unsigned long long above[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0ULL};
-    // The bones and the slots of the hierarchy come before the first group, and a bone under a skin has no dot. A
-    // `slot` under Draw Order has the dot of its row in the hierarchy (skeleton_editor.c). The dot of an event
-    // hides its name in a playback (skeleton_editor.c)
-    unsigned int grouped = 0u;
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        R2dSkeletonTreeRow *const row = &editor->tree[at];
-        const unsigned int depth =
-            (row->depth <= R2D_SKELETON_EDITOR_TREE_DEEPEST) ? row->depth : R2D_SKELETON_EDITOR_TREE_DEEPEST;
-        row->id = EMBED_CALL(
-            compositor_kept_digest, CompositorDigestCfg, .seed = above[depth] + row->kind, .bytes = row->name,
-            .count = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES));
-        // two skins can each have an attachment of one name under one `slot`
-        const size_t skin = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->skin, .cap = REDDO2D_CHAIN_BYTES);
-        row->id = (skin != 0u) ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = row->id,
-                                            .bytes = row->skin, .count = skin)
-                               : row->id;
-        above[depth + 1u] = row->id;
-        row->parent = (unsigned int)(((at + 1u) < editor->rows) && (editor->tree[at + 1u].depth > row->depth));
-        row->closed = row->parent & (stays ? row->closed
-                                           : (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg,
-                                                                      .src = folds->ids, .count = folds->count,
-                                                                      .bytes = sizeof(unsigned long long),
-                                                                      .name = row->id, .wide = 1));
-        row->taken = stays ? row->taken
-                           : (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = taken->ids,
-                                                      .count = taken->count, .bytes = sizeof(unsigned long long),
-                                                      .name = row->id, .wide = 1);
-        grouped |= (unsigned int)(row->kind == REDDO2D_TREE_GROUP);
-        const int dotted = (row->kind == REDDO2D_TREE_DRAWN) || (row->kind == REDDO2D_TREE_EVENT) ||
-                           ((grouped == 0u) && ((row->kind == REDDO2D_TREE_BONE) || (row->kind == REDDO2D_TREE_SLOT)));
-        const unsigned int hides =
-            stays ? fold_kept(row, FOLD_HIDDEN)
-                  : (unsigned int)EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = hidden->ids,
-                                             .count = hidden->count, .bytes = sizeof(unsigned long long),
-                                             .name = row->id, .wide = 1);
-        const unsigned int dot = (hides != 0u) ? R2D_SKELETON_TREE_DOT_OFF : R2D_SKELETON_TREE_DOT_ON;
-        row->viewport = dotted ? dot : R2D_SKELETON_TREE_DOT_NONE;
-    }
+    EMBED_CALL(r2d_skeleton_tree_fold.put, R2dSkeletonTreeFoldCfg, .rows_out = editor->tree, .count = editor->rows,
+               .folds = folds, .stays = (s_rows_staying != 0u) && (s_rows_staying == editor->rows));
     fold_seen_listed();
 }
 
@@ -13734,357 +13251,49 @@ unsigned int r2d_skeleton_tree_ranged(const R2dSkeletonEditorCfg *args)
 }
 
 // Find and replace of Spine over the names of the nodes, or over the paths of the images. Each change of the pane finds
-// the matches again from the text of the view. The engine lists the nodes and judges the new names (edit_tree_find.c,
-// edit_tree_rename.c), and the finds go through regexp.h.
-//
-// A replace with Regular expression takes the group `n` of the match for `$n`, and `\\` before a character takes the
-// character itself. With an empty Find, `Unused` and `Missing images` match each node that they leave
+// the matches again from the text of the view (skeleton_replace.c)
 
-// the nodes of a list at most: an attachment of a skin comes with its placeholder
-#define REPLACE_NODES                                                                                                  \
-    (REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_SKINS + REDDO2D_ANIMATIONS +       \
-     (2u * REDDO2D_ATTACHMENTS))
-#define REPLACE_WORDS ((REPLACE_NODES + 63u) / 64u)
-
-// What the pane holds. `node` has the node of each match, and `off` has a bit for each match with no check. `missing`
-// has a bit for each attachment whose image the art does not have. `aged` is 1 where the tree changed after the last
-// find, and `refused` is 1 where the last replace did not go
+// What the pane holds. First come whether it is open, whether the tree changed after the last find, and whether the
+// last replace did not go. Then come its settings, a bit for each match with no check, and the matches. Last is a bit
+// for each attachment whose image the art does not have
 typedef struct
 {
     int open;
     int aged;
     int refused;
-    char find[R2D_SKELETON_FIELD_LONG];
-    char with[R2D_SKELETON_FIELD_LONG];
-    unsigned int options;
-    unsigned int scope;
-    int paths;
-    unsigned int types;
-    int wrong;
-    unsigned int node[REPLACE_NODES];
-    unsigned long long off[REPLACE_WORDS];
-    unsigned int count;
-    unsigned int checked;
-    unsigned int first;
+    R2dSkeletonReplaceSettings settings;
+    unsigned long long off[R2D_SKELETON_REPLACE_WORDS];
+    R2dSkeletonReplaceMatches matches;
     unsigned long long missing[REDDO2D_ART_WORDS];
-    R2dSkeletonReplaceRow row[R2D_SKELETON_REPLACE_ROWS];
-    unsigned int rows;
 } SkeletonReplace;
-static SkeletonReplace s_replace = {.types = REDDO2D_FIND_ALL};
-
-// The names of a find. The cell holds the pattern first, then the name of each match and its new name. The rename then
-// takes the nodes, their new names and the answers of the judge, one for each match that changes
-typedef struct
-{
-    Regexp regexp;
-    unsigned int *asked;
-    const char **names;
-    unsigned int *place;
-    unsigned char *fits;
-    char (*made)[REDDO2D_CHAIN_BYTES];
-    unsigned int changes;
-} ReplaceNames;
-
-static int replace_option(unsigned int at)
-{
-    return ((s_replace.options >> at) & 1u) != 0u;
-}
-
-static int replace_checked(unsigned int match)
-{
-    return ((s_replace.off[match / 64u] >> (match % 64u)) & 1ULL) == 0ULL;
-}
+static SkeletonReplace s_replace = {.settings = {.types = REDDO2D_FIND_ALL}};
 
 static R2dSkeletonReplaceShown skeleton_editor_replace_shown(void)
 {
     return (R2dSkeletonReplaceShown){.open = s_replace.open,
-                                     .find = s_replace.find,
-                                     .with = s_replace.with,
-                                     .options = s_replace.options,
-                                     .scope = s_replace.scope,
-                                     .paths = s_replace.paths,
-                                     .types = s_replace.types,
-                                     .wrong = s_replace.wrong,
-                                     .count = s_replace.count,
-                                     .checked = s_replace.checked,
-                                     .first = s_replace.first,
-                                     .rows = s_replace.rows,
-                                     .row = s_replace.row};
+                                     .find = s_replace.settings.find,
+                                     .with = s_replace.settings.with,
+                                     .options = s_replace.settings.options,
+                                     .scope = s_replace.settings.scope,
+                                     .paths = s_replace.settings.paths,
+                                     .types = s_replace.settings.types,
+                                     .wrong = s_replace.matches.wrong,
+                                     .count = s_replace.matches.count,
+                                     .checked = s_replace.matches.checked,
+                                     .first = s_replace.matches.first,
+                                     .rows = s_replace.matches.rows,
+                                     .row = s_replace.matches.row};
 }
 
 static const char *skeleton_editor_replace_text(unsigned int field)
 {
-    return s_replace.open ? ((field == R2D_SKELETON_FIELD_FIND) ? s_replace.find : s_replace.with) : NULL;
+    return s_replace.open ? ((field == R2D_SKELETON_FIELD_FIND) ? s_replace.settings.find : s_replace.settings.with)
+                          : NULL;
 }
 
 static void skeleton_editor_replace_aged(void)
 {
     s_replace.aged = 1;
-}
-
-// the replacement of the match of the groups `groups` in the name `name` onto `out`
-static void replace_with_put(const char *name, const unsigned int *bytes, const RegexpSpan *groups, unsigned int count,
-                             VerbaLinea *out)
-{
-    const char *const with = s_replace.with;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = with, .cap = R2D_SKELETON_FIELD_LONG);
-    if (!replace_option(R2D_SKELETON_REPLACE_REGEX))
-    {
-        mmgr_line_put_n(out, with, length);
-        return;
-    }
-    size_t at = 0u;
-    while (at < length)
-    {
-        const size_t run =
-            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = with + at, .cap = length - at, .other = "$\\");
-        mmgr_line_put_n(out, with + at, run);
-        at += run;
-        if (at >= length)
-        {
-            continue;
-        }
-        const char next = ((at + 1u) < length) ? with[at + 1u] : '\0';
-        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)next});
-        if ((with[at] == '$') && digit)
-        {
-            // a digit less the digit 0 is from 0 to 9
-            const unsigned int group = (unsigned int)(next - '0');
-            if ((group <= count) && groups[group].set)
-            {
-                mmgr_line_put_n(out, name + bytes[groups[group].from],
-                                bytes[groups[group].to] - bytes[groups[group].from]);
-            }
-            at += 2u;
-        }
-        else if ((with[at] == '\\') && (next != '\0'))
-        {
-            mmgr_line_ch(out, next);
-            at += 2u;
-        }
-        else
-        {
-            mmgr_line_ch(out, with[at]);
-            at += 1u;
-        }
-    }
-}
-
-// The name `name` with each match of the pattern replaced into `made`, empty where it is too long. The answer is the
-// count of the matches
-static unsigned int replace_name_made(const Regexp *regexp, const char *name, char *made)
-{
-    unsigned int characters[REDDO2D_CHAIN_BYTES];
-    // the byte that each character starts at, and the end of the name after the last one
-    unsigned int bytes[REDDO2D_CHAIN_BYTES + 1u];
-    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-    const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name, .size = size,
-                                                .characters = characters, .capacity_u64 = REDDO2D_CHAIN_BYTES);
-    bytes[0] = 0u;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        const unsigned int one = characters[at];
-        bytes[at + 1u] = bytes[at] + 1u + (unsigned int)(one >= 0x80u) + (unsigned int)(one >= 0x800u) +
-                         (unsigned int)(one >= 0x10000u);
-    }
-    made[0] = '\0';
-    // a name that is not UTF-8 has no match, as its characters give no byte
-    if (bytes[count] != size)
-    {
-        return 0u;
-    }
-    VerbaLinea line = mmgr_line_over(made, REDDO2D_CHAIN_BYTES);
-    unsigned int found = 0u;
-    unsigned long long kept = 0ULL;
-    const int once = replace_option(R2D_SKELETON_REPLACE_FIRST);
-    for (unsigned long long at = 0ULL; at <= count;)
-    {
-        RegexpSpan groups[REGEXP_GROUPS + 1u] = {0};
-        const int matched = !(once && (found != 0u)) &&
-                            EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = regexp,
-                                       .text_u32s = characters, .length = count, .at = at, .groups = groups);
-        if (!matched)
-        {
-            at += 1ULL;
-            continue;
-        }
-        mmgr_line_put_n(&line, name + bytes[kept], bytes[at] - bytes[kept]);
-        replace_with_put(name, bytes, groups, regexp->groups, &line);
-        found += 1u;
-        kept = groups[0].to;
-        // a match of no character goes on after the next one
-        at = (kept > at) ? kept : (at + 1ULL);
-    }
-    mmgr_line_put_n(&line, name + bytes[kept], size - bytes[kept]);
-    if (mmgr_line_finish(&line) == 0u)
-    {
-        made[0] = '\0';
-    }
-    return found;
-}
-
-// the text of Find read as a pattern into the work state `work_state`. 1, or 0 where it does not read
-static int replace_pattern_read(RegexpWorkState *work_state, Regexp *regexp)
-{
-    char source[(2u * R2D_SKELETON_FIELD_LONG) + 1u];
-    VerbaLinea line = mmgr_line_over(source, sizeof(source));
-    if (replace_option(R2D_SKELETON_REPLACE_REGEX))
-    {
-        mmgr_line_put(&line, s_replace.find);
-    }
-    else
-    {
-        EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = &line, .text = s_replace.find,
-                   .set = ".*+?^${}()|[]\\", .mark = '\\');
-    }
-    (void)mmgr_line_finish(&line);
-    char reason[R2D_SKELETON_FIELD_LONG];
-    VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
-    EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = regexp, .work_state = work_state);
-    return EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = regexp, .source = source,
-                      .flags = replace_option(R2D_SKELETON_REPLACE_CASE) ? "" : "i", .err_msg = &refusal);
-}
-
-// 1 where the scope and `Missing images` leave the node `node`. `taken` has the `count` nodes of the selection
-static int replace_scoped(unsigned int node, const unsigned int *taken, unsigned int count)
-{
-    const unsigned int index = REDDO2D_SKELETON_INDEX(node);
-    const unsigned int kind = REDDO2D_SKELETON_KIND(node);
-    // the selection holds an attachment, and not its path
-    const unsigned int own =
-        (kind == REDDO2D_NODE_PATH) ? REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, index) : node;
-    const int selected = (s_replace.scope != R2D_SKELETON_REPLACE_SELECTION) ||
-                         EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = taken, .count = count,
-                                    .bytes = sizeof(unsigned int), .name = own);
-    const int imaged = (kind == REDDO2D_NODE_ATTACHMENT) || (kind == REDDO2D_NODE_PATH);
-    const int missing = !replace_option(R2D_SKELETON_REPLACE_MISSING) ||
-                        (imaged && (((s_replace.missing[index / 64u] >> (index % 64u)) & 1ULL) != 0ULL));
-    return selected && missing;
-}
-
-// The nodes of the pane listed again, and those with a match kept, with their new names at `names`
-static void replace_matched(const Reddo2dSkeleton *skeleton, const TreeEditRead *read, unsigned int listed,
-                            ReplaceNames *names)
-{
-    // with no text to find, an option that leaves some nodes matches each of them
-    const int empty = s_replace.find[0] == '\0';
-    const int leaves = replace_option(R2D_SKELETON_REPLACE_UNUSED) || replace_option(R2D_SKELETON_REPLACE_MISSING);
-    s_replace.count = 0u;
-    for (unsigned int at = 0u; at < listed; at += 1u)
-    {
-        const unsigned int node = s_replace.node[at];
-        const char *const name = replace_scoped(node, read->nodes, read->count)
-                                     ? EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg,
-                                                  .skeleton_read = skeleton, .nodes_read = &node, .nodes = 1u)
-                                     : NULL;
-        char *const made = names->made[s_replace.count];
-        if (name == NULL)
-        {
-            continue;
-        }
-        if (empty)
-        {
-            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-        }
-        const int matches = empty ? leaves : (replace_name_made(&names->regexp, name, made) != 0u);
-        s_replace.node[s_replace.count] = node;
-        s_replace.count += matches ? 1u : 0u;
-    }
-}
-
-// The matches with a check whose name changes, asked of the judge
-static void replace_judged(const Reddo2dSkeleton *skeleton, ReplaceNames *names)
-{
-    names->changes = 0u;
-    s_replace.checked = 0u;
-    for (unsigned int match = 0u; match < s_replace.count; match += 1u)
-    {
-        const char *const name = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                            .nodes_read = &s_replace.node[match], .nodes = 1u);
-        const int on = replace_checked(match);
-        s_replace.checked += on ? 1u : 0u;
-        names->place[names->changes] = match;
-        names->asked[names->changes] = s_replace.node[match];
-        names->names[names->changes] = names->made[match];
-        names->changes += (on && !tree_names_equal(name, names->made[match])) ? 1u : 0u;
-    }
-    if ((names->changes != 0u) &&
-        !EMBED_CALL(reddo2d_edit_tree.judged, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .nodes_read = names->asked,
-                    .names_read = names->names, .nodes = names->changes, .fits_out = names->fits,
-                    .owner = g_skeleton_owner))
-    {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = names->fits, .val = 0, .bytes = names->changes);
-    }
-}
-
-// the matches on show put into the rows of the pane
-static void replace_rows_put(const Reddo2dSkeleton *skeleton, const ReplaceNames *names)
-{
-    const unsigned int most =
-        (s_replace.count > R2D_SKELETON_REPLACE_ROWS) ? (s_replace.count - R2D_SKELETON_REPLACE_ROWS) : 0u;
-    s_replace.first = (s_replace.first < most) ? s_replace.first : most;
-    s_replace.rows = 0u;
-    unsigned int change = 0u;
-    for (unsigned int match = s_replace.first;
-         (match < s_replace.count) && (s_replace.rows < R2D_SKELETON_REPLACE_ROWS); match += 1u)
-    {
-        while ((change < names->changes) && (names->place[change] < match))
-        {
-            change += 1u;
-        }
-        const int changes = (change < names->changes) && (names->place[change] == match);
-        R2dSkeletonReplaceRow *const row = &s_replace.row[s_replace.rows];
-        *row = (R2dSkeletonReplaceRow){.on = replace_checked(match),
-                                       .changes = changes,
-                                       .fits = !changes || ((names->fits[change] != 0u) && !s_replace.refused)};
-        const char *const name = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                            .nodes_read = &s_replace.node[match], .nodes = 1u);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->made, .src = names->made[match],
-                   .cap = REDDO2D_CHAIN_BYTES);
-        s_replace.rows += 1u;
-    }
-}
-
-// The new names put into the run of the read. A name that cannot go stays out
-static void replace_run_made(const Reddo2dSkeleton *skeleton, ReplaceNames *names, TreeEditRead *read)
-{
-    unsigned int count = 0u;
-    size_t room = read->run.length + 1u;
-    for (unsigned int change = 0u; change < names->changes; change += 1u)
-    {
-        names->asked[count] = names->asked[change];
-        names->names[count] = names->names[change];
-        if (names->fits[change] == 0u)
-        {
-            continue;
-        }
-        const char *const old = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                                           .nodes_read = &names->asked[count], .nodes = 1u);
-        const size_t was = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = old, .cap = REDDO2D_CHAIN_BYTES);
-        const size_t length =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names->names[count], .cap = REDDO2D_CHAIN_BYTES);
-        // each use of the name grows by the difference and two quotes, and a statement can take a ` path ` of its own
-        room += (EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &read->run, .name = old) *
-                 (2u + ((length > was) ? (length - was) : 0u))) +
-                length + was + 16u;
-        count += 1u;
-    }
-    read->run.cell = (count != 0u) ? g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner) : NULL;
-    if (read->run.cell == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(read->run.cell, room);
-    unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                   .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = names->asked,
-                   .names_read = names->names, .nodes = count, .options = REDDO2D_RENAME_KEEP_PATH, .out = &out,
-                   .places_out = places, .owner = g_skeleton_owner);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
-               .line = made ? 1u : 0u);
 }
 
 // The image preview of the tree, as in Spine. A rest of the pointer on a `slot`, a region or a mesh opens the pose bake
@@ -14232,54 +13441,6 @@ int r2d_skeleton_picture_asked(const R2dSkeletonEditorCfg *args)
     return 1;
 }
 
-// The matches of the pane in `skeleton`. A read with the action Rename makes the run of the replace too
-static void replace_read(const Reddo2dSkeleton *skeleton, void *context)
-{
-    TreeEditRead *const read = (TreeEditRead *)context;
-    s_replace.wrong = 0;
-    s_replace.rows = 0u;
-    const unsigned int skin = skeleton_editor_skin_of(skeleton);
-    // a skeleton with no skin has no node in the skin
-    const int skinless = (s_replace.scope == R2D_SKELETON_REPLACE_SKIN) && (skin == REDDO2D_NONE);
-    const unsigned int listed =
-        skinless ? 0u
-                 : EMBED_CALL(reddo2d_edit_tree.listed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                              .types = s_replace.types, .paths = s_replace.paths,
-                              .unused = replace_option(R2D_SKELETON_REPLACE_UNUSED),
-                              .skin = (s_replace.scope == R2D_SKELETON_REPLACE_SKIN) ? skin : REDDO2D_NONE,
-                              .nodes_out = s_replace.node, .room = REPLACE_NODES);
-    s_replace.count = 0u;
-    s_replace.checked = 0u;
-    // the pattern, the pointers and the numbers stand before the names, each at the alignment of a pointer
-    const size_t rows = (size_t)listed + 1u;
-    const size_t pointers = rows * sizeof(const char *);
-    const size_t numbers = ((rows + 1u) & ~(size_t)1u) * sizeof(unsigned int);
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        sizeof(RegexpWorkState) + pointers + (2u * numbers) + (rows * REDDO2D_CHAIN_BYTES) + rows, g_skeleton_owner);
-    if (cell == NULL)
-    {
-        return;
-    }
-    unsigned char *const after = cell + sizeof(RegexpWorkState);
-    ReplaceNames names = {.names = (const char **)(void *)after,
-                          .asked = (unsigned int *)(void *)(after + pointers),
-                          .place = (unsigned int *)(void *)(after + pointers + numbers),
-                          .made = (char (*)[REDDO2D_CHAIN_BYTES])(void *)(after + pointers + (2u * numbers)),
-                          .fits = after + pointers + (2u * numbers) + (rows * REDDO2D_CHAIN_BYTES)};
-    s_replace.wrong = !replace_pattern_read((RegexpWorkState *)(void *)cell, &names.regexp);
-    if (!s_replace.wrong)
-    {
-        replace_matched(skeleton, read, listed, &names);
-        replace_judged(skeleton, &names);
-        replace_rows_put(skeleton, &names);
-    }
-    if (!s_replace.wrong && (read->action == R2D_SKELETON_TREE_RENAME))
-    {
-        replace_run_made(skeleton, &names, read);
-    }
-    g_platform_guard->buf_release(cell, g_skeleton_owner);
-}
-
 // the images that the art of `skeleton` does not have
 static void replace_missing_read(const Reddo2dSkeleton *skeleton, void *context)
 {
@@ -14294,6 +13455,27 @@ static void replace_missing_read(const Reddo2dSkeleton *skeleton, void *context)
                      .missing_out = s_replace.missing, .owner = g_skeleton_owner);
 }
 
+// the matches of the read in `skeleton`, with its active skin
+static void replace_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonReplaceRead *const read = (R2dSkeletonReplaceRead *)context;
+    read->skin = skeleton_editor_skin_of(skeleton);
+    r2d_skeleton_replace_read(skeleton, read);
+}
+
+// The read of the pane with the selected nodes `nodes`, and with its replace where `puts` is 1
+static R2dSkeletonReplaceRead replace_read_begun(const unsigned int *nodes, unsigned int count, int puts)
+{
+    return (R2dSkeletonReplaceRead){.settings = &s_replace.settings,
+                                    .off = s_replace.off,
+                                    .missing = s_replace.missing,
+                                    .refused = s_replace.refused,
+                                    .puts = puts,
+                                    .nodes = nodes,
+                                    .count = count,
+                                    .matches = &s_replace.matches};
+}
+
 // The matches found again in the text of the view. A find of other nodes, `fresh` 1, puts each check on
 static void replace_found(int fresh)
 {
@@ -14304,24 +13486,25 @@ static void replace_found(int fresh)
     if (fresh)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = s_replace.off, .val = 0, .bytes = sizeof(s_replace.off));
-        s_replace.first = 0u;
+        s_replace.matches.first = 0u;
         s_replace.refused = 0;
     }
-    TreeEditRead read = {.action = R2D_SKELETON_TREE_NONE};
-    read.nodes = tree_nodes_taken(&read.count);
-    tree_edit_text_each(s_skeleton_editor.key, replace_read, &read);
-    if (read.nodes != NULL)
+    unsigned int count = 0u;
+    unsigned int *const nodes = tree_nodes_taken(&count);
+    R2dSkeletonReplaceRead read = replace_read_begun(nodes, count, 0);
+    skeleton_editor_text_used(s_skeleton_editor.key, replace_read, &read, &read.run);
+    if (nodes != NULL)
     {
-        g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
+        g_platform_guard->buf_release(nodes, g_skeleton_owner);
     }
     s_replace.aged = 0;
 }
 
 static void replace_missing_found(void)
 {
-    if (replace_option(R2D_SKELETON_REPLACE_MISSING))
+    if (((s_replace.settings.options >> R2D_SKELETON_REPLACE_MISSING) & 1u) != 0u)
     {
-        TreeEditRead read = {.action = R2D_SKELETON_TREE_NONE};
+        R2dSkeletonTreeEditRead read = {.action = R2D_SKELETON_TREE_NONE};
         tree_edit_text_each(s_skeleton_editor.key, replace_missing_read, &read);
     }
 }
@@ -14343,7 +13526,7 @@ static void skeleton_editor_replace_typed(void)
         return;
     }
     const int finds = editor->field == R2D_SKELETON_FIELD_FIND;
-    char *const text = finds ? s_replace.find : s_replace.with;
+    char *const text = finds ? s_replace.settings.find : s_replace.settings.with;
     // the text of a field is shorter than its room
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = editor->field_text, .bytes = editor->field_length);
     text[editor->field_length] = '\0';
@@ -14366,27 +13549,27 @@ void r2d_skeleton_replace_opened(const R2dSkeletonEditorCfg *args)
 
 void r2d_skeleton_replace_turned(const R2dSkeletonEditorCfg *args)
 {
-    s_replace.options ^= 1u << (args->at % R2D_SKELETON_REPLACE_OPTIONS);
+    s_replace.settings.options ^= 1u << (args->at % R2D_SKELETON_REPLACE_OPTIONS);
     replace_missing_found();
     replace_found(1);
 }
 
 void r2d_skeleton_replace_scoped(const R2dSkeletonEditorCfg *args)
 {
-    s_replace.scope = args->at % R2D_SKELETON_REPLACE_SCOPES;
+    s_replace.settings.scope = args->at % R2D_SKELETON_REPLACE_SCOPES;
     replace_found(1);
 }
 
 void r2d_skeleton_replace_fielded(const R2dSkeletonEditorCfg *args)
 {
-    s_replace.paths = args->on != 0;
+    s_replace.settings.paths = args->on != 0;
     replace_found(1);
 }
 
 void r2d_skeleton_replace_typed(const R2dSkeletonEditorCfg *args)
 {
     const unsigned int bit = 1u << (args->at % REDDO2D_FIND_TYPES);
-    s_replace.types = args->adds ? (s_replace.types ^ bit) : bit;
+    s_replace.settings.types = args->adds ? (s_replace.settings.types ^ bit) : bit;
     replace_found(1);
 }
 
@@ -14397,7 +13580,7 @@ void r2d_skeleton_replace_checked(const R2dSkeletonEditorCfg *args)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = s_replace.off, .val = (args->on != 0) ? 0 : 0xff,
                    .bytes = sizeof(s_replace.off));
     }
-    else if (args->at < s_replace.count)
+    else if (args->at < s_replace.matches.count)
     {
         s_replace.off[args->at / 64u] ^= 1ULL << (args->at % 64u);
     }
@@ -14408,8 +13591,8 @@ void r2d_skeleton_replace_checked(const R2dSkeletonEditorCfg *args)
 void r2d_skeleton_replace_scrolled(const R2dSkeletonEditorCfg *args)
 {
     // the matches are a few thousand at most, and so are the rows of one turn
-    const long long first = (long long)s_replace.first + (long long)args->rows;
-    s_replace.first = (first > 0) ? (unsigned int)first : 0u;
+    const long long first = (long long)s_replace.matches.first + (long long)args->rows;
+    s_replace.matches.first = (first > 0) ? (unsigned int)first : 0u;
     replace_found(0);
 }
 
@@ -14417,21 +13600,17 @@ unsigned int r2d_skeleton_replace_selected(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
     const unsigned int lead = rows_lead_kept();
-    unsigned int *const nodes =
-        g_platform_guard->temporary_buf_alloc(((size_t)s_replace.count + 1u) * sizeof(unsigned int), g_skeleton_owner);
-    if (!s_replace.open || (nodes == NULL))
+    if (!s_replace.open)
     {
         return 0u;
     }
-    unsigned int count = 0u;
-    for (unsigned int match = 0u; match < s_replace.count; match += 1u)
+    unsigned int *const nodes = g_platform_guard->temporary_buf_alloc(
+        ((size_t)s_replace.matches.count + 1u) * sizeof(unsigned int), g_skeleton_owner);
+    if (nodes == NULL)
     {
-        const unsigned int node = s_replace.node[match];
-        const int pathed = REDDO2D_SKELETON_KIND(node) == REDDO2D_NODE_PATH;
-        // the row of an attachment stands for its path
-        nodes[count] = pathed ? REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, REDDO2D_SKELETON_INDEX(node)) : node;
-        count += replace_checked(match) ? 1u : 0u;
+        return 0u;
     }
+    const unsigned int count = r2d_skeleton_replace_nodes(&s_replace.matches, s_replace.off, nodes);
     unsigned int line = 0u;
     if (count != 0u)
     {
@@ -14454,15 +13633,16 @@ int r2d_skeleton_replace_put(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    TreeEditRead read = {.action = R2D_SKELETON_TREE_RENAME};
-    read.nodes = tree_nodes_taken(&read.count);
+    unsigned int count = 0u;
+    unsigned int *const nodes = tree_nodes_taken(&count);
+    R2dSkeletonReplaceRead read = replace_read_begun(nodes, count, 1);
     // a new name changes the identity of its row, and each row keeps its state at its place
     s_rows_staying = s_skeleton_editor.rows;
     const int changed = skeleton_editor_run_stayed(args->key, &read.run, replace_read, &read);
     s_rows_staying = 0u;
-    if (read.nodes != NULL)
+    if (nodes != NULL)
     {
-        g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
+        g_platform_guard->buf_release(nodes, g_skeleton_owner);
     }
     // names that the judge let go can still not read together, and then each arrow has the color of an error
     s_replace.refused = !changed && (read.run.text != NULL);
@@ -20503,14 +19683,10 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     // attachment keeps its pick by its identity, as a new order of the slots moves its row
     const unsigned long long attachment =
         (editor->attachment_row < editor->rows) ? editor->tree[editor->attachment_row].id : 0ULL;
-    const SkeletonFolds folds = skeleton_editor_folds_taken(FOLD_CLOSED);
-    const SkeletonFolds hidden_folds = skeleton_editor_folds_taken(FOLD_HIDDEN);
-    const SkeletonFolds taken_folds = skeleton_editor_folds_taken(FOLD_TAKEN);
+    const R2dSkeletonFolds folds = skeleton_editor_folds_taken();
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
     {
-        skeleton_editor_folds_ended(&taken_folds);
-        skeleton_editor_folds_ended(&hidden_folds);
-        skeleton_editor_folds_ended(&folds);
+        EMBED_CALL(r2d_skeleton_tree_fold.ended, R2dSkeletonTreeFoldCfg, .folds = &folds, .owner = g_skeleton_owner);
         return;
     }
     Reddo2dTreeRow *const rows =
@@ -20520,9 +19696,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         // a larger cell holds no row yet
         editor->rows = 0u;
         editor->seen = 0u;
-        skeleton_editor_folds_ended(&taken_folds);
-        skeleton_editor_folds_ended(&hidden_folds);
-        skeleton_editor_folds_ended(&folds);
+        EMBED_CALL(r2d_skeleton_tree_fold.ended, R2dSkeletonTreeFoldCfg, .folds = &folds, .owner = g_skeleton_owner);
         return;
     }
     editor->rows = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
@@ -20603,14 +19777,12 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     tree_searched();
     skeleton_editor_replace_aged();
     skeleton_editor_picture_aged();
-    skeleton_editor_folds_put(&folds, &hidden_folds, &taken_folds);
+    skeleton_editor_folds_put(&folds);
     for (unsigned int at = 0u; (attachment != 0ULL) && (at < editor->rows); at += 1u)
     {
         editor->attachment_row = (editor->tree[at].id == attachment) ? at : editor->attachment_row;
     }
-    skeleton_editor_folds_ended(&taken_folds);
-    skeleton_editor_folds_ended(&hidden_folds);
-    skeleton_editor_folds_ended(&folds);
+    EMBED_CALL(r2d_skeleton_tree_fold.ended, R2dSkeletonTreeFoldCfg, .folds = &folds, .owner = g_skeleton_owner);
     skeleton_editor_drawn_rows();
     skeleton_editor_hidden_read();
     skeleton_editor_visible_setup(skeleton);
@@ -22404,12 +21576,6 @@ static R2dSkeletonWeightsRow s_weights_rows[R2D_SKELETON_WEIGHTS_ROWS];
 static int weights_copies_put(const Reddo2dWeightsCfg *args);
 static int weights_copied_bound(const Reddo2dWeightsCfg *args);
 
-static int weights_named(const char *one, const char *other)
-{
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_CHAIN_BYTES) !=
-           EMBED_FALSE;
-}
-
 // The weights of the attachment `at` that the `slot` `slot` shows into `weights`. A mesh goes into `mesh`, and the
 // vertices of another attachment into `set`. 1, or 0 where the attachment passes a bound
 static int weights_read(const Reddo2dPose *pose, unsigned int slot, unsigned int at, Reddo2dEditMesh *mesh,
@@ -22431,13 +21597,13 @@ static unsigned long long weights_locked(void)
     for (unsigned int at = 0u; at < s_weights_lock_count; at += 1u)
     {
         const WeightsLock *const lock = &s_weights_locks[at];
-        if (!weights_named(lock->slot, s_weights.slot) || !weights_named(lock->item, s_weights.item))
+        if (!tree_names_equal(lock->slot, s_weights.slot) || !tree_names_equal(lock->item, s_weights.item))
         {
             continue;
         }
         for (unsigned int bone = 0u; bone < s_weights_table.bones; bone += 1u)
         {
-            locked |= weights_named(lock->bone, s_weights_names[bone]) ? (1ULL << bone) : 0ULL;
+            locked |= tree_names_equal(lock->bone, s_weights_names[bone]) ? (1ULL << bone) : 0ULL;
         }
     }
     return locked;
@@ -22581,7 +21747,7 @@ static void weights_text_read(const Reddo2dSkeleton *skeleton, void *context)
     }
     const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
     const char *const owner = skeleton->slots[slot].name;
-    const int same = weights_named(weights->slot, owner) && weights_named(weights->item, attachment->name);
+    const int same = tree_names_equal(weights->slot, owner) && tree_names_equal(weights->item, attachment->name);
     weights->line = attachment->line;
     weights->mesh = attachment->type == REDDO2D_ATTACHMENT_MESH;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = weights->slot, .src = owner, .cap = REDDO2D_CHAIN_BYTES);
@@ -22868,7 +22034,8 @@ static int weights_others_put(const char *key, int changed)
             // each bone of the attachment against each name of the list
             const unsigned int name = at % named;
             const unsigned int bone = at / named;
-            const int same = (((picks >> name) & 1ULL) != 0ULL) && weights_named(s_names[name], s_weights_names[bone]);
+            const int same =
+                (((picks >> name) & 1ULL) != 0ULL) && tree_names_equal(s_names[name], s_weights_names[bone]);
             own |= same ? (1ULL << bone) : 0ULL;
         }
         // No selected bone means each bone, and an attachment that has none of the selected ones stays. The attachment
@@ -23161,7 +22328,7 @@ static void skeleton_editor_weights_tooled(unsigned int from, unsigned int to)
     EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = editor->key, .line = line);
     skeleton_editor_cursor_placed(editor->key, line);
     weights_table_read();
-    if (s_weights.ready && (editor->shape == tool->kept_shape) && weights_named(tool->kept_item, s_weights.item))
+    if (s_weights.ready && (editor->shape == tool->kept_shape) && tree_names_equal(tool->kept_item, s_weights.item))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->vertex_picks, .src = tool->kept_vertices,
                    .bytes = sizeof(tool->kept_vertices));
@@ -23473,7 +22640,7 @@ static unsigned int weights_copied_bone(const Reddo2dSkeleton *skeleton, unsigne
     unsigned int found = REDDO2D_NONE;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
-        found = weights_named(skeleton->bones[at].name, s_weights_copied_names[bone]) ? at : found;
+        found = tree_names_equal(skeleton->bones[at].name, s_weights_copied_names[bone]) ? at : found;
     }
     return found;
 }
@@ -23936,9 +23103,9 @@ void r2d_skeleton_weights_locked(const R2dSkeletonEditorCfg *args)
     }
     const char *const bone = s_weights_names[args->at];
     unsigned int at = 0u;
-    while ((at < s_weights_lock_count) &&
-           !(weights_named(s_weights_locks[at].slot, s_weights.slot) &&
-             weights_named(s_weights_locks[at].item, s_weights.item) && weights_named(s_weights_locks[at].bone, bone)))
+    while ((at < s_weights_lock_count) && !(tree_names_equal(s_weights_locks[at].slot, s_weights.slot) &&
+                                            tree_names_equal(s_weights_locks[at].item, s_weights.item) &&
+                                            tree_names_equal(s_weights_locks[at].bone, bone)))
     {
         at += 1u;
     }

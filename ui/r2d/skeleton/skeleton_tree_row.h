@@ -10,6 +10,9 @@
 
 typedef struct R2dSkeletonTreeRowCfg R2dSkeletonTreeRowCfg;
 
+// the deepest depth of a row
+#define R2D_SKELETON_EDITOR_TREE_DEEPEST 16u
+
 // The visibility dot of a skin in the tree. A row has no dot, or the dot of a skin that is not active, or the dot of
 // the active skin
 #define R2D_SKELETON_TREE_DOT_NONE 0u
