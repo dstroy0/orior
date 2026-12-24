@@ -4,6 +4,7 @@
 // setting names it. A command turns its switch by its word, or to the other state with no word, and saves the setting
 #include "view_switches.h"
 
+#include "pane_commands.h"
 #include "view_settings.h"
 
 #include "../../../../includes/command_line/command_line.h"
@@ -106,7 +107,7 @@ int cli_view_switches_command(const CliViewCommandsCfg *args)
     const unsigned int at = switch_named(args->name);
     if (at == SWITCHES)
     {
-        return 0;
+        return cli_pane_commands_command(args);
     }
     const int on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
                               .count = args->count, .on = switch_on(at));

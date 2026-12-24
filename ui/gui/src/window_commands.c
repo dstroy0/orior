@@ -499,10 +499,7 @@ EMBED_INLINE int window_panes_run(const GuiWindowCtx *args)
     {
         return 0;
     }
-    if (!EMBED_CALL(gui_changes_command_table.run, GuiPaneCfg, .name = args->name, .root = command_line_root(),
-                    .save_all = window_save_all, .file_reread = window_file_reread, .context = window) &&
-        !EMBED_CALL(gui_search_command_table.run, GuiPaneCfg, .name = args->name) &&
-        !EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = args->name, .root = command_line_root()) &&
+    if (!EMBED_CALL(gui_git_command_table.run, GuiPaneCfg, .name = args->name, .root = command_line_root()) &&
         !EMBED_CALL(gui_plugin_panels_command_table.run, GuiPaneCfg, .name = args->name,
                     .text = (args->count != 0u) ? args->words[0] : NULL))
     {
@@ -746,7 +743,7 @@ int window_command_run(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = args->words,
                         .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(),
-                        .ran_out = &ran))
+                        .ran_out = &ran, .console = (args->item != NULL) && args->item->console))
     {
         // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);

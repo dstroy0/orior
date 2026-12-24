@@ -1,19 +1,23 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// changes_test.c: the Changes pane's check: a repository with two files git does not yet track lists them as rows,
-// each not yet tracked, the deeper one with its folder; the pane's table draws the rows under the Commit group's title
-// on the side, the row pointed on a ground of its own; a press lands on a row and opens its file; the table reads on
-// the pane's showing and a save and not on the view's change; the next commit takes the files whose boxes are lit; the
-// bar pushes, pulls and rolls back against a remote of the check's own, its tools and the all box found under the
-// pointer; and no tree leaves no rows
+// changes_test.c: the check of the Changes pane. A repository has two files that git does not track yet. Each is a
+// row, and the deeper one has its folder.
+//
+// The table of the pane draws the rows under the title of the Commit group. The row under the pointer has a ground of
+// its own, and a press on a row opens its file. The table reads again as the pane comes on display and at a save, and
+// not at a change of the view.
+//
+// The next commit takes the files whose boxes are lit. The bar pushes, pulls and rolls back against a remote of the
+// check. Its tools and the box for all files are under the pointer. With no tree there are no rows
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
+#include "../../../../../ui/cli/src/command_line/pane_commands.h"
 #include "../../../../../includes/command_line/commands.h"
 #include "../../../../../ui/gui/src/changes.h"
 #include "../cli/cli_check.h"
 
-// the row `at` of the part's own rows: its label, command and args in `text`, with room for
-// LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN, and the three pointers into it. 1, or 0 past the rows
+// The row `at` of the part's own rows, with the three pointers of `item` into `text`. `text` has room for the label,
+// the command and the words, LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN. 1, or 0 past the rows
 static int own_row(unsigned int at, CommandLineItem *item, char *text)
 {
     if (!menus_own_read(&(MenusCfg){.at = at, .item = item}))
@@ -125,6 +129,15 @@ static void last_subject(const char *root, char *subject)
     {
         subject[end - subject] = '\0';
     }
+}
+
+// the command `name` that the pane hands to the window, run by the CLI in the tree at `context`
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    int ran = 0;
+    return cli_pane_commands_command(&(CliViewCommandsCfg){
+               .name = name, .words = words, .count = count, .root = context, .ran_out = &ran}) &&
+           ran;
 }
 
 // the file `relative` of the tree at `root` written with `text`
@@ -267,8 +280,8 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 2u, .root = s_root),
               "no menu is past the last row");
 
-    // the next commit: refused without a message, the message typed, the deeper file left out through its box, and
-    // the commit taking the other file
+    // git refuses the next commit with no message. Then the message has text, and the box of the deeper file leaves it
+    // out, and the commit takes the other file
     out.at = 0ULL;
     why.at = 0ULL;
     const char *const name_set[3] = {"config", "user.name", "Check"};
@@ -306,7 +319,7 @@ int program_main(int word_count, char **words)
                   row_with_name("deep.txt", &deep) && !deep.taken && row_with_name("fresh.txt", &fresh) && fresh.taken,
               "a press on the deeper file's box leaves it out of the commit, the other file taken");
     // the commit through the message box's key, Ctrl+Enter, which the window names Mod+Enter
-    const int keyed = table->key(&(GuiPaneCfg){.table = table, .pane = &pane, .root = s_root, .name = "Mod+Enter"});
+    const int keyed = table->key(&(GuiPaneCfg){.table = table, .pane = &pane, .root = s_root, .name = "Mod+Enter", .command_run = command_ran, .context = s_root});
     const int committed = keyed && (EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u) == 1u);
     (void)EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
     cli_check(committed, committed ? "Ctrl+Enter in the message box commits the file taken" : refusal);
@@ -318,10 +331,12 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal) == 0ULL,
               "a commit taken leaves no refusal");
 
-    // the bar: the branch follows no remote until one is set and pushed to; a commit without a push is ahead and
-    // Push sends it; Commit and Push leaves nothing ahead; a commit pushed from elsewhere is behind and Pull brings
-    // it; the files taken roll back on a second press inside the window and arm again past it; and the all box leaves
-    // every file out or takes every file
+    // The branch follows no remote until the check gives it one and pushes to it. A commit with no push is ahead, and
+    // Push sends it. Commit and Push leaves nothing ahead. A commit that another clone pushed is behind, and Pull brings
+    // it.
+    //
+    // The files taken roll back on a second press inside the window, and arm again past it. The box for all files
+    // leaves out each file or takes each file
     unsigned int ahead = 9u;
     unsigned int behind = 9u;
     cli_check(!EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .ahead = &ahead, .behind = &behind) && (ahead == 0u) &&
@@ -418,9 +433,10 @@ int program_main(int word_count, char **words)
     cli_check((cellul.len(&(CatenaFinitaCfg){.src = refusal, .cap = POOL_BYTES}) == refused) && (refused != 0ULL),
               "the file the last commit does not contain is refused with why");
 
-    // a file's changes opened under its row: a line changed and a line put in are one change of three lines; the line
-    // put in left out commits the file in part, the other file whole; the change left is alone after; the arrow
-    // pressed closes the changes; and a change's row pressed opens the file at its first line
+    // The changes of a file open under its row. A line that changed and a new line are one change of three lines. With
+    // the new line left out, the commit takes the file in part and the other file whole, and that change stays alone.
+    //
+    // A press on the arrow closes the changes. A press on the row of a change opens the file at its first line
     file_written(s_root, "fresh.txt", "changed\nput in\n");
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = s_root);
     const unsigned int fresh_row = row_of("fresh.txt");

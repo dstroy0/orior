@@ -5,6 +5,7 @@
 #include "../../../includes/messages/messages.h"
 
 #include "../../../includes/command_line/command_line_base.h"
+#include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/editor/files.h"
 #include "explorer.h"
 
@@ -195,49 +196,6 @@ static unsigned int search_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// A choice of the pane and the catalog's ID of the command that it runs
-typedef struct
-{
-    unsigned int which;
-    const char *command;
-} SearchCommand;
-
-static const SearchCommand s_search_commands[] = {
-    {CLI_SEARCH_CASE, "toggle-match-case"},
-    {CLI_SEARCH_WORD, "toggle-match-whole-word"},
-    {CLI_SEARCH_REGEX, "toggle-use-regular-expression"},
-    {CLI_SEARCH_SHAPE, "toggle-structural-search"},
-    {CLI_SEARCH_SET, "next-scope"},
-};
-#define SEARCH_COMMANDS (sizeof(s_search_commands) / sizeof(s_search_commands[0]))
-
-const char *gui_search_command(const GuiPaneCfg *args)
-{
-    for (unsigned int at = 0u; at < SEARCH_COMMANDS; at += 1u)
-    {
-        if (s_search_commands[at].which == args->which)
-        {
-            return s_search_commands[at].command;
-        }
-    }
-    return "";
-}
-
-int gui_search_command_run(const GuiPaneCfg *args)
-{
-    for (unsigned int at = 0u; at < SEARCH_COMMANDS; at += 1u)
-    {
-        if (cellul.eq(
-                &(CatenaFinitaCfg){.src = args->name, .other = s_search_commands[at].command, .cap = NAME_MAX_LEN}))
-        {
-            EMBED_CALL(cli_search_pane.option, CliSearchPaneCfg, .which = s_search_commands[at].which,
-                       .now_ms = clock_milliseconds());
-            return 1;
-        }
-    }
-    return 0;
-}
-
 // An action taken: the field takes the keys. A choice or the set runs its command through the window, which runs every
 // command
 static void search_action(const GuiPaneCfg *args)
@@ -250,7 +208,7 @@ static void search_action(const GuiPaneCfg *args)
         }
         return;
     }
-    const char *const command = gui_search_command(args);
+    const char *const command = EMBED_CALL(cli_pane_commands.search, CliPaneCommandsCfg, .which = args->which);
     if ((command[0] != '\0') && (args->command_run != NULL))
     {
         (void)args->command_run(args->context, command, NULL, 0u);

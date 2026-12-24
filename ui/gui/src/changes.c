@@ -12,13 +12,13 @@
 #include "../../../includes/text/text.h"
 #include "../../../includes/window/icons.h"
 #include "../../cli/src/code/git.h"
+#include "../../cli/src/command_line/pane_commands.h"
 #include "explorer.h"
 
 #define CHANGES_PLACEHOLDER command_line_message("changes.commit-message")
 #define CHANGES_COMMIT command_line_message("changes.commit")
 #define CHANGES_COMMIT_PUSH command_line_message("changes.commit-and-push")
 #define CHANGES_NONE command_line_message("changes.none")
-#define CHANGES_ARMED command_line_message("changes.armed")
 
 typedef struct
 {
@@ -297,111 +297,6 @@ static unsigned int changes_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// `text` posted as a notice, a failure's where `failed`; where `text` is NULL, the refusal's first line as a failure's
-EMBED_INLINE void changes_noticed(const ChangesCtx *args)
-{
-    if (args->text != NULL)
-    {
-        notice_post(&(NoticesCfg){.text = args->text, .failed = args->failed});
-        return;
-    }
-    char refusal[CLI_CHANGES_REFUSAL_MAX];
-    const unsigned long long length = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
-    // the refusal's first line, to its newline found a word at a time
-    const unsigned long long first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = refusal,
-                                                .at = 0ULL, .size = length, .set = "\n");
-    char line_text[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
-    mmgr_line_put_n(&line, refusal, first);
-    (void)mmgr_line_finish(&line);
-    notice_post(&(NoticesCfg){.text = line_text, .failed = 1});
-}
-
-// the files taken committed, pushed as well where `which` is Commit and Push, every view saved first
-EMBED_INLINE void changes_committed(const ChangesCtx *args)
-{
-    const GuiPaneCfg *const pane = args->pane;
-    if (pane->save_all != NULL)
-    {
-        pane->save_all(pane->context);
-    }
-    const int push = args->which == CLI_CHANGES_COMMIT_PUSH;
-    const int committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = pane->root, .push = push);
-    EMBED_CALL(changes_noticed, ChangesCtx,
-               .text = committed ? (push ? command_line_message("changes.committed-pushed")
-                                         : command_line_message("changes.committed"))
-                                 : NULL,
-               .failed = !committed);
-}
-
-// The roll back of the taken files on the second press. Each open view of one of them reads again from the disk, and
-// the changes read again. Where git refused a file, a notice tells why
-EMBED_INLINE void changes_rolled(const ChangesCtx *args)
-{
-    const GuiPaneCfg *const pane = args->pane;
-    const unsigned int taken = EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u);
-    if (!EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = pane->root, .now_ms = clock_milliseconds()))
-    {
-        if (taken != 0u)
-        {
-            notice_post(&(NoticesCfg){.text = CHANGES_ARMED, .failed = 0});
-        }
-        return;
-    }
-    const unsigned int count = EMBED_CALL(cli_changes.rows, CliGitChangesCfg, .at = 0u);
-    for (unsigned int at = 0u; (pane->file_reread != NULL) && (at < count); at += 1u)
-    {
-        CliChangedRow row;
-        if (EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = at, .row = &row) &&
-            (row.type == CLI_CHANGES_ROW_FILE) && row.taken)
-        {
-            pane->file_reread(pane->context, row.path);
-        }
-    }
-    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = pane->root);
-    const unsigned long long refused = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = NULL);
-    char words[64];
-    VerbaLinea line = {words, sizeof(words), 0ULL};
-    command_line_message_put(
-        &(MessageCfg){.id = (taken == 1u) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
-                      .out = &line,
-                      .number_names = (const char *const[]){"taken"},
-                      .numbers = (const unsigned long long[]){(unsigned long long)(taken)},
-                      .number_count = 1u});
-    (void)mmgr_line_finish(&line);
-    EMBED_CALL(changes_noticed, ChangesCtx, .text = (refused == 0ULL) ? words : NULL, .failed = refused != 0ULL);
-}
-
-// A tool of the pane and the catalog's ID of the command that it runs
-typedef struct
-{
-    unsigned int which;
-    const char *command;
-} ChangesCommand;
-
-static const ChangesCommand s_changes_commands[] = {
-    {CLI_CHANGES_COMMIT, "commit"},
-    {CLI_CHANGES_COMMIT_PUSH, "commit-push"},
-    {CLI_CHANGES_READ, "refresh-changes"},
-    {CLI_CHANGES_ROLLBACK, "rollback"},
-    {CLI_CHANGES_PULL, "pull"},
-    {CLI_CHANGES_PUSH, "push"},
-    {CLI_CHANGES_ALL, "take-all"},
-};
-#define CHANGES_COMMANDS (sizeof(s_changes_commands) / sizeof(s_changes_commands[0]))
-
-const char *gui_changes_command(const GuiPaneCfg *args)
-{
-    for (unsigned int at = 0u; at < CHANGES_COMMANDS; at += 1u)
-    {
-        if (s_changes_commands[at].which == args->which)
-        {
-            return s_changes_commands[at].command;
-        }
-    }
-    return "";
-}
-
 // An action. The message box takes the keys. Each tool runs its command through the window, which runs every command
 static void changes_action(const GuiPaneCfg *args)
 {
@@ -413,58 +308,10 @@ static void changes_action(const GuiPaneCfg *args)
         }
         return;
     }
-    const char *const command = gui_changes_command(args);
+    const char *const command = EMBED_CALL(cli_pane_commands.changes, CliPaneCommandsCfg, .which = args->which);
     if ((command[0] != '\0') && (args->command_run != NULL))
     {
         (void)args->command_run(args->context, command, NULL, 0u);
-    }
-}
-
-// Commit and Commit and Push commit the taken files. The code reads the tree again, or the roll back arms and then
-// rolls back. The code pulls or pushes the branch. Select all takes each file where the commit leaves out some, and
-// otherwise leaves out each file
-int gui_changes_command_run(const GuiPaneCfg *args)
-{
-    unsigned int which = CLI_CHANGES_FIELD;
-    for (unsigned int at = 0u; at < CHANGES_COMMANDS; at += 1u)
-    {
-        if (cellul.eq(
-                &(CatenaFinitaCfg){.src = args->name, .other = s_changes_commands[at].command, .cap = NAME_MAX_LEN}))
-        {
-            which = s_changes_commands[at].which;
-        }
-    }
-    switch (which)
-    {
-    case CLI_CHANGES_COMMIT:
-    case CLI_CHANGES_COMMIT_PUSH:
-        EMBED_CALL(changes_committed, ChangesCtx, .pane = args, .which = which);
-        return 1;
-    case CLI_CHANGES_READ:
-        EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
-        return 1;
-    case CLI_CHANGES_ROLLBACK:
-        EMBED_CALL(changes_rolled, ChangesCtx, .pane = args);
-        return 1;
-    case CLI_CHANGES_PULL: {
-        const int pulled = EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = args->root);
-        EMBED_CALL(changes_noticed, ChangesCtx, .text = pulled ? command_line_message("changes.pulled") : NULL,
-                   .failed = !pulled);
-        return 1;
-    }
-    case CLI_CHANGES_PUSH: {
-        const int pushed = EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = args->root);
-        EMBED_CALL(changes_noticed, ChangesCtx, .text = pushed ? command_line_message("changes.pushed") : NULL,
-                   .failed = !pushed);
-        return 1;
-    }
-    case CLI_CHANGES_ALL:
-        EMBED_CALL(cli_changes.take_all, CliGitChangesCfg,
-                   .on = EMBED_CALL(cli_changes.taken, CliGitChangesCfg, .at = 0u) <
-                         EMBED_CALL(cli_changes.files, CliGitChangesCfg, .at = 0u));
-        return 1;
-    default:
-        return 0;
     }
 }
 
@@ -485,7 +332,8 @@ static int changes_key(const GuiPaneCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Enter", .cap = 16ULL}))
     {
-        EMBED_CALL(changes_committed, ChangesCtx, .pane = args, .which = CLI_CHANGES_COMMIT);
+        EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = args->table, .pane = args->pane, .which = CLI_CHANGES_COMMIT,
+                   .root = args->root, .command_run = args->command_run, .context = args->context);
         return 1;
     }
     return EMBED_CALL(cli_changes.key, CliGitChangesCfg, .name = args->name);

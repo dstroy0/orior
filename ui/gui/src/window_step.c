@@ -250,19 +250,19 @@ void window_key_take(const GuiWindowCtx *args)
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .name = name,
-                   .root = command_line_root(), .save_all = window_save_all, .context = window) ||
+                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command, .context = window) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .name = name,
-                   .root = command_line_root(), .save_all = window_save_all, .context = window) ||
+                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command, .context = window) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window), .name = name,
-                   .root = command_line_root(), .save_all = window_save_all, .context = window) ||
+                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command, .context = window) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
                    .pane = &window->definitions_pane, .name = name, .root = command_line_root(),
-                   .save_all = window_save_all, .context = window))
+                   .save_all = window_save_all, .command_run = window_pane_command, .context = window))
     {
         window->pending = 1;
         return;
@@ -418,6 +418,8 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_search_pane.begin, CliSearchPaneCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_git_log.begin, CliGitLogCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_changes.begin, CliGitChangesCfg, .woken = args->woken);
+    EMBED_CALL(cli_pane_commands.views, CliPaneCommandsCfg, .save_all = window_save_all,
+               .file_reread = window_file_reread, .context = args->window);
     EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = entries);
     EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = entries);
     EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = args->woken);

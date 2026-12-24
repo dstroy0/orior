@@ -898,7 +898,6 @@ utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c	3
 utils/test/src/ui/gui/base_test.c	5
 utils/test/src/ui/gui/busy_test.c	5
 utils/test/src/ui/gui/change_peek_test.c	2
-utils/test/src/ui/gui/changes_test.c	7
 utils/test/src/ui/gui/comms_test.c	11
 utils/test/src/ui/gui/crumbs_test.c	4
 utils/test/src/ui/gui/debug_test.c	2
@@ -915,7 +914,6 @@ utils/test/src/ui/gui/preview_test.c	8
 utils/test/src/ui/gui/run_test.c	6
 utils/test/src/ui/gui/runs_test.c	4
 utils/test/src/ui/gui/scrollbar_test.c	5
-utils/test/src/ui/gui/search_test.c	3
 utils/test/src/ui/gui/suggest_test.c	1
 utils/test/src/ui/gui/terminal_test.c	1
 utils/test/src/ui/gui/test_clock.h	1

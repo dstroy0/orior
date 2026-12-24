@@ -483,7 +483,8 @@ static void window_floated_key(const InputHandlerCfg *args)
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .name = args->input->name,
-                   .root = command_line_root(), .save_all = window_save_all, .context = window))
+                   .root = command_line_root(), .save_all = window_save_all, .command_run = window_pane_command,
+                   .context = window))
     {
         window->floated_pending = 1;
     }
