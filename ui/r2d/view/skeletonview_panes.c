@@ -22,36 +22,41 @@ typedef struct
     int (*wheel)(const SkeletonviewCtx *args);
     int (*dragged)(const SkeletonviewCtx *args);
     void (*draw)(const SkeletonviewCtx *args);
+    // the first part and the count of the sliders whose numbers take a typed text
+    unsigned int slider;
+    unsigned int sliders;
 } SkeletonviewPane;
 
 // the panes in the order of R2D_SKELETON_PANE_*
 static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
     {"Preview", R2D_SKELETONVIEW_PREVIEW_PARTS, 0, skeletonview_preview_laid, skeletonview_preview_press,
      skeletonview_preview_right_press, skeletonview_preview_wheel, skeletonview_preview_dragged,
-     skeletonview_preview_draw},
+     skeletonview_preview_draw, R2D_SKELETONVIEW_PREVIEW_SLIDERS, R2D_SKELETON_PREVIEW_SLIDERS},
     {"Weights", R2D_SKELETONVIEW_WEIGHTS_PARTS, 1, skeletonview_weights_laid, skeletonview_weights_press,
      skeletonview_weights_right_press, skeletonview_weights_wheel, skeletonview_weights_dragged,
-     skeletonview_weights_draw},
+     skeletonview_weights_draw, R2D_SKELETONVIEW_WEIGHTS_SLIDER, R2D_SKELETON_WEIGHTS_SLIDERS},
     {"Mesh Tools", R2D_SKELETONVIEW_SOFT_PARTS, 0, skeletonview_soft_laid, skeletonview_soft_press, NULL, NULL,
-     skeletonview_soft_dragged, skeletonview_soft_draw},
+     skeletonview_soft_dragged, skeletonview_soft_draw, R2D_SKELETONVIEW_SOFT_SLIDER, R2D_SKELETON_SOFT_SLIDERS},
     {"Animations", R2D_SKELETONVIEW_LIST_PIN, 0, skeletonview_animations_laid, skeletonview_animations_press,
-     skeletonview_animations_right_press, skeletonview_animations_wheel, NULL, skeletonview_animations_draw},
+     skeletonview_animations_right_press, skeletonview_animations_wheel, NULL, skeletonview_animations_draw, 0u, 0u},
     {"Skins", R2D_SKELETONVIEW_LIST_PARTS, 0, skeletonview_skins_laid, skeletonview_skins_press,
-     skeletonview_skins_right_press, skeletonview_skins_wheel, skeletonview_skins_dragged, skeletonview_skins_draw},
+     skeletonview_skins_right_press, skeletonview_skins_wheel, skeletonview_skins_dragged, skeletonview_skins_draw, 0u,
+     0u},
     {"Playback", R2D_SKELETONVIEW_PLAYBACK_PARTS, 0, skeletonview_playback_laid, skeletonview_playback_press, NULL,
-     NULL, skeletonview_playback_dragged, skeletonview_playback_draw},
+     NULL, skeletonview_playback_dragged, skeletonview_playback_draw, R2D_SKELETONVIEW_PLAYBACK_SLIDER,
+     R2D_SKELETON_PLAYBACK_SLIDERS},
     {"Slot Color", R2D_SKELETONVIEW_TINT_PARTS, 0, skeletonview_tint_laid, skeletonview_tint_press, NULL, NULL, NULL,
-     skeletonview_tint_draw},
+     skeletonview_tint_draw, 0u, 0u},
     {"Ghosting", R2D_SKELETONVIEW_GHOST_PARTS, 0, skeletonview_ghosts_laid, skeletonview_ghosts_press, NULL, NULL,
-     skeletonview_ghosts_dragged, skeletonview_ghosts_draw},
+     skeletonview_ghosts_dragged, skeletonview_ghosts_draw, R2D_SKELETONVIEW_GHOST_SLIDER, R2D_SKELETON_GHOST_SLIDERS},
     {"Metrics", R2D_SKELETONVIEW_METRICS_PARTS, 0, skeletonview_metrics_laid, skeletonview_metrics_press, NULL, NULL,
-     NULL, skeletonview_metrics_draw},
+     NULL, skeletonview_metrics_draw, 0u, 0u},
     {"Outline", R2D_SKELETONVIEW_OUTLINE_PARTS, 1, skeletonview_outline_laid, skeletonview_outline_press,
      skeletonview_outline_right_press, skeletonview_outline_wheel, skeletonview_outline_dragged,
-     skeletonview_outline_draw},
+     skeletonview_outline_draw, 0u, 0u},
     {"Timeline", R2D_SKELETONVIEW_TIMELINE_PARTS, 0, skeletonview_timeline_laid, skeletonview_timeline_press,
      skeletonview_timeline_right_press, skeletonview_timeline_wheel, skeletonview_timeline_dragged,
-     skeletonview_timeline_draw},
+     skeletonview_timeline_draw, 0u, 0u},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
@@ -152,6 +157,15 @@ unsigned int skeletonview_panes_press(const SkeletonviewCtx *args)
     }
     if ((part < R2D_SKELETONVIEW_PANE_OWN) || (part >= s_view_panes[pane].parts))
     {
+        return WORK_TAKEN;
+    }
+    // a press on the left half of a slider opens the field of its number
+    const Rect row = args->laid->panes[pane][part];
+    const unsigned int slider = part - s_view_panes[pane].slider;
+    const int numbered = (part >= s_view_panes[pane].slider) && (slider < s_view_panes[pane].sliders);
+    if (numbered && (work->x < (row.x + (row.width / 2))))
+    {
+        EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SLIDER(pane, slider));
         return WORK_TAKEN;
     }
     return s_view_panes[pane].press(

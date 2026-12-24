@@ -1042,8 +1042,9 @@ In animate mode the Dopesheet stands at the foot, under the main toolbar. Its co
 Spine. They go to the first frame and to the frame before. They play backward and forward, and go to the next frame
 and to the last frame. The loop comes last. Then come the frame on show, from 0, and the name of the animation.
 
-A play shows each frame for the time of its region (`duration`). At an end it goes round where the loop is on, and
-stops where it is off. A press on a control that plays ends the play. A new bake finds the active animation again by
+A play shows each frame for the time of its region (`duration`). At an end it goes round where the loop is on. Where
+the loop is off, it goes on past the end of the animation, and a play backward stops at the first frame. A press on a
+control that plays ends the play. A new bake finds the active animation again by
 its name.
 
 Under the controls, the ruler of the frames stands over the keys of the animation (`dopesheet.h`). The first row is
@@ -1336,6 +1337,10 @@ a selected attachment stands for its `slot`. A change of the color leaves the al
 of the alpha leaves its color. A radio button puts its number on the bar at the right. The area then shows the two other
 numbers, and for the brightness it is a wheel.
 
+A slider of a floating pane has its number in a box. A press on the number opens it with the number selected. Enter or
+Tab puts the typed number into the slider, and Escape closes the box. `+`, `*` or `/` before a number changes the number
+that the slider has. Up and Down step it by 1, and by a tenth with Shift.
+
 `Ghosting` in the menu Window opens and closes the floating `Ghosting` pane. A ghost is the pose of the active animation at
 another frame. Ghosts show in animate mode, and the text does not have them. A change that no key holds has no ghost.
 
@@ -1351,6 +1356,7 @@ another frame. Ghosts show in animate mode, and the text does not have them. A c
 - With On top on, the ghosts draw over the skeleton.
 - With Loop on, and Repeat on, the ghosts go past the ends of the animation.
 - X offset and Y offset move a ghost by that many pixels for each frame of its distance.
+- The number of each slider can have a fraction. A smaller Frame step draws more ghosts, and takes more time.
 - The button with a bone shows the ghosts of the slots of the selected bones alone. Lock keeps those bones, and Refresh
   takes the bones that are the selection now.
 
@@ -1373,12 +1379,19 @@ what the viewport shows.
 
 The panel of the zoom in the viewport has the same two buttons. Their keys are `Ctrl+F` and `Ctrl+Shift+F`.
 
+While `J` is down, a drag with the left button pans the viewport, and while `U` is down it zooms. A drag with the right
+button and `Ctrl` zooms too. Up zooms in, and down zooms out. The same drags pan and zoom the Outline pane.
+
 Timeline in the menu Window opens and closes the floating Timeline pane. It has the controls of the playback, and the
 ruler of the Dopesheet. The wheel over the ruler zooms, and so does the slider. A drag with the right button pans. The
 button beside the slider shows every key.
 
 The Dopesheet, the Graph and the Timeline pane each have a ruler. A press on it puts the frame on show there, and a drag
-scrubs. With Repeat on, a scrub past the last frame goes on from the first one. An orange diamond on a ruler marks a
+scrubs. With Repeat on, a scrub past the last frame goes on from the first one. With Repeat off, or where the scrub
+begins past the last frame, it goes past the end of the animation. A key put there makes the animation longer. While
+Shift is down, the place on show can stand between two frames, and a key goes there too.
+
+An orange diamond on a ruler marks a
 frame with a key, and an orange line marks the last key. While a play shows a pose between two frames, the line of the
 frame on show stands between them.
 
@@ -1389,16 +1402,16 @@ Ctrl+V pastes the keys at the frame on show, and each keeps its time from the fi
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
 key at its time has another curve, the pasted key takes a curve of its own.
 
-The wheel over the ruler of the Dopesheet zooms its frames round the pointer. The view shows 2 frames at least, and at
-most each frame and the end of the last. The wheel over the rows scrolls them. A right drag pans the frames left and
+The wheel over the ruler of the Dopesheet zooms its frames round the pointer. The view shows 2 frames at least. At most
+it shows 100 frames, or two times each frame of a longer animation. The wheel over the rows scrolls them. A right drag pans the frames left and
 right and the rows up and down, as Spine pans them.
 
 Current in the bar is lit while it is on. While it is on, the frames
 follow the frame on show in a playback. Where that frame leaves the view, it goes to its left edge.
 
 The frame field in the bar of the Dopesheet shows the frame on show. A press opens it with its number selected. A
-digit goes over the selection, or after the digits, and Backspace erases. Enter or Tab shows the typed frame, the last
-frame at most, and Escape closes the field. A frame is whole, and so the field takes digits alone.
+digit goes over the selection, or after the digits, and Backspace erases. Enter or Tab shows the typed frame, and
+Escape closes the field. A number with a fraction, such as 15.01, shows the place between two frames.
 
 Loop Start and End in the bar set the ends of the loop range to the frame on show. Each is lit while it holds its end,
 and a second press clears it. The box after each shows its end, and takes a typed end as the frame field does. An

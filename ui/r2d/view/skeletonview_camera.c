@@ -5,9 +5,11 @@
 // button above the slider turns the rulers on and off (skeletonview_rulers.c). Of the two buttons under it, one puts
 // the zoom at 100%, and the other fits the skeleton in the viewport.
 //
+// While J is down, a drag with the left button pans, and while U is down it zooms. A drag with the right button and
+// Ctrl zooms too. Up zooms in and down zooms out, and the place of the press stays where it is.
+//
 // The Outline pane has a camera of its own (skeletonview_outline.c). Its calls give a layout with the frame of the pane
 // as the viewport, and R2D_SKELETON_CAMERA_OUTLINE as `at`.
-//
 //
 // The hold of a press is one static record, as that of the camera of the Scene is (gameview_camera.c). A press of the
 // right button that ends with no pan is a click, and the view then picks the tool before
@@ -28,15 +30,19 @@ static const float s_zooms[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.5f,  
 // the pixels that a press of the right button moves before it pans, and the length of the slider, at the scale 100
 #define CAMERA_STILL 3
 #define CAMERA_SLIDER 96
+// the pixels of a drag up that double the zoom, at the scale 100
+#define CAMERA_DOUBLES 100
 
 // what a press does until its release
 #define CAMERA_FREE 0
 #define CAMERA_CLICKS 1
 #define CAMERA_PANS 2
 #define CAMERA_SLIDES 3
+#define CAMERA_ZOOMING 4
 
 // The hold: what the press does, and the camera that it moves. Then the place of the press, and the place at the middle
-// of the viewport then. Last come the place of the pointer, and whether it is on the viewport
+// of the viewport then and its zoom. Then come 1 while J is down and 1 while U is down. Last come the place of the
+// pointer, and whether it is on the viewport
 typedef struct
 {
     int does;
@@ -45,6 +51,9 @@ typedef struct
     int pressed_y;
     float x;
     float y;
+    float units;
+    int pan_key;
+    int zoom_key;
     SkeletonviewPointer pointer;
 } SkeletonviewCamera;
 
@@ -277,23 +286,79 @@ int skeletonview_camera_wheel(const SkeletonviewCtx *args)
     return 1;
 }
 
-void skeletonview_camera_right_press(const SkeletonviewCtx *args)
+void r2d_skeletonview_camera_given(const Input *input)
+{
+    if (input->type == INPUT_BLUR)
+    {
+        s_hold.pan_key = 0;
+        s_hold.zoom_key = 0;
+        return;
+    }
+    const int down = input->type == INPUT_KEY_PRESSED;
+    if (!down && (input->type != INPUT_KEY_RELEASED))
+    {
+        return;
+    }
+    // a key with a modifier is a shortcut, and its release ends the hold as each release does
+    const int holds = down && ((input->mods & (MOD_CONTROL | MOD_ALT | MOD_SHIFT)) == 0u);
+    const int pans = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = input->name, .other = "J", .cap = 16ULL);
+    const int zooms = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = input->name, .other = "U", .cap = 16ULL);
+    s_hold.pan_key = pans ? holds : s_hold.pan_key;
+    s_hold.zoom_key = zooms ? holds : s_hold.zoom_key;
+}
+
+// the hold of the press of `work` begun for the camera `at`, and what it does, `does`
+static void camera_held(const SkeletonviewCtx *args, int does)
 {
     const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const CameraMiddle middle = camera_middle(laid);
-    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid->box) &&
-        (args->at != R2D_SKELETON_CAMERA_VIEWPORT))
-    {
-        return;
-    }
-    s_hold.does = CAMERA_CLICKS;
+    s_hold.does = does;
     s_hold.at = args->at;
     s_hold.pressed_x = work->x;
     s_hold.pressed_y = work->y;
     // a place in the view is a few thousand pixels, far inside a float
     s_hold.x = (float)(middle.x - laid->box.x) / laid->units;
     s_hold.y = (float)(middle.y - laid->box.y) / laid->units;
+    s_hold.units = laid->units;
+}
+
+int skeletonview_camera_key_press(const SkeletonviewCtx *args)
+{
+    const int empty = EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box);
+    if (empty || (!s_hold.pan_key && !s_hold.zoom_key))
+    {
+        return 0;
+    }
+    camera_held(args, s_hold.pan_key ? CAMERA_PANS : CAMERA_ZOOMING);
+    return 1;
+}
+
+void skeletonview_camera_right_press(const SkeletonviewCtx *args)
+{
+    const int empty = EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box);
+    if (empty && (args->at != R2D_SKELETON_CAMERA_VIEWPORT))
+    {
+        return;
+    }
+    const int zooms = !empty && ((args->work->mods & MOD_CONTROL) != 0u);
+    camera_held(args, zooms ? CAMERA_ZOOMING : CAMERA_CLICKS);
+}
+
+// The zoom of the hold with the pointer `down` pixels under the press. The place of the press stays where it is
+static void camera_drag_zoomed(const SkeletonviewCtx *args, float down)
+{
+    const float doubles =
+        (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = CAMERA_DOUBLES);
+    const float asked = s_hold.units * arith_pow_f32(2.0f, -down / doubles);
+    const float zoom = arith_clamp_f32(asked, s_zooms[0], s_zooms[CAMERA_ZOOMS - 1u]);
+    const CameraMiddle middle = camera_middle(args->laid);
+    // a place in the view is a few thousand pixels, far inside a float
+    const float across = (float)(s_hold.pressed_x - middle.x);
+    const float under = (float)(s_hold.pressed_y - middle.y);
+    const float shift = (1.0f / s_hold.units) - (1.0f / zoom);
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .at = args->at, .zoom = zoom,
+               .x = s_hold.x + (across * shift), .y = s_hold.y + (under * shift));
 }
 
 int skeletonview_camera_moved(const SkeletonviewCtx *args)
@@ -327,6 +392,11 @@ int skeletonview_camera_moved(const SkeletonviewCtx *args)
     // a move in the view is a few thousand pixels, far inside a float
     const float across = (float)(work->x - s_hold.pressed_x);
     const float down = (float)(work->y - s_hold.pressed_y);
+    if (s_hold.does == CAMERA_ZOOMING)
+    {
+        camera_drag_zoomed(args, down);
+        return 1;
+    }
     const int still = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = CAMERA_STILL);
     const int pans =
         (arith_max_f32(arith_abs_f32(across), arith_abs_f32(down)) > (float)still) || (s_hold.does == CAMERA_PANS);

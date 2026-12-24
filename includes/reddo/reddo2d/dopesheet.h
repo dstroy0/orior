@@ -36,6 +36,8 @@
 
 // the places after the point that a time of a write keeps
 #define REDDO2D_DOPESHEET_TICKS 10000.0
+// The parts of a frame. A place on the timeline is a whole count of parts, and the frame 15.01 is the place 1501
+#define REDDO2D_DOPESHEET_PARTS 100u
 
 // The presets of the handles of the Graph, as Spine names them, and their count. Automatic and Separate set their
 // state, and the others move the handles
@@ -110,13 +112,15 @@ typedef struct
     unsigned int said;
 } Reddo2dDopesheetEntry;
 
-// A key of a row: its frame, the place of its record in the table of keys, its curve, and the line of its statement
+// A key of a row: its frame, the place of its record in the table of keys, its curve, and the line of its statement.
+// Last, the parts that the key stands after its frame, 0 for a key on a frame
 typedef struct
 {
     unsigned int frame;
     unsigned int key;
     unsigned int curve;
     unsigned int line;
+    unsigned int part;
 } Reddo2dDopesheetKey;
 
 // A row: its kind, and the place of its record in the form of the table of names, REDDO2D_NONE for the overview. Then
@@ -186,9 +190,10 @@ unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args);
 //
 // The keys of the timelines of the tool on the bone at the frame go. The first of them gives its place, its time and
 // its curve to the new key. Else the new key goes after the last key, at the time of the frame, and linear. The count
-// of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
+// of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room.
 //
-// With `axis` at 1 the key holds X alone, and with `axis` at 2 it holds Y alone. Only a key of that axis then goes
+// With `axis` at 1 the key holds X alone, and with `axis` at 2 it holds Y alone. Only a key of that axis then goes.
+// `part` puts the key that many parts after the frame, for this key and for each other key of a take
 int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args);
 // Separate of Spine for the keys of the tool `tool` of the bone `bone` of `skeleton_read` in the animation `animation`.
 // The keys are among the `entries_count` keys at `entries` of a take of that animation. With `separate` at 1, a key of
@@ -365,6 +370,7 @@ struct Reddo2dDopesheetCfg
     unsigned int separate;
     unsigned int tint;
     unsigned int frame;
+    unsigned int part;
     const Reddo2dPoseValues *values_read;
     char *text_out;
     unsigned int text_room;
@@ -497,13 +503,19 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetCleanNs reddo2d_dopesheet_clean EMBED_UNUSED
 // (dopesheet_rate.c)
 int reddo2d_dopesheet_rated(const Reddo2dDopesheetCfg *args);
 
+// The place on the timeline of the time `seconds` at `fps`, in parts of a frame, and 0 for a time before 0. A text can
+// round a time to a thousandth. Thus a time of three places close to a frame has the place of that frame
+unsigned int reddo2d_dopesheet_placed(const Reddo2dDopesheetCfg *args);
+
 typedef struct
 {
     int (*rated)(const Reddo2dDopesheetCfg *args);
+    unsigned int (*placed)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetRateNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetRateNs, rated);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetRateNs, rated, placed);
 EMBED_TABLE_STORAGE Reddo2dDopesheetRateNs reddo2d_dopesheet_rate EMBED_UNUSED = {
     .rated = reddo2d_dopesheet_rated,
+    .placed = reddo2d_dopesheet_placed,
 };
 
 // A sequence key of the attachment `attachment`, put among the keys of a take as the key of a constraint is.

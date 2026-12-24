@@ -72,7 +72,8 @@ unsigned int skeletonview_timeline_press(const SkeletonviewCtx *args)
         SkeletonviewLaid port = {0};
         timeline_port(args, &port);
         (void)EMBED_CALL(r2d_skeleton_timeline.held, R2dSkeletonEditorCfg, .at = R2D_SKELETON_TIMELINE_PANE,
-                         .place = timeline_column(&(SkeletonviewCtx){.work = work, .laid = &port}));
+                         .place = timeline_column(&(SkeletonviewCtx){.work = work, .laid = &port}),
+                         .on = (work->mods & MOD_SHIFT) != 0u);
     }
     else if (part == R2D_SKELETONVIEW_TIMELINE_SLIDER)
     {
@@ -128,7 +129,8 @@ int skeletonview_timeline_dragged(const SkeletonviewCtx *args)
     }
     return (hold == R2D_SKELETON_TIMELINE_PANE) &&
            EMBED_CALL(r2d_skeleton_timeline.scrubbed, R2dSkeletonEditorCfg,
-                      .place = timeline_column(&(SkeletonviewCtx){.work = args->work, .laid = &port}));
+                      .place = timeline_column(&(SkeletonviewCtx){.work = args->work, .laid = &port}),
+                      .on = (args->work->mods & MOD_SHIFT) != 0u);
 }
 
 int skeletonview_timeline_scrubbed(const SkeletonviewCtx *args)
@@ -144,7 +146,8 @@ int skeletonview_timeline_scrubbed(const SkeletonviewCtx *args)
                              : (0.5f + EMBED_CALL(skeletonview_plot_place, SkeletonviewCtx, .shown = args->shown,
                                                   .laid = args->laid, .x = args->work->x, .y = args->work->y)
                                            .frame);
-    return EMBED_CALL(r2d_skeleton_timeline.scrubbed, R2dSkeletonEditorCfg, .place = column);
+    return EMBED_CALL(r2d_skeleton_timeline.scrubbed, R2dSkeletonEditorCfg, .place = column,
+                      .on = (args->work->mods & MOD_SHIFT) != 0u);
 }
 
 // a diamond of the color `color` whose middle is at `x`, `y`, inside `rect`
@@ -172,12 +175,12 @@ void skeletonview_timeline_marks_draw(const SkeletonviewCtx *args, int (*placed)
     const int listed = (shown->sheet_rows != 0u) && (shown->sheet[0].kind == REDDO2D_DOPESHEET_OVERVIEW);
     const unsigned int first = listed ? shown->sheet[0].first : 0u;
     const unsigned int last = listed ? (first + shown->sheet[0].keys) : 0u;
-    unsigned int highest = 0u;
+    float highest = 0.0f;
     int before = ruler.x - 1;
     for (unsigned int at = first; at < last; at += 1u)
     {
-        const unsigned int frame = shown->keys[at].frame;
-        const int x = placed(&(SkeletonviewCtx){.shown = shown, .laid = args->laid, .at = frame});
+        const float frame = r2d_skeleton_key_frames(&shown->keys[at]);
+        const int x = placed(&(SkeletonviewCtx){.shown = shown, .laid = args->laid, .place = frame});
         highest = (frame > highest) ? frame : highest;
         // the keys of a frame are one mark
         if (x != before)
@@ -187,7 +190,7 @@ void skeletonview_timeline_marks_draw(const SkeletonviewCtx *args, int (*placed)
         }
         before = x;
     }
-    const int end = placed(&(SkeletonviewCtx){.shown = shown, .laid = args->laid, .at = highest});
+    const int end = placed(&(SkeletonviewCtx){.shown = shown, .laid = args->laid, .place = highest});
     if ((first < last) && (end >= ruler.x) && (end < (ruler.x + ruler.width)))
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){end, ruler.y, 1, ruler.height},
@@ -209,7 +212,7 @@ static void timeline_position_draw(const SkeletonviewCtx *args)
     }
     char number[TIMELINE_BYTES];
     VerbaLinea line = mmgr_line_over(number, sizeof(number));
-    mmgr_line_decimal(&line, args->shown->at, 1u);
+    r2d_skeleton_frames_put(&line, args->shown->at, args->shown->part);
     (void)mmgr_line_finish(&line);
     // the width of a word has a pad at each side
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);

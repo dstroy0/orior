@@ -108,6 +108,7 @@ void skeletonview_playback_draw(const SkeletonviewCtx *args)
         VerbaLinea line = mmgr_line_over(text, sizeof(text));
         mmgr_line_put(&line, s_playback_sliders[at]);
         mmgr_line_put(&line, " ");
+        const size_t word = line.at;
         mmgr_line_decimal(&line, playback->sliders[at], 1u);
         // the number of a slider is a few hundred at most
         const float share = arith_min_f32((float)playback->sliders[at] / (float)s_playback_most[at], 1.0f);
@@ -115,7 +116,10 @@ void skeletonview_playback_draw(const SkeletonviewCtx *args)
                                            .text = text,
                                            .length = line.at,
                                            .share = share,
-                                           .held = playback->slider == (at + 1u)};
+                                           .held = playback->slider == (at + 1u),
+                                           .shown = args->shown,
+                                           .word = word,
+                                           .field = R2D_SKELETON_SLIDER(R2D_SKELETON_PANE_PLAYBACK, at)};
         skeletonview_slider_draw(args->work, &slider);
     }
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PLAYBACK_SPEEDS; at += 1u)

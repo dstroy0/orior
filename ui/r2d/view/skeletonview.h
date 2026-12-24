@@ -52,6 +52,7 @@
 // undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)
 #ifndef R2D_SKELETONVIEW_H
 #define R2D_SKELETONVIEW_H
+#include "../../../includes/window/input_event.h"
 #include "../../../includes/window/work.h"
 #include "viewpanels.h"
 
@@ -454,6 +455,10 @@ _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVI
 
 // the skeleton editor's table of the work host
 const WorkTable *r2d_skeletonview_work_table(void);
+
+// A key pressed or released, or the end of the focus. The view keeps whether J and U are down, for the pan and the zoom
+// of a drag (skeletonview_camera.c)
+void r2d_skeletonview_camera_given(const Input *input);
 
 // 1 while a press on a row of the tree that can begin a drag is down, or 0
 int r2d_skeletonview_drag_held(void);

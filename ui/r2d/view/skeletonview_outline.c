@@ -74,9 +74,15 @@ unsigned int skeletonview_outline_press(const SkeletonviewCtx *args)
     }
     SkeletonviewLaid port = {0};
     outline_port(args, &port);
-    if (part == R2D_SKELETONVIEW_OUTLINE_FRAME)
+    if ((part == R2D_SKELETONVIEW_OUTLINE_FRAME) &&
+        !EMBED_CALL(skeletonview_camera_key_press, SkeletonviewCtx, .work = args->work, .laid = &port,
+                    .at = R2D_SKELETON_CAMERA_OUTLINE))
     {
         outline_centered(args, &port);
+    }
+    else if (part == R2D_SKELETONVIEW_OUTLINE_FRAME)
+    {
+        return WORK_TAKEN;
     }
     else if (part == R2D_SKELETONVIEW_OUTLINE_SLIDER)
     {

@@ -508,6 +508,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         return EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .at = args->index - R2D_SKELETONVIEW_ROWS);
     }
+    if ((args->index == R2D_SKELETONVIEW_VIEWPORT) &&
+        EMBED_CALL(skeletonview_camera_key_press, SkeletonviewCtx, .work = args, .laid = &laid))
+    {
+        return WORK_TAKEN;
+    }
     if (args->index == R2D_SKELETONVIEW_VIEWPORT)
     {
         const unsigned int parented = EMBED_CALL(skeletonview_parent_viewport_press, SkeletonviewCtx, .work = args,

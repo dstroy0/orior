@@ -9,12 +9,12 @@
 #include "memoria_operor/memoria_operor.h"
 #include "tree.h"
 
-// A key in the order of the sort: its record, its timeline, its frame, and its place in the table of keys
+// A key in the order of the sort: its record, its timeline, its place in parts, and its place in the table of keys
 typedef struct
 {
     unsigned int target;
     unsigned int timeline;
-    unsigned int frame;
+    unsigned int place;
     unsigned int key;
 } DopesheetOrder;
 
@@ -33,13 +33,13 @@ typedef struct
     int full;
 } DopesheetWalk;
 
-// the order of two keys: by record, then by timeline, then by frame, then by their place in the table of keys
+// the order of two keys: by record, then by timeline, then by place, then by their place in the table of keys
 static int dopesheet_order(const void *left, const void *right)
 {
     const DopesheetOrder *const one = (const DopesheetOrder *)left;
     const DopesheetOrder *const other = (const DopesheetOrder *)right;
-    const unsigned int one_parts[4] = {one->target, one->timeline, one->frame, one->key};
-    const unsigned int other_parts[4] = {other->target, other->timeline, other->frame, other->key};
+    const unsigned int one_parts[4] = {one->target, one->timeline, one->place, one->key};
+    const unsigned int other_parts[4] = {other->target, other->timeline, other->place, other->key};
     int order = 0;
     for (unsigned int part = 4u; part > 0u; part -= 1u)
     {
@@ -48,14 +48,6 @@ static int dopesheet_order(const void *left, const void *right)
         order = (apart != 0) ? apart : order;
     }
     return order;
-}
-
-// the frame of the time `time` at `fps`, rounded, and 0 for a time before 0
-static unsigned int dopesheet_frame(double time, double fps)
-{
-    const double frames = time * fps;
-    // a frame of an animation is far inside an unsigned int
-    return (frames > 0.0) ? (unsigned int)(frames + 0.5) : 0u;
 }
 
 // the name of the record of the draw order, as Spine has it
@@ -107,7 +99,8 @@ static void dopesheet_keys_put(DopesheetWalk *walk, Reddo2dDopesheetRow *row, un
         const Reddo2dKey *const key = &walk->skeleton->keys[order->key];
         // a curve of its own comes before the curve of its `time`
         const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
-        walk->keys[walk->keys_count] = (Reddo2dDopesheetKey){order->frame, order->key, curve, key->line};
+        walk->keys[walk->keys_count] = (Reddo2dDopesheetKey){order->place / REDDO2D_DOPESHEET_PARTS, order->key, curve,
+                                                             key->line, order->place % REDDO2D_DOPESHEET_PARTS};
         walk->keys_count += 1u;
         row->keys += 1u;
     }
@@ -197,8 +190,10 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
         const Reddo2dKey *const key = &skeleton->keys[place];
         // the keys of the draw order of each `slot` go on one record
         const int drawn = key->timeline == REDDO2D_TIMELINE_DRAWORDER;
-        orders[count] = (DopesheetOrder){drawn ? REDDO2D_DOPESHEET_DRAW_ORDER : key->target, key->timeline,
-                                         dopesheet_frame(key->time, skeleton->fps), place};
+        orders[count] = (DopesheetOrder){
+            drawn ? REDDO2D_DOPESHEET_DRAW_ORDER : key->target, key->timeline,
+            EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time, .fps = skeleton->fps),
+            place};
         const int kept = (args->key_kept == NULL) || args->key_kept(skeleton, key);
         // a key that shows adds 1, and another adds 0
         count += (unsigned int)(kept != 0);

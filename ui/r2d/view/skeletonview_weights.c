@@ -338,6 +338,7 @@ static void weights_slider_draw(const SkeletonviewCtx *args)
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, s_weights_sliders[args->at]);
     mmgr_line_put(&line, " ");
+    const size_t word = line.at;
     if (args->at == 0u)
     {
         // the count of the bones is a small whole number, not negative
@@ -357,7 +358,10 @@ static void weights_slider_draw(const SkeletonviewCtx *args)
                                        .text = text,
                                        .length = line.at,
                                        .share = (args->at == 0u) ? ((value - 1.0f) / most) : value,
-                                       .held = weights->slider == (args->at + 1u)};
+                                       .held = weights->slider == (args->at + 1u),
+                                       .shown = args->shown,
+                                       .word = word,
+                                       .field = R2D_SKELETON_SLIDER(R2D_SKELETON_PANE_WEIGHTS, args->at)};
     skeletonview_slider_draw(args->work, &slider);
 }
 

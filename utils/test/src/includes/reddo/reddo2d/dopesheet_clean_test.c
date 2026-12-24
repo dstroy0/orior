@@ -318,6 +318,23 @@ static int rated_as(const char *before, double fps, const char *after)
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_out, .other = after, .cap = CHECK_TEXT);
 }
 
+static unsigned int placed_at(double seconds, double fps)
+{
+    return EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = seconds, .fps = fps);
+}
+
+// The place of a time in parts of a frame. A time of three places close to a frame has the place of that frame
+static void placed_checked(void)
+{
+    cli_check((placed_at(0.0, 30.0) == 0u) && (placed_at(-1.0, 30.0) == 0u) && (placed_at(1.0, 30.0) == 3000u) &&
+                  (placed_at(0.333, 30.0) == 1000u) && (placed_at(0.0167, 60.0) == 100u) &&
+                  (placed_at(0.017, 60.0) == 100u),
+              "a time that a text rounds has the place of its frame");
+    cli_check((placed_at(1.0003, 30.0) == 3001u) && (placed_at(0.5002, 60.0) == 3001u) &&
+                  (placed_at(0.325, 10.0) == 325u),
+              "a time between two frames has a place between them");
+}
+
 // Timeline FPS: each key stays on its frame, and the handles of a bezier keep their places between the keys
 static void rate_checked(void)
 {
@@ -395,6 +412,7 @@ int program_main(int count, char **words)
     bones_checked();
     slots_checked();
     several_checked();
+    placed_checked();
     rate_checked();
     stepped_checked();
     return cli_on_check();

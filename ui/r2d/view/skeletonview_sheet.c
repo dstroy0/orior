@@ -91,8 +91,8 @@ EMBED_INLINE unsigned int sheet_key_at(const SkeletonviewCtx *args)
     unsigned int found = R2D_SKELETONVIEW_SHEET;
     for (unsigned int at = row->first; at < row->first + row->keys; at += 1u)
     {
-        const int x =
-            EMBED_CALL(skeletonview_sheet_frame_x, SkeletonviewCtx, .laid = args->laid, .at = shown->keys[at].frame);
+        const int x = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = args->laid,
+                                 .place = r2d_skeleton_key_frames(&shown->keys[at]));
         const int apart = (x > args->x) ? (x - args->x) : (args->x - x);
         const int nearer = apart < nearest;
         nearest = nearer ? apart : nearest;
@@ -203,7 +203,8 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
     if (index == R2D_SKELETONVIEW_RULER)
     {
         (void)EMBED_CALL(r2d_skeleton_timeline.held, R2dSkeletonEditorCfg, .at = R2D_SKELETON_TIMELINE_SHEET,
-                         .place = EMBED_CALL(skeletonview_sheet_column, SkeletonviewCtx, .laid = laid, .x = work->x));
+                         .place = EMBED_CALL(skeletonview_sheet_column, SkeletonviewCtx, .laid = laid, .x = work->x),
+                         .on = (work->mods & MOD_SHIFT) != 0u);
         return WORK_TAKEN;
     }
     const int control = (work->mods & MOD_CONTROL) != 0u;
@@ -270,11 +271,12 @@ EMBED_INLINE void sheet_curve_draw(const SkeletonviewCtx *args)
     const Palette *const palette = work->palette;
     const R2dSkeletonSheetKey *const keys = args->shown->keys;
     const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_KEY) / 2;
-    const int from =
-        EMBED_CALL(skeletonview_sheet_frame_x, SkeletonviewCtx, .laid = args->laid, .at = keys[args->at].frame) + half;
-    const int to =
-        EMBED_CALL(skeletonview_sheet_frame_x, SkeletonviewCtx, .laid = args->laid, .at = keys[args->at + 1u].frame) -
-        half;
+    const int from = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = args->laid,
+                                .place = r2d_skeleton_key_frames(&keys[args->at])) +
+                     half;
+    const int to = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = args->laid,
+                              .place = r2d_skeleton_key_frames(&keys[args->at + 1u])) -
+                   half;
     const int y = args->rect.y + (args->rect.height / 2);
     const Rect clip = args->laid->keys;
     if (to <= from)
@@ -368,7 +370,8 @@ EMBED_INLINE void sheet_keys_draw(const SkeletonviewCtx *args)
     for (unsigned int at = row->first; at < last; at += 1u)
     {
         const R2dSkeletonSheetKey *const key = &shown->keys[at];
-        const int x = EMBED_CALL(skeletonview_sheet_frame_x, SkeletonviewCtx, .laid = args->laid, .at = key->frame);
+        const int x = EMBED_CALL(skeletonview_sheet_place_x, SkeletonviewCtx, .laid = args->laid,
+                                 .place = r2d_skeleton_key_frames(key));
         const Rect square = {x - (side / 2), args->rect.y + ((args->rect.height - side) / 2), side, side};
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
                    .rect =

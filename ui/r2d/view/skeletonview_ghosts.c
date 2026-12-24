@@ -199,9 +199,10 @@ static void ghosts_slider_draw(const SkeletonviewCtx *args)
     char text[48];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, s_ghosts_sliders[args->at]);
-    mmgr_line_put(&line, (number < 0.0f) ? " -" : " ");
-    // the number of a slider is a hundred at most
-    mmgr_line_decimal(&line, (unsigned int)arith_round_f32(arith_abs_f32(number)), 1u);
+    mmgr_line_put(&line, " ");
+    const size_t word = line.at;
+    // two places after the point hold a typed number, and 0.0 takes the sign off a 0
+    mmgr_line_general(&line, ((double)arith_round_f32(100.0f * number) / 100.0) + 0.0, 15u, 0u, EMBED_FALSE);
     // the middle of the slider of an offset is 0
     const float share = offsets ? (0.5f + (number / (2.0f * R2D_SKELETON_GHOST_OFFSET_MOST)))
                                 : (number / R2D_SKELETON_GHOST_FRAMES_MOST);
@@ -210,7 +211,10 @@ static void ghosts_slider_draw(const SkeletonviewCtx *args)
         .text = text,
         .length = line.at,
         .share = share,
-        .held = ghosts->slider == (args->at + 1u)};
+        .held = ghosts->slider == (args->at + 1u),
+        .shown = args->shown,
+        .word = word,
+        .field = R2D_SKELETON_SLIDER(R2D_SKELETON_PANE_GHOSTING, args->at)};
     skeletonview_slider_draw(args->work, &slider);
 }
 

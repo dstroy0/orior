@@ -108,7 +108,9 @@ void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args)
     const int right = laid->ruler.x + laid->ruler.width;
     // the first column on show is not negative and is a few thousand at most, inside an unsigned int
     const unsigned int first = (unsigned int)arith_floor_f32(laid->from);
-    for (unsigned int frame = first; frame <= args->shown->frames; frame += 1u)
+    // a ruler with no room for a column has no ticks
+    const unsigned int last = (laid->step > 0.0f) ? R2D_SKELETON_FRAMES_MOST : 0u;
+    for (unsigned int frame = first; frame <= last; frame += 1u)
     {
         const int x = EMBED_CALL(skeletonview_sheet_frame_x, SkeletonviewCtx, .laid = laid, .at = frame);
         if (x >= right)
@@ -134,7 +136,7 @@ void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args)
                    .rect = (Rect){laid->ruler.x, laid->ruler.y, laid->ruler.width, laid->ruler.height / 2}, .x = x + 2,
                    .text = number, .length = line.at, .color = palette->text_2);
     }
-    skeletonview_timeline_marks_draw(args, skeletonview_sheet_frame_x);
+    skeletonview_timeline_marks_draw(args, skeletonview_sheet_place_x);
 }
 
 void skeletonview_other_read(const SkeletonviewCtx *args)

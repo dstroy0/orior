@@ -24,6 +24,25 @@ typedef struct
     VerbaLinea *out;
 } DopesheetRate;
 
+// the thousandths of a second that a time of three places can be off a whole count of them
+#define RATE_ROUGH 0.001
+
+unsigned int reddo2d_dopesheet_placed(const Reddo2dDopesheetCfg *args)
+{
+    const double time = (args->seconds > 0.0) ? args->seconds : 0.0;
+    const double frames = time * args->fps;
+    // a time of an animation is a few minutes at most, and its frames and its thousandths are far inside a long long
+    const long long whole = (long long)(frames + 0.5);
+    const double off = frames - (double)whole;
+    const double thousandths = time * 1000.0;
+    const double rough = thousandths - (double)(long long)(thousandths + 0.5);
+    const double near = RATE_NEAR * args->fps;
+    const int snaps = (rough < RATE_ROUGH) && (rough > -RATE_ROUGH) && (off < near) && (off > -near);
+    const long long parts = (long long)((frames * (double)REDDO2D_DOPESHEET_PARTS) + 0.5);
+    // the frames of an animation are a few thousand at most, and their parts are far inside an unsigned int
+    return (unsigned int)(snaps ? (whole * (long long)REDDO2D_DOPESHEET_PARTS) : parts);
+}
+
 // The time `time` in seconds at the new fps. With `snaps`, a time close to a whole frame goes to that frame
 static double rate_time(const DopesheetRate *rate, double time, int snaps)
 {

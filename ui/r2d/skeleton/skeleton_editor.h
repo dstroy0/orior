@@ -106,14 +106,32 @@ typedef struct
 } R2dSkeletonSheetRow;
 
 // A key of the Dopesheet: its frame, its curve to the next key of its timeline, and the line of its statement from 1.
-// Last, 1 where the selection holds it, else 0
+// Then 1 where the selection holds it, else 0. Last, the parts that it stands after its frame (dopesheet.h)
 typedef struct
 {
     unsigned int frame;
     unsigned int curve;
     unsigned int line;
     unsigned int selected;
+    unsigned int part;
 } R2dSkeletonSheetKey;
+
+// the place of the key `key` as a count of frames
+EMBED_INLINE float r2d_skeleton_key_frames(const R2dSkeletonSheetKey *key)
+{
+    // a frame of an animation is a few thousand at most, far inside the places of a float
+    return (float)key->frame + ((float)key->part / (float)REDDO2D_DOPESHEET_PARTS);
+}
+
+// the frame `frame` with the `part` parts after it onto `line`, with a point only where a part follows
+EMBED_INLINE void r2d_skeleton_frames_put(VerbaLinea *line, unsigned int frame, unsigned int part)
+{
+    // a frame of the timeline is far inside the places of a double
+    mmgr_line_general(line, (double)frame + ((double)part / (double)REDDO2D_DOPESHEET_PARTS), 15u, 0u, EMBED_FALSE);
+}
+
+// the last frame that the timeline shows, past the end of each animation
+#define R2D_SKELETON_FRAMES_MOST 65535u
 
 // The views at the foot of animate mode, as Spine names them, and their count. One of them is on show at a time
 #define R2D_SKELETON_EDITOR_DOPESHEET 0u
@@ -615,6 +633,11 @@ typedef struct
 #define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_TINT + R2D_SKELETON_TINT_FIELDS)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
+// The fields of the numbers of the sliders of the floating panes: R2D_SKELETON_PANE_SLIDERS for each pane, in the order
+// of the panes (skeleton_editor.c)
+#define R2D_SKELETON_PANE_SLIDERS 16u
+#define R2D_SKELETON_FIELD_SLIDER (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
+#define R2D_SKELETON_SLIDER(pane_, at_) (R2D_SKELETON_FIELD_SLIDER + ((pane_) * R2D_SKELETON_PANE_SLIDERS) + (at_))
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
 // the bytes of the string and of the audio path of an event, with the end
@@ -1283,8 +1306,9 @@ typedef struct
     R2dSkeletonMetricsShown metrics;
     R2dSkeletonOutlineShown outline;
     R2dSkeletonTimelineShown timeline;
-    // the frame on show, with the part of a frame that a play is past it
+    // the frame on show, with the part of a frame that a play or a press is past it. Then the parts of a press alone
     float moment;
+    unsigned int part;
     R2dSkeletonTintShown tint;
     R2dSkeletonPreviewShown preview;
     // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none
@@ -1604,6 +1628,7 @@ struct R2dSkeletonEditorCfg
     float zoom;
     unsigned int to;
     int steps;
+    unsigned int part;
 };
 
 typedef struct

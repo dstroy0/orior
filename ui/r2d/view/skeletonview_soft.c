@@ -95,13 +95,17 @@ void skeletonview_soft_draw(const SkeletonviewCtx *args)
         VerbaLinea line = mmgr_line_over(text, sizeof(text));
         mmgr_line_put(&line, s_soft_sliders[at]);
         mmgr_line_put(&line, " ");
+        const size_t word = line.at;
         // a size is from 1 to a few thousand units, and a feather is from 0 to 100
         mmgr_line_decimal(&line, (unsigned int)arith_round_f32(sizes ? soft->size : (soft->sliders[at] * 100.0f)), 1u);
         const SkeletonviewSlider slider = {.rect = parts[R2D_SKELETONVIEW_SOFT_SLIDER + at],
                                            .text = text,
                                            .length = line.at,
                                            .share = soft->sliders[at],
-                                           .held = soft->slider == (at + 1u)};
+                                           .held = soft->slider == (at + 1u),
+                                           .shown = args->shown,
+                                           .word = word,
+                                           .field = R2D_SKELETON_SLIDER(R2D_SKELETON_PANE_MESH_TOOLS, at)};
         skeletonview_slider_draw(args->work, &slider);
     }
 }

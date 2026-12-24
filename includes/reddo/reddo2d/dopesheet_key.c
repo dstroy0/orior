@@ -120,20 +120,21 @@ static unsigned int dopesheet_entry_found(const Reddo2dDopesheetCfg *args, unsig
     return found;
 }
 
-// The keys at the frame that `hit` finds, taken out of the take. The first of them in the take stays. Each key that
+// The keys at the place that `hit` finds, taken out of the take. The first of them in the take stays. Each key that
 // goes loses its statement, then one pass keeps the others in their order. The answer is the place of the first key
 // after the pass, REDDO2D_NONE where the take holds none of them. The new count goes into `count`
 static unsigned int dopesheet_keys_gone(const Reddo2dDopesheetCfg *args, unsigned int *count, DopesheetKeyHit hit)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
+    const unsigned int asked = (args->frame * REDDO2D_DOPESHEET_PARTS) + args->part;
     unsigned int first = REDDO2D_NONE;
     for (unsigned int key = 0u; key < animation->keys; key += 1u)
     {
         const Reddo2dKey *const held = &skeleton->keys[animation->first_key + key];
-        // a time of an animation is a few minutes at most, and its frame is far inside a long long
-        const long long frame = (long long)((held->time * skeleton->fps) + 0.5);
-        const int found = (frame == (long long)args->frame) && hit(args, held);
+        const unsigned int stands =
+            EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = held->time, .fps = skeleton->fps);
+        const int found = (stands == asked) && hit(args, held);
         const unsigned int at = found ? dopesheet_entry_found(args, *count, held->line) : REDDO2D_NONE;
         if (at == REDDO2D_NONE)
         {
@@ -232,7 +233,8 @@ Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, Dop
     if (!replaced)
     {
         // a frame of an animation is far inside the places of a double
-        *entry = (Reddo2dDopesheetEntry){.time = (double)args->frame / args->skeleton_read->fps,
+        const double frames = (double)args->frame + ((double)args->part / (double)REDDO2D_DOPESHEET_PARTS);
+        *entry = (Reddo2dDopesheetEntry){.time = frames / args->skeleton_read->fps,
                                          .curve = REDDO2D_CURVE_LINEAR,
                                          .bezier = {0.0f, 0.0f, 1.0f, 1.0f},
                                          .span = 1.0};

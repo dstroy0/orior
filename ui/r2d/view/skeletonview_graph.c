@@ -78,7 +78,7 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
                                                        .laid = args->laid, .x = work->x, .y = work->y);
         // a frame of the plot stands in the middle of its column
         (void)EMBED_CALL(r2d_skeleton_timeline.held, R2dSkeletonEditorCfg, .at = R2D_SKELETON_TIMELINE_PLOT,
-                         .place = place.frame + 0.5f);
+                         .place = place.frame + 0.5f, .on = (work->mods & MOD_SHIFT) != 0u);
         return WORK_TAKEN;
     }
     if ((index >= R2D_SKELETONVIEW_DOTS) && (index < R2D_SKELETONVIEW_DOTS + shown->graph_rows))
@@ -223,14 +223,6 @@ EMBED_INLINE void graph_grid_draw(const SkeletonviewCtx *args)
     }
 }
 
-// the pixel of the frame `at` across the plot
-static int graph_frame_x(const SkeletonviewCtx *args)
-{
-    // a frame of an animation is a few thousand at most, far inside the places of a float
-    return EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
-                      .place = (float)args->at);
-}
-
 // The ruler of the plot: a tick at each step of frames, with its number over it. The step is the least of s_steps
 // whose numbers stand R2D_SKELETONVIEW_TICKS apart
 EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
@@ -269,7 +261,7 @@ EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
                    .rect = (Rect){ruler.x, ruler.y, ruler.width, ruler.height / 2}, .x = x + 2, .text = number,
                    .length = line.at, .color = palette->text_2);
     }
-    skeletonview_timeline_marks_draw(args, graph_frame_x);
+    skeletonview_timeline_marks_draw(args, skeletonview_plot_x);
 }
 
 // The curve of the row `at`: the line through its points in its color, with the curve outside its keys

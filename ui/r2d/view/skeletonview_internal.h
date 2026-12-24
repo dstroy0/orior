@@ -600,7 +600,8 @@ unsigned int skeletonview_trace_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_trace_dragged(const SkeletonviewCtx *args);
 
 // A slider: its row, and the `length` bytes of its word and its value at `text`. Then comes the share of its value from
-// 0 to 1, and 1 while a drag holds it
+// 0 to 1, and 1 while a drag holds it. A slider whose number takes a typed text has the editor on show and its
+// field. `word` counts the bytes before the number. `shown` is NULL for another slider
 typedef struct
 {
     Rect rect;
@@ -608,6 +609,9 @@ typedef struct
     size_t length;
     float share;
     int held;
+    const R2dSkeletonEditorShown *shown;
+    size_t word;
+    unsigned int field;
 } SkeletonviewSlider;
 // the share of the slider in the row `rect` at the place `x` across, from 0 to 1 (skeletonview_slider.c)
 float skeletonview_slider_share(Rect rect, int x);
@@ -844,7 +848,10 @@ int skeletonview_camera_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_camera_press(const SkeletonviewCtx *args);
 // the wheel over the viewport as a zoom round the pointer: 1, or 0 with the pointer off the viewport
 int skeletonview_camera_wheel(const SkeletonviewCtx *args);
-// a press of the right button on the viewport, which its next moves turn into a pan
+// A press of the left button on the viewport while J or U is down, which holds a pan or a zoom. 1, or 0 with none of
+// the two keys down
+int skeletonview_camera_key_press(const SkeletonviewCtx *args);
+// a press of the right button on the viewport, which its next moves turn into a pan, and into a zoom with Ctrl
 void skeletonview_camera_right_press(const SkeletonviewCtx *args);
 // a move with a button down: 1 where the camera holds the press
 int skeletonview_camera_moved(const SkeletonviewCtx *args);

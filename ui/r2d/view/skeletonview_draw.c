@@ -290,7 +290,7 @@ EMBED_INLINE void skeletonview_field_draw(const SkeletonviewCtx *args)
     VerbaLinea line = {digits, sizeof(digits), 0u, NULL, NULL, 0u};
     if (!open && (number != REDDO2D_NONE))
     {
-        mmgr_line_decimal(&line, number, 1u);
+        r2d_skeleton_frames_put(&line, number, (args->at == R2D_SKELETON_FIELD_FRAME) ? shown->part : 0u);
     }
     const char *const text = open ? shown->field_text : digits;
     const unsigned long long length = open ? (unsigned long long)shown->field_length : line.at;
