@@ -61,6 +61,14 @@ typedef struct
 // REDDO2D_ART_PATH, or REDDO2D_NAME_UNKNOWN for a file or a folder that the disk does not give
 unsigned int reddo2d_art_stamp(const Reddo2dArtCfg *args);
 
+// The images of a sequence that the art of `images` holds, from the folder `folder`, into `sequence_out`. The name of
+// each is `name` and a number. The least number of them is the first, and the sequence goes on while the art holds
+// the next number. Its setup frame is the first image.
+//
+// The read decodes no PNG file. An SVG file reads whole, through cells from `owner`. The answer is REDDO2D_READ,
+// REDDO2D_NAME_UNKNOWN where the art has no such image, or a refusal of the read of the art
+unsigned int reddo2d_art_sequence(const Reddo2dArtCfg *args);
+
 struct Reddo2dArtCfg
 {
     const char *folder;
@@ -70,6 +78,8 @@ struct Reddo2dArtCfg
     unsigned int *line_out;
     Reddo2dArtStamp *stamp_out;
     unsigned int persistent;
+    const char *name;
+    Reddo2dSequence *sequence_out;
 };
 
 typedef struct
@@ -77,12 +87,14 @@ typedef struct
     unsigned int (*read)(const Reddo2dArtCfg *args);
     void (*ended)(const Reddo2dArtCfg *args);
     unsigned int (*stamp)(const Reddo2dArtCfg *args);
+    unsigned int (*sequence)(const Reddo2dArtCfg *args);
 } Reddo2dArtNs;
-EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended, stamp);
+EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended, stamp, sequence);
 EMBED_TABLE_STORAGE Reddo2dArtNs reddo2d_art EMBED_UNUSED = {
     .read = reddo2d_art_read,
     .ended = reddo2d_art_ended,
     .stamp = reddo2d_art_stamp,
+    .sequence = reddo2d_art_sequence,
 };
 
 #endif

@@ -46,10 +46,6 @@ static float pose_share(const PoseTimeline *timeline, unsigned int at, double ti
     return EMBED_CALL(reddo2d_pose.curved, Reddo2dPoseCfg, .key_read = key, .percent = percent);
 }
 
-// The part of an image that goes on its count of steps, as Spine adds it, and the steps of a sequence at most
-#define POSE_SEQUENCE_ROUND 0.0001
-#define POSE_SEQUENCE_STEPS 1000000000.0
-
 // A step of a timeline at one time. It holds the timeline and its key at or before the time. Then come the share of
 // the way to the next key, and the time
 typedef struct
@@ -178,35 +174,10 @@ static unsigned int pose_image_shown(const Reddo2dAttachment *attachment, const 
     {
         return REDDO2D_NONE;
     }
-    // the read holds the count from 1 to REDDO2D_SEQUENCE_IMAGES, the mode below 7, and the index below the images
+    // the read holds the count from 1 to REDDO2D_SEQUENCE_IMAGES
     const unsigned int count = (unsigned int)attachment->value[REDDO2D_ATTACHMENT_SEQUENCE_COUNT];
-    const unsigned int mode = (unsigned int)key->value[REDDO2D_SEQUENCE_MODE];
-    const unsigned int first = (unsigned int)key->value[REDDO2D_SEQUENCE_INDEX];
-    const unsigned int last = count - 1u;
-    const double delay = key->value[REDDO2D_SEQUENCE_DELAY];
-    // the small part keeps the image of a time that a division leaves just before it
-    const double steps = (mode != REDDO2D_SEQUENCE_HOLD) ? ((passed / delay) + POSE_SEQUENCE_ROUND) : 0.0;
-    // the bound comes first, and the sum with the first image lies inside an unsigned int
-    const unsigned int index = first + (unsigned int)((steps < POSE_SEQUENCE_STEPS) ? steps : POSE_SEQUENCE_STEPS);
-    // the images there and back, less the two at the ends, which show one time. One image has no way back
-    const unsigned int around = (last == 0u) ? 1u : (2u * last);
-    const unsigned int back = (mode == REDDO2D_SEQUENCE_PINGPONG_REVERSE) ? last : 0u;
-    const unsigned int swung = (index + back) % around;
-    switch (mode)
-    {
-    case REDDO2D_SEQUENCE_LOOP:
-        return index % count;
-    case REDDO2D_SEQUENCE_PINGPONG:
-    case REDDO2D_SEQUENCE_PINGPONG_REVERSE:
-        return (swung > last) ? (around - swung) : swung;
-    case REDDO2D_SEQUENCE_ONCE_REVERSE:
-        return (index < last) ? (last - index) : 0u;
-    case REDDO2D_SEQUENCE_LOOP_REVERSE:
-        return last - (index % count);
-    default:
-        // a hold has no step, and a sequence that plays once stays at its last image
-        return (index < last) ? index : last;
-    }
+    return EMBED_CALL(reddo2d_sequence.image, Reddo2dSequenceCfg, .amounts_read = key->value, .passed = passed,
+                      .images = count);
 }
 
 // the key of the step on a timeline of a `slot` put on its `slot`

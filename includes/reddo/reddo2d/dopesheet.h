@@ -468,4 +468,21 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetConstraintNs reddo2d_dopesheet_constraint EM
     .keyed = reddo2d_dopesheet_constrained,
 };
 
+// A sequence key of the attachment `attachment`, put among the keys of a take as the key of a constraint is.
+// `amounts_read` has its mode, its index and the seconds of each image, at the places REDDO2D_SEQUENCE_*. The key
+// leaves seconds of 0 out.
+//
+// The answer is 1. It is 0 where the attachment has no sequence, a mode that plays has no seconds, or a room is full
+// (dopesheet_sequence.c)
+int reddo2d_dopesheet_sequenced(const Reddo2dDopesheetCfg *args);
+
+typedef struct
+{
+    int (*keyed)(const Reddo2dDopesheetCfg *args);
+} Reddo2dDopesheetSequenceNs;
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetSequenceNs, keyed);
+EMBED_TABLE_STORAGE Reddo2dDopesheetSequenceNs reddo2d_dopesheet_sequence EMBED_UNUSED = {
+    .keyed = reddo2d_dopesheet_sequenced,
+};
+
 #endif

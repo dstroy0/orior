@@ -34,6 +34,15 @@
 #define REDDO2D_SEQUENCE_IMAGES 1024u
 #define REDDO2D_SEQUENCE_START 99999999u
 #define REDDO2D_SEQUENCE_DIGITS 9u
+// A sequence of images: their count, 0 for none, the number of the first, and the least digits of a number. Last
+// comes the place of the image of the setup pose, from 0
+typedef struct
+{
+    unsigned int count;
+    unsigned int start;
+    unsigned int digits;
+    unsigned int setup;
+} Reddo2dSequence;
 
 // The nodes of an XML file at most, its elements and its runs of text together, and its attributes at most
 #define REDDO2D_XML_NODES 65536u

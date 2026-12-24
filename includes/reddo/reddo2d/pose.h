@@ -207,6 +207,29 @@ struct Reddo2dPoseCfg
     unsigned int constraint;
 };
 
+// A sequence of `images` images, `passed` seconds after its key. `amounts_read` has the values of the key at the
+// places REDDO2D_SEQUENCE_*
+typedef struct
+{
+    const double *amounts_read;
+    double passed;
+    unsigned int images;
+} Reddo2dSequenceCfg;
+// The index of a key there that goes on as the sequence does. The next one is the place of the image on show, from 0
+// (pose_sequence.c)
+unsigned int reddo2d_pose_sequence_index(const Reddo2dSequenceCfg *args);
+unsigned int reddo2d_pose_sequence_image(const Reddo2dSequenceCfg *args);
+typedef struct
+{
+    unsigned int (*index)(const Reddo2dSequenceCfg *args);
+    unsigned int (*image)(const Reddo2dSequenceCfg *args);
+} Reddo2dSequenceNs;
+EMBED_TABLE_LAYOUT(Reddo2dSequenceNs, index, image);
+EMBED_TABLE_STORAGE Reddo2dSequenceNs reddo2d_sequence EMBED_UNUSED = {
+    .index = reddo2d_pose_sequence_index,
+    .image = reddo2d_pose_sequence_image,
+};
+
 typedef struct
 {
     void (*setup)(const Reddo2dPoseCfg *args);

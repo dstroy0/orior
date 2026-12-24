@@ -348,14 +348,13 @@ static void visible_text_read(const EachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = visible_slot_put, .context = read});
 }
 
-// The change `read` put into the text of the view `key`. The cursor stays, and so does the pick of the tree. 1 where
-// the text changed
-static int visible_written(const char *key, VisibleRead *read)
+int skeleton_editor_run_stayed(const char *key, SkeletonEditorRun *run, void (*each)(const EachTextLengthCfg *args),
+                               void *context)
 {
     Position cursor = {0ULL, 0ULL};
     const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = visible_text_read, .context = read);
-    if (skeleton_editor_run_put(key, &read->run) == 0u)
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = each, .context = context);
+    if (skeleton_editor_run_put(key, run) == 0u)
     {
         return 0;
     }
@@ -374,6 +373,12 @@ static int visible_written(const char *key, VisibleRead *read)
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = key, .line = cursor.line + 1ULL);
     }
     return 1;
+}
+
+// the change `read` put into the text of the view `key`. 1 where the text changed
+static int visible_written(const char *key, VisibleRead *read)
+{
+    return skeleton_editor_run_stayed(key, &read->run, visible_text_read, read);
 }
 
 int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char *key_word, const char *word,

@@ -66,7 +66,8 @@ int reddo2d_edit_attachment_keyed(const Reddo2dEditCfg *args)
     {
         return 0;
     }
-    return keyed_put(args, words, count, 3u, 1u);
+    // each key of an attachment has one word as its value. Thus the step passes over the values
+    return keyed_put(args, words, count, 3u, 2u);
 }
 
 int reddo2d_edit_keyed(const Reddo2dEditCfg *args)

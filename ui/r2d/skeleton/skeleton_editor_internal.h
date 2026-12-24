@@ -886,6 +886,25 @@ void skeleton_editor_event_keyed(int written);
 void skeleton_editor_event_passed(unsigned long long now_ms);
 int skeleton_editor_event_faded(unsigned long long now_ms);
 unsigned long long skeleton_editor_event_deadline(void);
+// 1 where the selected attachment can take a sequence, and so its rows show (skeleton_editor_sequence.c). The next
+// calls are in that file too. They give the rows into `shown_out`, and do what the calls for the rows of a constraint
+// do
+int skeleton_editor_sequence_offered(void);
+void skeleton_editor_sequence_shown(R2dSkeletonConstraintShown *shown_out);
+const char *skeleton_editor_sequence_text(unsigned int at);
+int skeleton_editor_sequence_typed(unsigned int at, const char *text, unsigned long long length);
+int skeleton_editor_sequence_stepped(unsigned int at, float steps);
+int skeleton_editor_sequence_pressed(unsigned int at, unsigned int word);
+int skeleton_editor_sequence_key(unsigned int at);
+// The changes of the sequences that no key holds put on `pose`. The next calls hold, clear and key those changes, as
+// the calls for the constraints do
+void skeleton_editor_sequence_posed(Reddo2dPose *pose);
+int skeleton_editor_sequence_held(void);
+void skeleton_editor_sequence_cleared(void);
+void skeleton_editor_sequence_keying(void);
+int skeleton_editor_sequence_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
+                                 unsigned int *any);
+void skeleton_editor_sequence_keyed(int written);
 // The properties of the picked constraint into `shown_out` (skeleton_editor_constraint.c). The next calls are in that
 // file too
 void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_out);
@@ -1023,6 +1042,10 @@ void skeleton_editor_run_made(SkeletonEditorRun *run, const unsigned int *places
 // The run `run` put into the text of the view `key` as one step of undo, and its cell given back. The answer is the
 // line that the cursor takes, or 0 where the text does not change (skeleton_editor_duplicate.c)
 unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run);
+// The run `run` made by `each` from the text of the view `key`, with `context`, and put there. The cursor stays, and so
+// does the pick of the tree. 1 where the text changed (skeleton_editor_visible.c)
+int skeleton_editor_run_stayed(const char *key, SkeletonEditorRun *run, void (*each)(const EachTextLengthCfg *args),
+                               void *context);
 // 1 where Set Parent shows for the selected bones, and 1 while it takes the next press (skeleton_editor_bone_parent.c)
 int skeleton_editor_bone_parents(void);
 int skeleton_editor_bone_parenting(void);

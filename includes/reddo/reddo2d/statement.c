@@ -348,6 +348,13 @@ unsigned int statement_keys_read(const char *text, const StatementWords *tables,
 #define STATEMENT_DIGITS 7u
 #define STATEMENT_GREAT 1000000.0
 #define STATEMENT_DIGITS_GREAT 15u
+// the digits of the seconds of an image
+#define STATEMENT_DIGITS_SECONDS 9u
+
+void statement_seconds_put(VerbaLinea *out, double seconds)
+{
+    mmgr_line_general(out, seconds, STATEMENT_DIGITS_SECONDS, 0u, EMBED_FALSE);
+}
 
 void statement_value_put(VerbaLinea *out, double value)
 {

@@ -150,6 +150,9 @@ EMBED_INLINE StatementRecord statement_record(const StatementKey *keys, unsigned
 // The value `value` of a bone onto `out`, as a number of the grammar. It keeps four places after the point and the
 // digits that a float holds, with no sign of a rounded 0
 void statement_value_put(VerbaLinea *out, double value);
+// The seconds `seconds` of an image of a sequence onto `out`, with nine digits. The share of a second that a count of
+// frames gives, as a third, thus gives that count back
+void statement_seconds_put(VerbaLinea *out, double seconds);
 
 // The rows of a table of keys at most. The read of the keys marks each row that it saw with one bit of a 64-bit word
 #define STATEMENT_KEYS_MOST 64u

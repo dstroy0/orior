@@ -15,10 +15,29 @@ static const char s_svg_end[] = ".svg";
 static const char s_png_end[] = ".png";
 #define ART_END_BYTES 4u
 
+// the bytes of the name of an image: a chain, then `_` and the digits of an index
+#define ART_IMAGE_BYTES (REDDO2D_CHAIN_BYTES + REDDO2D_PNG_INDEX_DIGITS + 2u)
+#define ART_SEQUENCE_WORDS (REDDO2D_SEQUENCE_IMAGES / 64u)
+_Static_assert((REDDO2D_SEQUENCE_IMAGES % 64u) == 0u, "art.c: the images of a sequence fill each word of the bits");
+
+// The images of a sequence. It holds the name before the number, with its bytes. The first walk finds the least
+// number and its digits, 0 for a number with no zero before it. The second walk, `counts` 1, sets the bit of each
+// number from the least one on
+typedef struct
+{
+    char name[ART_IMAGE_BYTES];
+    unsigned int length;
+    int counts;
+    unsigned int least;
+    unsigned int digits;
+    unsigned long long seen[ART_SEQUENCE_WORDS];
+} ArtSequence;
+
 // A walk of a folder of PNG files. It holds the path of the file at hand, its bytes, and the bytes of the path of the
 // art with the slash after it. It holds the count of the PNG files, the bytes of the largest, and the newest time of
 // change. It holds whether the walk fills, and the place in the cell for the bytes of one file. Last come the art, the
-// owner, whether the cells go on the persistent tier, and the answer
+// owner, whether the cells go on the persistent tier, and the answer. A walk for the images of a sequence holds the
+// sequence, and it reads no file
 typedef struct
 {
     char path[REDDO2D_ART_PATH];
@@ -33,6 +52,7 @@ typedef struct
     const CellOwner *owner;
     unsigned int persistent;
     unsigned int answer;
+    ArtSequence *sequence;
 } ArtWalk;
 
 // a cell of `bytes` from the owner of the walk, on the persistent tier where the walk asks for it, else temporary
@@ -109,6 +129,64 @@ static unsigned int art_png_read(ArtWalk *walk)
                       .raster_out = &art->rasters[file], .owner = walk->owner, .persistent = walk->persistent);
 }
 
+// the image `name` of `length` bytes put into the sequence, where it is the name of the sequence and a number
+static void art_image_seen(ArtSequence *sequence, const char *name, unsigned int length)
+{
+    static const char s_digits[] = "0123456789";
+    const unsigned int digits = (length > sequence->length) ? (length - sequence->length) : 0u;
+    if ((digits == 0u) || (digits > REDDO2D_SEQUENCE_DIGITS) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = sequence->name, .bytes = sequence->length) != 0) ||
+        (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = name + sequence->length, .cap = digits, .other = s_digits) !=
+         (size_t)digits))
+    {
+        return;
+    }
+    char number[REDDO2D_SEQUENCE_DIGITS + 1u] = {0};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = name + sequence->length, .bytes = digits);
+    // REDDO2D_SEQUENCE_DIGITS digits lie inside an unsigned int
+    const unsigned int value =
+        (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = number, .end = NULL, .base = 10u);
+    // a number with a zero before it shows the least digits of each number
+    const unsigned int led = ((digits > 1u) && (number[0] == '0')) ? digits : 0u;
+    if (value > REDDO2D_SEQUENCE_START)
+    {
+        return;
+    }
+    if (!sequence->counts)
+    {
+        const int first = (value < sequence->least) || ((value == sequence->least) && (led < sequence->digits));
+        sequence->least = first ? value : sequence->least;
+        sequence->digits = first ? led : sequence->digits;
+        return;
+    }
+    // a number with no zero before it has its own digits, which are the least digits or more
+    const int written = (led != 0u) ? (led == sequence->digits) : (digits >= sequence->digits);
+    if (written && (value >= sequence->least) && ((value - sequence->least) < REDDO2D_SEQUENCE_IMAGES))
+    {
+        const unsigned int place = value - sequence->least;
+        sequence->seen[place / 64u] |= 1ULL << (place % 64u);
+    }
+}
+
+// The name of the image of the PNG file `path` of `length` bytes into `image`, of ART_IMAGE_BYTES. It is the name of
+// its part, then the index as the path gives it. The answer is its bytes, 0 for a file that names no part
+static unsigned int art_image_named(const char *path, unsigned int length, char *image)
+{
+    Reddo2dPngPart part;
+    if (EMBED_CALL(reddo2d_png_art.named, Reddo2dPngArtCfg, .path = path, .length = length, .part_out = &part) !=
+        REDDO2D_READ)
+    {
+        return 0u;
+    }
+    const unsigned int stem = art_length(part.name);
+    VerbaLinea line = mmgr_line_over(image, ART_IMAGE_BYTES);
+    (void)mmgr_line_put_n(&line, part.name, stem);
+    // the name of the part takes the place of as many bytes of the path
+    (void)mmgr_line_put_n(&line, path + stem, (size_t)length - ART_END_BYTES - stem);
+    // a name of an image is under ART_IMAGE_BYTES
+    return (unsigned int)mmgr_line_finish(&line);
+}
+
 static void art_entry(void *context, const char *name, int folder);
 
 // each entry of the folder at the path of the walk, the path as it was after
@@ -140,6 +218,12 @@ static void art_entry(void *context, const char *name, int folder)
     if (folder)
     {
         art_listed(walk);
+    }
+    else if (walk->sequence != NULL)
+    {
+        char image[ART_IMAGE_BYTES];
+        const unsigned int bytes = art_image_named(walk->path + walk->base, walk->length - walk->base, image);
+        art_image_seen(walk->sequence, image, bytes);
     }
     else
     {
@@ -287,6 +371,88 @@ unsigned int reddo2d_art_stamp(const Reddo2dArtCfg *args)
     }
     *args->stamp_out = (Reddo2dArtStamp){walk->newest, walk->count};
     return walk->answer;
+}
+
+// Each image of the SVG file or of the folder of the call put into `sequence`. The answer is REDDO2D_READ or a
+// refusal of the walk
+static unsigned int art_images_seen(const Reddo2dArtCfg *args, const Reddo2dArt *art, ArtSequence *sequence)
+{
+    for (unsigned int at = 0u; (art != NULL) && (at < art->svg.document.groups_count); at += 1u)
+    {
+        const char *const name = art->svg.document.groups[at].name;
+        art_image_seen(sequence, name, art_length(name));
+    }
+    ArtWalk walk = {.answer = REDDO2D_READ, .sequence = sequence};
+    if ((art == NULL) && !art_path_put(&walk, args))
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    if (art == NULL)
+    {
+        art_listed(&walk);
+    }
+    return walk.answer;
+}
+
+// The name of the call into the sequence. The name of a PNG file has dots in place
+// of the slashes of its path. The digit of an image makes the name of a part. 1, or 0 for a name that no image has
+static int art_sequence_named(const Reddo2dArtCfg *args, int svg, ArtSequence *sequence)
+{
+    char path[ART_IMAGE_BYTES + ART_END_BYTES];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, args->name);
+    mmgr_line_put(&line, svg ? "" : "1.png");
+    // a chain and the end of a file lie inside the room
+    const unsigned int length = (unsigned int)mmgr_line_finish(&line);
+    if (svg)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = sequence->name, .src = path, .cap = ART_IMAGE_BYTES);
+        sequence->length = length;
+        return length != 0u;
+    }
+    const unsigned int named = (length != 0u) ? art_image_named(path, length, sequence->name) : 0u;
+    sequence->length = (named != 0u) ? (named - 1u) : 0u;
+    return named > 1u;
+}
+
+unsigned int reddo2d_art_sequence(const Reddo2dArtCfg *args)
+{
+    *args->sequence_out = (Reddo2dSequence){0};
+    const int svg = art_ends(args->images, art_length(args->images), s_svg_end);
+    ArtSequence sequence = {.least = REDDO2D_NONE};
+    if ((args->images[0] == '\0') || !art_sequence_named(args, svg, &sequence))
+    {
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    Reddo2dArt art = {0};
+    unsigned int line = 0u;
+    Reddo2dArtCfg read = *args;
+    read.art = &art;
+    read.line_out = &line;
+    read.persistent = 0u;
+    unsigned int answer = svg ? reddo2d_art_read(&read) : REDDO2D_READ;
+    const Reddo2dArt *const held = svg ? &art : NULL;
+    // the first walk finds the least number, and the second the numbers after it
+    for (int walk = 0; (answer == REDDO2D_READ) && (walk < 2); walk += 1)
+    {
+        sequence.counts = walk;
+        answer = art_images_seen(args, held, &sequence);
+        const int none = (answer == REDDO2D_READ) && (sequence.least == REDDO2D_NONE);
+        answer = none ? REDDO2D_NAME_UNKNOWN : answer;
+    }
+    // a read that refused has no cells to give back
+    reddo2d_art_ended(&read);
+    unsigned int count = 0u;
+    while ((answer == REDDO2D_READ) && (count < REDDO2D_SEQUENCE_IMAGES) &&
+           (((sequence.seen[count / 64u] >> (count % 64u)) & 1ULL) != 0ULL))
+    {
+        count += 1u;
+    }
+    if (answer == REDDO2D_READ)
+    {
+        *args->sequence_out = (Reddo2dSequence){.count = count, .start = sequence.least, .digits = sequence.digits};
+    }
+    return answer;
 }
 
 unsigned int reddo2d_art_read(const Reddo2dArtCfg *args)

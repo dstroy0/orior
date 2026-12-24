@@ -7199,6 +7199,163 @@ static void reset_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// a press on the part `part` of the row `row` of the sequence
+static int sequence_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row, unsigned int part)
+{
+    const int answer =
+        pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONSTRAINT + (row * R2D_SKELETONVIEW_CONSTRAINT_PARTS) + part);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return answer;
+}
+
+// the text `text` typed into the field of the row `row` of the sequence, and put
+static int sequence_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row, const char *text)
+{
+    (void)sequence_pressed(work, frame, glyphs, row, 0u);
+    (void)field_typed(work, frame, glyphs, text);
+    return key_typed(work, frame, glyphs, "Enter");
+}
+
+// 1 where the row `row` of the sequence shows the text `text`
+static int sequence_shows(unsigned int row, const char *text)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    return (row < shown.constraint.rows) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.constraint.row[row].text, .other = text,
+                      .cap = R2D_SKELETON_FIELD_BYTES);
+}
+
+// The sequence of a region, as the properties of Spine give it. The check finds the numbered images of the art. The
+// range and Frame go into the statement. In animate mode a mode, FPS and Frame make a change that the viewport shows.
+// K and the key button key it. A check that goes off takes the keys out
+static void sequences_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                              const Palette *palette)
+{
+    static const char s_art[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">"
+                                "<g id=\"walk1\"><rect width=\"8\" height=\"8\" fill=\"#ff0000\"/></g>"
+                                "<g id=\"walk2\"><rect width=\"8\" height=\"8\" fill=\"#00ff00\"/></g>"
+                                "<g id=\"walk3\"><rect width=\"8\" height=\"8\" fill=\"#0000ff\"/></g></svg>";
+    static const char s_strip[] = "skeleton strip\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 10\n"
+                                  "images strip.svg\n"
+                                  "bone root\n"
+                                  "slot root.body attachment walk2\n"
+                                  "slot root.box attachment box\n"
+                                  "skin default\n"
+                                  "attachment root.body.walk2 region width 8 height 8\n"
+                                  "attachment root.box.box region x 6 y 6 width 2 height 2\n"
+                                  "rect -1 -1 2 2 color ffffffff\n"
+                                  "end\n"
+                                  "end\n"
+                                  "animation go\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    // the places of the rows: the check, the range, then the two rows of modes, FPS and Frame of animate mode
+    enum
+    {
+        ROW_CHECK = 0,
+        ROW_RANGE = 1,
+        ROW_SETUP_FRAME = 2,
+        ROW_MODES = 2,
+        ROW_REVERSES = 3,
+        ROW_FPS = 4,
+        ROW_FRAME = 5
+    };
+    file_written("skel/strip.svg", s_art);
+    file_written("skel/strip.skeleton", s_strip);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/strip.skeleton", key_text);
+    // the bake reads the art beside the file, and so the store has the file by its whole path
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/strip.skeleton", .joined = path);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_strip, 1ULL);
+    (void)editor_stepped(key, path);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "box");
+    cli_check(shown_read().constraint.rows == 0u, "a region with shapes has no check Sequence");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "walk2");
+    cli_check((shown_read().constraint.rows == 1u) && (constraint_row("Sequence") == ROW_CHECK) &&
+                  (shown_read().constraint.row[ROW_CHECK].lit == 0u),
+              "a region with an image has the check Sequence, off");
+    cli_check((sequence_pressed(work, frame, glyphs, ROW_CHECK, 0u) == (int)WORK_EDITED) &&
+                  view_holds(key, "walk2 region width 8 height 8 path walk count 3 setup 1\n") &&
+                  sequence_shows(ROW_RANGE, "1-3") && sequence_shows(ROW_SETUP_FRAME, "1"),
+              "the check finds the numbered images of the art, and the image on show stays");
+    cli_check((sequence_typed(work, frame, glyphs, ROW_SETUP_FRAME, "9") == (int)WORK_EDITED) &&
+                  view_holds(key, "path walk count 3 setup 2\n") && sequence_shows(ROW_SETUP_FRAME, "2"),
+              "Frame gives the image of the setup pose, the last one at most");
+    cli_check((sequence_typed(work, frame, glyphs, ROW_RANGE, "2-3") == (int)WORK_EDITED) &&
+                  view_holds(key, "path walk count 2 setup 1 start 2\n") && sequence_shows(ROW_RANGE, "2-3"),
+              "a new range keeps Frame inside its images");
+    cli_check((sequence_typed(work, frame, glyphs, ROW_RANGE, "3-2") == (int)WORK_TAKEN) &&
+                  (sequence_typed(work, frame, glyphs, ROW_RANGE, "2-") == (int)WORK_TAKEN) &&
+                  sequence_shows(ROW_RANGE, "2-3"),
+              "a range that ends before it starts, or with no end, changes nothing");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "path walk count 3 setup 2\n") && sequence_shows(ROW_RANGE, "1-3"),
+              "one undo takes the range back");
+
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "go"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, path);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "walk2");
+    cli_check((shown_read().constraint.rows == 6u) && (shown_read().constraint.row[ROW_RANGE].locked != 0) &&
+                  (shown_read().constraint.row[ROW_RANGE].state == R2D_SKELETON_EDITOR_KEY_NONE) &&
+                  (shown_read().constraint.row[ROW_MODES].lit == 0u) && sequence_shows(ROW_FPS, "10") &&
+                  sequence_shows(ROW_FRAME, "2"),
+              "animate mode has the key button, Hold, the FPS of the skeleton and Frame");
+    (void)sequence_typed(work, frame, glyphs, ROW_FRAME, "0");
+    (void)sequence_pressed(work, frame, glyphs, ROW_MODES, R2D_SKELETONVIEW_CONSTRAINT_CHOICE + 2u);
+    (void)editor_stepped(key, path);
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check((shown_read().constraint.row[ROW_RANGE].state == R2D_SKELETON_EDITOR_KEY_CHANGED) &&
+                  (shown_read().constraint.row[ROW_MODES].lit == 2u) && !view_holds(key, "root.body.sequence(") &&
+                  (pixel_at(raster, arm_pixel(box, 2.0f), arm_row(box, -2.0f)) == 0xffff0000u),
+              "Loop and Frame are a change that no key holds, and the viewport shows its image");
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "root.body.sequence(walk2 loop 0 0.1)\n") &&
+                  (shown_read().constraint.row[ROW_RANGE].state == R2D_SKELETON_EDITOR_KEY_KEYED),
+              "K keys the change");
+    (void)sequence_typed(work, frame, glyphs, ROW_FPS, "12");
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "root.body.sequence(walk2 loop 0 0.0833333333)\n") && sequence_shows(ROW_FPS, "12"),
+              "FPS gives back the number that a key has from it");
+    (void)sequence_typed(work, frame, glyphs, ROW_FPS, "5");
+    cli_check(
+        (sequence_pressed(work, frame, glyphs, ROW_RANGE, R2D_SKELETONVIEW_CONSTRAINT_KEYING) == (int)WORK_EDITED) &&
+            view_holds(key, "root.body.sequence(walk2 loop 0 0.2)\n") && !view_holds(key, "loop 0 0.08"),
+        "the key button keys the new FPS in the place of the key at the frame");
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 8u);
+    (void)editor_stepped(key, path);
+    cli_check((shown_read().constraint.row[ROW_RANGE].state == R2D_SKELETON_EDITOR_KEY_NONE) &&
+                  (shown_read().constraint.row[ROW_MODES].lit == 2u) && sequence_shows(ROW_FRAME, "1"),
+              "a later frame shows the mode of the last key, and the place that the loop has there");
+    (void)sequence_pressed(work, frame, glyphs, ROW_REVERSES, R2D_SKELETONVIEW_CONSTRAINT_CHOICE + 1u);
+    (void)sequence_pressed(work, frame, glyphs, ROW_RANGE, R2D_SKELETONVIEW_CONSTRAINT_KEYING);
+    cli_check(view_holds(key, "time 0.8\nroot.body.sequence(walk2 loopReverse 1 0.2)\n") &&
+                  (shown_read().constraint.row[ROW_REVERSES].lit == 1u) &&
+                  (shown_read().constraint.row[ROW_MODES].lit >= R2D_SKELETON_CONSTRAINT_CHOICES),
+              "a reverse mode keys at another frame, and it lights its word alone");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "walk2");
+    cli_check((sequence_pressed(work, frame, glyphs, ROW_CHECK, 0u) == (int)WORK_EDITED) &&
+                  view_holds(key, "walk2 region width 8 height 8 path walk3\n") && !view_holds(key, "sequence(") &&
+                  view_holds(key, "root.rotate(deg 0)\n") && (shown_read().constraint.rows == 1u),
+              "the check off gives the path its number back and takes the keys out");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "loopReverse 1 0.2)\n") && view_holds(key, "path walk count 3 setup 2\n"),
+              "one undo takes the sequence and its keys back");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -7326,6 +7483,7 @@ int program_main(int word_count, char **words)
     warnings_checked(&raster, &work, &frame, &glyphs, palette);
     several_checked(&work, &frame, &glyphs);
     reset_checked(&work, &frame, &glyphs);
+    sequences_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

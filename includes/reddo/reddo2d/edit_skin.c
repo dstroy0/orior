@@ -182,7 +182,7 @@ void edit_key_words_put(VerbaLinea *out, const Reddo2dKey *key)
         mmgr_line_ch(out, ' ');
         mmgr_line_decimal(out, (unsigned int)key->value[REDDO2D_SEQUENCE_INDEX], 1u);
         mmgr_line_ch(out, ' ');
-        statement_value_put(out, key->value[REDDO2D_SEQUENCE_DELAY]);
+        statement_seconds_put(out, key->value[REDDO2D_SEQUENCE_DELAY]);
     }
     else if (key->value[REDDO2D_DEFORM_OFFSET] != 0.0)
     {

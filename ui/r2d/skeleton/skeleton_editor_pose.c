@@ -48,6 +48,7 @@ void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
         skeleton_editor_visible_posed(pose);
         skeleton_editor_slot_posed(pose);
         skeleton_editor_drawn_posed(pose);
+        skeleton_editor_sequence_posed(pose);
         skeleton_editor_constraint_posed(pose);
     }
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
@@ -120,6 +121,7 @@ void skeleton_editor_changes_cleared(void)
     skeleton_editor_drawn_cleared();
     skeleton_editor_event_cleared();
     skeleton_editor_constraint_cleared();
+    skeleton_editor_sequence_cleared();
     pose_sheet_ended();
 }
 
@@ -265,7 +267,8 @@ void skeleton_editor_changes_followed(void)
     SkeletonEditor *const editor = &g_skeleton_editor;
     const int changes = (editor->change_count != 0u) || skeleton_editor_visible_held() ||
                         skeleton_editor_inherit_held() || skeleton_editor_slot_held() || skeleton_editor_drawn_held() ||
-                        skeleton_editor_event_held() || skeleton_editor_constraint_held();
+                        skeleton_editor_event_held() || skeleton_editor_constraint_held() ||
+                        skeleton_editor_sequence_held();
     const int lost = changes && ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u) ||
                                  (editor->at != editor->change_at));
     if (lost)
@@ -338,6 +341,7 @@ static int pose_keyed(unsigned int *timelines, const unsigned int *lines, unsign
     skeleton_editor_drawn_keyed(written);
     skeleton_editor_event_keyed(written);
     skeleton_editor_constraint_keyed(written);
+    skeleton_editor_sequence_keyed(written);
     if (!written)
     {
         return 0;
@@ -429,7 +433,7 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
     const int changes = (editor->change_count != 0u) || skeleton_editor_deform_held() ||
                         skeleton_editor_visible_held() || skeleton_editor_inherit_held() ||
                         skeleton_editor_slot_held() || skeleton_editor_drawn_held() || skeleton_editor_event_held() ||
-                        skeleton_editor_constraint_held();
+                        skeleton_editor_constraint_held() || skeleton_editor_sequence_held();
     if (!changes || (editor->mode != R2D_SKELETON_EDITOR_ANIMATE))
     {
         return 0;
@@ -445,6 +449,7 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
     skeleton_editor_drawn_keying();
     skeleton_editor_event_keying();
     skeleton_editor_constraint_keying();
+    skeleton_editor_sequence_keying();
     return pose_keyed(tools, NULL, 0u, 1, VIEW_DRAG_NONE);
 }
 
@@ -541,6 +546,7 @@ static void pose_text_keyed(const Reddo2dSkeleton *skeleton, void *context)
     kept = kept && skeleton_editor_drawn_put(skeleton, animation, take, &any);
     kept = kept && skeleton_editor_event_put(skeleton, animation, take, &any);
     kept = kept && skeleton_editor_constraint_put(skeleton, animation, take, &any);
+    kept = kept && skeleton_editor_sequence_put(skeleton, animation, take, &any);
     put->put = kept && (any != 0u);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }

@@ -41,8 +41,7 @@ static void png_written(const char *relative, unsigned int width, Color color)
     unsigned char file[1024];
     unsigned long long size = 0ULL;
     cli_check(EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = width, .height = 1u, .raster = &raster,
-                         .out = file, .room = sizeof(file), .size_out = &size,
-                         .owner = g_view_owner) == REDDO2D_READ,
+                         .out = file, .room = sizeof(file), .size_out = &size, .owner = g_view_owner) == REDDO2D_READ,
               "the writer gives a PNG of the check");
     file_written(relative, file, size);
 }
@@ -131,6 +130,45 @@ static void png_checked(void)
     cli_check(art_read("parts", &art, &line) == REDDO2D_UNKNOWN, "a PNG that names no part is a refusal");
 }
 
+// whether the images of `name` in the art `images` are `count` from the number `start` with `digits` digits
+static int sequence_is(const char *images, const char *name, unsigned int count, unsigned int start,
+                       unsigned int digits)
+{
+    Reddo2dSequence found = {0};
+    return (EMBED_CALL(reddo2d_art.sequence, Reddo2dArtCfg, .folder = s_root, .images = images, .name = name,
+                       .sequence_out = &found, .owner = g_view_owner) == REDDO2D_READ) &&
+           (found.count == count) && (found.start == start) && (found.digits == digits) && (found.setup == 0u);
+}
+
+static void sequence_checked(void)
+{
+    static const char *const s_files[] = {"run/leg08.png",    "run/leg09.png",     "run/leg10.png",
+                                          "run/leg12.png",    "run/leg9.png",      "run/arm/up_3.png",
+                                          "run/arm/up_4.png", "run/arm/up_4_m.png"};
+    char path[PATH_MAX_LEN];
+    path_of("run", path);
+    cli_check(platform_folder_made(path), "the folder of the sequences is made");
+    path_of("run/arm", path);
+    cli_check(platform_folder_made(path), "the folder of the arm is made");
+    for (unsigned int at = 0u; at < (sizeof(s_files) / sizeof(s_files[0])); at += 1u)
+    {
+        png_written(s_files[at], 1u, 0xffff0000u);
+    }
+    cli_check(sequence_is("run", "leg", 3u, 8u, 2u), "a sequence goes on while the next number has a file");
+    cli_check(sequence_is("run", "arm.up_", 2u, 3u, 0u) && sequence_is("run", "arm/up_", 2u, 3u, 0u),
+              "a sequence of a folder in the art takes its name with a dot or with a slash");
+    cli_check(sequence_is("run", "leg0", 2u, 8u, 0u), "a name can end in a digit");
+    Reddo2dSequence none = {0};
+    cli_check((EMBED_CALL(reddo2d_art.sequence, Reddo2dArtCfg, .folder = s_root, .images = "run", .name = "head",
+                          .sequence_out = &none, .owner = g_view_owner) == REDDO2D_NAME_UNKNOWN) &&
+                  (none.count == 0u),
+              "a name with no numbered image has no sequence");
+    static const char s_svg[] = "<svg width='8' height='8'><g id='eye2'><rect width='1' height='1'/></g>"
+                                "<g id='eye1'><rect width='2' height='2'/></g></svg>";
+    file_written("eyes.svg", s_svg, sizeof(s_svg) - 1u);
+    cli_check(sequence_is("eyes.svg", "eye", 2u, 1u, 0u), "the groups of an SVG file give a sequence too");
+}
+
 static void reasons_checked(void)
 {
     const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_TWICE);
@@ -157,6 +195,7 @@ int program_main(int word_count, char **words)
     cli_check_folder("art_tree", s_root);
     svg_checked();
     png_checked();
+    sequence_checked();
     reasons_checked();
     return cli_on_check();
 }

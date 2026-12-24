@@ -510,6 +510,7 @@ struct Reddo2dEditCfg
     unsigned long long *picks_out;
     const Raster *image_read;
     const Reddo2dEditTrace *trace_read;
+    const Reddo2dSequence *sequence_read;
     const CellOwner *owner;
 };
 
@@ -607,6 +608,24 @@ typedef struct
 EMBED_TABLE_LAYOUT(Reddo2dEditEventNs, made);
 EMBED_TABLE_STORAGE Reddo2dEditEventNs reddo2d_edit_event EMBED_UNUSED = {
     .made = reddo2d_edit_event_made,
+};
+
+// The sequence `sequence_read` given to the attachment `attachment` of `skeleton_read`, a region with no shapes, a
+// mesh or a linked mesh. A count of 0 takes the sequence out, and each of its keys goes too. `value_word` is the new
+// path, and NULL keeps the path. The `length` bytes at `text` are the text of the skeleton, and the cells come from
+// `owner`.
+//
+// The change goes onto `out` as one run of the text. The first line goes into `places_out`, and then the line after
+// the last, 0 for the end of the text. 1, or 0 where the attachment takes no such sequence or a room is full
+// (edit_sequence.c)
+int reddo2d_edit_sequence_put(const Reddo2dEditCfg *args);
+typedef struct
+{
+    int (*put)(const Reddo2dEditCfg *args);
+} Reddo2dEditSequenceNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditSequenceNs, put);
+EMBED_TABLE_STORAGE Reddo2dEditSequenceNs reddo2d_edit_sequence EMBED_UNUSED = {
+    .put = reddo2d_edit_sequence_put,
 };
 
 // Whether a constraint of the kind `kind`, REDDO2D_CONSTRAINT_*, takes the `count` bones at `bones` and the target

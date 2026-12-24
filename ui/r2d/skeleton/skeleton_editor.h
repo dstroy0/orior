@@ -366,7 +366,8 @@ typedef struct
     const char *const *words;
 } R2dSkeletonConstraintRow;
 
-// the properties of the picked constraint, with 0 rows where the selection is no constraint
+// The properties of the picked constraint. A selected region or mesh gives the rows of its sequence there
+// (skeleton_editor_sequence.c). There are 0 rows for each other selection
 typedef struct
 {
     unsigned int rows;

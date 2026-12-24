@@ -617,6 +617,12 @@ static const char *const *constraint_words(const ConstraintRule *rule, int text)
 
 void skeleton_editor_constraint_shown(R2dSkeletonConstraintShown *shown_out)
 {
+    // the rows of a sequence are rows of the same view
+    if (skeleton_editor_sequence_offered())
+    {
+        skeleton_editor_sequence_shown(shown_out);
+        return;
+    }
     constraint_followed();
     const ConstraintRead *const read = &s_constraint.read;
     *shown_out = (R2dSkeletonConstraintShown){.rows = s_constraint.row_count};
@@ -674,6 +680,10 @@ int skeleton_editor_constraint_path(void)
 
 const char *skeleton_editor_constraint_text(unsigned int at)
 {
+    if (skeleton_editor_sequence_offered())
+    {
+        return skeleton_editor_sequence_text(at);
+    }
     constraint_followed();
     const int numbered =
         (at < s_constraint.row_count) && (s_constraint.rows[at]->type == R2D_SKELETON_CONSTRAINT_NUMBER);
@@ -816,6 +826,10 @@ static int constraint_put(unsigned int at, double value)
 
 int skeleton_editor_constraint_typed(unsigned int at, const char *text, unsigned long long length)
 {
+    if (skeleton_editor_sequence_offered())
+    {
+        return skeleton_editor_sequence_typed(at, text, length);
+    }
     char act = '=';
     float operand = 0.0f;
     if ((skeleton_editor_constraint_text(at) == NULL) || !skeleton_editor_number_read(text, length, &act, &operand))
@@ -833,6 +847,10 @@ int skeleton_editor_constraint_typed(unsigned int at, const char *text, unsigned
 
 int skeleton_editor_constraint_stepped(unsigned int at, float steps)
 {
+    if (skeleton_editor_sequence_offered())
+    {
+        return skeleton_editor_sequence_stepped(at, steps);
+    }
     if (skeleton_editor_constraint_text(at) == NULL)
     {
         return 0;
@@ -868,6 +886,10 @@ static int constraint_match(void)
 
 int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args)
 {
+    if (skeleton_editor_sequence_offered())
+    {
+        return skeleton_editor_sequence_pressed(args->at, args->to);
+    }
     constraint_followed();
     if (args->at >= s_constraint.row_count)
     {
@@ -927,6 +949,10 @@ unsigned long long r2d_skeleton_constraint_named(const R2dSkeletonEditorCfg *arg
 
 int r2d_skeleton_constraint_keyed(const R2dSkeletonEditorCfg *args)
 {
+    if (skeleton_editor_sequence_offered())
+    {
+        return skeleton_editor_sequence_key(args->at);
+    }
     constraint_followed();
     if ((args->at >= s_constraint.row_count) ||
         (constraint_state(s_constraint.rows[args->at]) == R2D_SKELETON_EDITOR_KEY_OFF))
