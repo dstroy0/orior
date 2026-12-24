@@ -119,4 +119,8 @@ unsigned int game_tool_group_valued(const GameToolGroup *group, const R2dSceneSn
 // 1 where each value that a top gets fits 16.16, which the read of a line holds a number to
 int game_tool_group_fits(const GameToolCfg *tool, const GameToolGroup *group, const R2dSceneSnap *snap);
 
+// The part of the gizmo `gizmo` of the tool `tool` at `x`, `y`, R2D_SCENE_GRIP_NONE for none. The box comes
+// first where the gizmo has one. Then come the middle, the ends and the lines of the axes, and last the ring
+unsigned int game_tool_gizmo_grip(const R2dSceneGizmo *gizmo, unsigned int tool, int x, int y);
+
 #endif

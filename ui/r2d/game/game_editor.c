@@ -6434,44 +6434,7 @@ static unsigned int game_tool_grip(const GameToolCfg *args)
     {
         return R2D_SCENE_GRIP_NONE;
     }
-    if (gizmo.boxed != 0)
-    {
-        return game_tool_box_grip(&gizmo, args->x, args->y);
-    }
-    const int middle[2] = {gizmo.x, gizmo.y};
-    const double away = game_tool_distance(args->x, args->y, middle, middle);
-    if ((away <= R2D_GAME_EDITOR_GRIP) && (s_tool.tool != R2D_SCENE_TOOL_ROTATE))
-    {
-        return (s_tool.tool == R2D_SCENE_TOOL_SCALE) ? R2D_SCENE_GRIP_SCALE : R2D_SCENE_GRIP_PLANE;
-    }
-    const int half = R2D_GAME_EDITOR_GRIP / 2;
-    const int alone = s_tool.tool == R2D_SCENE_TOOL_SCALE;
-    // an axis of no length is the middle, and only its end takes a press for the scale of Transform
-    const struct
-    {
-        const int *from;
-        const int *to;
-        int reach;
-        unsigned int grip;
-    } parts[] = {{gizmo.wider, gizmo.wider, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_WIDER},
-                 {gizmo.taller, gizmo.taller, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_TALLER},
-                 {gizmo.across, gizmo.across, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_ACROSS},
-                 {gizmo.up, gizmo.up, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_UP},
-                 {alone ? middle : gizmo.across, alone ? gizmo.wider : middle, half,
-                  alone ? R2D_SCENE_GRIP_WIDER : R2D_SCENE_GRIP_ACROSS},
-                 {alone ? middle : gizmo.up, alone ? gizmo.taller : middle, half,
-                  alone ? R2D_SCENE_GRIP_TALLER : R2D_SCENE_GRIP_UP}};
-    for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
-    {
-        const int drawn = (parts[part].to[0] != middle[0]) || (parts[part].to[1] != middle[1]) ||
-                          (parts[part].from[0] != middle[0]) || (parts[part].from[1] != middle[1]);
-        if (drawn && (game_tool_distance(args->x, args->y, parts[part].from, parts[part].to) <= parts[part].reach))
-        {
-            return parts[part].grip;
-        }
-    }
-    const int ringed = (gizmo.ring != 0) && (arith_abs(away - (double)gizmo.ring) <= half);
-    return ringed ? R2D_SCENE_GRIP_TURN : R2D_SCENE_GRIP_NONE;
+    return game_tool_gizmo_grip(&gizmo, s_tool.tool, args->x, args->y);
 }
 
 // the angle of the place `x`, `y` of the frame round the place of the gizmo, in degrees, counterclockwise

@@ -364,3 +364,45 @@ int game_tool_group_fits(const GameToolCfg *tool, const GameToolGroup *group, co
     }
     return fits;
 }
+
+unsigned int game_tool_gizmo_grip(const R2dSceneGizmo *gizmo, unsigned int tool, int x, int y)
+{
+    if (gizmo->boxed != 0)
+    {
+        return game_tool_box_grip(gizmo, x, y);
+    }
+    const int middle[2] = {gizmo->x, gizmo->y};
+    const double away = game_tool_distance(x, y, middle, middle);
+    if ((away <= R2D_GAME_EDITOR_GRIP) && (tool != R2D_SCENE_TOOL_ROTATE))
+    {
+        return (tool == R2D_SCENE_TOOL_SCALE) ? R2D_SCENE_GRIP_SCALE : R2D_SCENE_GRIP_PLANE;
+    }
+    const int half = R2D_GAME_EDITOR_GRIP / 2;
+    const int alone = tool == R2D_SCENE_TOOL_SCALE;
+    // an axis of no length is the middle, and only its end takes a press for the scale of Transform
+    const struct
+    {
+        const int *from;
+        const int *to;
+        int reach;
+        unsigned int grip;
+    } parts[] = {{gizmo->wider, gizmo->wider, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_WIDER},
+                 {gizmo->taller, gizmo->taller, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_TALLER},
+                 {gizmo->across, gizmo->across, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_ACROSS},
+                 {gizmo->up, gizmo->up, R2D_GAME_EDITOR_GRIP, R2D_SCENE_GRIP_UP},
+                 {alone ? middle : gizmo->across, alone ? gizmo->wider : middle, half,
+                  alone ? R2D_SCENE_GRIP_WIDER : R2D_SCENE_GRIP_ACROSS},
+                 {alone ? middle : gizmo->up, alone ? gizmo->taller : middle, half,
+                  alone ? R2D_SCENE_GRIP_TALLER : R2D_SCENE_GRIP_UP}};
+    for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
+    {
+        const int drawn = (parts[part].to[0] != middle[0]) || (parts[part].to[1] != middle[1]) ||
+                          (parts[part].from[0] != middle[0]) || (parts[part].from[1] != middle[1]);
+        if (drawn && (game_tool_distance(x, y, parts[part].from, parts[part].to) <= parts[part].reach))
+        {
+            return parts[part].grip;
+        }
+    }
+    const int ringed = (gizmo->ring != 0) && (arith_abs(away - (double)gizmo->ring) <= half);
+    return ringed ? R2D_SCENE_GRIP_TURN : R2D_SCENE_GRIP_NONE;
+}
