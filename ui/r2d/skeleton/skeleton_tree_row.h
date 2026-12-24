@@ -120,6 +120,9 @@ typedef struct
 R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args);
 // 1 where a deform key takes an attachment of the type `type`
 int r2d_skeleton_tree_row_deforms(const R2dSkeletonTreeRowCfg *args);
+// The attachment that has the deform keys of the row `from`, REDDO2D_NONE for a row that takes no deform. The viewport
+// shows an attachment of the skin `plain` or `active`, and a deform takes such a one alone
+unsigned int r2d_skeleton_tree_row_shape(const R2dSkeletonTreeRowCfg *args);
 
 struct R2dSkeletonTreeRowCfg
 {
@@ -143,11 +146,13 @@ typedef struct
 {
     R2dSkeletonTreeRow (*made)(const R2dSkeletonTreeRowCfg *args);
     int (*deforms)(const R2dSkeletonTreeRowCfg *args);
+    unsigned int (*shape)(const R2dSkeletonTreeRowCfg *args);
 } R2dSkeletonTreeRowNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeRowNs, made, deforms);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeRowNs, made, deforms, shape);
 EMBED_TABLE_STORAGE R2dSkeletonTreeRowNs r2d_skeleton_tree_row EMBED_UNUSED = {
     .made = r2d_skeleton_tree_row_made,
     .deforms = r2d_skeleton_tree_row_deforms,
+    .shape = r2d_skeleton_tree_row_shape,
 };
 
 #endif

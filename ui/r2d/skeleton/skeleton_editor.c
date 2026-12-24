@@ -39,6 +39,7 @@
 #include "skeleton_sorted.h"
 #include "skeleton_timeline_key.h"
 #include "skeleton_transform_copy.h"
+#include "skeleton_tree_find.h"
 #include "skeleton_tree_fold.h"
 #include "skeleton_tree_search.h"
 #include "skeleton_vertex_text.h"
@@ -1530,6 +1531,36 @@ static void skeleton_editor_mesh_tools_ended(void);
 
 static SkeletonEditor s_skeleton_editor;
 
+// the find `find` with `.kinds`, `.kind` and the like in the rows of the tree on show
+#define TREE_FOUND(find_, ...)                                                                                         \
+    EMBED_CALL(find_, R2dSkeletonTreeFindCfg, .rows_read = s_skeleton_editor.tree,                                     \
+               .places_read = s_skeleton_editor.tree_places, .count = s_skeleton_editor.rows, __VA_ARGS__)
+
+// The first row of the kinds `kinds` whose statement is at the line `line` from 1, or the count of the rows for none
+static unsigned int tree_row_lined(unsigned int kinds, unsigned long long line)
+{
+    return TREE_FOUND(r2d_skeleton_tree_find.lined, .kinds = kinds, .line = line);
+}
+
+// The row of the kind `kind` at the place `place`, or the count of the rows for none. For a constraint it is the row
+// under Constraints
+static unsigned int tree_row_placed(unsigned int kind, unsigned int place)
+{
+    return TREE_FOUND(r2d_skeleton_tree_find.placed, .kind = kind, .place = place);
+}
+
+// the node of the row `row` of the tree, REDDO2D_NONE for a row that is no node
+static unsigned int tree_row_node(unsigned int row)
+{
+    return TREE_FOUND(r2d_skeleton_tree_find.node, .at = row);
+}
+
+// the row `row` that a find gives, with REDDO2D_NONE for none
+static unsigned int tree_row_kept(unsigned int row)
+{
+    return (row < s_skeleton_editor.rows) ? row : REDDO2D_NONE;
+}
+
 static SkeletonMeshEdit s_skeleton_mesh = {.options = R2D_SKELETON_MESH_TRIANGLES,
                                            .trace = {.detail = 30u, .concavity = 50u, .refinement = 20u, .alpha = 10u}};
 
@@ -2174,12 +2205,7 @@ unsigned int r2d_skeleton_mesh_linked(const R2dSkeletonEditorCfg *args)
         // the rows take their new lines before the next bake. The linked mesh is the pick of the tree and the selection
         // of the viewport
         skeleton_editor_tree_read();
-        unsigned int row = 0u;
-        while ((row < editor->rows) &&
-               ((editor->tree[row].line != line) || (editor->tree[row].kind != REDDO2D_TREE_ATTACHMENT)))
-        {
-            row += 1u;
-        }
+        const unsigned int row = tree_row_lined(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ATTACHMENT), line);
         EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = args->key, .line = line);
     }
@@ -3286,15 +3312,10 @@ static void bone_parent_picks_read(const Reddo2dSkeleton *skeleton, void *contex
 
 static void skeleton_editor_bone_row_picked(const char *key, unsigned int line)
 {
-    const SkeletonEditor *const editor = &s_skeleton_editor;
     skeleton_editor_cursor_placed(key, line);
     skeleton_editor_tree_read();
-    unsigned int row = 0u;
-    while ((row < editor->rows) && ((editor->tree[row].line != line) || (editor->tree[row].kind != REDDO2D_TREE_BONE)))
-    {
-        row += 1u;
-    }
-    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg,
+               .at = tree_row_lined(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_BONE), line));
 }
 
 unsigned int r2d_skeleton_parent_bone_put(const R2dSkeletonEditorCfg *args)
@@ -4412,15 +4433,9 @@ static unsigned int choose_put(const char *key, R2dSkeletonChooseRead *read)
                       ((kind == REDDO2D_CONSTRAINT_TRANSFORM) || (kind == REDDO2D_CONSTRAINT_PATH));
     skeleton_editor_cursor_placed(key, line);
     skeleton_editor_tree_read();
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int row = 0u;
-    while ((row < editor->rows) &&
-           ((editor->tree[row].line != line) || (editor->tree[row].kind != REDDO2D_TREE_CONSTRAINT)))
-    {
-        row += 1u;
-    }
     // the pick of a row ends the mode
-    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg,
+               .at = tree_row_lined(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_CONSTRAINT), line));
     s_choose.mode = lists ? R2D_SKELETON_CHOOSE_BONES : R2D_SKELETON_CHOOSE_NONE;
     return line;
 }
@@ -5576,19 +5591,11 @@ int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args)
 unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int found = editor->rows;
     if ((args->at >= editor->rows) || (args->to >= editor->tree[args->at].note_count))
     {
-        return found;
+        return editor->rows;
     }
-    const unsigned int place = editor->tree[args->at].notes[args->to] & ~R2D_SKELETON_NOTE_TARGET;
-    // the rows of a constraint under the skins come before the one under Constraints
-    for (unsigned int row = 0u; row < editor->rows; row += 1u)
-    {
-        const int own = (editor->tree[row].kind == REDDO2D_TREE_CONSTRAINT) && (editor->tree_places[row] == place);
-        found = own ? row : found;
-    }
-    return found;
+    return tree_row_placed(REDDO2D_TREE_CONSTRAINT, editor->tree[args->at].notes[args->to] & ~R2D_SKELETON_NOTE_TARGET);
 }
 
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args)
@@ -5654,20 +5661,6 @@ static void skeleton_editor_constraint_picks_followed(const Reddo2dSkeleton *ske
                        .cap = REDDO2D_CHAIN_BYTES);
         }
     }
-}
-
-// the row under Constraints of the constraint at the place `place`, or the count of the rows for none
-static unsigned int constraint_picks_row(unsigned int place)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int found = editor->rows;
-    for (unsigned int row = 0u; row < editor->rows; row += 1u)
-    {
-        // a constraint under a skin comes before the one under Constraints
-        const int own = (editor->tree[row].kind == REDDO2D_TREE_CONSTRAINT) && (editor->tree_places[row] == place);
-        found = own ? row : found;
-    }
-    return found;
 }
 
 static void skeleton_editor_constraint_picks_states(void)
@@ -6601,14 +6594,7 @@ static void skeleton_editor_drawn_followed(const Reddo2dSkeleton *skeleton)
 
 static void skeleton_editor_drawn_rows(void)
 {
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    s_drawn.row = REDDO2D_NONE;
-    for (unsigned int row = 0u; row < editor->rows; row += 1u)
-    {
-        const int own =
-            (editor->tree[row].kind == REDDO2D_TREE_GROUP) && (editor->tree_places[row] == REDDO2D_TREE_DRAW_ORDER);
-        s_drawn.row = own ? row : s_drawn.row;
-    }
+    s_drawn.row = tree_row_kept(tree_row_placed(REDDO2D_TREE_GROUP, REDDO2D_TREE_DRAW_ORDER));
 }
 
 static void skeleton_editor_drawn_keys(const Reddo2dSkeleton *skeleton, unsigned int animation)
@@ -6898,14 +6884,8 @@ static unsigned int drawn_slot_picked(void)
     {
         return editor->slot_picked;
     }
-    unsigned int row = skeleton_editor_attachment_held() ? editor->attachment_row : editor->rows;
-    // an attachment stands under its `slot`, with other attachments and placeholders between
-    while ((row < editor->rows) && (row > 0u) && (editor->tree[row].kind != REDDO2D_TREE_SLOT))
-    {
-        row -= 1u;
-    }
-    const int slotted = (row < editor->rows) && (editor->tree[row].kind == REDDO2D_TREE_SLOT);
-    return slotted ? editor->tree_places[row] : REDDO2D_NONE;
+    return TREE_FOUND(r2d_skeleton_tree_find.slot,
+                      .at = skeleton_editor_attachment_held() ? editor->attachment_row : editor->rows);
 }
 
 int r2d_skeleton_draw_order_offered(const R2dSkeletonEditorCfg *args)
@@ -7143,27 +7123,6 @@ static void tree_edit_text_each(const char *key, void (*use)(const Reddo2dSkelet
     skeleton_editor_text_used(key, use, read, &read->run);
 }
 
-// the node of the row `row` of the tree, REDDO2D_NONE for a row that is no node
-static unsigned int tree_row_node(unsigned int row)
-{
-    static const unsigned int s_kinds[REDDO2D_TREE_KINDS] = {[REDDO2D_TREE_BONE] = REDDO2D_SKELETON_BONE,
-                                                             [REDDO2D_TREE_SLOT] = REDDO2D_SKELETON_SLOT,
-                                                             [REDDO2D_TREE_ATTACHMENT] = REDDO2D_NODE_ATTACHMENT,
-                                                             [REDDO2D_TREE_SKIN] = REDDO2D_SKELETON_SKIN,
-                                                             [REDDO2D_TREE_CONSTRAINT] = REDDO2D_SKELETON_CONSTRAINT,
-                                                             [REDDO2D_TREE_EVENT] = REDDO2D_SKELETON_EVENT,
-                                                             [REDDO2D_TREE_ANIMATION] = REDDO2D_SKELETON_ANIMATION,
-                                                             [REDDO2D_TREE_PLACEHOLDER] = REDDO2D_NODE_PLACEHOLDER,
-                                                             [REDDO2D_TREE_DRAWN] = REDDO2D_SKELETON_SLOT};
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    if (row >= editor->rows)
-    {
-        return REDDO2D_NONE;
-    }
-    const unsigned int kind = s_kinds[editor->tree[row].kind % REDDO2D_TREE_KINDS];
-    return (kind != 0u) ? REDDO2D_SKELETON_PLACE(kind, editor->tree_places[row]) : REDDO2D_NONE;
-}
-
 // The one row that a press picked, or the row whose statement holds the cursor of the text. An attachment shares its
 // line with its placeholder, and so the picked one comes first. The count of the rows for none
 static unsigned int tree_row_one(void)
@@ -7180,12 +7139,7 @@ static unsigned int tree_row_one(void)
     {
         return editor->attachment_row;
     }
-    unsigned int row = 0u;
-    while ((row < editor->rows) && ((editor->tree[row].kind == REDDO2D_TREE_GROUP) || (editor->tree[row].line == 0u) ||
-                                    ((unsigned long long)editor->tree[row].line != line)))
-    {
-        row += 1u;
-    }
+    const unsigned int row = tree_row_lined(R2D_SKELETON_TREE_KINDS_RECORDS, line);
     // the cursor stands on the active animation while nothing is the selection
     const int active = editor->deselected && (row < editor->rows) && (editor->tree[row].kind == REDDO2D_TREE_ANIMATION);
     return active ? editor->rows : row;
@@ -7391,12 +7345,9 @@ static unsigned int tree_copies_selected(const char *key, R2dSkeletonTreeEditRea
     }
     tree_edit_text_each(key, r2d_skeleton_tree_edit_copied, read);
     skeleton_editor_tree_read();
-    unsigned int row = 0u;
-    const unsigned int first = (read->kind != 0u) ? REDDO2D_SKELETON_PLACE(read->kind, read->place) : REDDO2D_NONE;
-    while ((row < editor->rows) && ((first == REDDO2D_NONE) || (tree_row_node(row) != first)))
-    {
-        row += 1u;
-    }
+    const unsigned int row =
+        TREE_FOUND(r2d_skeleton_tree_find.noded,
+                   .node = (read->kind != 0u) ? REDDO2D_SKELETON_PLACE(read->kind, read->place) : REDDO2D_NONE);
     r2d_skeleton_editor_tree_picked(&(R2dSkeletonEditorCfg){.at = row});
     const unsigned int line = (row < editor->rows) ? editor->tree[row].line : 1u;
     r2d_skeleton_bones_cleared(&(R2dSkeletonEditorCfg){.key = NULL});
@@ -7560,11 +7511,7 @@ static int animations_written(const char *key, void (*use)(const Reddo2dSkeleton
     // the lines of the selected keys move with the text
     editor->selections = 0u;
     skeleton_editor_tree_read();
-    unsigned int row = 0u;
-    while ((row < editor->rows) && (tree_row_node(row) != own))
-    {
-        row += 1u;
-    }
+    const unsigned int row = TREE_FOUND(r2d_skeleton_tree_find.noded, .node = own);
     if (row < editor->rows)
     {
         const int held = skeleton_editor_picks_held();
@@ -7969,14 +7916,9 @@ unsigned int r2d_skeleton_event_made(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     skeleton_editor_tree_read();
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int row = editor->rows;
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        row = ((editor->tree[at].kind == REDDO2D_TREE_EVENT) && (editor->tree[at].line == line)) ? at : row;
-    }
     // the new event becomes the pick, and its properties show
-    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg,
+               .at = tree_row_lined(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_EVENT), line));
     return line;
 }
 
@@ -8936,12 +8878,7 @@ unsigned int r2d_skeleton_fold_stepped(const R2dSkeletonEditorCfg *args)
 unsigned int r2d_skeleton_fold_revealed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int row = 0u;
-    while ((row < editor->rows) && ((editor->tree[row].kind == REDDO2D_TREE_GROUP) ||
-                                    ((unsigned long long)editor->tree[row].line != args->line)))
-    {
-        row += 1u;
-    }
+    const unsigned int row = tree_row_lined(R2D_SKELETON_TREE_KINDS_RECORDS, args->line);
     if (row >= editor->rows)
     {
         return REDDO2D_NONE;
@@ -9311,21 +9248,10 @@ static SkeletonHidden s_hidden;
 static void skeleton_editor_hidden_read(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    s_hidden = (SkeletonHidden){{0ULL}, {0ULL}};
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        const R2dSkeletonTreeRow *const row = &editor->tree[at];
-        const unsigned int place = editor->tree_places[at];
-        const int off = row->viewport == R2D_SKELETON_TREE_DOT_OFF;
-        if (off && (row->kind == REDDO2D_TREE_BONE) && (place < REDDO2D_BONES))
-        {
-            s_hidden.bones[place / 64u] |= 1ULL << (place % 64u);
-        }
-        if (off && (row->kind == REDDO2D_TREE_SLOT) && (place < REDDO2D_SLOTS))
-        {
-            s_hidden.slots[place / 64u] |= 1ULL << (place % 64u);
-        }
-    }
+    TREE_FOUND(r2d_skeleton_tree_find.undotted, .kind = REDDO2D_TREE_BONE, .bits_out = s_hidden.bones,
+               .words = REDDO2D_POSE_BONE_WORDS);
+    TREE_FOUND(r2d_skeleton_tree_find.undotted, .kind = REDDO2D_TREE_SLOT, .bits_out = s_hidden.slots,
+               .words = HIDE_SLOT_WORDS);
     // the rows of the draw order stand after the hierarchy, and take the dots of its slots
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
@@ -9374,25 +9300,12 @@ static void skeleton_editor_hidden_posed(Reddo2dPose *pose)
     }
 }
 
-// The row whose dot the row `row` shows. A `slot` under Draw Order shows that of its row in the hierarchy
-static unsigned int hide_row(unsigned int row)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int found = row;
-    for (unsigned int at = 0u; (row < editor->rows) && (editor->tree[row].kind == REDDO2D_TREE_DRAWN) && (at < row);
-         at += 1u)
-    {
-        const int own =
-            (editor->tree[at].kind == REDDO2D_TREE_SLOT) && (editor->tree_places[at] == editor->tree_places[row]);
-        found = own ? at : found;
-    }
-    return found;
-}
-
 void r2d_skeleton_hide_turned(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int row = hide_row(args->at);
+    // a `slot` under Draw Order shows the dot of its row in the hierarchy
+    const int drawn = (args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_DRAWN);
+    const unsigned int row = drawn ? tree_row_placed(REDDO2D_TREE_SLOT, editor->tree_places[args->at]) : args->at;
     if ((row >= editor->rows) || (editor->tree[row].viewport == R2D_SKELETON_TREE_DOT_NONE))
     {
         return;
@@ -10104,20 +10017,6 @@ static int link_written(const char *key, int adds)
     return written;
 }
 
-// The skin that the row `at` stands under, REDDO2D_NONE for none. The row of the skin comes before it, one shallower,
-// with no shallower row between them
-static unsigned int link_row_skin(unsigned int at)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int above = at;
-    while ((above > 0u) && (editor->tree[above - 1u].depth >= editor->tree[at].depth))
-    {
-        above -= 1u;
-    }
-    return ((above > 0u) && (editor->tree[above - 1u].kind == REDDO2D_TREE_SKIN)) ? editor->tree_places[above - 1u]
-                                                                                  : REDDO2D_NONE;
-}
-
 static void skeleton_editor_link_picked(unsigned int at)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -10126,7 +10025,7 @@ static void skeleton_editor_link_picked(unsigned int at)
     editor->link_kind = record ? kind : REDDO2D_TREE_GROUP;
     editor->link_place = record ? editor->tree_places[at] : REDDO2D_NONE;
     editor->link_row = record ? at : REDDO2D_NONE;
-    editor->link_skin = record ? link_row_skin(at) : REDDO2D_NONE;
+    editor->link_skin = record ? TREE_FOUND(r2d_skeleton_tree_find.skin, .at = at) : REDDO2D_NONE;
     editor->link_under = editor->link_skin != REDDO2D_NONE;
     editor->link_every = 0;
     for (unsigned int row = 0u; row < editor->rows; row += 1u)
@@ -10141,7 +10040,7 @@ static void skeleton_editor_link_found(unsigned int at)
     const int same = (editor->tree[at].kind == editor->link_kind) && (editor->tree_places[at] == editor->link_place);
     // the row under a skin and the row of the record keep apart by the skin above them. A pick by the skin icon takes
     // the record under each skin
-    const unsigned int skin = link_row_skin(at);
+    const unsigned int skin = TREE_FOUND(r2d_skeleton_tree_find.skin, .at = at);
     const int found = same && (editor->link_every ? (skin != REDDO2D_NONE) : (skin == editor->link_skin));
     editor->tree[at].picked = (found && editor->link_every) ? 1u : 0u;
     editor->link_row = (found && (editor->link_row == REDDO2D_NONE)) ? at : editor->link_row;
@@ -12915,7 +12814,9 @@ static unsigned int rows_first_held(void)
     {
         row += 1u;
     }
-    return ((row < editor->rows) && row_constrains(row)) ? constraint_picks_row(editor->tree_places[row]) : row;
+    return ((row < editor->rows) && row_constrains(row))
+               ? tree_row_placed(REDDO2D_TREE_CONSTRAINT, editor->tree_places[row])
+               : row;
 }
 
 // The row `next` made the lead row in place of `lead`. The answer is the line that the cursor of the text takes, or 0
@@ -13500,13 +13401,8 @@ static void skeleton_editor_picks_released(void)
     picks_first_kept();
     // the row of the cursor leads the selection, and the Inspector shows its properties
     const unsigned long long lead = stays ? (editor->pick_cursor + 1ULL) : line;
-    unsigned int row = 0u;
-    while ((row < editor->rows) &&
-           (((editor->tree[row].kind != REDDO2D_TREE_BONE) && (editor->tree[row].kind != REDDO2D_TREE_ATTACHMENT)) ||
-            ((unsigned long long)editor->tree[row].line != lead)))
-    {
-        row += 1u;
-    }
+    const unsigned int row = tree_row_lined(
+        R2D_SKELETON_TREE_KIND(REDDO2D_TREE_BONE) | R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ATTACHMENT), lead);
     if (row < editor->rows)
     {
         r2d_skeleton_editor_tree_picked(&(R2dSkeletonEditorCfg){.at = row, .adds = editor->box_adds});
@@ -13729,16 +13625,9 @@ static int play_new_found(void)
     {
         return 0;
     }
-    unsigned int row = 0u;
     unsigned int ordinal = 0u;
-    while ((row < editor->rows) && ((editor->tree[row].kind != REDDO2D_TREE_ANIMATION) ||
-                                    !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->tree[row].name,
-                                                .other = editor->animation_new, .cap = REDDO2D_CHAIN_BYTES)))
-    {
-        // a row is an animation or not, and so it adds 1 or 0
-        ordinal += (unsigned int)(editor->tree[row].kind == REDDO2D_TREE_ANIMATION);
-        row += 1u;
-    }
+    const unsigned int row =
+        TREE_FOUND(r2d_skeleton_tree_find.animation, .name = editor->animation_new, .ordinal_out = &ordinal);
     R2dSheetSpan span = {0};
     const int framed = (row < editor->rows) &&
                        EMBED_CALL(r2d_sheets.span, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
@@ -13767,19 +13656,9 @@ static void skeleton_editor_span_found(void)
     }
     char name[REDDO2D_CHAIN_BYTES];
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = editor->span.name, .cap = REDDO2D_CHAIN_BYTES);
-    unsigned int found = REDDO2D_NONE;
     unsigned int ordinal = 0u;
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        const int animation = editor->tree[at].kind == REDDO2D_TREE_ANIMATION;
-        const int named = animation && (found == REDDO2D_NONE) &&
-                          EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->tree[at].name, .other = name,
-                                     .cap = REDDO2D_CHAIN_BYTES);
-        found = named ? ordinal : found;
-        // a row is an animation or not, and so it adds 1 or 0
-        ordinal += (unsigned int)animation;
-    }
-    play_span_read(found);
+    const unsigned int row = TREE_FOUND(r2d_skeleton_tree_find.animation, .name = name, .ordinal_out = &ordinal);
+    play_span_read((row < editor->rows) ? ordinal : REDDO2D_NONE);
     const int kept = (editor->span.frames != 0u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = editor->span.name,
                                                                .other = name, .cap = REDDO2D_CHAIN_BYTES);
     editor->span = kept ? editor->span : (R2dSheetSpan){0};
@@ -16339,11 +16218,16 @@ static void skeleton_editor_selects_slots_moved(const unsigned int *places, unsi
     }
 }
 
-// 1 where a row of the kind `kind` can be a selection of the history. A group and an animation select no record
-static int selects_kind(unsigned int kind)
+// the row of the tree with the identity of `select`, or REDDO2D_NONE
+static unsigned int selects_row(const SkeletonSelect *select)
 {
-    return (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_ATTACHMENT);
+    return tree_row_kept(TREE_FOUND(r2d_skeleton_tree_find.identified, .id = select->id));
 }
+
+// the kinds of the rows that the history selects. A group and an animation select no record
+#define SELECTS_KINDS                                                                                                  \
+    (R2D_SKELETON_TREE_KIND(REDDO2D_TREE_BONE) | R2D_SKELETON_TREE_KIND(REDDO2D_TREE_SLOT) |                           \
+     R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ATTACHMENT))
 
 // the selection on now into `select`, with the identity 0 where no such row holds the cursor
 static void selects_read(SkeletonSelect *select)
@@ -16352,12 +16236,7 @@ static void selects_read(SkeletonSelect *select)
     *select = (SkeletonSelect){.id = 0ULL};
     // the lines of the rows count from 1, and the line of the cursor from 0
     const unsigned long long line = skeleton_editor_cursor_line();
-    unsigned int found = editor->rows;
-    for (unsigned int at = 0u; (found == editor->rows) && (at < editor->rows); at += 1u)
-    {
-        const int own = ((unsigned long long)editor->tree[at].line == line) && selects_kind(editor->tree[at].kind);
-        found = own ? at : found;
-    }
+    const unsigned int found = tree_row_lined(SELECTS_KINDS, line);
     if (found == editor->rows)
     {
         return;
@@ -16413,18 +16292,6 @@ static void skeleton_editor_selects_followed(void)
     selects->history[selects->at] = now;
     selects->at += 1u;
     selects->count = selects->at;
-}
-
-// the row of the tree with the identity of `select`, or REDDO2D_NONE
-static unsigned int selects_row(const SkeletonSelect *select)
-{
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; (select->id != 0ULL) && (found == REDDO2D_NONE) && (at < editor->rows); at += 1u)
-    {
-        found = (editor->tree[at].id == select->id) ? at : found;
-    }
-    return found;
 }
 
 unsigned int r2d_skeleton_select_found(const R2dSkeletonEditorCfg *args)
@@ -18280,11 +18147,7 @@ unsigned int r2d_skeleton_animation_made(const R2dSkeletonEditorCfg *args)
     }
     skeleton_editor_tree_read();
     SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int row = editor->rows;
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        row = ((editor->tree[at].kind == REDDO2D_TREE_ANIMATION) && (editor->tree[at].line == line)) ? at : row;
-    }
+    const unsigned int row = tree_row_lined(R2D_SKELETON_TREE_KIND(REDDO2D_TREE_ANIMATION), line);
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
     // the sheet has no frames of the new animation yet, and the next sheet makes it the active one
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->animation_new,
@@ -19334,6 +19197,24 @@ static int tree_room_taken(unsigned int count)
     return 1;
 }
 
+// The rows of the picked group, `slot`, event, constraint and skin found again in the rows of `skeleton`. An event, a
+// constraint and a skin keep their pick by their name, as an edit of the text can move their place
+static void tree_picks_found(const Reddo2dSkeleton *skeleton)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->group_row = tree_row_kept(tree_row_placed(REDDO2D_TREE_GROUP, editor->group_picked));
+    editor->slot_row = tree_row_kept(
+        tree_row_placed(editor->slot_drawn ? REDDO2D_TREE_DRAWN : REDDO2D_TREE_SLOT, editor->slot_picked));
+    editor->event_row = tree_row_kept(TREE_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = skeleton,
+                                                 .kind = REDDO2D_TREE_EVENT, .name = editor->event_name));
+    editor->event_picked = (editor->event_row != REDDO2D_NONE) ? editor->tree_places[editor->event_row] : REDDO2D_NONE;
+    const unsigned int constraint = TREE_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = skeleton,
+                                               .kind = REDDO2D_TREE_CONSTRAINT, .name = editor->constraint_name);
+    editor->constraint_picked = (constraint < editor->rows) ? editor->tree_places[constraint] : REDDO2D_NONE;
+    editor->skin_row = tree_row_kept(TREE_FOUND(r2d_skeleton_tree_find.named, .skeleton_read = skeleton,
+                                                .kind = REDDO2D_TREE_SKIN, .name = editor->skin_picked));
+}
+
 // The rows of the tree of `skeleton` into a temporary cell at their count. The attachments of the active skin stand
 // under their placeholders, and its bones and constraints under it. Each row goes into the table of the editor with
 // the name that it shows, and the cell goes back
@@ -19394,13 +19275,6 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                               .every_skin = (unsigned int)(every_skin != 0));
     skeleton_editor_drawn_followed(skeleton);
     skeleton_editor_constraint_picks_followed(skeleton);
-    editor->group_row = REDDO2D_NONE;
-    // the picked event keeps its pick by its name, and an edit of the text can move its place
-    editor->event_picked = REDDO2D_NONE;
-    editor->event_row = REDDO2D_NONE;
-    editor->constraint_picked = REDDO2D_NONE;
-    editor->slot_row = REDDO2D_NONE;
-    editor->skin_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
     const char *const hidden_skin =
         (skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_NAMES) && (skin != REDDO2D_NONE))
@@ -19416,60 +19290,33 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     {
         in_skin = (rows[at].kind == REDDO2D_TREE_SKIN) || (in_skin && (rows[at].depth > 1u));
         R2dSkeletonTreeRow *const row = &editor->tree[at];
-        const R2dSkeletonTreeRow made =
-            EMBED_CALL(r2d_skeleton_tree_row.made, R2dSkeletonTreeRowCfg, .skeleton_read = skeleton,
-                       .warnings_read = &warnings, .from = &rows[at], .row_read = row, .in_skin = in_skin,
-                       .every_skin = every_skin, .plain = editor->skin_plain, .active = skin,
-                       .hidden_skin = hidden_skin, .hidden_skeleton = hidden_skeleton);
+        const R2dSkeletonTreeRowCfg from = {.skeleton_read = skeleton,
+                                            .warnings_read = &warnings,
+                                            .from = &rows[at],
+                                            .row_read = row,
+                                            .in_skin = in_skin,
+                                            .every_skin = every_skin,
+                                            .plain = editor->skin_plain,
+                                            .active = skin,
+                                            .hidden_skin = hidden_skin,
+                                            .hidden_skeleton = hidden_skeleton};
+        const R2dSkeletonTreeRow made = r2d_skeleton_tree_row.made(&from);
         *row = made;
         row->key_state = R2D_SKELETON_EDITOR_KEY_OFF;
         row->clip = R2D_SKELETON_TREE_CLIP_NONE;
         row->picked = 0u;
         editor->tree_places[at] = rows[at].place;
-        editor->group_row = ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == editor->group_picked))
-                                ? at
-                                : editor->group_row;
-        editor->slot_row = ((rows[at].kind == (editor->slot_drawn ? REDDO2D_TREE_DRAWN : REDDO2D_TREE_SLOT)) &&
-                            (rows[at].place == editor->slot_picked))
-                               ? at
-                               : editor->slot_row;
-        const int evented = (rows[at].kind == REDDO2D_TREE_EVENT) && (rows[at].place < skeleton->count.events) &&
-                            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->events[rows[at].place].name,
-                                       .other = editor->event_name, .cap = REDDO2D_CHAIN_BYTES);
-        editor->event_picked = evented ? rows[at].place : editor->event_picked;
-        editor->event_row = evented ? at : editor->event_row;
-        const int constrains = (rows[at].kind == REDDO2D_TREE_CONSTRAINT) &&
-                               (rows[at].place < skeleton->count.constraints) &&
-                               EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->constraints[rows[at].place].name,
-                                          .other = editor->constraint_name, .cap = REDDO2D_CHAIN_BYTES);
-        editor->constraint_picked = constrains ? rows[at].place : editor->constraint_picked;
-        // the picked skin keeps its pick by its name, and an edit of the text can move its place
-        const int skinned = (rows[at].kind == REDDO2D_TREE_SKIN) && (rows[at].place < skeleton->count.skins) &&
-                            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[rows[at].place].name,
-                                       .other = editor->skin_picked, .cap = REDDO2D_CHAIN_BYTES);
-        editor->skin_row = skinned ? at : editor->skin_row;
-        const int attached =
-            (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments);
-        // the viewport shows an attachment of the skin `default` or of the active skin, and a deform takes such a one
-        // alone
-        const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : REDDO2D_NONE;
-        const int deforms = attached && ((owner == editor->skin_plain) || (owner == skin)) &&
-                            EMBED_CALL(r2d_skeleton_tree_row.deforms, R2dSkeletonTreeRowCfg,
-                                       .type = skeleton->attachments[rows[at].place].type);
-        editor->tree_shapes[at] = deforms ? EMBED_CALL(r2d_skeleton_deform.keyer, R2dSkeletonDeformCfg,
-                                                       .skeleton = skeleton, .at = rows[at].place)
-                                          : REDDO2D_NONE;
+        editor->tree_shapes[at] = r2d_skeleton_tree_row.shape(&from);
         skeleton_editor_link_found(at);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
+    tree_picks_found(skeleton);
     tree_searched();
     skeleton_editor_replace_aged();
     skeleton_editor_picture_aged();
     skeleton_editor_folds_put(&folds);
-    for (unsigned int at = 0u; (attachment != 0ULL) && (at < editor->rows); at += 1u)
-    {
-        editor->attachment_row = (editor->tree[at].id == attachment) ? at : editor->attachment_row;
-    }
+    const unsigned int picked = TREE_FOUND(r2d_skeleton_tree_find.identified, .id = attachment);
+    editor->attachment_row = (picked < editor->rows) ? picked : editor->attachment_row;
     EMBED_CALL(r2d_skeleton_tree_fold.ended, R2dSkeletonTreeFoldCfg, .folds = &folds, .owner = g_skeleton_owner);
     skeleton_editor_drawn_rows();
     skeleton_editor_hidden_read();
@@ -19498,12 +19345,8 @@ static int skeleton_editor_tree_followed(void)
     }
     // Undo and redo can move the line of the statement that leads the selection. The selection keeps it by the identity
     // of its row while the cursor stands on it
-    unsigned long long lead = 0ULL;
-    for (unsigned int row = 0u; (lead == 0ULL) && (row < editor->rows); row += 1u)
-    {
-        const int leads = (unsigned long long)editor->tree[row].line == (editor->pick_cursor + 1ULL);
-        lead = leads ? editor->tree[row].id : 0ULL;
-    }
+    const unsigned int leads = tree_row_lined(R2D_SKELETON_TREE_KINDS_ALL, editor->pick_cursor + 1ULL);
+    const unsigned long long lead = (leads < editor->rows) ? editor->tree[leads].id : 0ULL;
     skeleton_editor_tree_read();
     const unsigned long long line = skeleton_editor_cursor_line();
     for (unsigned int row = 0u; (lead != 0ULL) && (line != 0ULL) && (row < editor->rows); row += 1u)

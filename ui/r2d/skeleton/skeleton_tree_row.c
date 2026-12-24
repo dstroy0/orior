@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_tree_row.c: a row of the tree of the skeleton editor made from the skeleton
 #include "skeleton_tree_row.h"
+#include "skeleton_deform.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -178,4 +179,19 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     tree_noted(skeleton, from, args->in_skin, &row);
     tree_warned(skeleton, args->warnings_read, from, &row);
     return row;
+}
+
+unsigned int r2d_skeleton_tree_row_shape(const R2dSkeletonTreeRowCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const unsigned int at = args->from->place;
+    if ((args->from->kind != REDDO2D_TREE_ATTACHMENT) || (at >= skeleton->count.attachments))
+    {
+        return REDDO2D_NONE;
+    }
+    const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+    const int shown = (attachment->skin == args->plain) || (attachment->skin == args->active);
+    return (shown && EMBED_CALL(r2d_skeleton_tree_row_deforms, R2dSkeletonTreeRowCfg, .type = attachment->type))
+               ? EMBED_CALL(r2d_skeleton_deform.keyer, R2dSkeletonDeformCfg, .skeleton = skeleton, .at = at)
+               : REDDO2D_NONE;
 }
