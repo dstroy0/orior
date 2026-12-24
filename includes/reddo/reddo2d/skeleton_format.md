@@ -284,6 +284,10 @@ seconds of the keys after it. A time comes after the time before it.
 physics comes to rest there. The bake and the preview start there, then go to the end and from 0 back to the start.
 A play in a game can give a start of its own. A start past the last key is a refusal.
 
+`animation <name> layered true` says that the animation goes on top of other animations, as the checkbox `Layered` of Spine says it. Its
+default is false. It changes no pose. Clean Up then keeps the first key of each timeline, as that key can hide the
+value of an animation under it.
+
 `time <seconds> curve <curve>` gives the curve from each key at that time to the next key of its timeline. The curve
 is `linear`, `stepped`, or `bezier cx1 cy1 cx2 cy2`. The four numbers of a bezier go from 0 to 1 across the time and
 the value of the step. A time with no curve is linear.
@@ -624,6 +628,10 @@ keeps two knots at least. A right press in the viewport changes the tool.
 New deletes each vertex of the path. Each press then puts a knot after the last knot, with its handles on it. A drag
 from the press pulls the handle after the knot to the pointer. The handle before the knot goes to the place across the
 knot. The path stays open, and a press on its first knot closes it and picks Create again.
+
+The deform keys of a path, a `boundingbox` or a clip follow its vertices through these edits, as in Spine. A vertex keeps
+its offsets in each key where Create or Delete changes its place in the list, and a new vertex has none. New makes each
+vertex new, and the deform keys of the attachment go. One undo takes back the vertices with the keys.
 
 A path has two knots at least, and thus the first knot of New stays in the editor until the second. The knots of New have no weights, and
 their places are in the axes of the bone of the `slot`.

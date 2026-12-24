@@ -85,9 +85,7 @@ static int dopesheet_line_order(const void *left, const void *right)
     return (lines != 0) ? lines : ((one->key < other->key) ? -1 : ((one->key > other->key) ? 1 : 0));
 }
 
-// Whether two keys lie on one timeline, as the pose finds one: one timeline of one target. A deform and a sequence
-// also have one attachment
-static int dopesheet_same_timeline(const Reddo2dKey *one, const Reddo2dKey *other)
+int dopesheet_same_timeline(const Reddo2dKey *one, const Reddo2dKey *other)
 {
     const int attached = REDDO2D_TIMELINE_ATTACHED(one->timeline);
     return (one->timeline == other->timeline) && (one->target == other->target) &&

@@ -15,6 +15,9 @@ void dopesheet_number_put(VerbaLinea *out, double number);
 // `next` is the next key of its timeline, NULL where none is. Each handle goes against its key (dopesheet_curve.c)
 void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, const Reddo2dKey *next,
                            Reddo2dDopesheetEntry *entry);
+// Whether two keys lie on one timeline, as the pose finds one: one timeline of one target. A deform and a sequence
+// also have one attachment (dopesheet_write.c)
+int dopesheet_same_timeline(const Reddo2dKey *one, const Reddo2dKey *other);
 // The time `time` kept at REDDO2D_DOPESHEET_TICKS places after the point, and 0 for a time before 0 (dopesheet_write.c)
 long long dopesheet_tick(double time);
 // The timeline of the keys of the tool `tool` of a bone for the axis `axis`: 0 for both, 1 for X and 2 for Y. Rotate

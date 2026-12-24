@@ -382,7 +382,8 @@ typedef struct
 } Reddo2dEvent;
 
 // An animation: its name, its keys in the table of keys, the time of its last key, its start, and its line. Then the
-// bytes of its block in the text, from the line after its head to its `end`, and the line of its `end`
+// bytes of its block in the text, from the line after its head to its `end`, and the line of its `end`. Last is 1 for
+// an animation that lies over other animations, as the checkbox `Layered` of Spine says it
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -394,6 +395,7 @@ typedef struct
     unsigned int from;
     unsigned int to;
     unsigned int end_line;
+    unsigned int layered;
 } Reddo2dAnimation;
 
 // A key. It holds the place of its bone, `slot`, constraint or event in the table of names, and its timeline. Then come

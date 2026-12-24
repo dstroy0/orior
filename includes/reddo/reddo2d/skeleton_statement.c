@@ -264,6 +264,25 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
                                     : answer;
 }
 
+// The keys `start` and `layered` of an animation, from the `count` words at `words`, in each order. The answer is
+// REDDO2D_READ, or a refusal
+static unsigned int skeleton_animation_keys(const StatementWord *words, unsigned int count, Reddo2dAnimation *animation)
+{
+    unsigned int answer = ((count % 2u) == 0u) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 2u)
+    {
+        const int starts = statement_word_is(words[at], "start");
+        const int layers = statement_word_is(words[at], "layered");
+        const int truth = statement_word_is(words[at + 1u], "true");
+        const int known = starts || (layers && (truth || statement_word_is(words[at + 1u], "false")));
+        animation->layered = layers ? (unsigned int)truth : animation->layered;
+        answer =
+            known ? (starts ? statement_number(words[at + 1u], &animation->start) : REDDO2D_READ) : REDDO2D_UNKNOWN;
+        answer = ((answer == REDDO2D_READ) && (animation->start < 0.0)) ? REDDO2D_RANGE : answer;
+    }
+    return answer;
+}
+
 // An animation, which opens its block for the second walk, or a tag of frames. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_sequence_read(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                            unsigned int next)
@@ -282,10 +301,7 @@ static unsigned int skeleton_sequence_read(SkeletonRead *read, const StatementWo
         animation->from = next;
         read->animation = skeleton->count.animations;
         read->block = SKELETON_ANIMATION;
-        const int started = (count == 4u) && statement_word_is(words[2], "start");
-        answer = ((answer == REDDO2D_READ) && (count != 2u) && !started) ? REDDO2D_WORD_COUNT : answer;
-        answer = ((answer == REDDO2D_READ) && started) ? statement_number(words[3], &animation->start) : answer;
-        answer = ((answer == REDDO2D_READ) && (animation->start < 0.0)) ? REDDO2D_RANGE : answer;
+        answer = (answer == REDDO2D_READ) ? skeleton_animation_keys(words + 2u, count - 2u, animation) : answer;
         skeleton->count.animations += (answer == REDDO2D_READ) ? 1u : 0u;
         return answer;
     }

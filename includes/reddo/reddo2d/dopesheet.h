@@ -393,6 +393,9 @@ struct Reddo2dDopesheetCfg
     const double *amounts_read;
     const char *string_read;
     unsigned int string_length;
+    const unsigned long long *animations_read;
+    unsigned int *places_out;
+    unsigned int *gone_out;
 };
 
 typedef struct
@@ -467,6 +470,24 @@ typedef struct
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetConstraintNs, keyed);
 EMBED_TABLE_STORAGE Reddo2dDopesheetConstraintNs reddo2d_dopesheet_constraint EMBED_UNUSED = {
     .keyed = reddo2d_dopesheet_constrained,
+};
+
+// Clean Up of Spine: each key that changes no pose deleted from the animations of `skeleton_read` with a bit in
+// `animations_read`, which has REDDO2D_ANIMATIONS bits. The `length` bytes at `text` are the text of the skeleton. The
+// count of the deleted keys goes into `gone_out`.
+//
+// The change goes onto `out` as one run of the text. The first line goes into `places_out`, and then the line after the
+// last. Where no key goes, `out` stays empty. The answer is 1, or 0 where a cell or `out` has no room
+// (dopesheet_clean.c)
+int reddo2d_dopesheet_cleaned(const Reddo2dDopesheetCfg *args);
+
+typedef struct
+{
+    int (*cleaned)(const Reddo2dDopesheetCfg *args);
+} Reddo2dDopesheetCleanNs;
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, cleaned);
+EMBED_TABLE_STORAGE Reddo2dDopesheetCleanNs reddo2d_dopesheet_clean EMBED_UNUSED = {
+    .cleaned = reddo2d_dopesheet_cleaned,
 };
 
 // A sequence key of the attachment `attachment`, put among the keys of a take as the key of a constraint is.
