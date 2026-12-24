@@ -800,11 +800,6 @@ typedef struct
     const char *const *device;
 } QueryTool;
 
-// the words every program's link ends with, after the tool's own
-extern const char *const g_query_mmgr_link[];
-// the link words of a static program with threads, from the platform's unit. The tool's own words hold them
-extern const char *const g_query_threads_link[];
-
 EMBED_END_DECLS
 
 struct QueryNameCapacityCtx

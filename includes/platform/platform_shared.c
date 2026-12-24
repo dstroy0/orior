@@ -113,10 +113,10 @@ int platform_folders_made(const char *path, unsigned int mode)
     while (at < length)
     {
         const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = prefix + at, .cap = length - at,
-                                      .other = g_platform_separators);
+                                      .other = platform_separators());
         at += run;
         // an empty run reads no byte before it, since `at` stays where it was
-        const int drive = (run != 0u) && (g_platform_drive_mark != '\0') && (prefix[at - 1u] == g_platform_drive_mark);
+        const int drive = (run != 0u) && (platform_drive_mark() != '\0') && (prefix[at - 1u] == platform_drive_mark());
         if ((run != 0u) && !drive)
         {
             const char retained = prefix[at];

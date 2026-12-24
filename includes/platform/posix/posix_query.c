@@ -301,17 +301,6 @@ void query_terminal_write(const QueryErrorsCtx *args)
     }
 }
 
-#if defined(__linux__)
-// the words every program's link ends with: a static image with no C library, as ui/cli/build.sh links it
-const char *const g_query_mmgr_link[] = {"-nostdlib", "-static", NULL};
-#else
-// the words every program's link ends with: the threads and the loader, which the platform calls
-const char *const g_query_mmgr_link[] = {"-lpthread", "-ldl", NULL};
-#endif
-
-// the link words of a static program with threads: the image is static, and the POSIX threads library links in
-const char *const g_query_threads_link[] = {"-static", "-lpthread", NULL};
-
 void query_nvcc_host(const QueryNvccCtx *args)
 {
     // nvcc takes the system's own host compiler

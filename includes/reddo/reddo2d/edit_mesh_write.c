@@ -4,6 +4,8 @@
 // (edit_vertex_keys.c)
 #include "edit_mesh_internal.h"
 
+static const char *const s_transform[EDIT_MESH_VALUES] = {"x", "y", "rotation", "scaleX", "scaleY"};
+
 // the numbers on one line of a list, and the round of a UV
 #define MESH_LINE_NUMBERS 12u
 #define MESH_UV 100000.0
@@ -41,7 +43,7 @@ static int mesh_words_put(const Reddo2dEditCfg *args, unsigned int at, const cha
         own |= statement_word_is(words[word], "height") ? MESH_CUT_SIZE : 0u;
         for (unsigned int key = 0u; key < EDIT_MESH_VALUES; key += 1u)
         {
-            own |= statement_word_is(words[word], g_edit_mesh_transform[key]) ? MESH_CUT_TRANSFORM : 0u;
+            own |= statement_word_is(words[word], s_transform[key]) ? MESH_CUT_TRANSFORM : 0u;
         }
         if ((own & cuts) == 0u)
         {
@@ -103,7 +105,7 @@ static void mesh_transform_put(const Reddo2dEditCfg *args, const double *value, 
         if ((off >= 0.5) || (off <= -0.5))
         {
             mmgr_line_ch(args->out, ' ');
-            mmgr_line_put(args->out, g_edit_mesh_transform[key]);
+            mmgr_line_put(args->out, s_transform[key]);
             // the transform of a region is far inside the range of a float
             edit_number_put(args->out, (float)value[key], s_rounds[key]);
         }

@@ -303,7 +303,7 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
     (void)platform_folder_made(folder);
     // a process id of the system is positive and fits an int
     const int process = (int)platform_process_id();
-    const char *const separator = g_platform_separator;
+    const char *const separator = platform_separator();
     char stem[PLATFORM_PATH_BYTES];
     {
         VerbaLinea buffer_line = mmgr_line_over(stem, sizeof(stem));

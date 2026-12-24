@@ -23,22 +23,17 @@ typedef struct
 // at the place. Their turns and register runs classify them, and the code writes the ruleset from them. It builds the
 // engine's stick from the ruleset. The pairs check the stick's chains against the part, and query how far a container's
 // code reaches. The code times the forms, and writes the ruleset again with the costs
-static const QueryStep s_steps[10] = {
+static const QueryStep s_steps[QUERY_COURSE_STEPS] = {
     {"vendor tables", query_tables_run, "sm_86"}, {"discover", query_learn_run, "discover"},
     {"turns", query_learn_run, "turns"},          {"registers", query_learn_run, "registers"},
     {"write krs", query_write_run, "krs"},        {"stick engine", query_stick_run, "engine"},
     {"pairs stick", query_pairs_run, "stick"},    {"pairs past", query_pairs_run, "past"},
     {"costs", query_learn_run, "costs"},          {"write krs", query_write_run, "krs"}};
 
-const char *const g_query_course_names[10] = {"vendor tables", "discover",    "turns",      "registers", "write krs",
-                                              "stick engine",  "pairs stick", "pairs past", "costs",     "write krs"};
-
-const unsigned int g_query_course_steps = 10u;
-
 // the names of the steps joined by `, ` into `line`
 void query_names_join(const QueryLoopsCfg *args)
 {
-    for (unsigned int at = 0u; at < g_query_course_steps; at += 1u)
+    for (unsigned int at = 0u; at < QUERY_COURSE_STEPS; at += 1u)
     {
         mmgr_line_put(args->line, (at == 0u) ? "" : ", ");
         mmgr_line_put(args->line, s_steps[at].name);
@@ -62,7 +57,7 @@ int query_course_from(const QueryLoopsErrMsgWordsCountCfg *args)
             mmgr_line_put(args->err_msg, command_line_message("course.takes-name-step"));
             return 0;
         }
-        for (unsigned int step = 0u; step < g_query_course_steps; step += 1u)
+        for (unsigned int step = 0u; step < QUERY_COURSE_STEPS; step += 1u)
         {
             if (cellul.eq(&(CatenaFinitaCfg){
                     .src = s_steps[step].name, .other = args->words[at + 1u], .cap = POOL_BYTES}))
@@ -111,20 +106,20 @@ int query_course_run(const QueryLoopCfg *args)
     char line[QUERY_LINE_MAX_LEN];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
     mmgr_line_put(&print_line, "course: ");
-    mmgr_line_decimal(&print_line, g_query_course_steps, 0u);
+    mmgr_line_decimal(&print_line, QUERY_COURSE_STEPS, 0u);
     mmgr_line_put(&print_line, " steps: ");
     EMBED_CALL(learn_loops.names_join, QueryLoopsCfg, .line = &print_line);
     mmgr_line_finish(&print_line);
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line);
     int ended = 0;
-    for (unsigned int index = first; index < g_query_course_steps; index += 1u)
+    for (unsigned int index = first; index < QUERY_COURSE_STEPS; index += 1u)
     {
         const unsigned int number = index + 1u;
         print_line.at = 0ULL;
         mmgr_line_put(&print_line, "course: step ");
         mmgr_line_decimal(&print_line, number, 0u);
         mmgr_line_put(&print_line, " of ");
-        mmgr_line_decimal(&print_line, g_query_course_steps, 0u);
+        mmgr_line_decimal(&print_line, QUERY_COURSE_STEPS, 0u);
         mmgr_line_put(&print_line, ": ");
         mmgr_line_put(&print_line, s_steps[index].name);
         mmgr_line_finish(&print_line);
@@ -170,7 +165,7 @@ int query_course_run(const QueryLoopCfg *args)
     {
         print_line.at = 0ULL;
         mmgr_line_put(&print_line, "course: ended, ");
-        mmgr_line_decimal(&print_line, g_query_course_steps, 0u);
+        mmgr_line_decimal(&print_line, QUERY_COURSE_STEPS, 0u);
         mmgr_line_put(&print_line, " steps");
         mmgr_line_finish(&print_line);
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line);

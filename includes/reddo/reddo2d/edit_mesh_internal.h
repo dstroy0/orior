@@ -12,7 +12,6 @@
 
 // the values of the transform of a region: x, y, rotation, scaleX and scaleY, and their keys (edit_mesh.c)
 #define EDIT_MESH_VALUES 5u
-extern const char *const g_edit_mesh_transform[EDIT_MESH_VALUES];
 // the least size of a matrix and of a side of an image that the mesh edit divides by
 #define EDIT_MESH_SMALL 0.000000001
 

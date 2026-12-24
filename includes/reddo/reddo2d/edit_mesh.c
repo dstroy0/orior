@@ -16,8 +16,6 @@
 #define MESH_CORNERS 4u
 static const float s_corners[2u * MESH_CORNERS] = {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f};
 
-const char *const g_edit_mesh_transform[EDIT_MESH_VALUES] = {"x", "y", "rotation", "scaleX", "scaleY"};
-
 // The place of an image on a bone: its middle, and its two sides along the width and along the height
 typedef struct
 {

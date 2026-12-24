@@ -650,6 +650,11 @@ static void floors_table_given(void *slot)
     floors_slot_given((FloorsSlot *)slot);
 }
 
-extern "C" const CompressionFloorsSlots g_compression_floors_slots = {
+static const CompressionFloorsSlots s_floors_slots = {
     floors_table_filled, floors_table_ran, floors_table_emptied, floors_table_values_read, floors_table_given,
     sizeof(FloorsSlot)};
+
+extern "C" const CompressionFloorsSlots *compression_floors_slots(void)
+{
+    return &s_floors_slots;
+}

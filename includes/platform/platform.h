@@ -309,10 +309,10 @@ PlatformSignalHandler platform_signal_handled(int number, PlatformSignalHandler 
 #define PLATFORM_PATH_BYTES 4096u
 
 // the separator that this system writes between the folders of a path, as a text of one byte
-extern const char g_platform_separator[];
+const char *platform_separator(void);
 
 // the byte that this system writes between the folders of a list of folders, as the PATH holds them
-extern const char g_platform_list_separator;
+char platform_list_separator(void);
 
 // the size of the file at `path` into `bytes`: 1, or 0 where the system cannot open the file
 int platform_file_size(const char *path, unsigned long long *bytes);

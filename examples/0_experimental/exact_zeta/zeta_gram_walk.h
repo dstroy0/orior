@@ -14,7 +14,10 @@
 #include "zeta_exact.h"
 
 /** @brief The table of the smallest Gram points, g_0 to g_15, in t, from the article on the theta function. */
-extern const char *const ZETA_GRAM_PUBLISHED[16];
+static const char *const ZETA_GRAM_PUBLISHED[16] = {"17.8455995405", "23.1702827012", "27.6701822178", "31.7179799547",
+                                                    "35.4671842971", "38.9992099640", "42.3635503920", "45.5930289815",
+                                                    "48.7107766217", "51.7338428133", "54.6752374468", "57.5451651795",
+                                                    "60.3518119691", "63.1018679824", "65.8008876380", "68.4535449175"};
 
 /** @brief The same article: Gram's law first fails at index 126. */
 #define ZETA_GRAM_FIRST_FAILURE 126

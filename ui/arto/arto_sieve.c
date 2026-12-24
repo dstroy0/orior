@@ -736,7 +736,7 @@ static void arto_sieve_names(VerbaLinea *line, const ArtoSieveReader *reader)
     for (unsigned int at = 0u; at < reader->named_count; at += 1u)
     {
         mmgr_line_put(line, (at == 0u) ? "" : "; ");
-        mmgr_line_put(line, noise_catalog[reader->named[at]].name);
+        mmgr_line_put(line, noise_catalog_rows()[reader->named[at]].name);
     }
     mmgr_line_put(line, ")");
 }
@@ -911,7 +911,7 @@ static void arto_sieve_unread(void)
     unsigned int listed = 0u;
     for (unsigned int place = 0u; place < NOISE_CATALOG_COUNT; place += 1u)
     {
-        int read = noise_catalog[place].shape == NOISE_SHAPE_NONE;
+        int read = noise_catalog_rows()[place].shape == NOISE_SHAPE_NONE;
         for (unsigned int at = 0u; at < ARTO_SIEVE_READERS; at += 1u)
         {
             for (unsigned int named = 0u; named < arto_sieve_readers[at].named_count; named += 1u)
@@ -922,7 +922,7 @@ static void arto_sieve_unread(void)
         if (read == 0)
         {
             mmgr_line_put(&line, (listed == 0u) ? " " : "; ");
-            mmgr_line_put(&line, noise_catalog[place].name);
+            mmgr_line_put(&line, noise_catalog_rows()[place].name);
             listed += 1u;
         }
     }

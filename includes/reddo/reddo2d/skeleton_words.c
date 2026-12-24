@@ -21,7 +21,12 @@ static const char *const s_sequence[] = {"hold",        "once",        "loop",  
 // the table `table_` and the count of its words
 #define SKELETON_TABLE(table_) {(table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))}
 
-const StatementWords g_skeleton_words[SKELETON_WORDS_TABLES] = {
+static const StatementWords s_skeleton_words[SKELETON_WORDS_TABLES] = {
     SKELETON_TABLE(s_inherit), SKELETON_TABLE(s_blend),   SKELETON_TABLE(s_position), SKELETON_TABLE(s_spacing),
     SKELETON_TABLE(s_rotate),  SKELETON_TABLE(s_type),    SKELETON_TABLE(s_shape),    SKELETON_TABLE(s_direction),
     SKELETON_TABLE(s_curve),   SKELETON_TABLE(s_sequence)};
+
+const StatementWords *skeleton_words(void)
+{
+    return s_skeleton_words;
+}

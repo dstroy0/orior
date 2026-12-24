@@ -41,9 +41,12 @@ extern "C"
         QasmRealNumber imaginary;
     } QasmNumber;
 
-// 0/1, 1/1 and the number one as initializers, for data the build arranges
+// 0/1, 1/1, -1/1, 1/2, -1/2 and the number one as initializers, for data the build arranges
 #define QASM_RATIONAL_ZERO_INITIALIZER {{{0u}, 0}, {{1u}, 1}}
 #define QASM_RATIONAL_ONE_INITIALIZER {{{1u}, 1}, {{1u}, 1}}
+#define QASM_RATIONAL_MINUS_ONE_INITIALIZER {{{1u}, -1}, {{1u}, 1}}
+#define QASM_RATIONAL_HALF_INITIALIZER {{{1u}, 1}, {{2u}, 1}}
+#define QASM_RATIONAL_MINUS_HALF_INITIALIZER {{{1u}, -1}, {{2u}, 1}}
 #define QASM_NUMBER_ONE_INITIALIZER                                                                                    \
     {                                                                                                                  \
         {QASM_RATIONAL_ONE_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},                                               \
@@ -59,14 +62,22 @@ extern "C"
 
     // The arithmetic below reads only the pointers that the caller gives it. `error` is never NULL.
 
-    extern const QasmNumber qasm_number_zero;
-    extern const QasmNumber qasm_number_one;
-    extern const QasmNumber qasm_number_minus_one;
+    static const QasmNumber qasm_number_zero = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},
+                                                {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
+    static const QasmNumber qasm_number_one = QASM_NUMBER_ONE_INITIALIZER;
+    static const QasmNumber qasm_number_minus_one = {
+        {QASM_RATIONAL_MINUS_ONE_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},
+        {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
     // 1/sqrt2, represented as sqrt2/2
-    extern const QasmNumber qasm_number_half_sqrt2;
+    static const QasmNumber qasm_number_half_sqrt2 = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER},
+                                                      {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
     // e^{i pi/4} = (1 + i)/sqrt2, the controlled-T phase, and its conjugate e^{-i pi/4}
-    extern const QasmNumber qasm_number_eighth_turn;
-    extern const QasmNumber qasm_number_eighth_turn_back;
+    static const QasmNumber qasm_number_eighth_turn = {
+        {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER},
+        {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER}};
+    static const QasmNumber qasm_number_eighth_turn_back = {
+        {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER},
+        {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_MINUS_HALF_INITIALIZER}};
 
     // numerator / denominator, reduced; a zero denominator errors
     long qasm_rational_set(QasmRational *value, long long numerator, long long denominator, EngineError *error);
@@ -152,7 +163,7 @@ extern "C"
     } QasmField;
 
     // Q(sqrt2)[i]; its elements are QasmNumber
-    extern const QasmField qasm_number_field;
+    const QasmField *qasm_field_of_numbers(void);
 
 #ifdef __cplusplus
 }

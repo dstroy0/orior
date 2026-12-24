@@ -64,7 +64,7 @@ int command_line_keychain_store(const ErrMsgServiceCtx *args)
     if (!started)
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
-        mmgr_line_put(args->err_msg, command_line_message(g_keychain_program));
+        mmgr_line_put(args->err_msg, command_line_message(keychain_program()));
         mmgr_line_put(args->err_msg, ": ");
         mmgr_line_put_n(args->err_msg, err_buf.out, err_buf.at);
         return 0;

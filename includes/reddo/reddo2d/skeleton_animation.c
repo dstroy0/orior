@@ -166,7 +166,7 @@ static unsigned int skeleton_time_read(SkeletonRead *read, const StatementWord *
     answer =
         ((answer == REDDO2D_READ) && (count > 2u) && !statement_word_is(words[2], "curve")) ? REDDO2D_UNKNOWN : answer;
     answer = ((answer == REDDO2D_READ) && (count > 2u))
-                 ? statement_code(words[3], &g_skeleton_words[SKELETON_WORDS_CURVE], &curve)
+                 ? statement_code(words[3], &skeleton_words()[SKELETON_WORDS_CURVE], &curve)
                  : answer;
     if (answer != REDDO2D_READ)
     {
@@ -232,7 +232,7 @@ static unsigned int skeleton_event_key(SkeletonRead *read, const StatementWord *
                                     .value = key->value,
                                     .given = &key->given,
                                     .text = key->text};
-    answer = statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record);
+    answer = statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record);
     return answer;
 }
 
@@ -300,7 +300,7 @@ static unsigned int skeleton_sequence_key(const SkeletonRead *read, const Reddo2
     }
     unsigned int mode = REDDO2D_SEQUENCE_HOLD;
     answer = (answer == REDDO2D_READ)
-                 ? statement_code(skeleton_argument(chain, at), &g_skeleton_words[SKELETON_WORDS_SEQUENCE], &mode)
+                 ? statement_code(skeleton_argument(chain, at), &skeleton_words()[SKELETON_WORDS_SEQUENCE], &mode)
                  : answer;
     key->value[REDDO2D_SEQUENCE_MODE] = (double)mode;
     for (unsigned int word = at + 1u; (answer == REDDO2D_READ) && (word < chain->arguments); word += 1u)
@@ -390,7 +390,7 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
     switch (rule->read)
     {
     case SKELETON_INHERIT:
-        answer = statement_code(skeleton_argument(chain, 0u), &g_skeleton_words[SKELETON_WORDS_INHERIT], &code);
+        answer = statement_code(skeleton_argument(chain, 0u), &skeleton_words()[SKELETON_WORDS_INHERIT], &code);
         key->value[0] = (double)code;
         return answer;
     case SKELETON_RGBA:

@@ -169,7 +169,7 @@ extern "C"
     } QasmRationalFunction;
 
     // Q(sqrt2)[i](w); its elements are QasmRationalFunction
-    extern const QasmField qasm_rational_function_field;
+    const QasmField *qasm_field_of_functions(void);
 
     // coefficient w^exponent, into storage
     long qasm_rational_function_set(QasmRationalFunction *value, const QasmNumber *coefficient, int exponent,

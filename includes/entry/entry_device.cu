@@ -51,7 +51,7 @@ extern "C" CompressionFloorsJob entry_compression_floors(void)
 
 extern "C" const CompressionFloorsSlots *entry_compression_slots(void)
 {
-    return (entry_on_device() != 0) ? &g_compression_floors_slots : NULL;
+    return (entry_on_device() != 0) ? compression_floors_slots() : NULL;
 }
 
 extern "C" int entry_device_room(unsigned long long bytes)

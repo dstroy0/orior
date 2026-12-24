@@ -112,7 +112,7 @@ typedef struct
 } NoiseCategory;
 
 // the catalog, the set N*, with Ω last
-extern const NoiseCategory noise_catalog[NOISE_CATALOG_COUNT];
+const NoiseCategory *noise_catalog_rows(void);
 
 // The names that Catalog.lean gives each value of a column, for the check against the Lean. `column` is 0 for the law,
 // then the support, the memory, the reading, the strip and the shape. A value past its column has no name: NULL

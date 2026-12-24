@@ -14,7 +14,7 @@
 // object that each of the values takes the place of
 #define INSTANCE_TEXT_NAME 0u
 #define INSTANCE_TEXT_PARENT 1u
-const StatementKey g_game_instance_keys[] = {
+static const StatementKey s_instance_keys[] = {
     {"depth", REDDO2D_PLACEMENT_DEPTH, STATEMENT_NUMBER, 0u},
     {"visible", REDDO2D_PLACEMENT_VISIBLE, STATEMENT_TRUTH, 0u},
     {"image_speed", REDDO2D_PLACEMENT_IMAGE_SPEED, STATEMENT_NUMBER, 0u},
@@ -26,9 +26,13 @@ const StatementKey g_game_instance_keys[] = {
     {"name", INSTANCE_TEXT_NAME, STATEMENT_TEXT, 0u},
     {"parent", INSTANCE_TEXT_PARENT, STATEMENT_TEXT, 0u},
 };
-const unsigned int g_game_instance_keys_count =
-    (unsigned int)(sizeof(g_game_instance_keys) / sizeof(g_game_instance_keys[0]));
-_Static_assert((sizeof(g_game_instance_keys) / sizeof(g_game_instance_keys[0])) == REDDO2D_PLACEMENT_KEYS,
+
+const StatementKey *game_instance_keys(unsigned int *count)
+{
+    *count = (unsigned int)(sizeof(s_instance_keys) / sizeof(s_instance_keys[0]));
+    return s_instance_keys;
+}
+_Static_assert((sizeof(s_instance_keys) / sizeof(s_instance_keys[0])) == REDDO2D_PLACEMENT_KEYS,
                "an instance has a row for each of its keys");
 static const unsigned int s_placement_objects[REDDO2D_PLACEMENT_VALUES] = {
     REDDO2D_OBJECT_DEPTH,        REDDO2D_OBJECT_VISIBLE,     REDDO2D_OBJECT_IMAGE_SPEED, REDDO2D_OBJECT_IMAGE_XSCALE,
@@ -59,7 +63,7 @@ unsigned int game_instance_read(GameRead *read, const StatementWord *words, unsi
     placement->at = at;
     double number[REDDO2D_PLACEMENT_VALUES] = {0.0};
     unsigned int text[4] = {0u, 0u, 0u, 0u};
-    StatementRecord record = statement_record(STATEMENT_KEYS(g_game_instance_keys), number, &placement->given);
+    StatementRecord record = statement_record(STATEMENT_KEYS(s_instance_keys), number, &placement->given);
     record.text = text;
     answer = statement_fixed(place[0], &placement->x);
     answer = (answer == REDDO2D_READ) ? statement_fixed(place[1], &placement->y) : answer;

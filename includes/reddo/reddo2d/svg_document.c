@@ -197,7 +197,7 @@ static unsigned int document_style_down(SvgWalk *walk, unsigned int node, Reddo2
         count += 1u;
     }
     Reddo2dSvgStyle styles[2];
-    const Reddo2dSvgStyle *parent = &g_svg_style_first;
+    const Reddo2dSvgStyle *parent = &svg_style_first;
     const float diagonal = (float)arith_root(
         (double)((walk->root_width * walk->root_width) + (walk->root_height * walk->root_height)) / 2.0);
     for (unsigned int at = count; at > 0u; at -= 1u)
@@ -295,7 +295,7 @@ static unsigned int document_walked(SvgWalk *walk)
     walk->root_height = REDDO2D_SVG_HEIGHT;
     walk->resource = REDDO2D_NONE;
     walk->resource_kind = REDDO2D_NONE;
-    document_base_put(walk, &g_svg_style_first);
+    document_base_put(walk, &svg_style_first);
     const unsigned int answer = document_run(walk, root, xml->nodes[root].end);
     walk->document->shapes_drawn = walk->shapes_count;
     return (answer == REDDO2D_READ) ? document_resources_walked(walk) : answer;

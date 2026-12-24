@@ -233,7 +233,7 @@ static void game_motion(void *context)
     (void)context;
 }
 
-const SystemEvents g_game_events = {
+static const SystemEvents s_events = {
     .sized = game_sized,
     .input = game_input,
     .woken = game_woken,
@@ -242,6 +242,11 @@ const SystemEvents g_game_events = {
     .displayed = game_displayed,
     .motion = game_motion,
 };
+
+const SystemEvents *game_events(void)
+{
+    return &s_events;
+}
 
 void game_paced(void *context)
 {

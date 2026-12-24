@@ -372,8 +372,13 @@ static int qasm_function_field_is_zero(const void *value)
     return qasm_rational_function_is_zero((const QasmRationalFunction *)value);
 }
 
-const QasmField qasm_rational_function_field = {
+static const QasmField s_function_field = {
     sizeof(QasmRationalFunction),  &qasm_symbolic_zero,          &qasm_symbolic_one,
     qasm_function_field_copy,      qasm_function_field_release,  qasm_function_field_add,
     qasm_function_field_subtract,  qasm_function_field_multiply, qasm_function_field_invert,
     qasm_function_field_conjugate, qasm_function_field_is_zero};
+
+const QasmField *qasm_field_of_functions(void)
+{
+    return &s_function_field;
+}

@@ -19,19 +19,6 @@ typedef struct
     unsigned int counts[16];
     unsigned int symbols[320];
 } CliHuffman;
-const unsigned int g_cli_length_base[29] = {3u,  4u,  5u,  6u,   7u,   8u,   9u,   10u,  11u, 13u,
-                                            15u, 17u, 19u, 23u,  27u,  31u,  35u,  43u,  51u, 59u,
-                                            67u, 83u, 99u, 115u, 131u, 163u, 195u, 227u, 258u};
-
-const unsigned int g_cli_length_extra[29] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 1u, 1u, 1u, 2u, 2u, 2u,
-                                             2u, 3u, 3u, 3u, 3u, 4u, 4u, 4u, 4u, 5u, 5u, 5u, 5u, 0u};
-
-const unsigned int g_cli_distance_base[30] = {1u,    2u,    3u,    4u,    5u,    7u,    9u,    13u,    17u,    25u,
-                                              33u,   49u,   65u,   97u,   129u,  193u,  257u,  385u,   513u,   769u,
-                                              1025u, 1537u, 2049u, 3073u, 4097u, 6145u, 8193u, 12289u, 16385u, 24577u};
-
-const unsigned int g_cli_distance_extra[30] = {0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u,  3u,  3u,  4u,  4u,  5u,  5u,  6u,
-                                               6u, 7u, 7u, 8u, 8u, 9u, 9u, 10u, 10u, 11u, 11u, 12u, 12u, 13u, 13u};
 
 unsigned int cli_crc32(const CliArchiveBytesSizeCfg *args)
 {
@@ -195,29 +182,29 @@ static int cli_codes(const ArchiveDeflateCtx *args)
         unsigned int extra = 0u;
         unsigned int code = 0u;
         unsigned int distance_extra = 0u;
-        if ((at >= 29u) || !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits,
-                                       .count = g_cli_length_extra[at], .value = &extra))
+        if ((at >= 29u) || !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits, .count = cli_length_extra[at],
+                                       .value = &extra))
         {
             mmgr_line_put(args->err_msg, (at >= 29u)
                                              ? command_line_message("archive-deflate.length-past-table")
                                              : command_line_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
-        const unsigned long long length = g_cli_length_base[at] + extra;
+        const unsigned long long length = cli_length_base[at] + extra;
         if (!EMBED_CALL(cli_decode, ArchiveDeflateCtx, .huffman_read = args->distances, .bits = args->bits,
                         .symbol = &code, .err_msg = args->err_msg))
         {
             return 0;
         }
         if ((code >= 30u) || !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits,
-                                         .count = g_cli_distance_extra[code], .value = &distance_extra))
+                                         .count = cli_distance_extra[code], .value = &distance_extra))
         {
             mmgr_line_put(args->err_msg, (code >= 30u)
                                              ? command_line_message("archive-deflate.distance-past-table")
                                              : command_line_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
-        const unsigned long long distance = g_cli_distance_base[code] + distance_extra;
+        const unsigned long long distance = cli_distance_base[code] + distance_extra;
         if (distance > *size)
         {
             mmgr_line_put(args->err_msg, command_line_message("archive-deflate.distance-back-past-start"));

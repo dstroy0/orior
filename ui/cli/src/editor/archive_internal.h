@@ -23,10 +23,16 @@ typedef struct CliArchiveNameOutCtx CliArchiveNameOutCtx;
 
 // the base length and the extra bits of each length code. Also the base distance and the extra bits of each distance
 // code, as deflate gives them (archive_deflate.c)
-extern const unsigned int g_cli_length_base[29];
-extern const unsigned int g_cli_length_extra[29];
-extern const unsigned int g_cli_distance_base[30];
-extern const unsigned int g_cli_distance_extra[30];
+static const unsigned int cli_length_base[29] = {3u,  4u,  5u,  6u,   7u,   8u,   9u,   10u,  11u, 13u,
+                                                 15u, 17u, 19u, 23u,  27u,  31u,  35u,  43u,  51u, 59u,
+                                                 67u, 83u, 99u, 115u, 131u, 163u, 195u, 227u, 258u};
+static const unsigned int cli_length_extra[29] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 1u, 1u, 1u, 2u, 2u, 2u,
+                                                  2u, 3u, 3u, 3u, 3u, 4u, 4u, 4u, 4u, 5u, 5u, 5u, 5u, 0u};
+static const unsigned int cli_distance_base[30] = {
+    1u,   2u,   3u,   4u,   5u,   7u,    9u,    13u,   17u,   25u,   33u,   49u,   65u,    97u,    129u,
+    193u, 257u, 385u, 513u, 769u, 1025u, 1537u, 2049u, 3073u, 4097u, 6145u, 8193u, 12289u, 16385u, 24577u};
+static const unsigned int cli_distance_extra[30] = {0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u,  3u,  3u,  4u,  4u,  5u,  5u,  6u,
+                                                    6u, 7u, 7u, 8u, 8u, 9u, 9u, 10u, 10u, 11u, 11u, 12u, 12u, 13u, 13u};
 
 // a little-endian number of `width` bytes at `at`. 1 with it into `value`, or 0 with why given where the bytes end
 // first (archive.c)

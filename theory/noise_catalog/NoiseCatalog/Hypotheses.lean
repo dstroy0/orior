@@ -10,7 +10,7 @@ hypotheses. This file tests those hypotheses in three ways, as `LocusCarcerum.Hy
 * The facts of the build. A hypothesis on a width, a side or a count is a fact that the C fixes at compile time. Each
   test here takes the formula of the C at each value it can take, and shows the hypothesis holds there.
 
-* The catalog. Each reader names the categories of `noise_catalog[]` that it reads. Each test here shows that the
+* The catalog. Each reader names the categories of `noise_catalog_rows` that it reads. Each test here shows that the
   categories exist, and that each names the reader's kind of strip and shape. No reader claims a drawn category.
   A reader that claimed a drawn category would claim to code the floor below its bound.
 

@@ -68,7 +68,7 @@ typedef struct
 } GameCompositor;
 
 // the events of the window of `game`, which game_frame.c answers
-extern const SystemEvents g_game_events;
+const SystemEvents *game_events(void);
 
 // the input `input` given to the world of `game`, as a key or a pad (game_frame.c)
 void game_input_applied(void *context, const Input *input);

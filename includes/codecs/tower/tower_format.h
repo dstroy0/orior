@@ -87,8 +87,12 @@ extern "C"
 
     // Two rulesets past the 5/3, on the host. 9/7-M predicts the highs by four taps, -1, 9, 9 and -1 over 16, and
     // updates the lows as the 5/3 does. 13/7 predicts as 9/7-M and also updates by four taps over 32
-    extern const TowerLiftingStep TOWER_RULESET_97M[2];
-    extern const TowerLiftingStep TOWER_RULESET_137[2];
+    static const TowerLiftingStep TOWER_RULESET_97M[2] = {
+        {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 8u, 4u},
+        {TOWER_BAND_LOW, 1, 2u, {-1, 0, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, 2u, 2u}};
+    static const TowerLiftingStep TOWER_RULESET_137[2] = {
+        {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 8u, 4u},
+        {TOWER_BAND_LOW, 1, 4u, {-2, -1, 0, 1, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 16u, 5u}};
 
     // The lift on the host by `rules`, `rule_count` steps, over at max `floors_max` floors, the finest first. NULL
     // rules lift by the 5/3 of tower_lift. A noisy lattice can code shorter on fewer floors. `scratch` holds

@@ -62,7 +62,29 @@ typedef struct
 } SvgStyleCtx;
 
 // the first style of each property, as SVG gives it, the parent of the top element (svg_style.c)
-extern const Reddo2dSvgStyle g_svg_style_first;
+static const Reddo2dSvgStyle svg_style_first = {
+    .fill = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
+    .stroke = {.kind = REDDO2D_SVG_PAINT_NONE},
+    .stop_color = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
+    .flood_color = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
+    .color = 0xff000000u,
+    .opacity = 1.0f,
+    .fill_opacity = 1.0f,
+    .stroke_opacity = 1.0f,
+    .stop_opacity = 1.0f,
+    .flood_opacity = 1.0f,
+    .stroke_width = 1.0f,
+    .miter_limit = 4.0f,
+    .cap = VECTOR_CAP_BUTT,
+    .join = VECTOR_JOIN_MITER,
+    .fill_rule = VECTOR_NONZERO,
+    .clip_rule = VECTOR_NONZERO,
+    .shown = 1u,
+    .visible = 1u,
+    .font_size = 16.0f,
+    .font_weight = 400u,
+    .text_anchor = REDDO2D_SVG_ANCHOR_START,
+};
 
 // The style of the element `node` after the cascade, from the style of its parent. A parent need not be the parent in
 // the file, as the elements of a `use` show. The answer is REDDO2D_READ, or a refusal with `refused_at` at it

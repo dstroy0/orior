@@ -5,11 +5,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_field_internal.h"
 
-const QasmNumber qasm_number_zero = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},
-                                     {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
-
-const QasmNumber qasm_number_one = QASM_NUMBER_ONE_INITIALIZER;
-
 static const QasmRational qasm_rational_half = QASM_RATIONAL_HALF_INITIALIZER;
 
 // 1/(a + b sqrt2) = (a - b sqrt2)/(a^2 - 2 b^2); sqrt2 is irrational. Only zero has a zero denominator
@@ -348,7 +343,12 @@ static int qasm_number_field_is_zero(const void *value)
     return qasm_number_is_zero((const QasmNumber *)value);
 }
 
-const QasmField qasm_number_field = {sizeof(QasmNumber),          &qasm_number_zero,          &qasm_number_one,
-                                     qasm_number_field_copy,      qasm_number_field_release,  qasm_number_field_add,
-                                     qasm_number_field_subtract,  qasm_number_field_multiply, qasm_number_field_invert,
-                                     qasm_number_field_conjugate, qasm_number_field_is_zero};
+static const QasmField s_number_field = {
+    sizeof(QasmNumber),        &qasm_number_zero,           &qasm_number_one,           qasm_number_field_copy,
+    qasm_number_field_release, qasm_number_field_add,       qasm_number_field_subtract, qasm_number_field_multiply,
+    qasm_number_field_invert,  qasm_number_field_conjugate, qasm_number_field_is_zero};
+
+const QasmField *qasm_field_of_numbers(void)
+{
+    return &s_number_field;
+}

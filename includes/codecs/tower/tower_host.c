@@ -72,14 +72,6 @@ void tower_subband(const unsigned long long extent[4], unsigned int split, unsig
     }
 }
 
-const TowerLiftingStep TOWER_RULESET_97M[2] = {
-    {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 8u, 4u},
-    {TOWER_BAND_LOW, 1, 2u, {-1, 0, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 0, 0}, 2u, 2u}};
-
-const TowerLiftingStep TOWER_RULESET_137[2] = {
-    {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 8u, 4u},
-    {TOWER_BAND_LOW, 1, 4u, {-2, -1, 0, 1, 0, 0, 0, 0}, {-1, 9, 9, -1, 0, 0, 0, 0}, 16u, 5u}};
-
 // One line by `rules`. Forward, the evens go to the lows and the odds to the highs in `out`, and each step runs in
 // order. Inverse, the bands in `in` take each step back, the last first, and interleave into `out`. An index past
 // either end of the other band reads that end. 1, or 0 where a forward step takes a coefficient to the limit

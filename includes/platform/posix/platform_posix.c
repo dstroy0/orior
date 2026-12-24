@@ -701,10 +701,33 @@ int platform_folder_removed(const char *path)
 
 // the separators of a path on the POSIX systems, and the one that they write. They have no mark for the name of a
 // drive, because they have no drives
-const char g_platform_separators[] = "/";
-const char g_platform_separator[] = "/";
-const char g_platform_drive_mark = '\0';
-const char g_platform_list_separator = ':';
+static const char s_separators[] = "/";
+
+const char *platform_separators(void)
+{
+    return s_separators;
+}
+
+static const char s_separator[] = "/";
+
+const char *platform_separator(void)
+{
+    return s_separator;
+}
+
+static const char s_drive_mark = '\0';
+
+char platform_drive_mark(void)
+{
+    return s_drive_mark;
+}
+
+static const char s_list_separator = ':';
+
+char platform_list_separator(void)
+{
+    return s_list_separator;
+}
 
 int platform_folder_is(const char *path)
 {

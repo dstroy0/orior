@@ -244,9 +244,9 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
                         .block = &script->block[inner], .name = "dependencies"))
     {
         EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
-                   .words = g_cli_gradle_configurations, .count = 30u, .type = "function", .detail = "configuration");
+                   .words = cli_gradle_configurations, .count = 30u, .type = "function", .detail = "configuration");
         EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
-                   .words = g_cli_gradle_helpers, .count = 12u, .type = "function", .detail = "dependencies");
+                   .words = cli_gradle_helpers, .count = 12u, .type = "function", .detail = "dependencies");
         // the script's lines: a cell of their count with each line's start, given back once the call reads the declared
         // ones
         unsigned long long count =

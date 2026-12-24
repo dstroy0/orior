@@ -44,7 +44,7 @@ static int dopesheet_sequence_put(const Reddo2dDopesheetCfg *args, VerbaLinea *o
     }
     mmgr_line_ch(out, ' ');
     // the put holds the mode as a place in the table of its words, and the index as a whole number
-    mmgr_line_put(out, g_skeleton_words[SKELETON_WORDS_SEQUENCE].words[(unsigned int)amounts[REDDO2D_SEQUENCE_MODE]]);
+    mmgr_line_put(out, skeleton_words()[SKELETON_WORDS_SEQUENCE].words[(unsigned int)amounts[REDDO2D_SEQUENCE_MODE]]);
     mmgr_line_ch(out, ' ');
     mmgr_line_decimal(out, (unsigned int)amounts[REDDO2D_SEQUENCE_INDEX], 1u);
     if (amounts[REDDO2D_SEQUENCE_DELAY] > 0.0)

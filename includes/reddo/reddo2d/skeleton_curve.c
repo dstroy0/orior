@@ -94,7 +94,7 @@ static unsigned int skeleton_own_read(const StatementWord *words, unsigned int c
     {
         return REDDO2D_WORD_COUNT;
     }
-    const unsigned int answer = statement_code(words[1], &g_skeleton_words[SKELETON_WORDS_CURVE], &curve);
+    const unsigned int answer = statement_code(words[1], &skeleton_words()[SKELETON_WORDS_CURVE], &curve);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -201,14 +201,14 @@ void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args)
     }
     if (color)
     {
-        skeleton_color_rested((args->setup != 0) ? skeleton->slots[index].value : g_skeleton_slot_defaults, timeline,
+        skeleton_color_rested((args->setup != 0) ? skeleton->slots[index].value : skeleton_slot_defaults, timeline,
                               values);
     }
     if (mixed || held)
     {
         const unsigned int kind = skeleton->constraints[index].kind;
         const double *const from =
-            (args->setup != 0) ? skeleton->constraints[index].value : g_skeleton_constraint_defaults[kind];
+            (args->setup != 0) ? skeleton->constraints[index].value : skeleton_constraint_defaults[kind];
         // The place of the first curve. That is the first mix of the kind, or the place or the spacing of a path.
         // Else it is a value of the physics, in the order of its timelines
         const unsigned int first = mixed                                     ? s_curve_mix_first[kind]

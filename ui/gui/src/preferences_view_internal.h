@@ -20,7 +20,8 @@
 #define GUI_PREFERENCES_ANSWERS 3u
 
 // the answers of a right in the order that its row steps through them (preferences_rows.c)
-extern const unsigned int g_preferences_answers[GUI_PREFERENCES_ANSWERS];
+static const unsigned int preferences_answers[GUI_PREFERENCES_ANSWERS] = {CLI_SCRIPTS_UNASKED, CLI_SCRIPTS_ALLOWED,
+                                                                          CLI_SCRIPTS_REFUSED};
 
 // whether `name` is `key`
 EMBED_INLINE int preferences_is(const GuiPreferencesViewCfg *args)

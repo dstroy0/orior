@@ -109,7 +109,7 @@ unsigned int reddo2d_game_keys(const Reddo2dGameCfg *args)
         return split;
     }
     unsigned int statement = 0u;
-    if ((count == 0u) || (statement_code(words[0], &g_game_statements, &statement) != REDDO2D_READ))
+    if ((count == 0u) || (statement_code(words[0], game_statements(), &statement) != REDDO2D_READ))
     {
         return REDDO2D_UNKNOWN;
     }
@@ -129,23 +129,19 @@ unsigned int reddo2d_game_keys(const Reddo2dGameCfg *args)
     unsigned int alone = STATEMENT_KEYS_MOST;
     if (statement == GAME_STATEMENT_OBJECT)
     {
-        keys = g_game_object_keys;
-        keys_count = g_game_object_keys_count;
+        keys = game_object_keys(&keys_count);
     }
     if (statement == GAME_STATEMENT_INSTANCE)
     {
-        keys = g_game_instance_keys;
-        keys_count = g_game_instance_keys_count;
+        keys = game_instance_keys(&keys_count);
     }
     if (statement == GAME_STATEMENT_LIGHT)
     {
-        keys = g_game_light_keys;
-        keys_count = g_game_light_keys_count;
+        keys = game_light_keys(&keys_count);
     }
     if (statement == GAME_STATEMENT_TILEMAP)
     {
-        keys = g_game_tilemap_keys;
-        keys_count = g_game_tilemap_keys_count;
+        keys = game_tilemap_keys(&keys_count);
     }
     if (statement == GAME_STATEMENT_BLEND_STYLE)
     {

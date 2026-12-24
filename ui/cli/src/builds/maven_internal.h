@@ -126,8 +126,36 @@ const char *const *cli_maven_schema(const CliMavenSizeNameCtx *args);
 int cli_xml_name_character(const CliMavenCtx *args);
 
 // the scopes of a dependency, and the phases of the lifecycles of Maven (maven_schema.c)
-extern const char *const g_cli_maven_scopes[6];
-extern const char *const g_cli_maven_phases[29];
+static const char *const cli_maven_scopes[6] = {"compile", "provided", "runtime", "test", "system", "import"};
+static const char *const cli_maven_phases[29] = {"pre-clean",
+                                                 "clean",
+                                                 "post-clean",
+                                                 "validate",
+                                                 "initialize",
+                                                 "generate-sources",
+                                                 "process-sources",
+                                                 "generate-resources",
+                                                 "process-resources",
+                                                 "compile",
+                                                 "process-classes",
+                                                 "generate-test-sources",
+                                                 "process-test-sources",
+                                                 "generate-test-resources",
+                                                 "process-test-resources",
+                                                 "test-compile",
+                                                 "process-test-classes",
+                                                 "test",
+                                                 "prepare-package",
+                                                 "package",
+                                                 "pre-integration-test",
+                                                 "integration-test",
+                                                 "post-integration-test",
+                                                 "verify",
+                                                 "install",
+                                                 "deploy",
+                                                 "pre-site",
+                                                 "site",
+                                                 "post-site"};
 
 // the max properties of a POM and its parents, the max dependencies their management gives a version, and the bytes
 // they take

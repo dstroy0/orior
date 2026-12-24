@@ -320,7 +320,7 @@ unsigned int command_line_path_folders(const CapacityFoldersCtx *args)
         g_platform_guard->buf_release(path, g_platform_owner);
         return 0u;
     }
-    const char separators[2] = {g_platform_list_separator, '\0'};
+    const char separators[2] = {platform_list_separator(), '\0'};
     unsigned int count = 0u;
     const char *from = path;
     for (;;)
@@ -347,7 +347,7 @@ unsigned int command_line_path_folders(const CapacityFoldersCtx *args)
 
 void command_line_path_join(const PathCountSizeCtx *args)
 {
-    const char separators[2] = {g_platform_list_separator, '\0'};
+    const char separators[2] = {platform_list_separator(), '\0'};
     VerbaLinea line = mmgr_line_over(args->path_out, args->size);
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {

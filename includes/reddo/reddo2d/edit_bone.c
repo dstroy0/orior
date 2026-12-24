@@ -365,5 +365,5 @@ unsigned int reddo2d_edit_bone_coded(const Reddo2dEditCfg *args)
 const char *reddo2d_edit_bone_inherited(const Reddo2dEditCfg *args)
 {
     const unsigned int code = reddo2d_edit_bone_coded(args);
-    return (code != REDDO2D_INHERIT_NORMAL) ? g_skeleton_words[SKELETON_WORDS_INHERIT].words[code] : NULL;
+    return (code != REDDO2D_INHERIT_NORMAL) ? skeleton_words()[SKELETON_WORDS_INHERIT].words[code] : NULL;
 }

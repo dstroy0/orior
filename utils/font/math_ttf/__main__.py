@@ -112,8 +112,8 @@ def alphabet(name, latin, digit, form_kind, nib, style_of, source=letters):
 
 
 def greek_run(name, codes, form_kind, nib, style):
-    """The glyphs of one Greek run: its capitals, the nabla, its small letters and the letters after them, each at
-    its character of `codes`, in the order of a run of the math alphabets."""
+    """The glyphs of one Greek run: its capitals, the nabla, its small letters and the letters after them. Each
+    stands at its character of `codes`, in the order of a run of the math alphabets."""
     skeletons = greek.CAPITALS + [greek.NABLA] + greek.SMALLS + greek.EXTRAS
     glyphs = []
     for at, ((advance, skeleton), code) in enumerate(zip(skeletons, codes)):
@@ -130,7 +130,7 @@ def mono_style(advance):
 
 def math_info(glyphs):
     """The MATH table of `glyphs` and the rows of its C tables. A glyph that leans, and an integral, has an italic
-    correction. A glyph that leans has kerns. A size past a symbol's own and each piece are extended shapes. A size
+    correction. A glyph that leans has kerns. Each piece, and each size past a symbol's own, is an extended shape. A size
     that grows up measures its ink's height, and one that grows across its advance. A piece measures likewise, and its
     connectors are at most its length."""
     index = {code: at for at, glyph in enumerate(glyphs) for code in glyph.codes}
@@ -250,8 +250,8 @@ def main():
     print("%s: %d glyphs" % (out, len(glyphs)))
     if len(sys.argv) > 2:
         folder = sys.argv[2]
-        metrics.written(folder + "/latex_metrics.h", folder + "/latex_metrics.c", info["rows"], letters.X,
-                        opentype_math.CONSTANTS, variants.MIN_CONNECTOR_OVERLAP, info["kerns"], info["constructions"])
+        metrics.written(folder + "/latex_metrics.h", info["rows"], letters.X, opentype_math.CONSTANTS,
+                        variants.MIN_CONNECTOR_OVERLAP, info["kerns"], info["constructions"])
         print("%s: the measures of the glyphs and the MATH table" % folder)
 
 

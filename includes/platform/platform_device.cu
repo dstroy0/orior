@@ -2346,7 +2346,7 @@ static void platform_device_image_path(const char *folder, const char *source, u
     }
     VerbaLinea line = mmgr_line_over(path, bytes);
     mmgr_line_put(&line, folder);
-    mmgr_line_put(&line, g_platform_separator);
+    mmgr_line_put(&line, platform_separator());
     mmgr_line_hex(&line, hash, 16u);
     mmgr_line_put(&line, ".image");
     (void)mmgr_line_finish(&line);

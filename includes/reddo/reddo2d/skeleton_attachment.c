@@ -82,7 +82,7 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *w
     unsigned int answer = statement_named(words, count, attachment->name);
     answer = ((answer == REDDO2D_READ) && (count < 3u)) ? REDDO2D_WORD_COUNT : answer;
     answer = (answer == REDDO2D_READ)
-                 ? statement_code(words[2], &g_skeleton_words[SKELETON_WORDS_TYPE], &attachment->type)
+                 ? statement_code(words[2], &skeleton_words()[SKELETON_WORDS_TYPE], &attachment->type)
                  : answer;
     if (answer != REDDO2D_READ)
     {
@@ -104,7 +104,7 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *w
                          attachment->value, &attachment->given);
     record.name = attachment->path;
     record.text = attachment->text;
-    return statement_keys_read(read->text, g_skeleton_words, words + 3u, count - 3u, &record);
+    return statement_keys_read(read->text, skeleton_words(), words + 3u, count - 3u, &record);
 }
 
 unsigned int skeleton_placeholder_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
@@ -166,7 +166,7 @@ static unsigned int skeleton_shape_read(SkeletonRead *read, const StatementWord 
     unsigned int given = 0u;
     const StatementRecord record = statement_record(STATEMENT_KEYS(s_shape_keys), value, &given);
     const unsigned int answer =
-        statement_keys_read(read->text, g_skeleton_words, words + numbers + 1u, count - numbers - 1u, &record);
+        statement_keys_read(read->text, skeleton_words(), words + numbers + 1u, count - numbers - 1u, &record);
     // a color is 32 bits, and a pen is a width of 0 or more
     shape->color = ((given & 1u) != 0u) ? (unsigned int)value[0] : shape->color;
     shape->stroke = (float)value[1];
@@ -360,7 +360,7 @@ unsigned int skeleton_body_read(SkeletonRead *read, const StatementWord *words, 
     unsigned int kind = 0u;
     unsigned int answer = REDDO2D_NONE;
     if ((type == REDDO2D_ATTACHMENT_REGION) &&
-        (statement_code(words[0], &g_skeleton_words[SKELETON_WORDS_SHAPE], &kind) == REDDO2D_READ))
+        (statement_code(words[0], &skeleton_words()[SKELETON_WORDS_SHAPE], &kind) == REDDO2D_READ))
     {
         answer = skeleton_shape_read(read, words, count, kind);
     }

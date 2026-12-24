@@ -16,7 +16,7 @@
 #define KEYCHAIN_WORDS 10u
 
 // the program that keeps the secrets, as a report names it
-extern const char g_keychain_program[];
+const char *keychain_program(void);
 
 // The secret of `args` stored under the keychain's name `named` and the account of `args`, the program run into
 // `run_result`: 1 where it started, or 0 with why in `err_buf`

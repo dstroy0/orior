@@ -12,7 +12,7 @@
 // the bits of `given` hold one value each
 _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fit the bits of `given`");
 
-// The tables of words of STATEMENT_WORD, by their place in g_skeleton_words
+// The tables of words of STATEMENT_WORD, by their place in skeleton_words()
 #define SKELETON_WORDS_INHERIT 0u
 #define SKELETON_WORDS_BLEND 1u
 #define SKELETON_WORDS_POSITION 2u
@@ -26,11 +26,17 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_WORDS_TABLES 10u
 
 // the tables of words of the skeleton (skeleton_words.c)
-extern const StatementWords g_skeleton_words[SKELETON_WORDS_TABLES];
+const StatementWords *skeleton_words(void);
 // the values of Spine that a `slot` and each kind of constraint take where they leave a value out
 // (skeleton_resolve.c)
-extern const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES];
-extern const double g_skeleton_constraint_defaults[4][REDDO2D_CONSTRAINT_VALUES];
+static const double skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
+// The values of each kind of constraint where it leaves a value out. A mix of y that a constraint leaves out takes its
+// mix of x after this, as Spine gives it
+static const double skeleton_constraint_defaults[4][REDDO2D_CONSTRAINT_VALUES] = {
+    {0.0, 0.0, 1.0, 0.0, 1.0},
+    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0},
+    {0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0},
+    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5000.0, 60.0, 1.0, 100.0, 1.0, 1.0, 0.0, 0.0, 1.0}};
 
 // The state of the read across the lines. It holds the skeleton, the walk, and the line. Then it holds the block that
 // is open, and the records that the open block puts things into. Then come the time and the curve of the keys. Last is

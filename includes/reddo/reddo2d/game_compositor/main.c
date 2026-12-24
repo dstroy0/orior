@@ -179,7 +179,7 @@ static int game_window_opened(GameCompositor *game)
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     game->system =
         EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place,
-                   .title = game->runner.play.game.name, .events = &g_game_events, .context = game, .err_msg = &why);
+                   .title = game->runner.play.game.name, .events = game_events(), .context = game, .err_msg = &why);
     if (game->system == NULL)
     {
         mmgr_line_ch(&why, '\n');

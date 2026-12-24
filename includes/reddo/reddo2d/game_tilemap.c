@@ -18,7 +18,7 @@ static const StatementWords s_tilemap_tables[3] = {
     {s_bounds, (unsigned int)(sizeof(s_bounds) / sizeof(s_bounds[0]))}};
 
 // The keys of a tilemap. The rendering layers are a text, and each other key is a value of REDDO2D_TILEMAP_*
-const StatementKey g_game_tilemap_keys[] = {
+static const StatementKey s_tilemap_keys[] = {
     {"animation_frame_rate", REDDO2D_TILEMAP_ANIMATION_FRAME_RATE, STATEMENT_NUMBER, 0u},
     {"tile_anchor_x", REDDO2D_TILEMAP_TILE_ANCHOR_X, STATEMENT_NUMBER, 0u},
     {"tile_anchor_y", REDDO2D_TILEMAP_TILE_ANCHOR_Y, STATEMENT_NUMBER, 0u},
@@ -29,8 +29,12 @@ const StatementKey g_game_tilemap_keys[] = {
     {"chunk_culling_bounds_x", REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_X, STATEMENT_NUMBER, 0u},
     {"chunk_culling_bounds_y", REDDO2D_TILEMAP_CHUNK_CULLING_BOUNDS_Y, STATEMENT_NUMBER, 0u},
 };
-const unsigned int g_game_tilemap_keys_count =
-    (unsigned int)(sizeof(g_game_tilemap_keys) / sizeof(g_game_tilemap_keys[0]));
+
+const StatementKey *game_tilemap_keys(unsigned int *count)
+{
+    *count = (unsigned int)(sizeof(s_tilemap_keys) / sizeof(s_tilemap_keys[0]));
+    return s_tilemap_keys;
+}
 
 // The values of a tilemap that its line leaves out. The animations play at the rate of the map file, and each tile
 // stands at the middle of its cell. The order is that of a layer of Tiled, the material is lit, and the scene finds the
@@ -56,7 +60,7 @@ unsigned int game_tilemap_read(GameRead *read, const StatementWord *words, unsig
     double number[REDDO2D_TILEMAP_VALUES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_tilemap_defaults, .bytes = sizeof(number));
     unsigned int text[2] = {0u, 0u};
-    StatementRecord record = statement_record(STATEMENT_KEYS(g_game_tilemap_keys), number, &tilemap->given);
+    StatementRecord record = statement_record(STATEMENT_KEYS(s_tilemap_keys), number, &tilemap->given);
     record.text = text;
     answer = (answer == REDDO2D_READ)
                  ? statement_keys_read(read->text, s_tilemap_tables, words + 3u, count - 3u, &record)

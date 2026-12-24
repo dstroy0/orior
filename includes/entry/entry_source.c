@@ -794,10 +794,6 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     return ok;
 }
 
-const char *const ENTRY_SOURCE_SUFFIXES[ENTRY_SOURCE_SUFFIX_COUNT] = {
-    ".ome.zarr", ".zarr", ".n5",   ".ome.tiff", ".ome.tif", ".tiff", ".tif",   ".hdf5", ".h5",  ".ims", ".npz",
-    ".npy",      ".nhdr", ".nrrd", ".nii.gz",   ".nii",     ".hdr",  ".stack", ".fits", ".fit", ".fts"};
-
 int engine_source_find(const char *source, const char *sample, char *out, size_t capacity)
 {
     for (unsigned int suffix = 0u; suffix < ENTRY_SOURCE_SUFFIX_COUNT; suffix += 1u)

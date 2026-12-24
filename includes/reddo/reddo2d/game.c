@@ -54,7 +54,7 @@ unsigned int reddo2d_game_counted(const Reddo2dGameCfg *args)
             (statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count != 0u) &&
             (words[0].text[0] != ';'))
         {
-            code = (statement_code(words[0], &g_game_statements, &code) == REDDO2D_READ) ? code : GAME_STATEMENTS;
+            code = (statement_code(words[0], game_statements(), &code) == REDDO2D_READ) ? code : GAME_STATEMENTS;
             counts[code] += 1u;
         }
         at = line.next;
@@ -185,7 +185,7 @@ static unsigned int game_walked(GameRead *read, unsigned int length)
         {
             continue;
         }
-        answer = (statement_code(words[0], &g_game_statements, &code) == REDDO2D_READ)
+        answer = (statement_code(words[0], game_statements(), &code) == REDDO2D_READ)
                      ? game_statement_read(read, words, count, line.at)
                      : game_rule_kept(read, line.at);
     }

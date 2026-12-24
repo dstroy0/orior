@@ -94,7 +94,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
     const QasmTestTarget on_bell = {&bell, NULL};
     const unsigned int bell_bonds[1] = {2u};
     const int bell_built =
-        (qasm_chain_alloc(&bell, &qasm_number_field, 2u, &error) == 0L) && (qasm_test_ghz(&on_bell, 2u, &error) == 0L);
+        (qasm_chain_alloc(&bell, qasm_field_of_numbers(), 2u, &error) == 0L) && (qasm_test_ghz(&on_bell, 2u, &error) == 0L);
     qasm_test_check(results,
                     bell_built && qasm_test_bonds_are(&bell, bell_bonds) && (qasm_chain_elements(&bell) == 8ULL) &&
                         qasm_test_norm_is_one(&bell, &error) &&
@@ -106,7 +106,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
     QasmChain ghz_six = {NULL, 0u, NULL};
     const QasmTestTarget on_ghz_six = {&ghz_six, NULL};
     const unsigned int ghz_six_bonds[5] = {2u, 2u, 2u, 2u, 2u};
-    const int ghz_six_built = (qasm_chain_alloc(&ghz_six, &qasm_number_field, 6u, &error) == 0L) &&
+    const int ghz_six_built = (qasm_chain_alloc(&ghz_six, qasm_field_of_numbers(), 6u, &error) == 0L) &&
                               (qasm_test_ghz(&on_ghz_six, 6u, &error) == 0L);
     qasm_test_check(results,
                     ghz_six_built && qasm_test_bonds_are(&ghz_six, ghz_six_bonds) &&
@@ -119,7 +119,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
     QasmChain ghz_t = {NULL, 0u, NULL};
     const QasmTestTarget on_ghz_t = {&ghz_t, NULL};
     const unsigned int ghz_t_bonds[3] = {2u, 2u, 2u};
-    const int ghz_t_built = (qasm_chain_alloc(&ghz_t, &qasm_number_field, 4u, &error) == 0L) &&
+    const int ghz_t_built = (qasm_chain_alloc(&ghz_t, qasm_field_of_numbers(), 4u, &error) == 0L) &&
                             (qasm_test_ghz_t(&on_ghz_t, 4u, &error) == 0L);
     qasm_test_check(results,
                     ghz_t_built && qasm_test_bonds_are(&ghz_t, ghz_t_bonds) && (qasm_chain_elements(&ghz_t) == 24ULL) &&
@@ -132,7 +132,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
     const unsigned long long hundred_start = engine_clock_microseconds();
     QasmChain ghz_hundred = {NULL, 0u, NULL};
     const QasmTestTarget on_ghz_hundred = {&ghz_hundred, NULL};
-    const int hundred_built = (qasm_chain_alloc(&ghz_hundred, &qasm_number_field, 100u, &error) == 0L) &&
+    const int hundred_built = (qasm_chain_alloc(&ghz_hundred, qasm_field_of_numbers(), 100u, &error) == 0L) &&
                               (qasm_test_ghz(&on_ghz_hundred, 100u, &error) == 0L);
     unsigned int widest = 0u;
     for (unsigned int site = 0u; (hundred_built != 0) && ((site + 1u) < 100u); site += 1u)
@@ -162,7 +162,7 @@ static void qasm_test_mps_qubits(QasmResults *results)
     QasmChain scrambled = {NULL, 0u, NULL};
     const QasmTestTarget on_scrambled = {&scrambled, NULL};
     const unsigned int scrambled_bonds[9] = {2u, 3u, 6u, 8u, 8u, 8u, 6u, 3u, 2u};
-    const int scrambled_built = (qasm_chain_alloc(&scrambled, &qasm_number_field, 10u, &error) == 0L) &&
+    const int scrambled_built = (qasm_chain_alloc(&scrambled, qasm_field_of_numbers(), 10u, &error) == 0L) &&
                                 (qasm_test_scrambler(&on_scrambled, 10u, 6u, &error) == 0L);
     qasm_test_check(results,
                     scrambled_built && qasm_test_bonds_are(&scrambled, scrambled_bonds) &&
@@ -193,8 +193,8 @@ static void qasm_test_mps_qubits(QasmResults *results)
     QasmChain round_trip = {NULL, 0u, NULL};
     QasmChain ground = {NULL, 0u, NULL};
     const QasmTestTarget on_round_trip = {&round_trip, NULL};
-    int turned = (qasm_chain_alloc(&round_trip, &qasm_number_field, 5u, &error) == 0L) &&
-                 (qasm_chain_alloc(&ground, &qasm_number_field, 5u, &error) == 0L) &&
+    int turned = (qasm_chain_alloc(&round_trip, qasm_field_of_numbers(), 5u, &error) == 0L) &&
+                 (qasm_chain_alloc(&ground, qasm_field_of_numbers(), 5u, &error) == 0L) &&
                  (qasm_test_one(&on_round_trip, qasm_test_hadamard, 0u, &error) == 0L) &&
                  (qasm_test_two(&on_round_trip, qasm_test_cnot, 0u, &error) == 0L) &&
                  (qasm_test_two(&on_round_trip, qasm_test_cnot, 1u, &error) == 0L) &&
@@ -365,7 +365,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     QasmChain bell = {NULL, 0u, NULL};
     const unsigned int bell_bonds[1] = {2u};
     const int bell_built = symbols_built &&
-                           (qasm_chain_alloc(&bell, &qasm_rational_function_field, 2u, &error) == 0L) &&
+                           (qasm_chain_alloc(&bell, qasm_field_of_functions(), 2u, &error) == 0L) &&
                            (qasm_chain_apply_one(&bell, symbols.hadamard, 0u, &error) == 0L) &&
                            (qasm_chain_apply_two(&bell, symbols.cnot, 0u, &error) == 0L) &&
                            (qasm_chain_apply_two(&bell, symbols.cphase, 0u, &error) == 0L);
@@ -397,7 +397,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     qasm_test_check(
         results,
         norm_read && qasm_test_function_is(&norm, "1", &error) &&
-            qasm_rational_function_equal(&norm, (const QasmRationalFunction *)qasm_rational_function_field.one),
+            qasm_rational_function_equal(&norm, (const QasmRationalFunction *)qasm_field_of_functions()->one),
         "symbolic: <psi|psi> = 1 exactly, w cancels");
     const int lens_read = bell_built && (qasm_test_lens(&bell, both_x, &xx, &error) == 0L) &&
                           (qasm_test_lens(&bell, both_z, &zz, &error) == 0L) &&
@@ -413,7 +413,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     const unsigned int ghz_bonds[2] = {2u, 2u};
     QasmRationalFunction xxx;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &xxx, .bytes = sizeof(xxx), .val = 0);
-    const int ghz_read = symbols_built && (qasm_chain_alloc(&ghz, &qasm_rational_function_field, 3u, &error) == 0L) &&
+    const int ghz_read = symbols_built && (qasm_chain_alloc(&ghz, qasm_field_of_functions(), 3u, &error) == 0L) &&
                          (qasm_chain_apply_one(&ghz, symbols.hadamard, 0u, &error) == 0L) &&
                          (qasm_chain_apply_two(&ghz, symbols.cnot, 0u, &error) == 0L) &&
                          (qasm_chain_apply_two(&ghz, symbols.cnot, 1u, &error) == 0L) &&
@@ -427,7 +427,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
     // a single-qubit phase couples nothing: the product stays rank 1
     QasmChain product = {NULL, 0u, NULL};
     const unsigned int product_bonds[2] = {1u, 1u};
-    int product_built = symbols_built && (qasm_chain_alloc(&product, &qasm_rational_function_field, 3u, &error) == 0L);
+    int product_built = symbols_built && (qasm_chain_alloc(&product, qasm_field_of_functions(), 3u, &error) == 0L);
     for (unsigned int site = 0u; (product_built != 0) && (site < 3u); site += 1u)
     {
         product_built = (qasm_chain_apply_one(&product, symbols.hadamard, site, &error) == 0L);
@@ -455,7 +455,7 @@ static void qasm_test_symbolic_qubits(QasmResults *results)
         lens_read && norm_read &&
         (qasm_rational_function_evaluate(&xx, &qasm_number_eighth_turn, &symbolic_xx, &error) == 0L) &&
         (qasm_rational_function_evaluate(&norm, &qasm_number_eighth_turn, &symbolic_norm, &error) == 0L) &&
-        (qasm_chain_alloc(&numeric, &qasm_number_field, 2u, &error) == 0L) &&
+        (qasm_chain_alloc(&numeric, qasm_field_of_numbers(), 2u, &error) == 0L) &&
         (qasm_chain_apply_one(&numeric, qasm_test_hadamard, 0u, &error) == 0L) &&
         (qasm_chain_apply_two(&numeric, qasm_test_cnot, 0u, &error) == 0L) &&
         (qasm_chain_apply_two(&numeric, qasm_test_controlled_t, 0u, &error) == 0L) &&
@@ -942,7 +942,7 @@ static int qasm_test_cross(QasmTestBuild build, EngineError *error)
     QasmDense dense = {0u, NULL};
     const QasmTestTarget on_chain = {&chain, NULL};
     const QasmTestTarget on_dense = {NULL, &dense};
-    int agree = (qasm_chain_alloc(&chain, &qasm_number_field, 6u, error) == 0L) &&
+    int agree = (qasm_chain_alloc(&chain, qasm_field_of_numbers(), 6u, error) == 0L) &&
                 (qasm_dense_alloc(&dense, 6u, error) == 0L) && (build(&on_chain, 6u, error) == 0L) &&
                 (build(&on_dense, 6u, error) == 0L);
     for (unsigned long long index = 0ULL; (agree != 0) && (index < 64ULL); index += 1ULL)

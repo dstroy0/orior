@@ -369,7 +369,7 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
         const char *name;
         const char *const *list;
         unsigned int count;
-    } s_lists[8] = {{"scope", g_cli_maven_scopes, 6u},  {"phase", g_cli_maven_phases, 29u},
+    } s_lists[8] = {{"scope", cli_maven_scopes, 6u},    {"phase", cli_maven_phases, 29u},
                     {"packaging", s_packagings, 8u},    {"type", s_types, 7u},
                     {"modelVersion", s_version, 1u},    {"updatePolicy", s_update, 4u},
                     {"checksumPolicy", s_checksum, 3u}, {"layout", s_layout, 2u}};

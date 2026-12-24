@@ -47,18 +47,13 @@ typedef struct
 #define GAME_STATEMENTS 20u
 
 // the words of the statements, in the order of their codes (game_statement.c)
-extern const StatementWords g_game_statements;
-// The keys of an object and their count (game_statement.c), and the keys of an instance and their count
-// (game_instance.c). Then the keys of a light and their count (game_light.c), and those of a tilemap
-// (game_tilemap.c)
-extern const StatementKey g_game_object_keys[];
-extern const unsigned int g_game_object_keys_count;
-extern const StatementKey g_game_instance_keys[];
-extern const unsigned int g_game_instance_keys_count;
-extern const StatementKey g_game_light_keys[];
-extern const unsigned int g_game_light_keys_count;
-extern const StatementKey g_game_tilemap_keys[];
-extern const unsigned int g_game_tilemap_keys_count;
+const StatementWords *game_statements(void);
+// The keys of an object (game_statement.c), of an instance (game_instance.c), of a light (game_light.c) and of a
+// tilemap (game_tilemap.c), each with their count into `count`
+const StatementKey *game_object_keys(unsigned int *count);
+const StatementKey *game_instance_keys(unsigned int *count);
+const StatementKey *game_light_keys(unsigned int *count);
+const StatementKey *game_tilemap_keys(unsigned int *count);
 
 // The statement of the words of one line of the first walk, which begins at `at` in the text. The answer is
 // REDDO2D_READ, or a refusal of game_format.md (game_statement.c)

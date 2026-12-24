@@ -267,9 +267,8 @@ static void check_dependency(const GradleStatementCfg *args)
         for (unsigned int at = 0u; at < 30u; at += 1u)
         {
             EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
-                       .one = g_cli_gradle_configurations[at],
-                       .size =
-                           cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_configurations[at], .cap = POOL_BYTES}));
+                       .one = cli_gradle_configurations[at],
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = cli_gradle_configurations[at], .cap = POOL_BYTES}));
         }
         for (unsigned int at = 0u; at < check->script->declares; at += 1u)
         {

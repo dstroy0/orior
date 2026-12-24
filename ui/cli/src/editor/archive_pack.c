@@ -144,21 +144,21 @@ EMBED_INLINE void cli_run_put(const ArchivePackCtx *args)
     unsigned int code = 0u;
     for (unsigned int each = 0u; each < 29u; each += 1u)
     {
-        code = (g_cli_length_base[each] <= best) ? each : code;
+        code = (cli_length_base[each] <= best) ? each : code;
     }
     unsigned int distance = 0u;
     for (unsigned int each = 0u; each < 30u; each += 1u)
     {
-        distance = (g_cli_distance_base[each] <= back) ? each : distance;
+        distance = (cli_distance_base[each] <= back) ? each : distance;
     }
     EMBED_CALL(cli_literal, ArchivePackCtx, .writer = args->writer, .symbol = 257u + code);
     // a run's length past its code's base is below 32, which an unsigned int stores
     EMBED_CALL(sea_append, ArchivePackCtx, .writer = args->writer,
-               .value = (unsigned int)(best - g_cli_length_base[code]), .bits = g_cli_length_extra[code]);
+               .value = (unsigned int)(best - cli_length_base[code]), .bits = cli_length_extra[code]);
     EMBED_CALL(cli_code, ArchivePackCtx, .writer = args->writer, .code = distance, .bits = 5u);
     // a distance past its code's base is below 8192, which an unsigned int stores
     EMBED_CALL(sea_append, ArchivePackCtx, .writer = args->writer,
-               .value = (unsigned int)(back - g_cli_distance_base[distance]), .bits = g_cli_distance_extra[distance]);
+               .value = (unsigned int)(back - cli_distance_base[distance]), .bits = cli_distance_extra[distance]);
 }
 
 // each place from `at` up to `at` + `reserved` of the `size` bytes of `data` with three bytes from it recorded as the

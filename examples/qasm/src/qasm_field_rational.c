@@ -7,19 +7,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "qasm_field_internal.h"
 
-const QasmNumber qasm_number_minus_one = {{QASM_RATIONAL_MINUS_ONE_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER},
-                                          {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
-
-const QasmNumber qasm_number_half_sqrt2 = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER},
-                                           {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_ZERO_INITIALIZER}};
-
-const QasmNumber qasm_number_eighth_turn = {{QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER},
-                                            {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER}};
-
-const QasmNumber qasm_number_eighth_turn_back = {
-    {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_HALF_INITIALIZER},
-    {QASM_RATIONAL_ZERO_INITIALIZER, QASM_RATIONAL_MINUS_HALF_INITIALIZER}};
-
 static const QasmRational qasm_rational_zero = QASM_RATIONAL_ZERO_INITIALIZER;
 
 int qasm_text_put(QasmText *builder, const char *piece)

@@ -818,10 +818,33 @@ int platform_folder_is(const char *path)
 }
 
 // the separators of a path on Windows, the one that Windows writes, and the mark that ends a drive's name
-const char g_platform_separators[] = "/\\";
-const char g_platform_separator[] = "\\";
-const char g_platform_drive_mark = ':';
-const char g_platform_list_separator = ';';
+static const char s_separators[] = "/\\";
+
+const char *platform_separators(void)
+{
+    return s_separators;
+}
+
+static const char s_separator[] = "\\";
+
+const char *platform_separator(void)
+{
+    return s_separator;
+}
+
+static const char s_drive_mark = ':';
+
+char platform_drive_mark(void)
+{
+    return s_drive_mark;
+}
+
+static const char s_list_separator = ';';
+
+char platform_list_separator(void)
+{
+    return s_list_separator;
+}
 
 int platform_folder_made_as(const char *path, unsigned int mode)
 {

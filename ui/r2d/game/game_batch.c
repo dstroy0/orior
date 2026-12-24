@@ -183,7 +183,7 @@ static unsigned int batch_value(unsigned int batch, char *value)
         if (((s_batches.layers[batch] >> layer) & 1u) != 0u)
         {
             mmgr_line_ch(&line, ' ');
-            mmgr_line_put(&line, g_reddo2d_room_layers[layer]);
+            mmgr_line_put(&line, reddo2d_room_layers[layer]);
         }
     }
     // a value is shorter than R2D_GAME_EDITOR_VALUE_BYTES, which an unsigned int holds
@@ -198,7 +198,7 @@ static unsigned int batch_lamp_value(const GameBatchRow *row, char *value)
     command_line_message_put(&(MessageCfg){.id = "r2d.batch-lamp",
                                            .out = &line,
                                            .names = (const char *const[]){"kind"},
-                                           .values = &g_reddo2d_light_kinds[light->kind],
+                                           .values = &reddo2d_light_kinds[light->kind],
                                            .count = 1u,
                                            .number_names = (const char *const[]){"tiles", "edges"},
                                            .numbers = (const unsigned long long[]){row->tiles, row->edges},

@@ -14,7 +14,6 @@ static const char s_blanks[] = " \t\r\n";
 // the defaults of a bone, of a `slot` and of an attachment, where they leave a value out
 static const double s_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0,         1.0, 0.0, 0.0,
                                                             0.0, 0.0, 0.0, 0x989898ffu, 1.0, 0.0, 1.0};
-const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
 static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0xffffffffu, 0.0,
                                                                1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
 
@@ -24,14 +23,6 @@ static const double s_type_colors[] = {0xffffffffu, 0x60f000ffu, 0xffffffffu, 0x
                                        0xffffffffu, 0xffffffffu, 0xff7f00ffu, 0xffffffffu};
 _Static_assert(sizeof(s_type_colors) / sizeof(s_type_colors[0]) == (REDDO2D_ATTACHMENT_PLACEHOLDER + 1u),
                "skeleton_resolve.c: each type of attachment has a color");
-
-// The values of each kind of constraint where it leaves a value out. A mix of y that a constraint leaves out takes its
-// mix of x after this, as Spine gives it
-const double g_skeleton_constraint_defaults[4][REDDO2D_CONSTRAINT_VALUES] = {
-    {0.0, 0.0, 1.0, 0.0, 1.0},
-    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0},
-    {0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0},
-    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 5000.0, 60.0, 1.0, 100.0, 1.0, 1.0, 0.0, 0.0, 1.0}};
 
 // the values that `given` leaves out taken from `from`
 static void skeleton_values_filled(double *value, unsigned int given, const double *from, unsigned int count)
@@ -156,7 +147,7 @@ static unsigned int skeleton_constraints_resolved(Reddo2dSkeleton *skeleton, uns
         {
             return answer;
         }
-        skeleton_values_filled(constraint->value, constraint->given, g_skeleton_constraint_defaults[kind],
+        skeleton_values_filled(constraint->value, constraint->given, skeleton_constraint_defaults[kind],
                                REDDO2D_CONSTRAINT_VALUES);
         // a mix of y left out takes the mix of x
         const unsigned int mix_x =
@@ -496,7 +487,7 @@ unsigned int skeleton_resolved(Reddo2dSkeleton *skeleton, unsigned int *line_out
         *line_out = slot->line;
         answer = (place == REDDO2D_NONE) ? REDDO2D_NAME_UNKNOWN : REDDO2D_READ;
         slot->bone = REDDO2D_SKELETON_INDEX(place);
-        skeleton_values_filled(slot->value, slot->given, g_skeleton_slot_defaults, REDDO2D_SLOT_VALUES);
+        skeleton_values_filled(slot->value, slot->given, skeleton_slot_defaults, REDDO2D_SLOT_VALUES);
     }
     answer = (answer == REDDO2D_READ) ? skeleton_constraints_resolved(skeleton, line_out) : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton->count.skins); at += 1u)

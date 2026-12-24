@@ -7,8 +7,8 @@
 // Each line stays inside its square, and the close icon makes a cross. An icon that the call asks for again comes from
 // the cache. A name that no icon has draws nothing. The search by names finds each shape of the table
 #include "../../../../../includes/window/block.h"
+#include "../../../../../includes/window/icons.c"
 #include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/icons_internal.h"
 #include "../cli/cli_check.h"
 
 // the cover of the pixel at x, y of a mask of `size` a side
@@ -156,18 +156,18 @@ int program_main(int word_count, char **words)
     cli_check((offset[(3u * 6u) + 5u] == 1.0f) && (offset[(3u * 6u) + 3u] == 0.0f),
               "a shape past the cover fills what lies on it");
     int named = 1;
-    for (unsigned int row = 0u; row < icons_shapes_count; row += 1u)
+    for (unsigned int row = 0u; row < ICONS_SHAPES; row += 1u)
     {
-        named = named && EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = icons_shapes[row].name);
+        named = named && EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = s_shapes[row].name);
     }
     cli_check(named, "the search by names finds each shape of the table, and thus the table is in the order of names");
     // the name of an icon in a cell that holds other bytes after the name
     int copied = 1;
-    for (unsigned int row = 0u; row < icons_shapes_count; row += 1u)
+    for (unsigned int row = 0u; row < ICONS_SHAPES; row += 1u)
     {
         char name[40];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = name, .val = 'x', .bytes = sizeof(name));
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = icons_shapes[row].name, .cap = sizeof(name));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = s_shapes[row].name, .cap = sizeof(name));
         copied = copied && EMBED_CALL(window_icons.icon_by_name, IconsCfg, .name = name);
     }
     cli_check(copied, "the search reads a name to its end and no further");

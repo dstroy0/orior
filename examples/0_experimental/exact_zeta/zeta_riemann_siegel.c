@@ -22,17 +22,6 @@
 static const int COS_SIGN[4] = {1, 0, -1, 0};
 static const int SIN_SIGN[4] = {0, 1, 0, -1};
 
-const ZetaMathWorldTerm ZETA_MATHWORLD_TERMS[6][4] = {
-    {{1, 1, 0, 0}},
-    {{-1, 96, 3, 1}},
-    {{1, 64, 2, 1}, {1, 18432, 6, 2}},
-    {{-1, 64, 1, 1}, {-1, 3840, 5, 2}, {-1, 5308416, 9, 3}},
-    {{1, 128, 0, 1}, {19, 24576, 4, 2}, {11, 5898240, 8, 3}, {1, 2038431744, 12, 4}},
-    {{-5, 3072, 3, 2}, {-901, 82575360, 7, 3}, {-7, 849346560, 11, 4}, {-1, 978447237120LL, 15, 5}},
-};
-
-const int ZETA_MATHWORLD_COUNTS[6] = {1, 1, 2, 3, 4, 4};
-
 /**
  * @brief Stops the program where an allocation fails, else returns the block.
  *

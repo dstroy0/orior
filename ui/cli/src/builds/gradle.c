@@ -12,40 +12,6 @@
 #include "../../../../includes/text/text.h"
 #include "gradle_internal.h"
 
-const char *const g_cli_gradle_configurations[30] = {"implementation",
-                                                     "api",
-                                                     "compileOnly",
-                                                     "compileOnlyApi",
-                                                     "runtimeOnly",
-                                                     "testImplementation",
-                                                     "testCompileOnly",
-                                                     "testRuntimeOnly",
-                                                     "annotationProcessor",
-                                                     "testAnnotationProcessor",
-                                                     "testFixturesImplementation",
-                                                     "testFixturesApi",
-                                                     "developmentOnly",
-                                                     "kapt",
-                                                     "ksp",
-                                                     "classpath",
-                                                     "coreLibraryDesugaring",
-                                                     "lintChecks",
-                                                     "detektPlugins",
-                                                     "androidTestImplementation",
-                                                     "debugImplementation",
-                                                     "releaseImplementation",
-                                                     "providedCompile",
-                                                     "providedRuntime",
-                                                     "compileClasspath",
-                                                     "runtimeClasspath",
-                                                     "testCompileClasspath",
-                                                     "testRuntimeClasspath",
-                                                     "archives",
-                                                     "default"};
-const char *const g_cli_gradle_helpers[12] = {"platform",     "enforcedPlatform", "project",       "files",
-                                              "fileTree",     "gradleApi()",      "localGroovy()", "gradleTestKit()",
-                                              "testFixtures", "constraints",      "components",    "modules"};
-
 // what a build script names at its top
 static const char *const s_top[31] = {"plugins",
                                       "repositories",

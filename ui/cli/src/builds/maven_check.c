@@ -302,8 +302,8 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
     }
     for (unsigned int at = 0u; at < 29u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_phases[at], .cap = POOL_BYTES}) == phase.at) &&
-            (memor.cmp(&(MemoriaCfg){.src = g_cli_maven_phases[at], .other = phase_text, .bytes = phase.at}) == 0))
+        if ((cellul.len(&(CatenaFinitaCfg){.src = cli_maven_phases[at], .cap = POOL_BYTES}) == phase.at) &&
+            (memor.cmp(&(MemoriaCfg){.src = cli_maven_phases[at], .other = phase_text, .bytes = phase.at}) == 0))
         {
             return;
         }
@@ -322,8 +322,8 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
     for (unsigned int at = 0u; at < 29u; at += 1u)
     {
         EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
-                   .one = g_cli_maven_phases[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_phases[at], .cap = POOL_BYTES}));
+                   .one = cli_maven_phases[at],
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = cli_maven_phases[at], .cap = POOL_BYTES}));
     }
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {

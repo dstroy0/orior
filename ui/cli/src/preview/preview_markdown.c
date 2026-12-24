@@ -50,14 +50,6 @@
 // the headings' text sizes, h1 to h6
 static const unsigned int s_heading_size[6] = {26u, 21u, 18u, 16u, 14u, 13u};
 
-// the interface face's advance of each printable ASCII character from the space on, in thousandths of an em
-const unsigned short g_cli_preview_advance[95] = {
-    274u, 270u, 380u, 600u, 560u, 840u, 820u, 220u, 300u, 300u, 440u, 680u, 220u, 400u, 260u, 400u, 560u, 560u, 560u,
-    560u, 560u, 560u, 560u, 560u, 560u, 560u, 260u, 260u, 680u, 680u, 680u, 450u, 960u, 660u, 590u, 640u, 740u, 520u,
-    500u, 720u, 750u, 280u, 380u, 600u, 480u, 920u, 780u, 790u, 570u, 790u, 610u, 550u, 550u, 730u, 650u, 980u, 620u,
-    590u, 590u, 300u, 400u, 300u, 680u, 420u, 280u, 520u, 600u, 470u, 600u, 540u, 320u, 600u, 590u, 250u, 250u, 510u,
-    250u, 900u, 590u, 600u, 600u, 600u, 360u, 430u, 350u, 590u, 500u, 760u, 490u, 500u, 450u, 300u, 260u, 300u, 680u};
-
 // One line of a container: its bytes from `from` to before `to` in the text, its end left off, and the line of the
 // source it is
 typedef struct
@@ -290,7 +282,7 @@ EMBED_INLINE unsigned int advance_of(const MarkdownCtx *args)
     {
         return CLI_PREVIEW_CODE_ADVANCE;
     }
-    const unsigned int plain = g_cli_preview_advance[character - 32u];
+    const unsigned int plain = cli_preview_advance[character - 32u];
     if ((args->flags & CLI_PREVIEW_BOLD) != 0u)
     {
         return (plain * 106u) / 100u;

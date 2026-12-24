@@ -170,7 +170,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
         bone->line = read->line;
         skeleton->count.bones += (answer == REDDO2D_READ) ? 1u : 0u;
         return (answer == REDDO2D_READ)
-                   ? statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record)
+                   ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
                    : answer;
     }
     if (statement_word_is(words[0], "slot"))
@@ -187,7 +187,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
         slot->line = read->line;
         skeleton->count.slots += (answer == REDDO2D_READ) ? 1u : 0u;
         return (answer == REDDO2D_READ)
-                   ? statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record)
+                   ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
                    : answer;
     }
     if (skeleton->count.events == skeleton->room.events)
@@ -204,7 +204,7 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
     record.text = event->text;
     event->line = read->line;
     skeleton->count.events += (answer == REDDO2D_READ) ? 1u : 0u;
-    return (answer == REDDO2D_READ) ? statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record)
+    return (answer == REDDO2D_READ) ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
                                     : answer;
 }
 
@@ -235,7 +235,7 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
         read->block = SKELETON_SKIN;
         skeleton->count.skins += (answer == REDDO2D_READ) ? 1u : 0u;
         return (answer == REDDO2D_READ)
-                   ? statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record)
+                   ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
                    : answer;
     }
     static const StatementKey *const tables[] = {s_ik_keys, s_transform_keys, s_path_keys, s_physics_keys};
@@ -260,7 +260,7 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
     record.first_link = &constraint->first_link;
     record.link_count = &constraint->links;
     skeleton->count.constraints += (answer == REDDO2D_READ) ? 1u : 0u;
-    return (answer == REDDO2D_READ) ? statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record)
+    return (answer == REDDO2D_READ) ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
                                     : answer;
 }
 
@@ -321,7 +321,7 @@ static unsigned int skeleton_sequence_read(SkeletonRead *read, const StatementWo
     unsigned int given = 0u;
     const StatementRecord record = statement_record(STATEMENT_KEYS(s_tag_keys), value, &given);
     answer = (answer == REDDO2D_READ)
-                 ? statement_keys_read(read->text, g_skeleton_words, words + 2u, count - 2u, &record)
+                 ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
                  : answer;
     if (answer != REDDO2D_READ)
     {

@@ -16,7 +16,7 @@ extern "C"
     long compression_floors_job(const struct KcrFloorsJobRequest *request);
 
     // the slots of the device in compression_floors.cu, which a program with a device links
-    extern const CompressionFloorsSlots g_compression_floors_slots;
+    const CompressionFloorsSlots *compression_floors_slots(void);
 
 #ifdef __cplusplus
 }

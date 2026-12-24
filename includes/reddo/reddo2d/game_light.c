@@ -9,11 +9,9 @@
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-const char *const g_reddo2d_light_kinds[REDDO2D_LIGHT_KINDS] = {"global", "spot", "freeform", "sprite", "mesh"};
-static const StatementWords s_kind_words = {g_reddo2d_light_kinds, REDDO2D_LIGHT_KINDS};
+static const StatementWords s_kind_words = {reddo2d_light_kinds, REDDO2D_LIGHT_KINDS};
 
-const char *const g_reddo2d_room_layers[REDDO2D_ROOM_LAYERS] = {"far", "near", "instances", "front"};
-static const StatementWords s_layer_words = {g_reddo2d_room_layers, REDDO2D_ROOM_LAYERS};
+static const StatementWords s_layer_words = {reddo2d_room_layers, REDDO2D_ROOM_LAYERS};
 
 // the tables of words of the keys of a light: the overlaps, then the normal modes
 static const char *const s_overlaps[] = {"additive", "alpha_blend"};
@@ -34,7 +32,7 @@ static const embed_i32 s_mode_factors[3][2] = {{REDDO2D_FIXED(1), 0}, {0, REDDO2
 
 // The keys of a light. The layers, the sprite, the cookie and the rendering layers are texts, and each other key is a
 // value of REDDO2D_LIGHT_*. A key of a number takes a number or the name of a variable
-const StatementKey g_game_light_keys[] = {
+static const StatementKey s_light_keys[] = {
     {"color", REDDO2D_LIGHT_COLOR, STATEMENT_DARK, 0u},
     {"alpha", REDDO2D_LIGHT_ALPHA, STATEMENT_BOUND, 0u},
     {"intensity", REDDO2D_LIGHT_INTENSITY, STATEMENT_BOUND, 0u},
@@ -68,7 +66,12 @@ const StatementKey g_game_light_keys[] = {
     {"normals", REDDO2D_LIGHT_NORMALS, STATEMENT_WORD, 1u},
     {"normal_distance", REDDO2D_LIGHT_NORMAL_DISTANCE, STATEMENT_BOUND, 0u},
 };
-const unsigned int g_game_light_keys_count = (unsigned int)(sizeof(g_game_light_keys) / sizeof(g_game_light_keys[0]));
+
+const StatementKey *game_light_keys(unsigned int *count)
+{
+    *count = (unsigned int)(sizeof(s_light_keys) / sizeof(s_light_keys[0]));
+    return s_light_keys;
+}
 
 // The values of a light that its line leaves out. They are those of a new light of Unity, at 100 pixels to a unit:
 // - white at full alpha and an intensity of 1, in the first blend style and order 0, and the lights add.
@@ -249,7 +252,7 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
     unsigned int given = 0u;
     unsigned int text[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     unsigned int bound[2u * REDDO2D_LIGHT_VALUES] = {0u};
-    StatementRecord record = statement_record(STATEMENT_KEYS(g_game_light_keys), number, &given);
+    StatementRecord record = statement_record(STATEMENT_KEYS(s_light_keys), number, &given);
     record.text = text;
     record.bound = bound;
     answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, s_light_tables, words + 3u, count - 3u, &record)

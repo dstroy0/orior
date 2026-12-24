@@ -178,7 +178,7 @@ void edit_key_words_put(VerbaLinea *out, const Reddo2dKey *key)
         // the read holds the mode as a place in the table of its words, and the index as a whole number
         const unsigned int mode = (unsigned int)key->value[REDDO2D_SEQUENCE_MODE];
         mmgr_line_ch(out, ' ');
-        mmgr_line_put(out, g_skeleton_words[SKELETON_WORDS_SEQUENCE].words[mode]);
+        mmgr_line_put(out, skeleton_words()[SKELETON_WORDS_SEQUENCE].words[mode]);
         mmgr_line_ch(out, ' ');
         mmgr_line_decimal(out, (unsigned int)key->value[REDDO2D_SEQUENCE_INDEX], 1u);
         mmgr_line_ch(out, ' ');

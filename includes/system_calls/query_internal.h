@@ -24,10 +24,29 @@
 // MMgr's line: the sources of its text writer and its calls of memory, with no platform under them. A device link takes
 // their device pass beside a tool's .cu files, as exact_types_device_line compiles them. The hook of the vendor's
 // tables (tables_intercept.c) also builds them, into a library that Linux loads before the C library
-extern const char *const g_query_mmgr_line[];
+static const char *const query_mmgr_line[] = {"includes/mmgr/src/ascii_persona_bitorum/*.c",
+                                         "includes/mmgr/src/verba_scribo/*.c",
+                                         "includes/mmgr/src/cellularum_laboro/*.c",
+                                         "includes/mmgr/src/clz/*.c",
+                                         "includes/mmgr/src/fractio/*.c",
+                                         "includes/mmgr/src/memoria_operor/*.c",
+                                         "includes/mmgr/src/proximus_operor/*.c",
+                                         "includes/mmgr/src/transformo/*.c",
+                                         "includes/mmgr/src/verbum_scrutor/*.c",
+                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
+                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
+                                         NULL};
 // MMgr's include folders and settings, which every compile of MMgr's sources gets
-extern const char *const g_query_mmgr_includes[];
-extern const char *const g_query_mmgr_settings[];
+static const char *const query_mmgr_includes[] = {"includes/mmgr/include", "includes/mmgr/src",
+                                             "includes/embedded_types/include", "includes/mmgr/test/support", NULL};
+static const char *const query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32",
+                                             "-DMMGR_CARCER_OWNERS=1024u",
+#if defined(__linux__) && defined(__aarch64__)
+                                             // the atomics inline, as atomic_words_of in ui/cli/build.sh writes them:
+                                             // the outline helpers need the C library
+                                             "-mno-outline-atomics",
+#endif
+                                             NULL};
 
 #define QUERY_RUNS_MAX 4096u
 

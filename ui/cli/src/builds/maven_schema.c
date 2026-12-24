@@ -5,37 +5,6 @@
 // call does not check it. Also the scopes that a dependency takes, and the phases of Maven's lifecycles
 #include "maven_internal.h"
 
-const char *const g_cli_maven_scopes[6] = {"compile", "provided", "runtime", "test", "system", "import"};
-const char *const g_cli_maven_phases[29] = {"pre-clean",
-                                            "clean",
-                                            "post-clean",
-                                            "validate",
-                                            "initialize",
-                                            "generate-sources",
-                                            "process-sources",
-                                            "generate-resources",
-                                            "process-resources",
-                                            "compile",
-                                            "process-classes",
-                                            "generate-test-sources",
-                                            "process-test-sources",
-                                            "generate-test-resources",
-                                            "process-test-resources",
-                                            "test-compile",
-                                            "process-test-classes",
-                                            "test",
-                                            "prepare-package",
-                                            "package",
-                                            "pre-integration-test",
-                                            "integration-test",
-                                            "post-integration-test",
-                                            "verify",
-                                            "install",
-                                            "deploy",
-                                            "pre-site",
-                                            "site",
-                                            "post-site"};
-
 // the children each element may contain, its name first and a NULL after the last child
 static const char *const s_schema[][31] = {
     {"project",

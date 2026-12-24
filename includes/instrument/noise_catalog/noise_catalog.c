@@ -57,7 +57,7 @@
 #define H_NONE NOISE_SHAPE_NONE
 
 // clang-format off
-const NoiseCategory noise_catalog[NOISE_CATALOG_COUNT] = {
+static const NoiseCategory s_rows[NOISE_CATALOG_COUNT] = {
     {1u, L_COUNT, S_VOXEL, M_WHITE, R_SLOPE, T_DRAWN, H_NONE, "photon shot"},
     {2u, L_FIXED, S_VOXEL, M_FIXED, R_CALIBRATION, T_ADD, H_PAGE, "dark current level"},
     {3u, L_COUNT, S_VOXEL, M_WHITE, R_CALIBRATION, T_DRAWN, H_NONE, "dark current shot"},
@@ -104,6 +104,11 @@ const NoiseCategory noise_catalog[NOISE_CATALOG_COUNT] = {
     {0u, L_UNIFORM, S_VOXEL, M_WHITE, R_CENSUS, T_DRAWN, H_NONE, "uneven converter steps, DNL"},
     {0u, L_OPEN, S_VOLUME, M_WHITE, R_NONE, T_DRAWN, H_NONE, "\xCE\xA9, the open term"},
 };
+
+const NoiseCategory *noise_catalog_rows(void)
+{
+    return s_rows;
+}
 // clang-format on
 
 // The Lean's names of each column's values, in the order of its inductive types. The check prints a row with these

@@ -104,30 +104,6 @@ static const StyleProperty s_properties[STYLE_PROPERTIES] = {
     {"visibility", STYLE_WORD, 1u, STYLE_FIELD(visible), STYLE_WORDS(s_visible)},
 };
 
-const Reddo2dSvgStyle g_svg_style_first = {
-    .fill = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
-    .stroke = {.kind = REDDO2D_SVG_PAINT_NONE},
-    .stop_color = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
-    .flood_color = {.kind = REDDO2D_SVG_PAINT_COLOR, .color = 0xff000000u},
-    .color = 0xff000000u,
-    .opacity = 1.0f,
-    .fill_opacity = 1.0f,
-    .stroke_opacity = 1.0f,
-    .stop_opacity = 1.0f,
-    .flood_opacity = 1.0f,
-    .stroke_width = 1.0f,
-    .miter_limit = 4.0f,
-    .cap = VECTOR_CAP_BUTT,
-    .join = VECTOR_JOIN_MITER,
-    .fill_rule = VECTOR_NONZERO,
-    .clip_rule = VECTOR_NONZERO,
-    .shown = 1u,
-    .visible = 1u,
-    .font_size = 16.0f,
-    .font_weight = 400u,
-    .text_anchor = REDDO2D_SVG_ANCHOR_START,
-};
-
 // the property whose name is the piece, by a binary search, NULL where none has it
 static const StyleProperty *style_property_found(const char *text, Reddo2dXmlPiece name)
 {
@@ -349,7 +325,7 @@ unsigned int svg_element_styled(SvgStyleCtx *set)
         if (!s_properties[at].inherits)
         {
             style_field_put(set->style, s_properties[at].offset,
-                            (const unsigned char *)&g_svg_style_first + s_properties[at].offset, s_properties[at].size);
+                            (const unsigned char *)&svg_style_first + s_properties[at].offset, s_properties[at].size);
         }
     }
     set->style->overflow_hidden = set->overflow_hidden_first;
@@ -385,7 +361,7 @@ unsigned int reddo2d_svg_styled(const Reddo2dSvgStyleCfg *args)
                            .rules_count = args->rules_count,
                            .node = node,
                            .style = &args->styles[node],
-                           .parent = (parent == REDDO2D_NONE) ? &g_svg_style_first : &args->styles[parent],
+                           .parent = (parent == REDDO2D_NONE) ? &svg_style_first : &args->styles[parent],
                            .reference = args->reference};
         if (xml->nodes[node].kind == REDDO2D_XML_TEXT)
         {

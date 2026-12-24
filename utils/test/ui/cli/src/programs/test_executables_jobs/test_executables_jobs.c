@@ -294,7 +294,7 @@ void test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_doe
     static char s_path[QUERY_ENVIRONMENT_MAX_LEN + PATH_MAX_LEN];
     VerbaLinea path = {s_path, sizeof(s_path), 0ULL};
     mmgr_line_put(&path, folder);
-    mmgr_line_ch(&path, g_platform_list_separator);
+    mmgr_line_ch(&path, platform_list_separator());
     mmgr_line_put(&path, had_path ? s_kept : "");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&path));
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH", .value = s_path);

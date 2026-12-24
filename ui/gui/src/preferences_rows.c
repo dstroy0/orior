@@ -4,9 +4,6 @@
 // its plugins
 #include "preferences_view_internal.h"
 
-// The answers of a right in the order that its row steps through them, and the message that says each one
-const unsigned int g_preferences_answers[GUI_PREFERENCES_ANSWERS] = {CLI_SCRIPTS_UNASKED, CLI_SCRIPTS_ALLOWED,
-                                                                     CLI_SCRIPTS_REFUSED};
 static const char *const s_preferences_said[GUI_PREFERENCES_ANSWERS] = {
     "window-preferences.ask-at-first-use", "window-runs.allow", "window-runs.do-not-allow"};
 _Static_assert(GUI_PREFERENCES_PLUGINS + 1u == GUI_PREFERENCES_SECTIONS,
@@ -234,7 +231,7 @@ EMBED_INLINE void preferences_rights_add(const GuiPreferencesViewCfg *args)
             const unsigned int answer =
                 EMBED_CALL(cli_scripts_rights.answer, CliScriptsRightsCfg, .id = id, .right = right);
             unsigned int said = 0u;
-            while ((said + 1u < 3u) && (g_preferences_answers[said] != answer))
+            while ((said + 1u < 3u) && (preferences_answers[said] != answer))
             {
                 said += 1u;
             }

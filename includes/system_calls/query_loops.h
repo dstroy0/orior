@@ -70,9 +70,8 @@ int query_listings_read(const QueryLoopsContextFolderCfg *args);
 // 0 where no run holds it or the run's path passes that room
 int query_latest_run(const QueryLoopsFolderCfg *args);
 
-// the steps of the course by name, in order, as the window offers them to start from (course.c)
-extern const char *const g_query_course_names[];
-extern const unsigned int g_query_course_steps;
+// the steps of the course (course.c)
+#define QUERY_COURSE_STEPS 10u
 
 // the loop `name` run with `words`, `count` of them
 int query_loop_run(const QueryLoopsContextErrMsgNameCfg *args);

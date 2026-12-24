@@ -9,7 +9,12 @@
 
 #if defined(__linux__)
 
-const char g_keychain_program[] = "keychain.program-linux";
+static const char s_keychain_program[] = "keychain.program-linux";
+
+const char *keychain_program(void)
+{
+    return s_keychain_program;
+}
 
 int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result, VerbaLinea *err_buf)
 {

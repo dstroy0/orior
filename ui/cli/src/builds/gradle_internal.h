@@ -62,9 +62,40 @@ typedef struct CliGradleScript
 } CliGradleScript;
 
 // the configurations that Gradle's own plugins and the common ones of others declare (gradle.c)
-extern const char *const g_cli_gradle_configurations[30];
+static const char *const cli_gradle_configurations[30] = {"implementation",
+                                                          "api",
+                                                          "compileOnly",
+                                                          "compileOnlyApi",
+                                                          "runtimeOnly",
+                                                          "testImplementation",
+                                                          "testCompileOnly",
+                                                          "testRuntimeOnly",
+                                                          "annotationProcessor",
+                                                          "testAnnotationProcessor",
+                                                          "testFixturesImplementation",
+                                                          "testFixturesApi",
+                                                          "developmentOnly",
+                                                          "kapt",
+                                                          "ksp",
+                                                          "classpath",
+                                                          "coreLibraryDesugaring",
+                                                          "lintChecks",
+                                                          "detektPlugins",
+                                                          "androidTestImplementation",
+                                                          "debugImplementation",
+                                                          "releaseImplementation",
+                                                          "providedCompile",
+                                                          "providedRuntime",
+                                                          "compileClasspath",
+                                                          "runtimeClasspath",
+                                                          "testCompileClasspath",
+                                                          "testRuntimeClasspath",
+                                                          "archives",
+                                                          "default"};
 // what a `dependencies` block calls beside them
-extern const char *const g_cli_gradle_helpers[12];
+static const char *const cli_gradle_helpers[12] = {
+    "platform",      "enforcedPlatform", "project",      "files",       "fileTree",   "gradleApi()",
+    "localGroovy()", "gradleTestKit()",  "testFixtures", "constraints", "components", "modules"};
 
 // each byte of the first `size` bytes of `text`, classed (gradle.c)
 void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args);

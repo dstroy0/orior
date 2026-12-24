@@ -45,7 +45,7 @@ def takes {Term : Type} (read : Lattice → Option Term) (strip : Lattice → Te
 structure Formula where
   /-- the reader's name, as arto prints it -/
   name : String
-  /-- the places in `noise_catalog[]` of the categories that the formula reads, as arto's `named` lists them -/
+  /-- the places in `noise_catalog_rows` of the categories that the formula reads, as arto's `named` lists them -/
   places : List Nat
   /-- the kind of its strip: each of its categories must name the same kind, and none may name `drawn` -/
   kind : Strip

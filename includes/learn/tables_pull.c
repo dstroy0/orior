@@ -136,11 +136,11 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
                    .words_words_pointer = &s_docker_words, .text = inside_disassembler);
     }
-    for (unsigned int at = 0u; g_query_mmgr_includes[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; query_mmgr_includes[at] != NULL; at += 1u)
     {
         char include[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
-                   .path_read = g_query_mmgr_includes[at], .inside = inside_disassembler);
+                   .path_read = query_mmgr_includes[at], .inside = inside_disassembler);
         VerbaLinea include_line = {include, sizeof(include), 0ULL};
         mmgr_line_put(&include_line, "-I");
         mmgr_line_put(&include_line, inside_disassembler);
@@ -148,15 +148,15 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
                    .words_words_pointer = &s_docker_words, .text = include);
     }
-    for (unsigned int at = 0u; g_query_mmgr_settings[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; query_mmgr_settings[at] != NULL; at += 1u)
     {
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_docker_words,
-                   .word_text = g_query_mmgr_settings[at]);
+                   .word_text = query_mmgr_settings[at]);
     }
-    for (unsigned int at = 0u; g_query_mmgr_line[at] != NULL; at += 1u)
+    for (unsigned int at = 0u; query_mmgr_line[at] != NULL; at += 1u)
     {
         EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
-                   .path_read = g_query_mmgr_line[at], .inside = inside_disassembler);
+                   .path_read = query_mmgr_line[at], .inside = inside_disassembler);
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
                    .words_words_pointer = &s_docker_words, .text = inside_disassembler);
     }

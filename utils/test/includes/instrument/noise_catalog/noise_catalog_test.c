@@ -47,7 +47,7 @@ static void test_print_rows(void)
 {
     for (unsigned int at = 0u; at < NOISE_CATALOG_COUNT; at += 1u)
     {
-        const NoiseCategory *const one = &noise_catalog[at];
+        const NoiseCategory *const one = &noise_catalog_rows()[at];
         const unsigned int values[6] = {one->law, one->support, one->memory, one->reading, one->strip, one->shape};
         VerbaLinea *const line = platform_line_out();
         mmgr_line_decimal(line, one->row, 1u);
@@ -73,7 +73,7 @@ static void test_catalog(void)
         unsigned int seen = 0u;
         for (unsigned int at = 0u; at < NOISE_CATALOG_COUNT; at += 1u)
         {
-            seen += (noise_catalog[at].row == row) ? 1u : 0u;
+            seen += (noise_catalog_rows()[at].row == row) ? 1u : 0u;
         }
         rows_once = rows_once && (seen == 1u);
     }
@@ -85,7 +85,7 @@ static void test_catalog(void)
     int named = 1;
     for (unsigned int at = 0u; at < NOISE_CATALOG_COUNT; at += 1u)
     {
-        const NoiseCategory *const one = &noise_catalog[at];
+        const NoiseCategory *const one = &noise_catalog_rows()[at];
         const int drawn = one->strip == NOISE_STRIP_DRAWN;
         drawn_has_reading =
             drawn_has_reading && (!drawn || (one->law == NOISE_LAW_OPEN) || (one->reading != NOISE_READING_NONE));
@@ -96,11 +96,11 @@ static void test_catalog(void)
     }
     test_check(drawn_has_reading, "drawn_has_reading: each drawn category but the open ones names a reading");
     test_check(fixed_strips, "fixed_strips: each category of fixed memory strips");
-    const NoiseCategory *const last = &noise_catalog[NOISE_CATALOG_COUNT - 1u];
+    const NoiseCategory *const last = &noise_catalog_rows()[NOISE_CATALOG_COUNT - 1u];
     test_check(open_drawn && (last->row == 0u) && (last->law == NOISE_LAW_OPEN) && (last->strip == NOISE_STRIP_DRAWN),
                "omega_last: the catalog ends with the open term, and each open law is drawn");
     test_check(shape_iff_drawn, "shape_iff_drawn: a category has a term exactly where it strips");
-    const NoiseCategory *const first = &noise_catalog[0];
+    const NoiseCategory *const first = &noise_catalog_rows()[0];
     test_check((first->row == 1u) && (first->law == NOISE_LAW_COUNT) && (first->strip == NOISE_STRIP_DRAWN) &&
                    (first->reading == NOISE_READING_TRANSFER_SLOPE),
                "shot_drawn: photon shot heads the catalog, drawn, and the transfer slope reads it");

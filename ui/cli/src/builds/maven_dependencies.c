@@ -175,8 +175,8 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_scopes[at], .cap = POOL_BYTES}) == value.at) &&
-            (memor.cmp(&(MemoriaCfg){.src = g_cli_maven_scopes[at], .other = value_text, .bytes = value.at}) == 0))
+        if ((cellul.len(&(CatenaFinitaCfg){.src = cli_maven_scopes[at], .cap = POOL_BYTES}) == value.at) &&
+            (memor.cmp(&(MemoriaCfg){.src = cli_maven_scopes[at], .other = value_text, .bytes = value.at}) == 0))
         {
             return;
         }
@@ -192,7 +192,7 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         mmgr_line_put(&msg, (at > 0u) ? ", `" : "`");
-        mmgr_line_put(&msg, g_cli_maven_scopes[at]);
+        mmgr_line_put(&msg, cli_maven_scopes[at]);
         mmgr_line_ch(&msg, '`');
     }
     const unsigned int finding =
@@ -205,8 +205,8 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
-                   .one = g_cli_maven_scopes[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_scopes[at], .cap = POOL_BYTES}));
+                   .one = cli_maven_scopes[at],
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = cli_maven_scopes[at], .cap = POOL_BYTES}));
     }
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {

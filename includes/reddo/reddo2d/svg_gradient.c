@@ -79,7 +79,7 @@ static unsigned int gradient_stops_read(SvgGradientCtx *args, const GradientChai
                            .rules_count = document->rules_count,
                            .node = gradient,
                            .style = &outer,
-                           .parent = &g_svg_style_first,
+                           .parent = &svg_style_first,
                            .reference = 1.0f};
         unsigned int answer = svg_element_styled(&set);
         for (unsigned int node = gradient + 1u; (answer == REDDO2D_READ) && (node < xml->nodes[gradient].end);

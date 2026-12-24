@@ -278,7 +278,7 @@ long qasm_chain_seal(const QasmChain *chain, unsigned char *signum, EngineError 
     {
         return QASM_ERROR;
     }
-    if (QASM_CHECK((chain != NULL) && (chain->tensors != NULL) && (chain->field == &qasm_number_field) &&
+    if (QASM_CHECK((chain != NULL) && (chain->tensors != NULL) && (chain->field == qasm_field_of_numbers()) &&
                        (signum != NULL),
                    chain, error, ENGINE_ERROR_REQUEST) == 0)
     {

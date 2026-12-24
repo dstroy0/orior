@@ -24,12 +24,6 @@ _Static_assert(ORIOR_EXACT_LIMBS <= 0xFFFFFFFFULL, "qasm: a number's bytes count
 
 #define QASM_TEXT_CHUNK_DIGITS 9u
 
-#define QASM_RATIONAL_MINUS_ONE_INITIALIZER {{{1u}, -1}, {{1u}, 1}}
-
-#define QASM_RATIONAL_HALF_INITIALIZER {{{1u}, 1}, {{2u}, 1}}
-
-#define QASM_RATIONAL_MINUS_HALF_INITIALIZER {{{1u}, -1}, {{2u}, 1}}
-
 static const QasmRational qasm_rational_one = QASM_RATIONAL_ONE_INITIALIZER;
 
 typedef struct

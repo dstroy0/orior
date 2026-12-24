@@ -137,7 +137,7 @@ EMBED_INLINE int preferences_right_set(const GuiPreferencesViewCfg *args)
     }
     const int set = EMBED_CALL(cli_scripts_rights.answer_set, CliScriptsRightsCfg, .id = id,
                                .right = (end > from) ? right : CLI_SCRIPTS_RIGHTS,
-                               .answer = g_preferences_answers[args->at], .err_msg = &err_msg);
+                               .answer = preferences_answers[args->at], .err_msg = &err_msg);
     if (!set)
     {
         notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)

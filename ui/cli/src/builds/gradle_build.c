@@ -18,8 +18,8 @@ int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
 {
     for (unsigned int at = 0u; at < 30u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_configurations[at], .cap = POOL_BYTES}) == args->size) &&
-            (memor.cmp(&(MemoriaCfg){.src = g_cli_gradle_configurations[at],
+        if ((cellul.len(&(CatenaFinitaCfg){.src = cli_gradle_configurations[at], .cap = POOL_BYTES}) == args->size) &&
+            (memor.cmp(&(MemoriaCfg){.src = cli_gradle_configurations[at],
                                      .other = args->word_text,
                                      .bytes = (embed_word)args->size}) == 0))
         {
@@ -28,15 +28,15 @@ int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
     }
     for (unsigned int at = 0u; at < 12u; at += 1u)
     {
-        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_helpers[at], .cap = POOL_BYTES});
-        while ((length >= 2u) && (memor.cmp(&(MemoriaCfg){
-                                      .src = g_cli_gradle_helpers[at] + length - 2u, .other = "()", .bytes = 2u}) == 0))
+        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = cli_gradle_helpers[at], .cap = POOL_BYTES});
+        while ((length >= 2u) &&
+               (memor.cmp(&(MemoriaCfg){.src = cli_gradle_helpers[at] + length - 2u, .other = "()", .bytes = 2u}) == 0))
         {
             length -= 2u;
         }
         if ((length == args->size) &&
             (memor.cmp(&(MemoriaCfg){
-                 .src = g_cli_gradle_helpers[at], .other = args->word_text, .bytes = (embed_word)args->size}) == 0))
+                 .src = cli_gradle_helpers[at], .other = args->word_text, .bytes = (embed_word)args->size}) == 0))
         {
             return 1;
         }

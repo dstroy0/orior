@@ -3636,7 +3636,7 @@ of `arto_sieve_readers[]` are formulas. `Integrated.lean` proves the sieve over 
 that reads the sieve's state. It ends at a valid rest whose restore gives the source back.
 
 `Arto.lean` adds arto's two passes. Its count is the start, or the bytes of the kept terms plus the rest's.
-`Hypotheses.lean` checks the catalog against `noise_catalog[]`. The eight categories that no reader reads stay listed there.
+`Hypotheses.lean` checks the catalog against `noise_catalog_rows`. The eight categories that no reader reads stay listed there.
 
 | file | what it proves |
 |---|---|

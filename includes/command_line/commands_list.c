@@ -6,6 +6,10 @@
 #include "../text/text.h"
 #include "../system_calls/query_loops.h"
 
+// the steps of the course by name, in order, as the window offers them to start from (course.c)
+static const char *const s_course_names[QUERY_COURSE_STEPS] = {"vendor tables", "discover",    "turns",      "registers", "write krs",
+                                              "stick engine",  "pairs stick", "pairs past", "costs",     "write krs"};
+
 // the max names the bridge's folder contains whole of one set of types, and the longest one
 #define QUERY_NAMES_MAX 64u
 
@@ -168,7 +172,7 @@ unsigned int query_commands(const QueryCfg *args)
                    .type_count = 2u, .names = s_languages, .named = s_language);
     const unsigned int parts = EMBED_CALL(query_loops_root_types.whole, QueryLoopsRootTypesCfg, .root = args->root,
                                           .types = s_part_types, .type_count = 3u, .names = s_parts, .named = s_part);
-    s_course_params[0] = (QueryParam){"from", "choice", g_query_course_names, g_query_course_steps, 0};
+    s_course_params[0] = (QueryParam){"from", "choice", s_course_names, QUERY_COURSE_STEPS, 0};
     s_course_params[1] = (QueryParam){"leave", "choice", s_leave_choices, 2u, 0};
     s_query_params[0] = (QueryParam){"from", "choice", s_language, languages, 1};
     s_query_params[1] = (QueryParam){"to", "choice", s_language, languages, 1};

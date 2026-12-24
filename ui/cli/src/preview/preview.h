@@ -81,7 +81,13 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 // The interface face's advance of each printable ASCII character from the space on, and the code face's advance of
 // every character. Both are in thousandths of an em, and a layout measures the runs of those faces with them
 #define CLI_PREVIEW_CODE_ADVANCE 600u
-extern const unsigned short g_cli_preview_advance[95];
+// the interface face's advance of each printable ASCII character from the space on, in thousandths of an em
+static const unsigned short cli_preview_advance[95] = {
+    274u, 270u, 380u, 600u, 560u, 840u, 820u, 220u, 300u, 300u, 440u, 680u, 220u, 400u, 260u, 400u, 560u, 560u, 560u,
+    560u, 560u, 560u, 560u, 560u, 560u, 560u, 260u, 260u, 680u, 680u, 680u, 450u, 960u, 660u, 590u, 640u, 740u, 520u,
+    500u, 720u, 750u, 280u, 380u, 600u, 480u, 920u, 780u, 790u, 570u, 790u, 610u, 550u, 550u, 730u, 650u, 980u, 620u,
+    590u, 590u, 300u, 400u, 300u, 680u, 420u, 280u, 520u, 600u, 470u, 600u, 540u, 320u, 600u, 590u, 250u, 250u, 510u,
+    250u, 900u, 590u, 600u, 600u, 600u, 360u, 430u, 350u, 590u, 500u, 760u, 490u, 500u, 450u, 300u, 260u, 300u, 680u};
 
 // the color roles of an item, which the window maps to its palette: the text, and the text quieter and quieter still.
 // Also the signal, the hairline, the code's ground, a link, the cursor's mark, none, and the first of the eight slices

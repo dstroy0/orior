@@ -69,7 +69,7 @@
 #define LATEX_SCRIPT 2u
 #define LATEX_SCRIPTSCRIPT 3u
 
-// the alphabets, each its row of g_cli_latex_alphabets
+// the alphabets, each its row of cli_latex_alphabets
 #define LATEX_UPRIGHT 0u
 #define LATEX_ITALIC 1u
 #define LATEX_BOLD 2u
@@ -1331,10 +1331,10 @@ static const CliLatexMetric *latex_metric(unsigned int code)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const unsigned int found = g_cli_latex_metrics[middle].code;
+        const unsigned int found = cli_latex_metrics[middle].code;
         if (found == code)
         {
-            return &g_cli_latex_metrics[middle];
+            return &cli_latex_metrics[middle];
         }
         if (found < code)
         {
@@ -1367,7 +1367,7 @@ static unsigned int latex_letter_code(unsigned int code, unsigned int alphabet)
     {
         return code;
     }
-    const CliLatexAlphabet *const row = &g_cli_latex_alphabets[alphabet];
+    const CliLatexAlphabet *const row = &cli_latex_alphabets[alphabet];
     unsigned int mapped = code;
     if ((code >= 'A') && (code <= 'Z') && (row->latin != 'A'))
     {
@@ -1408,10 +1408,10 @@ static unsigned int latex_letter_code(unsigned int code, unsigned int alphabet)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const unsigned int place = g_cli_latex_holes[middle].place;
+        const unsigned int place = cli_latex_holes[middle].place;
         if (place == mapped)
         {
-            return g_cli_latex_holes[middle].code;
+            return cli_latex_holes[middle].code;
         }
         if (place < mapped)
         {
@@ -1602,7 +1602,7 @@ static unsigned int latex_symbol(const char *name, unsigned int length, unsigned
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const CliLatexSymbol *const symbol = &g_cli_latex_symbols[middle];
+        const CliLatexSymbol *const symbol = &cli_latex_symbols[middle];
         const unsigned int own =
             (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = symbol->name, .cap = CLI_LATEX_SYMBOL_NAME});
         const unsigned int shorter = (own < length) ? own : length;
@@ -2544,7 +2544,7 @@ static int text_advance(unsigned int code, unsigned int size, unsigned int face,
     {
         return 0;
     }
-    const unsigned int plain = g_cli_preview_advance[code - 32u];
+    const unsigned int plain = cli_preview_advance[code - 32u];
     if ((flags & CLI_PREVIEW_BOLD) != 0u)
     {
         return (int)(((plain * 106u) / 100u) * size);
@@ -17487,10 +17487,10 @@ static const CliLatexKern *math_kern_row(unsigned int code)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const unsigned int found = g_cli_latex_kerns[middle].code;
+        const unsigned int found = cli_latex_kerns[middle].code;
         if (found == code)
         {
-            return &g_cli_latex_kerns[middle];
+            return &cli_latex_kerns[middle];
         }
         if (found < code)
         {
@@ -17513,10 +17513,10 @@ static const CliLatexConstruction *math_construction(unsigned int code, unsigned
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const unsigned int found = g_cli_latex_constructions[middle].code;
+        const unsigned int found = cli_latex_constructions[middle].code;
         if (found == code)
         {
-            const CliLatexConstruction *const row = &g_cli_latex_constructions[middle];
+            const CliLatexConstruction *const row = &cli_latex_constructions[middle];
             return (row->vertical == vertical) ? row : NULL;
         }
         if (found < code)
@@ -17595,7 +17595,7 @@ static int math_delimiter_need(int half, unsigned int size)
 static void math_assembled(unsigned int node_at, const CliLatexConstruction *row, unsigned int size, int need,
                            unsigned int vertical)
 {
-    const CliLatexPart *const parts = &g_cli_latex_parts[row->part];
+    const CliLatexPart *const parts = &cli_latex_parts[row->part];
     const int least = CLI_LATEX_MIN_CONNECTOR_OVERLAP * (int)size;
     long long fixed_length = 0LL;
     long long extender_length = 0LL;
@@ -17703,7 +17703,7 @@ static void math_grow(unsigned int node_at, unsigned int size, int need, unsigne
     unsigned int chosen = node->code;
     if (row != NULL)
     {
-        const CliLatexVariant *const sizes = &g_cli_latex_variants[row->variant];
+        const CliLatexVariant *const sizes = &cli_latex_variants[row->variant];
         unsigned int at = 0u;
         if (grow == MATH_GROW_WITHIN)
         {

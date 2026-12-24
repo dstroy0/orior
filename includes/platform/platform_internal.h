@@ -102,8 +102,8 @@ void platform_stack_put(VerbaLinea *line);
 
 // the bytes that separate the folders of a path on this system, with a terminator. Then the byte that ends the name
 // of a drive, 0 on a system with no drives
-extern const char g_platform_separators[];
-extern const char g_platform_drive_mark;
+const char *platform_separators(void);
+char platform_drive_mark(void);
 
 // the folder at `path` made with the permission bits `mode` of POSIX, which Windows does not read. The return is 1
 // where the folder is there after the call, made now or before

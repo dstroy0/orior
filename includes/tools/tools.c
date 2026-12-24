@@ -28,6 +28,22 @@ typedef struct QueryToolsCtx QueryToolsCtx;
 // the cellblock through the platform's unit, which a device link takes after MMgr's line (query_internal.h)
 static const char *const s_query_device_cellblock[] = {"includes/platform/platform_carcer.c", NULL};
 
+// The words that the link of each program ends with, after the words of the tool. Then the link words of a static
+// program with threads, which the tool's own words hold
+#if defined(_WIN32)
+// the library that the address wait is in. The system gives the threads and has no POSIX threads library
+static const char *const s_mmgr_link[] = {"-lsynchronization", NULL};
+static const char *const s_threads_link[] = {NULL};
+#elif defined(__linux__)
+// a static image with no C library, as ui/cli/build.sh links it
+static const char *const s_mmgr_link[] = {"-nostdlib", "-static", NULL};
+static const char *const s_threads_link[] = {"-static", "-lpthread", NULL};
+#else
+// the threads and the loader, which the platform calls
+static const char *const s_mmgr_link[] = {"-lpthread", "-ldl", NULL};
+static const char *const s_threads_link[] = {"-static", "-lpthread", NULL};
+#endif
+
 // Every C program that a loop runs, a row each. That is its sources, its includes, its language and
 // flags, how it links, and the folders whose headers make it stale. Also the file definitions that every program of a
 // run links. A pattern names one file, or the files of one folder by their extension with a star before it, from the
@@ -88,32 +104,6 @@ static const char *const s_query_mmgr[] = {
     "includes/mmgr/src/config/mmgr_string_shim.c",
 #endif
     NULL};
-
-const char *const g_query_mmgr_line[] = {"includes/mmgr/src/ascii_persona_bitorum/*.c",
-                                         "includes/mmgr/src/verba_scribo/*.c",
-                                         "includes/mmgr/src/cellularum_laboro/*.c",
-                                         "includes/mmgr/src/clz/*.c",
-                                         "includes/mmgr/src/fractio/*.c",
-                                         "includes/mmgr/src/memoria_operor/*.c",
-                                         "includes/mmgr/src/proximus_operor/*.c",
-                                         "includes/mmgr/src/transformo/*.c",
-                                         "includes/mmgr/src/verbum_scrutor/*.c",
-                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
-                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
-                                         NULL};
-
-// MMgr's include folders, from the top of the tree, and the settings its build takes, given every compile
-const char *const g_query_mmgr_includes[] = {"includes/mmgr/include", "includes/mmgr/src",
-                                             "includes/embedded_types/include", "includes/mmgr/test/support", NULL};
-
-const char *const g_query_mmgr_settings[] = {"-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32",
-                                             "-DMMGR_CARCER_OWNERS=1024u",
-#if defined(__linux__) && defined(__aarch64__)
-                                             // the atomics inline, as atomic_words_of in ui/cli/build.sh writes them:
-                                             // the outline helpers need the C library
-                                             "-mno-outline-atomics",
-#endif
-                                             NULL};
 
 // the folders the file definitions' headers are in beyond their sources' own
 static const char *const s_query_file_defs_headers[] = {"includes/file_defs", "includes/parsers",
@@ -597,7 +587,7 @@ static const QueryTool s_query_tools[] = {
      s_stick_engine_includes,
      s_c11,
      s_cxx17_plain,
-     g_query_threads_link,
+     s_threads_link,
      s_stick_engine_headers},
     {NULL, {NULL}, {NULL}, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL}};
 
@@ -1538,9 +1528,9 @@ EMBED_INLINE void query_compile_add(const ToolsBuildCtx *args)
     {
         args->compile->words[word_text++] = args->flags[flag];
     }
-    for (unsigned int setting = 0u; g_query_mmgr_settings[setting] != NULL; setting += 1u)
+    for (unsigned int setting = 0u; query_mmgr_settings[setting] != NULL; setting += 1u)
     {
-        args->compile->words[word_text++] = g_query_mmgr_settings[setting];
+        args->compile->words[word_text++] = query_mmgr_settings[setting];
     }
     for (unsigned int include = 0u; include < args->includes; include += 1u)
     {
@@ -1579,9 +1569,9 @@ EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
     {
         args->compile->words[word_text++] = s_arch_word;
     }
-    for (unsigned int setting = 0u; g_query_mmgr_settings[setting] != NULL; setting += 1u)
+    for (unsigned int setting = 0u; query_mmgr_settings[setting] != NULL; setting += 1u)
     {
-        args->compile->words[word_text++] = g_query_mmgr_settings[setting];
+        args->compile->words[word_text++] = query_mmgr_settings[setting];
     }
     // the includes leave room for the phase, the source, `-o`, the object, the dependency words and the NULL
     for (unsigned int include = 0u;
@@ -1666,8 +1656,7 @@ EMBED_INLINE void query_device_cubin(const ToolsBuildCtx *args)
 EMBED_INLINE int query_device_listed(const ToolsBuildCtx *args)
 {
     QueryPaths *const lists[2] = {&s_device_sources, &s_device_line};
-    const char *const *const patterns[2][2] = {{args->tool->device, NULL},
-                                               {g_query_mmgr_line, s_query_device_cellblock}};
+    const char *const *const patterns[2][2] = {{args->tool->device, NULL}, {query_mmgr_line, s_query_device_cellblock}};
     for (unsigned int list = 0u; list < 2u; list += 1u)
     {
         g_platform_guard->buf_release(lists[list]->path, g_query_owner);
@@ -1903,9 +1892,9 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     mmgr_line_ch(&stamp, '\n');
     mmgr_line_put(&stamp, s_cxx);
     mmgr_line_ch(&stamp, '\n');
-    const char *const *const lists[9] = {tool->c_flags,         tool->cxx_flags, g_query_mmgr_settings,
-                                         g_query_mmgr_includes, tool->includes,  tool->link,
-                                         g_query_mmgr_link,     tool->device,    NULL};
+    const char *const *const lists[9] = {tool->c_flags,       tool->cxx_flags, query_mmgr_settings,
+                                         query_mmgr_includes, tool->includes,  tool->link,
+                                         s_mmgr_link,         tool->device,    NULL};
     for (unsigned int list = 0u; lists[list] != NULL; list += 1u)
     {
         EMBED_CALL(query_stamp_words, ToolsBuildCtx, .words = lists[list], .line = &stamp);
@@ -1987,7 +1976,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     }
     // MMgr's include folders first, then the tool's own
     unsigned int includes = 0u;
-    const char *const *const folders[2] = {g_query_mmgr_includes, tool->includes};
+    const char *const *const folders[2] = {query_mmgr_includes, tool->includes};
     for (unsigned int list = 0u; list < 2u; list += 1u)
     {
         unsigned int at = 0u;
@@ -2026,7 +2015,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     }
     unsigned int link_words = tool_link_words;
     unsigned int shared_link_words = 0u;
-    while (g_query_mmgr_link[shared_link_words] != NULL)
+    while (s_mmgr_link[shared_link_words] != NULL)
     {
         shared_link_words += 1u;
     }
@@ -2124,7 +2113,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     }
     for (unsigned int at = 0u; at < shared_link_words; at += 1u)
     {
-        link[word_text++] = g_query_mmgr_link[at];
+        link[word_text++] = s_mmgr_link[at];
     }
     link[word_text] = NULL;
     PlatformProgram linked;
