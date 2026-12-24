@@ -60,6 +60,8 @@ extern const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE
 #define R2D_SKELETONVIEW_VERTEX_BIT(bits_, vertex_)                                                                    \
     (((bits_) != NULL) && ((((bits_)[(vertex_) / 64u] >> ((vertex_) % 64u)) & 1ULL) != 0ULL))
 extern const char r2d_skeletonview_pixels[];
+// the word of the Weights tool in the toolbar, as Spine names it
+#define R2D_SKELETONVIEW_WEIGHTS_WORD "Weights"
 extern const char *const r2d_skeletonview_tabs[R2D_SKELETONVIEW_TABS];
 extern const char *const r2d_skeletonview_plot_words[R2D_SKELETONVIEW_PLOT_WORDS];
 extern const char *const r2d_skeletonview_curve_words[R2D_SKELETONVIEW_CURVE_WORDS];
@@ -119,6 +121,7 @@ typedef struct
     Rect pixels;
     Rect posing;
     Rect creating;
+    Rect weighing;
     Rect tabs[R2D_SKELETONVIEW_TABS];
     Rect plotting[R2D_SKELETONVIEW_PLOT_WORDS];
     Rect foot;
@@ -861,6 +864,19 @@ void skeletonview_weights_released(const SkeletonviewCtx *args);
 void skeletonview_weights_draw(const SkeletonviewCtx *args);
 // The press of Bind or of Weld on the statement at the line `line` from 1. WORK_PASSED while no such press is due
 unsigned int skeletonview_weights_line_press(const SkeletonviewCtx *args);
+// The bone or the attachment at the line `line` from 1 as the selection of the tree and the viewport. Then comes the
+// color of the bone `bone` of the list (skeletonview_weights.c)
+void skeletonview_weights_line_shown(const SkeletonviewCtx *args);
+Color skeletonview_weights_color(unsigned int bone);
+// The Weights tool in the viewport (skeletonview_weights_tool.c). First come its press, a move of its stroke and its
+// release. A press or a move that is not its own answers WORK_PASSED. Then come its keys, the overlay under the
+// outlines, and the pies with the ring of the brush
+unsigned int skeletonview_weights_tool_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_weights_stroked(const SkeletonviewCtx *args);
+void skeletonview_weights_clicked(const SkeletonviewCtx *args);
+unsigned int skeletonview_weights_key(const SkeletonviewCtx *args);
+void skeletonview_weights_overlay_draw(const SkeletonviewCtx *args);
+void skeletonview_weights_pies_draw(const SkeletonviewCtx *args);
 // The search box over the tree laid out (skeletonview_search.c). The next two find its part under the pointer and take
 // a press. `key` takes the keys of the open box and F3, and `hotkey` opens the box at Enter. Last comes the draw
 void skeletonview_search_laid(const SkeletonviewCtx *args);

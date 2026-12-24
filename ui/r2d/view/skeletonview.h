@@ -185,6 +185,8 @@
 #define R2D_SKELETONVIEW_COMPENSATE_WORDS 2u
 // the Create tool, under the Pose tool
 #define R2D_SKELETONVIEW_CREATING 0x1400000u
+// the word Weights of the toolbar, the Weights tool
+#define R2D_SKELETONVIEW_WEIGHING 0x1400001u
 // the word Pixels after the words of Compensation, in setup mode alone
 #define R2D_SKELETONVIEW_PIXELS 0x1600000u
 // The viewport options from R2D_SKELETONVIEW_OPTIONS: three buttons for each kind, and then the ground of their panel
@@ -297,14 +299,17 @@
 #define R2D_SKELETONVIEW_REPLACE_ROW (R2D_SKELETONVIEW_REPLACE_ACTION + R2D_SKELETONVIEW_REPLACE_ACTIONS)
 #define R2D_SKELETONVIEW_REPLACE_PARTS (R2D_SKELETONVIEW_REPLACE_ROW + R2D_SKELETON_REPLACE_ROWS)
 // The parts of the floating Weights pane. They are its ground, its title and its close mark, then the names and the
-// colors of the bones list. Then come the actions, the two options of Weld or of Prune, and the sliders of Prune
+// colors of the bones list. Then come the actions, the two options of Weld or of Prune, and the sliders. Last come the
+// three checks and the four modes of the tool
 #define R2D_SKELETONVIEW_WEIGHTS 0x16E0000u
 #define R2D_SKELETONVIEW_WEIGHTS_LIST 3u
 #define R2D_SKELETONVIEW_WEIGHTS_COLOR (R2D_SKELETONVIEW_WEIGHTS_LIST + R2D_SKELETON_WEIGHTS_ROWS)
 #define R2D_SKELETONVIEW_WEIGHTS_ACTION (R2D_SKELETONVIEW_WEIGHTS_COLOR + R2D_SKELETON_WEIGHTS_ROWS)
 #define R2D_SKELETONVIEW_WEIGHTS_OPTION (R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_ACTIONS)
 #define R2D_SKELETONVIEW_WEIGHTS_SLIDER (R2D_SKELETONVIEW_WEIGHTS_OPTION + 2u)
-#define R2D_SKELETONVIEW_WEIGHTS_PARTS (R2D_SKELETONVIEW_WEIGHTS_SLIDER + R2D_SKELETON_WEIGHTS_SLIDERS)
+#define R2D_SKELETONVIEW_WEIGHTS_CHECK (R2D_SKELETONVIEW_WEIGHTS_SLIDER + R2D_SKELETON_WEIGHTS_SLIDERS)
+#define R2D_SKELETONVIEW_WEIGHTS_BRUSH (R2D_SKELETONVIEW_WEIGHTS_CHECK + R2D_SKELETON_WEIGHTS_CHECKS)
+#define R2D_SKELETONVIEW_WEIGHTS_PARTS (R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_BRUSHES)
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

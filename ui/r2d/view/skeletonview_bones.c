@@ -224,6 +224,10 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
     {
         return bones_weights_press(args, place);
     }
+    if (shown->tool == R2D_SKELETON_TOOL_WEIGHTS)
+    {
+        return skeletonview_weights_tool_press(args);
+    }
     const int adds = (work->mods & MOD_CONTROL) != 0u;
     if (!adds && (shown->tool == R2D_SKELETON_TOOL_CREATE))
     {

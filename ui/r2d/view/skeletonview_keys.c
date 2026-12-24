@@ -49,7 +49,8 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
         return WORK_TAKEN;
     }
     // the vertices of a selected mesh go first, and the mesh stays the selection
-    if (EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = shown.key))
+    if (EMBED_CALL(r2d_skeleton_weights.emptied, R2dSkeletonEditorCfg, .key = NULL) ||
+        EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = shown.key))
     {
         return WORK_TAKEN;
     }
@@ -159,6 +160,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     if (resized != WORK_PASSED)
     {
         return resized;
+    }
+    const unsigned int weighed = EMBED_CALL(skeletonview_weights_key, SkeletonviewCtx, .work = args);
+    if (weighed != WORK_PASSED)
+    {
+        return weighed;
     }
     const unsigned int pasted = EMBED_CALL(skeletonview_paste_key, SkeletonviewCtx, .work = args);
     if (pasted != WORK_PASSED)
@@ -287,9 +293,9 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
         return keys_selected(args, (unsigned int)(args->text[0] - '0'));
     }
     // The keys of Spine for its tools, in the order of the tools. They are C Rotate, V Translate, X Scale, Z Shear,
-    // then B Pose and N Create. The bit 0x20 folds a capital letter to its small letter, and the fold of a byte stays
-    // inside a byte
-    static const char s_tool_keys[R2D_SKELETON_TOOL_CREATE + 1u] = {'c', 'v', 'x', 'z', 'b', 'n'};
+    // then B Pose, N Create and G Weights. The bit 0x20 folds a capital letter to its small letter, and the fold of a
+    // byte stays inside a byte
+    static const char s_tool_keys[R2D_SKELETON_TOOL_WEIGHTS + 1u] = {'c', 'v', 'x', 'z', 'b', 'n', 'g'};
     const char *const tool =
         (args->length == 1ULL)
             ? cellul.chr(&(CatenaFinitaCfg){
@@ -299,7 +305,7 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
     {
         R2dSkeletonEditorShown shown;
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-        // the place of the key in the table is the tool, at most 5
+        // the place of the key in the table is the tool, at most 6
         EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = (unsigned int)(tool - s_tool_keys),
                    .axes = shown.axes);
         return WORK_TAKEN;

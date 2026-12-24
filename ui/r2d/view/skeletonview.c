@@ -191,12 +191,13 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[29] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+    } parts[30] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
                    {laid.mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
                    {laid.mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
                    {laid.words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
                    {&laid.posing, 1u, R2D_SKELETONVIEW_POSING},
                    {&laid.creating, 1u, R2D_SKELETONVIEW_CREATING},
+                   {&laid.weighing, 1u, R2D_SKELETONVIEW_WEIGHING},
                    {laid.modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
                    {laid.keying, R2D_SKELETONVIEW_TOOLS, R2D_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, R2D_SKELETONVIEW_AUTO},
@@ -407,6 +408,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (valued != WORK_PASSED)
     {
         return valued;
+    }
+    if (args->index == R2D_SKELETONVIEW_WEIGHING)
+    {
+        EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = R2D_SKELETON_TOOL_WEIGHTS,
+                   .axes = shown.axes);
+        return WORK_TAKEN;
     }
     if ((args->index == R2D_SKELETONVIEW_POSING) || (args->index == R2D_SKELETONVIEW_CREATING))
     {
@@ -619,6 +626,12 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    const unsigned int stroked =
+        EMBED_CALL(skeletonview_weights_stroked, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (stroked != WORK_PASSED)
+    {
+        return stroked;
+    }
     if (EMBED_CALL(skeletonview_parent_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_drawn_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_camera_moved, SkeletonviewCtx, .work = args, .laid = &laid) ||
@@ -787,6 +800,7 @@ static void skeletonview_released(const WorkCfg *args)
     (void)EMBED_CALL(skeletonview_parent_released, SkeletonviewCtx, .work = args, .shown = &shown);
     (void)skeletonview_drawn_released();
     EMBED_CALL(skeletonview_weights_released, SkeletonviewCtx, .work = args, .shown = &shown);
+    EMBED_CALL(skeletonview_weights_clicked, SkeletonviewCtx, .work = args, .shown = &shown);
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 

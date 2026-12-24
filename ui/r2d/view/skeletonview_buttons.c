@@ -27,6 +27,7 @@ const char *const r2d_skeletonview_snap_words[R2D_SKELETONVIEW_SNAP_WORDS] = {"L
 // the handle modes, in the order of the modes of the editor
 const char *const r2d_skeletonview_handle_words[R2D_SKELETONVIEW_HANDLE_WORDS] = {"Value", "Shape"};
 const char *const r2d_skeletonview_store_words[R2D_SKELETONVIEW_STORE_WORDS] = {"Store", "Swap"};
+
 // the words after the lock, as Spine names them
 const char *const r2d_skeletonview_lock_words[R2D_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select", "Key shown"};
 // the toggles of the bar of the Dopesheet, as Spine names them
@@ -59,7 +60,11 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
     const int creating =
         EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_create);
     laid->creating = (Rect){x, laid->bar.y + high + (2 * gap), animate ? 0 : creating, animate ? 0 : high};
-    x += ((creating > posing) ? creating : posing) + gap + (2 * pad);
+    x += ((creating > posing) ? creating : posing) + gap;
+    const int weighing =
+        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = R2D_SKELETONVIEW_WEIGHTS_WORD);
+    laid->weighing = (Rect){x, laid->bar.y + gap, weighing, high};
+    x += weighing + gap + (2 * pad);
     const int automatic =
         animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_auto) : 0;
     // the words take their widths first, and the number fields then share the rest of the toolbar

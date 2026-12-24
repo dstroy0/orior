@@ -1285,6 +1285,24 @@ an attachment get their weights from Auto.
 - Weld with All or `Overlapping` takes a press on another attachment, and that one gives its weights.
 - Swap exchanges the weights of two selected bones. Update binds the bones again at their present pose.
 
+Weights in the toolbar, or G, is the Weights tool, and it opens the pane. The bones of the list have their colors in the
+viewport. Pies draws a disc at each vertex with a slice for the weight of each bone, larger for a selected vertex.
+Overlay fills the mesh with the colors of the bones by their weights. With Selected on, the discs are at the selected
+vertices and at those with a weight on a selected bone. The overlay then shows each other bone in black.
+
+A press with the tool selects a vertex or a bone of the list, and Ctrl adds it. A press in empty space, Space or Escape
+takes the vertices out of the selection, and Ctrl+A selects each vertex. A drag changes the weights of the selected
+bones, and the writes of one drag undo as one step:
+
+- Direct adds to the weights of the selected vertices as the pointer goes up, and takes from them as it goes down. With
+  no selected vertex, the drag draws a box. The slider Weight sets the weight.
+- Add, Remove and Replace are brushes. They work on the selected vertices, or on each vertex where none is in the
+  selection. Strength is the most weight that the brush gives, and Size is its radius. Feather is the share of the size
+  where the strength goes down to 0. Alt gives Remove for Add, and Add for Remove.
+
+Ctrl+C copies the weights of the selected vertices, and Ctrl+V pastes them on as many selected vertices. The tool keeps
+its selection while another tool is on. Where no attachment with weights is the selection, the tool selects its own again.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first

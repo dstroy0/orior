@@ -42,6 +42,9 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->creating,
                .text = r2d_skeletonview_create,
                .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_CREATE));
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->weighing,
+               .text = R2D_SKELETONVIEW_WEIGHTS_WORD,
+               .lit = (unsigned long long)(args->shown->tool == R2D_SKELETON_TOOL_WEIGHTS));
     // While a field of Rotate is open in World, World reminds of it. A field of Scale in World works on the scale of
     // the bone, and Local reminds of that
     const int typing = args->shown->field_open && (args->shown->axes == REDDO2D_AXES_WORLD);
@@ -183,6 +186,7 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
                    .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
                    .row = r2d_skeleton_editor_row);
     }
+    EMBED_CALL(skeletonview_weights_overlay_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     EMBED_CALL(skeletonview_outlines_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     const unsigned int option = (R2D_SKELETON_OPTION_BONES * R2D_SKELETON_OPTION_COLUMNS) + R2D_SKELETON_OPTION_SHOW;
     const int hidden = ((shown->options >> option) & 1u) == 0u;
@@ -203,7 +207,9 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
         }
         const R2dSkeletonBoneLook *const look = (at < shown->bone_look_count) ? &shown->bone_looks[at] : NULL;
         const Color own = (look != NULL) ? (0xff000000u | (look->color >> 8u)) : palette->link;
-        const Color color = lit ? palette->signal : own;
+        // while the Weights tool is on, a bone of the list has its color there
+        const unsigned int listed = (shown->weights.bone_at != NULL) ? shown->weights.bone_at[at] : 0u;
+        const Color color = (listed != 0u) ? skeletonview_weights_color(listed - 1u) : (lit ? palette->signal : own);
         EMBED_CALL(skeletonview_bone_mark_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
                    .text = (look != NULL) ? look->icon : "", .color = color);
         // a bone that a constraint moves is hollow
@@ -212,6 +218,7 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     }
     // the handles of a path take a press before the bones, and thus stand over them
     EMBED_CALL(skeletonview_position_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
+    EMBED_CALL(skeletonview_weights_pies_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
 }
 
 // The Favor group of the Graph: the mode button with the word of the mode, then the slider. The slider is a line

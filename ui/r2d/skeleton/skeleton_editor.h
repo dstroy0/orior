@@ -40,6 +40,7 @@
 #define R2D_SKELETON_EDITOR_H
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
+#include "../../../includes/reddo/reddo2d/edit_weights.h"
 #include "../../../includes/reddo/reddo2d/state.h"
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
@@ -484,9 +485,32 @@ typedef struct
 #define R2D_SKELETON_WEIGHTS_MESH 2u
 #define R2D_SKELETON_WEIGHTS_WELDING 3u
 
-// the rows of the bones list on show, and the sliders of Prune: Bones and Threshold
+// The rows of the bones list on show. Then come the sliders: Bones and Threshold of Prune, Weight of Direct, and
+// Strength, Size and Feather of the brushes
 #define R2D_SKELETON_WEIGHTS_ROWS 8u
-#define R2D_SKELETON_WEIGHTS_SLIDERS 2u
+#define R2D_SKELETON_WEIGHTS_WEIGHT 2u
+#define R2D_SKELETON_WEIGHTS_STRENGTH 3u
+#define R2D_SKELETON_WEIGHTS_SIZE 4u
+#define R2D_SKELETON_WEIGHTS_FEATHER 5u
+#define R2D_SKELETON_WEIGHTS_SLIDERS 6u
+
+// the modes of the Weights tool in the order of Spine, and their count. TAKE is its Remove
+#define R2D_SKELETON_WEIGHTS_DIRECT 0u
+#define R2D_SKELETON_WEIGHTS_ADD 1u
+#define R2D_SKELETON_WEIGHTS_TAKE 2u
+#define R2D_SKELETON_WEIGHTS_REPLACE 3u
+#define R2D_SKELETON_WEIGHTS_BRUSHES 4u
+
+// the bits of the checks Pies, Overlay and Selected, and their count
+#define R2D_SKELETON_WEIGHTS_PIES 1u
+#define R2D_SKELETON_WEIGHTS_OVERLAY 2u
+#define R2D_SKELETON_WEIGHTS_SELECTED 4u
+#define R2D_SKELETON_WEIGHTS_CHECKS 3u
+
+// what a move of a stroke of the tool did: nothing in the text, a change of the text, or the start of a box
+#define R2D_SKELETON_WEIGHTS_STAYS 0u
+#define R2D_SKELETON_WEIGHTS_WRITES 1u
+#define R2D_SKELETON_WEIGHTS_BOXES 2u
 
 // A bone of the bones list. First come its name and the line of its statement from 1. Then come 1 where the selection
 // of the list has it, and 1 where it has a lock. Then comes whether a vertex has a weight on it. Last come whether a
@@ -506,9 +530,13 @@ typedef struct
 // The floating Weights pane as the view shows it. It holds whether it is open, its place and its drag, as the Preview
 // holds them. Then come what the next press does, and whether the selection can take weights. Then come the bones of
 // the list, the first row on show, and the rows with their count.
+// The open options follow, PRUNE, WELD or NONE, and the Weld on now, one of REDDO2D_WELD_*. Then come the values of
+// the sliders, the slider of the drag plus 1, and the count of the weights that Prune takes.
 //
-// Last come the open options, PRUNE, WELD or NONE, and the Weld on now, one of REDDO2D_WELD_*. Then come the values of
-// the sliders, the slider of the drag plus 1, and the count of the weights that Prune takes
+// Last comes the tool: its mode, the bits of its checks, and the radius of its brush in the world. A bit for each
+// selected bone of the list follows. Then come a number that is not 0 while a stroke holds the pointer, and its press
+// with the grip. `table` has the weights while the tool works on them, or is NULL. `bone_at` gives the place in the
+// list of each bone of the skeleton, from 1. Then come whether the pointer is on the viewport, and its place
 typedef struct
 {
     int open;
@@ -527,6 +555,16 @@ typedef struct
     float sliders[R2D_SKELETON_WEIGHTS_SLIDERS];
     unsigned int slider;
     unsigned int pruned;
+    unsigned int brush;
+    unsigned int checks;
+    float radius;
+    unsigned long long picks;
+    unsigned int stroke;
+    float press[3];
+    const Reddo2dEditWeights *table;
+    const unsigned char *bone_at;
+    int pointing;
+    float pointer[2];
 } R2dSkeletonWeightsShown;
 
 // The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
@@ -1257,6 +1295,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args);
 #define R2D_SKELETON_TOOL_POSE REDDO2D_TOOLS
 // The Create tool of Spine. It makes bones in setup mode alone
 #define R2D_SKELETON_TOOL_CREATE (R2D_SKELETON_TOOL_POSE + 1u)
+// the Weights tool of Spine, which works on the selection of the Weights pane
+#define R2D_SKELETON_TOOL_WEIGHTS (R2D_SKELETON_TOOL_CREATE + 1u)
 // the most vertices of the outlines of a frame that the editor shows: a frame with more shows no outline
 #define R2D_SKELETON_OUTLINE_VERTICES 16384u
 // the words of the bits of the selected bones, one bit for each bone in the order of the skeleton
@@ -2792,8 +2832,9 @@ int r2d_skeleton_weights_acted(const R2dSkeletonEditorCfg *args);
 // The option `at` of the open options. For Weld it is one of REDDO2D_WELD_*, and a press on an attachment then gives
 // the weights. For Prune, 0 prunes and 1 closes the options
 int r2d_skeleton_weights_opted(const R2dSkeletonEditorCfg *args);
-// the slider `at` of Prune put at the share `place`, from 0 to 1
-void r2d_skeleton_weights_slid(const R2dSkeletonEditorCfg *args);
+// The slider `at` put at the share `place`, from 0 to 1. Weight gives that weight to the selected bones on the selected
+// vertices in the view `key`, and 1 where the text changed
+int r2d_skeleton_weights_slid(const R2dSkeletonEditorCfg *args);
 // the bone `at` of the list picked alone, or turned in the picks with `adds`, and its lock turned
 void r2d_skeleton_weights_picked(const R2dSkeletonEditorCfg *args);
 void r2d_skeleton_weights_locked(const R2dSkeletonEditorCfg *args);
@@ -2802,8 +2843,24 @@ int r2d_skeleton_weights_ordered(const R2dSkeletonEditorCfg *args);
 void r2d_skeleton_weights_scrolled(const R2dSkeletonEditorCfg *args);
 // The press of Bind or Weld on the statement at the line `line` from 1, a bone or an attachment on show
 int r2d_skeleton_weights_pressed(const R2dSkeletonEditorCfg *args);
+// the mode `at` of the tool, one of R2D_SKELETON_WEIGHTS_DIRECT to _REPLACE, and the check at the bit `at` turned
+void r2d_skeleton_weights_moded(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_weights_checked(const R2dSkeletonEditorCfg *args);
+// A press of the tool at `x`, `y`, with `adds` for Ctrl and `flips` for the opposite brush. Then come a move of it to
+// `x`, `y` in the view `key`, one of STAYS, WRITES and BOXES, and its release. The release answers 1 where a stroke, a
+// vertex or a bone of the list took the press
+void r2d_skeleton_weights_begun(const R2dSkeletonEditorCfg *args);
+unsigned int r2d_skeleton_weights_stroked(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_weights_clicked(const R2dSkeletonEditorCfg *args);
+// while the tool is on: the selected vertices out of the selection, 1 where there was one, and each vertex into it
+int r2d_skeleton_weights_emptied(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_weights_all(const R2dSkeletonEditorCfg *args);
+// The weights of the selected vertices copied, 1 where the tool has some. Then the copied weights pasted on as many
+// selected vertices of the view `key`: 0 where the tool has no paste, 2 where the text changed, else 1
+int r2d_skeleton_weights_copied(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_weights_pasted(const R2dSkeletonEditorCfg *args);
 
-// the Weights pane
+// the Weights pane and the Weights tool
 typedef struct
 {
     void (*turned)(const R2dSkeletonEditorCfg *args);
@@ -2811,15 +2868,24 @@ typedef struct
     int (*placed)(const R2dSkeletonEditorCfg *args);
     int (*acted)(const R2dSkeletonEditorCfg *args);
     int (*opted)(const R2dSkeletonEditorCfg *args);
-    void (*slid)(const R2dSkeletonEditorCfg *args);
+    int (*slid)(const R2dSkeletonEditorCfg *args);
     void (*picked)(const R2dSkeletonEditorCfg *args);
     void (*locked)(const R2dSkeletonEditorCfg *args);
     int (*ordered)(const R2dSkeletonEditorCfg *args);
     void (*scrolled)(const R2dSkeletonEditorCfg *args);
     int (*pressed)(const R2dSkeletonEditorCfg *args);
+    void (*moded)(const R2dSkeletonEditorCfg *args);
+    void (*checked)(const R2dSkeletonEditorCfg *args);
+    void (*begun)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*stroked)(const R2dSkeletonEditorCfg *args);
+    int (*clicked)(const R2dSkeletonEditorCfg *args);
+    int (*emptied)(const R2dSkeletonEditorCfg *args);
+    void (*all)(const R2dSkeletonEditorCfg *args);
+    int (*copied)(const R2dSkeletonEditorCfg *args);
+    int (*pasted)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonWeightsNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonWeightsNs, turned, held, placed, acted, opted, slid, picked, locked, ordered, scrolled,
-                   pressed);
+                   pressed, moded, checked, begun, stroked, clicked, emptied, all, copied, pasted);
 EMBED_TABLE_STORAGE R2dSkeletonWeightsNs r2d_skeleton_weights EMBED_UNUSED = {
     .turned = r2d_skeleton_weights_turned,
     .held = r2d_skeleton_weights_held,
@@ -2832,6 +2898,15 @@ EMBED_TABLE_STORAGE R2dSkeletonWeightsNs r2d_skeleton_weights EMBED_UNUSED = {
     .ordered = r2d_skeleton_weights_ordered,
     .scrolled = r2d_skeleton_weights_scrolled,
     .pressed = r2d_skeleton_weights_pressed,
+    .moded = r2d_skeleton_weights_moded,
+    .checked = r2d_skeleton_weights_checked,
+    .begun = r2d_skeleton_weights_begun,
+    .stroked = r2d_skeleton_weights_stroked,
+    .clicked = r2d_skeleton_weights_clicked,
+    .emptied = r2d_skeleton_weights_emptied,
+    .all = r2d_skeleton_weights_all,
+    .copied = r2d_skeleton_weights_copied,
+    .pasted = r2d_skeleton_weights_pasted,
 };
 
 // A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two
