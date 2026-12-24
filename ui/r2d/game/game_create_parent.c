@@ -26,6 +26,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
+#include "game_inspector.h"
 #include "game_nest_line.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
@@ -80,4 +81,46 @@ void game_parent_line_put(const GameCreateParentEntry *entry, VerbaLinea *out)
     mmgr_line_put(out, " name ");
     mmgr_line_put(out, entry->name);
     mmgr_line_ch(out, '\n');
+}
+
+// The lines built into the cell, inside the call that reads the text
+void game_parent_built(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the write of the parent
+    GameCreateParentEntry *const entry = (GameCreateParentEntry *)args->context;
+    const Reddo2dGame *const game = entry->args->game;
+    const Reddo2dPlacement *const first = &game->placements[entry->first];
+    const Reddo2dPlacement *const last = &game->placements[entry->last];
+    if (!game_parent_fits(entry, args))
+    {
+        return;
+    }
+    VerbaLinea out = mmgr_line_over(entry->put, entry->room);
+    game_parent_line_put(entry, &out);
+    unsigned int from = first->at;
+    int reads = 1;
+    for (unsigned int at = entry->first; reads && (at <= entry->last); at += 1u)
+    {
+        if (entry->marked[at] == 0u)
+        {
+            continue;
+        }
+        const Reddo2dPlacement *const placement = &game->placements[at];
+        GameNestEdit edit = {
+            .parented = 1u, .parent = entry->name, .written = (1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y)};
+        edit.value[GAME_TOOL_X] = (double)(placement->x - entry->x) / 65536.0;
+        edit.value[GAME_TOOL_Y] = (double)(placement->y - entry->y) / 65536.0;
+        mmgr_line_put_n(&out, args->text + from, placement->at - from);
+        // the length is REDDO2D_FILE_BYTES at most, as game_parent_fits tested
+        reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = game, .text = args->text,
+                           .length = (unsigned int)args->length, .index = at, .edit = &edit, .out = &out);
+        from = game_parent_end(entry, args, at);
+    }
+    const unsigned long long bytes = mmgr_line_finish(&out);
+    entry->replace = (GameReplace){.put = entry->put,
+                                   .length = bytes,
+                                   .from_line = (unsigned long long)first->line - 1ULL,
+                                   .to_line = (unsigned long long)last->line - 1ULL,
+                                   .to_column = game_inspector_units(args->text + last->at, from - last->at),
+                                   .ready = reads && (bytes != 0ULL)};
 }

@@ -7,6 +7,7 @@
 #ifndef R2D_GAME_NEST_H
 #define R2D_GAME_NEST_H
 #include "game_editor.h"
+#include "game_frames.h"
 
 // The write of a place, with its order. `name` is the name of the new parent, and `named` is 1 where its line gets that
 // name. Then come the span of the text, and its cell with the bytes of it
@@ -21,6 +22,7 @@ typedef struct
     char *put;
     size_t room;
     GameReplace replace;
+    GameFrames frames;
 } GameNestEntry;
 
 // The span of the text at `text` that changes, and the room of the text that goes in for it. Inside the call that reads
@@ -39,5 +41,8 @@ GameNestCfg game_nest_command_run(const GameNestCfg *args);
 
 // 1 where `name` is a command of a parent or of the siblings, whether it has a use now or not. Else 0
 int game_nest_named(const GameNestCfg *args);
+
+// The text of the span built into the cell of the write, inside the call that reads the text
+void game_nest_built(const EachTextLengthCfg *args);
 
 #endif

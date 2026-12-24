@@ -6,6 +6,7 @@
 #ifndef R2D_GAME_COPY_H
 #define R2D_GAME_COPY_H
 #include "game_editor.h"
+#include "game_frames.h"
 
 #define GAME_COPY_COMMANDS 7u
 
@@ -26,6 +27,8 @@ typedef struct
     char *put;
     size_t room;
     GameReplace replace;
+    GameFrames frames;
+    const unsigned int *places;
 } GameCopyEntry;
 
 // the place of the command `name` among the commands, GAME_COPY_COMMANDS where it is none of them
@@ -45,5 +48,18 @@ void game_copy_parent_built(const EachTextLengthCfg *args);
 
 // The name of the new parent into the write. 0 where a new name for it passes its bound
 int game_copy_parent_named(GameCopyEntry *entry);
+
+// what a top of a block keeps: its place in the room, the values of its line, or its line with its parent
+#define COPY_WORLD 0u
+
+#define COPY_LINE 2u
+
+// The block of `entry` sent to the view, then the name of its parent. 1 where the view took the lines
+int game_copy_sent(GameCopyEntry *entry);
+
+// The span from the first line that goes out to the last one, inside the call that reads the text. The lines of the
+// instances that go are not in it, and the places of the entry have REDDO2D_NONE for each of them. With no cell, the
+// call measures the span alone
+void game_copy_deleted_built(const EachTextLengthCfg *args);
 
 #endif

@@ -35,6 +35,7 @@
 #include "game_create_parent.h"
 #include "game_family.h"
 #include "game_frame.h"
+#include "game_frames.h"
 #include "game_inspector.h"
 #include "game_inspector_group.h"
 #include "game_inspector_write.h"
@@ -292,6 +293,7 @@ static int game_nested_local(const GameNestedCfg *args);
 // The Transform `frame` of the room inside the instance `index` into `local_out`. An index of REDDO2D_NONE is the room.
 // 1, or 0 where that instance has no area
 static int game_nested_inside(const GameNestedCfg *args);
+static GameFrames frames_view(void);
 
 // the switch `at` turned round, inside the editor alone
 static void game_options_switched(const R2dSceneOptionsCfg *args);
@@ -1733,63 +1735,6 @@ int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
 #define GAME_ALIGN_VIEW 3u
 #define GAME_ALIGN_TOGGLE 4u
 
-// a parent that goes to the middle of its children, with its new Transform in the room
-typedef struct
-{
-    const Reddo2dGame *game;
-    unsigned int index;
-    Reddo2dTransform frame;
-} GameAlignCenter;
-
-// The Transform in the room of the parent `index` at the mean place of its children, into `center`. 1, or 0 where it
-// has no child
-static int align_centered(const GameAlignCfg *args, GameAlignCenter *center)
-{
-    const Reddo2dGame *const game = &args->runner->play.game;
-    embed_i64 across = 0;
-    embed_i64 down = 0;
-    embed_i64 count = 0;
-    for (unsigned int at = args->index; at < game->count.placements; at += 1u)
-    {
-        Reddo2dTransform child = {0};
-        if ((game->placements[at].parent == args->index) &&
-            game_nested_frame(&(GameNestedCfg){.index = at, .frame_out = &child}))
-        {
-            across += child.x;
-            down += child.y;
-            count += 1;
-        }
-    }
-    *center = (GameAlignCenter){.game = game, .index = args->index};
-    if ((count == 0) || !game_nested_frame(&(GameNestedCfg){.index = args->index, .frame_out = &center->frame}))
-    {
-        return 0;
-    }
-    // a mean lies between the places of the children, which have 32 bits
-    center->frame.x = (embed_i32)(across / count);
-    center->frame.y = (embed_i32)(down / count);
-    return 1;
-}
-
-// The new place of the instance `at` inside its parent. The instance is the parent that moves or one of its children.
-// 1, or 0 where a parent with no area gives no way back
-static int align_center_edited(const void *context, unsigned int at, GameNestEdit *edit_out)
-{
-    // Explicit cast reads the context as the parent that goes to the middle
-    const GameAlignCenter *const center = (const GameAlignCenter *)context;
-    Reddo2dTransform child = {0};
-    Reddo2dTransform local = {0};
-    const int reads =
-        (at == center->index)
-            ? game_nested_local(&(GameNestedCfg){.index = at, .frame = &center->frame, .local_out = &local})
-            : (game_nested_frame(&(GameNestedCfg){.index = at, .frame_out = &child}) &&
-               reddo2d_transform.in(&(Reddo2dTransformCfg){.parent = &center->frame, .world = &child, .out = &local}));
-    const Reddo2dTransform before = {.x = center->game->placements[at].x, .y = center->game->placements[at].y};
-    const Reddo2dTransform now = {.x = local.x, .y = local.y};
-    EMBED_CALL(game_nest_line_moved, GameNestLineCfg, .now = &now, .before = &before, .edit_out = edit_out);
-    return reads;
-}
-
 // The instance put at the middle of the Scene, with the turn 0 where `turned` is 1. A group goes there by one way, with
 // its gizmo at that middle
 static int align_moved(const GameAlignCfg *args, int turned)
@@ -1835,8 +1780,9 @@ static int game_align_offered(const GameAlignCfg *args)
         return 0;
     }
     GameAlignCenter center;
+    const GameFrames frames = frames_view();
     return (game_align_command(args->name) != GAME_ALIGN_CENTER) ||
-           (!game_live_plays(&(GameLiveCfg){.runner = NULL}) && align_centered(args, &center));
+           (!game_live_plays(&(GameLiveCfg){.runner = NULL}) && game_align_centered(args, &frames, &center));
 }
 
 static int game_align_commanded(const GameAlignCfg *args)
@@ -1846,12 +1792,14 @@ static int game_align_commanded(const GameAlignCfg *args)
         return 0;
     }
     GameAlignCenter center;
+    const GameFrames frames = frames_view();
     switch (game_align_command(args->name))
     {
     case GAME_ALIGN_CENTER:
-        return align_centered(args, &center) &&
+        return game_align_centered(args, &frames, &center) &&
                (EMBED_CALL(game_family_written, GameFamilyCfg, .game = center.game, .key = args->key,
-                           .index = args->index, .edited = align_center_edited, .context = &center) == REDDO2D_READ);
+                           .index = args->index, .edited = game_align_center_edited,
+                           .context = &center) == REDDO2D_READ);
     case GAME_ALIGN_MOVE:
         return align_moved(args, 0);
     case GAME_ALIGN_WITH:
@@ -2593,10 +2541,7 @@ void r2d_game_editor_zoomed(const R2dGameEditorCfg *args)
 #define GAME_COPY_DUPLICATE 5u
 #define GAME_COPY_DELETE 6u
 
-// what a top of a block keeps: its place in the room, the values of its line, or its line with its parent
-#define COPY_WORLD 0u
 #define COPY_LOCAL 1u
-#define COPY_LINE 2u
 
 // the clipboard, which lasts from one copy to the next
 static GameCopyBlock s_clipboard;
@@ -2626,84 +2571,6 @@ static int game_copy_kept(const GameCopyCfg *args)
                       .index = args->index, .block_out = &s_clipboard);
 }
 
-// The changes of the line `line` of the block into `edit`. A child gets the new name of its parent. A top gets the new
-// parent, and the values that keep it at its place in the room
-static void copy_line_edited(const GameCopyEntry *entry, unsigned int line, GameNestEdit *edit)
-{
-    const GameCopyLine *const from = &entry->block->lines[line];
-    const int top = from->up == REDDO2D_NONE;
-    edit->name = (entry->names[line][0] != '\0') ? entry->names[line] : NULL;
-    edit->parented = (top && (entry->keeps == COPY_LINE)) ? 0u : 1u;
-    edit->parent = top ? ((entry->parent != REDDO2D_NONE) ? entry->over : NULL) : entry->names[from->up];
-    Reddo2dTransform inside = {0};
-    if (top && (entry->keeps == COPY_WORLD) &&
-        game_nested_inside(&(GameNestedCfg){.index = entry->parent, .frame = &from->frame, .local_out = &inside}))
-    {
-        EMBED_CALL(game_nest_line_moved, GameNestLineCfg, .now = &inside, .before = &from->local, .edit_out = edit);
-    }
-}
-
-// The lines of the block with their changes built into the cell, each after a line end, inside the call that reads the
-// text. They go in after the last instance, or after the statement `game` of a file with none
-static void copy_built(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the command
-    GameCopyEntry *const entry = (GameCopyEntry *)args->context;
-    const Reddo2dGame *const game = entry->args->game;
-    const GameCopyBlock *const block = entry->block;
-    const Reddo2dHeadPlace *const head = &game->head[REDDO2D_HEAD_GAME];
-    const Reddo2dPlacement *const last =
-        (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : NULL;
-    const unsigned int at = (last != NULL) ? last->at : head->at;
-    if ((args->length > REDDO2D_FILE_BYTES) || (at >= args->length))
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(entry->put, entry->room);
-    int reads = 1;
-    for (unsigned int line = 0u; reads && (line < block->count); line += 1u)
-    {
-        GameNestEdit edit = {0};
-        copy_line_edited(entry, line, &edit);
-        mmgr_line_ch(&out, '\n');
-        reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .text = block->text, .length = block->length,
-                           .at = block->lines[line].at, .edit = &edit, .out = &out);
-    }
-    const unsigned long long bytes = mmgr_line_finish(&out);
-    // the length is REDDO2D_FILE_BYTES at most, as tested
-    const unsigned int end = EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text,
-                                        .length = (unsigned int)args->length, .at = at);
-    const unsigned long long line = (unsigned long long)((last != NULL) ? last->line : head->line) - 1ULL;
-    const unsigned long long column = game_inspector_units(args->text + at, end - at);
-    entry->replace = (GameReplace){.put = entry->put,
-                                   .length = bytes,
-                                   .from_line = line,
-                                   .from_column = column,
-                                   .to_line = line,
-                                   .to_column = column,
-                                   .ready = reads && (bytes != 0ULL)};
-}
-
-// The block of `entry` sent to the view, then the name of its parent. 1 where the view took the lines
-static int copy_sent(GameCopyEntry *entry)
-{
-    int sent = game_replace_sent(&(GameReplaceCfg){.key = entry->args->key,
-                                                   .each = copy_built,
-                                                   .context = entry,
-                                                   .replace = &entry->replace,
-                                                   .drag = VIEW_DRAG_BEGUN});
-    if (sent && (entry->named != 0u))
-    {
-        entry->replace.ready = 0;
-        sent = game_replace_sent(&(GameReplaceCfg){.key = entry->args->key,
-                                                   .each = game_copy_parent_built,
-                                                   .context = entry,
-                                                   .replace = &entry->replace,
-                                                   .drag = VIEW_DRAG_MOVED});
-    }
-    return sent;
-}
-
 // The states of the rows stay with their instances, and the tops of `block` are the selection. The new instances stand
 // after the `count` ones of the game
 static void copy_states_put(const GameCopyBlock *block, unsigned int count)
@@ -2730,7 +2597,7 @@ static int copy_put(const GameCopyCfg *args, const GameCopyBlock *block, unsigne
     {
         return 0;
     }
-    GameCopyEntry entry = {.args = args, .block = block, .keeps = keeps, .parent = parent};
+    GameCopyEntry entry = {.args = args, .block = block, .keeps = keeps, .parent = parent, .frames = frames_view()};
     // the names, then the text. Each line gets a line end and its changes
     const size_t names = (size_t)block->count * REDDO2D_CHAIN_BYTES;
     entry.room = block->length + ((size_t)block->count * ((size_t)GAME_NEST_LINE_ADDED + 1u)) + 1u;
@@ -2751,7 +2618,7 @@ static int copy_put(const GameCopyCfg *args, const GameCopyBlock *block, unsigne
     const int sent = game_copy_parent_named(&entry) &&
                      EMBED_CALL(game_copy_block_named, GameCopyBlockCfg, .game = args->game, .block = block,
                                 .names_out = entry.names, .taken = (entry.named != 0u) ? entry.over : NULL) &&
-                     copy_sent(&entry);
+                     game_copy_sent(&entry);
     g_platform_guard->buf_release(cell, g_game_editor_owner);
     if (!sent)
     {
@@ -2778,60 +2645,12 @@ static int copy_duplicated(const GameCopyCfg *args)
     return put;
 }
 
-// The span from the first line that goes out to the last one, inside the call that reads the text. The
-// lines of the instances that go are not in it, and s_copy_places has REDDO2D_NONE for each of them. With no cell, the
-// call measures the span alone
-static void copy_deleted_built(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the command
-    GameCopyEntry *const entry = (GameCopyEntry *)args->context;
-    const Reddo2dGame *const game = entry->args->game;
-    const Reddo2dPlacement *const first = &game->placements[entry->first];
-    const Reddo2dPlacement *last = first;
-    if (args->length > REDDO2D_FILE_BYTES)
-    {
-        return;
-    }
-    // the length is REDDO2D_FILE_BYTES at most, as tested
-    const unsigned int length = (unsigned int)args->length;
-    unsigned int bytes = 0u;
-    unsigned int from = first->at;
-    for (unsigned int at = entry->first; at < game->count.placements; at += 1u)
-    {
-        const Reddo2dPlacement *const placement = &game->placements[at];
-        if ((s_copy_places[at] != REDDO2D_NONE) || (placement->at >= length))
-        {
-            continue;
-        }
-        const unsigned int between = placement->at - from;
-        if (entry->put != NULL)
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->put + bytes, .src = args->text + from, .bytes = between);
-        }
-        bytes += between;
-        const unsigned int end =
-            EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = length, .at = placement->at);
-        // the line goes with its line end, which the last line of a file can lack
-        from = (end < length) ? (end + 1u) : length;
-        last = placement;
-    }
-    entry->room = bytes;
-    const int ends = (from > 0u) && (args->text[from - 1u] == '\n');
-    entry->replace =
-        (GameReplace){.put = (entry->put != NULL) ? entry->put : "",
-                      .length = bytes,
-                      .from_line = (unsigned long long)first->line - 1ULL,
-                      .to_line = (unsigned long long)last->line - (ends ? 0ULL : 1ULL),
-                      .to_column = ends ? 0ULL : game_inspector_units(args->text + last->at, from - last->at),
-                      .ready = 1};
-}
-
 // each top and the instances below it out of the text. The room is the selection after it
 static int copy_deleted(const GameCopyCfg *args)
 {
     const Reddo2dGame *const game = args->game;
     const unsigned int count = game->count.placements;
-    GameCopyEntry entry = {.args = args, .first = REDDO2D_NONE};
+    GameCopyEntry entry = {.args = args, .first = REDDO2D_NONE, .places = s_copy_places};
     r2d_game_picks.tops(&(R2dGamePicksCfg){.index = args->index, .count = count, .tops_out = s_copy_marks});
     unsigned int left = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -2842,7 +2661,7 @@ static int copy_deleted(const GameCopyCfg *args)
         s_copy_places[at] = goes ? REDDO2D_NONE : left;
         left += goes ? 0u : 1u;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = copy_deleted_built,
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_copy_deleted_built,
                      .context = &entry);
     // lines that stand together leave no text between them, and the replace then needs no cell
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
@@ -2851,7 +2670,7 @@ static int copy_deleted(const GameCopyCfg *args)
         return 0;
     }
     const int sent = game_replace_sent(&(GameReplaceCfg){.key = args->key,
-                                                         .each = copy_deleted_built,
+                                                         .each = game_copy_deleted_built,
                                                          .context = &entry,
                                                          .replace = &entry.replace,
                                                          .drag = VIEW_DRAG_BEGUN});
@@ -3015,141 +2834,9 @@ static int game_copy_block_read(const GameCopyBlockCfg *args)
 // the commands, in the order of the menus
 #define GAME_CREATE_EMPTY 0u
 #define GAME_CREATE_FREEFORM 2u
-#define GAME_CREATE_SPRITE 3u
 #define GAME_CREATE_SPOT 4u
-#define GAME_CREATE_LIGHT 6u
-#define GAME_CREATE_CASTER 7u
 #define GAME_CREATE_COMPOSITE 8u
 #define GAME_CREATE_PARENT 9u
-
-// The place of a new instance as the two numbers of its line onto `line`. A child of the selection stands at the place
-// 0, 0 of it. A default parent with no area gives no way back from the room, and its child stands at 0, 0 too
-static void create_place_put(const GameCreateEntry *entry, VerbaLinea *line)
-{
-    const GameCreateCfg *const args = entry->args;
-    if (entry->near == REDDO2D_NONE)
-    {
-        mmgr_line_decimal_signed(line, args->place_x);
-        mmgr_line_ch(line, ' ');
-        mmgr_line_decimal_signed(line, args->place_y);
-        return;
-    }
-    Reddo2dTransform inside = {0};
-    if (entry->command != GAME_CREATE_CHILD)
-    {
-        // the camera keeps its middle from -32768 to 32767 (game_editor.c), and 16.16 takes that
-        Reddo2dTransform frame = {.x = (embed_i32)(args->place_x * 65536LL),
-                                  .y = (embed_i32)(args->place_y * 65536LL),
-                                  .xscale = REDDO2D_FIXED(1),
-                                  .yscale = REDDO2D_FIXED(1)};
-        EMBED_CALL(reddo2d_transform.turned, Reddo2dTransformCfg, .transform = &frame);
-        Reddo2dTransform local = {0};
-        const int goes =
-            game_nested_inside(&(GameNestedCfg){.index = entry->near, .frame = &frame, .local_out = &local});
-        inside = goes ? local : inside;
-    }
-    statement_value_put(line, (double)inside.x / 65536.0);
-    mmgr_line_ch(line, ' ');
-    statement_value_put(line, (double)inside.y / 65536.0);
-}
-
-// a new instance of a new object, with its light where the command has the kind of one, after the last instance
-static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *args)
-{
-    const Reddo2dGame *const game = entry->args->game;
-    const GameCreateRow *const row = &s_create_commands[entry->command];
-    const Reddo2dHeadPlace *const head = &game->head[REDDO2D_HEAD_GAME];
-    const Reddo2dPlacement *const last =
-        (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : NULL;
-    char name[REDDO2D_CHAIN_BYTES];
-    char light[REDDO2D_CHAIN_BYTES];
-    const int child = entry->near != REDDO2D_NONE;
-    char parent[REDDO2D_CHAIN_BYTES];
-    unsigned int named = 0u;
-    if (!game_create_names(game, row->name, name, (row->kind != NULL) ? light : NULL) ||
-        (child && !game_create_parent_name(entry, parent, &named)))
-    {
-        return;
-    }
-    VerbaLinea line = game_create_begun(
-        &entry->writes[0], game_create_line_end(args->text, args->length, (last != NULL) ? last->at : head->at,
-                                                (last != NULL) ? last->line : head->line));
-    if (row->kind != NULL)
-    {
-        mmgr_line_put(&line, "\nlight ");
-        mmgr_line_put(&line, light);
-        mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, row->kind);
-    }
-    if (entry->command == GAME_CREATE_SPRITE)
-    {
-        mmgr_line_put(&line, " sprite ");
-        mmgr_line_put(&line, game_create_sprite(entry->args));
-    }
-    mmgr_line_put(&line, "\nobject ");
-    mmgr_line_put(&line, name);
-    if (row->kind != NULL)
-    {
-        mmgr_line_put(&line, " light ");
-        mmgr_line_put(&line, light);
-    }
-    mmgr_line_put(&line, "\ninstance ");
-    mmgr_line_put(&line, name);
-    mmgr_line_ch(&line, ' ');
-    create_place_put(entry, &line);
-    if (child)
-    {
-        mmgr_line_put(&line, " parent ");
-        statement_name_put(&line, parent);
-    }
-    game_create_ended(entry, &line);
-    if (named != 0u)
-    {
-        const GameNestEdit edit = {.name = parent};
-        VerbaLinea over = game_create_line_begun(entry, args);
-        if (!game_create_line(entry, args, &edit, &over))
-        {
-            // the command ends with no text, as one with a text past its bound does
-            entry->count = 0u;
-            return;
-        }
-        game_create_ended(entry, &over);
-    }
-    *entry->args->kind_out = R2D_GAME_TREE_INSTANCE;
-    *entry->args->index_out = game->count.placements;
-}
-
-// the replaces of the command laid against the text, inside the call that reads it
-static void create_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the command
-    GameCreateEntry *const entry = (GameCreateEntry *)args->context;
-    const Reddo2dObject *const object = game_create_object(entry->args);
-    if (entry->command == GAME_CREATE_GLOBAL)
-    {
-        game_create_global(entry, args);
-    }
-    else if (entry->command < GAME_CREATE_GLOBAL)
-    {
-        create_instance(entry, args);
-    }
-    else if (entry->command == GAME_CREATE_LIGHT)
-    {
-        game_create_light(entry, args, object);
-    }
-    else if (entry->command == GAME_CREATE_CASTER)
-    {
-        game_create_caster(entry, args, object);
-    }
-    else
-    {
-        char group[16];
-        VerbaLinea line = mmgr_line_over(group, sizeof(group));
-        mmgr_line_decimal_signed(&line, (long long)game_create_composite(entry->args->game) + 1LL);
-        (void)mmgr_line_finish(&line);
-        game_create_key(entry, args, object, "composite", group);
-    }
-}
 
 static int game_create_offered(const GameCreateCfg *args)
 {
@@ -3229,8 +2916,10 @@ static int game_create_written(const GameCreateCfg *args)
     {
         return create_parent(args, command);
     }
-    GameCreateEntry entry = {.args = args, .command = command, .near = game_create_near(args, command)};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = create_read, .context = &entry);
+    GameCreateEntry entry = {
+        .args = args, .command = command, .near = game_create_near(args, command), .frames = frames_view()};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_create_read,
+                     .context = &entry);
     int taken = entry.count != 0u;
     for (unsigned int at = 0u; (at < entry.count) && taken; at += 1u)
     {
@@ -3310,51 +2999,9 @@ static int game_create_parent_offered(const GameCreateParentCfg *args)
     return parent_ranged(&entry);
 }
 
-// The lines built into the cell, inside the call that reads the text
-static void parent_built(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the parent
-    GameCreateParentEntry *const entry = (GameCreateParentEntry *)args->context;
-    const Reddo2dGame *const game = entry->args->game;
-    const Reddo2dPlacement *const first = &game->placements[entry->first];
-    const Reddo2dPlacement *const last = &game->placements[entry->last];
-    if (!game_parent_fits(entry, args))
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(entry->put, entry->room);
-    game_parent_line_put(entry, &out);
-    unsigned int from = first->at;
-    int reads = 1;
-    for (unsigned int at = entry->first; reads && (at <= entry->last); at += 1u)
-    {
-        if (s_parent_tops[at] == 0u)
-        {
-            continue;
-        }
-        const Reddo2dPlacement *const placement = &game->placements[at];
-        GameNestEdit edit = {
-            .parented = 1u, .parent = entry->name, .written = (1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y)};
-        edit.value[GAME_TOOL_X] = (double)(placement->x - entry->x) / 65536.0;
-        edit.value[GAME_TOOL_Y] = (double)(placement->y - entry->y) / 65536.0;
-        mmgr_line_put_n(&out, args->text + from, placement->at - from);
-        // the length is REDDO2D_FILE_BYTES at most, as game_parent_fits tested
-        reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = game, .text = args->text,
-                           .length = (unsigned int)args->length, .index = at, .edit = &edit, .out = &out);
-        from = game_parent_end(entry, args, at);
-    }
-    const unsigned long long bytes = mmgr_line_finish(&out);
-    entry->replace = (GameReplace){.put = entry->put,
-                                   .length = bytes,
-                                   .from_line = (unsigned long long)first->line - 1ULL,
-                                   .to_line = (unsigned long long)last->line - 1ULL,
-                                   .to_column = game_inspector_units(args->text + last->at, from - last->at),
-                                   .ready = reads && (bytes != 0ULL)};
-}
-
 static int game_create_parent_written(const GameCreateParentCfg *args)
 {
-    GameCreateParentEntry entry = {.args = args};
+    GameCreateParentEntry entry = {.args = args, .marked = s_parent_tops};
     if (!parent_ranged(&entry) || !EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = args->game,
                                               .base = args->object, .name_out = entry.name))
     {
@@ -3367,8 +3014,11 @@ static int game_create_parent_written(const GameCreateParentCfg *args)
     {
         return 0;
     }
-    const int sent = game_replace_sent(&(GameReplaceCfg){
-        .key = args->key, .each = parent_built, .context = &entry, .replace = &entry.replace, .drag = VIEW_DRAG_BEGUN});
+    const int sent = game_replace_sent(&(GameReplaceCfg){.key = args->key,
+                                                         .each = game_parent_built,
+                                                         .context = &entry,
+                                                         .replace = &entry.replace,
+                                                         .drag = VIEW_DRAG_BEGUN});
     g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     if (!sent)
     {
@@ -4717,15 +4367,7 @@ static int game_live_frame(const GameLiveCfg *args)
     {
         return 0;
     }
-    const Reddo2dWorld *const world = &s_live.runner->world;
-    *args->frame_out = (Reddo2dTransform){
-        .x = live_between(world->xprevious[row], world->x[row]),
-        .y = live_between(world->yprevious[row], world->y[row]),
-        .xscale = world->image_xscale[row],
-        .yscale = world->image_yscale[row],
-        .angle = world->image_angle[row],
-        .shear = world->image_shear[row],
-        .turn = {world->turn_cosine[row], world->turn_sine[row], world->rise_cosine[row], world->rise_sine[row]}};
+    game_frames_live(&s_live.runner->world, row, s_live.share, args->frame_out);
     return 1;
 }
 
@@ -4879,126 +4521,9 @@ static int game_nest_placeable(const GameNestCfg *args)
     return nest_order(args) != NULL;
 }
 
-// The changes of the line of the instance `at` into `edit`. A top with a new parent takes the name of that parent. It
-// also takes the values that keep the instance where it is in the room. A value goes in only where it changes
-static void nest_edited(const GameNestEntry *entry, unsigned int at, GameNestEdit *edit)
-{
-    const GameNestCfg *const args = entry->args;
-    const Reddo2dPlacement *const placement = &args->game->placements[at];
-    const int stays = (args->own != GAME_NEST_OWN_NONE) || (placement->parent == args->parent);
-    if ((entry->order->top[at] == 0u) || stays)
-    {
-        return;
-    }
-    edit->parented = 1u;
-    edit->parent = (args->parent != REDDO2D_NONE) ? entry->name : NULL;
-    Reddo2dTransform frame = {0};
-    Reddo2dTransform inside = {0};
-    if (!game_nested_frame(&(GameNestedCfg){.index = at, .frame_out = &frame}) ||
-        !game_nested_inside(&(GameNestedCfg){.index = args->parent, .frame = &frame, .local_out = &inside}))
-    {
-        return;
-    }
-    const Reddo2dTransform before = {.x = placement->x,
-                                     .y = placement->y,
-                                     .xscale = placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE],
-                                     .yscale = placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE],
-                                     .angle = placement->value[REDDO2D_PLACEMENT_IMAGE_ANGLE]};
-    EMBED_CALL(game_nest_line_moved, GameNestLineCfg, .now = &inside, .before = &before, .edit_out = edit);
-}
-
-// The lines of the list `first` onto `out`, each after a line end where `led` is 1, and else before one. Each top has
-// its changes. 1, or 0 where the text has another line at the place of one
-static int nest_block_put(const GameNestEntry *entry, const EachTextLengthCfg *args, unsigned int first, int led,
-                          VerbaLinea *out)
-{
-    int reads = 1;
-    for (unsigned int at = first; reads && (at != REDDO2D_NONE); at = entry->order->next[at])
-    {
-        GameNestEdit edit = {0};
-        nest_edited(entry, at, &edit);
-        mmgr_line_put(out, led ? "\n" : "");
-        reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = entry->args->game, .text = args->text,
-                           // the length is REDDO2D_FILE_BYTES at most, as game_nest_measured tested
-                           .length = (unsigned int)args->length, .index = at, .edit = &edit, .out = out);
-        mmgr_line_put(out, led ? "" : "\n");
-    }
-    return reads;
-}
-
-// The text of the span built into the cell of the write, inside the call that reads the text
-static void nest_built(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the place
-    GameNestEntry *const entry = (GameNestEntry *)args->context;
-    const Reddo2dGame *const game = entry->args->game;
-    const GameNestOrder *const order = entry->order;
-    // the length is REDDO2D_FILE_BYTES at most, as game_nest_measured tested
-    const unsigned int length = (unsigned int)args->length;
-    VerbaLinea out = mmgr_line_over(entry->put, entry->room);
-    unsigned int at = entry->from;
-    int reads = 1;
-    unsigned int first = REDDO2D_NONE;
-    unsigned int last = 0u;
-    for (unsigned int place = 0u; reads && (place < game->count.placements); place += 1u)
-    {
-        const unsigned int begin = game->placements[place].at;
-        if ((begin < entry->from) || (begin > entry->to))
-        {
-            continue;
-        }
-        first = (first == REDDO2D_NONE) ? place : first;
-        last = place;
-        const unsigned int end =
-            EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = length, .at = begin);
-        if (order->moves[place] != 0u)
-        {
-            // the line goes out with the line end before it
-            mmgr_line_put_n(&out, args->text + at, (begin - 1u) - at);
-            at = end;
-        }
-        if (order->before[place] != REDDO2D_NONE)
-        {
-            mmgr_line_put_n(&out, args->text + at, begin - at);
-            reads = nest_block_put(entry, args, order->before[place], 0, &out);
-            at = begin;
-        }
-        if (reads && (entry->named != 0u) && (place == entry->args->parent))
-        {
-            mmgr_line_put_n(&out, args->text + at, begin - at);
-            const GameNestEdit named = {.name = entry->name};
-            reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = game, .text = args->text, .length = length,
-                               .index = place, .edit = &named, .out = &out);
-            at = end;
-        }
-        if (reads && (order->after[place] != REDDO2D_NONE))
-        {
-            mmgr_line_put_n(&out, args->text + at, end - at);
-            reads = nest_block_put(entry, args, order->after[place], 1, &out);
-            at = end;
-        }
-    }
-    mmgr_line_put_n(&out, args->text + at, entry->to - at);
-    const unsigned long long bytes = mmgr_line_finish(&out);
-    if (!reads || (bytes == 0ULL))
-    {
-        return;
-    }
-    // the span begins at the line end before its first line, and the text that goes in begins with that line end
-    const Position from = game_nest_position(game, args->text, first, entry->from + 1u);
-    const Position to = game_nest_position(game, args->text, last, entry->to);
-    entry->replace = (GameReplace){.put = entry->put + 1,
-                                   .length = bytes - 1ULL,
-                                   .from_line = from.line,
-                                   .from_column = from.col,
-                                   .to_line = to.line,
-                                   .to_column = to.col,
-                                   .ready = 1};
-}
-
 static int game_nest_written(const GameNestCfg *args)
 {
-    GameNestEntry entry = {.args = args, .order = nest_order(args)};
+    GameNestEntry entry = {.args = args, .order = nest_order(args), .frames = frames_view()};
     if (entry.order == NULL)
     {
         return 0;
@@ -5022,8 +4547,11 @@ static int game_nest_written(const GameNestCfg *args)
     {
         return 0;
     }
-    const int taken = game_replace_sent(&(GameReplaceCfg){
-        .key = args->key, .each = nest_built, .context = &entry, .replace = &entry.replace, .drag = VIEW_DRAG_BEGUN});
+    const int taken = game_replace_sent(&(GameReplaceCfg){.key = args->key,
+                                                          .each = game_nest_built,
+                                                          .context = &entry,
+                                                          .replace = &entry.replace,
+                                                          .drag = VIEW_DRAG_BEGUN});
     g_platform_guard->buf_release(entry.put, g_game_editor_owner);
     if (taken)
     {
@@ -5356,53 +4884,42 @@ static void game_nested_read(const GameNestedCfg *args)
     }
 }
 
-// 1 where the game of the last read has the instance `index`
-static int nested_found(unsigned int index)
+// the frames of the instances, from the world while the game plays
+static GameFrames frames_view(void)
 {
-    return (s_nested.game != NULL) && (index < s_nested.game->count.placements);
+    GameFrames frames = {.game = s_nested.game, .frame = s_nested.frame, .active = s_nested.active};
+    if (game_live_plays(&(GameLiveCfg){.index = 0u}))
+    {
+        frames.world = &s_live.runner->world;
+        frames.row = s_live.row;
+        frames.rows = s_live.runner->play.game.count.placements;
+        frames.share = s_live.share;
+    }
+    return frames;
 }
 
 int game_nested_frame(const GameNestedCfg *args)
 {
-    if (!nested_found(args->index))
-    {
-        return 0;
-    }
-    const GameLiveCfg live = {.index = args->index, .frame_out = args->frame_out};
-    if (game_live_plays(&live))
-    {
-        return game_live_frame(&live);
-    }
-    *args->frame_out = s_nested.frame[args->index];
-    return 1;
+    const GameFrames frames = frames_view();
+    return game_frames_frame(&frames, args->index, args->frame_out);
 }
 
 static int game_nested_inside(const GameNestedCfg *args)
 {
-    if (!nested_found(args->index))
-    {
-        *args->local_out = *args->frame;
-        return 1;
-    }
-    return EMBED_CALL(reddo2d_transform.in, Reddo2dTransformCfg, .parent = &s_nested.frame[args->index],
-                      .world = args->frame, .out = args->local_out);
+    const GameFrames frames = frames_view();
+    return game_frames_inside(&frames, args->index, args->frame, args->local_out);
 }
 
 static int game_nested_local(const GameNestedCfg *args)
 {
-    GameNestedCfg up = *args;
-    up.index = nested_found(args->index) ? s_nested.game->placements[args->index].parent : REDDO2D_NONE;
-    return game_nested_inside(&up);
+    const GameFrames frames = frames_view();
+    return game_frames_local(&frames, args->index, args->frame, args->local_out);
 }
 
 int game_nested_active(const GameNestedCfg *args)
 {
-    const GameLiveCfg live = {.index = args->index};
-    if (game_live_plays(&live))
-    {
-        return game_live_active(&live);
-    }
-    return nested_found(args->index) && (s_nested.active[args->index] != 0u);
+    const GameFrames frames = frames_view();
+    return game_frames_active(&frames, args->index);
 }
 
 // The View Options of the Scene (game_editor.h). The state is one static record, as that of the grid

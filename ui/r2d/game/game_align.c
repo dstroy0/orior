@@ -26,6 +26,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
+#include "game_frames.h"
+#include "game_nest_line.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 #include "verba_scribo/verba_scribo.h"
@@ -50,4 +52,52 @@ unsigned int game_align_command(const char *name)
 int game_align_named(const GameAlignCfg *args)
 {
     return game_align_command(args->name) < GAME_ALIGN_COMMANDS;
+}
+
+// The Transform in the room of the parent `index` at the mean place of its children, into `center`, from the frames
+// `frames`. 1, or 0 where it has no child
+int game_align_centered(const GameAlignCfg *args, const GameFrames *frames, GameAlignCenter *center)
+{
+    const Reddo2dGame *const game = &args->runner->play.game;
+    embed_i64 across = 0;
+    embed_i64 down = 0;
+    embed_i64 count = 0;
+    for (unsigned int at = args->index; at < game->count.placements; at += 1u)
+    {
+        Reddo2dTransform child = {0};
+        if ((game->placements[at].parent == args->index) && game_frames_frame(frames, at, &child))
+        {
+            across += child.x;
+            down += child.y;
+            count += 1;
+        }
+    }
+    *center = (GameAlignCenter){.game = game, .index = args->index, .frames = *frames};
+    if ((count == 0) || !game_frames_frame(frames, args->index, &center->frame))
+    {
+        return 0;
+    }
+    // a mean lies between the places of the children, which have 32 bits
+    center->frame.x = (embed_i32)(across / count);
+    center->frame.y = (embed_i32)(down / count);
+    return 1;
+}
+
+// The new place of the instance `at` inside its parent. The instance is the parent that moves or one of its children.
+// 1, or 0 where a parent with no area gives no way back
+int game_align_center_edited(const void *context, unsigned int at, GameNestEdit *edit_out)
+{
+    // Explicit cast reads the context as the parent that goes to the middle
+    const GameAlignCenter *const center = (const GameAlignCenter *)context;
+    Reddo2dTransform child = {0};
+    Reddo2dTransform local = {0};
+    const int reads =
+        (at == center->index)
+            ? game_frames_local(&center->frames, at, &center->frame, &local)
+            : (game_frames_frame(&center->frames, at, &child) &&
+               reddo2d_transform.in(&(Reddo2dTransformCfg){.parent = &center->frame, .world = &child, .out = &local}));
+    const Reddo2dTransform before = {.x = center->game->placements[at].x, .y = center->game->placements[at].y};
+    const Reddo2dTransform now = {.x = local.x, .y = local.y};
+    EMBED_CALL(game_nest_line_moved, GameNestLineCfg, .now = &now, .before = &before, .edit_out = edit_out);
+    return reads;
 }

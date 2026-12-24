@@ -26,6 +26,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
+#include "game_frames.h"
 #include "game_inspector.h"
 #include "game_nest_line.h"
 #include "memoria_operor/memoria_operor.h"
@@ -330,4 +331,137 @@ unsigned int game_create_near(const GameCreateCfg *args, unsigned int command)
     // a command past the global light changes an object, and a global light has no instance
     return (command == GAME_CREATE_CHILD) ? args->selected
                                           : ((command < GAME_CREATE_GLOBAL) ? args->adopter : REDDO2D_NONE);
+}
+
+#define GAME_CREATE_CASTER 7u
+
+static void create_place_put(const GameCreateEntry *entry, VerbaLinea *line);
+static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *args);
+
+// The place of a new instance as the two numbers of its line onto `line`. A child of the selection stands at the place
+// 0, 0 of it. A default parent with no area gives no way back from the room, and its child stands at 0, 0 too
+static void create_place_put(const GameCreateEntry *entry, VerbaLinea *line)
+{
+    const GameCreateCfg *const args = entry->args;
+    if (entry->near == REDDO2D_NONE)
+    {
+        mmgr_line_decimal_signed(line, args->place_x);
+        mmgr_line_ch(line, ' ');
+        mmgr_line_decimal_signed(line, args->place_y);
+        return;
+    }
+    Reddo2dTransform inside = {0};
+    if (entry->command != GAME_CREATE_CHILD)
+    {
+        // the camera keeps its middle from -32768 to 32767 (game_editor.c), and 16.16 takes that
+        Reddo2dTransform frame = {.x = (embed_i32)(args->place_x * 65536LL),
+                                  .y = (embed_i32)(args->place_y * 65536LL),
+                                  .xscale = REDDO2D_FIXED(1),
+                                  .yscale = REDDO2D_FIXED(1)};
+        EMBED_CALL(reddo2d_transform.turned, Reddo2dTransformCfg, .transform = &frame);
+        Reddo2dTransform local = {0};
+        const int goes = game_frames_inside(&entry->frames, entry->near, &frame, &local);
+        inside = goes ? local : inside;
+    }
+    statement_value_put(line, (double)inside.x / 65536.0);
+    mmgr_line_ch(line, ' ');
+    statement_value_put(line, (double)inside.y / 65536.0);
+}
+
+// a new instance of a new object, with its light where the command has the kind of one, after the last instance
+static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *args)
+{
+    const Reddo2dGame *const game = entry->args->game;
+    const GameCreateRow *const row = &s_create_commands[entry->command];
+    const Reddo2dHeadPlace *const head = &game->head[REDDO2D_HEAD_GAME];
+    const Reddo2dPlacement *const last =
+        (game->count.placements != 0u) ? &game->placements[game->count.placements - 1u] : NULL;
+    char name[REDDO2D_CHAIN_BYTES];
+    char light[REDDO2D_CHAIN_BYTES];
+    const int child = entry->near != REDDO2D_NONE;
+    char parent[REDDO2D_CHAIN_BYTES];
+    unsigned int named = 0u;
+    if (!game_create_names(game, row->name, name, (row->kind != NULL) ? light : NULL) ||
+        (child && !game_create_parent_name(entry, parent, &named)))
+    {
+        return;
+    }
+    VerbaLinea line = game_create_begun(
+        &entry->writes[0], game_create_line_end(args->text, args->length, (last != NULL) ? last->at : head->at,
+                                                (last != NULL) ? last->line : head->line));
+    if (row->kind != NULL)
+    {
+        mmgr_line_put(&line, "\nlight ");
+        mmgr_line_put(&line, light);
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_put(&line, row->kind);
+    }
+    if (entry->command == GAME_CREATE_SPRITE)
+    {
+        mmgr_line_put(&line, " sprite ");
+        mmgr_line_put(&line, game_create_sprite(entry->args));
+    }
+    mmgr_line_put(&line, "\nobject ");
+    mmgr_line_put(&line, name);
+    if (row->kind != NULL)
+    {
+        mmgr_line_put(&line, " light ");
+        mmgr_line_put(&line, light);
+    }
+    mmgr_line_put(&line, "\ninstance ");
+    mmgr_line_put(&line, name);
+    mmgr_line_ch(&line, ' ');
+    create_place_put(entry, &line);
+    if (child)
+    {
+        mmgr_line_put(&line, " parent ");
+        statement_name_put(&line, parent);
+    }
+    game_create_ended(entry, &line);
+    if (named != 0u)
+    {
+        const GameNestEdit edit = {.name = parent};
+        VerbaLinea over = game_create_line_begun(entry, args);
+        if (!game_create_line(entry, args, &edit, &over))
+        {
+            // the command ends with no text, as one with a text past its bound does
+            entry->count = 0u;
+            return;
+        }
+        game_create_ended(entry, &over);
+    }
+    *entry->args->kind_out = R2D_GAME_TREE_INSTANCE;
+    *entry->args->index_out = game->count.placements;
+}
+
+// the replaces of the command laid against the text, inside the call that reads it
+void game_create_read(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the write of the command
+    GameCreateEntry *const entry = (GameCreateEntry *)args->context;
+    const Reddo2dObject *const object = game_create_object(entry->args);
+    if (entry->command == GAME_CREATE_GLOBAL)
+    {
+        game_create_global(entry, args);
+    }
+    else if (entry->command < GAME_CREATE_GLOBAL)
+    {
+        create_instance(entry, args);
+    }
+    else if (entry->command == GAME_CREATE_LIGHT)
+    {
+        game_create_light(entry, args, object);
+    }
+    else if (entry->command == GAME_CREATE_CASTER)
+    {
+        game_create_caster(entry, args, object);
+    }
+    else
+    {
+        char group[16];
+        VerbaLinea line = mmgr_line_over(group, sizeof(group));
+        mmgr_line_decimal_signed(&line, (long long)game_create_composite(entry->args->game) + 1LL);
+        (void)mmgr_line_finish(&line);
+        game_create_key(entry, args, object, "composite", group);
+    }
 }

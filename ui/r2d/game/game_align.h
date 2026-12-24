@@ -11,11 +11,29 @@
 #ifndef R2D_GAME_ALIGN_H
 #define R2D_GAME_ALIGN_H
 #include "game_editor.h"
+#include "game_frames.h"
 
 // the place of the command `name` among the commands, GAME_ALIGN_COMMANDS where it is none of them
 unsigned int game_align_command(const char *name);
 
 // 1 where `name` is one of the commands, whether it has a use now or not. Else 0
 int game_align_named(const GameAlignCfg *args);
+
+// a parent that goes to the middle of its children, with its new Transform in the room and the frames of the instances
+typedef struct
+{
+    const Reddo2dGame *game;
+    unsigned int index;
+    Reddo2dTransform frame;
+    GameFrames frames;
+} GameAlignCenter;
+
+// The Transform in the room of the parent `index` at the mean place of its children, into `center`, from the frames
+// `frames`. 1, or 0 where it has no child
+int game_align_centered(const GameAlignCfg *args, const GameFrames *frames, GameAlignCenter *center);
+
+// The new place of the instance `at` inside its parent. The instance is the parent that moves or one of its children.
+// 1, or 0 where a parent with no area gives no way back
+int game_align_center_edited(const void *context, unsigned int at, GameNestEdit *edit_out);
 
 #endif

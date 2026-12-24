@@ -22,6 +22,7 @@ typedef struct
     char *put;
     size_t room;
     GameReplace replace;
+    const unsigned char *marked;
 } GameCreateParentEntry;
 
 // the end of the line of the instance `at`
@@ -35,5 +36,8 @@ void game_parent_measured(const EachTextLengthCfg *args);
 
 // the line of the new object and that of its instance onto `out`
 void game_parent_line_put(const GameCreateParentEntry *entry, VerbaLinea *out);
+
+// The lines built into the cell, inside the call that reads the text
+void game_parent_built(const EachTextLengthCfg *args);
 
 #endif

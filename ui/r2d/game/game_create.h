@@ -7,6 +7,7 @@
 #ifndef R2D_GAME_CREATE_H
 #define R2D_GAME_CREATE_H
 #include "game_editor.h"
+#include "game_frames.h"
 
 #define GAME_CREATE_CHILD 1u
 
@@ -47,6 +48,7 @@ typedef struct
     unsigned int near;
     GameCreateWrite writes[GAME_CREATE_WRITES];
     unsigned int count;
+    GameFrames frames;
 } GameCreateEntry;
 
 static const GameCreateRow s_create_commands[GAME_CREATE_COMMANDS] = {
@@ -121,5 +123,12 @@ int game_create_named(const GameCreateCfg *args);
 
 // the instance whose line the command `command` changes, or REDDO2D_NONE
 unsigned int game_create_near(const GameCreateCfg *args, unsigned int command);
+
+#define GAME_CREATE_SPRITE 3u
+
+#define GAME_CREATE_LIGHT 6u
+
+// the replaces of the command laid against the text, inside the call that reads it
+void game_create_read(const EachTextLengthCfg *args);
 
 #endif
