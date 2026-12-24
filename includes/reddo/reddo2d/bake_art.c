@@ -514,6 +514,14 @@ void bake_images_put(const Bake *bake)
                    .bytes = REDDO2D_CHAIN_BYTES);
         image->width = region->image.width;
         image->height = region->image.height;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = image->box, .val = 0u, .bytes = sizeof(image->box));
+        if ((region->kind == BAKE_SHAPES) && (region->document != NULL))
+        {
+            // shapes with no box here have no outline, and the bake draws them as it does each other one
+            (void)EMBED_CALL(reddo2d_svg_boxed, Reddo2dSvgPaintCfg, .document_read = region->document,
+                             .transform = {.scale_x = 1.0f, .scale_y = 1.0f}, .first_shape = region->first_shape,
+                             .shapes = region->shapes, .owner = bake->args->owner, .box_out = image->box);
+        }
     }
 }
 

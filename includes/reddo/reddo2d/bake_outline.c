@@ -24,8 +24,9 @@ static int outline_typed(unsigned int type)
 }
 
 // The four corners of the image of the region `at` into `places`, as places in the world, x and y of each. The first is
-// its left top corner, and the others follow round it. A region that leaves out its size takes the size of its image.
-// The answer is the count of the corners, 0 for a region whose image has no size
+// its left top corner, and the others follow round it. A region that leaves out its size takes the size of its image,
+// and a region of inline shapes the box of those. The answer is the count of the corners, 0 for a region whose image
+// has no size
 static unsigned int outline_region(const Reddo2dBakeCfg *args, unsigned int at, float *places)
 {
     static const double s_corners[8] = {-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5};
@@ -39,8 +40,14 @@ static unsigned int outline_region(const Reddo2dBakeCfg *args, unsigned int at, 
     const int wide = (region->given & (1u << REDDO2D_ATTACHMENT_WIDTH)) != 0u;
     const int tall = (region->given & (1u << REDDO2D_ATTACHMENT_HEIGHT)) != 0u;
     const double *const value = region->value;
-    const double width = wide ? value[REDDO2D_ATTACHMENT_WIDTH] : (own ? (double)image->width : 0.0);
-    const double height = tall ? value[REDDO2D_ATTACHMENT_HEIGHT] : (own ? (double)image->height : 0.0);
+    const int drawn = own && !(wide && tall) && (image->box[2] > 0.0f) && (image->box[3] > 0.0f);
+    const double size[2] = {wide ? value[REDDO2D_ATTACHMENT_WIDTH] : (own ? (double)image->width : 0.0),
+                            tall ? value[REDDO2D_ATTACHMENT_HEIGHT] : (own ? (double)image->height : 0.0)};
+    const double width = drawn ? (double)image->box[2] : size[0];
+    const double height = drawn ? (double)image->box[3] : size[1];
+    // the middle of an image is the place of the region, and inline shapes keep their own places
+    const double middle[2] = {drawn ? ((double)image->box[0] + (0.5 * width)) : 0.0,
+                              drawn ? ((double)image->box[1] + (0.5 * height)) : 0.0};
     if ((width <= 0.0) || (height <= 0.0))
     {
         return 0u;
@@ -51,8 +58,8 @@ static unsigned int outline_region(const Reddo2dBakeCfg *args, unsigned int at, 
     const Reddo2dPoseBone *const bone = &args->pose_read->bones[skeleton->slots[region->slot].bone];
     for (unsigned int corner = 0u; corner < OUTLINE_CORNERS; corner += 1u)
     {
-        const double across = s_corners[2u * corner] * width * value[REDDO2D_ATTACHMENT_SCALE_X];
-        const double down = s_corners[(2u * corner) + 1u] * height * value[REDDO2D_ATTACHMENT_SCALE_Y];
+        const double across = (middle[0] + (s_corners[2u * corner] * width)) * value[REDDO2D_ATTACHMENT_SCALE_X];
+        const double down = (middle[1] + (s_corners[(2u * corner) + 1u] * height)) * value[REDDO2D_ATTACHMENT_SCALE_Y];
         // the places of a region are far inside the range of a float
         const float x = (float)(value[REDDO2D_ATTACHMENT_X] + (cosine * across) - (sine * down));
         const float y = (float)(value[REDDO2D_ATTACHMENT_Y] + (sine * across) + (cosine * down));

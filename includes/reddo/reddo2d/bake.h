@@ -71,12 +71,14 @@ typedef struct
 } Reddo2dBakeOutline;
 
 // The image of an attachment: its name and its size in pixels. The name is the `path` of the attachment. A group of the
-// art has the size of its covered pixels. The size is 0 by 0 for an attachment with no image
+// art has the size of its covered pixels. The size is 0 by 0 for an attachment with no image. `box` is the box of the
+// inline shapes of a region: x, y, width and height in the units of the attachment. It is all 0 for another attachment
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int width;
     unsigned int height;
+    float box[4];
 } Reddo2dBakeImage;
 
 // The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each. Where

@@ -395,6 +395,89 @@ static void paint_raster_put(const SvgPaint *paint, Raster *raster, unsigned int
     }
 }
 
+// The box of `outline` joined to the box from `least` to `most`, x and y of each. `found` is 0 before the first one
+static void paint_box_joined(const VectorOutline *outline, float *least, float *most, unsigned int *found)
+{
+    if (outline->points_count == 0u)
+    {
+        return;
+    }
+    float part[4];
+    svg_outline_box(outline, part);
+    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+    {
+        const float from = part[axis];
+        const float to = part[axis] + part[axis + 2u];
+        least[axis] = (*found != 0u) ? arith_min_f32(least[axis], from) : from;
+        most[axis] = (*found != 0u) ? arith_max_f32(most[axis], to) : to;
+    }
+    *found = 1u;
+}
+
+unsigned int reddo2d_svg_boxed(const Reddo2dSvgPaintCfg *args)
+{
+    const Reddo2dSvgDocument *const document = args->document_read;
+    float least[2] = {0.0f, 0.0f};
+    float most[2] = {0.0f, 0.0f};
+    unsigned int found = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->box_out, .val = 0, .bytes = 4u * sizeof(float));
+    void *const cell = g_platform_guard->temporary_buf_alloc((size_t)svg_work_bytes(document), args->owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    SvgPaintWork *const work = svg_work_laid(document, cell);
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = args->first_shape; (answer == REDDO2D_READ) && (at < (args->first_shape + args->shapes));
+         at += 1u)
+    {
+        const Reddo2dSvgShape *const shape = &document->shapes[at];
+        const Reddo2dSvgStyle *const style = &shape->style;
+        if ((style->visible == 0u) || (shape->kind == REDDO2D_SVG_TEXT))
+        {
+            continue;
+        }
+        VectorOutline outline = svg_work_outline(work, 0u);
+        VectorOutline line = svg_work_outline(work, 1u);
+        const SvgOutlineCtx made = {.document = document, .shape = shape, .outline = &outline, .pixels = 1.0f};
+        answer = svg_outline_made(&made);
+        const int image = shape->kind == REDDO2D_SVG_IMAGE;
+        const int stroked = !image && (style->stroke.kind != REDDO2D_SVG_PAINT_NONE) && (style->stroke_width > 0.0f);
+        if ((answer == REDDO2D_READ) && stroked)
+        {
+            const unsigned int whole =
+                EMBED_CALL(vector_outline.stroke, VectorCfg, .outline_read = &outline, .outline = &line,
+                           .line_width = style->stroke_width, .cap = style->cap, .join = style->join,
+                           .miter_limit = style->miter_limit, .dashes = style->dashes, .dash_count = style->dash_count,
+                           .dash_offset = style->dash_offset, .pixels = 1.0f);
+            answer = (whole == VECTOR_FULL) ? REDDO2D_TABLE_FULL : REDDO2D_READ;
+        }
+        VectorTransform into = SVG_IDENTITY;
+        EMBED_CALL(reddo2d_svg_multiplied, Reddo2dSvgValueCfg, .first = args->transform, .then = shape->transform,
+                   .transform_out = &into);
+        const int filled = image || ((style->fill.kind != REDDO2D_SVG_PAINT_NONE) && (shape->kind != REDDO2D_SVG_LINE));
+        if ((answer == REDDO2D_READ) && filled)
+        {
+            EMBED_CALL(vector_outline.transform, VectorCfg, .outline = &outline, .transform = into);
+            paint_box_joined(&outline, least, most, &found);
+        }
+        if ((answer == REDDO2D_READ) && stroked)
+        {
+            EMBED_CALL(vector_outline.transform, VectorCfg, .outline = &line, .transform = into);
+            paint_box_joined(&line, least, most, &found);
+        }
+    }
+    g_platform_guard->buf_release(cell, args->owner);
+    if (answer == REDDO2D_READ)
+    {
+        args->box_out[0] = least[0];
+        args->box_out[1] = least[1];
+        args->box_out[2] = most[0] - least[0];
+        args->box_out[3] = most[1] - least[1];
+    }
+    return answer;
+}
+
 unsigned long long reddo2d_svg_room(const Reddo2dSvgDocument *document, unsigned int width, unsigned int height)
 {
     // First comes the work, then the cover, a word for each pixel. Last come a row of words, and a byte for each of its

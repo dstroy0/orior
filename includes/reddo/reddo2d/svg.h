@@ -500,7 +500,13 @@ struct Reddo2dSvgPaintCfg
     unsigned int *shape_out;
     unsigned int premultiplied;
     void *room;
+    float *box_out;
 };
+
+// The box of the run of shapes through `transform`, x, y, width and height into `box_out` (svg_paint.c). It holds the
+// fills and the strokes that the paint draws. A text and a layer add nothing to it. The box is all 0 where the run
+// draws nothing. The answer is REDDO2D_READ, REDDO2D_NO_CELL, or REDDO2D_TABLE_FULL for an outline past its room
+unsigned int reddo2d_svg_boxed(const Reddo2dSvgPaintCfg *args);
 
 // the bytes of the room of a paint of `document` over a raster of `width` by `height` pixels (svg_paint.c)
 unsigned long long reddo2d_svg_room(const Reddo2dSvgDocument *document, unsigned int width, unsigned int height);

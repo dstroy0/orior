@@ -6115,6 +6115,34 @@ static void item_drop_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
               "one undo takes the paste back, and one more the drag");
 }
 
+// A press on inline shapes whose region gives no size. Their box is the outline that takes the press
+static void drawing_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_dot[] = "skeleton dot\n"
+                                "x -8\ny -8\nsize 16 16\nfps 2\n"
+                                "bone root\n"
+                                "slot root.dot attachment dot\n"
+                                "skin default\n"
+                                "attachment root.dot.dot region\n"
+                                "circle 5 -5 2 color ff0000ff\n"
+                                "end\n"
+                                "end\n";
+    file_written("skel/dot.skeleton", s_dot);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/dot.skeleton", key_text);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/dot.skeleton", .joined = path);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_dot, 1ULL);
+    (void)editor_stepped(key, path);
+    (void)arm_pressed(work, frame, glyphs, 0.5f, 5.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(slot_picks() == 0ULL, "a press beside inline shapes selects nothing");
+    (void)arm_pressed(work, frame, glyphs, 5.0f, -5.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(slot_picks() == 1ULL, "a press on inline shapes with no size selects their attachment");
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -8722,6 +8750,7 @@ int program_main(int word_count, char **words)
     selects_checked(&work, &frame, &glyphs);
     bones_checked(&work, &frame, &glyphs);
     items_checked(&work, &frame, &glyphs);
+    drawing_checked(&work, &frame, &glyphs);
     slotted_checked(&work, &frame, &glyphs);
     tree_edit_checked(&work, &frame, &glyphs);
     rows_checked(&work, &frame, &glyphs);

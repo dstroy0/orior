@@ -9,6 +9,7 @@
 // take the colors of Spine
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
+#include "../../../../../../includes/reddo/reddo2d/svg_file.h"
 #include "../../../ui/cli/cli_check.h"
 
 // the cell of the tables of the check, at the alignment of a double
@@ -137,6 +138,53 @@ static void outlines_checked(void)
     static const float corners[8] = {12.0f, -4.0f, 28.0f, -4.0f, 28.0f, 4.0f, 12.0f, 4.0f};
     cli_check((outlines[3].count == 4u) && places_are(places + 26u, corners, 4u),
               "the outline of a region is the corners of its image round its place");
+    images[3].width = 0u;
+    images[3].height = 0u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = images[3].box, .src = ((const float[4]){1.0f, -3.0f, 4.0f, 2.0f}),
+               .bytes = sizeof(images[3].box));
+    EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .scale = 2u,
+               .images_read = images, .images = 8u, .outlines_out = outlines, .places_out = places);
+    static const float drawing[8] = {22.0f, -6.0f, 30.0f, -6.0f, 30.0f, -2.0f, 22.0f, -2.0f};
+    cli_check((outlines[3].count == 4u) && places_are(places + 26u, drawing, 4u),
+              "the outline of inline shapes is the corners of their box, where they are drawn");
+}
+
+// The box of a run of shapes. The first group has a square and a line with a stroke, and the second has nothing to draw
+static void boxes_checked(void)
+{
+    static const char s_art[] = "<svg xmlns=\"http://www.w3.org/2000/svg\">"
+                                "<g id=\"drawn\"><rect x=\"1\" y=\"2\" width=\"4\" height=\"4\"/>"
+                                "<line x1=\"5\" y1=\"8\" x2=\"9\" y2=\"8\" stroke=\"#fff\" stroke-width=\"2\"/></g>"
+                                "<g id=\"none\"><rect x=\"1\" y=\"2\" width=\"4\" height=\"4\" fill=\"none\"/></g>"
+                                "</svg>";
+    static Reddo2dSvgFile s_file;
+    unsigned int line = 0u;
+    // the text of the check is a few hundred bytes
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_art, .length = (unsigned int)sizeof(s_art) - 1u,
+                   .file = &s_file, .owner = g_view_owner, .line_out = &line);
+    cli_check((answer == REDDO2D_READ) && (s_file.document.groups_count == 2u), "the art of two groups reads");
+    if (answer != REDDO2D_READ)
+    {
+        return;
+    }
+    float box[2][4];
+    unsigned int read = REDDO2D_READ;
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        const Reddo2dSvgGroup *const group = &s_file.document.groups[at];
+        const unsigned int boxed =
+            EMBED_CALL(reddo2d_svg_boxed, Reddo2dSvgPaintCfg, .document_read = &s_file.document,
+                       .transform = {.scale_x = 2.0f, .scale_y = 1.0f}, .first_shape = group->first_shape,
+                       .shapes = group->shapes, .owner = g_view_owner, .box_out = box[at]);
+        read = (read == REDDO2D_READ) ? boxed : read;
+    }
+    static const float drawn[4] = {2.0f, 2.0f, 16.0f, 7.0f};
+    static const float none[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    cli_check((read == REDDO2D_READ) && places_are(box[0], drawn, 2u),
+              "the box of a run holds its fills and the width of its strokes, through the transform");
+    cli_check(places_are(box[1], none, 2u), "a run that draws nothing has an empty box");
+    EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &s_file, .owner = g_view_owner);
 }
 
 int program_main(int word_count, char **words)
@@ -145,5 +193,6 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     outlines_checked();
+    boxes_checked();
     return cli_on_check();
 }
