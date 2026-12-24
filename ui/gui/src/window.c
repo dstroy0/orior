@@ -215,11 +215,6 @@ static void window_plugin_panels(const GuiWindowCtx *args);
 // The paints of the grounds of `window` that ended, shown in the step of each pass, each with a frame owed. The end of
 // a paint wakes the window, and the pass that it wakes runs no tick (window_ground.c)
 static void window_ground_step(const GuiWindowCtx *args);
-static void window_macro_bindings_read(const GuiWindowCtx *args);
-static const char *window_macro_keyed(const GuiWindowCtx *args);
-static int window_edit_is(const GuiWindowCtx *args);
-static void window_macro_recorded(const GuiWindowCtx *args);
-static int window_edit_run(const GuiWindowCtx *args);
 static void window_panels_take(const GuiWindowCtx *args);
 static void window_panels_hide(const GuiWindowCtx *args);
 static void window_editing(const GuiWindowCtx *args);
@@ -247,7 +242,6 @@ static int window_item_disabled(const CommandLineItem *item);
 static int window_item_checked(const CommandLineItem *item);
 static void window_reader_menus_read(const GuiWindowCtx *args);
 static void window_reader_bar_follow(const GuiWindowCtx *args);
-static void window_clipboard_put(const GuiWindowCtx *args);
 static void window_rename_accepted(const GuiWindowCtx *args);
 static int window_command_run(const GuiWindowCtx *args);
 static int window_command_named(const char *command, const char *const *words, unsigned int count);
@@ -297,9 +291,6 @@ static WindowWindow *s_window;
 static CliViewPanes s_window_panes;
 
 static embed_atomic_u32 s_window_colored;
-
-// whether Column Selection Mode is on, as its switch and the settings set it
-static int s_window_column_mode;
 
 static void (*s_window_woken)(void);
 
@@ -2357,12 +2348,6 @@ static int window_command_run(const GuiWindowCtx *args)
         // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_edit_is, GuiWindowCtx, .name = name))
-    {
-        ran = EMBED_CALL(window_edit_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                         .count = args->count);
-        window->pending = 1;
-    }
     else if (EMBED_CALL(window_split_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
     {
@@ -3040,332 +3025,7 @@ void gui_window_dialog_input(const GuiWindowInputTypeCfg *args)
                                        .input = args->input));
 }
 
-// The macros, the layout of the status bar, and the commands of the Edit menu
-
-// The keys bound to retained macros, each saved as `keys.macro.` and the macro's name. The window reads them at its
-// start and keeps them as the reader binds them. A key press reads them here and not from the disk. Each binding is the
-// macro's name and its keys, at most GUI_WINDOW_MACRO_BOUND of them
-#define GUI_WINDOW_MACRO_KEYS_KEY "keys.macro."
-#define GUI_WINDOW_MACRO_BOUND 32u
-typedef struct
-{
-    char name[NAME_MAX_LEN];
-    char keys[NAME_MAX_LEN];
-} GuiMacroBinding;
-static GuiMacroBinding s_macro_bound[GUI_WINDOW_MACRO_BOUND];
-static unsigned int s_macro_bound_count;
-
-// The macro `name` bound to the keys `value`, or its binding taken out where `value` is NULL or empty. 1, or 0 where
-// the bindings are full or a text passes its bound
-EMBED_INLINE int window_macro_bind(const GuiWindowCtx *args)
-{
-    unsigned int at = 0u;
-    while ((at < s_macro_bound_count) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = s_macro_bound[at].name, .other = args->name, .cap = NAME_MAX_LEN}))
-    {
-        at += 1u;
-    }
-    if ((args->value == NULL) || (args->value[0] == '\0'))
-    {
-        if (at < s_macro_bound_count)
-        {
-            s_macro_bound_count -= 1u;
-            s_macro_bound[at] = s_macro_bound[s_macro_bound_count];
-        }
-        return 1;
-    }
-    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = NAME_MAX_LEN});
-    const unsigned long long keys_length = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = NAME_MAX_LEN});
-    if ((at == GUI_WINDOW_MACRO_BOUND) || (name_length >= NAME_MAX_LEN) || (keys_length >= NAME_MAX_LEN))
-    {
-        return 0;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = s_macro_bound[at].name, .src = args->name, .bytes = name_length + 1ULL});
-    memor.cpy(&(MemoriaCfg){.dst = s_macro_bound[at].keys, .src = args->value, .bytes = keys_length + 1ULL});
-    s_macro_bound_count += (at == s_macro_bound_count) ? 1u : 0u;
-    return 1;
-}
-
-// the bindings read from the saved `entries`, the ones before forgotten
-static void window_macro_bindings_read(const GuiWindowCtx *args)
-{
-    s_macro_bound_count = 0u;
-    for (unsigned int at = 0u; at < args->entries->count; at += 1u)
-    {
-        char key[PATH_MAX_LEN];
-        char value[NAME_MAX_LEN];
-        const char *const read =
-            state_entry_key(&(StateEntryCfg){.entries = args->entries, .at = at, .out = key, .capacity = sizeof(key)});
-        if ((read == NULL) ||
-            !cellul.starts(&(CatenaFinitaCfg){.src = read, .other = GUI_WINDOW_MACRO_KEYS_KEY, .cap = PATH_MAX_LEN}))
-        {
-            continue;
-        }
-        const char *const keys = state_entry_value(
-            &(StateEntryCfg){.entries = args->entries, .key = read, .out = value, .capacity = sizeof(value)});
-        (void)EMBED_CALL(window_macro_bind, GuiWindowCtx, .name = read + sizeof(GUI_WINDOW_MACRO_KEYS_KEY) - 1u,
-                         .value = keys);
-    }
-}
-
-// the retained macro whose keys are the key `name`, NULL for none
-static const char *window_macro_keyed(const GuiWindowCtx *args)
-{
-    for (unsigned int at = 0u; at < s_macro_bound_count; at += 1u)
-    {
-        if (menus_keys_name(&(MenusCfg){.keys = s_macro_bound[at].keys, .name = args->name}))
-        {
-            return s_macro_bound[at].name;
-        }
-    }
-    return NULL;
-}
-
-// the Edit menu's commands run here: whether `name` is one
-static int window_edit_is(const GuiWindowCtx *args)
-{
-    static const char *const s_edit_commands[] = {"macro-record", "macro-play", "macro-retain", "macro-forget",
-                                                  "macro-keys"};
-    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_edit_commands,
-                      .count = sizeof(s_edit_commands) / sizeof(s_edit_commands[0]));
-}
-
-// A key or a text the view takes, put as a line of the macro while a macro records and no record plays. `key` is the
-// line's type, `key` or `text`, and `name` its `row` bytes, with a backslash and a line break escaped. A record the
-// macro's bytes cannot hold ends the macro
-static void window_macro_recorded(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (!window->macro_recording || window->macro_playing)
-    {
-        return;
-    }
-    VerbaLinea line = {window->macro + window->macro_length, (sizeof(window->macro) - 1u) - window->macro_length, 0ULL};
-    mmgr_line_put(&line, args->key);
-    mmgr_line_ch(&line, ' ');
-    for (unsigned long long at = 0ULL; at < args->row; at += 1ULL)
-    {
-        const char byte = args->name[at];
-        if (byte == '\\')
-        {
-            mmgr_line_put(&line, "\\\\");
-        }
-        else if (byte == '\n')
-        {
-            mmgr_line_put(&line, "\\n");
-        }
-        else
-        {
-            mmgr_line_ch(&line, byte);
-        }
-    }
-    mmgr_line_ch(&line, '\n');
-    if (!mmgr_line_ok(&line))
-    {
-        window->macro_recording = 0;
-        notice_post(&(NoticesCfg){.text = command_line_message("macro.full"), .failed = 1});
-        window->macro[window->macro_length] = '\0';
-        return;
-    }
-    window->macro_length += line.at;
-    window->macro[window->macro_length] = '\0';
-}
-
-// the macro `name`, `row` bytes of lines, played once: each `key` line's name sent to the view as a key, each `text`
-// line's bytes typed, the escapes undone
-EMBED_INLINE void window_macro_played(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const text = args->name;
-    const unsigned long long size = args->row;
-    window->macro_playing = 1;
-    unsigned long long at = 0ULL;
-    while (at < size)
-    {
-        const unsigned long long end = at + EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                       .text = text + at, .at = 0ULL, .size = size - at, .set = "\n");
-        const int keyed = cellul.starts(&(CatenaFinitaCfg){.src = text + at, .other = "key ", .cap = end - at});
-        const int typed = cellul.starts(&(CatenaFinitaCfg){.src = text + at, .other = "text ", .cap = end - at});
-        unsigned long long read = at + (keyed ? 4ULL : 5ULL);
-        char line[GUI_WINDOW_MACRO_BYTES];
-        unsigned long long length = 0ULL;
-        // the bytes up to each backslash copied whole, the byte after it its escape: n a line feed, any other itself
-        while ((keyed || typed) && (read < end))
-        {
-            const unsigned long long plain =
-                EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text + read, .at = 0ULL,
-                           .size = end - read, .set = "\\");
-            memor.cpy(&(MemoriaCfg){.dst = line + length, .src = text + read, .bytes = plain});
-            length += plain;
-            read += plain;
-            if (read < end)
-            {
-                const int escaped = (read + 1ULL < end);
-                line[length] = escaped ? ((text[read + 1ULL] == 'n') ? '\n' : text[read + 1ULL]) : text[read];
-                length += 1ULL;
-                read += escaped ? 2ULL : 1ULL;
-            }
-        }
-        line[length] = '\0';
-        if (keyed)
-        {
-            EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = line, .on = 0);
-        }
-        else if (typed)
-        {
-            const ViewInput input = {.type = VIEW_TEXT, .text = line, .length = length};
-            EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
-            EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &input, .edited = 1);
-        }
-        at = end + 1ULL;
-    }
-    window->macro_playing = 0;
-}
-
-// the macro commands of the Edit menu run. 1 where the command ran
-static int window_edit_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const char *const first = (args->count != 0u) ? args->words[0] : NULL;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "macro-record"))
-    {
-        // the macro starts, and the last macro goes; or the macro ends
-        if (window->macro_recording)
-        {
-            window->macro_recording = 0;
-            notice_post(&(NoticesCfg){.text = command_line_message("macro.recorded"), .failed = 0});
-        }
-        else
-        {
-            window->macro_length = 0ULL;
-            window->macro[0] = '\0';
-            window->macro_recording = 1;
-            notice_post(&(NoticesCfg){.text = command_line_message("macro.recording"), .failed = 0});
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "macro-play"))
-    {
-        // the words: a number is the times to play, any other word names a retained macro; neither plays the last once
-        unsigned long long times = 1ULL;
-        const char *retained_name = NULL;
-        for (unsigned int at = 0u; at < args->count; at += 1u)
-        {
-            const char *const given = args->words[at];
-            const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = given, .cap = PATH_MAX_LEN});
-            unsigned long long end = 0ULL;
-            const unsigned long long number =
-                EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = given, .at = 0ULL, .size = size, .end = &end);
-            if ((size != 0ULL) && (end == size))
-            {
-                times = number;
-            }
-            else
-            {
-                retained_name = given;
-            }
-        }
-        StateEntries entries = {NULL, g_view_owner, 0u};
-        char retained_text[GUI_WINDOW_MACRO_BYTES];
-        const char *text = window->macro;
-        unsigned long long size = window->macro_length;
-        if (retained_name != NULL)
-        {
-            char folder[PATH_MAX_LEN];
-            char key[PATH_MAX_LEN];
-            VerbaLinea keyed = {key, sizeof(key), 0ULL};
-            mmgr_line_put(&keyed, GUI_WINDOW_MACRO_KEY);
-            mmgr_line_put(&keyed, retained_name);
-            (void)mmgr_line_finish(&keyed);
-            if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
-            {
-                entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-            }
-            text = state_entry_value(&(StateEntryCfg){
-                .entries = &entries, .key = key, .out = retained_text, .capacity = sizeof(retained_text)});
-            size = (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = GUI_WINDOW_MACRO_BYTES}) : 0ULL;
-        }
-        if ((text == NULL) || (size == 0ULL))
-        {
-            notice_post(&(NoticesCfg){.text = (retained_name != NULL)
-                                                  ? command_line_message("window-notice.no-macro-named")
-                                                  : command_line_message("window-notice.no-macro"),
-                                      .failed = 1});
-            state_entries_release(&(StateEntriesCfg){.entries = &entries});
-            return 0;
-        }
-        for (unsigned long long played = 0ULL; played < times; played += 1ULL)
-        {
-            EMBED_CALL(window_macro_played, GuiWindowCtx, .window = window, .name = text, .row = size);
-        }
-        state_entries_release(&(StateEntriesCfg){.entries = &entries});
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "macro-retain"))
-    {
-        if (first == NULL)
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        if (window->macro_length == 0ULL)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("macro.none"), .failed = 1});
-            return 0;
-        }
-        char key[PATH_MAX_LEN];
-        VerbaLinea keyed = {key, sizeof(key), 0ULL};
-        mmgr_line_put(&keyed, GUI_WINDOW_MACRO_KEY);
-        mmgr_line_put(&keyed, first);
-        (void)mmgr_line_finish(&keyed);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = window->macro);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "macro-forget"))
-    {
-        // the macro retained under the name taken out of the settings
-        if (first == NULL)
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        char key[PATH_MAX_LEN];
-        VerbaLinea keyed = {key, sizeof(key), 0ULL};
-        mmgr_line_put(&keyed, GUI_WINDOW_MACRO_KEY);
-        mmgr_line_put(&keyed, first);
-        (void)mmgr_line_finish(&keyed);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = NULL);
-        // a macro forgotten takes its keys with it
-        keyed.at = 0ULL;
-        mmgr_line_put(&keyed, GUI_WINDOW_MACRO_KEYS_KEY);
-        mmgr_line_put(&keyed, first);
-        (void)mmgr_line_finish(&keyed);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = NULL);
-        (void)EMBED_CALL(window_macro_bind, GuiWindowCtx, .name = first, .value = NULL);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "macro-keys"))
-    {
-        // the retained macro bound to the keys of the second word, or its keys taken off where it has none
-        if (first == NULL)
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        const char *const keys = (args->count >= 2u) ? args->words[1] : NULL;
-        char key[PATH_MAX_LEN];
-        VerbaLinea keyed = {key, sizeof(key), 0ULL};
-        mmgr_line_put(&keyed, GUI_WINDOW_MACRO_KEYS_KEY);
-        mmgr_line_put(&keyed, first);
-        if ((mmgr_line_finish(&keyed) == 0ULL) ||
-            !EMBED_CALL(window_macro_bind, GuiWindowCtx, .name = first, .value = keys))
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("macro.keys-full"), .failed = 1});
-            return 0;
-        }
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = keys);
-        return 1;
-    }
-    return 0;
-}
+// The layout of the status bar
 
 // The floated tool's system window on the view's thread. View, Open Tool Window in a Window, moves
 // one tool's pane out of the main window into a window of its own. The pane keeps its state, and draws through its
@@ -6126,8 +5786,7 @@ void window_text(const InputHandlerCfg *args)
         return;
     }
     const ViewInput typed = {.type = VIEW_TEXT, .text = args->input->text, .length = args->input->size};
-    EMBED_CALL(window_macro_recorded, GuiWindowCtx, .window = window, .key = "text", .name = args->input->text,
-               .row = args->input->size);
+    cli_macro_commands_taken(&typed);
     EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
     servers_panels_text(&(ServersPanelsCfg){.text = args->input->text, .length = args->input->size});
     EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &typed, .edited = 1);
@@ -7590,6 +7249,11 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_tool_wish_done(args);
     window_symbol_wish_done(args);
     window_history_wish_done(args);
+    if (cli_macro_commands_played_taken())
+    {
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+    }
     window_theme_wish_done(args);
     window_saved_done(window);
     window_opens_done(args);
@@ -7673,8 +7337,7 @@ static void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_COLUMN_KEY))
     {
-        s_window_column_mode = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-        window->editor.column = s_window_column_mode;
+        window->editor.column = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SMOOTH_KEY))
     {
@@ -8450,7 +8113,7 @@ static void window_key_take(const GuiWindowCtx *args)
         return;
     }
     // a retained macro bound to the keys plays once
-    const char *const macro = EMBED_CALL(window_macro_keyed, GuiWindowCtx, .name = name);
+    const char *const macro = cli_macro_commands_keyed(name);
     if (macro != NULL)
     {
         const char *const words[1] = {macro};
@@ -8478,8 +8141,7 @@ static void window_key_take(const GuiWindowCtx *args)
         return;
     }
     const ViewInput keyed = {.type = EDITOR_VIEW_KEY, .name = name};
-    EMBED_CALL(window_macro_recorded, GuiWindowCtx, .window = window, .key = "key", .name = name,
-               .row = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = GUI_WINDOW_MACRO_BYTES}));
+    cli_macro_commands_taken(&keyed);
     EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 1);
     EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &keyed, .edited = 1);
 }
@@ -8605,7 +8267,7 @@ static void window_start_called(const GuiWindowCfg *args)
         entries_read = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     }
     const StateEntries *const entries = &entries_read;
-    EMBED_CALL(window_macro_bindings_read, GuiWindowCtx, .entries = entries);
+    cli_macro_commands_read(entries);
     EMBED_CALL(cli_view_layout.status_read, CliViewLayoutCfg, .entries = entries);
     cli_project_commands_begin(args->woken);
     cli_project_commands_mounted();
@@ -9627,172 +9289,6 @@ static void window_frame_telemetry(const GuiWindowCtx *args)
                .length = mmgr_line_finish(&line));
 }
 
-// the UTF-16 units of `length` bytes of `text`, a character past the basic plane two of them
-EMBED_INLINE unsigned long long window_units(const GuiWindowCtx *args)
-{
-    unsigned long long units = 0ULL;
-    for (unsigned long long at = 0ULL; at < args->row;)
-    {
-        unsigned long long step = 0ULL;
-        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->name, .at = at,
-                                                  .size = args->row, .length = &step);
-        units += (character >= 0x10000u) ? 2ULL : 1ULL;
-        at += (step != 0ULL) ? step : 1ULL;
-    }
-    return units;
-}
-
-// The block of Column Selection Mode set. The cursor goes at `place`. The anchor goes at the unit of `place` on the
-// line `row`, and the selection runs between
-EMBED_INLINE void window_block_set(const GuiWindowCtx *args)
-{
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
-                     .input = &(ViewInput){.type = VIEW_POSITION, .row = args->row, .column = args->place->col},
-                     .err_msg = &err_msg);
-    (void)EMBED_CALL(
-        view_input_table.input, ViewInputCfg, .key = key,
-        .input = &(ViewInput){.type = VIEW_POSITION, .row = args->place->line, .column = args->place->col, .shift = 1},
-        .err_msg = &err_msg);
-}
-
-// A block's copy into the clipboard: each line's span of the block as UTF-8, the lines joined by a line end. Where
-// `on`, the block's spans then go, as Cut takes them. The text is in a cell of the temporary tier for this call alone
-EMBED_INLINE void window_block_copied(const GuiWindowCtx *args)
-{
-    const ViewFrame *const frame = args->window_read->editor.frame;
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    const unsigned long long first =
-        (frame->anchor.line < frame->cursor.line) ? frame->anchor.line : frame->cursor.line;
-    const unsigned long long last = (frame->anchor.line < frame->cursor.line) ? frame->cursor.line : frame->anchor.line;
-    const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
-    const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
-    // a unit takes 3 bytes of UTF-8 at most, and each line its end
-    const unsigned long long bytes = ((last - first + 1ULL) * (((high - low) * 3ULL) + 1ULL)) + 1ULL;
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
-    unsigned short *const units =
-        g_platform_guard->temporary_buf_alloc(((high - low) + 1ULL) * sizeof(unsigned short), g_view_owner);
-    if ((text != NULL) && (units != NULL))
-    {
-        VerbaLinea out = {text, bytes, 0ULL};
-        for (unsigned long long line = first; line <= last; line += 1ULL)
-        {
-            unsigned long long count = 0ULL;
-            (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = line, .count = &count,
-                             .dst = units, .capacity = high - low, .from = low);
-            const unsigned long long taken =
-                (count > low) ? (((count - low) < (high - low)) ? (count - low) : (high - low)) : 0ULL;
-            EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = units, .count = taken,
-                       .out = &out);
-            mmgr_line_put(&out, (line < last) ? "\n" : "");
-        }
-        EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = (mmgr_line_finish(&out) != 0ULL) ? text : "");
-    }
-    g_platform_guard->buf_release(units, g_view_owner);
-    g_platform_guard->buf_release(text, g_view_owner);
-}
-
-// The input `view_input` taken by the block of Column Selection Mode, a selection across lines while the mode is on.
-// Text typed goes over each line's span, with spaces before it on a line shorter than the block's left. Backspace and
-// Delete take a block's spans, or one unit before or after a block of no width. Copy and Cut take the block's spans
-// into the clipboard. The edits go in as one step, and the block then stands after the text typed. 1 where the block
-// took the input
-EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
-{
-    const ViewInput *const input = args->view_input;
-    const ViewFrame *const frame = args->window_read->editor.frame;
-    if (!s_window_column_mode || (frame == NULL) || (frame->anchor.line == frame->cursor.line))
-    {
-        return 0;
-    }
-    const int typed = input->type == VIEW_TEXT;
-    const int keyed = input->type == EDITOR_VIEW_KEY;
-    const int back = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Backspace");
-    const int forward = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Delete");
-    const int copy = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Mod+C");
-    const int cut = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Mod+X");
-    if (!typed && !back && !forward && !copy && !cut)
-    {
-        return 0;
-    }
-    if (copy || cut)
-    {
-        EMBED_CALL(window_block_copied, GuiWindowCtx, .window_read = args->window_read);
-        if (copy)
-        {
-            return 1;
-        }
-    }
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    const unsigned long long first =
-        (frame->anchor.line < frame->cursor.line) ? frame->anchor.line : frame->cursor.line;
-    const unsigned long long last = (frame->anchor.line < frame->cursor.line) ? frame->cursor.line : frame->anchor.line;
-    const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
-    const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
-    const unsigned long long length = typed ? input->length : 0ULL;
-    // the edits and each line's text, spaces then what the reader typed, in one cell of the temporary tier
-    const unsigned long long lines = last - first + 1ULL;
-    const unsigned long long text_bytes = typed ? (lines * (low + length + 1ULL)) : 1ULL;
-    Edit *const edits = g_platform_guard->temporary_buf_alloc((lines * sizeof(Edit)) + text_bytes, g_view_owner);
-    if (edits == NULL)
-    {
-        return 1;
-    }
-    char *const texts = (char *)(edits + lines);
-    unsigned long long used = 0ULL;
-    unsigned int count = 0u;
-    for (unsigned long long line = first; line <= last; line += 1ULL)
-    {
-        unsigned long long size = 0ULL;
-        (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = line, .count = &size,
-                         .dst = NULL, .capacity = 0ULL, .from = 0ULL);
-        unsigned long long from = (low < size) ? low : size;
-        unsigned long long to = (high < size) ? high : size;
-        // a block of no width takes one unit before it or after it, where the line has one there
-        if ((low == high) && back)
-        {
-            from = ((low > 0ULL) && (low <= size)) ? low - 1ULL : from;
-        }
-        if ((low == high) && forward)
-        {
-            to = (low < size) ? low + 1ULL : to;
-        }
-        if (!typed && (from == to))
-        {
-            continue;
-        }
-        const unsigned long long pad = (typed && (size < low)) ? (low - size) : 0ULL;
-        char *const text = texts + used;
-        memor.set(&(MemoriaCfg){.dst = text, .val = ' ', .bytes = pad});
-        memor.cpy(&(MemoriaCfg){.dst = text + pad, .src = typed ? input->text : "", .bytes = length});
-        used += pad + length;
-        // the lines are no more than the view holds, which an unsigned int counts
-        edits[count] = (Edit){(Position){line, from}, (Position){line, to}, text, pad + length};
-        count += 1u;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int applied = (count == 0u) || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = key, .edit = edits,
-                                                    .count = count, .err_msg = &err_msg);
-    g_platform_guard->buf_release(edits, g_view_owner);
-    if (!applied)
-    {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.cannot-edit"),
-            .failed = 1});
-        return 1;
-    }
-    // the block stands after the text typed, or where its spans went
-    const unsigned long long at = typed
-                                      ? low + EMBED_CALL(window_units, GuiWindowCtx, .name = input->text, .row = length)
-                                      : (((low == high) && back && (low > 0ULL)) ? low - 1ULL : low);
-    const Position end = {last, at};
-    EMBED_CALL(window_block_set, GuiWindowCtx, .row = first, .place = &end);
-    return 1;
-}
-
 // `view_input` passed to the view displayed, its frame built anew; `edited` where it can edit the text
 static void window_view_input(const GuiWindowCtx *args)
 {
@@ -9803,7 +9299,7 @@ static void window_view_input(const GuiWindowCtx *args)
     }
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(window_column_input, GuiWindowCtx, .window_read = args->window, .view_input = args->view_input))
+    if (!cli_column_input(key, args->view_input))
     {
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = args->view_input,
                          .err_msg = &err_msg);
@@ -10015,10 +9511,8 @@ static int window_tool_shown(const GuiWindowCtx *args)
     return EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = args->at);
 }
 
-// The menus' rows for a list's `fill` row, built as the part's own rows. The retained macros' rows play each by its
-// name, then after a line forget each, at GUI_WINDOW_FILL_MACROS of each at max. The tool windows' rows open each tool
-// that has a window, with its mark where it shows. Each row has the label of its command, or the tool's own label
-#define GUI_WINDOW_FILL_MACROS 11u
+// The menus' rows for a list's `fill` row, built as the part's own rows. The tool windows' rows open each tool that has
+// a window, with its mark where it shows. Each row has the tool's own label. The CLI builds the macros' rows
 static void window_menus_fill(const char *name)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "tool-windows", .cap = 32ULL}))
@@ -10039,56 +9533,10 @@ static void window_menus_fill(const char *name)
         }
         return;
     }
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "macros", .cap = 32ULL}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "macros", .cap = 32ULL}))
     {
-        return;
+        cli_macro_commands_rows();
     }
-    char folder[PATH_MAX_LEN];
-    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
-    {
-        return;
-    }
-    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-    CommandLineItem forget;
-    const int forgets = menus_named(&(MenusCfg){.name = "macro-forget", .item = &forget});
-    for (unsigned int pass = 0u; pass < (forgets ? 2u : 1u); pass += 1u)
-    {
-        unsigned int rows = 0u;
-        for (unsigned int at = 0u; (at < entries.count) && (rows < GUI_WINDOW_FILL_MACROS); at += 1u)
-        {
-            char key[PATH_MAX_LEN];
-            const char *const read =
-                state_entry_key(&(StateEntryCfg){.entries = &entries, .at = at, .out = key, .capacity = sizeof(key)});
-            if ((read == NULL) ||
-                !cellul.starts(&(CatenaFinitaCfg){.src = read, .other = GUI_WINDOW_MACRO_KEY, .cap = PATH_MAX_LEN}))
-            {
-                continue;
-            }
-            const char *const macro = read + sizeof(GUI_WINDOW_MACRO_KEY) - 1u;
-            if ((pass == 1u) && (rows == 0u))
-            {
-                menus_own_line();
-            }
-            // a Forget row shows the catalog's label, then the macro's name
-            char label[LABEL_MAX_LEN];
-            VerbaLinea line = {label, sizeof(label), 0ULL};
-            mmgr_line_put(&line, (pass == 1u) ? forget.label : "");
-            mmgr_line_put(&line, (pass == 1u) ? "  " : "");
-            mmgr_line_put(&line, macro);
-            if (mmgr_line_finish(&line) != 0ULL)
-            {
-                menus_own_row(
-                    &(MenusCfg){.item = &(CommandLineItem){.label = label,
-                                                           .command = (pass == 1u) ? "macro-forget" : "macro-play",
-                                                           .keys = "",
-                                                           .args = macro,
-                                                           .needs = "",
-                                                           .checks = ""}});
-                rows += 1u;
-            }
-        }
-    }
-    state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
 // whether `name` is among `count` names
@@ -10241,7 +9689,7 @@ static int window_item_disabled(const CommandLineItem *item)
     const int needs_changes = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changes");
     const int needs_compares = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "compares");
     const int needs_macro = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "macro");
-    const int macro_off = needs_macro && ((s_window == NULL) || (s_window->macro_length == 0ULL));
+    const int macro_off = needs_macro && (cli_macro_commands_text()[0] == '\0');
     return never || step_off || job_off || live_off || macro_off || (needs_editor && (count == 0u)) ||
            (needs_file && !EMBED_CALL(window_displayed_file, GuiWindowCtx, .at = 0u)) ||
            (needs_changes && !EMBED_CALL(window_displayed_changes, GuiWindowCtx, .at = 0u) &&
@@ -10303,16 +9751,9 @@ static int window_item_checked(const CommandLineItem *item)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "macro-recording"))
     {
-        return (s_window != NULL) && s_window->macro_recording;
+        return cli_macro_commands_records();
     }
     return terminal_tabs_checked(&(TerminalTabsCfg){.name = checks});
-}
-
-// `text` put on the system's clipboard
-static void window_clipboard_put(const GuiWindowCtx *args)
-{
-    (void)command_line_clipboard_text_write(&(SizeTextCtx){
-        .size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .text = args->name});
 }
 
 // The themes. The CLI holds them and runs their commands (command_line/theme_commands.h). The window draws the theme

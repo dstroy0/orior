@@ -37,11 +37,13 @@
 #include "../../cli/src/code/references.h"
 #include "../../cli/src/code/review.h"
 #include "../../cli/src/code/review_comments.h"
+#include "../../cli/src/command_line/column_input.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/debug_commands.h"
 #include "../../cli/src/command_line/file_commands.h"
 #include "../../cli/src/command_line/history_commands.h"
 #include "../../cli/src/command_line/line_commands.h"
+#include "../../cli/src/command_line/macro_commands.h"
 #include "../../cli/src/command_line/notebook_commands.h"
 #include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/command_line/place_commands.h"
@@ -144,11 +146,9 @@
 // the settings of the hints in the text: the types that a server infers, and the names of the parameters
 #define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
 #define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
-// The Edit menu's settings: the operator sign's line and the documentation margin. Then the key a kept macro goes
-// under, with the name after it
+// The Edit menu's settings: the operator sign's line and the documentation margin
 #define GUI_WINDOW_OPERATOR_KEY "operator-next-line"
 #define GUI_WINDOW_DOC_MARGIN_KEY "doc-margin"
-#define GUI_WINDOW_MACRO_KEY "macro."
 #define GUI_WINDOW_SESSION_SECONDS 60ULL
 #define GUI_WINDOW_LOGON_MAX_LEN 128u
 #define GUI_WINDOW_MESSAGE_MAX 8192u

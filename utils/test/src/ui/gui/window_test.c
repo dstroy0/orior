@@ -33,6 +33,7 @@
 #include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_job.h"
+#include "../../../../../ui/cli/src/command_line/macro_commands.h"
 #include "../../../../../ui/cli/src/command_line/save_commands.h"
 #include "../../../../../ui/cli/src/command_line/theme_commands.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
@@ -4541,11 +4542,12 @@ static void edit_checked(void)
     tabs_closed("macro.txt", "", NULL, NULL);
     cli_check(tab_opened("macro.txt"), "an empty file opens for the macro");
     cli_check(!asked("macro-play", NULL), "macro-play with nothing recorded is refused");
-    cli_check(asked("macro-record", NULL) && s_window.macro_recording && checks_on("macro-recording"),
+    cli_check(asked("macro-record", NULL) && cli_macro_commands_records() && checks_on("macro-recording"),
               "macro-record starts the recording and shows checked");
     typed("ab");
     key_pressed("Enter");
-    cli_check(asked("macro-record", NULL) && !s_window.macro_recording && same(s_window.macro, "text ab\nkey Enter\n"),
+    cli_check(asked("macro-record", NULL) && !cli_macro_commands_records() &&
+                  same(cli_macro_commands_text(), "text ab\nkey Enter\n"),
               "macro-record again ends it with the text and the key recorded");
     cli_check(asked("macro-play", "2") && asked("save", NULL) && file_reads("macro.txt", "ab\nab\nab\n"),
               "macro-play 2 plays the macro twice");

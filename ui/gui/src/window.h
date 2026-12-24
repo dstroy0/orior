@@ -38,7 +38,6 @@
 #include "terminal.h"
 
 // the max bytes a macro's record holds
-#define GUI_WINDOW_MACRO_BYTES 8192u
 // the max bytes of a key's name, as the system names a key, its terminator among them
 #define GUI_WINDOW_CHORD 48u
 // the hold of the floated view by a press of the right button
@@ -311,13 +310,7 @@ typedef struct WindowWindow
     int trust_asked;
     // whether a script plugin's question of a right is in the dialog, its answer taken at the next tick
     int rights_asked;
-    // The macro: whether it records the keys and texts the view takes, and whether the record plays. Then the record,
-    // a line each, `key <name>` or `text <bytes>`, with the text's backslashes and line breaks escaped. Last, whether
-    // an operator sign goes on the next line, the Edit menu's switch, saved as its setting
-    int macro_recording;
-    int macro_playing;
-    unsigned long long macro_length;
-    char macro[GUI_WINDOW_MACRO_BYTES];
+    // whether an operator sign goes on the next line, the Edit menu's switch, saved as its setting
     int operator_next_line;
     int closing;
     unsigned long long memory_bytes;

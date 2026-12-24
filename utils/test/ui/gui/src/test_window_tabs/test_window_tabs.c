@@ -83,6 +83,15 @@ static int tab_changed_given(const char *key)
 }
 
 // the source compiled here, with the case's window, file on display, languages and changes
+// the macro recorded last
+static const char *s_macro = "";
+
+static const char *macro_text_given(void)
+{
+    return s_macro;
+}
+
+#define cli_macro_commands_text macro_text_given
 #define s_window s_test_window
 // A stand-in of a function of the window has the name of that function. The macro gives the function of the source
 // another name. A call of the source has its function in parentheses, and thus it reaches the stand-in
@@ -98,6 +107,7 @@ static const char *(window_displayed_key)(const GuiWindowCtx *args);
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
 #include "ui/gui/src/window.c"
 #undef s_window
+#undef cli_macro_commands_text
 #undef window_displayed_place
 #undef window_displayed_key
 #undef cli_tab_commands_changed
@@ -223,9 +233,9 @@ void test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded(void)
 {
     const CommandLineItem item = item_needing("macro");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    s_window.macro_length = 1ULL;
+    s_macro = "key Enter\n";
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    s_test_window = NULL;
+    s_macro = "";
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 
