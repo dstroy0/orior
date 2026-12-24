@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_parent.c: the new parent of a bone, as Spine takes it with the pointer. A drag of a bone in the tree
-// onto another bone puts it under that bone at the release. The row of the new parent has a frame until then.
+// skeletonview_parent.c: a drag of a row of the tree onto another row, as in Spine. A bone that drops on another bone
+// goes under it. An attachment that drops on another attachment gives it its transform. The copy and the paste of the
+// transforms do that, and the paste asks for World or Local (skeletonview_paste.c). The row under the pointer has a
+// frame until the release.
 //
 // While Set Parent is on for a bone, a press on a bone in the viewport takes it as the new parent. A press on no bone
 // does nothing (skeleton_editor.c)
@@ -10,14 +12,15 @@
 // how far the pointer goes from the press before a drag begins
 #define PARENT_GRIP 4
 
-// The drag. It holds whether a press on a bone is down, the place of the press, and whether the drag began. Last is the
-// row of the bone under the pointer, REDDO2D_NONE for none
+// The drag. It holds whether a press on a row is down, the place of the press, and whether the drag began. Then comes
+// the row of the press, and last the row under the pointer that takes the drop, REDDO2D_NONE for none
 typedef struct
 {
     int held;
     int x;
     int y;
     int moved;
+    unsigned int from;
     unsigned int over;
 } SkeletonviewParent;
 
@@ -25,7 +28,8 @@ static SkeletonviewParent s_parent = {.over = REDDO2D_NONE};
 
 void skeletonview_parent_pressed(const SkeletonviewCtx *args)
 {
-    s_parent = (SkeletonviewParent){.held = 1, .x = args->work->x, .y = args->work->y, .over = REDDO2D_NONE};
+    s_parent =
+        (SkeletonviewParent){.held = 1, .x = args->work->x, .y = args->work->y, .from = args->at, .over = REDDO2D_NONE};
     skeletonview_tree_drag_begun();
 }
 
@@ -35,7 +39,8 @@ void skeletonview_parent_dropped(void)
     skeletonview_tree_drag_ended();
 }
 
-// the row of the bone under the pointer, or REDDO2D_NONE
+// The row under the pointer that takes the drop, or REDDO2D_NONE. A bone takes a bone, and an attachment that its
+// `slot` shows takes another one
 static unsigned int parent_row_found(const SkeletonviewCtx *args)
 {
     const SkeletonviewLaid *const laid = args->laid;
@@ -48,7 +53,32 @@ static unsigned int parent_row_found(const SkeletonviewCtx *args)
     // the pointer is inside the tree, and thus its row is not below 0
     const unsigned int place = laid->first + (unsigned int)((args->work->y - laid->tree.y) / laid->row);
     const unsigned int row = (place < shown->seen) ? shown->tree_seen[place] : shown->rows;
-    return ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_BONE)) ? row : REDDO2D_NONE;
+    if ((row >= shown->rows) || (s_parent.from >= shown->rows) ||
+        (shown->tree[row].kind != shown->tree[s_parent.from].kind))
+    {
+        return REDDO2D_NONE;
+    }
+    const int bone = shown->tree[row].kind == REDDO2D_TREE_BONE;
+    const int item = (row != s_parent.from) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON);
+    return (bone || item) ? row : REDDO2D_NONE;
+}
+
+// The transform of the selected attachment copied, and the paste asked for the attachment of the row `at`, which
+// becomes the selection
+static void parent_transform_dropped(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    if (!EMBED_CALL(r2d_skeleton_transform.copied, R2dSkeletonEditorCfg, .key = shown->key))
+    {
+        return;
+    }
+    const unsigned long long line = shown->tree[args->at].line;
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = args->at);
+    EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line);
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);
+    (void)EMBED_CALL(r2d_skeleton_transform.asked, R2dSkeletonEditorCfg, .key = shown->key);
 }
 
 int skeletonview_parent_moved(const SkeletonviewCtx *args)
@@ -72,7 +102,11 @@ int skeletonview_parent_released(const SkeletonviewCtx *args)
 {
     const SkeletonviewParent drag = s_parent;
     skeletonview_parent_dropped();
-    if (drag.over != REDDO2D_NONE)
+    if ((drag.over < args->shown->rows) && (args->shown->tree[drag.over].kind == REDDO2D_TREE_ATTACHMENT))
+    {
+        EMBED_CALL(parent_transform_dropped, SkeletonviewCtx, .shown = args->shown, .at = drag.over);
+    }
+    else if (drag.over != REDDO2D_NONE)
     {
         (void)EMBED_CALL(r2d_skeleton_parent.bone_put, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.over);
     }

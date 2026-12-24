@@ -396,10 +396,7 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         // a press alone selects the bone or the attachment alone
         EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
         (void)EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = shown->tree[row].line);
-        if (shown->tree[row].kind == REDDO2D_TREE_BONE)
-        {
-            EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work);
-        }
+        EMBED_CALL(skeletonview_parent_pressed, SkeletonviewCtx, .work = args->work, .at = row);
     }
     (void)EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[row].line);

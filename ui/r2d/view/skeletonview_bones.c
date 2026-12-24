@@ -115,6 +115,12 @@ static unsigned int bones_item_pressed(const SkeletonviewCtx *args, Skeletonview
         skeletonview_drawn_dropped();
         return answer;
     }
+    if (adds)
+    {
+        // the press turns the attachment, and a drag of it is a box
+        EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = 1,
+                   .grip = place.grip);
+    }
     if (bones_line_picked(args->shown, line, adds) == 0ULL)
     {
         return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);
@@ -261,6 +267,12 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);
         return adds ? WORK_TAKEN : EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
     }
+    if (adds)
+    {
+        // the press turns the bone, and a drag of it is a box
+        EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = 1,
+                   .grip = place.grip);
+    }
     if (bones_line_picked(shown, line, adds) == 0ULL)
     {
         return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
@@ -319,14 +331,10 @@ void skeletonview_tree_scrolled(const SkeletonviewCtx *args)
 
 int skeletonview_bones_swept(const SkeletonviewCtx *args)
 {
-    if (!args->shown->bone_boxing)
-    {
-        return 0;
-    }
+    // the box does not show before its grip, and it takes each move from the press
     const SkeletonviewPlace place =
         EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args->work, .laid = args->laid);
-    (void)EMBED_CALL(r2d_skeleton_bones.swept, R2dSkeletonEditorCfg, .x = place.x, .y = place.y);
-    return 1;
+    return EMBED_CALL(r2d_skeleton_bones.swept, R2dSkeletonEditorCfg, .x = place.x, .y = place.y);
 }
 
 void skeletonview_bones_box_draw(const SkeletonviewCtx *args)

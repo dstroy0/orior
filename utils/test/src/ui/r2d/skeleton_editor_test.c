@@ -6046,6 +6046,75 @@ static void tree_picture_checked(Work *work, const WindowFrame *frame, Glyphs *g
     EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = -1, .y = -1);
 }
 
+// A press at one place of the pose, a move to another and the release, with the modifier keys `mods`
+static void items_boxed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const float *places, unsigned int mods)
+{
+    (void)arm_pressed(work, frame, glyphs, places[0], places[1], mods);
+    (void)arm_moved(work, frame, glyphs, places[2], places[3]);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// The box of the viewport over attachments. It meets the outline of a mesh and of a `boundingbox`, and it can lie whole
+// inside an image. With Ctrl it begins on an image, and what it takes joins the selection
+static void items_box_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    (void)key_typed(work, frame, glyphs, "Escape");
+    items_boxed(work, frame, glyphs, (const float[4]){-7.6f, 7.6f, -3.0f, 4.5f}, 0u);
+    cli_check((slot_picks() == 4ULL) && (arm_picks() == 0ULL), "a box from empty space takes the mesh that it meets");
+    const unsigned int boxed = shown_read().properties;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "net"));
+    cli_check((boxed != R2D_SKELETON_PROPERTIES_NONE) && (shown_read().properties == boxed),
+              "after a box, the Inspector shows the properties that a press on the row of the mesh gives");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    items_boxed(work, frame, glyphs, (const float[4]){7.6f, -7.6f, 3.0f, -4.5f}, 0u);
+    cli_check(slot_picks() == 8ULL, "a box from empty space takes the boundingbox that it meets");
+    items_boxed(work, frame, glyphs, (const float[4]){-7.6f, 7.6f, -3.0f, 4.5f}, MOD_CONTROL);
+    cli_check(slot_picks() == 12ULL, "with Ctrl, the mesh that a box meets joins the selection");
+    items_boxed(work, frame, glyphs, (const float[4]){-6.6f, -2.6f, -5.2f, -1.2f}, MOD_CONTROL);
+    cli_check(slot_picks() == 13ULL, "a drag with Ctrl that begins on an image is a box, and the image has it inside");
+    items_boxed(work, frame, glyphs, (const float[4]){-6.6f, -2.6f, -6.6f, -2.6f}, MOD_CONTROL);
+    cli_check(slot_picks() == 12ULL, "a press with Ctrl and no drag takes the image out");
+    items_boxed(work, frame, glyphs, (const float[4]){-7.6f, -7.6f, -5.2f, -1.2f}, MOD_CONTROL);
+    cli_check(slot_picks() == 13ULL, "a box over several attachments takes attachments, and no vertices of the mesh");
+    (void)key_typed(work, frame, glyphs, "Escape");
+}
+
+// a drag of the row of the attachment `name` of the tree onto that of the attachment `over`
+static void item_dropped(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *name, const char *over)
+{
+    int from[2] = {0, 0};
+    int to[2] = {0, 0};
+    const unsigned int index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, name);
+    (void)part_found(work, frame, glyphs, index, &from[0], &from[1]);
+    (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, over), &to[0],
+                     &to[1]);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
+                     .x = from[0], .y = from[1]);
+    platform_paused(DRAG_WAIT_MS);
+    (void)moved_to(work, frame, glyphs, to[0], to[1], 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// The drop of an attachment on another one in the tree, which takes its transform
+static void item_drop_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    (void)arm_pressed(work, frame, glyphs, -6.6f, -2.6f, 0u);
+    (void)arm_moved(work, frame, glyphs, -5.6f, -2.6f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    item_dropped(work, frame, glyphs, "body", "plate");
+    cli_check(shown_read().pasting && (slot_picks() == 2ULL),
+              "an attachment that drops on another one selects it, and asks for World or Local");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PASTE + R2D_SKELETONVIEW_PASTE_WORLD + 1u) ==
+               (int)WORK_EDITED) &&
+                  view_holds(key, "plate.plate region x 1 y 0 width 6 height 6\n"),
+              "Local gives the other attachment the values of the first one");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "body.body region x 0 y 0 width 6 height 6\n") &&
+                  view_holds(key, "plate.plate region x 0 y 0 width 6 height 6\n"),
+              "one undo takes the paste back, and one more the drag");
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -6101,6 +6170,10 @@ static void items_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)editor_stepped(key, path);
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
                .axes = REDDO2D_AXES_LOCAL);
+    items_box_checked(work, frame, glyphs);
+    item_drop_checked(work, frame, glyphs, key);
+    baked(path, s_shelf, 1ULL);
+    (void)editor_stepped(key, path);
     const unsigned int body = tree_row_found(REDDO2D_TREE_ATTACHMENT, "body");
     const unsigned int plate = tree_row_found(REDDO2D_TREE_ATTACHMENT, "plate");
     const unsigned int net = tree_row_found(REDDO2D_TREE_ATTACHMENT, "net");

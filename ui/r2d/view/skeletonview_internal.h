@@ -893,7 +893,8 @@ int skeletonview_drawn_moved(const SkeletonviewCtx *args);
 int skeletonview_drawn_released(void);
 void skeletonview_drawn_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_drawn_key(const SkeletonviewCtx *args);
-// A press on the row of a bone, which begins a drag onto its new parent. Each other press ends that drag. The next two
+// A press on the row `at` of a bone or an attachment, which begins a drag of it onto another row. A bone takes a new
+// parent, and an attachment gives its transform. Each other press ends that drag. The next two
 // take a move and the release, and answer 1 where the drag has it. Then comes a press in the viewport while Set Parent
 // is on. Last comes the draw of the row of the new parent (skeletonview_parent.c)
 void skeletonview_parent_pressed(const SkeletonviewCtx *args);

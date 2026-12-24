@@ -2256,8 +2256,9 @@ EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
 unsigned long long r2d_skeleton_bones_picked(const R2dSkeletonEditorCfg *args);
 // the selection of the bones ended
 void r2d_skeleton_bones_cleared(const R2dSkeletonEditorCfg *args);
-// A box of the bones begun at `x`, `y` in the units of the pose. Where `adds` is 1, the bones in the box join the
-// selection at the release. Else they become the whole selection
+// A box begun at `x`, `y` in the units of the pose. At the release it takes each bone whose origin is in it, and each
+// attachment whose outline meets it. Where `adds` is 1, they join the selection. Else they become the whole selection.
+// A box that did not go as far as `grip` takes nothing
 void r2d_skeleton_bones_boxed(const R2dSkeletonEditorCfg *args);
 // the far corner of the box of the bones moved to `x`, `y`. 1, or 0 with no box
 int r2d_skeleton_bones_swept(const R2dSkeletonEditorCfg *args);

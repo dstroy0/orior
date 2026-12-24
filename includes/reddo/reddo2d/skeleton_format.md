@@ -477,7 +477,8 @@ each of them and the bone, until the tip of the bone reaches the pointer (`edit.
 keeps its turn.
 
 With the Pose tool, a press in empty space ends the selection, and a drag there draws a box. At the release, the
-selection takes each bone whose origin lies in the box. With Ctrl, the box adds to the selection.
+selection takes each bone whose origin lies in the box. The box takes each path, `boundingbox` and clip that it meets
+too. With Ctrl, the box adds to the selection.
 
 A press on a vertex of a path, a `boundingbox` or a clip selects its attachment and the vertex. A press on the row of
 the attachment in the tree selects the attachment too. A vertex of the selected attachment takes a press before a
@@ -557,6 +558,9 @@ Ctrl+C copies the transforms of the selected bones and attachments, or the place
 the values of each one and its place in the world. Ctrl+V asks for World or Local, and Escape closes the question. Local
 gives the values, and World puts each one at its copied place in the world.
 
+A drag of an attachment onto another one in the tree copies its transform and asks the same question for the other
+one (`skeletonview_parent.c`).
+
 A bone takes the rotation, the translation, the scale and the shear, and an attachment takes no shear. Where the copy
 has each selected thing by its name, each takes its own values back. Else they go by the order of the hierarchy, and a
 copy of one goes onto each. Vertices go onto the same count of vertices, in the order of the two selections.
@@ -573,8 +577,11 @@ goes with its bone there, as Spine keys none. Between two keys the vertices can 
 A region has no shear, and thus a scale of one axis can move the image of a turned region. Compensation does nothing
 for a bone with a scale of 0.
 
-With no selection, a drag in empty space selects each bone whose origin is in the box, and with Ctrl the bones join the
-selection. The middle button draws a box over a selection too. With a bone or an attachment selected, a drag from empty
+With no selection, a drag in empty space draws a box. It selects each bone whose origin is in the box, and each
+attachment whose outline meets it. A drag with Ctrl draws a box from each place, a bone or an attachment too, and what
+it takes joins the selection.
+
+The middle button draws a box over a selection too. With a bone or an attachment selected, a drag from empty
 space works on it. Page Up and Page Down go back and forward through the last selections. Ctrl and a digit keep the
 selection as a group, and the digit alone selects the group again.
 
