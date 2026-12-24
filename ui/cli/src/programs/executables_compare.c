@@ -411,7 +411,7 @@ void executables_run_command(const ExecutablesValuesCfg *args)
                 .cell = folders.cell, .offset = (embed_word)at * PATH_MAX_LEN, .dst = one, .bytes = PATH_MAX_LEN});
             if (at != 0u)
             {
-                mmgr_line_ch(&joined, g_system_facts.list_separator);
+                mmgr_line_ch(&joined, system_facts()->list_separator);
             }
             mmgr_line_put(&joined, one);
         }

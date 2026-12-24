@@ -58,11 +58,11 @@ EMBED_INLINE const char *cli_for_bash(const RunnerCommandCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = args->value, .bytes = (embed_word)length + 1u});
     // a system that writes another separator between a path's parts has it turned to a forward slash
-    if (g_system_facts.path_separator != '/')
+    if (system_facts()->path_separator != '/')
     {
         EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->out,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->out, .cap = POOL_BYTES}),
-                   .from = g_system_facts.path_separator, .to = '/');
+                   .from = system_facts()->path_separator, .to = '/');
     }
     return args->out;
 }
@@ -380,7 +380,7 @@ EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
         {
             if (retained != 0u)
             {
-                mmgr_line_ch(&joined, g_system_facts.list_separator);
+                mmgr_line_ch(&joined, system_facts()->list_separator);
             }
             mmgr_line_put(&joined, folder);
             retained += 1u;

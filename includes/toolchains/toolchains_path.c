@@ -13,7 +13,7 @@
 #define SHELL_PATIENCE 10000ULL
 
 // the byte between the folders of a PATH on this system
-#define SEPARATOR (g_system_facts.list_separator)
+#define SEPARATOR (system_facts()->list_separator)
 
 // the open tree, its environment, and the PATH that the reader's login shell sets. The code reads it once, on a thread
 // of its own, when a caller first requests the PATH's folders, and gives none until then. A program opened from the
@@ -234,7 +234,7 @@ static void shell_asked(void *context)
 EMBED_INLINE int shell_path(const ToolchainsPathCtx *args)
 {
     // a login shell sets the PATH only where the reader's shell profiles hold it
-    if (!g_system_facts.path_in_profiles)
+    if (!system_facts()->path_in_profiles)
     {
         return 0;
     }
@@ -413,7 +413,7 @@ unsigned int toolchains_system_path(const ToolchainsCountCfg *args)
     char (*folders)[PATH_MAX_LEN] = args->folders;
     unsigned int capacity = args->capacity;
     // the registry holds the PATH where the reader's shell profiles do not, else the PATH this program started with
-    if (!g_system_facts.path_in_profiles)
+    if (!system_facts()->path_in_profiles)
     {
         return EMBED_CALL(registry_folders, ToolchainsPathCtx, .folders = folders, .count = 0u,
                           .capacity = capacity);

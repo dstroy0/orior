@@ -192,7 +192,7 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
     }
     char name[NAME_MAX_LEN];
     const int named = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                                 .name = g_system_facts.host_variable, .value_out = name, .capacity = sizeof(name));
+                                 .name = system_facts()->host_variable, .value_out = name, .capacity = sizeof(name));
     char message[NAME_MAX_LEN * 2u];
     VerbaLinea line = {message, sizeof(message), 0ULL};
     command_line_message_put(&(MessageCfg){

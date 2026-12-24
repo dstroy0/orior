@@ -136,7 +136,7 @@ int cli_deploy_record_path(const CliDeployIndexPathCtx *args)
     mmgr_line_put(&key_line, run->root);
     // the root's separators as the system writes them
     EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = key, .size = key_line.at, .from = '/',
-               .to = g_system_facts.path_separator);
+               .to = system_facts()->path_separator);
     mmgr_line_ch(&key_line, '\n');
     mmgr_line_put(&key_line, run->deployment.name);
     mmgr_line_ch(&key_line, '\n');

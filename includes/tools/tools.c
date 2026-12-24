@@ -895,7 +895,7 @@ void query_binary_name(const QueryNameCapacityCtx *args)
 {
     VerbaLinea line = {args->binary, args->capacity, 0ULL};
     mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     mmgr_line_finish(&line);
 }
 

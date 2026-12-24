@@ -187,12 +187,12 @@ EMBED_INLINE void builds_wrapper_whole(const BuildsCtx *args)
     }
     char joined[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->from, .relative = args->out, .joined = joined);
-    for (unsigned int at = 0u; at < g_system_facts.program_end_count; at += 1u)
+    for (unsigned int at = 0u; at < system_facts()->program_end_count; at += 1u)
     {
         char named[PATH_MAX_LEN];
         VerbaLinea line = {named, sizeof(named), 0ULL};
         mmgr_line_put(&line, joined);
-        mmgr_line_put(&line, g_system_facts.program_ends[at]);
+        mmgr_line_put(&line, system_facts()->program_ends[at]);
         if ((mmgr_line_finish(&line) != 0ULL) &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = named))
         {

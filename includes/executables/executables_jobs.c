@@ -22,7 +22,7 @@ void executables_program_file(const ExecutablesNameOutFolderCtx *args)
 {
     VerbaLinea line = {args->out, NAME_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     mmgr_line_finish(&line);
 }
 
@@ -65,8 +65,8 @@ void executables_build_folder(const ExecutablesOutCtx *args)
 
 void executables_go_host(const ExecutablesSystemCtx *args)
 {
-    *args->system = g_system_facts.go_system;
-    *args->processor = g_system_facts.go_processor;
+    *args->system = system_facts()->go_system;
+    *args->processor = system_facts()->go_processor;
 }
 
 const char *executables_first(const ExecutablesKeyCtx *args)
@@ -230,7 +230,7 @@ void executables_cross_env(const ExecutablesTypeCfg *args)
     mmgr_line_finish(&named);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = rust, .cap = POOL_BYTES});
     char set[PATH_MAX_LEN];
-    const int on_linux = g_system_facts.on_linux;
+    const int on_linux = system_facts()->on_linux;
     if ((length >= 11ULL) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = rust + length - 11ULL, .other = "-linux-musl", .cap = POOL_BYTES})) &&
         !on_linux &&

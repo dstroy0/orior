@@ -246,7 +246,7 @@ static void program_made(const char *folder, const char *name)
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "", .size = 0ULL));
@@ -267,7 +267,7 @@ void test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc(
     program_made(second, "clang");
     VerbaLinea line = {run_path, sizeof(run_path), 0ULL};
     mmgr_line_put(&line, first);
-    mmgr_line_ch(&line, g_system_facts.list_separator);
+    mmgr_line_ch(&line, system_facts()->list_separator);
     mmgr_line_put(&line, second);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
     const int held = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",

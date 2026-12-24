@@ -102,8 +102,8 @@ int report_open_page(const ReportErrMsgCfg *args)
 int report_open_url(const ReportErrMsgCfg *args)
 {
     // the reader's own opener, its word where it takes one, and the address
-    const char *const word = g_system_facts.opener_word;
-    const char *const words[4] = {g_system_facts.opener, (word != NULL) ? word : args->url,
+    const char *const word = system_facts()->opener_word;
+    const char *const words[4] = {system_facts()->opener, (word != NULL) ? word : args->url,
                                   (word != NULL) ? args->url : NULL, NULL};
     // the browser is the reader's, and stays as impero ends
     unsigned int id = 0u;

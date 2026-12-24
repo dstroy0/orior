@@ -15,7 +15,7 @@
 
 const char *toolchains_system(void)
 {
-    return g_system_facts.system_name;
+    return system_facts()->system_name;
 }
 
 typedef struct
@@ -176,13 +176,13 @@ int toolchains_program_in(const ToolchainsDirCfg *args)
 {
     for (unsigned int name = 0u; name < args->count; name += 1u)
     {
-        for (unsigned int form = 0u; form < g_system_facts.program_end_count; form += 1u)
+        for (unsigned int form = 0u; form < system_facts()->program_end_count; form += 1u)
         {
             VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
             mmgr_line_put(&line, args->dir);
             mmgr_line_ch(&line, '/');
             mmgr_line_put(&line, args->names[name]);
-            mmgr_line_put(&line, g_system_facts.program_ends[form]);
+            mmgr_line_put(&line, system_facts()->program_ends[form]);
             if ((mmgr_line_finish(&line) != 0ULL) &&
                 EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path))
             {
@@ -289,7 +289,7 @@ int toolchains_matches(const ToolchainsPatternCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = right,
                             .src = args->name,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
-    if (g_system_facts.case_folded)
+    if (system_facts()->case_folded)
     {
         EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = left,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = left, .cap = POOL_BYTES}));
@@ -660,7 +660,7 @@ void toolchains_key_get(const ToolchainsDirKeyCfg *args)
     length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->key, .at = length,
                         .set = "\\/");
     args->key[length] = '\0';
-    if (!g_system_facts.case_folded)
+    if (!system_facts()->case_folded)
     {
         return;
     }

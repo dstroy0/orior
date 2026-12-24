@@ -27,7 +27,7 @@ typedef struct
 int cli_git_clone_parent(const CliGitErrMsgFolderCfg *args)
 {
     return EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                      .name = g_system_facts.home_variable, .value_out = args->folder, .capacity = PATH_MAX_LEN) ||
+                      .name = system_facts()->home_variable, .value_out = args->folder, .capacity = PATH_MAX_LEN) ||
            EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx, .path_out = args->folder,
                       .capacity_bytes = PATH_MAX_LEN);
 }
@@ -126,7 +126,7 @@ typedef struct
 EMBED_INLINE int cli_git_on(const GitCloneCtx *args)
 {
     const char *path = args->path;
-    const char between[2] = {g_system_facts.list_separator, '\0'};
+    const char between[2] = {system_facts()->list_separator, '\0'};
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
     for (unsigned long long from = 0ULL; from <= size;)
     {
@@ -136,7 +136,7 @@ EMBED_INLINE int cli_git_on(const GitCloneCtx *args)
         VerbaLinea line = {args->program, PATH_MAX_LEN, 0ULL};
         mmgr_line_put_n(&line, path + from, stop - from);
         mmgr_line_put(&line, "/git");
-        mmgr_line_put(&line, g_system_facts.program_end);
+        mmgr_line_put(&line, system_facts()->program_end);
         if ((stop > from) && (mmgr_line_finish(&line) != 0ULL) &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->program))
         {

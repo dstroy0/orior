@@ -177,7 +177,7 @@ static const char *const s_program_ends[3] = {".exe", ".cmd", ".bat"};
 static const SystemFolder s_config_folders[1] = {{"APPDATA", ""}};
 
 // Windows' facts
-const SystemFacts g_system_facts = {
+static const SystemFacts s_facts = {
     .program_end = ".exe",
     .program_ends = s_program_ends,
     .program_end_count = 3u,
@@ -209,5 +209,10 @@ const SystemFacts g_system_facts = {
     .dotnet_runtime = SYSTEM_DOTNET_RUNTIME,
     .on_linux = 0,
 };
+
+const SystemFacts *system_facts(void)
+{
+    return &s_facts;
+}
 
 #endif

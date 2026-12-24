@@ -40,11 +40,11 @@ EMBED_INLINE int cli_venv_at(const EnvsResolveCtx *args)
     char named[NAME_MAX_LEN];
     VerbaLinea named_line = {named, sizeof(named), 0ULL};
     mmgr_line_put(&named_line, "python");
-    mmgr_line_put(&named_line, g_system_facts.program_end);
+    mmgr_line_put(&named_line, system_facts()->program_end);
     (void)mmgr_line_finish(&named_line);
     char bin[PATH_MAX_LEN];
     char python[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder, .relative = g_system_facts.env_bin,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder, .relative = system_facts()->env_bin,
                .joined = bin);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = bin, .relative = named, .joined = python);
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = python))
@@ -220,7 +220,7 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
                                      .length_pointer = &length);
     length = (folders != NULL) ? length : 0ULL;
     folders = (folders != NULL) ? folders : "";
-    const char parting[2] = {g_system_facts.list_separator, '\0'};
+    const char parting[2] = {system_facts()->list_separator, '\0'};
     args->environment->bins = 0u;
     args->environment->has_python = 0;
     for (unsigned long long from = 0ULL; from <= length;)

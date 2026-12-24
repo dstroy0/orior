@@ -21,7 +21,7 @@ static const char *const s_passed[4] = {"TERM", "COLORTERM", "LANG", "LC_ALL"};
 // whether impero runs inside a Flatpak's sandbox
 int cli_sandbox(void)
 {
-    return g_system_facts.on_linux &&
+    return system_facts()->on_linux &&
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = "/.flatpak-info");
 }
 

@@ -2365,7 +2365,7 @@ static int r2d_tab_started(const char *root, const char *command, const char *pa
     line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
                          .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
     mmgr_line_put(&line, "tab");
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     // the start takes out a setting with no value, and thus tab does not get a file or a workspace that r2d started
     // with
     const PlatformSetting settings[3u] = {{R2D_SETTING_ROOT, root}, {"ORIOR_FILE", NULL}, {"ORIOR_WORKSPACE", NULL}};
@@ -3007,7 +3007,7 @@ static int scene_keyed(const R2d *r2d, char *key, size_t capacity, char *folder)
     {
         // the folders of the path have one separator between them, whichever of those of the system the root came with
         const size_t part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = r2d->path + at, .cap = size - at,
-                                       .other = g_system_facts.path_separators);
+                                       .other = system_facts()->path_separators);
         mmgr_line_put_n(&line, r2d->path + at, part);
         at += part;
         if (at < size)

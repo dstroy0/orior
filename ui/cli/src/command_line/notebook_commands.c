@@ -89,7 +89,7 @@ static int r2d_program(char path[PATH_MAX_LEN])
     line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
                          .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}), .set = "/\\");
     mmgr_line_put(&line, "r2d");
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     return mmgr_line_finish(&line) != 0ULL;
 }
 

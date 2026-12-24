@@ -58,7 +58,7 @@ EMBED_INLINE int cli_trust_file(const TrustCtx *args)
 EMBED_INLINE void cli_key(const TrustCtx *args)
 {
     VerbaLinea line = {args->key, PATH_MAX_LEN, 0ULL};
-    if (g_system_facts.case_folded)
+    if (system_facts()->case_folded)
     {
         unsigned int characters_read[PATH_MAX_LEN];
         const unsigned long long count =

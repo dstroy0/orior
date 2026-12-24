@@ -434,7 +434,7 @@ void cli_py_paths_in(const CliPythonPathsSizeCtx *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}) + 1u});
     EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->py->file,
                .size = cellul.len(&(CatenaFinitaCfg){.src = args->py->file, .cap = POOL_BYTES}), .from = '/',
-               .to = g_system_facts.path_separator);
+               .to = system_facts()->path_separator);
     EMBED_CALL(cli_logical_lines, PythonPathsCtx, .py = args->py, .text = args->text, .size = args->size);
     for (unsigned int index = 0u; index < args->py->lines.count; index += 1u)
     {

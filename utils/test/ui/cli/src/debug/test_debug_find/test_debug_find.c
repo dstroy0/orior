@@ -180,7 +180,7 @@ static int run_given(const WordsCtx *args)
 // the system's facts of the tree, read before the test's take their name
 static const SystemFacts *facts_of_the_tree(void)
 {
-    return &g_system_facts;
+    return system_facts();
 }
 
 static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
@@ -199,7 +199,7 @@ static const WordsNs s_test_words = {.run_result_free = runner_run_result_free,
 #define toolchains_system system_given
 #define executables_tool s_test_tool
 #define words_internal s_test_words
-#define g_system_facts s_facts
+#define system_facts() (&s_facts)
 #include "ui/cli/src/debug/debug_session.c"
 #undef toolchains_json_nodes_more
 #undef toolchains_json
@@ -207,7 +207,7 @@ static const WordsNs s_test_words = {.run_result_free = runner_run_result_free,
 #undef toolchains_system
 #undef executables_tool
 #undef words_internal
-#undef g_system_facts
+#undef system_facts
 
 // the spec that a search copies, and what a call says of why it failed
 static Json s_spec;

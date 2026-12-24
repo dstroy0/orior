@@ -132,6 +132,6 @@ void cycle_host_program_release(CycleHostEntry entry);
 int cycle_host_resident(const CycleRecord *record, CycleCompiledLaunch program, EngineError *error);
 
 // the prelude a C lane opens with, which names the launch and the lane's types (cycle_prelude.cu)
-extern const char g_cycle_prelude[];
+const char *cycle_prelude(void);
 
 #endif

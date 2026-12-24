@@ -226,7 +226,7 @@ void runner_python(const RunnerNameCfg *args)
         return;
     }
     VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&line, g_system_facts.python_name);
+    mmgr_line_put(&line, system_facts()->python_name);
     (void)mmgr_line_finish(&line);
 }
 
@@ -236,7 +236,7 @@ int runner_build(const RunnerNameCfg *args)
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/build/");
     mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     if ((mmgr_line_finish(&line) != 0ULL) &&
         EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path))
     {
@@ -245,7 +245,7 @@ int runner_build(const RunnerNameCfg *args)
     command_line_message_put(&(MessageCfg){.id = "runner.no-under-build-run",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"name", "program_end"},
-                                     .values = (const char *const[]){args->name, g_system_facts.program_end},
+                                     .values = (const char *const[]){args->name, system_facts()->program_end},
                                      .count = 2u});
     return 0;
 }

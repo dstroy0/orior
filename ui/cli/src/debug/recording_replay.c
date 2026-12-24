@@ -671,7 +671,7 @@ static void cli_replay_key(const CliRecordingPathCtx *args)
     VerbaLinea out = {args->key, PATH_MAX_LEN, 0ULL};
     (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &out, .text = args->path, .from = '\\',
                      .to = '/');
-    if (g_system_facts.case_folded)
+    if (system_facts()->case_folded)
     {
         EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->key, .size = out.at);
     }

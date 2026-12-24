@@ -18,8 +18,8 @@ typedef struct
 } QueryClWalk;
 
 // the byte between the folders of a PATH, and the byte between a path's parts, on this system
-#define QUERY_PATH_SEPARATOR (g_system_facts.list_separator)
-#define QUERY_FOLDER_SEPARATOR (g_system_facts.path_separator)
+#define QUERY_PATH_SEPARATOR (system_facts()->list_separator)
+#define QUERY_FOLDER_SEPARATOR (system_facts()->path_separator)
 
 // the longest PATH the query reads
 #define QUERY_RUN_PATH_MAX_LEN 32768u
@@ -56,7 +56,7 @@ EMBED_INLINE int query_in_folder(const ProgramsCtx *args)
     mmgr_line_put_n(&line, args->folder, args->folder_length);
     mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
     mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     return (mmgr_line_finish(&line) != 0ULL) &&
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
@@ -208,8 +208,8 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     static const char *const s_cxx[3] = {"clang++", "c++", "g++"};
     // Python 3's own name on this system first, then the other
     const int named_python =
-        cellul.eq(&(CatenaFinitaCfg){.src = g_system_facts.python_name, .other = "python", .cap = POOL_BYTES});
-    const char *const pythons[2] = {g_system_facts.python_name, named_python ? "python3" : "python"};
+        cellul.eq(&(CatenaFinitaCfg){.src = system_facts()->python_name, .other = "python", .cap = POOL_BYTES});
+    const char *const pythons[2] = {system_facts()->python_name, named_python ? "python3" : "python"};
     static const char *const s_alone[QUERY_ROLE_COUNT] = {NULL, NULL,         "nvcc",   NULL,   NULL, "cl",
                                                           NULL, "nvidia-smi", "docker", "curl", "tar"};
     int found = 0;

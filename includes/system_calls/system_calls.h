@@ -213,7 +213,7 @@ typedef struct
     const char *dotnet_runtime;
     int on_linux;
 } SystemFacts;
-extern const SystemFacts g_system_facts;
+const SystemFacts *system_facts(void);
 // A calendar reading in the machine's own zone: the year, the month and the day of the month counted from 1, the hour
 // and the minute
 typedef struct

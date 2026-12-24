@@ -452,7 +452,7 @@ void executables_steps(const ExecutablesRootCtx *args)
     }
     case TYPE_DOTNET: {
         EMBED_CALL(dotnet_steps, ExecutablesStepsCtx, .script = script, .catalog = args->catalog,
-                   .runtime = g_system_facts.dotnet_runtime);
+                   .runtime = system_facts()->dotnet_runtime);
         break;
     }
     case TYPE_ZIG: {

@@ -108,7 +108,7 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, ProfileLin
         mmgr_line_put(&named, s_profile_names[at]);
         mmgr_line_finish(&named);
         // ~/.zprofile only where zsh is the reader's shell unless they choose another
-        if ((at == 1u) && !g_system_facts.zsh_default)
+        if ((at == 1u) && !system_facts()->zsh_default)
         {
             continue;
         }
@@ -233,7 +233,7 @@ EMBED_INLINE int registry_path_folder_cut_with(const ToolchainsOwnCtx *args, Reg
     EMBED_CALL(toolchains_dir_key.key_get, ToolchainsDirKeyCfg, .dir = args->folder, .key = wanted);
     VerbaLinea next = {cell->next, sizeof(cell->next), 0ULL};
     int cut = 0;
-    const char parting[2] = {g_system_facts.list_separator, '\0'};
+    const char parting[2] = {system_facts()->list_separator, '\0'};
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->now, .cap = POOL_BYTES});
     for (unsigned long long from = 0ULL; from <= size;)
     {
@@ -258,7 +258,7 @@ EMBED_INLINE int registry_path_folder_cut_with(const ToolchainsOwnCtx *args, Reg
         {
             if (next.at != 0ULL)
             {
-                mmgr_line_ch(&next, g_system_facts.list_separator);
+                mmgr_line_ch(&next, system_facts()->list_separator);
             }
             mmgr_line_put_n(&next, cell->now + from, length);
         }
@@ -306,7 +306,7 @@ EMBED_INLINE int add_folder_with(const ToolchainsOwnCtx *args, AddFolderCell *ce
 {
     const char *folder = args->folder;
     VerbaLinea *err_msg = args->err_msg;
-    if (g_system_facts.path_in_profiles)
+    if (system_facts()->path_in_profiles)
     {
         char line[PATH_MAX_LEN * 2u];
         VerbaLinea made = {line, sizeof(line), 0ULL};
@@ -409,7 +409,7 @@ int toolchains_path_folder_add(const ToolchainsErrMsgFolderCfg *args)
 
 int toolchains_path_folder_remove(const ToolchainsErrMsgFolderCfg *args)
 {
-    if (!g_system_facts.path_in_profiles)
+    if (!system_facts()->path_in_profiles)
     {
         return EMBED_CALL(registry_path_folder_cut, ToolchainsOwnCtx, .folder = args->folder, .err_msg = args->err_msg);
     }

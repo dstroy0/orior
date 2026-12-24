@@ -1152,7 +1152,7 @@ static void cli_page_append(const RunnerLinesCtx *args)
     if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = full, .other_pointer = root, .size = length) ||
         ((full[length] != '\0') && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
          (cellul.chr(&(CatenaFinitaCfg){
-              .src = g_system_facts.path_separators, .cap = POOL_BYTES, .byte = full[length]}) == NULL)))
+              .src = system_facts()->path_separators, .cap = POOL_BYTES, .byte = full[length]}) == NULL)))
     {
         return;
     }

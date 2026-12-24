@@ -45,7 +45,7 @@ void cycle_target_source(int major, int minor, int lto, PlatformText *text)
     mmgr_line_put(&text->line, ", as ");
     mmgr_line_put(&text->line, (lto != 0) ? "LTO-IR" : "relocatable cubin");
     mmgr_line_ch(&text->line, '\n');
-    mmgr_line_put(&text->line, g_cycle_prelude);
+    mmgr_line_put(&text->line, cycle_prelude());
 }
 
 // a source's FNV-1a

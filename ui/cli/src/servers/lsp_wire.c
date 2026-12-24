@@ -588,7 +588,7 @@ void lsp_key_get(const LspLengthCfg *args)
     }
     const unsigned long long key_size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
     EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->key, .size = key_size, .from = '\\', .to = '/');
-    if (g_system_facts.case_folded)
+    if (system_facts()->case_folded)
     {
         EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->key, .size = key_size);
     }

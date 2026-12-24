@@ -232,11 +232,11 @@ void test_a_record_path_with_no_folder_of_orior_known_is_none(void)
 {
     // ORIOR_HOME and each settings folder's variable read as unset where they are empty
     static char s_saved[8][PATH_MAX_LEN];
-    const unsigned int count = g_system_facts.config_folder_count;
+    const unsigned int count = system_facts()->config_folder_count;
     TEST_ASSERT_TRUE(count <= 8u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const name = g_system_facts.config_folders[at].variable;
+        const char *const name = system_facts()->config_folders[at].variable;
         s_saved[at][0] = '\0';
         (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = name,
                          .value_out = s_saved[at], .capacity = PATH_MAX_LEN);
@@ -249,7 +249,7 @@ void test_a_record_path_with_no_folder_of_orior_known_is_none(void)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx,
-                         .name = g_system_facts.config_folders[at].variable, .value = s_saved[at]);
+                         .name = system_facts()->config_folders[at].variable, .value = s_saved[at]);
     }
     home_set(s_home);
     TEST_ASSERT_FALSE(known);

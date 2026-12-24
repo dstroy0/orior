@@ -386,7 +386,7 @@ static void r2d_tab_path(char *path, const char *end)
     line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
                          .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}), .set = "/\\");
     mmgr_line_put(&line, "tab");
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     mmgr_line_put(&line, end);
     (void)mmgr_line_finish(&line);
 }

@@ -114,7 +114,7 @@ EMBED_INLINE void cli_join(const PythonPathsEvalCtx *args)
     mmgr_line_put(args->out, args->base);
     if (!EMBED_CALL(executables_parts, PythonPathsEvalCtx, .py = args->py, .character = args->base[length - 1ULL]))
     {
-        mmgr_line_ch(args->out, g_system_facts.path_separator);
+        mmgr_line_ch(args->out, system_facts()->path_separator);
     }
     mmgr_line_put(args->out, args->part);
 }

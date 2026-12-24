@@ -74,9 +74,9 @@ static void machine_version(const ReportPageCtx *args)
 // this system and its processor, as Rust names them, into `out`
 EMBED_INLINE void machine_system(const ReportPageCtx *args)
 {
-    mmgr_line_put(args->out, g_system_facts.system_name);
+    mmgr_line_put(args->out, system_facts()->system_name);
     mmgr_line_ch(args->out, ' ');
-    mmgr_line_put(args->out, g_system_facts.rust_processor);
+    mmgr_line_put(args->out, system_facts()->rust_processor);
 }
 
 // a field of the issue's body: its text trimmed, or the template's word for none

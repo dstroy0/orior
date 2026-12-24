@@ -462,7 +462,7 @@ static const char *program_named(const char *rest)
     static char named[PATH_MAX_LEN];
     VerbaLinea line = {named, sizeof(named), 0ULL};
     mmgr_line_put(&line, rest);
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     (void)mmgr_line_finish(&line);
     return named;
 }

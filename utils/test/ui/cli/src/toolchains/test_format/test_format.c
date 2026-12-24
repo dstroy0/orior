@@ -306,7 +306,7 @@ static void formatter_written(const char *script, int runnable)
     char file[NAME_MAX_LEN];
     VerbaLinea line = {file, sizeof(file), 0ULL};
     mmgr_line_put(&line, "fmt");
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     cli_unity_folder("format_bin", s_bin);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_bin, .relative = file, .joined = path);

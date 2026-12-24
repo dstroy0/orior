@@ -57,7 +57,7 @@ EMBED_INLINE void executables_same(const CompileDbProgramCtx *args)
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->out, .cap = POOL_BYTES});
     EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->out, .size = length, .from = '\\', .to = '/');
-    if (g_system_facts.case_folded)
+    if (system_facts()->case_folded)
     {
         EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out, .size = length);
     }

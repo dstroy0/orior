@@ -450,10 +450,10 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
     static char s_kept[8][PATH_MAX_LEN];
     int had[8] = {0};
     const unsigned int count =
-        (g_system_facts.config_folder_count < 8u) ? g_system_facts.config_folder_count : 8u;
+        (system_facts()->config_folder_count < 8u) ? system_facts()->config_folder_count : 8u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const variable = g_system_facts.config_folders[at].variable;
+        const char *const variable = system_facts()->config_folders[at].variable;
         had[at] = (variable != NULL) && (platform_environment(variable, s_kept[at], PATH_MAX_LEN) != 0ULL);
         if (variable != NULL)
         {
@@ -465,7 +465,7 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
     (void)platform_environment_set("ORIOR_HOME", s_home);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const variable = g_system_facts.config_folders[at].variable;
+        const char *const variable = system_facts()->config_folders[at].variable;
         if (variable != NULL)
         {
             (void)platform_environment_set(variable, had[at] ? s_kept[at] : "");

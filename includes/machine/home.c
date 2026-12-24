@@ -34,9 +34,9 @@ int machine_home_folder(const FolderCtx *args)
     }
     // the first of the system's settings folders whose variable the system sets
     char base[PATH_MAX_LEN];
-    for (unsigned int at = 0u; at < g_system_facts.config_folder_count; at += 1u)
+    for (unsigned int at = 0u; at < system_facts()->config_folder_count; at += 1u)
     {
-        const SystemFolder *const folder = &g_system_facts.config_folders[at];
+        const SystemFolder *const folder = &system_facts()->config_folders[at];
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = folder->variable,
                        .value_out = base, .capacity = sizeof(base)))
         {
@@ -162,7 +162,7 @@ int command_line_home_ensure_user_css(const PathErrMsgTypeCtx *args)
 
 int command_line_home_reveal(const PathErrMsgNameCtx *args)
 {
-    const char *const words[3] = {g_system_facts.file_opener, args->path, NULL};
+    const char *const words[3] = {system_facts()->file_opener, args->path, NULL};
     // the file manager or the program it opens in is the reader's, and stays as impero ends
     unsigned int id = 0u;
     if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id))

@@ -81,7 +81,7 @@ EMBED_INLINE int install_same_folder(const InstallCtx *args)
 EMBED_INLINE unsigned long long install_program_file(const InstallCtx *args)
 {
     mmgr_line_put(args->line, s_install_names[args->at]);
-    mmgr_line_put(args->line, g_system_facts.program_end);
+    mmgr_line_put(args->line, system_facts()->program_end);
     return mmgr_line_finish(args->line);
 }
 
@@ -350,7 +350,7 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         VerbaLinea from_line = {from, sizeof(from), 0ULL};
         VerbaLinea to_line = {to, sizeof(to), 0ULL};
         mmgr_line_put(&file_line, s_install_companions[at]);
-        mmgr_line_put(&file_line, g_system_facts.program_end);
+        mmgr_line_put(&file_line, system_facts()->program_end);
         (void)mmgr_line_finish(&file_line);
         EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = args->folder, .name = file);
         EMBED_CALL(install_joined, InstallCtx, .line = &to_line, .folder = args->into, .name = file);

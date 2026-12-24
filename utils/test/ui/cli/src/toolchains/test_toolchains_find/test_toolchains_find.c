@@ -350,7 +350,7 @@ static void program_written(const char *folder, const char *name)
     char file[NAME_MAX_LEN];
     VerbaLinea line = {file, sizeof(file), 0ULL};
     mmgr_line_put(&line, name);
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     cli_unity_file(folder, file, "");
 }
@@ -435,7 +435,7 @@ void test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_
         .src = found.program, .cap = PATH_MAX_LEN, .other = "good", .other_cap = PATH_MAX_LEN});
     TEST_ASSERT_NOT_NULL(named);
     TEST_ASSERT_NOT_NULL(cellul.chr(
-        &(CatenaFinitaCfg){.src = g_system_facts.path_separators, .cap = POOL_BYTES, .byte = named[4]}));
+        &(CatenaFinitaCfg){.src = system_facts()->path_separators, .cap = POOL_BYTES, .byte = named[4]}));
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = named + 5, .other = "pathy", .bytes = 5u}));
     // a chosen folder that holds the program, and one that does not
     s_chosen = s_folder;

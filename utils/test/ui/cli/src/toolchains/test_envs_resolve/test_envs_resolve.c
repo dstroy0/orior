@@ -171,12 +171,12 @@ static void venv_made(const char *folder, char *python)
     char root[PATH_MAX_LEN];
     char bin[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = folder, .joined = root);
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = g_system_facts.env_bin, .joined = bin);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = system_facts()->env_bin, .joined = bin);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = bin));
     char named[NAME_MAX_LEN];
     VerbaLinea line = {named, sizeof(named), 0ULL};
     mmgr_line_put(&line, "python");
-    mmgr_line_put(&line, g_system_facts.program_end);
+    mmgr_line_put(&line, system_facts()->program_end);
     (void)mmgr_line_finish(&line);
     cli_unity_file(bin, named, "#!");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = bin, .relative = named, .joined = python);
@@ -333,7 +333,7 @@ static const char *nix_answer(const char *const *folders, unsigned int count)
     {
         if (at > 0u)
         {
-            mmgr_line_ch(&list, g_system_facts.list_separator);
+            mmgr_line_ch(&list, system_facts()->list_separator);
         }
         mmgr_line_put(&list, folders[at]);
     }

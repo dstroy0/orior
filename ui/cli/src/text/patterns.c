@@ -50,8 +50,8 @@ typedef struct
 EMBED_INLINE unsigned int cli_fold(const PatternsCtx *args)
 {
     unsigned int character = args->character;
-    return g_system_facts.case_folded ? EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character)
-                                      : character;
+    return system_facts()->case_folded ? EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character)
+                                       : character;
 }
 
 // whether the glob names the path from its first character to its last
@@ -356,7 +356,7 @@ int cli_patterns_include_folder(const CliPatternsPathCfg *args)
 EMBED_INLINE void cli_pattern_specs(const PatternsCtx *args)
 {
     Words *words = args->words;
-    const char *const character_case = g_system_facts.case_folded ? ",icase" : "";
+    const char *const character_case = system_facts()->case_folded ? ",icase" : "";
     char spec[PATH_MAX_LEN];
     for (int inside = args->pattern->folders ? 1 : 0; inside < 2; inside += 1)
     {

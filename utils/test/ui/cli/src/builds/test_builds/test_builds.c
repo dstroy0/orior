@@ -83,7 +83,7 @@ void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_fo
     cli_unity_file(root, "mvnw", "#!/bin/sh\necho \"$@\" > ran.txt\n");
     cli_unity_file(root, "mvnw.cmd", "@echo %* > ran.txt\r\n");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "mvnw", .joined = path);
-    if (g_system_facts.program_end[0] == '\0')
+    if (system_facts()->program_end[0] == '\0')
     {
         const char *const marked[4] = {"chmod", "+x", path, NULL};
         long long code = -1LL;

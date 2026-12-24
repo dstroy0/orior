@@ -63,7 +63,7 @@ EMBED_INLINE void shells_path(void)
     const unsigned long long path_length =
         cellul.len(&(CatenaFinitaCfg){.src = s_start.path, .cap = sizeof(s_start.path)});
     VerbaLinea line = {s_start.path, sizeof(s_start.path), path_length};
-    mmgr_line_ch(&line, g_system_facts.list_separator);
+    mmgr_line_ch(&line, system_facts()->list_separator);
     mmgr_line_put(&line, s_start.own);
     if ((cut == 0ULL) || (mmgr_line_finish(&line) == 0ULL))
     {
@@ -229,7 +229,7 @@ EMBED_INLINE void shells_exited(const ShellsCtx *args)
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put(&line, "\r\n[exited ");
         // a code below 0 is a signal where the system ends a process by one
-        const int signalled = g_system_facts.signals && (args->code < 0LL);
+        const int signalled = system_facts()->signals && (args->code < 0LL);
         if (!signalled)
         {
             mmgr_line_put(&line, (args->code < 0LL) ? "-" : "");

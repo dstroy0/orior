@@ -4491,7 +4491,7 @@ static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     }
     char out[PATH_MAX_LEN];
     // the stem's own extension, where it has one, gives way to the ending a program's name takes on this system
-    if (g_system_facts.program_end[0] != '\0')
+    if (system_facts()->program_end[0] != '\0')
     {
         const char *const dot =
             EMBED_CALL(text_byte.last, TextByteCfg, .text = stem,
@@ -4502,7 +4502,7 @@ static int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
         }
         VerbaLinea exe = {stem + cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = POOL_BYTES}),
                           PATH_MAX_LEN - cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = POOL_BYTES}), 0ULL};
-        mmgr_line_put(&exe, g_system_facts.program_end);
+        mmgr_line_put(&exe, system_facts()->program_end);
         mmgr_line_finish(&exe);
     }
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out_folder, .relative = stem, .joined = out);
@@ -5370,7 +5370,7 @@ int debug_watch_data(const DebugOutCfg *args)
     int watched = 0;
     // Where lldb-dap ends as it reports a stop at a watchpoint, the watchpoint is lldb's own. Its script stops the
     // program at the next instruction the program runs
-    if (g_system_facts.lldb_watch_by_script &&
+    if (system_facts()->lldb_watch_by_script &&
         cellul.eq(&(CatenaFinitaCfg){.src = session->program, .other = "lldb-dap", .cap = POOL_BYTES}))
     {
         watched = EMBED_CALL(watch_by_lldb, DebugWatchCtx, .session = session, .data = data, .err_msg = args->err_msg)

@@ -220,7 +220,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 #define registry_announce announce_given
 #define toolchains_json s_test_find
 #define toolchains_json_nodes_more s_test_manifest
-#define g_system_facts s_test_facts
+#define system_facts() (&s_test_facts)
 #define g_platform_guard s_test_guard
 #include "includes/toolchains/toolchains_own.c"
 #undef path_capacity_internal
@@ -232,7 +232,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 #undef registry_announce
 #undef toolchains_json
 #undef toolchains_json_nodes_more
-#undef g_system_facts
+#undef system_facts
 #undef g_platform_guard
 
 static char s_out[1u << 18u];
@@ -243,7 +243,7 @@ void setUp(void)
 {
     char home[PATH_MAX_LEN];
     cli_unity_begun();
-    s_test_facts = g_system_facts;
+    s_test_facts = *system_facts();
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
     s_stand = 0;
@@ -470,7 +470,7 @@ static const char *listed(const char *text)
     unsigned int at = 0u;
     for (; (text[at] != '\0') && (at + 1u < sizeof(s_listed[0])); at += 1u)
     {
-        out[at] = (text[at] == ';') ? g_system_facts.list_separator : text[at];
+        out[at] = (text[at] == ';') ? system_facts()->list_separator : text[at];
     }
     out[at] = '\0';
     return out;

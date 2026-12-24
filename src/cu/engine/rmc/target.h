@@ -31,7 +31,7 @@ struct CycleHot
     unsigned long long checkins;
 };
 
-// the argument of the compiled program, arranged as the own of the kernel (g_cycle_prelude) declares it. The block is
+// the argument of the compiled program, arranged as the own of the kernel (cycle_prelude) declares it. The block is
 // the EngineProgramBlock of the program as 64-bit words, at its device address. It places the registers of a thread in
 // shared memory
 struct CycleCompiledLaunch

@@ -19,7 +19,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 
 static const SystemFacts *facts_given(void)
 {
-    return &g_system_facts;
+    return system_facts();
 }
 
 // The test's guard: the pool's, which refuses a temporary cell of the compile owner once s_grants runs out
@@ -77,12 +77,12 @@ static const PathOutTypeNs s_test_parent = {.path_parent = parent_given};
 
 // the source compiled here, with the test's guard, facts of the system, stamps and parents
 #define g_platform_guard s_test_guard
-#define g_system_facts s_test_facts
+#define system_facts() (&s_test_facts)
 #define cli_compile_db_path_stamped_internal s_test_stamped
 #define path_out_type_internal s_test_parent
 #include "ui/cli/src/builds/compile_db_program.c"
 #undef g_platform_guard
-#undef g_system_facts
+#undef system_facts
 #undef cli_compile_db_path_stamped_internal
 #undef path_out_type_internal
 

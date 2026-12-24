@@ -288,7 +288,7 @@ void test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_doe
     char program[NAME_MAX_LEN];
     VerbaLinea named = {program, sizeof(program), 0ULL};
     mmgr_line_put(&named, "zig");
-    mmgr_line_put(&named, g_system_facts.program_end);
+    mmgr_line_put(&named, system_facts()->program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&named));
     cli_unity_file(folder, program, "");
     static char s_path[QUERY_ENVIRONMENT_MAX_LEN + PATH_MAX_LEN];

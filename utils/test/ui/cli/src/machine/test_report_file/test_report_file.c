@@ -121,7 +121,7 @@ static const MinimumSecurityGuard *pool_guard(void)
 
 static const SystemFacts *facts_given(void)
 {
-    return &g_system_facts;
+    return system_facts();
 }
 
 // The test's guard: the pool's, which refuses a temporary cell of the machine owner once s_grants runs out
@@ -183,7 +183,7 @@ static NetAddressNs s_test_net;
 #define net_address s_test_net
 #define report_auto report_auto_given
 #define net_is_disable net_off_given
-#define g_system_facts s_test_facts
+#define system_facts() (&s_test_facts)
 #define g_platform_guard s_test_guard
 #define mmgr_line_put line_put_given
 #define report_internal s_test_report
@@ -196,7 +196,7 @@ static NetAddressNs s_test_net;
 #undef net_address
 #undef report_auto
 #undef net_is_disable
-#undef g_system_facts
+#undef system_facts
 #undef g_platform_guard
 
 // the folder of a case's tree, what a case filed and how, and why a page did not open

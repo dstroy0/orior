@@ -99,6 +99,11 @@ static const SystemFolder s_font_folders[3] = {
 #else
 #define SYSTEM_DOTNET_RUNTIME "linux-x64"
 #endif
-const SystemFacts g_system_facts =
+static const SystemFacts s_facts =
     POSIX_SYSTEM_FACTS("linux", "xdg-open", 0, s_font_folders, "linux", SYSTEM_DOTNET_RUNTIME, 1);
+
+const SystemFacts *system_facts(void)
+{
+    return &s_facts;
+}
 #endif

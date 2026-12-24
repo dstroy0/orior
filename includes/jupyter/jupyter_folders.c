@@ -49,7 +49,7 @@ EMBED_INLINE unsigned int jupyter_entry_append(const JupyterFoldersCtx *args)
     for (const char *from = args->name; from < args->end;)
     {
         const char *const quote =
-            g_system_facts.list_quoted
+            system_facts()->list_quoted
                 ? memor.chr(&(MemoriaCfg){.src = from, .val = '"', .bytes = (embed_word)(args->end - from)})
                 : NULL;
         const char *const stop = (quote != NULL) ? quote : args->end;
@@ -189,7 +189,7 @@ static unsigned int kernel_data_folders_with(const JupyterPythonsPythonCountCtx 
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "JUPYTER_PATH",
                    .value_out = cell->paths, .capacity = sizeof(cell->paths)))
     {
-        const char between[2] = {g_system_facts.list_separator, '\0'};
+        const char between[2] = {system_facts()->list_separator, '\0'};
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->paths, .cap = POOL_BYTES});
         for (unsigned long long from = 0ULL; from <= size;)
         {

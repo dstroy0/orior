@@ -86,7 +86,7 @@ EMBED_INLINE int cli_find(const FamiliesCtx *args)
             return 1;
         }
         args->found[0] = '\0';
-        if (g_system_facts.fonts_nested)
+        if (system_facts()->fonts_nested)
         {
             CliFontWalk walk = {args->name, args->found, args->folders[at], 4u};
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[at],
@@ -115,10 +115,10 @@ EMBED_INLINE unsigned int cli_font_folders(const FamiliesCtx *args)
 {
     unsigned int count = 0u;
     char named[PATH_MAX_LEN];
-    for (unsigned int at = 0u; (at < g_system_facts.font_folder_count) && (count < 4u); at += 1u)
+    for (unsigned int at = 0u; (at < system_facts()->font_folder_count) && (count < 4u); at += 1u)
     {
         // a folder under a variable's folder, where the system sets the variable, or a folder named whole
-        const SystemFolder *const folder = &g_system_facts.font_folders[at];
+        const SystemFolder *const folder = &system_facts()->font_folders[at];
         if (folder->variable == NULL)
         {
             EMBED_CALL(cli_folder, FamiliesCtx, .folders = args->folders, .count_pointer = &count, .base = folder->path,

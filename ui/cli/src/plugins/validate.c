@@ -418,7 +418,7 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
     // the file's name, past the last byte that the system reads between a path's parts
     const char *const base = path + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
                                                .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}),
-                                               .set = g_system_facts.path_separators);
+                                               .set = system_facts()->path_separators);
     const char *const dot =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = base,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}), .byte = '.');

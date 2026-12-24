@@ -433,7 +433,7 @@ EMBED_INLINE void curl_file_name(const RequestsCurlCtx *args)
 {
     unsigned long long *start = args->start;
     unsigned long long *length = args->length;
-    const char *const separators = g_system_facts.path_separators;
+    const char *const separators = system_facts()->path_separators;
     unsigned long long end = args->size;
     for (;;)
     {

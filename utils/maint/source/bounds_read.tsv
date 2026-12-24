@@ -82,7 +82,7 @@ ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host
 ui/cli/src/debug/dap.c	dap_start	dap->path	args->path	1	bounded	eecf3dca0df53a9c	the one caller, debug_launch, gives s_path, a room of PATH_TEXT into one of the same size
 ui/cli/src/debug/debug_session.c	cli_debug_build_program	args->program	args->made->program	1	bounded	3ca364a8d285bba4	the made program of a plan is a room of a path, and the one caller gives a local of that size
 ui/cli/src/debug/debug_session.c	cli_debug_build	keys[1]	args->language	1	bounded	46a95059540deb98	the plan's language is a room of NAME_MAX_LEN, into a key of the same size
-ui/cli/src/debug/debug_session.c	cli_debug_build	args->program	out	1	bounded	6fd0cdf56f1d235f	out is a local of a path's room, and the one caller gives a program of that size
+ui/cli/src/debug/debug_session.c	cli_debug_build	args->program	out	1	bounded	90af248557d7cd18	out is a local of a path's room, and the one caller gives a program of that size
 ui/cli/src/debug/debug_session.c	processes_text_store	args->listing->text + at	args->text	1	bounded	041a13b9e18947f5	the check just above refuses a text past the listing's capacity
 ui/cli/src/debug/debug_session.c	start_parent_language_run	args->language	session->info.language	1	bounded	cd9471be47846af7	a session's language and the plan's are rooms of NAME_MAX_LEN
 ui/cli/src/debug/debug_session.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	bounded	8288416bb5d8de6e	a literal of 7 bytes at most into a language of NAME_MAX_LEN

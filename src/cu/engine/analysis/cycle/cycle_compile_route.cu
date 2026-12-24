@@ -240,7 +240,7 @@ static TargetInfo cycle_target_info(const CycleTarget *lane_target)
                       lane_target->minor,
                       (compiler != NULL) ? compiler->major : 0,
                       (compiler != NULL) ? compiler->minor : 0,
-                      g_cycle_prelude};
+                      cycle_prelude()};
 }
 
 // Rule (i): a program stored as PTX, routed between its two rulesets by its local frame against the device's stack

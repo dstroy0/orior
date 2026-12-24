@@ -40,6 +40,11 @@ static const SystemFolder s_font_folders[3] = {
 #else
 #define SYSTEM_DOTNET_RUNTIME "osx-x64"
 #endif
-const SystemFacts g_system_facts =
+static const SystemFacts s_facts =
     POSIX_SYSTEM_FACTS("macos", "open", 1, s_font_folders, "darwin", SYSTEM_DOTNET_RUNTIME, 0);
+
+const SystemFacts *system_facts(void)
+{
+    return &s_facts;
+}
 #endif

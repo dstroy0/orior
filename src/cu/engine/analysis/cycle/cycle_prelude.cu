@@ -9,7 +9,7 @@ static_assert(sizeof(EngineSignum) == 32u, "cycle: the block's signature is four
 // launch.places is the words that a thread stores in shared memory. They are the file of a program, where its language
 // arranges the file there. The resident kernel that runs the lanes is not in this prelude. Each language writes it
 // after the lane, from its own ruleset (program_unit)
-extern const char g_cycle_prelude[] = R"CYCLE(
+static const char s_prelude[] = R"CYCLE(
 typedef unsigned int u32;
 typedef unsigned long long u64;
 typedef signed char s8;
@@ -41,3 +41,8 @@ struct CycleCompiledLaunch
 
 extern "C" __device__ void cycle_lane(const CycleCompiledLaunch *launch, u64 lane);
 )CYCLE";
+
+const char *cycle_prelude(void)
+{
+    return s_prelude;
+}

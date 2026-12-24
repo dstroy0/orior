@@ -41,7 +41,7 @@ static const char *const s_systems[3] = {"windows", "linux", "macos"};
 
 const char *settings_system(void)
 {
-    return g_system_facts.system_name;
+    return system_facts()->system_name;
 }
 
 int settings_type_get(const SettingsKeyCtx *args)
@@ -87,7 +87,7 @@ int settings_tree_scope(const SettingsKeyCtx *args)
 void settings_home(const MachineSettingsCtx *args)
 {
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                    .name = g_system_facts.home_variable, .value_out = args->out, .capacity = PATH_MAX_LEN))
+                    .name = system_facts()->home_variable, .value_out = args->out, .capacity = PATH_MAX_LEN))
     {
         args->out[0] = '\0';
     }
