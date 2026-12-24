@@ -230,7 +230,6 @@ static void window_plugin_panels(const GuiWindowCtx *args);
 // The paints of the grounds of `window` that ended, shown in the step of each pass, each with a frame owed. The end of
 // a paint wakes the window, and the pass that it wakes runs no tick (window_ground.c)
 static void window_ground_step(const GuiWindowCtx *args);
-static int window_sql_run(const GuiWindowCtx *args);
 static int window_act(const GuiWindowCtx *args);
 static const char *window_refactor_kind(const GuiWindowCtx *args);
 static int window_actions_open(const GuiWindowCtx *args);
@@ -252,7 +251,6 @@ static void window_saved_done(WindowWindow *window);
 // the command `name` of the menus run for a pane with its `count` `words`: 1 where it ran
 static int window_pane_command(void *context, const char *name, const char *const *words, unsigned int count);
 static void window_file_reread(void *context, const char *path);
-static int window_place_go(const GuiWindowCtx *args);
 static void window_file_open(const GuiWindowCtx *args);
 static void window_pane_opened(const GuiWindowCtx *args);
 // The pull request's comments taken as their job ends. A failure goes to a notice
@@ -2560,18 +2558,6 @@ static int window_command_run(const GuiWindowCtx *args)
         // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "back") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "forward"))
-    {
-        ran = EMBED_CALL(window_place_go, GuiWindowCtx, .window = window,
-                         .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "forward"));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-sql-file") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-statement"))
-    {
-        ran = EMBED_CALL(window_sql_run, GuiWindowCtx, .window = window,
-                         .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-sql-file"));
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "quick-fix"))
     {
         ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window, .value = NULL);
@@ -2586,31 +2572,6 @@ static int window_command_run(const GuiWindowCtx *args)
         // a refactor of its own kind at the cursor or over the choice
         ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window,
                          .value = EMBED_CALL(window_refactor_kind, GuiWindowCtx, .name = name));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "outline-pin"))
-    {
-        // The Outline stays on a file: the file displayed without words, else the file named, which opens first. The
-        // word `none` ends the pin
-        if ((args->count != 0u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "none"))
-        {
-            gui_structure_pin(&(GuiPaneCfg){.path = NULL});
-        }
-        else
-        {
-            if (args->count != 0u)
-            {
-                EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->words[0], .place = NULL);
-            }
-            char path[PATH_MAX_LEN];
-            const int displayed = editor_view_displayed();
-            // the view displayed is among the views where it is not negative
-            ran = (displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
-            if (ran)
-            {
-                gui_structure_pin(&(GuiPaneCfg){.path = path});
-            }
-        }
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
     }
     else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
     {
@@ -3322,100 +3283,7 @@ void gui_window_dialog_input(const GuiWindowInputTypeCfg *args)
                                        .input = args->input));
 }
 
-// The runs of SQL, the actions of the language servers and the steps through the problems. Also the
-// macros, the status bar's layout, and the Edit and File menus' commands.
-
-// One run of SQL from the editor. It holds the place of the cursor and the anchor, and whether the whole text runs.
-// Last, it holds whether the Database pane took the run
-typedef struct
-{
-    Position cursor;
-    Position anchor;
-    int whole;
-    int started;
-} WindowSqlRun;
-
-// A place in a text read whole: the text, `length` bytes, and the place
-typedef struct
-{
-    const char *text;
-    unsigned long long length;
-    Position place;
-} WindowSqlByte;
-
-// the byte of `text` where the place `place` falls: its line's start, and the column's byte on it
-EMBED_INLINE unsigned long long window_sql_byte(const WindowSqlByte *args)
-{
-    const char *const text = args->text;
-    const unsigned long long length = args->length;
-    const Position place = args->place;
-    unsigned long long at = 0ULL;
-    for (unsigned long long line = 0ULL; (line < place.line) && (at < length); line += 1ULL)
-    {
-        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .byte = '\n'});
-        at = (end != NULL) ? (unsigned long long)(end - text) + 1ULL : length;
-    }
-    const char *const line_end = cellul.chr(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .byte = '\n'});
-    const unsigned long long size = (line_end != NULL) ? (unsigned long long)(line_end - text) - at : length - at;
-    // a column is far inside what an unsigned int counts
-    return at + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = text + at, .size = size,
-                           .col = (unsigned int)place.col);
-}
-
-// The view's text read whole, and the SQL that the run takes sent to the Database pane's chosen connection. This SQL
-// is the whole text, or the choice where the view has one. Else it is the statement around the cursor, from the `;`
-// before it to the `;` after it
-static void window_sql_text(const EachTextLengthCfg *args)
-{
-    WindowSqlRun *const run = args->context;
-    unsigned long long from = 0ULL;
-    unsigned long long to = args->length;
-    if (!run->whole)
-    {
-        const unsigned long long cursor = EMBED_CALL(window_sql_byte, WindowSqlByte, .text = args->text,
-                                                     .length = args->length, .place = run->cursor);
-        const unsigned long long anchor = EMBED_CALL(window_sql_byte, WindowSqlByte, .text = args->text,
-                                                     .length = args->length, .place = run->anchor);
-        from = (anchor < cursor) ? anchor : cursor;
-        to = (anchor < cursor) ? cursor : anchor;
-        if (from == to)
-        {
-            const char *const before = cellul.chr_last(&(CatenaFinitaCfg){.src = args->text, .cap = from, .byte = ';'});
-            const char *const after =
-                cellul.chr(&(CatenaFinitaCfg){.src = args->text + from, .cap = args->length - from, .byte = ';'});
-            from = (before != NULL) ? (unsigned long long)(before - args->text) + 1ULL : 0ULL;
-            to = (after != NULL) ? (unsigned long long)(after - args->text) : args->length;
-        }
-    }
-    // the blanks at either end left out
-    from += cellul.span(&(CatenaFinitaCfg){.src = args->text + from, .cap = to - from, .other = TEXT_WHITE});
-    to -= (to > from)
-              ? cellul.span_last(&(CatenaFinitaCfg){.src = args->text + from, .cap = to - from, .other = TEXT_WHITE})
-              : 0ULL;
-    run->started = (to > from) && EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .statement = args->text + from,
-                                             .size = to - from, .answered = 0, .root = command_line_root());
-}
-
-// The SQL of the view displayed run on the Database pane's chosen connection. It is the whole file where `on` is 1.
-// Else it is the statement at the cursor or the choice. 1, or 0 with a notice
-static int window_sql_run(const GuiWindowCtx *args)
-{
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    WindowSqlRun run;
-    memor.set(&(MemoriaCfg){.dst = &run, .val = 0, .bytes = sizeof(run)});
-    run.whole = args->on;
-    if ((key == NULL) || !view_cursor(&(ViewCursorCfg){.key = key, .cursor = &run.cursor, .anchor = &run.anchor}))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("sql.no-file"), .failed = 1});
-        return 0;
-    }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = window_sql_text, .context = &run);
-    if (!run.started)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("sql.busy"), .failed = 1});
-    }
-    return run.started;
-}
+// The actions of the language servers, the macros, the layout of the status bar, and the commands of the Edit menu
 
 // The max bytes of the titles of a code action ask, a line each, and of the edits of one action
 #define GUI_WINDOW_ACTIONS_BYTES 8192u
@@ -8521,6 +8389,10 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_theme_wish_done(args);
     window_saved_done(window);
     window_opens_done(args);
+    if (cli_place_commands_pin_taken())
+    {
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
+    }
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
     {
@@ -11431,104 +11303,13 @@ static void window_file_reread(void *context, const char *path)
     }
 }
 
-// the places that Back and Forward go to, at most, the oldest let go past them
-#define GUI_WINDOW_PLACES 32u
-
-// One place that Back and Forward go to: a file of the tree and the cursor's place in it
-typedef struct
-{
-    char path[PATH_MAX_LEN];
-    Position place;
-} WindowPlace;
-
-// The places in a ring: the place in the ring of the oldest, how many there are, and the place that the window is at.
-// Back and Forward open their place with `going` set, and an open with it set records nothing
-static WindowPlace s_places[GUI_WINDOW_PLACES];
-static unsigned int s_places_first;
-static unsigned int s_places_count;
-static unsigned int s_places_at;
-static int s_places_going;
-
-// the place `at` among the places, as its record in the ring
-EMBED_INLINE WindowPlace *window_place_slot(const GuiWindowCtx *args)
-{
-    return &s_places[(s_places_first + args->at) % GUI_WINDOW_PLACES];
-}
-
-// the view displayed's file and cursor written into the place `at` among the places, where the window shows a file
-EMBED_INLINE void window_place_write(const GuiWindowCtx *args)
-{
-    WindowPlace *const slot = EMBED_CALL(window_place_slot, GuiWindowCtx, .at = args->at);
-    unsigned long long line = 0ULL;
-    if (EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window_read, .value_out = slot->path,
-                   .row_out = &line))
-    {
-        slot->place = (Position){line, args->window_read->editor.frame->cursor.col};
-    }
-}
-
-// A jump from the place the window was at to the place it now is. The call records it after the place before. The
-// places after it go, as a browser's history lets them go, and the oldest goes where the ring is full
-EMBED_INLINE void window_place_jumped(const GuiWindowCtx *args)
-{
-    if (s_places_count == 0u)
-    {
-        s_places_count = 1u;
-        s_places_at = 0u;
-    }
-    s_places_count = s_places_at + 1u;
-    if (s_places_count == GUI_WINDOW_PLACES)
-    {
-        s_places_first = (s_places_first + 1u) % GUI_WINDOW_PLACES;
-        s_places_count -= 1u;
-    }
-    s_places_at = s_places_count;
-    s_places_count += 1u;
-    EMBED_CALL(window_place_write, GuiWindowCtx, .window_read = args->window_read, .at = s_places_at);
-}
-
-// The window gone to the place before the one it is at, or where `on` is 1 the one after. The place it leaves keeps
-// its cursor as it is now. 1, or 0 where there is none that way
-static int window_place_go(const GuiWindowCtx *args)
-{
-    if (s_places_count == 0u)
-    {
-        return 0;
-    }
-    const unsigned int to = args->on ? (s_places_at + 1u) : ((s_places_at > 0u) ? (s_places_at - 1u) : s_places_count);
-    // a place where the window showed no file is none to go to
-    const WindowPlace *const slot =
-        (to < s_places_count) ? EMBED_CALL(window_place_slot, GuiWindowCtx, .at = to) : NULL;
-    if ((slot == NULL) || (slot->path[0] == '\0'))
-    {
-        return 0;
-    }
-    EMBED_CALL(window_place_write, GuiWindowCtx, .window_read = args->window, .at = s_places_at);
-    s_places_at = to;
-    const Position place = slot->place;
-    s_places_going = 1;
-    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = slot->path, .place = &place);
-    s_places_going = 0;
-    return 1;
-}
-
 // The file at `name` opened as a view and on display, its cursor at `place` where it is not NULL. Else the cursor goes
 // where the path's line and column put it. A file refused goes out as a failure's notice. The open records the place
 // it left and the place it came to, for Back and Forward, but where they open it
 static void window_file_open(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    if (!s_places_going)
-    {
-        // the place the window leaves, kept where the window is at among the places
-        if (s_places_count == 0u)
-        {
-            s_places_count = 1u;
-            s_places_at = 0u;
-            s_places[s_places_first].path[0] = '\0';
-        }
-        EMBED_CALL(window_place_write, GuiWindowCtx, .window_read = window, .at = s_places_at);
-    }
+    cli_place_commands_left();
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int opened =
@@ -11548,10 +11329,7 @@ static void window_file_open(const GuiWindowCtx *args)
         return;
     }
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
-    if (!s_places_going)
-    {
-        EMBED_CALL(window_place_jumped, GuiWindowCtx, .window_read = window);
-    }
+    cli_place_commands_came();
 }
 
 // What a pane's row opens. A file that git holds in conflict opens in the merge's view, as Git's Conflicts opens it.

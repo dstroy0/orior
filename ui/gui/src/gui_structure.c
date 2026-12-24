@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_structure.c: the Outline pane's rows as the symbols' outline is
 #include "structure.h"
+#include "../../cli/src/command_line/place_commands.h"
 
 #include "../../../includes/code/symbols.h"
 #include "../../../includes/command_line/command_line_base.h"
@@ -31,39 +32,25 @@ typedef struct
     const char *type;
 } StructureCtx;
 
-// The file that the Outline stays on, its path as the views keep it. It is empty where the Outline follows the file
-// displayed. Then the key of the pinned file's view, as the last read found it
-static char s_structure_pinned[PATH_MAX_LEN];
+// the key of the view of the file that the Outline stays on, as the last read found it
 static char s_structure_pinned_key[NAME_MAX_LEN];
 
 // the place of the pinned file's view among the views, -1 where the Outline has no pin or no view holds the file
 static int structure_pinned_at(void)
 {
     char path[PATH_MAX_LEN];
+    const char *const pinned = cli_place_commands_pinned();
     const unsigned int count = editor_view_count();
-    for (unsigned int at = 0u; (s_structure_pinned[0] != '\0') && (at < count); at += 1u)
+    for (unsigned int at = 0u; (pinned[0] != '\0') && (at < count); at += 1u)
     {
         if (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = path, .other = s_structure_pinned, .cap = PATH_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = path, .other = pinned, .cap = PATH_MAX_LEN}))
         {
             // the views are fewer than an int counts
             return (int)at;
         }
     }
     return -1;
-}
-
-void gui_structure_pin(const GuiPaneCfg *args)
-{
-    VerbaLinea line = {s_structure_pinned, sizeof(s_structure_pinned), 0ULL};
-    if (args->path != NULL)
-    {
-        mmgr_line_put(&line, args->path);
-    }
-    if (mmgr_line_finish(&line) == 0ULL)
-    {
-        s_structure_pinned[0] = '\0';
-    }
 }
 
 static const char *structure_title(const GuiPaneCfg *args)
@@ -193,10 +180,10 @@ static void structure_read(const GuiPaneCfg *args)
     const int pinned = structure_pinned_at();
     if ((pinned >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)pinned, .key_out = s_structure_pinned_key}))
     {
-        EMBED_CALL(code_outline.read, OutlineCfg, .key = s_structure_pinned_key, .path = s_structure_pinned);
+        EMBED_CALL(code_outline.read, OutlineCfg, .key = s_structure_pinned_key, .path = cli_place_commands_pinned());
         return;
     }
-    s_structure_pinned[0] = '\0';
+    cli_place_commands_pin_ended();
     EMBED_CALL(code_outline.read, OutlineCfg, .key = args->key, .path = args->path);
 }
 
