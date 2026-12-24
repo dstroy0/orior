@@ -3510,8 +3510,11 @@ static void hints_checked(void)
     cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 4ULL) &&
                   (editor_frame()->cursor.col == 20ULL),
               "a press on the hint puts the cursor before the argument");
-    pressed_with(cell_x(start, cell, 28), row_y, BUTTON_LEFT);
-    released_with(cell_x(start, cell, 28), row_y, BUTTON_LEFT);
+    // the first press takes the claim from the keys, and the row moves as the edges slide back
+    const Rect moved = caret_box();
+    const int moved_x = cell_x(line_start_x(cell), cell, 28);
+    pressed_with(moved_x, moved.y + (moved.height / 2), BUTTON_LEFT);
+    released_with(moved_x, moved.y + (moved.height / 2), BUTTON_LEFT);
     cli_check((editor_frame() != NULL) && (editor_frame()->cursor.col == 22ULL),
               "a press past the hint takes its cells out of the column");
     cli_check(asked("parameter-hints", "off") && !s_window.parameter_hints && (shown->count == 0u),
