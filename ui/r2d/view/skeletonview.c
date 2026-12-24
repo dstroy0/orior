@@ -267,6 +267,8 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     skeletonview_parent_dropped();
     skeletonview_drawn_dropped();
+    // a press takes the image preview away
+    EMBED_CALL(r2d_skeleton_picture.pointed, R2dSkeletonEditorCfg, .at = REDDO2D_NONE, .on = 0);
     // a press off the open field closes it with no change
     if ((args->index < R2D_SKELETONVIEW_FIELD) || (args->index >= R2D_SKELETONVIEW_FIELD + R2D_SKELETON_FIELDS))
     {
@@ -596,6 +598,8 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
     }
     EMBED_CALL(skeletonview_tree_scrolled, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_tree_drag_again, SkeletonviewCtx, .work = args);
+    // the wheel puts another row under the pointer
+    EMBED_CALL(skeletonview_picture_pointed, SkeletonviewCtx, .work = args, .at = 0u);
     return WORK_TAKEN;
 }
 
@@ -782,6 +786,8 @@ static void skeletonview_pointed(const WorkCfg *args)
     const int inside = skeletonview_hit(&under) && (index == R2D_SKELETONVIEW_VIEWPORT) &&
                        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box);
     skeletonview_camera_pointed(&(SkeletonviewCtx){.work = args}, inside);
+    const int covers = (index >= R2D_SKELETONVIEW_TREE_FILTER) && (index < R2D_SKELETONVIEW_TREE_SEARCH);
+    EMBED_CALL(skeletonview_picture_pointed, SkeletonviewCtx, .work = args, .at = covers ? 1u : 0u);
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
     EMBED_CALL(r2d_skeleton_origin.pointed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip,
                .at = inside ? 1u : 0u);

@@ -72,6 +72,7 @@
     "menu.preferences.spine.show-all-skin-attachments": "Show all skin attachments",
     "menu.preferences.spine.sync": "Sync",
     "menu.preferences.spine.toolbar": "Toolbar",
+    "menu.preferences.spine.tooltips": "Tooltips",
     "menu.scene": "Scene",
     "menu.scene.isolate": "Isolate Selected GameObjects",
     "menu.window": "Window",

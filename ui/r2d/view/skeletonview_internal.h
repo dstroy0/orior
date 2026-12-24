@@ -834,6 +834,10 @@ unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args);
 void skeletonview_tree_bar_draw(const SkeletonviewCtx *args);
 // the row of the cursor shown as skeletonview_row_revealed shows it, while Auto scroll is on (skeletonview_tree_bar.c)
 void skeletonview_row_followed(const SkeletonviewCtx *args);
+// The row of the tree under the pointer given to the image preview (skeletonview_picture.c). `at` is 1 where a part
+// over the tree has the pointer. Then comes the draw of the image beside its row
+void skeletonview_picture_pointed(const SkeletonviewCtx *args);
+void skeletonview_picture_draw(const SkeletonviewCtx *args);
 // The pane of Find and replace laid out (skeletonview_replace.c). The next two find its part under the pointer and
 // take a press. The two after them take a key while the pane is open, and turn the wheel over its matches. Last comes
 // the draw

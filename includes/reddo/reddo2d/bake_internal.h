@@ -78,11 +78,14 @@ typedef struct
 // The region of an attachment. It holds its kind, and the place of its group in the art or of its part among the parts.
 // It holds the document that draws it and the run of its shapes, NULL for an attachment that does not draw. Then comes
 // the transform from the units of the run to the units of the bone, as the keys of the attachment place it. The reach
-// of a PNG part is half its width and half its height in the units of the run, and 0 for each other kind.
+// of a region is half the width and half the height of its image, and 0 for inline shapes.
 //
 // A mesh holds its image instead, and the place of the pixels of a group in the text of the images. Then comes the
 // place of its first triangle in the triangles of the bake. A linked mesh takes the triangles of its parent. Last come
 // the first of the capsules of a live skeleton and their count.
+//
+// `upright` is the place of the image alone, with its middle at 0, 0. It has nothing of the place, the turn and the
+// scale of the attachment (bake_picture.c).
 //
 // The attachment of the record and the place of its image in the sequence come first. `first_image` is the record of
 // the first image of the sequence of the attachment (bake_sequence.c)
@@ -97,6 +100,7 @@ typedef struct
     unsigned int first_shape;
     unsigned int shapes;
     VectorTransform local;
+    VectorTransform upright;
     float reach[2];
     Raster image;
     unsigned int image_place;

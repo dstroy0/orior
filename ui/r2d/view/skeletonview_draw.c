@@ -593,6 +593,7 @@ void skeletonview_drawn(const WorkCfg *args)
     EMBED_CALL(skeletonview_split_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_tree_edit_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_replace_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_picture_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_search_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_tree_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_resize_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

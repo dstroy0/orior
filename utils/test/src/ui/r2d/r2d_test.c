@@ -733,7 +733,7 @@ static void r2d_preferences_checked(R2d *r2d)
                   r2d_row_at(r2d, "spine.hide-viewport-skin-bones", "on") &&
                   r2d_row_at(r2d, "spine.hide-skeleton-names", "off") &&
                   r2d_row_at(r2d, "spine.delete-confirmation", "on") &&
-                  r2d_row_at(r2d, "spine.double-click-shortcuts", "on") &&
+                  r2d_row_at(r2d, "spine.double-click-shortcuts", "on") && r2d_row_at(r2d, "spine.tooltips", "on") &&
                   r2d->shown.view_settings[R2D_SKELETON_SETTING_TOOLBAR] &&
                   !r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
               "with no setting saved, the rows of Preferences show the state that the editor starts with");

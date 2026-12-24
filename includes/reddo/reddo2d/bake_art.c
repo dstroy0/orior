@@ -340,6 +340,13 @@ static void art_group_placed(Bake *bake, unsigned int at, const unsigned int *bo
     region->first_shape = group->first_shape;
     region->shapes = group->shapes;
     bake_image_placed(attachment, image, whole, &region->local);
+    const float scale[2] = {image[0] / whole[2], image[1] / whole[3]};
+    region->upright = (VectorTransform){.scale_x = scale[0],
+                                        .scale_y = scale[1],
+                                        .move_x = -scale[0] * (whole[0] + (0.5f * whole[2])),
+                                        .move_y = -scale[1] * (whole[1] + (0.5f * whole[3]))};
+    region->reach[0] = 0.5f * image[0];
+    region->reach[1] = 0.5f * image[1];
 }
 
 // The companions of the region `at` placed over its image, whose size the region has. A group of the art takes its
@@ -483,6 +490,7 @@ static void art_shapes_placed(Bake *bake)
         region->local = bake_placed((float)value[REDDO2D_ATTACHMENT_X], (float)value[REDDO2D_ATTACHMENT_Y],
                                     (float)value[REDDO2D_ATTACHMENT_ROTATION], (float)value[REDDO2D_ATTACHMENT_SCALE_X],
                                     (float)value[REDDO2D_ATTACHMENT_SCALE_Y]);
+        region->upright = (VectorTransform){.scale_x = 1.0f, .scale_y = 1.0f};
         if (region->kind == BAKE_PART)
         {
             const Raster *const image = args->rasters[args->parts_read[region->source].file];

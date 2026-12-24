@@ -136,8 +136,9 @@ typedef struct
 #define R2D_SKELETON_SETTING_CONFIRM 8u
 #define R2D_SKELETON_SETTING_DOUBLE 9u
 #define R2D_SKELETON_SETTING_SCROLL 10u
-#define R2D_SKELETON_SETTINGS 11u
-#define R2D_SKELETON_SETTINGS_FIRST 0x743u
+#define R2D_SKELETON_SETTING_TOOLTIPS 11u
+#define R2D_SKELETON_SETTINGS 12u
+#define R2D_SKELETON_SETTINGS_FIRST 0xF43u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u
@@ -1001,6 +1002,9 @@ typedef struct
     int search_filters;
     // the pane of Find and replace
     R2dSkeletonReplaceShown replace;
+    // the image preview: its image, 0 by 0 while none shows, and the row of the tree that it belongs to
+    R2dSheetFrame picture;
+    unsigned int picture_row;
     unsigned int skin_adding;
     // whether the pane of Duplicate is open, the options that it shows, those that are on, and the name of the skin
     int duplicate_open;
@@ -2639,6 +2643,27 @@ EMBED_TABLE_LAYOUT(R2dSkeletonSearchNs, stepped, cleared);
 EMBED_TABLE_STORAGE R2dSkeletonSearchNs r2d_skeleton_search EMBED_UNUSED = {
     .stepped = r2d_skeleton_search_stepped,
     .cleared = r2d_skeleton_search_cleared,
+};
+
+// The image preview of the tree, as in Spine. The pointer rests at `now_ms` on the row `at` of the tree, or on no row
+// with an image where `at` is REDDO2D_NONE. `on` is 0 for a pointer off the tree (skeleton_editor.c).
+//
+// The image of a `slot`, a region or a mesh shows after a rest, and the viewport shows its attachment. While it shows,
+// each other row of the tree shows its image at once. With Tooltips off, no rest shows an image
+void r2d_skeleton_picture_pointed(const R2dSkeletonEditorCfg *args);
+// F1 of Spine: the image of the row under the pointer with no rest, with Tooltips off too. 1 where a row has one
+int r2d_skeleton_picture_asked(const R2dSkeletonEditorCfg *args);
+
+// the image preview of the tree
+typedef struct
+{
+    void (*pointed)(const R2dSkeletonEditorCfg *args);
+    int (*asked)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonPictureNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonPictureNs, pointed, asked);
+EMBED_TABLE_STORAGE R2dSkeletonPictureNs r2d_skeleton_picture EMBED_UNUSED = {
+    .pointed = r2d_skeleton_picture_pointed,
+    .asked = r2d_skeleton_picture_asked,
 };
 
 // The pane of Find and replace opened with `on` at 1, with its field Find open, or closed (skeleton_editor.c)

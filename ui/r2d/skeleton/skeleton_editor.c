@@ -304,6 +304,30 @@ typedef struct
 #define SKELETON_EDITOR_POSED_PAGE REDDO2D_PAGES
 // the page of a frame that names the frame of the Preview, after the page of the pose bake
 #define SKELETON_EDITOR_PREVIEW_PAGE (REDDO2D_PAGES + 1u)
+// the page of a frame that names the image preview, after the page of the Preview
+#define SKELETON_EDITOR_PICTURE_PAGE (REDDO2D_PAGES + 2u)
+
+// The image preview of the tree. `node` is the node of the row `row` under the pointer, REDDO2D_NONE where the row has
+// no image. `rest_ms` is the end of its rest, 0 for none. `showing` is 1 from the end of a rest until the pointer goes
+// off the tree.
+//
+// `attachment` is the attachment of the node in the pose on show, and `slot` its `slot`. `drawn` is 1 while the pixels
+// hold its image, and `box` has the covered box of them
+#define PICTURE_REST_MS 600ULL
+#define PICTURE_SIDE 256u
+typedef struct
+{
+    unsigned int node;
+    unsigned int row;
+    unsigned long long rest_ms;
+    int showing;
+    unsigned int attachment;
+    unsigned int slot;
+    int drawn;
+    unsigned int box[4];
+} SkeletonPicture;
+static SkeletonPicture s_picture = {.node = REDDO2D_NONE, .attachment = REDDO2D_NONE, .slot = REDDO2D_NONE};
+static Color s_picture_pixels[PICTURE_SIDE * PICTURE_SIDE];
 
 // The Preview stepped at `now_ms`, and its frame drawn from the pose of its tracks. 1 where the frame changed
 // (skeleton_editor.c)
@@ -765,6 +789,23 @@ static const char *skeleton_editor_replace_text(unsigned int field);
 static void skeleton_editor_replace_typed(void);
 static void skeleton_editor_replace_aged(void);
 static void skeleton_editor_replace_followed(void);
+// The image preview of the tree. The first two give the frame that shows and a row of its pixels. The next two give
+// whether it holds the pose bake, and the time of the end of a rest. Then the clock at `now_ms` ends a rest, 1 where
+// the image came.
+//
+// The tree changed, and no row is under the pointer until it moves. Next, the pose shows the attachment
+// of the row, and its image draws from the pose bake. Last, the pose bake ended, and the image with it
+// (skeleton_editor.c)
+static R2dSheetFrame skeleton_editor_picture_frame(void);
+static int skeleton_editor_picture_row(const WindowImageRowCfg *args);
+static int skeleton_editor_picture_viewed(void);
+static unsigned long long skeleton_editor_picture_deadline(void);
+static int skeleton_editor_picture_followed(unsigned long long now_ms);
+static void skeleton_editor_picture_aged(void);
+static void skeleton_editor_picture_found(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose);
+static void skeleton_editor_picture_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose);
+static void skeleton_editor_picture_drawn(void);
+static void skeleton_editor_picture_ended(void);
 // 1 where the view setting `at` of the Dopesheet is on, R2D_SKELETON_SETTING_*. The editor keeps the settings that
 // differ from their first state (skeleton_editor.c)
 static int skeleton_editor_setting_on(unsigned int at);
@@ -1747,7 +1788,7 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
     const int tracked = skeleton_editor_sheet_tracked();
     const int graphed = skeleton_editor_graph_followed();
     const int previewed = skeleton_editor_previewed(args->now_ms);
-    const int valued = skeleton_editor_values_followed();
+    const int valued = skeleton_editor_values_followed() | skeleton_editor_picture_followed(args->now_ms);
     skeleton_editor_selects_followed();
     skeleton_editor_order_followed();
     return read | advanced | followed | graphed | tracked | previewed | valued;
@@ -1790,6 +1831,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .searching = (editor->search_length != 0ULL) && !editor->search_wrong,
         .search_filters = editor->tree_filtering && editor->search_filters,
         .replace = skeleton_editor_replace_shown(),
+        .picture = skeleton_editor_picture_frame(),
+        .picture_row = s_picture.row,
         .mode = editor->mode,
         .span = &editor->span,
         .at = editor->at,
@@ -1847,7 +1890,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKELETON_NAMES),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_CONFIRM),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_DOUBLE),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SCROLL)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SCROLL),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLTIPS)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -1981,6 +2025,10 @@ int r2d_skeleton_editor_row(const WindowImageRowCfg *args)
     if (args->page == SKELETON_EDITOR_PREVIEW_PAGE)
     {
         return skeleton_editor_preview_row(args);
+    }
+    if (args->page == SKELETON_EDITOR_PICTURE_PAGE)
+    {
+        return skeleton_editor_picture_row(args);
     }
     if (args->page != SKELETON_EDITOR_POSED_PAGE)
     {
@@ -16801,6 +16849,151 @@ static void replace_run_made(const Reddo2dSkeleton *skeleton, ReplaceNames *name
     skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
 }
 
+// The image preview of the tree, as in Spine. A rest of the pointer on a `slot`, a region or a mesh opens the pose bake
+// of the text. The viewport then shows the attachment of the row in its `slot`, and the pose bake draws its image
+// alone (bake_picture.c)
+static int skeleton_editor_picture_viewed(void)
+{
+    return s_picture.showing && (s_picture.node != REDDO2D_NONE);
+}
+
+static R2dSheetFrame skeleton_editor_picture_frame(void)
+{
+    const int shows = skeleton_editor_picture_viewed() && s_picture.drawn;
+    return (R2dSheetFrame){.page = SKELETON_EDITOR_PICTURE_PAGE,
+                           .x = s_picture.box[0],
+                           .y = s_picture.box[1],
+                           .width = shows ? s_picture.box[2] : 0u,
+                           .height = shows ? s_picture.box[3] : 0u};
+}
+
+static int skeleton_editor_picture_row(const WindowImageRowCfg *args)
+{
+    const int inside = s_picture.drawn && (args->y < PICTURE_SIDE) && (args->x <= PICTURE_SIDE) &&
+                       (args->width <= (PICTURE_SIDE - args->x));
+    if (inside)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
+                   .src = &s_picture_pixels[((size_t)args->y * PICTURE_SIDE) + args->x],
+                   .bytes = (size_t)args->width * sizeof(Color));
+    }
+    return inside;
+}
+
+static unsigned long long skeleton_editor_picture_deadline(void)
+{
+    return s_picture.rest_ms;
+}
+
+static void skeleton_editor_picture_ended(void)
+{
+    s_picture.drawn = 0;
+}
+
+static void skeleton_editor_picture_aged(void)
+{
+    // the places of the nodes and of the rows are those of the new tree
+    s_picture = (SkeletonPicture){.node = REDDO2D_NONE, .attachment = REDDO2D_NONE, .slot = REDDO2D_NONE};
+}
+
+static void skeleton_editor_picture_found(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
+{
+    const int viewed = skeleton_editor_picture_viewed();
+    const unsigned int kind = viewed ? REDDO2D_SKELETON_KIND(s_picture.node) : 0u;
+    const unsigned int index = viewed ? REDDO2D_SKELETON_INDEX(s_picture.node) : 0u;
+    const int slotted = (kind == REDDO2D_SKELETON_SLOT) && (index < skeleton->count.slots);
+    const unsigned int own = (kind == REDDO2D_NODE_ATTACHMENT) ? index : REDDO2D_NONE;
+    const unsigned int found = slotted ? pose->slots[index].attachment : own;
+    const int imaged = (found < skeleton->count.attachments) &&
+                       (skeleton_editor_option_kind(skeleton->attachments[found].type) == R2D_SKELETON_OPTION_IMAGES);
+    s_picture.drawn = s_picture.drawn && imaged && (found == s_picture.attachment);
+    s_picture.attachment = imaged ? found : REDDO2D_NONE;
+    s_picture.slot = imaged ? skeleton->attachments[found].slot : REDDO2D_NONE;
+}
+
+static void skeleton_editor_picture_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
+{
+    if (s_picture.slot < skeleton->count.slots)
+    {
+        pose->slots[s_picture.slot].attachment = s_picture.attachment;
+    }
+}
+
+static void skeleton_editor_picture_drawn(void)
+{
+    if ((s_picture.attachment == REDDO2D_NONE) || s_picture.drawn)
+    {
+        return;
+    }
+    Raster raster = {.width = PICTURE_SIDE, .height = PICTURE_SIDE, .pixels = s_picture_pixels};
+    s_picture.drawn =
+        EMBED_CALL(reddo2d_bake.pictured, Reddo2dBakeCfg, .pose_bake = &s_skeleton_editor.pose_sheet.pose_bake,
+                   .attachment = s_picture.attachment, .image_out = &raster, .box_out = s_picture.box) == REDDO2D_READ;
+}
+
+// the viewport and the image drawn again for the row under the pointer, or as they are with no preview
+static void picture_changed(void)
+{
+    s_picture.attachment = REDDO2D_NONE;
+    s_picture.slot = REDDO2D_NONE;
+    s_picture.drawn = 0;
+    skeleton_editor_frame_read();
+}
+
+static int skeleton_editor_picture_followed(unsigned long long now_ms)
+{
+    const int ends = (s_picture.rest_ms != 0ULL) && (now_ms >= s_picture.rest_ms);
+    if (ends)
+    {
+        s_picture.rest_ms = 0ULL;
+        s_picture.showing = 1;
+        picture_changed();
+    }
+    return ends;
+}
+
+// the node of the row `row` where a `slot` or an attachment stands there, else REDDO2D_NONE
+static unsigned int picture_row_node(unsigned int row)
+{
+    const unsigned int node = tree_row_node(row);
+    const unsigned int kind = (node != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(node) : 0u;
+    return ((kind == REDDO2D_SKELETON_SLOT) || (kind == REDDO2D_NODE_ATTACHMENT)) ? node : REDDO2D_NONE;
+}
+
+void r2d_skeleton_picture_pointed(const R2dSkeletonEditorCfg *args)
+{
+    const unsigned int node = args->on ? picture_row_node(args->at) : REDDO2D_NONE;
+    if (args->on && (node == s_picture.node))
+    {
+        s_picture.row = args->at;
+        return;
+    }
+    const int viewed = skeleton_editor_picture_viewed();
+    const int tips = skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLTIPS);
+    s_picture.node = node;
+    s_picture.row = args->at;
+    s_picture.showing = s_picture.showing && args->on && tips;
+    const int rests = tips && (node != REDDO2D_NONE) && !s_picture.showing;
+    s_picture.rest_ms = rests ? (args->now_ms + PICTURE_REST_MS) : 0ULL;
+    if (viewed || skeleton_editor_picture_viewed())
+    {
+        picture_changed();
+    }
+}
+
+int r2d_skeleton_picture_asked(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    if (s_picture.node == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    s_picture.rest_ms = 0ULL;
+    s_picture.showing = 1;
+    picture_changed();
+    return 1;
+}
+
 // The matches of the pane in `skeleton`. A read with the action Rename makes the run of the replace too
 static void replace_read(const Reddo2dSkeleton *skeleton, void *context)
 {
@@ -17265,9 +17458,10 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
     const unsigned long long played = plays ? editor->due_ms : 0ULL;
     const unsigned long long previewed = skeleton_editor_preview_deadline();
     // the soonest of the times, where each is not 0
-    const unsigned long long times[2] = {previewed, skeleton_editor_event_deadline()};
+    const unsigned long long times[3] = {previewed, skeleton_editor_event_deadline(),
+                                         skeleton_editor_picture_deadline()};
     unsigned long long soonest = played;
-    for (unsigned int at = 0u; at < 2u; at += 1u)
+    for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         const int sooner = (times[at] != 0ULL) && ((soonest == 0ULL) || (times[at] < soonest));
         soonest = sooner ? times[at] : soonest;
@@ -17764,6 +17958,7 @@ static void pose_sheet_ended(void)
     SkeletonEditor *const editor = &s_skeleton_editor;
     EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &editor->pose_sheet, .owner = g_skeleton_owner);
     editor->posed = 0;
+    skeleton_editor_picture_ended();
 }
 
 static void skeleton_editor_changes_cleared(void)
@@ -17879,14 +18074,18 @@ static int pose_sheet_drawn(void)
         return 0;
     }
     skeleton_editor_posed(skeleton, pose);
+    skeleton_editor_picture_found(skeleton, pose);
     // the mesh of Edit Mesh shows also in a hidden `slot`
     skeleton_editor_hidden_posed(pose);
     skeleton_editor_mesh_posed(skeleton, pose);
     pose_bones_kept(skeleton, pose);
+    // the outlines on show stay those of the attachments with no preview
+    skeleton_editor_picture_posed(skeleton, pose);
     unsigned int line = 0u;
     const unsigned int answer = EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &editor->pose_sheet,
                                            .pose_read = pose, .line_out = &line);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
+    skeleton_editor_picture_drawn();
     const Reddo2dPoseBake *const pose_bake = &editor->pose_sheet.pose_bake;
     // a frame is inside a page, and each of its sides is far inside an int
     editor->posed_frame =
@@ -17936,7 +18135,7 @@ static void skeleton_editor_changes_followed(void)
     // A pose bake of an older put of the file reads the text again. With Hide viewport skin bones off, each bone is
     // active, and the pose bake shows the attachments of the skin bones
     const int posing = changes || skeleton_editor_skinned() || skeleton_editor_mesh_viewed() ||
-                       skeleton_editor_slots_hidden() ||
+                       skeleton_editor_slots_hidden() || skeleton_editor_picture_viewed() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
     if (!posing || ((editor->posed_puts != editor->head.puts) && !skeleton_editor_mesh_still()))
     {
@@ -22750,6 +22949,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     tree_searched();
     skeleton_editor_replace_aged();
+    skeleton_editor_picture_aged();
     skeleton_editor_folds_put(&folds, &hidden_folds, &taken_folds);
     for (unsigned int at = 0u; (attachment != 0ULL) && (at < editor->rows); at += 1u)
     {

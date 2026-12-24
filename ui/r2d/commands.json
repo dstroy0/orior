@@ -170,7 +170,8 @@
             { "label": "menu.preferences.spine.hide-skeleton-names", "command": "hide-skeleton-names", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.delete-confirmation", "command": "delete-confirmation", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.double-click-shortcuts", "command": "double-click-shortcuts", "args": "[on|off]", "setting": true },
-            { "label": "menu.preferences.spine.auto-scroll", "command": "auto-scroll", "args": "[on|off]", "setting": true }
+            { "label": "menu.preferences.spine.auto-scroll", "command": "auto-scroll", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.tooltips", "command": "tooltips", "args": "[on|off]", "setting": true }
           ]
         },
         { "label": "menu.preferences.keys", "command": "keys", "args": "<command> [keys]", "setting": true, "each": true }

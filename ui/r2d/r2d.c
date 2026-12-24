@@ -847,8 +847,16 @@ static void r2d_input(const EachInputCfg *args)
         (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = (input->type == INPUT_LEFT) ? NULL : input);
         EMBED_CALL(r2d_pointer_sent, R2dCfg, .r2d = r2d);
     }
-    // a press or a key takes the tip away, as in tab (ui/gui/src/window.c)
-    if ((input->type == INPUT_DOWN) || (input->type == INPUT_KEY))
+    // F1 shows the tip with no rest, as in Spine. A press or another key takes the tip away, as in tab
+    // (ui/gui/src/window.c)
+    const int asks = (input->type == INPUT_KEY) && (r2d->tip.label != NULL) &&
+                     EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = input->name, .other = "F1", .cap = 8ULL);
+    if (asks)
+    {
+        r2d->tip.due_ms = 0ULL;
+        (void)EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &r2d->tip, .time_ms = clock_milliseconds());
+    }
+    else if ((input->type == INPUT_DOWN) || (input->type == INPUT_KEY))
     {
         EMBED_CALL(r2d_chrome_tip_cleared, R2dCfg, .r2d = r2d);
     }
@@ -1524,6 +1532,12 @@ static void r2d_chrome_moved(const R2dCfg *args)
     r2d_tip_pointed(r2d, args->input->x, args->input->y);
 }
 
+// 1 where a rest of the pointer shows a tip: Tooltips of the settings of Spine is on
+static int r2d_tips_rest(void)
+{
+    return EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLTIPS);
+}
+
 static void r2d_chrome_ticked(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -1539,7 +1553,10 @@ static void r2d_chrome_ticked(const R2dCfg *args)
                    .icons = &r2d->icons, .palette = r2d->palette, .menubar = &r2d->menubar, .buttons_more_read = NULL,
                    .menu_open = menus_levels() > 0u, .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
-    r2d->owed = EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &r2d->tip, .time_ms = clock_milliseconds()) || r2d->owed;
+    // with Tooltips off, F1 alone shows the tip
+    r2d->owed =
+        (r2d_tips_rest() && EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &r2d->tip, .time_ms = clock_milliseconds())) ||
+        r2d->owed;
 }
 
 static void r2d_chrome_ground(const R2dCfg *args)
@@ -2494,7 +2511,8 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.hide-skeleton-names",
                                                                 "spine.delete-confirmation",
                                                                 "spine.double-click-shortcuts",
-                                                                "spine.auto-scroll"};
+                                                                "spine.auto-scroll",
+                                                                "spine.tooltips"};
 // the view settings that orior's folder has, a bit for each that is on
 static unsigned int s_spine_on = R2D_SKELETON_SETTINGS_FIRST;
 
@@ -3077,7 +3095,8 @@ static embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
     EMBED_CALL(gui_chrome.deadlines, GuiChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
                .deadlines_out = deadlines, .time_ms = now_ms);
     // the end of the rest of a tip is a deadline beside those of the chrome
-    unsigned long long next_ms = EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &r2d->tip);
+    unsigned long long next_ms =
+        r2d_tips_rest() ? EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &r2d->tip) : 0ULL;
     // the next frame of Preferences, while its window is open
     const unsigned long long preferences_ms = r2d_preferences_deadline_ms(args);
     next_ms =

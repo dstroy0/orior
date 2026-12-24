@@ -1012,6 +1012,10 @@ says that the new name can go, and a red one says that it cannot. Select or Mod 
 tree. Replace or Enter puts the new names as one step of undo, and Escape closes the pane. With Regular expression, `$1`
 in the new text is the first group of the match (`skeletonview_replace.c`).
 
+A rest of the pointer on a `slot`, a region or a mesh shows its image beside the tree, and the viewport shows its
+attachment. While the image shows, each other row shows its image at once. F1 shows the image with no rest. With the
+setting Tooltips off, F1 alone shows it (`skeletonview_picture.c`).
+
 A drag of a row begins a quarter of a second after its press. While the pointer is over or under the tree, the tree
 scrolls that way. The wheel scrolls the tree in a drag too, and a right press closes or opens a row
 (`skeletonview_tree_drag.c`).

@@ -5977,6 +5977,75 @@ static void tree_replace_checked(Work *work, const WindowFrame *frame, Glyphs *g
               "Tree selection and Current skin leave the other nodes, and Escape closes the pane");
 }
 
+// the pointer moved onto the row of the node `name` of the kind `kind` in the tree
+static void picture_pointed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind, const char *name)
+{
+    const unsigned int row = tree_row_found(kind, name);
+    const R2dSkeletonEditorShown shown = shown_read();
+    unsigned int place = 0u;
+    while ((place < shown.seen) && (shown.tree_seen[place] != row))
+    {
+        place += 1u;
+    }
+    work->scroll = 0u;
+    const Rect tree = tree_body(frame);
+    // the tree of the check is a few rows
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = tree.x + 60,
+               .y = tree.y + ((int)place * R2D_SKELETONVIEW_ROW) + (R2D_SKELETONVIEW_ROW / 2));
+}
+
+// 1 where the image preview shows, with a pixel of its image in the middle
+static int picture_shows(void)
+{
+    const R2dSheetFrame picture = shown_read().picture;
+    Color middle = 0u;
+    const WindowImageRowCfg row = {.page = picture.page,
+                                   .x = picture.x + (picture.width / 2u),
+                                   .y = picture.y + (picture.height / 2u),
+                                   .width = 1u,
+                                   .out = &middle};
+    return (picture.width != 0u) && (picture.height != 0u) && r2d_skeleton_editor_row(&row) && (ALPHA_OF(middle) != 0u);
+}
+
+// the rest of the pointer at its end
+static void picture_rested(const char *key)
+{
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key,
+                     .now_ms = clock_milliseconds() + 1000ULL);
+}
+
+// The image preview of the tree: its rest, the next row at once, the pointer off the tree, F1 and Tooltips
+static void tree_picture_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    picture_pointed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "net");
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key, .now_ms = clock_milliseconds());
+    const int early = shown_read().picture.width != 0u;
+    picture_rested(key);
+    cli_check(!early && picture_shows(), "the image of a mesh shows after a rest on its row");
+    picture_pointed(work, frame, glyphs, REDDO2D_TREE_SLOT, "plate");
+    const int next = picture_shows();
+    picture_pointed(work, frame, glyphs, REDDO2D_TREE_BONE, "left");
+    const int bone = shown_read().picture.width != 0u;
+    picture_pointed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "plate");
+    cli_check(next && !bone && picture_shows(), "the next rows show their images at once, and a bone has none");
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = -1, .y = -1);
+    const int off = shown_read().picture.width != 0u;
+    picture_pointed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "net");
+    const int again = shown_read().picture.width != 0u;
+    cli_check(!off && !again && (key_typed(work, frame, glyphs, "F1") == (int)WORK_TAKEN) && picture_shows(),
+              "the image goes with the pointer off the tree, and F1 shows it with no rest");
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = -1, .y = -1);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLTIPS);
+    picture_pointed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "net");
+    picture_rested(key);
+    const int rested = shown_read().picture.width != 0u;
+    (void)key_typed(work, frame, glyphs, "F1");
+    const int asked = picture_shows();
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLTIPS);
+    cli_check(!rested && asked, "with Tooltips off, F1 alone shows the image");
+    EMBED_CALL(window_work.pointed, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = -1, .y = -1);
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -6027,6 +6096,7 @@ static void items_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     tree_filter_checked(work, frame, glyphs, key);
     tree_search_checked(work, frame, glyphs);
     tree_replace_checked(work, frame, glyphs, key, path);
+    tree_picture_checked(work, frame, glyphs, key);
     baked(path, s_shelf, 1ULL);
     (void)editor_stepped(key, path);
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,

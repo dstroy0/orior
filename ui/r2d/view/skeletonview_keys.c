@@ -113,6 +113,12 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return edited;
     }
+    // F1 shows the image of the row under the pointer, as in Spine
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name, .other = "F1", .cap = 8ULL) &&
+        EMBED_CALL(r2d_skeleton_picture.asked, R2dSkeletonEditorCfg, .key = NULL))
+    {
+        return WORK_TAKEN;
+    }
     // Enter in the pane of Find and replace replaces, and Escape closes it
     const unsigned int replaced = EMBED_CALL(skeletonview_replace_key, SkeletonviewCtx, .work = args);
     if (replaced != WORK_PASSED)
