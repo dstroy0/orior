@@ -9,9 +9,11 @@
 #include "statement.h"
 
 // the words of the statements of a rule, and of the kinds of a row, each in the order of its codes (rules.h)
-static const char *const s_statements[] = {"row", "list", "timeline", "nop", "err"};
+static const char *const s_statements[] = {"row", "list", "timeline", "nop", "err", "skip", "refuse", "curve"};
 static const char *const s_kinds[] = {"number", "truth", "word", "text", "color", "dark", "bone", "slot", "bones",
                                       "names"};
+// the words of the forms of a curve, in the order of their codes
+static const char *const s_curves[] = {"absolute", "share"};
 // the words of `negate`, each at its code less 1
 static const char *const s_negates[] = {"true", "odd"};
 
@@ -19,6 +21,7 @@ static const char *const s_negates[] = {"true", "odd"};
 #define RULES_TABLE(table_) {(table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))}
 static const StatementWords s_statement_words = RULES_TABLE(s_statements);
 static const StatementWords s_kind_words = RULES_TABLE(s_kinds);
+static const StatementWords s_curve_words = RULES_TABLE(s_curves);
 static const StatementWords s_negate_words[] = {RULES_TABLE(s_negates)};
 
 // the places of the values of a rule, and the places of its texts
@@ -26,20 +29,25 @@ static const StatementWords s_negate_words[] = {RULES_TABLE(s_negates)};
 #define RULES_SCALE 1u
 #define RULES_CURVES 2u
 #define RULES_ALWAYS 3u
-#define RULES_VALUES 4u
+#define RULES_GIVEN 4u
+#define RULES_VALUES 5u
 #define RULES_DEFAULT 0u
 #define RULES_FROM 1u
-#define RULES_TEXTS 2u
+#define RULES_OR 2u
+#define RULES_TEXTS 3u
 
 // the keys that follow the words of a row, a list, a timeline and a record
 static const StatementKey s_row_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WORD, 0u},
                                           {"default", RULES_DEFAULT, STATEMENT_TEXT, 0u},
                                           {"from", RULES_FROM, STATEMENT_TEXT, 0u},
-                                          {"always", RULES_ALWAYS, STATEMENT_TRUTH, 0u}};
+                                          {"always", RULES_ALWAYS, STATEMENT_TRUTH, 0u},
+                                          {"or", RULES_OR, STATEMENT_TEXT, 0u},
+                                          {"given", RULES_GIVEN, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_list_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WORD, 0u},
                                            {"scale", RULES_SCALE, STATEMENT_NUMBER, 0u}};
 static const StatementKey s_timeline_keys[] = {{"curves", RULES_CURVES, STATEMENT_NUMBER, 0u}};
-static const StatementKey s_record_keys[] = {{"at", 0u, STATEMENT_TEXT, 0u}, {"type", 1u, STATEMENT_TEXT, 0u}};
+static const StatementKey s_record_keys[] = {
+    {"at", 0u, STATEMENT_TEXT, 0u}, {"type", 1u, STATEMENT_TEXT, 0u}, {"or", 2u, STATEMENT_TEXT, 0u}};
 
 // The form of the statement of a rule: the count of its words before its keys, then its keys with their count
 typedef struct
@@ -52,7 +60,10 @@ static const RulesForm s_forms[] = {{4u, STATEMENT_KEYS(s_row_keys)},
                                     {3u, STATEMENT_KEYS(s_list_keys)},
                                     {3u, STATEMENT_KEYS(s_timeline_keys)},
                                     {2u, NULL, 0u},
-                                    {2u, NULL, 0u}};
+                                    {2u, NULL, 0u},
+                                    {2u, NULL, 0u},
+                                    {2u, NULL, 0u},
+                                    {3u, NULL, 0u}};
 
 // the bytes of a table of `count` records of `size` bytes, aligned to 8
 static unsigned long long rules_table_bytes(unsigned long long count, unsigned long long size)
@@ -157,8 +168,9 @@ static unsigned int rules_default_read(Reddo2dRule *rule, StatementWord word)
     }
 }
 
-// The rule `rule` checked against the rules of its scope. The answer is REDDO2D_READ, REDDO2D_TWICE for a key that the
-// scope has, or REDDO2D_NAME_UNKNOWN for a `from` that names no row before it
+// The rule `rule` checked against the rules of its scope. A `skip` and a `refuse` have a member and no key. The answer
+// is REDDO2D_READ, or REDDO2D_TWICE for a key or such a member that the scope has. It is REDDO2D_NAME_UNKNOWN for a
+// `from` that names no row before it
 static unsigned int rules_checked(const Reddo2dRules *rules, const Reddo2dRule *rule)
 {
     const Reddo2dRuleRecord *const record = &rules->records[rules->records_count - 1u];
@@ -169,7 +181,8 @@ static unsigned int rules_checked(const Reddo2dRules *rules, const Reddo2dRule *
     {
         const Reddo2dRule *const other = &rules->rules[at];
         const int peer = (other->statement == REDDO2D_RULE_TIMELINE) == timeline;
-        if (peer && rules_same(other->key, rule->key))
+        const int keyless = rule->key[0] == '\0';
+        if (peer && rules_same(other->key, rule->key) && (!keyless || rules_same(other->member, rule->member)))
         {
             return REDDO2D_TWICE;
         }
@@ -196,7 +209,7 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     {
         return REDDO2D_TABLE_FULL;
     }
-    double value[RULES_VALUES] = {0.0, 1.0, 0.0, 0.0};
+    double value[RULES_VALUES] = {0.0, 1.0, 0.0, 0.0, 0.0};
     unsigned int given = 0u;
     unsigned int texts[2u * RULES_TEXTS] = {0u};
     StatementRecord keys = statement_record(form->keys, form->keys_count, value, &given);
@@ -208,6 +221,7 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     rule.line = line;
     rule.scale = value[RULES_SCALE];
     rule.always = (value[RULES_ALWAYS] != 0.0) ? 1u : 0u;
+    rule.given = (value[RULES_GIVEN] != 0.0) ? 1u : 0u;
     // the code of a word of s_negates is 0 or 1
     rule.negate = ((given & (1u << RULES_NEGATE)) != 0u) ? (1u + (unsigned int)value[RULES_NEGATE]) : REDDO2D_RULE_KEPT;
     // the comparison comes first, and thus the cast holds the count
@@ -218,16 +232,24 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     const unsigned int other = (statement == REDDO2D_RULE_ROW) ? REDDO2D_RULE_NEGATED_ODD : REDDO2D_RULE_NEGATED;
     const int crossed = rule.negate == other;
     answer = ((answer == REDDO2D_READ) && crossed) ? REDDO2D_UNKNOWN : answer;
-    const int keyed = form->words == 2u;
+    const int keyed = (statement == REDDO2D_RULE_NOP) || (statement == REDDO2D_RULE_ERR);
+    const int keyless = (statement == REDDO2D_RULE_SKIP) || (statement == REDDO2D_RULE_REFUSE);
+    const int curve = statement == REDDO2D_RULE_CURVE;
+    static const StatementWord s_curve_key = {"curve", 5u};
     answer = ((answer == REDDO2D_READ) && !keyed) ? rules_word_set(rule.member, words[1]) : answer;
-    answer = (answer == REDDO2D_READ) ? rules_word_set(rule.key, words[keyed ? 1u : 2u]) : answer;
+    answer = ((answer == REDDO2D_READ) && !keyless)
+                 ? rules_word_set(rule.key, curve ? s_curve_key : words[keyed ? 1u : 2u])
+                 : answer;
+    answer = ((answer == REDDO2D_READ) && curve) ? statement_code(words[2], &s_curve_words, &rule.kind) : answer;
     if ((answer == REDDO2D_READ) && (statement == REDDO2D_RULE_ROW))
     {
         answer = statement_code(words[3], &s_kind_words, &rule.kind);
         const StatementWord fallback = {text + texts[2u * RULES_DEFAULT], texts[(2u * RULES_DEFAULT) + 1u]};
         const StatementWord from = {text + texts[2u * RULES_FROM], texts[(2u * RULES_FROM) + 1u]};
+        const StatementWord other_member = {text + texts[2u * RULES_OR], texts[(2u * RULES_OR) + 1u]};
         answer = ((answer == REDDO2D_READ) && (fallback.length != 0u)) ? rules_default_read(&rule, fallback) : answer;
         answer = (answer == REDDO2D_READ) ? rules_word_set(rule.from, from) : answer;
+        answer = (answer == REDDO2D_READ) ? rules_word_set(rule.other, other_member) : answer;
     }
     answer = (answer == REDDO2D_READ) ? rules_checked(rules, &rule) : answer;
     if (answer == REDDO2D_READ)
@@ -256,7 +278,7 @@ static unsigned int rules_record_read(Reddo2dRules *rules, const char *text, con
     {
         return REDDO2D_TABLE_FULL;
     }
-    unsigned int texts[4] = {0u};
+    unsigned int texts[6] = {0u};
     unsigned int given = 0u;
     StatementRecord keys = statement_record(STATEMENT_KEYS(s_record_keys), NULL, &given);
     double unused = 0.0;
@@ -273,6 +295,9 @@ static unsigned int rules_record_read(Reddo2dRules *rules, const char *text, con
                  : answer;
     answer = (answer == REDDO2D_READ)
                  ? rules_word_set(record->type, (StatementWord){.text = text + texts[2], .length = texts[3]})
+                 : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? rules_word_set(record->other, (StatementWord){.text = text + texts[4], .length = texts[5]})
                  : answer;
     rules->records_count += (answer == REDDO2D_READ) ? 1u : 0u;
     return answer;

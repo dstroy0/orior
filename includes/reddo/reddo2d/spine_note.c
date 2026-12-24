@@ -64,15 +64,41 @@ void spine_note_put(const SpineImport *import, unsigned int node, const char *te
 static embed_bool spine_member_known(const SpineImport *import, const CfgJsonToken *token, const SpineMembers *known)
 {
     embed_bool found = EMBED_FALSE;
-    for (unsigned int at = 0u; !found && (at < known->rows_count); at += 1u)
+    for (unsigned int at = 0u; !found && (at < known->rules.count); at += 1u)
     {
-        found = cfg_json_names(import->text, token, known->rows[at].member);
+        const Reddo2dRule *const rule = &known->rules.rows[at];
+        found = ((rule->member[0] != '\0') && cfg_json_names(import->text, token, rule->member)) ||
+                ((rule->other[0] != '\0') && cfg_json_names(import->text, token, rule->other));
     }
     for (unsigned int at = 0u; !found && (at < known->more_count); at += 1u)
     {
         found = cfg_json_names(import->text, token, known->more[at]);
     }
     return found;
+}
+
+void spine_members_gathered(const SpineImport *import, const char *const *names, unsigned int count,
+                            SpineMembers *known)
+{
+    for (unsigned int record = 0u; record < import->rules->records_count; record += 1u)
+    {
+        const Reddo2dRuleRecord *const found = &import->rules->records[record];
+        const char *const members[2] = {found->at, found->other};
+        embed_bool named = EMBED_FALSE;
+        for (unsigned int at = 0u; !named && (at < count); at += 1u)
+        {
+            named = spine_same(found->name, names[at]);
+        }
+        for (unsigned int at = 0u; named && (at < SPINE_ROWS(members)); at += 1u)
+        {
+            // a member past the room gives a note at most, and the text of the import does not change
+            if ((members[at][0] != '\0') && (known->more_count < SPINE_MEMBERS_MORE))
+            {
+                known->more[known->more_count] = members[at];
+                known->more_count += 1u;
+            }
+        }
+    }
 }
 
 void spine_members_walked(SpineImport *import, unsigned int table, unsigned int node, const SpineMembers *known)
@@ -133,11 +159,12 @@ static int spine_unknown_place_order(const void *left, const void *right)
 // the walk of the members of the file and of each of its records
 static void spine_members_all(SpineImport *import)
 {
-    static const char *const s_file_more[] = {"skeleton", "bones",       "slots", "ik",     "transform", "path",
-                                              "physics",  "constraints", "skins", "events", "animations"};
-    static const SpineMembers s_file = {NULL, 0u, s_file_more, SPINE_ROWS(s_file_more)};
+    static const char *const s_records[] = {"head", "bone",    "slot", "ik",    "transform",
+                                            "path", "physics", "skin", "event", "animation"};
+    SpineMembers file = {{NULL, 0u}, {NULL}, 0u};
+    spine_members_gathered(import, s_records, SPINE_ROWS(s_records), &file);
     import->unknown_count = 0u;
-    spine_members_walked(import, SPINE_MEMBERS_FILE, 0u, &s_file);
+    spine_members_walked(import, SPINE_MEMBERS_FILE, 0u, &file);
     spine_records_members(import);
     spine_skins_members(import);
     spine_animations_members(import);

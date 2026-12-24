@@ -4,9 +4,13 @@
 // give the signs, the defaults and the members of Spine. A find in a record gives no row of a timeline, and a timeline
 // gives the count of its rows.
 //
+// The program has a ruleset for each version of Spine that the import takes. Each reads whole, and each of its
+// timelines is one of reddo2d.
+//
 // Each refusal of the read has a text of its own, and comes at its line
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/rules.h"
+#include "../../../../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../ui/cli/cli_check.h"
 
 // the ruleset of Spine 4.2, from the folder that the checks run in
@@ -135,6 +139,85 @@ static void bundled_checked(void)
     cli_check((unknown == REDDO2D_NAME_UNKNOWN) && (cell == NULL), "a name that no ruleset has is a refusal");
 }
 
+// whether the word `verb` is a timeline of reddo2d
+static int timeline_known(const char *verb)
+{
+    int known = 0;
+    for (unsigned int timeline = 0u; timeline <= REDDO2D_TIMELINE_EVENT; timeline += 1u)
+    {
+        known = known ||
+                same(verb, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = timeline));
+    }
+    return known;
+}
+
+// the ruleset of the version `version` of the name `name` reads whole, and has the records that the import takes
+static void version_checked(const char *name, const char *version, unsigned int form)
+{
+    Reddo2dRules rules;
+    void *cell = NULL;
+    unsigned int line = 0u;
+    const unsigned int answer = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = name, .rules = &rules,
+                                           .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
+    static const char *const s_records[] = {"head", "bone", "slot", "ik", "transform", "path", "event", "skin",
+                                            "attachment", "animation", "key", "timelines"};
+    int whole = (answer == REDDO2D_READ) && same(rules.version, version);
+    for (unsigned int at = 0u; whole && (at < (sizeof(s_records) / sizeof(s_records[0]))); at += 1u)
+    {
+        whole = EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &rules, .name = s_records[at]) !=
+                REDDO2D_NONE;
+    }
+    unsigned int curves = 0u;
+    for (unsigned int at = 0u; whole && (at < rules.rules_count); at += 1u)
+    {
+        const Reddo2dRule *const rule = &rules.rules[at];
+        whole = (rule->statement != REDDO2D_RULE_TIMELINE) || timeline_known(rule->key);
+        curves += ((rule->statement == REDDO2D_RULE_CURVE) && (rule->kind == form)) ? 1u : 0u;
+    }
+    cli_check(whole && (curves == 1u), name);
+    if (cell != NULL)
+    {
+        g_platform_guard->buf_release(cell, g_view_owner);
+    }
+}
+
+static void versions_checked(void)
+{
+    version_checked("spine3_5", "3.5", REDDO2D_RULE_SHARE);
+    version_checked("spine3_6", "3.6", REDDO2D_RULE_SHARE);
+    version_checked("spine3_7", "3.7", REDDO2D_RULE_SHARE);
+    version_checked("spine3_8", "3.8", REDDO2D_RULE_SHARE);
+    version_checked("spine4_0", "4.0", REDDO2D_RULE_ABSOLUTE);
+    version_checked("spine4_1", "4.1", REDDO2D_RULE_ABSOLUTE);
+    version_checked("spine4_2", "4.2", REDDO2D_RULE_ABSOLUTE);
+    version_checked("spine4_3", "4.3", REDDO2D_RULE_ABSOLUTE);
+}
+
+// The statements with a member and no key, the second names, and a default that the import puts into its text
+static void statements_checked(void)
+{
+    static const char s_statements[] = "rrs 1\nruleset a\nversion 1\nrecord a at b or c type d\n"
+                                       "row e f number default 2 given true or g\nskip h\nskip i\nrefuse j\n"
+                                       "curve k share\n";
+    unsigned int line = 0u;
+    const unsigned int answer = read_of(s_statements, (unsigned int)(sizeof(s_statements) - 1u), &line);
+    const int counted = (answer == REDDO2D_READ) && (s_rules.records_count == 1u) && (s_rules.rules_count == 5u);
+    cli_check(counted, "a skip, a refuse and a curve read");
+    if (!counted)
+    {
+        return;
+    }
+    const Reddo2dRule *const rules = s_rules.rules;
+    cli_check(same(s_rules.records[0].at, "b") && same(s_rules.records[0].other, "c") && same(rules[0].member, "e") &&
+                  same(rules[0].other, "g") && (rules[0].given == 1u) && (rules[0].fallback == 2.0),
+              "a record and a row have a second name, and a row can be given");
+    cli_check((rules[2].statement == REDDO2D_RULE_SKIP) && same(rules[2].member, "i") && (rules[2].key[0] == '\0') &&
+                  (rules[3].statement == REDDO2D_RULE_REFUSE) && same(rules[3].member, "j") &&
+                  (rules[4].statement == REDDO2D_RULE_CURVE) && (rules[4].kind == REDDO2D_RULE_SHARE) &&
+                  (rule_of(0u, "curve") == &rules[4]) && same(rules[4].member, "k"),
+              "a skip and a refuse have a member and no key, and a curve has its form");
+}
+
 static void timelines_checked(void)
 {
     const unsigned int bones = record_of("timelines", "bones", NULL);
@@ -187,6 +270,9 @@ static void refusals_checked(void)
          "a color of 6 digits"},
         {"rrs 1\nruleset a\nversion 1\nrecord a\nrow a a number\n# b\nrow b a number\n", REDDO2D_TWICE, 7u,
          "a second rule of a key"},
+        {"rrs 1\nruleset a\nversion 1\nrecord a\nskip a\nrefuse a\n", REDDO2D_TWICE, 6u,
+         "a second statement of a member with no key"},
+        {"rrs 1\nruleset a\nversion 1\nrecord a\ncurve a round\n", REDDO2D_UNKNOWN, 5u, "a form of a curve that is none"},
         {"rrs 1\nruleset a\nversion 1\nrecord a\nrow b b number from a\n", REDDO2D_NAME_UNKNOWN, 5u,
          "a value from no row"},
         {"rrs 1\nruleset a\nversion 1\nrecord a_name_that_runs_past_the_bytes_of_a_word\n", REDDO2D_TEXT_LONG, 4u,
@@ -211,6 +297,8 @@ int program_main(int word_count, char **words)
     spine_checked();
     timelines_checked();
     refusals_checked();
+    statements_checked();
     bundled_checked();
+    versions_checked();
     return cli_on_check();
 }

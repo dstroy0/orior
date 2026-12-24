@@ -198,6 +198,38 @@ static void notes_checked(void)
               "a binary of a version after 4.3 that does not read is late too");
 }
 
+// A skeleton of the version `version_` with the constraint `physics_` and a key of its mix that gives no value
+#define CHECK_MIX(version_, physics_)                                                                                  \
+    "{\"skeleton\":{\"spine\":\"" version_ "\"},\"bones\":[{\"name\":\"root\"}]," physics_                             \
+    ",\"animations\":{\"walk\":{\"physics\":{\"sway\":{\"mix\":[{\"time\":1}]}}}}}"
+
+// a skeleton of the version `version_` whose animation gives the draw order as `draworder`
+#define CHECK_ORDER(version_)                                                                                          \
+    "{\"skeleton\":{\"spine\":\"" version_ "\"},\"bones\":[{\"name\":\"root\"}],"                                      \
+    "\"slots\":[{\"name\":\"low\",\"bone\":\"root\"},{\"name\":\"high\",\"bone\":\"root\"}],"                          \
+    "\"animations\":{\"walk\":{\"draworder\":[{\"time\":1,\"offsets\":[{\"slot\":\"low\",\"offset\":1}]}]}}}"
+
+// the defaults and the names that the ruleset of a version gives, where two versions differ
+static void rulesets_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((fixture_imported(CHECK_MIX("4.2.11", "\"physics\":[{\"name\":\"sway\",\"bone\":\"root\"}]"), "mix",
+                                &line) == REDDO2D_READ) &&
+                  imported_has("sway.mix(0)"),
+              "a mix of physics with no value is 0 in version 4.2");
+    cli_check((fixture_imported(
+                   CHECK_MIX("4.3.01", "\"constraints\":[{\"type\":\"physics\",\"name\":\"sway\",\"bone\":\"root\"}]"),
+                   "mix", &line) == REDDO2D_READ) &&
+                  imported_has("sway.mix(1)"),
+              "a mix of physics with no value is 1 in version 4.3");
+    cli_check((fixture_imported(CHECK_ORDER("3.8.99"), "order", &line) == REDDO2D_READ) &&
+                  imported_has("low.draworder(1)") && notes_are(""),
+              "version 3.8 has a second name for the draw order");
+    cli_check((fixture_imported(CHECK_ORDER("4.2.11"), "order", &line) == REDDO2D_READ) &&
+                  !imported_has("draworder") && !notes_are(""),
+              "version 4.2 does not have that name, and the import notes it");
+}
+
 // The versions that the import reads, those that it does not know, and the values that a JSON gives in quotes
 static void versions_checked(void)
 {
@@ -376,6 +408,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     versions_checked();
+    rulesets_checked();
     notes_checked();
     head_checked();
     refusal_checked();

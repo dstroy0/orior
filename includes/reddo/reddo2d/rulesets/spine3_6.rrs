@@ -1,0 +1,284 @@
+rrs 1
+# The ruleset of Spine 3.6 for reddo. It maps each member of the JSON of Spine to a key of the skeleton of reddo2d
+# (skeleton_format.md). The import and the export both read it. A line is a statement of words, as statement.h reads it.
+#
+# `record <name>` begins the rows of one record. `at <member>` is the member of the file that holds the record.
+# `type <word>` is the word of the type of an attachment in both.
+#
+# `row <member> <key> <kind>` is one value. The kinds are number, truth, word, text, color, dark, bone, slot, bones and
+# names.
+# `default` is the value that Spine takes where the member is absent, in the units of Spine. `from` names the member
+# whose value it takes instead. The export leaves out a value that is equal to that default. A row with no default
+# goes out where the skeleton gives it, and one with `always true` goes out each time. A color goes out where the
+# skeleton gives it and it is not that default.
+#
+# `or` is a second name of a member, which the import takes where the file has no first one. `given true` marks a value
+# that the import puts into the text where the file leaves it out, as reddo2d has another default there. A row of the
+# kind `bones` takes a list, or the name of one bone.
+#
+# `negate true` changes the sign of a number, or turns a truth round. Spine puts y up and turns counterclockwise, and
+# reddo2d puts y down and turns clockwise.
+#
+# `list <member> <key>` is a list of numbers. `negate odd` changes the sign of the numbers at the odd places. `scale` is
+# the number of Spine over the number of reddo2d.
+#
+# `timeline <member> <verb>` begins the rows of the keys of one timeline. The key of such a row is the place of the
+# value in the brackets of the key. `curves` is the count of the curves of a key. A member of `""` is a list of keys
+# with no member of its own.
+#
+# `curve <member> <form>` is the curve of a key to the next one. The form `absolute` gives each handle its time and its
+# value, for each value of the key. The form `share` gives one curve for each value, as parts of the step. It is a list
+# of 4 numbers, or the first of them with the rows of the places 1 to 3 after it.
+#
+# `skip <member>` is a member that changes nothing. `refuse <member>` is a member that reddo2d does not hold. The import
+# refuses it where it is not false and not empty.
+#
+# `err <key>` is a thing of reddo2d that changes the picture and that this version does not hold. `nop <key>` is a
+# thing that changes no picture. The export goes on without it.
+ruleset spine3_6
+version 3.6
+
+record head at skeleton
+row spine version word
+row x x number
+row y bottom number negate true
+row width width number default 0
+row height height number default 0
+row fps fps number default 30
+row images images text
+row audio audio text
+skip hash
+nop placeholder
+nop tag
+nop layered
+
+record bone at bones
+row name chain word
+row parent parent bone
+row x x number default 0
+row y y number negate true default 0
+row rotation rotation number negate true default 0
+row scaleX scaleX number default 1
+row scaleY scaleY number default 1
+row shearX shearX number negate true default 0
+row shearY shearY number negate true default 0
+row length length number default 0
+row transform transform word default normal
+row color color color default 9b9b9bff
+nop icon
+nop visible
+nop name
+nop select
+
+record slot at slots
+row name chain word
+row bone bone bone
+row attachment attachment word
+row color color color default ffffffff
+row dark dark dark
+row blend blend word default normal
+nop visible
+
+record ik at ik
+row name chain word
+row order order number default 0
+row bones bones bones
+row target target bone
+row mix mix number default 1
+row bendPositive bendPositive truth negate true default true given true
+
+record transform at transform
+row name chain word
+row order order number default 0
+row bones bones bones or bone
+row target target bone
+row rotation rotation number negate true default 0
+row x x number default 0
+row y y number negate true default 0
+row scaleX scaleX number default 0
+row scaleY scaleY number default 0
+row shearY shearY number negate true default 0
+row local local truth default false
+row relative relative truth default false
+row rotateMix mixRotate number default 1 given true
+row translateMix mixX number default 1 given true
+row translateMix mixY number default 1 given true
+row scaleMix mixScaleX number default 1 given true
+row scaleMix mixScaleY number default 1 given true
+row shearMix mixShearY number default 1 given true
+
+record path at path
+row name chain word
+row order order number default 0
+row bones bones bones
+row target target slot
+row positionMode positionMode word default percent
+row spacingMode spacingMode word default length
+row rotateMode rotateMode word default tangent
+row rotation rotation number negate true default 0
+row position position number default 0
+row spacing spacing number default 0
+row rotateMix mixRotate number default 1 given true
+row translateMix mixX number default 1 given true
+row translateMix mixY number default 1 given true
+
+record event at events
+row int int number default 0
+row float float number default 0
+row string string text
+
+record attachment at attachments type region
+row type type word default region
+row path path word or name
+row x x number default 0
+row y y number negate true default 0
+row rotation rotation number negate true default 0
+row scaleX scaleX number default 1
+row scaleY scaleY number default 1
+row width width number always true
+row height height number always true
+row color color color default ffffffff
+err shape
+
+record attachment at attachments type boundingbox
+row type type word default region
+row color color color default 60f000ff
+skip name
+row vertexCount count number always true
+list vertices vertices negate odd
+nop bind
+
+record attachment at attachments type mesh
+row type type word default region
+row path path word or name
+row width width number default 0
+row height height number default 0
+row color color color default ffffffff
+row hull hull number default 0
+list uvs uvs
+list triangles triangles
+list edges edges scale 2
+list vertices vertices negate odd
+nop bind
+nop wireframe
+nop rotation
+nop scaleX
+nop scaleY
+
+record attachment at attachments type linkedmesh
+row type type word default region
+row path path word or name
+row parent parent word
+row skin skin word default default
+row deform timelines truth default true
+row width width number default 0
+row height height number default 0
+row color color color default ffffffff
+
+record attachment at attachments type path
+row type type word default region
+row closed closed truth default false
+row constantSpeed constantSpeed truth default true
+row color color color default ff7f00ff
+skip name
+list lengths lengths
+row vertexCount count number always true
+list vertices vertices negate odd
+nop bind
+
+record attachment at attachments type point
+row type type word default region
+row x x number default 0
+row y y number negate true default 0
+row rotation rotation number negate true default 0
+row color color color default f1f100ff
+skip name
+
+record attachment at attachments type clipping
+row type type word default region
+row end end slot
+row color color color default ce3a3aff
+skip name
+row vertexCount count number always true
+list vertices vertices negate odd
+nop bind
+
+# a skin is the member of its name, and it holds its attachments
+record skin at skins
+
+# An animation is the timelines below by their members. The type of the timelines is the kind of their records. Each
+# key has its time first and its curve last
+record animation at animations
+record key
+row time time number default 0
+curve curve share
+
+record timelines at bones type bone
+timeline rotate rotate curves 1
+row angle 0 number negate true default 0
+timeline translate translate curves 2
+row x 0 number default 0
+row y 1 number negate true default 0
+timeline scale scale curves 2
+row x 0 number default 0
+row y 1 number default 0
+timeline shear shear curves 2
+row x 0 number negate true default 0
+row y 1 number negate true default 0
+
+record timelines at slots type slot
+timeline attachment attachment curves 0
+row name 0 word
+timeline color rgba curves 4
+row color 0 color
+timeline twoColor rgba2 curves 7
+row light 0 color
+row dark 1 dark
+
+# no key of this version has a softness, a compress or a stretch, and each is then 0 or false
+record timelines at ik type ik
+timeline "" mix curves 2
+row mix 0 number default 1
+row softness 1 number default 0
+row bendPositive 2 truth negate true default true
+row compress 3 truth default false
+row stretch 4 truth default false
+
+record timelines at transform type transform
+timeline "" mix curves 6
+row rotateMix 0 number default 1
+row translateMix 1 number default 1
+row translateMix 2 number default 1
+row scaleMix 3 number default 1
+row scaleMix 4 number default 1
+row shearMix 5 number default 1
+
+record timelines at path or paths type path
+timeline position position curves 1
+row position 0 number default 0
+timeline spacing spacing curves 1
+row spacing 0 number default 0
+timeline mix mix curves 3
+row rotateMix 0 number default 1
+row translateMix 1 number default 1
+row translateMix 2 number default 1
+
+# The curve of a deform goes from 0 at its key to 1 at the next key. Its `vertices` begin at its `offset`, and the sign
+# changes at each y of the mesh
+record timelines at deform type attachment
+timeline "" deform curves 1
+row offset 0 number default 0
+list vertices vertices negate odd
+
+record timelines at drawOrder or draworder type draworder
+timeline offsets draworder curves 0
+row slot target slot
+row offset 0 number
+
+# a value that a key of an event leaves out is the value of its event, and so no row has a default
+record timelines at events type event
+timeline "" event curves 0
+row name target word
+row int int number
+row float float number
+row string string text

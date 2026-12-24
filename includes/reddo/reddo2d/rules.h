@@ -6,11 +6,14 @@
 //
 // The first line is `rrs 1`. A line that begins with `#` is a comment. Each other line is a statement of these:
 // - `ruleset <name>` and `version <version>`, before the first record.
-// - `record <name>` with `at <member>` and `type <word>`, each where the record has one.
-// - `row <member> <key> <kind>` with `negate true`, `default <value>`, `from <member>` and `always true`.
+// - `record <name>` with `at <member>`, `or <member>` and `type <word>`, each where the record has one.
+// - `row <member> <key> <kind>` with `negate true`, `default <value>`, `from <member>`, `or <member>`, `always true`
+//   and `given true`.
 // - `list <member> <key>` with `negate odd` and `scale <number>`.
 // - `timeline <member> <verb>` with `curves <count>`. The rows after it are the rows of its keys.
+// - `curve <member> <form>` for the curve of a key, of the form `absolute` or `share`.
 // - `nop <key>` for a thing that changes no picture, and `err <key>` for a thing that the file cannot hold.
+// - `skip <member>` for a member that changes nothing, and `refuse <member>` for one that reddo2d does not hold.
 //
 // A first pass counts the records and the rules. The caller takes one cell at the bytes of those counts, and the lay of
 // the cell gives each table its place (rules.c)
@@ -32,6 +35,13 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 #define REDDO2D_RULE_TIMELINE 2u
 #define REDDO2D_RULE_NOP 3u
 #define REDDO2D_RULE_ERR 4u
+#define REDDO2D_RULE_SKIP 5u
+#define REDDO2D_RULE_REFUSE 6u
+#define REDDO2D_RULE_CURVE 7u
+
+// the forms of a curve, which are the kinds of its rule
+#define REDDO2D_RULE_ABSOLUTE 0u
+#define REDDO2D_RULE_SHARE 1u
 
 // The kinds of a row, in the order of their words: number, truth, word, text, color, dark, bone, slot, bones and names
 #define REDDO2D_RULE_NUMBER 0u
@@ -57,7 +67,10 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 // `fallback_word` is its word. `from` is the member whose value the row takes in place of a default, empty for none.
 // `scale` is the number of the file over the number of reddo2d. `curves` is the count of the curves of a timeline.
 //
-// `always` is 1 for a row that goes out each time. Last is its line
+// `always` is 1 for a row that goes out each time. `given` is 1 for a row whose default the import puts into the text.
+//
+// `other` is the second name of the member, empty for none. A `skip` and a `refuse` have no key, and a `curve` has the
+// key `curve`
 typedef struct
 {
     unsigned int statement;
@@ -66,6 +79,7 @@ typedef struct
     unsigned int defaulted;
     unsigned int curves;
     unsigned int always;
+    unsigned int given;
     unsigned int line;
     double fallback;
     double scale;
@@ -73,15 +87,17 @@ typedef struct
     char key[REDDO2D_RULE_BYTES];
     char fallback_word[REDDO2D_RULE_BYTES];
     char from[REDDO2D_RULE_BYTES];
+    char other[REDDO2D_RULE_BYTES];
 } Reddo2dRule;
 
-// A record: its name, the member of the file that holds it, and the word of its type, each empty for none. Then the
-// place of its first rule, the count of its rules, and its line
+// A record: its name, the member of the file that holds it, the word of its type, and the second name of that member.
+// Each is empty for none. Then the place of its first rule, the count of its rules, and its line
 typedef struct
 {
     char name[REDDO2D_RULE_BYTES];
     char at[REDDO2D_RULE_BYTES];
     char type[REDDO2D_RULE_BYTES];
+    char other[REDDO2D_RULE_BYTES];
     unsigned int first_rule;
     unsigned int rules;
     unsigned int line;
@@ -125,7 +141,7 @@ void reddo2d_rules_laid(const Reddo2dRulesCfg *args);
 // - REDDO2D_UNKNOWN for a statement, a kind or a key that this file does not give.
 // - REDDO2D_WORD_COUNT for a statement with too few words, and REDDO2D_NUMBER for a value that does not read.
 // - REDDO2D_TEXT_LONG for a word past REDDO2D_RULE_BYTES.
-// - REDDO2D_TWICE for a second rule of one key in one record or one timeline.
+// - REDDO2D_TWICE for a second rule of one key, or of one member with no key, in one record or one timeline.
 // - REDDO2D_NAME_UNKNOWN for a `from` that names no row before it, and REDDO2D_TABLE_FULL
 unsigned int reddo2d_rules_read(const Reddo2dRulesCfg *args);
 // The place of the record `name` of `rules_read` at the member `at` with the type `type`, REDDO2D_NONE for none. An

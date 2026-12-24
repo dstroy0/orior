@@ -145,100 +145,6 @@ unsigned int spine_record_named(SpineImport *import, unsigned int node, const ch
     return (*place == REDDO2D_NONE) ? REDDO2D_NAME_UNKNOWN : REDDO2D_READ;
 }
 
-// The chains of the bones that the array `array` names put on the line, each after a space. The answer is
-// REDDO2D_READ, or a refusal of spine_record_named
-static unsigned int spine_bones_put(SpineImport *import, unsigned int array)
-{
-    const SpineRecord *const bones = import->records[SPINE_BONES];
-    unsigned int element = array + 1u;
-    unsigned int answer = REDDO2D_READ;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, array)); at += 1u)
-    {
-        unsigned int place = 0u;
-        answer = spine_record_named(import, element, NULL, SPINE_BONES, &place);
-        spine_word_put(import->out, (answer == REDDO2D_READ) ? bones[place].chain : "");
-        element = import->tokens[element].next;
-    }
-    return answer;
-}
-
-// The row `row` of the object `node` put on the line, where the object gives its member or the row has the mark
-// SPINE_ROW_ALWAYS. A member of the value null puts nothing. The answer is REDDO2D_READ, or a refusal of a read
-static unsigned int spine_row_put(SpineImport *import, unsigned int node, const SpineRow *row)
-{
-    const unsigned int found = spine_member(import, node, row->member);
-    const embed_bool forced = (row->marks & SPINE_ROW_ALWAYS) != 0u;
-    const embed_bool negated = (row->marks & SPINE_ROW_NEGATE) != 0u;
-    if (((found == 0u) && !forced) || ((found != 0u) && (import->tokens[found].type == CFG_JSON_NULL)))
-    {
-        return REDDO2D_READ;
-    }
-    const SpineRecord *const table = import->records[(row->kind == SPINE_ROW_SLOT) ? SPINE_SLOTS : SPINE_BONES];
-    char text[REDDO2D_CHAIN_BYTES];
-    double number = row->fallback;
-    embed_bool truth = row->fallback != 0.0;
-    unsigned int place = 0u;
-    unsigned int answer = REDDO2D_READ;
-    switch (row->kind)
-    {
-    case SPINE_ROW_NUMBER:
-        answer = spine_number(import, found, NULL, &number);
-        break;
-    case SPINE_ROW_TRUTH:
-        answer = spine_truth(import, found, NULL, &truth);
-        break;
-    case SPINE_ROW_WORD:
-    case SPINE_ROW_TEXT:
-        answer = spine_text(import, found, NULL, (row->kind == SPINE_ROW_WORD) ? SPINE_NAME : SPINE_TEXT, text,
-                            REDDO2D_CHAIN_BYTES);
-        break;
-    case SPINE_ROW_BONE:
-    case SPINE_ROW_SLOT:
-        answer =
-            spine_record_named(import, found, NULL, (row->kind == SPINE_ROW_SLOT) ? SPINE_SLOTS : SPINE_BONES, &place);
-        break;
-    default:
-        break;
-    }
-    if (answer != REDDO2D_READ)
-    {
-        return answer;
-    }
-    mmgr_line_ch(import->out, ' ');
-    mmgr_line_put(import->out, row->word);
-    switch (row->kind)
-    {
-    case SPINE_ROW_NUMBER:
-        spine_number_put(import->out, negated ? -number : number);
-        break;
-    case SPINE_ROW_TRUTH:
-        spine_word_put(import->out, (truth != negated) ? "true" : "false");
-        break;
-    case SPINE_ROW_WORD:
-    case SPINE_ROW_TEXT:
-        spine_word_put(import->out, text);
-        break;
-    case SPINE_ROW_BONE:
-    case SPINE_ROW_SLOT:
-        spine_word_put(import->out, table[place].chain);
-        break;
-    default:
-        answer = spine_bones_put(import, found);
-        break;
-    }
-    return answer;
-}
-
-unsigned int spine_rows_put(SpineImport *import, unsigned int node, const SpineRow *rows, unsigned int count)
-{
-    unsigned int answer = REDDO2D_READ;
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
-    {
-        answer = spine_row_put(import, node, &rows[at]);
-    }
-    return answer;
-}
-
 void spine_number_put(VerbaLinea *out, double number)
 {
     // a sum with 0 gives a zero with no sign
@@ -260,7 +166,7 @@ void spine_word_put(VerbaLinea *out, const char *word)
 }
 
 unsigned int spine_list_put(SpineImport *import, const char *word, unsigned int array, unsigned int first,
-                            unsigned int count, unsigned int flip)
+                            unsigned int count, unsigned int flip, double scale)
 {
     if ((first + count) > spine_count(import, array))
     {
@@ -278,7 +184,7 @@ unsigned int spine_list_put(SpineImport *import, const char *word, unsigned int 
         mmgr_line_put(import->out, ((at % SPINE_LINE_NUMBERS) == 0u) ? word : "");
         double number = 0.0;
         answer = spine_number(import, element, NULL, &number);
-        number *= (flip == SPINE_FLIP_HALF) ? 0.5 : 1.0;
+        number /= scale;
         spine_number_put(import->out, ((at & 1u) == flip) ? -number : number);
         const embed_bool ended = (((at + 1u) % SPINE_LINE_NUMBERS) == 0u) || ((at + 1u) == count);
         mmgr_line_put(import->out, ended ? "\n" : "");

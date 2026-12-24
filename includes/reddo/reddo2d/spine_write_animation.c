@@ -20,9 +20,9 @@
 #define SPINE_GROUP_EVENTS 8u
 #define SPINE_GROUPS 9u
 
-// the member of an animation that holds each group, as the `at` of its record in the ruleset
-static const char *const s_groups[SPINE_GROUPS] = {"bones",   "slots",       "ik",        "transform", "path",
-                                                   "physics", "attachments", "drawOrder", "events"};
+// the type of the timelines of each group in the ruleset
+static const char *const s_groups[SPINE_GROUPS] = {"bone",    "slot",       "ik",        "transform", "path",
+                                                   "physics", "attachment", "draworder", "event"};
 
 // a key of the sort: its group, its place among the keys, and the key
 typedef struct
@@ -118,7 +118,7 @@ static SpineWriteText spine_key_named(const char *key, const char *name)
                                                                .cap = REDDO2D_CHAIN_BYTES)};
 }
 
-// The rows of the record `key` of the ruleset that `source` has. They are the time of a key, or the word of its curve
+// the rows of the record `key` of the ruleset that `source` has. A key has its time there
 static void spine_key_rows_put(SpineWrite *write, const SpineSource *source)
 {
     const unsigned int record = spine_write_record(write, "key", NULL, NULL);
@@ -150,26 +150,30 @@ static void spine_curve_put(SpineWrite *write, const Reddo2dKey *key, const Redd
     {
         return;
     }
-    if (curve == REDDO2D_CURVE_STEPPED)
-    {
-        const SpineSource source = {
-            .texts = {spine_key_named("curve", skeleton_words()[SKELETON_WORDS_CURVE].words[curve])}};
-        spine_key_rows_put(write, &source);
-        return;
-    }
     const unsigned int record = spine_write_record(write, "key", NULL, NULL);
     const unsigned int rule = (record == REDDO2D_NONE)
                                   ? REDDO2D_NONE
                                   : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules,
                                                .record = record, .key = "curve");
-    spine_write_refused(write, rule == REDDO2D_NONE, REDDO2D_UNKNOWN);
-    if (rule == REDDO2D_NONE)
+    // a ruleset of the form `share` holds no handles of a time and a value
+    const int held = (rule != REDDO2D_NONE) && (write->rules->rules[rule].kind == REDDO2D_RULE_ABSOLUTE);
+    spine_write_refused(write, !held, REDDO2D_UNKNOWN);
+    if (!held)
     {
+        return;
+    }
+    const char *const member = write->rules->rules[rule].member;
+    if (curve == REDDO2D_CURVE_STEPPED)
+    {
+        const SpineWriteText name = spine_key_named("", member);
+        const SpineWriteText stepped = spine_key_named("", skeleton_words()[SKELETON_WORDS_CURVE].words[curve]);
+        spine_write_member(write, name.text, name.length);
+        spine_write_quoted(write, stepped.text, stepped.length);
         return;
     }
     (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = write->skeleton, .key_read = next,
                      .values_out = to, .end = 1);
-    spine_write_opened(write, write->rules->rules[rule].member, '[');
+    spine_write_opened(write, member, '[');
     for (unsigned int channel = 0u; channel < curves; channel += 1u)
     {
         const int flipped = spine_write_flipped(write, first, count, channel);
@@ -252,7 +256,7 @@ static unsigned int spine_timeline_found(SpineWrite *write, unsigned int group, 
                                          unsigned int *count)
 {
     write->line = key->line;
-    const unsigned int record = spine_write_record(write, "timelines", s_groups[group], NULL);
+    const unsigned int record = spine_write_record(write, "timelines", NULL, s_groups[group]);
     if (record == REDDO2D_NONE)
     {
         return REDDO2D_NONE;
@@ -410,7 +414,12 @@ static void spine_orders_put(SpineWrite *write, SpineRun run)
 static void spine_group_put(SpineWrite *write, unsigned int group, SpineRun run)
 {
     const int listed = (group == SPINE_GROUP_ORDER) || (group == SPINE_GROUP_EVENTS);
-    spine_write_opened(write, s_groups[group], listed ? '[' : '{');
+    const unsigned int record = spine_write_record(write, "timelines", NULL, s_groups[group]);
+    if (record == REDDO2D_NONE)
+    {
+        return;
+    }
+    spine_write_opened(write, write->rules->records[record].at, listed ? '[' : '{');
     if (group == SPINE_GROUP_ORDER)
     {
         spine_orders_put(write, run);

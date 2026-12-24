@@ -6,11 +6,13 @@
 // attachments follow (spine_skin.c), and the animations come last (spine_animation.c).
 //
 // The bones and the `slot` records of Spine lie in one table each, sorted once by their names in Spine. A find is a
-// binary search. The reads of the values of a node and the writes of the words go through spine_value.c
+// binary search. The reads of the values of a node and the writes of the words go through spine_value.c. The ruleset of
+// the version gives each member of the JSON, each sign and each default (spine_rule.c)
 #ifndef REDDO2D_SPINE_INTERNAL_H
 #define REDDO2D_SPINE_INTERNAL_H
 #include "../../formats/cfg_json/cfg_json.h"
 #include "png_art.h"
+#include "rules.h"
 #include "skeleton.h"
 #include "spine.h"
 #include "statement.h"
@@ -49,7 +51,8 @@ typedef struct
 // follows: the name of a mesh, or an offset of the draw order. Then comes its target, a place in the table of the
 // records of its timeline.
 //
-// Last is the node of the skin of a deform key. Each node is 0 where the key has none
+// Then comes the node of the skin of a deform key. Each node is 0 where the key has none. Last are the place of the
+// rule of its timeline in the ruleset, and the count of the rows after that rule
 typedef struct
 {
     double time;
@@ -60,6 +63,8 @@ typedef struct
     unsigned int data;
     unsigned int target;
     unsigned int skin;
+    unsigned int rule;
+    unsigned int rows;
 } SpineKey;
 
 // A member of the JSON that the import does not know. It holds the bytes of its name in the text with their count, and
@@ -94,8 +99,9 @@ typedef struct
 // Then come the keys of one animation with their count, and the owner of the cells. Then comes the node of the last
 // read, for the line of a refusal. Last are the text of the notes, NULL for none, and the table of the unknown members
 // with their count. The walk of the members counts them where the table is NULL. `boxed` gets whether the head has its
-// place and its size, NULL where the caller does not close the head. `parts` takes the images of the attachments, NULL
-// where the caller takes none
+// place and its size, NULL where the caller does not close the head.
+//
+// `parts` takes the images of the attachments, NULL where the caller takes none. `rules` is the ruleset of the version
 typedef struct
 {
     const char *text;
@@ -116,40 +122,26 @@ typedef struct
     unsigned int unknown_count;
     unsigned int *boxed;
     PlatformText *parts;
+    const Reddo2dRules *rules;
 } SpineImport;
 
-// The kinds of a value of a row. They are a number, a truth, a word, and a text in double quotes where it holds a
-// blank. Then come the chain of a bone, the chain of a `slot`, and the chains of a list of bones
-#define SPINE_ROW_NUMBER 0u
-#define SPINE_ROW_TRUTH 1u
-#define SPINE_ROW_WORD 2u
-#define SPINE_ROW_TEXT 3u
-#define SPINE_ROW_BONE 4u
-#define SPINE_ROW_SLOT 5u
-#define SPINE_ROW_BONES 6u
+// the words of the kinds of a constraint, in the order of skeleton.h. Each is the name of its record in the ruleset
+static const char *const spine_kind_words[REDDO2D_CONSTRAINT_PHYSICS + 1u] = {"ik", "transform", "path", "physics"};
 
-// The marks of a row. The first changes the sign of a number or the truth. The second puts the default into the text
-// where the member is absent
-#define SPINE_ROW_NEGATE 1u
-#define SPINE_ROW_ALWAYS 2u
-
-// A row of a record. It holds the member of the JSON, the key of the text, the kind of its value and its marks. Last
-// is the default of Spine where the member is absent
+// the rules of a record of the ruleset, but the timelines and their rows
 typedef struct
 {
-    const char *member;
-    const char *word;
-    unsigned int kind;
-    unsigned int marks;
-    double fallback;
-} SpineRow;
+    const Reddo2dRule *rows;
+    unsigned int count;
+} SpineRules;
 
-// The members of a record that the import knows: the members of its rows, and more members that a read of its own takes
+// The members of a record that the import knows: the members of its rules, and more members that other records of the
+// ruleset hold. A ruleset gives an animation two names for each of its timelines at most
+#define SPINE_MEMBERS_MORE 32u
 typedef struct
 {
-    const SpineRow *rows;
-    unsigned int rows_count;
-    const char *const *more;
+    SpineRules rules;
+    const char *more[SPINE_MEMBERS_MORE];
     unsigned int more_count;
 } SpineMembers;
 
@@ -159,10 +151,9 @@ typedef struct
 #define SPINE_NAME 1u
 #define SPINE_LINK 2u
 
-// The numbers of a list that change sign: none, or the numbers at the even places or at the odd places. With
-// SPINE_FLIP_HALF each number goes out at its half, as Spine gives each end of an edge at twice its vertex
+// the numbers of a list that change sign: the numbers at the even places (0) or at the odd places (1), or none
+#define SPINE_FLIP_ODD 1u
 #define SPINE_FLIP_NONE 2u
-#define SPINE_FLIP_HALF 3u
 
 // The node of the member `name` of the object `node`, 0 where it has none
 unsigned int spine_member(const SpineImport *import, unsigned int node, const char *name);
@@ -186,19 +177,44 @@ unsigned int spine_found(const SpineRecord *table, unsigned int count, const cha
 // into `place`. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN, or a refusal of spine_text
 unsigned int spine_record_named(SpineImport *import, unsigned int node, const char *name, unsigned int table,
                                 unsigned int *place);
-// The `count` rows `rows` of the object `node` put on the line, each member that the object gives and each row marked
-// SPINE_ROW_ALWAYS. The answer is REDDO2D_READ, or a refusal of a read
-unsigned int spine_rows_put(SpineImport *import, unsigned int node, const SpineRow *rows, unsigned int count);
+// whether the terminated words `one` and `other` are the same
+embed_bool spine_same(const char *one, const char *other);
+// The ruleset of the version of the import read into `rules` and given to the import. Its tables take a cell from the
+// owner of the import into `cell`, which the caller gives back. The answer is REDDO2D_READ, or a refusal of
+// reddo2d_rules.bundled (spine_rule.c)
+unsigned int spine_rules_begun(SpineImport *import, Reddo2dRules *rules, void **cell);
+// The place of the record `name` of the type `type` in the ruleset, REDDO2D_NONE for none. A type of NULL takes each
+unsigned int spine_ruled(const SpineImport *import, const char *name, const char *type);
+// the rules of the record `record`, none for the record REDDO2D_NONE
+SpineRules spine_record_rules(const SpineImport *import, unsigned int record);
+// the rule of the key `key` of reddo2d among `rules`, NULL for none
+const Reddo2dRule *spine_rule_found(SpineRules rules, const char *key);
+// The node of the member of the rule `rule` in the object `node`, by its first name or its second. The answer is 0
+// where the object has none and for a rule of NULL
+unsigned int spine_ruled_member(const SpineImport *import, unsigned int node, const Reddo2dRule *rule);
+// the node of the member of the key `key` among `rules`, as above
+unsigned int spine_key_member(const SpineImport *import, unsigned int node, SpineRules rules, const char *key);
+// the node of the member of the object `node` that holds the record `record` of the ruleset, as above
+unsigned int spine_record_member(const SpineImport *import, unsigned int node, unsigned int record);
+// The members of the object `node` that the ruleset refuses. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for one
+// that is there, is not false and is not empty
+unsigned int spine_refused(SpineImport *import, unsigned int node, SpineRules rules);
+// The row `rule` of the object `node` put on the line as its key and its value. The object gives its member, or the row
+// is `given` and puts its default. The answer is REDDO2D_READ, or a refusal of a read
+unsigned int spine_rule_put(SpineImport *import, unsigned int node, const Reddo2dRule *rule);
+// each row of `rules` put as above, but the rows of the `own_count` keys `own`
+unsigned int spine_rules_put(SpineImport *import, unsigned int node, SpineRules rules, const char *const *own,
+                             unsigned int own_count);
 // A space and the number `number` put on `out` as a decimal with no exponent, to 9 significant digits, which a float
 // reads back whole
 void spine_number_put(VerbaLinea *out, double number);
 // A space and the word `word` put on `out`, in double quotes where it holds a blank
 void spine_word_put(VerbaLinea *out, const char *word);
 // The `count` numbers of the array `array` from its element `first` put on the lines of the word `word`, a few on each
-// line. The numbers whose place in the list is even or odd as `flip` gives change sign. The answer is REDDO2D_READ, or
-// a refusal of spine_number
+// line. The numbers whose place in the list is even or odd as `flip` gives change sign. Each number is `scale` times
+// the number that goes out. The answer is REDDO2D_READ, or a refusal of spine_number
 unsigned int spine_list_put(SpineImport *import, const char *word, unsigned int array, unsigned int first,
-                            unsigned int count, unsigned int flip);
+                            unsigned int count, unsigned int flip, double scale);
 
 // The line of the JSON that holds the node `node`, from 1
 unsigned int spine_line(const SpineImport *import, unsigned int node);
@@ -213,6 +229,9 @@ unsigned int spine_unknown_noted(SpineImport *import);
 // unknown members for each member that `known` does not have. It also fills the table of them, where that table is
 // there. The walk of the import runs once to count and once to fill, and so each member fits
 void spine_members_walked(SpineImport *import, unsigned int table, unsigned int node, const SpineMembers *known);
+// the members that hold each record of the ruleset whose name is one of the `count` names `names`, added to `known`
+void spine_members_gathered(const SpineImport *import, const char *const *names, unsigned int count,
+                            SpineMembers *known);
 // The walks of the members of each record. The first takes the head, the bones, the `slot` records, the constraints and
 // the events. The second takes the skins with their attachments, and the third the animations with their event keys
 void spine_records_members(SpineImport *import);
