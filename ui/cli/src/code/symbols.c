@@ -23,10 +23,14 @@
 #include "symbols_tree.h"
 
 #include "embed_dispatch_layout.h"
+#include "symbols_branch.h"
 #include "symbols_calls.h"
 #include "symbols_effect.h"
+#include "symbols_effect_walk.h"
 #include "symbols_find.h"
 #include "symbols_hints.h"
+#include "symbols_ranks.h"
+#include "symbols_signature.h"
 #include "symbols_usages.h"
 
 // a cell's bytes, counted toward the largest stored
@@ -79,31 +83,6 @@ static unsigned int s_cli_branch_count;
 
 // whether a walk goes (symbols.c)
 static embed_atomic_u32 s_cli_tree_walking;
-
-// the max types of declaration of one file whose texts the code reads once and shares among its declarations
-#define CLI_SYMBOLS_TYPES 16u
-// The storage that a walk goes through: one file's declarations as read, before the code stores them. That is their
-// names and types and the declarations, each in a cell at their max, how many and their bytes. Also the place of each
-// type read among those texts. Also the one cell that the code reads each file into, of the max that a file read holds
-// and the slack. Also the folders and files mounted beside the tree when it started, each with its name and its whole
-// path, and how many
-typedef struct
-{
-    char *read_text;
-    unsigned int text_capacity;
-    CliDeclaration *read_symbols;
-    unsigned int symbol_capacity;
-    unsigned int read_count;
-    unsigned int read_used;
-    unsigned int type[CLI_SYMBOLS_TYPES];
-    unsigned int types;
-    unsigned char *file_bytes;
-    const char **mount_name;
-    const char **mount_path;
-    unsigned int mounts;
-} CliTreeWalk;
-// the code does not walk a file larger than this for its declarations
-#define CLI_SYMBOLS_LARGEST (1u << 20u)
 
 static int s_rooted;
 static embed_atomic_u32 s_list_result;
@@ -168,88 +147,6 @@ static void cli_tree_walk_given_job(void *context)
 {
     (void)context;
     EMBED_ATOMIC_STORE(&s_cli_tree_walking, 0u);
-}
-
-// none: a type not read before in the file
-#define CLI_SYMBOLS_TYPE_NEW 0xffffffffu
-
-typedef struct
-{
-    unsigned long long size;
-    unsigned long long written;
-    const CliTreeWalk *walk_read;
-    const char *path;
-    CliTreeWalk *walk;
-    const char *root;
-    unsigned long long generation;
-    int changed;
-    unsigned int file;
-} SymbolsCtx;
-
-// the walk's cells given back, and the walk itself
-EMBED_INLINE void symbols_walk_released(const SymbolsCtx *args)
-{
-    CliTreeWalk *const walk = args->walk;
-    g_platform_guard->buf_release(walk->read_text, g_code_owner);
-    g_platform_guard->buf_release(walk->read_symbols, g_code_owner);
-    g_platform_guard->buf_release(walk->file_bytes, g_code_owner);
-    g_platform_guard->buf_release(walk->mount_name, g_code_owner);
-    g_platform_guard->buf_release(walk, g_code_owner);
-}
-// a file's stamp, one word its time and its size both change, never 0, which a branch not stamped reads
-EMBED_INLINE unsigned long long cli_branch_stamp(const SymbolsCtx *args)
-{
-    return (args->written ^ ((args->size << 44u) | (args->size >> 20u))) | 1ULL;
-}
-
-// A declaration read: its name, and its type's text where the file's declarations have not read it before, after the
-// name with its NUL
-static void cli_leaf_declare(const DeclaredCfg *args)
-{
-    CliTreeWalk *const read_state = (CliTreeWalk *)args->context;
-    unsigned int type_at = CLI_SYMBOLS_TYPE_NEW;
-    for (unsigned int at = 0u; (type_at == CLI_SYMBOLS_TYPE_NEW) && (at < read_state->types); at += 1u)
-    {
-        type_at = cellul.eq(&(CatenaFinitaCfg){
-                      .src = read_state->read_text + read_state->type[at], .other = args->type, .cap = POOL_BYTES})
-                      ? read_state->type[at]
-                      : CLI_SYMBOLS_TYPE_NEW;
-    }
-    const unsigned long long type_length =
-        (type_at == CLI_SYMBOLS_TYPE_NEW) ? cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}) + 1ULL
-                                          : 0ULL;
-    if ((read_state->read_count >= (CLI_SYMBOLS_LARGEST / 4u)) ||
-        ((read_state->read_used + args->length + type_length) > CLI_SYMBOLS_LARGEST))
-    {
-        return;
-    }
-    if (read_state->symbol_capacity == 0u)
-    {
-        read_state->read_symbols = g_platform_guard->temporary_buf_alloc(
-            (unsigned long long)(CLI_SYMBOLS_LARGEST / 4u) * sizeof(CliDeclaration), g_code_owner);
-        read_state->read_text = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST, g_code_owner);
-        read_state->symbol_capacity = CLI_SYMBOLS_LARGEST / 4u;
-        read_state->text_capacity = CLI_SYMBOLS_LARGEST;
-    }
-    if ((read_state->read_symbols == NULL) || (read_state->read_text == NULL))
-    {
-        return;
-    }
-    memor.cpy(
-        &(MemoriaCfg){.dst = read_state->read_text + read_state->read_used, .src = args->name, .bytes = args->length});
-    if (type_at == CLI_SYMBOLS_TYPE_NEW)
-    {
-        // a name and a type are below a file's largest size, which an unsigned int counts
-        type_at = read_state->read_used + (unsigned int)args->length;
-        memor.cpy(
-            &(MemoriaCfg){.dst = read_state->read_text + type_at, .src = args->type, .bytes = (embed_word)type_length});
-        read_state->type[read_state->types] = type_at;
-        read_state->types += (read_state->types < (CLI_SYMBOLS_TYPES - 1u)) ? 1u : 0u;
-    }
-    const CliDeclaration symbol = {read_state->read_used, (unsigned int)args->length, type_at, args->line};
-    read_state->read_symbols[read_state->read_count] = symbol;
-    read_state->read_count += 1u;
-    read_state->read_used += (unsigned int)(args->length + type_length);
 }
 
 // the declarations read, put as the branch at `path`, stamped `written`, in a cell of their own, which takes the place
@@ -322,37 +219,6 @@ EMBED_INLINE int cli_branch_join(const SymbolsCtx *args)
     CliTreeJobBranchJoin call = {args, 0};
     cli_tree_run(cli_branch_join_job, &call);
     return call.result;
-}
-
-// The branch of `path` joined where none is, and marked seen. 1 where a walk read it before at the stamp `written`, and
-// no walk of it is due. The call runs as a job of the tree
-EMBED_INLINE int cli_branch_seen_run(const SymbolsCtx *args)
-{
-    const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
-    if (file == CLI_BRANCHES_MAX)
-    {
-        return 0;
-    }
-    CliTreeBranch branch;
-    EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
-    branch.seen = 1;
-    EMBED_CALL(cli_symbols_tree_at.branch_write, CliSymbolsTreeAtCfg, .file = file, .branch = &branch);
-    return branch.walked && (branch.written == args->written);
-}
-
-// One call of cli_branch_seen as a job of the tree: its arguments, and its result as the job ends
-typedef struct
-{
-    const SymbolsCtx *args;
-    int result;
-} CliTreeJobBranchSeen;
-
-// the job of cli_branch_seen, run by the thread that holds the claim of the tree
-static void cli_branch_seen_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliTreeJobBranchSeen *const call = (CliTreeJobBranchSeen *)context;
-    call->result = cli_branch_seen_run(call->args);
 }
 
 EMBED_INLINE int cli_branch_seen(const SymbolsCtx *args)
@@ -585,7 +451,7 @@ static void cli_tree_walk(void *context)
     }
     CliWalkEnd end = {generation, stopped};
     cli_tree_run(cli_walk_ended_job, &end);
-    EMBED_CALL(symbols_walk_released, SymbolsCtx, .walk = walk);
+    EMBED_CALL(cli_symbols_walk_released, SymbolsCtx, .walk = walk);
     platform_pool_pass_left(&pass);
     EMBED_ATOMIC_STORE(&s_running, 0u);
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
@@ -883,65 +749,11 @@ int code_tree_next_file(const SymbolsAtCfg *args)
     return call.result;
 }
 
-static int cli_tree_has_file_run(const SymbolsPathNameCfg *args)
-{
-    const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
-    CliTreeBranch branch = {0};
-    if (file != CLI_BRANCHES_MAX)
-    {
-        EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
-    }
-    const int has = (file != CLI_BRANCHES_MAX) && !branch.folder;
-    return has;
-}
-
-// One call of symbols_tree_has_file as a job of the tree: its arguments, and its result as the job ends
-typedef struct
-{
-    const SymbolsPathNameCfg *args;
-    int result;
-} CliTreeJobTreeHasFile;
-
-// the job of symbols_tree_has_file, run by the thread that holds the claim of the tree
-static void cli_tree_has_file_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliTreeJobTreeHasFile *const call = (CliTreeJobTreeHasFile *)context;
-    call->result = cli_tree_has_file_run(call->args);
-}
-
 int symbols_tree_has_file(const SymbolsPathNameCfg *args)
 {
     CliTreeJobTreeHasFile call = {args, 0};
     cli_tree_run(cli_tree_has_file_job, &call);
     return call.result;
-}
-
-static int cli_tree_has_folder_run(const SymbolsPathNameCfg *args)
-{
-    const unsigned int file = EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->path);
-    CliTreeBranch branch = {0};
-    if (file != CLI_BRANCHES_MAX)
-    {
-        EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
-    }
-    const int has = (file != CLI_BRANCHES_MAX) && branch.folder;
-    return has;
-}
-
-// One call of symbols_tree_has_folder as a job of the tree: its arguments, and its result as the job ends
-typedef struct
-{
-    const SymbolsPathNameCfg *args;
-    int result;
-} CliTreeJobTreeHasFolder;
-
-// the job of symbols_tree_has_folder, run by the thread that holds the claim of the tree
-static void cli_tree_has_folder_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliTreeJobTreeHasFolder *const call = (CliTreeJobTreeHasFolder *)context;
-    call->result = cli_tree_has_folder_run(call->args);
 }
 
 int symbols_tree_has_folder(const SymbolsPathNameCfg *args)
@@ -1251,25 +1063,6 @@ void symbols_tree_stamp(const SymbolsContextCfg *args)
     }
 }
 
-// the mounts' paths folded into one word, which any mount taken or added changes
-static unsigned long long cli_tree_mounts_word(void)
-{
-    const Mounts mounts = capacity_names_internal.mounts();
-    unsigned long long word_text = 0ULL;
-    for (unsigned int at = 0u; at < mounts.count; at += 1u)
-    {
-        // each mount read out of the process's cell
-        Mount mount;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(mount)});
-        for (const char *character = mount.path; character[0] != '\0'; character += 1)
-        {
-            word_text = (word_text ^ (unsigned char)character[0]) * 0x100000001b3ULL;
-        }
-    }
-    return word_text;
-}
-
 void tree_on_walk(const SymbolsRootCfg *args)
 {
     const char *root = args->root;
@@ -1370,7 +1163,7 @@ void code_tree_branches_walk(const SymbolsRootCfg *args)
         return;
     }
     // the code passes out a temporary cell as the last cell there left it, and every member that the walk does not set
-    // reads 0. That is no mounts, and nothing of theirs for symbols_walk_released to release
+    // reads 0. That is no mounts, and nothing of theirs for cli_symbols_walk_released to release
     *walk = (CliTreeWalk){0};
     walk->file_bytes = g_platform_guard->temporary_buf_alloc(CLI_SYMBOLS_LARGEST + FILE_SLACK, g_code_owner);
     for (unsigned int at = 0u; (EMBED_ATOMIC_LOAD(&s_generation) == generation) && (at < args->count); at += 1u)
@@ -1382,7 +1175,7 @@ void code_tree_branches_walk(const SymbolsRootCfg *args)
                              .generation = generation, .changed = 1);
         }
     }
-    EMBED_CALL(symbols_walk_released, SymbolsCtx, .walk = walk);
+    EMBED_CALL(cli_symbols_walk_released, SymbolsCtx, .walk = walk);
 }
 
 int code_tree_walk_progress(const SymbolsDoneCfg *args)
@@ -1427,26 +1220,13 @@ int tree_unwalked_within(unsigned long long milliseconds)
 // every file a table can name, and the one taken while the cell it replaces still is
 _Static_assert(CLI_BRANCHES_MAX < PLATFORM_POOL_MOVABLE, "the movable cells cannot name every symbol file");
 
-// the places of one chunk as a two's power, and the chunks. Also the words of a chunk's bitmap of places in use, and
-// the records of the run of the newest branches
-#define CLI_BRANCH_CHUNK_SHIFT 10u
-#define CLI_BRANCH_CHUNK (1u << CLI_BRANCH_CHUNK_SHIFT)
-#define CLI_BRANCH_CHUNKS (CLI_BRANCHES_MAX / CLI_BRANCH_CHUNK)
 #define CLI_BRANCH_CHUNK_WORDS (CLI_BRANCH_CHUNK / 64u)
 #define CLI_BRANCH_RUN 256u
 _Static_assert((CLI_BRANCH_CHUNKS * CLI_BRANCH_CHUNK) == CLI_BRANCHES_MAX, "the chunks cover every place");
 
 static unsigned int s_cell_max;
-// each chunk's cell, NULL where no place of it is in use. Also its places in use, and a bit for each in use
-static const CarcerMovableEntry *s_chunk[CLI_BRANCH_CHUNKS];
 static unsigned int s_chunk_used[CLI_BRANCH_CHUNKS];
 static unsigned long long s_chunk_bits[CLI_BRANCH_CHUNKS][CLI_BRANCH_CHUNK_WORDS];
-// a record of a branch: the hash of its path and its place, CLI_BRANCHES_MAX in the order where the branch left
-typedef struct
-{
-    unsigned long long hash;
-    unsigned int place;
-} CliBranchRecord;
 
 // The order: a record for each merged branch, sorted by the hash, `s_ordered` of them, `s_emptied` of them marked
 // empty. The run: the records of the branches put since the last merge, in the order that the call put them,
@@ -1459,33 +1239,6 @@ static unsigned int s_run_count;
 // the files located and their paths' bytes
 static unsigned int s_files;
 static unsigned long long s_file_bytes;
-
-typedef struct
-{
-    const char *path;
-    unsigned int file;
-    unsigned long long bytes;
-    unsigned int parent;
-    int folder;
-    const CarcerMovableEntry *entry;
-} SymbolsTableCtx;
-EMBED_INLINE unsigned long long cli_hash(const SymbolsTableCtx *args)
-{
-    unsigned long long value = 0xcbf29ce484222325ULL;
-    for (const char *at = args->path; at[0] != '\0'; at += 1)
-    {
-        value = (value ^ (unsigned char)at[0]) * 0x100000001b3ULL;
-    }
-    return value;
-}
-
-// the order of two records, by the hash of the path: below 0, 0 or above 0
-static int cli_record_order(const void *left, const void *right)
-{
-    const CliBranchRecord *const one = (const CliBranchRecord *)left;
-    const CliBranchRecord *const other = (const CliBranchRecord *)right;
-    return (one->hash < other->hash) ? -1 : ((one->hash > other->hash) ? 1 : 0);
-}
 
 // What one call of cli_run_merged works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
@@ -1569,69 +1322,9 @@ EMBED_INLINE unsigned int cli_order_from(unsigned long long hash)
     return low;
 }
 
-// 1 where the branch at `place` stores the path `path`, `bytes` of it with its end
-EMBED_INLINE int cli_branch_is(unsigned int place, const char *path, embed_word bytes)
-{
-    CliTreeBranch branch;
-    EMBED_CALL(cli_branch_read, CliSymbolsTreeAtCfg, .file = place, .branch_out = &branch);
-    return g_platform_guard->movable_buf_compare(
-               &(CarcerMovableCfg){.cell = branch.cell, .offset = branch.path, .src = path, .bytes = bytes}) == 0;
-}
-
-void cli_branch_read(const CliSymbolsTreeAtCfg *args)
-{
-    const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
-    if (chunk == NULL)
-    {
-        // a place of no chunk is free
-        memor.set(&(MemoriaCfg){.dst = args->branch_out, .val = 0, .bytes = sizeof(*args->branch_out)});
-        return;
-    }
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = chunk,
-        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
-        .dst = args->branch_out,
-        .bytes = sizeof(CliTreeBranch)});
-}
-
-void cli_branch_write(const CliSymbolsTreeAtCfg *args)
-{
-    const CarcerMovableEntry *const chunk = s_chunk[args->file >> CLI_BRANCH_CHUNK_SHIFT];
-    if (chunk == NULL)
-    {
-        return;
-    }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = chunk,
-        .offset = (unsigned long long)(args->file & (CLI_BRANCH_CHUNK - 1u)) * sizeof(CliTreeBranch),
-        .src = args->branch,
-        .bytes = sizeof(CliTreeBranch)});
-}
-
 char *cli_branch_copy_alloc(void)
 {
     return g_platform_guard->temporary_buf_alloc(s_cell_max, g_code_owner);
-}
-
-const char *cli_branch_copy_path(const CliSymbolsTreeBranchScratchCfg *args)
-{
-    return args->scratch_read + args->branch->path;
-}
-
-const CliDeclaration *cli_branch_copy_declarations(const CliSymbolsTreeBranchScratchCfg *args)
-{
-    return (const CliDeclaration *)(const void *)args->scratch_read;
-}
-
-void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args)
-{
-    const embed_word measured = g_platform_guard->movable_buf_measure(
-        &(CarcerMovableCfg){.cell = args->branch->cell, .offset = args->branch->path});
-    const embed_word bytes = (measured < PATH_MAX_LEN) ? measured : (PATH_MAX_LEN - 1u);
-
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = args->branch->cell, .offset = args->branch->path, .dst = args->path_out, .bytes = bytes});
-    args->path_out[bytes] = '\0';
 }
 
 static void cli_branch_cell_count(const CliSymbolsTreeCfg *args)
@@ -1659,19 +1352,6 @@ unsigned int cli_branch_get(const CliSymbolsTreePathCfg *args)
         }
     }
     return CLI_BRANCHES_MAX;
-}
-
-// `bytes` of zeros written from the start of the movable cell `cell`, a block at a time
-EMBED_INLINE void cli_cell_zeroed(const SymbolsTableCtx *args)
-{
-    static const unsigned char s_zeros[4096];
-    for (unsigned long long done = 0ULL; done < args->bytes; done += sizeof(s_zeros))
-    {
-        const unsigned long long step =
-            ((args->bytes - done) < sizeof(s_zeros)) ? (args->bytes - done) : sizeof(s_zeros);
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = args->entry, .offset = done, .src = s_zeros, .bytes = step});
-    }
 }
 
 // a free place taken: the first free place of the first chunk with room. The call takes and zeroes the chunk's cell
@@ -1916,93 +1596,6 @@ static void cli_tree_clear(void)
 
 // the max declarations a search passes
 #define CLI_SYMBOLS_FOUND 1024u
-
-// whether one found ranks before another: more points, then by name, path, type and line
-EMBED_INLINE int cli_ranks_before(const SymbolsFindCtx *args)
-{
-    if (args->one_scored_pointer->points != args->other_scored_pointer->points)
-    {
-        return args->one_scored_pointer->points > args->other_scored_pointer->points;
-    }
-    CliTreeBranch one_read;
-    CliTreeBranch other_read;
-    EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = args->one_scored_pointer->file,
-               .branch_out = &one_read);
-    EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = args->other_scored_pointer->file,
-               .branch_out = &other_read);
-    const CliTreeBranch *const one_file = &one_read;
-    const CliTreeBranch *const other_file = &other_read;
-    CliDeclaration left = {0u, 0u, 0u, 0u};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = one_file->cell,
-                            .offset = (embed_word)args->one_scored_pointer->symbol * sizeof(CliDeclaration),
-                            .dst = &left,
-                            .bytes = sizeof(left)});
-    CliDeclaration right = {0u, 0u, 0u, 0u};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = other_file->cell,
-                            .offset = (embed_word)args->other_scored_pointer->symbol * sizeof(CliDeclaration),
-                            .dst = &right,
-                            .bytes = sizeof(right)});
-    const unsigned int shorter = (left.length < right.length) ? left.length : right.length;
-    int order = EMBED_CALL(symbols_find_bytes_order, SymbolsFindCtx, .one = one_file, .one_at = left.name,
-                           .other = other_file, .other_at = right.name, .bytes = shorter);
-    if (order == 0)
-    {
-        if (left.length < right.length)
-        {
-            order = -1;
-        }
-        else if (left.length > right.length)
-        {
-            order = 1;
-        }
-        else
-        {
-            order = 0;
-        }
-    }
-    order = (order != 0) ? order
-                         : EMBED_CALL(symbols_find_text_order, SymbolsFindCtx, .one = one_file,
-                                      .one_at = one_file->path, .other = other_file, .other_at = other_file->path);
-    order = (order != 0) ? order
-                         : EMBED_CALL(symbols_find_text_order, SymbolsFindCtx, .one = one_file, .one_at = left.type,
-                                      .other = other_file, .other_at = right.type);
-    return (order != 0) ? (order < 0) : (left.line < right.line);
-}
-
-// `one_scored_pointer` put in rank among the best `capacity` of the `count` in the movable cell `found`, after each
-// that ranks before it: the count after. The call reads and writes each entry through the cell at its offset
-EMBED_INLINE unsigned int cli_rank_in(const SymbolsFindCtx *args)
-{
-    unsigned int place = (args->count < args->capacity) ? args->count : args->capacity;
-    while (place > 0u)
-    {
-        CliScored before;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = args->found, .offset = (place - 1u) * sizeof(CliScored), .dst = &before, .bytes = sizeof(before)});
-        if (!EMBED_CALL(cli_ranks_before, SymbolsFindCtx, .one_scored_pointer = args->one_scored_pointer,
-                        .other_scored_pointer = &before))
-        {
-            break;
-        }
-        if (place < args->capacity)
-        {
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                .cell = args->found, .offset = place * sizeof(CliScored), .src = &before, .bytes = sizeof(before)});
-        }
-        place -= 1u;
-    }
-    if (place >= args->capacity)
-    {
-        return args->count;
-    }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->found,
-                                                                  .offset = place * sizeof(CliScored),
-                                                                  .src = args->one_scored_pointer,
-                                                                  .bytes = sizeof(CliScored)});
-    return args->count + ((args->count < args->capacity) ? 1u : 0u);
-}
 
 static int cli_tree_names_each_run(const SymbolsPathEachCfg *args)
 {
@@ -2538,305 +2131,6 @@ int symbols_definition(const SymbolsPathContextCfg *args)
 // that it meets in an active region. The roles that their grammar's tokens name tell the directives, a define's
 // parameters and the file that an include names. Nothing here reads a language's text
 
-// One condition open: whether its region is active, whether the walk took one of its arms, and whether the region it
-// opens in is active
-typedef struct
-{
-    int active;
-    int reserved;
-    int outer;
-} CliEffectCondition;
-// One declaration that the leaves of a branch name, in a slice's walk. That is its line, the name it declares and its
-// type, places among the walk's texts, and the name's length
-typedef struct
-{
-    unsigned int line;
-    unsigned int name;
-    unsigned int length;
-    unsigned int type;
-} CliEffectDeclared;
-// A branch that the walk is in: its leaves, and its open conditions and how many. Also the lines of the declarations of
-// the name sought in it, and how many. For a slice's walk, each declaration of its leaves, as the code reads them, in a
-// cell at their max, how many and the capacity. Also its place among the branches read whole
-typedef struct
-{
-    CliLeafRead read;
-    CliEffectCondition condition[CLI_EFFECT_DEPTH];
-    unsigned int open;
-    unsigned int needle[CLI_EFFECT_NEEDLE];
-    unsigned int needles;
-    CliEffectDeclared *declared;
-    unsigned int declareds;
-    unsigned int declared_capacity;
-    unsigned int read_at;
-} CliEffectBranch;
-// A macro that the walk met: its name and its value's text, each a text and its length. Also its value's leaves, those
-// of `read` from `first` to before `end`. Also whether it takes arguments like a call. If so, its parameters' names,
-// each a text and its length, how many, and whether it takes the arguments past them. Also the branch that the walk met
-// it in, a place among the walk's texts, its line, and whether it met it at an undefine. Also its directive among what
-// a slice's walk met
-typedef struct
-{
-    unsigned int seen;
-    const char *name;
-    unsigned long long name_length;
-    const char *value;
-    unsigned long long value_length;
-    const CliLeafRead *read;
-    unsigned int first;
-    unsigned int end;
-    int called;
-    const char *param[CLI_DEFINE_PARAMS];
-    unsigned long long param_length[CLI_DEFINE_PARAMS];
-    unsigned int params;
-    int rest;
-    unsigned int path;
-    unsigned int line;
-    int undefined;
-} CliEffectMet;
-
-// A branch a slice's walk reads: the walk and the branch
-typedef struct
-{
-    CliEffect *effect;
-    CliEffectBranch *branch;
-} CliEffectDeclaring;
-
-const char *cli_effect_text(const CliSymbolsCtx *args)
-{
-    return args->effect_read->text.out + args->at_value;
-}
-
-unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args)
-{
-    // a walk's texts are far under 4 GiB
-    const unsigned int at = (unsigned int)args->effect->text.at;
-    mmgr_line_put_n(&args->effect->text, args->text, args->length);
-    mmgr_line_ch(&args->effect->text, '\0');
-    args->effect->refused |= !mmgr_line_ok(&args->effect->text);
-    return mmgr_line_ok(&args->effect->text) ? at : JSON_NONE;
-}
-
-typedef struct
-{
-    CliEffect *effect;
-    const CliEffectSeen *seen;
-    const CliLeafRead *read;
-    unsigned int leaf;
-    const CliEffectMet *met;
-    const CliEffect *effect_read;
-    const char *whole;
-    char *out;
-    const char *path;
-    const char *folder;
-    unsigned long long folder_length;
-    const char *named;
-    unsigned long long length;
-    int angled;
-    unsigned int upto;
-    unsigned int depth;
-    CliEffectBranch *branch;
-    unsigned int role;
-    unsigned int from;
-    unsigned int to;
-    unsigned int path_u32;
-    unsigned int read_at;
-    unsigned int named_u32;
-    unsigned int end;
-    const unsigned char *bytes;
-    unsigned long long size;
-    int from_disk;
-    unsigned int first;
-    unsigned int *declared_at;
-} SymbolsEffectCtx;
-// what a slice's walk met, put in the walk's cell after what it met before. Returns its place among them. Else
-// JSON_NONE where the walk is no slice's, or where the cells cannot meet it and refuse the walk
-EMBED_INLINE unsigned int cli_effect_visit(const SymbolsEffectCtx *args)
-{
-    if (!args->effect->slicing)
-    {
-        return JSON_NONE;
-    }
-    if (args->effect->seens >= args->effect->seen_capacity)
-    {
-        args->effect->refused = 1;
-        return JSON_NONE;
-    }
-    args->effect->seen[args->effect->seens] = *args->seen;
-    args->effect->seens += 1u;
-    return args->effect->seens - 1u;
-}
-
-unsigned int cli_effect_macro(const CliSymbolsNameCtx *args)
-{
-    for (unsigned int at = args->effect_read->macros; at > 0u; at -= 1u)
-    {
-        const char *const named =
-            EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx, .effect_read = args->effect_read,
-                       .at_value = args->effect_read->macro[at - 1u].name);
-        if ((cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}) == args->length) &&
-            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = named, .other_pointer = args->name,
-                       .size = args->length))
-        {
-            return args->effect_read->macro[at - 1u].undefined ? JSON_NONE : (at - 1u);
-        }
-    }
-    return JSON_NONE;
-}
-
-// the leaf `leaf` of `read`, put in the walk's cell of value leaves after those before it, with its text among the
-// walk's texts. Returns 1, or 0 with the walk refused where the cells cannot meet it
-EMBED_INLINE int cli_effect_value_leaf_append(const SymbolsEffectCtx *args)
-{
-    CliEffect *effect = args->effect;
-    const CliLeafRead *read = args->read;
-    unsigned int leaf = args->leaf;
-    unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
-                                        .read_read = read, .leaf = leaf, .length_pointer = &length);
-    const unsigned int put = (effect->value_leaves < effect->value_leaf_capacity)
-                                 ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx,
-                                              .effect = effect, .text = text, .length = length)
-                                 : JSON_NONE;
-    if (put == JSON_NONE)
-    {
-        effect->refused = 1;
-        return 0;
-    }
-    const CliLeaf *const one = &read->leaf[leaf];
-    // a leaf's text is far under 4 GiB
-    effect->value_leaf[effect->value_leaves] =
-        (CliEffectValueLeaf){one->is, put, (unsigned int)length, one->binds, one->base, one->does};
-    effect->value_leaves += 1u;
-    return 1;
-}
-
-// a macro that the walk met, put after those it met before. Its value's leaves go in the cell of value leaves, but not
-// its blanks, comments and leaves that carry its line on to the next
-static void cli_effect_intersect(const SymbolsEffectCtx *args)
-{
-    CliEffect *effect = args->effect;
-    const unsigned int named =
-        (effect->macros < effect->macro_capacity)
-            ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
-                         .text = args->met->name, .length = args->met->name_length)
-            : JSON_NONE;
-    const unsigned int valued =
-        (named != JSON_NONE) ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx,
-                                          .effect = effect, .text = args->met->value, .length = args->met->value_length)
-                             : JSON_NONE;
-    if (valued == JSON_NONE)
-    {
-        effect->refused = 1;
-        return;
-    }
-    // the parameters' names put one after another, each ended by its zero, the first's place theirs
-    unsigned int params = valued;
-    for (unsigned int at = 0u; at < args->met->params; at += 1u)
-    {
-        const unsigned int put =
-            EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
-                       .text = args->met->param[at], .length = args->met->param_length[at]);
-        params = (at == 0u) ? put : params;
-    }
-    const unsigned int first = effect->value_leaves;
-    const unsigned long long passed = CLI_LEAF_BLANK | CLI_LEAF_COMMENT | CLI_LEAF_CONTINUED;
-    for (unsigned int leaf = args->met->first; !effect->refused && (leaf < args->met->end); leaf += 1u)
-    {
-        if ((args->met->read->leaf[leaf].is & passed) == 0u)
-        {
-            (void)EMBED_CALL(cli_effect_value_leaf_append, SymbolsEffectCtx, .effect = effect, .read = args->met->read,
-                             .leaf = leaf);
-        }
-    }
-    if (effect->refused)
-    {
-        return;
-    }
-    effect->macro[effect->macros] = (CliEffectMacro){named,
-                                                     valued,
-                                                     args->met->path,
-                                                     args->met->line,
-                                                     args->met->undefined,
-                                                     args->met->called,
-                                                     params,
-                                                     args->met->params,
-                                                     args->met->rest,
-                                                     first,
-                                                     effect->value_leaves - first,
-                                                     args->met->seen};
-    effect->macros += 1u;
-}
-
-// the path `path` made whole into `out`, sized for PATH_MAX_LEN. Each `.` goes, and each `..` takes the folder
-// before it away. Returns 0 where a `..` leaves the tree's top
-EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
-{
-    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
-    unsigned long long at = 0ULL;
-    unsigned long long length = 0ULL;
-    while (at < whole)
-    {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->path,
-                                                  .at = at, .size = whole, .set = "/");
-        const unsigned long long size = end - at;
-        if ((size == 2ULL) && (memor.cmp(&(MemoriaCfg){.src = args->path + at, .other = "..", .bytes = 2u}) == 0))
-        {
-            if (length == 0ULL)
-            {
-                return 0;
-            }
-            length = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->out, .at = length,
-                                .set = "/");
-            length -= (length > 0ULL) ? 1ULL : 0ULL;
-        }
-        else if ((size != 0ULL) && !((size == 1ULL) && (args->path[at] == '.')) &&
-                 ((length + size + 2ULL) < PATH_MAX_LEN))
-        {
-            if (length > 0ULL)
-            {
-                args->out[length] = '/';
-                length += 1ULL;
-            }
-            memor.cpy(&(MemoriaCfg){.dst = args->out + length, .src = args->path + at, .bytes = (embed_word)size});
-            length += size;
-        }
-        // past the slash that ended the piece, or past the end where none did
-        at = end + 1ULL;
-    }
-    args->out[length] = '\0';
-    return 1;
-}
-
-// whether `folder`, the tree's path of a folder, and `named`, `length` bytes, joined and made whole into `out` are a
-// file of the tree. The call runs as a job of the tree
-EMBED_INLINE int cli_effect_tree_file_run(const SymbolsEffectCtx *args)
-{
-    char joined[PATH_MAX_LEN];
-    VerbaLinea line = {joined, sizeof(joined), 0ULL, NULL, NULL, 0ULL};
-    mmgr_line_put_n(&line, args->folder, args->folder_length);
-    mmgr_line_put(&line, ((args->folder_length != 0ULL) && (args->folder[args->folder_length - 1u] != '/')) ? "/" : "");
-    mmgr_line_put_n(&line, args->named, args->length);
-    return (mmgr_line_finish(&line) != 0ULL) &&
-           EMBED_CALL(cli_effect_path_init, SymbolsEffectCtx, .path = joined, .out = args->out) &&
-           (EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = args->out) != CLI_BRANCHES_MAX);
-}
-
-// One call of cli_effect_tree_file as a job of the tree: its arguments, and its result as the job ends
-typedef struct
-{
-    const SymbolsEffectCtx *args;
-    int result;
-} CliTreeJobEffectTreeFile;
-
-// the job of cli_effect_tree_file, run by the thread that holds the claim of the tree
-static void cli_effect_tree_file_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliTreeJobEffectTreeFile *const call = (CliTreeJobEffectTreeFile *)context;
-    call->result = cli_effect_tree_file_run(call->args);
-}
-
 EMBED_INLINE int cli_effect_tree_file(const SymbolsEffectCtx *args)
 {
     CliTreeJobEffectTreeFile call = {args, 0};
@@ -2912,36 +2206,6 @@ EMBED_INLINE int cli_effect_include(const SymbolsEffectCtx *args)
 
 static void cli_effect_walk(const SymbolsEffectCtx *args);
 
-// whether the walk walked the branch at `path` already. Where it did not, the code puts it among those walked
-EMBED_INLINE int cli_effect_on_walk(const SymbolsEffectCtx *args)
-{
-    CliEffect *effect = args->effect;
-    for (unsigned int at = 0u; at < effect->walks; at += 1u)
-    {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx,
-                                                           .effect_read = effect, .at_value = effect->walked[at]),
-                                         .other = args->path,
-                                         .cap = POOL_BYTES}))
-        {
-            return 1;
-        }
-    }
-    const unsigned int put =
-        (effect->walks < effect->walk_capacity)
-            ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
-                         .text = args->path,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}))
-            : JSON_NONE;
-    if (put == JSON_NONE)
-    {
-        effect->refused = 1;
-        return 1;
-    }
-    effect->walked[effect->walks] = put;
-    effect->walks += 1u;
-    return 0;
-}
-
 // the lines of the declarations of the name sought that the tree holds in the branch at `path`, in the order of their
 // lines. A walk that notes the name's leaves reads them off the branch's own leaves when it reads them
 EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
@@ -3006,234 +2270,6 @@ EMBED_INLINE void cli_effect_find(const SymbolsEffectCtx *args)
 {
     CliTreeJobEffectFind call = {args};
     cli_tree_run(cli_effect_find_job, &call);
-}
-
-// a declaration that the leaves of a branch name, when a slice's walk or a walk that notes reads the leaves. A branch's
-// own text, the editor's or one that the tree did not read yet, declares what its leaves name. For a walk that notes,
-// its line goes among those of the name sought. For a slice's walk, it goes after those before it
-static void cli_effect_declaring(const DeclaredCfg *args)
-{
-    unsigned long long length = args->length;
-    CliEffectDeclaring *const declaring = (CliEffectDeclaring *)args->context;
-    CliEffect *const effect = declaring->effect;
-    CliEffectBranch *const branch = declaring->branch;
-    if ((effect->length != 0ULL) && (length == effect->length) && (branch->needles < CLI_EFFECT_NEEDLE) &&
-        EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name, .other_pointer = effect->name,
-                   .size = length))
-    {
-        branch->needle[branch->needles] = args->line;
-        branch->needles += 1u;
-    }
-    if (!effect->slicing)
-    {
-        return;
-    }
-    if (branch->declareds >= branch->declared_capacity)
-    {
-        effect->refused = 1;
-        return;
-    }
-    const unsigned int named = EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx,
-                                          .effect = effect, .text = args->name, .length = length);
-    const unsigned int typed =
-        EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
-                   .text = args->type, .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}));
-    if ((named != JSON_NONE) && (typed != JSON_NONE))
-    {
-        // a name a grammar's token covers is below 2^32 bytes
-        branch->declared[branch->declareds] = (CliEffectDeclared){args->line, named, (unsigned int)length, typed};
-        branch->declareds += 1u;
-    }
-}
-
-// the leaf after the last of the directive whose role is the leaf `role`. That is the end of its line, and of each next
-// line while the line before it ends with a leaf that its grammar names `continued`
-EMBED_INLINE unsigned int cli_effect_directive_end(const SymbolsEffectCtx *args)
-{
-    unsigned int leaf = args->role;
-    for (unsigned int lines = 0u; lines < CLI_EFFECT_DIRECTIVE_LINES; lines += 1u)
-    {
-        const unsigned int line = args->read->leaf[leaf].line;
-        unsigned int last = leaf;
-        while (((leaf + 1u) < args->read->count) && (args->read->leaf[leaf + 1u].line == line))
-        {
-            leaf += 1u;
-            last = ((args->read->leaf[leaf].is & CLI_LEAF_BLANK) == 0u) ? leaf : last;
-        }
-        const int continued = (args->read->leaf[last].is & CLI_LEAF_CONTINUED) != 0u;
-        if (!continued || ((leaf + 1u) >= args->read->count))
-        {
-            break;
-        }
-        leaf += 1u;
-    }
-    return leaf + 1u;
-}
-
-// the first leaf from `from` to before `to` none of whose blank or comment it is, `to` where all are
-EMBED_INLINE unsigned int cli_effect_next(const SymbolsEffectCtx *args)
-{
-    unsigned int from = args->from;
-    while ((from < args->to) && ((args->read->leaf[from].is & (CLI_LEAF_BLANK | CLI_LEAF_COMMENT)) != 0u))
-    {
-        from += 1u;
-    }
-    return from;
-}
-
-// the integer that the leaves from `from` to before `to` give as a condition. The code passes over its blanks, comments
-// and the leaves that carry its line on to the next
-EMBED_INLINE long long cli_effect_judged(const SymbolsEffectCtx *args)
-{
-    CliEffect *effect = args->effect;
-    const CliLeafRead *read = args->read;
-    CliEffectToken *const token = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)((args->to - args->from) + 1u) * sizeof(CliEffectToken), g_code_owner);
-    if (token == NULL)
-    {
-        effect->refused = 1;
-        return 0LL;
-    }
-    unsigned int count = 0u;
-    for (unsigned int leaf = args->from; leaf < args->to; leaf += 1u)
-    {
-        const CliLeaf *const one = &read->leaf[leaf];
-        if ((one->is & (CLI_LEAF_BLANK | CLI_LEAF_COMMENT | CLI_LEAF_CONTINUED)) == 0u)
-        {
-            unsigned long long length = 0ULL;
-            const char *const text = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
-                                                .read_read = read, .leaf = leaf, .length_pointer = &length);
-            token[count] = (CliEffectToken){text, length, one->is, one->binds, one->base, one->does};
-            count += 1u;
-        }
-    }
-    const long long value = EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx, .effect = effect,
-                                       .token = token, .count = count, .through = 0u);
-    g_platform_guard->buf_release(token, g_code_owner);
-    return value;
-}
-
-// the define or undefine whose role is the leaf `role` and whose name is the leaf `named`. Its leaves go from its
-// line's first, `from`, to before `end`. The walk met it in the branch at `path`, a place among the texts, `read_at`
-// among the branches that a slice's walk read whole
-//
-// Where the leaf right after the name is a parameter's leaf but no name, the macro takes arguments like a call. That
-// leaf opens its parameters, and the next such leaf closes them. Each leaf between them that its grammar names a
-// parameter and a name is one parameter. A leaf named `rest` among them takes the arguments past them. Its value is the
-// leaves after, and its text is the define's from the leaf after its name, without white space at either end
-EMBED_INLINE void cli_effect_define(const SymbolsEffectCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    unsigned int path = args->path_u32;
-    unsigned int end = args->end;
-    const CliEffectSeen seen = {
-        CLI_SEEN_MACRO, args->read_at, read->leaf[args->role].line, args->from, end, JSON_NONE, 0u, JSON_NONE};
-    CliEffectMet met = {.seen = EMBED_CALL(cli_effect_visit, SymbolsEffectCtx, .effect = args->effect, .seen = &seen),
-                        .read = read,
-                        .path = path,
-                        .line = read->leaf[args->role].line,
-                        .undefined = (read->leaf[args->role].is & CLI_LEAF_UNDEF) != 0u};
-    met.name = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx, .read_read = read,
-                          .leaf = args->named_u32, .length_pointer = &met.name_length);
-    // a leaf of the parameters' brackets is a parameter's and no name's nor the rest's
-    const unsigned long long roles = CLI_LEAF_PARAMETER | CLI_LEAF_NAME | CLI_LEAF_REMAINDER;
-    unsigned int leaf = args->named_u32 + 1u;
-    met.called = (leaf < end) && ((read->leaf[leaf].is & roles) == CLI_LEAF_PARAMETER);
-    if (met.called)
-    {
-        leaf += 1u;
-        while ((leaf < end) && ((read->leaf[leaf].is & roles) != CLI_LEAF_PARAMETER))
-        {
-            const unsigned long long is = read->leaf[leaf].is;
-            met.rest |= (is & CLI_LEAF_REMAINDER) != 0u;
-            if (((is & roles) == (CLI_LEAF_PARAMETER | CLI_LEAF_NAME)) && (met.params < CLI_DEFINE_PARAMS))
-            {
-                met.param[met.params] =
-                    EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx, .read_read = read,
-                               .leaf = leaf, .length_pointer = &met.param_length[met.params]);
-                met.params += 1u;
-            }
-            leaf += 1u;
-        }
-        leaf += (leaf < end) ? 1u : 0u;
-    }
-    met.first = leaf;
-    met.end = met.undefined ? leaf : end;
-    const unsigned long long passed = CLI_LEAF_BLANK | CLI_LEAF_COMMENT | CLI_LEAF_CONTINUED;
-    const unsigned int first =
-        EMBED_CALL(cli_effect_next, SymbolsEffectCtx, .read = read, .from = args->named_u32 + 1u, .to = end);
-    unsigned int last = end;
-    while ((last > first) && ((read->leaf[last - 1u].is & passed) != 0u))
-    {
-        last -= 1u;
-    }
-    const unsigned long long text_from = (first < last) ? read->leaf[first].from : 0ULL;
-    met.value = read->text + text_from;
-    met.value_length = (first < last) ? (read->leaf[last - 1u].to - text_from) : 0ULL;
-    EMBED_CALL(cli_effect_intersect, SymbolsEffectCtx, .effect = args->effect, .met = &met);
-}
-
-// the condition that the directive whose role is the leaf `role` opens, put last among those of the branch. The
-// condition asks whether the name `named`, `length` bytes, has a definition, or whether its leaves to before `end` give
-// a value that is not 0
-EMBED_INLINE void cli_effect_condition_open(const SymbolsEffectCtx *args)
-{
-    CliEffect *effect = args->effect;
-    CliEffectBranch *const branch = args->branch;
-    const unsigned long long is = branch->read.leaf[args->role].is;
-    const int active = (branch->open == 0u) || branch->condition[branch->open - 1u].active;
-    const int defined = (args->length != 0ULL) &&
-                        (EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx, .effect_read = effect,
-                                    .name = args->named, .length = args->length) != JSON_NONE);
-    int holds;
-    if ((is & CLI_LEAF_IF) != 0u)
-    {
-        holds = EMBED_CALL(cli_effect_judged, SymbolsEffectCtx, .effect = effect, .read = &branch->read,
-                           .from = args->role + 1u, .to = args->end) != 0LL;
-    }
-    else if ((is & CLI_LEAF_IFDEF) != 0u)
-    {
-        holds = defined;
-    }
-    else
-    {
-        holds = !defined;
-    }
-    if (branch->open < CLI_EFFECT_DEPTH)
-    {
-        branch->condition[branch->open] = (CliEffectCondition){active && holds, holds, active};
-        branch->open += 1u;
-    }
-}
-
-// the branch's last open condition turned or closed by the directive whose role is the leaf `role`: 1, or 0 where the
-// directive does neither
-EMBED_INLINE int cli_effect_condition_turn(const SymbolsEffectCtx *args)
-{
-    CliEffectBranch *const branch = args->branch;
-    const unsigned long long is = branch->read.leaf[args->role].is;
-    CliEffectCondition *const open = (branch->open > 0u) ? &branch->condition[branch->open - 1u] : NULL;
-    if (((is & CLI_LEAF_ELIF) != 0u) && (open != NULL))
-    {
-        const int holds =
-            !open->reserved && (EMBED_CALL(cli_effect_judged, SymbolsEffectCtx, .effect = args->effect,
-                                           .read = &branch->read, .from = args->role + 1u, .to = args->end) != 0LL);
-        open->active = open->outer && holds;
-        open->reserved |= holds;
-        return 1;
-    }
-    if (((is & CLI_LEAF_ELSE) != 0u) && (open != NULL))
-    {
-        open->active = open->outer && !open->reserved;
-        open->reserved = 1;
-        return 1;
-    }
-    if ((is & CLI_LEAF_ENDIF) != 0u)
-    {
-        branch->open -= (branch->open > 0u) ? 1u : 0u;
-        return 1;
-    }
-    return 0;
 }
 
 // the include whose role is the leaf `role`, with its first leaf after that at `named_u32`. The walk walks the file of
@@ -3314,121 +2350,6 @@ static void cli_effect_directive(const SymbolsEffectCtx *args)
     EMBED_CALL(cli_effect_directive_include, SymbolsEffectCtx, .effect = effect, .branch = args->branch,
                .path_u32 = args->path_u32, .role = args->role, .from = args->from, .named_u32 = named, .end = args->end,
                .depth = args->depth);
-}
-
-// a branch that a slice's walk read whole, its bytes and its leaves, put in the walk's cell after those read before.
-// Returns its place among them, or JSON_NONE, with the walk refused, where the cells cannot meet it
-EMBED_INLINE unsigned int cli_effect_branch_read_append(const SymbolsEffectCtx *args)
-{
-    if (args->effect->branches_read >= args->effect->branch_read_capacity)
-    {
-        args->effect->refused = 1;
-        return JSON_NONE;
-    }
-    args->effect->branch_read[args->effect->branches_read] =
-        (CliEffectBranchRead){args->path_u32, args->bytes, args->size, args->from_disk, *args->read};
-    args->effect->branches_read += 1u;
-    return args->effect->branches_read - 1u;
-}
-
-// each leaf from `first` to before `end` of the branch that the walk starts from that names the name sought, neither a
-// comment's nor a string's. The code passes it on with the definition of the name in effect there, as a usage knows it.
-// That is the define in effect, else the first declaration of it that the walk met, else none
-EMBED_INLINE void cli_effect_noted_line(const SymbolsEffectCtx *args)
-{
-    CliEffect *effect = args->effect;
-    const CliLeafRead *read = args->read;
-    for (unsigned int leaf = args->first; (effect->noted != NULL) && (effect->length != 0ULL) && (leaf < args->end);
-         leaf += 1u)
-    {
-        unsigned long long length = 0ULL;
-        const char *const text = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
-                                            .read_read = read, .leaf = leaf, .length_pointer = &length);
-        if (((read->leaf[leaf].is & CLI_LEAF_NAME) == 0u) ||
-            ((read->leaf[leaf].is & (CLI_LEAF_COMMENT | CLI_LEAF_STRING)) != 0u) || (length != effect->length) ||
-            !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text, .other_pointer = effect->name, .size = length))
-        {
-            continue;
-        }
-        const unsigned int macro = EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx,
-                                              .effect_read = effect, .name = effect->name, .length = effect->length);
-        const char *defined;
-        if (macro != JSON_NONE)
-        {
-            defined = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx, .effect_read = effect,
-                                 .at_value = effect->macro[macro].path);
-        }
-        else if (effect->first_found)
-        {
-            defined = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx, .effect_read = effect,
-                                 .at_value = effect->first_path);
-        }
-        else
-        {
-            defined = NULL;
-        }
-        const unsigned int line = (macro != JSON_NONE) ? effect->macro[macro].line : effect->first_line;
-        EMBED_CALL(effect->noted, CliEffectNotedCfg, .context = effect->noted_context, .read = read, .leaf = leaf,
-                   .path = defined, .line = line);
-    }
-}
-
-// the line of the branch's leaf `from` that a needle of the walk names, from its first leaf to its last. The code puts
-// it among the walk's texts with where it is. The first such line that the walk found counts as the name's first
-// declaration. The branch's bytes are `bytes`
-EMBED_INLINE void cli_effect_line_found(const SymbolsEffectCtx *args)
-{
-    CliEffect *effect = args->effect;
-    const CliLeafRead *read = args->read;
-    const unsigned int line = read->leaf[args->from].line;
-    unsigned int last = args->from;
-    while (((last + 1u) < read->count) && (read->leaf[last + 1u].line == line))
-    {
-        last += 1u;
-    }
-    const unsigned int first =
-        EMBED_CALL(cli_effect_next, SymbolsEffectCtx, .read = read, .from = args->from, .to = last + 1u);
-    const unsigned long long from = (first <= last) ? read->leaf[first].from : 0ULL;
-    const unsigned int output =
-        EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
-                   .text = (const char *)args->bytes + from, .length = read->leaf[last].to - from);
-    effect->found_path = args->path_u32;
-    effect->found_text = output;
-    effect->found_line = line;
-    effect->found = output != JSON_NONE;
-    effect->first_path = effect->first_found ? effect->first_path : args->path_u32;
-    effect->first_line = effect->first_found ? effect->first_line : line;
-    effect->first_found = 1;
-}
-
-// the line of the branch's leaf `from`, which is no directive's, read. In an active region, the walk meets each
-// declaration on it. Whatever the region, `declared_at` moves past them. The code puts the line among the walk's texts
-// for each needle that names it
-EMBED_INLINE void cli_effect_line_met(const SymbolsEffectCtx *args)
-{
-    const CliEffectBranch *const branch = args->branch;
-    const unsigned int line = args->read->leaf[args->from].line;
-    const int active = (branch->open == 0u) || branch->condition[branch->open - 1u].active;
-    unsigned int declared = *args->declared_at;
-    for (; (declared < branch->declareds) && (branch->declared[declared].line == line); declared += 1u)
-    {
-        const CliEffectDeclared *const one = &branch->declared[declared];
-        const CliEffectSeen seen = {CLI_SEEN_DECLARED, branch->read_at, line,     args->from, 0u,
-                                    one->name,         one->length,     one->type};
-        if (active)
-        {
-            (void)EMBED_CALL(cli_effect_visit, SymbolsEffectCtx, .effect = args->effect, .seen = &seen);
-        }
-    }
-    *args->declared_at = declared;
-    for (unsigned int at = 0u; active && (at < branch->needles); at += 1u)
-    {
-        if (branch->needle[at] == line)
-        {
-            EMBED_CALL(cli_effect_line_found, SymbolsEffectCtx, .effect = args->effect, .read = args->read,
-                       .from = args->from, .bytes = args->bytes, .path_u32 = args->path_u32);
-        }
-    }
 }
 
 // the leaves of the branch, read in order, to the line before `upto`. A directive's line counts as one, and the code
@@ -3698,267 +2619,12 @@ void cli_effect_alloc(const CliSymbolsPathEffectCtx *args)
                .depth = 0u);
 }
 
-void cli_effect_input_back(const CliSymbolsTextLengthCtx *args)
-{
-    for (unsigned int at = 0u; at < args->effect->branches_read; at += 1u)
-    {
-        g_platform_guard->buf_release((&args->effect->branch_read[at].read)->leaf, g_leaves_owner);
-        (&args->effect->branch_read[at].read)->leaf = NULL;
-        (&args->effect->branch_read[at].read)->count = 0u;
-        (&args->effect->branch_read[at].read)->capacity = 0u;
-        if (args->effect->branch_read[at].from_disk)
-        {
-            g_platform_guard->buf_release((void *)(embed_word)(args->effect->branch_read[at].bytes), g_code_owner);
-        }
-    }
-    g_platform_guard->buf_release(args->effect->branch_read, g_code_owner);
-    g_platform_guard->buf_release(args->effect, g_code_owner);
-}
-
 // The signature of the call that the cursor is in, from the tree. The code finds the call off the
 // leaves of the lines that the page passes, with its arguments and each one's type. It finds every declaration of its
 // name in the tree, and reads its head off its own file's leaves. It checks each against the arguments, the best fit
 // first. This file reads no language but by its plugin's grammar
 
-#define CLI_SYMBOLS_ARGUMENTS 32u
-// The call that the cursor is in: its name's leaf, its bracket's, and the argument that the cursor is in. Also each
-// argument's first leaf, the leaf after its last, and its type
-typedef struct
-{
-    unsigned int name;
-    unsigned int open;
-    unsigned int active;
-    unsigned int arguments;
-    unsigned int first[CLI_SYMBOLS_ARGUMENTS];
-    unsigned int end[CLI_SYMBOLS_ARGUMENTS];
-    CliSymbolType type[CLI_SYMBOLS_ARGUMENTS];
-} CliSymbolCall;
-// A signature worked out, in a cell of its own: the call, the heads of its name's declarations, and how many. Also the
-// places of those read in order of fit, how many, and the tree's top. Then the path and line of a name's sought
-// declaration, and the id of the language that the code reads the call in
-typedef struct
-{
-    CliSymbolCall call;
-    CliSymbolHead head[CLI_SYMBOLS_HEADS];
-    unsigned int heads;
-    unsigned int order[CLI_SYMBOLS_HEADS];
-    unsigned int ordered;
-    char root[PATH_MAX_LEN];
-    char needle[PATH_MAX_LEN];
-    unsigned int needle_line;
-    char language[NAME_MAX_LEN];
-} CliSymbolSignature;
-// how many lines above the cursor's the call can open on, and the max arguments read. Also the max bytes of an
-// argument's written text
-#define CLI_SYMBOLS_CALL_LINES 24u
 #define CLI_SYMBOLS_ARGUMENT_TEXT 80ULL
-
-typedef struct
-{
-    const CliSymbolSignature *signature_read;
-    const char *path;
-    const char *text;
-    unsigned long long size;
-    unsigned int line;
-    unsigned int col;
-    const CliLeafRead *read;
-    unsigned long long cursor;
-    CliSymbolCall *call;
-    unsigned int first;
-    unsigned int end;
-    CliSymbolSignature *signature;
-    const CliTreeBranch *branch;
-    char *scratch;
-    const char *name;
-    unsigned long long length;
-    CliSymbolType *type;
-    unsigned int argument;
-    VerbaLinea *out;
-    const CellOwner *owner;
-    SignatureStore *store;
-} SymbolsSignatureCtx;
-// whether the file at `path` opens in the language that the code reads the call in
-EMBED_INLINE int cli_signature_language_is(const SymbolsSignatureCtx *args)
-{
-    const char *path = args->path;
-    char id[NAME_MAX_LEN];
-    return EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = id) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->signature_read->language, .cap = POOL_BYTES});
-}
-
-// the byte of `size` bytes of `text` the place `line`, `col` is at, `size` where the text has no such line
-EMBED_INLINE unsigned long long cli_signature_cursor(const SymbolsSignatureCtx *args)
-{
-    const char *text = args->text;
-    unsigned long long size = args->size;
-    unsigned int line = args->line;
-    unsigned int col = args->col;
-    unsigned long long start = 0ULL;
-    for (unsigned int at = 0u; at < line; at += 1u)
-    {
-        const char *const newline = memor.chr(&(MemoriaCfg){.src = text + start, .val = '\n', .bytes = size - start});
-        if ((newline == NULL) || (start >= size))
-        {
-            return size;
-        }
-        // a newline found lies in the text, at or past `start`
-        start = (unsigned long long)(newline - text) + 1ULL;
-    }
-    unsigned long long end = start;
-    end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
-                                   .size = size, .set = "\n\r");
-    unsigned long long byte = 0ULL;
-    unsigned int units = 0u;
-    return start + EMBED_CALL(cli_symbols_size_internal.byte_at, CliSymbolsSizeCtx, .line = text + start,
-                              .size = end - start, .col = col, .byte = &byte, .at = &units);
-}
-
-// the call that the cursor at byte `cursor` of line `line` is in, walked back over the leaves before it, each as its
-// grammar names it. Its bracket is the first that opens at depth 0, with a name named a call right before it. The code
-// counts the separators at that depth. 1, or 0 where it fails. It fails where a bracket opens at depth 0 with no call
-// before it, a statement ends at depth 0, or the lines' reach comes first
-EMBED_INLINE int cli_signature_call(const SymbolsSignatureCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    unsigned int leaf = 0u;
-    while ((leaf < read->count) && (read->leaf[leaf].from < args->cursor))
-    {
-        leaf += 1u;
-    }
-    unsigned int depth = 0u;
-    args->call->active = 0u;
-    while (leaf > 0u)
-    {
-        leaf -= 1u;
-        if ((read->leaf[leaf].line + CLI_SYMBOLS_CALL_LINES) <= args->line)
-        {
-            return 0;
-        }
-        if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                       .roles = CLI_LEAF_CLOSE))
-        {
-            depth += 1u;
-        }
-        else if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                            .roles = CLI_LEAF_OPEN) &&
-                 (depth > 0u))
-        {
-            depth -= 1u;
-        }
-        else if ((depth == 0u) && EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                             .leaf = leaf, .roles = CLI_LEAF_STATEMENT))
-        {
-            return 0;
-        }
-        else if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                            .roles = CLI_LEAF_OPEN))
-        {
-            unsigned int name = leaf;
-            while ((name > 0u) && ((read->leaf[name - 1u].is & CLI_LEAF_BLANK) != 0u))
-            {
-                name -= 1u;
-            }
-            if ((name == 0u) || !EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                            .leaf = name - 1u, .roles = CLI_LEAF_NAME | CLI_LEAF_CALL))
-            {
-                return 0;
-            }
-            args->call->name = name - 1u;
-            args->call->open = leaf;
-            return 1;
-        }
-        else if ((depth == 0u) && EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                             .leaf = leaf, .roles = CLI_LEAF_SEPARATOR))
-        {
-            args->call->active += 1u;
-        }
-    }
-    return 0;
-}
-
-// the argument of the leaves from `first` to before `end` put after the call's others, the blank and comment leaves at
-// either end of it left off
-EMBED_INLINE void cli_signature_argument_append(const SymbolsSignatureCtx *args)
-{
-    unsigned int first = args->first;
-    unsigned int end = args->end;
-    const unsigned long long passed = CLI_LEAF_BLANK | CLI_LEAF_COMMENT;
-    while ((first < end) && ((args->read->leaf[first].is & passed) != 0u))
-    {
-        first += 1u;
-    }
-    while ((end > first) && ((args->read->leaf[end - 1u].is & passed) != 0u))
-    {
-        end -= 1u;
-    }
-    if (args->call->arguments < CLI_SYMBOLS_ARGUMENTS)
-    {
-        args->call->first[args->call->arguments] = first;
-        args->call->end[args->call->arguments] = end;
-        args->call->arguments += 1u;
-    }
-}
-
-// the call's arguments from its bracket on, each the leaves between separators at its depth. That goes to the bracket
-// that closes it or the last leaf of the cursor's line
-EMBED_INLINE void cli_signature_arguments(const SymbolsSignatureCtx *args)
-{
-    const CliLeafRead *read = args->read;
-    unsigned int depth = 0u;
-    unsigned int first = args->call->open + 1u;
-    unsigned int leaf = args->call->open + 1u;
-    args->call->arguments = 0u;
-    for (; (leaf < read->count) && (read->leaf[leaf].line <= args->line); leaf += 1u)
-    {
-        if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                       .roles = CLI_LEAF_OPEN))
-        {
-            depth += 1u;
-        }
-        else if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                            .roles = CLI_LEAF_CLOSE) &&
-                 (depth == 0u))
-        {
-            break;
-        }
-        else if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
-                            .roles = CLI_LEAF_CLOSE))
-        {
-            depth -= 1u;
-        }
-        else if ((depth == 0u) && EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
-                                             .leaf = leaf, .roles = CLI_LEAF_SEPARATOR))
-        {
-            EMBED_CALL(cli_signature_argument_append, SymbolsSignatureCtx, .read = read, .call = args->call,
-                       .first = first, .end = leaf);
-            first = leaf + 1u;
-        }
-    }
-    EMBED_CALL(cli_signature_argument_append, SymbolsSignatureCtx, .read = read, .call = args->call, .first = first,
-               .end = leaf);
-}
-
-// whether a stored file is one of the call's language, its cell copied into `scratch` where it is
-EMBED_INLINE int signature_file_read(const SymbolsSignatureCtx *args)
-{
-    const CliTreeBranch *branch = args->branch;
-    char *scratch = args->scratch;
-    if (!branch->used)
-    {
-        return 0;
-    }
-    char path[PATH_MAX_LEN];
-    EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
-               .path_out = path);
-    const int spoken =
-        EMBED_CALL(cli_signature_language_is, SymbolsSignatureCtx, .signature_read = args->signature, .path = path);
-    if (spoken)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = branch->cell, .dst = scratch, .bytes = branch->bytes});
-    }
-    return spoken;
-}
 
 // the type of the tree's first declaration of `name`, `length` bytes, in a file of the call's language, read off the
 // leaves of its own line
@@ -3974,7 +2640,7 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
         CliTreeBranch read;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
         const CliTreeBranch *const branch = &read;
-        const int spoken = EMBED_CALL(signature_file_read, SymbolsSignatureCtx, .signature = args->signature,
+        const int spoken = EMBED_CALL(cli_signature_file_read, SymbolsSignatureCtx, .signature = args->signature,
                                       .branch = branch, .scratch = scratch);
         for (unsigned int each = 0u; !seen && spoken && (each < branch->count); each += 1u)
         {
@@ -4105,7 +2771,7 @@ EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
         CliTreeBranch read;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
         const CliTreeBranch *const branch = &read;
-        const int spoken = EMBED_CALL(signature_file_read, SymbolsSignatureCtx, .signature = args->signature,
+        const int spoken = EMBED_CALL(cli_signature_file_read, SymbolsSignatureCtx, .signature = args->signature,
                                       .branch = branch, .scratch = scratch);
         for (unsigned int each = 0u; spoken && (each < branch->count); each += 1u)
         {
@@ -4172,50 +2838,6 @@ EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
         args->signature->order[place] = at;
         args->signature->ordered += 1u;
     }
-}
-
-// the first declaration that the call can be of, written into `store` as a panel, with the call's parameter and those
-// that the arguments differ from. The code cuts the parameters to the store's. 1, or 0 where the code knows no
-// declaration
-EMBED_INLINE int cli_signature_store_written(const SymbolsSignatureCtx *args)
-{
-    if (args->signature_read->ordered == 0u)
-    {
-        return 0;
-    }
-    const CliSymbolHead *const head = &args->signature_read->head[args->signature_read->order[0]];
-    SignatureStore *const store = args->store;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = head->label, .cap = sizeof(head->label)});
-    const unsigned long long retained = (length < SIGNATURE_LABEL) ? length : SIGNATURE_LABEL - 1ULL;
-    const unsigned int params = (head->params <= SIGNATURE_PARAMETERS) ? head->params : SIGNATURE_PARAMETERS;
-    const unsigned int differing = (head->differing <= SIGNATURE_PARAMETERS) ? head->differing : SIGNATURE_PARAMETERS;
-    SignaturePanel *const panel = &store->panel;
-    memor.set(&(MemoriaCfg){.dst = panel, .val = 0, .bytes = sizeof(*panel)});
-    if (retained != 0ULL)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = store->label, .src = head->label, .bytes = retained});
-    }
-    store->label[retained] = '\0';
-    store->doc[0] = '\0';
-    panel->label = store->label;
-    panel->length = retained;
-    panel->doc = store->doc;
-    panel->parameter = store->parameter;
-    panel->parameters = params;
-    for (unsigned int param = 0u; param < params; param += 1u)
-    {
-        store->parameter[param] = (SignatureParameter){head->span[param][0], head->span[param][1]};
-    }
-    panel->differs = store->differs;
-    panel->differing = differing;
-    for (unsigned int differs = 0u; differs < differing; differs += 1u)
-    {
-        store->differs[differs] = head->differs[differs];
-    }
-    const unsigned int active = args->signature_read->call.active;
-    // a parameter's place is far inside what an int represents
-    panel->active = (active < params) ? (int)active : -1;
-    return 1;
 }
 
 static int cli_symbols_signature_read_run(const SymbolsPathTextSizeOutCfg *args)

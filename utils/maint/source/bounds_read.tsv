@@ -37,13 +37,13 @@ ui/cli/src/code/python_paths_eval.c	cli_parents	at_text	(length == 0ULL) ? "" : 
 ui/cli/src/code/python_paths_eval.c	cli_folder_each	folders->text + folders->used	args->name	1	bounded	d6c707699516171c	the check above refuses a name past CLI_PY_FOLDER_TEXT, the room of the folders' text
 ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	top	root	1	bounded	cb7e36e200908149	top is PATH_MAX_LEN, and the one caller of cli_python_paths, servers_recv.c, passes a language server's root, a PATH_MAX_LEN room
 ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	head.root	root	1	bounded	095b900c92b9c864	head.root is PATH_MAX_LEN, and the one caller of cli_python_paths, servers_recv.c, passes a language server's root, a PATH_MAX_LEN room
-ui/cli/src/code/symbols.c	cli_leaf_declare	read_state->read_text + type_at	args->type	1	bounded	9974753a340d7829	the check above refuses a name and type past CLI_SYMBOLS_LARGEST, the room of read_text
+ui/cli/src/code/symbols_effect_walk.c	cli_leaf_declare	read_state->read_text + type_at	args->type	1	bounded	9974753a340d7829	the check above refuses a name and type past CLI_SYMBOLS_LARGEST, the room of read_text
 ui/cli/src/code/symbols.c	cli_walk_begun_job	root	s_cli_tree_root	1	bounded	14683b6afe2e5701	g_cli_tree_root is PATH_MAX_LEN, and the one run passes a PATH_MAX_LEN local as the context
 ui/cli/src/code/symbols.c	cli_tree_rooted_job	s_cli_tree_root	root	1	bounded	e9fd353acb867e4e	g_cli_tree_root is PATH_MAX_LEN, and the callers that list the tree pass its root, a PATH_MAX_LEN room
 ui/cli/src/code/symbols.c	cli_effect_include_run	args->out	stored_path	1	bounded	cc6240ad1f4c01a0	the check above copies only a path below PATH_MAX_LEN, the room of out
 ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	bounded	afae11858470d1f6	the check above copies only a state below CLI_SYMBOLS_STATE, the room of starting
-ui/cli/src/code/symbols.c	cli_signature_tree_type	args->signature->needle	path	1	bounded	564074fb47966bc6	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and needle is PATH_MAX_LEN
-ui/cli/src/code/symbols.c	cli_signature_heads	head->path	path	1	bounded	27c5f6fc12908864	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and head->path is PATH_MAX_LEN
+ui/cli/src/code/symbols.c	cli_signature_tree_type	args->signature->needle	path	1	bounded	086c2ad13b011594	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and needle is PATH_MAX_LEN
+ui/cli/src/code/symbols.c	cli_signature_heads	head->path	path	1	bounded	79ca20970afc5ec8	a branch's path is below PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and head->path is PATH_MAX_LEN
 ui/cli/src/code/symbols.c	cli_branch_exists	above	args->path	1	bounded	17ad681b9a40867a	the check above refuses a path of PATH_MAX_LEN or more, the room of above
 includes/command_line/catalog.c	command_line_catalog_text	args->catalog->text + at	args->text	1	bounded	78158707fe41d6db	the check above refuses a text past text_max, the room that the catalog's begin gives
 includes/command_line/catalog.c	command_line_values_append	args->values_out->key[at]	args->key	1	bounded	631255a084761634	each key is NAME_MAX_LEN; a key is a literal param name of the code, or one that command_line.c checks against NAME_MAX_LEN

@@ -5,6 +5,10 @@
 // ui/cli/src/code/symbols.c
 #include "includes/code/symbols.h"
 #include "ui/cli/src/code/symbols.c"
+#include "ui/cli/src/code/symbols_branch.c"
+#include "ui/cli/src/code/symbols_effect_walk.c"
+#include "ui/cli/src/code/symbols_ranks.c"
+#include "ui/cli/src/code/symbols_signature.c"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

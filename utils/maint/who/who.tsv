@@ -4320,3 +4320,11 @@ number	source
 0x10e2	src/cu/transpiler/lstar/protocol/khw_learn/lines_written.h
 0x10e3	src/cu/transpiler/lstar/protocol/khw_learn/runs_cases.c
 0x10e4	src/cu/transpiler/lstar/protocol/khw_learn/runs_cases.h
+0x10e5	ui/cli/src/code/symbols_branch.c
+0x10e6	ui/cli/src/code/symbols_branch.h
+0x10e7	ui/cli/src/code/symbols_effect_walk.c
+0x10e8	ui/cli/src/code/symbols_effect_walk.h
+0x10e9	ui/cli/src/code/symbols_ranks.c
+0x10ea	ui/cli/src/code/symbols_ranks.h
+0x10eb	ui/cli/src/code/symbols_signature.c
+0x10ec	ui/cli/src/code/symbols_signature.h
