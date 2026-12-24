@@ -29,21 +29,16 @@ EMBED_INLINE void preferences_zoom_set(const GuiPreferencesViewCfg *args)
     EMBED_CALL(view->program->layout, GuiPreferencesViewCfg, .view = view, .on = zoomed);
 }
 
-// The zoom moved a step in, a step out, or back to its default, as the command `name` asks: zoom-in, zoom-out or
-// zoom-reset. The steps stop at their ends. Preferences' zoom row shows the new zoom where Preferences has the row
+// The zoom moved a step in where `by` is 1, a step out where it is -1, and back to its default where it is 0. The steps
+// stop at their ends. Preferences' zoom row shows the new zoom where Preferences has the row
 void gui_preferences_view_zoom_stepped(const GuiPreferencesViewCfg *args)
 {
     GuiPreferencesView *const view = args->view;
     GuiPreferenceValues *const values = &view->values;
-    unsigned int step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
-    if (EMBED_CALL(preferences_is, GuiPreferencesViewCfg, .name = args->name, .key = "zoom-in"))
-    {
-        step = (values->zoom_step + 1u < GUI_PREFERENCE_ZOOM_STEPS) ? (values->zoom_step + 1u) : values->zoom_step;
-    }
-    else if (EMBED_CALL(preferences_is, GuiPreferencesViewCfg, .name = args->name, .key = "zoom-out"))
-    {
-        step = (values->zoom_step > 0u) ? (values->zoom_step - 1u) : 0u;
-    }
+    const unsigned int step =
+        (args->by == 0) ? GUI_PREFERENCE_ZOOM_DEFAULT_STEP
+                        : EMBED_CALL(gui_preferences_step.preference_zoom_move, GuiPreferencesStepCfg,
+                                     .step = values->zoom_step, .by = args->by, .round = 0);
     for (unsigned int at = 0u; at < values->rows; at += 1u)
     {
         if (values->row[at].type == GUI_PREFERENCE_TYPE_ZOOM)

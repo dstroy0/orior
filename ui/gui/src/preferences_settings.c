@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preferences_settings.c: the settings of orior's folder that each program with Preferences takes. They are the zoom,
 // the language of the messages, the opacities, less motion, the still lattice, the colors and the keys of the commands
-#include "../../cli/src/command_line/view_commands.h"
+#include "../../cli/src/command_line/view_settings.h"
 #include "preferences_view_internal.h"
 
 void gui_preferences_view_setting_save(const GuiPreferencesViewCfg *args)
 {
-    EMBED_CALL(cli_view_commands.setting_save, CliViewCommandsCfg, .key = args->key, .value = args->value);
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->key, .value = args->value);
 }
 
 void gui_preferences_view_percent_read(const GuiPreferencesViewCfg *args)

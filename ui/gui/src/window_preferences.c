@@ -104,8 +104,48 @@ void window_layout_taken(const GuiWindowCtx *args)
     window->chrome.stages_stale = window->chrome.stages_stale || (args->on && changed);
 }
 
+// What a command of the CLI asked of the zoom and the panes. A pane that shows already stays. The side pane goes away
+// where it shows, and comes back with the tool that it had
+static void window_wish_done(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    const CliViewWish wish = cli_view_commands_wish_taken();
+    if (wish.zoom != CLI_VIEW_ZOOM_NONE)
+    {
+        const int out = (wish.zoom == CLI_VIEW_ZOOM_OUT) ? -1 : 0;
+        EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = &window->preferences_view,
+                   .by = (wish.zoom == CLI_VIEW_ZOOM_IN) ? 1 : out);
+    }
+    if ((wish.pane == CLI_VIEW_PANE_NONE) || (wish.tool >= g_tools_count))
+    {
+        return;
+    }
+    // the tools are fewer than an int counts, and the tool on display is among them where it is not negative
+    const int displayed = window->chrome.side_menu.displayed;
+    if (wish.pane == CLI_VIEW_PANE_SIDE)
+    {
+        const int left = (displayed >= 0) && (EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg,
+                                                         .at = (unsigned int)displayed) == TOOL_DOCK_LEFT);
+        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window,
+                   .at = left ? (unsigned int)displayed : wish.tool);
+        return;
+    }
+    if (displayed != (int)wish.tool)
+    {
+        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = wish.tool);
+    }
+    else if (wish.pane == CLI_VIEW_PANE_SHOWN)
+    {
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+    }
+    if (wish.pane == CLI_VIEW_PANE_KEYS)
+    {
+        window->panes[wish.tool].keys = 1;
+    }
+}
+
 // What a command of the CLI left for the window to show. That is its question, the setting that it saved, and the view
-// that it opened over the editor
+// that it opened over the editor. It is also what the command asked of the zoom and the panes
 void window_view_result_shown(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
@@ -115,13 +155,17 @@ void window_view_result_shown(const GuiWindowCtx *args)
         [CLI_VIEW_OVER_REVIEW] = &gui_reviewview_table,
     };
     window_question_shown(args);
+    // a pane on display follows its dock first, and the setting of that dock then finds it there
+    EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 1);
     char key[NAME_MAX_LEN];
     char value[PATH_MAX_LEN];
-    if (EMBED_CALL(cli_view_commands.setting_taken, CliViewCommandsCfg, .key_out = key, .value_out = value))
+    if (EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value))
     {
         EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = key, .value = value);
+        EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = key, .value = value);
+        EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
     }
-    EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 1);
+    window_wish_done(args);
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
     {
@@ -133,7 +177,7 @@ void window_view_result_shown(const GuiWindowCtx *args)
 // the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
 void window_setting_save(const GuiWindowCtx *args)
 {
-    EMBED_CALL(cli_view_commands.setting_save, CliViewCommandsCfg, .key = args->key, .value = args->value);
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->key, .value = args->value);
 }
 
 // The frame laid out again at the zoom and the palette, with the system's scale and the window's size kept. A color or

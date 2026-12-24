@@ -79,6 +79,7 @@ typedef struct
 // The view of a call, and each other thing that a call of Preferences takes
 struct GuiPreferencesViewCfg
 {
+    int by;
     GuiPreferencesView *view;
     const GuiPreferencesView *view_read;
     const char *key;
@@ -129,7 +130,7 @@ void gui_preferences_view_rights_read(const GuiPreferencesViewCfg *args);
 void gui_preferences_view_percent_text(const GuiPreferencesViewCfg *args);
 // the percent the text `value` writes into `percent_out`, digits alone, at most three, where it does
 void gui_preferences_view_percent_read(const GuiPreferencesViewCfg *args);
-// the zoom moved as the command `name` asks: zoom-in, zoom-out or zoom-reset
+// the zoom moved a step in where `by` is 1, a step out where it is -1, or to its default where it is 0
 void gui_preferences_view_zoom_stepped(const GuiPreferencesViewCfg *args);
 // the palette of `change` in the list of Preferences chosen
 void gui_preferences_view_palette_choose(const GuiPreferencesViewCfg *args);

@@ -6,11 +6,13 @@
 #include "view_commands.h"
 
 #include "view_layout.h"
+#include "view_settings.h"
 
 #include "../code/diff_view.h"
 #include "../code/git.h"
 #include "../code/merge_view.h"
 #include "../code/review.h"
+#include "../editor/files.h"
 #include "../editor/quick.h"
 #include "../preview/preview.h"
 
@@ -22,16 +24,16 @@
 #include "../../../../includes/text/text.h"
 
 // The state that the window reads. `asked` is 1 until a view shows the question, and `person` is 1 while a command that
-// a person chose runs. The setting saved last is new while `saved` is 1. `over` is the view to open over the editor
+// a person chose runs. `over` is the view to open over the editor, and `wish` is what a command asks of the zoom and the
+// panes. `motion_still` is 1 where the system asks for less motion
 static struct
 {
     CliViewQuestion question;
     int asked;
     int person;
-    char key[NAME_MAX_LEN];
-    char value[PATH_MAX_LEN];
-    int saved;
     unsigned int over;
+    CliViewWish wish;
+    int motion_still;
 } s_view;
 
 // whether `one` reads `other` whole
@@ -106,43 +108,23 @@ const CliViewQuestion *cli_view_commands_question(void)
     return &s_view.question;
 }
 
-void cli_view_commands_setting_save(const CliViewCommandsCfg *args)
-{
-    char folder[PATH_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
-    {
-        return;
-    }
-    if (!state_value_save(
-            &(StateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
-    {
-        view_failed(&err_msg, "window-notice.cannot-save-setting");
-        return;
-    }
-    view_text(args->key, s_view.key, sizeof(s_view.key));
-    view_text(args->value, s_view.value, sizeof(s_view.value));
-    s_view.saved = 1;
-}
-
-int cli_view_commands_setting_taken(const CliViewCommandsCfg *args)
-{
-    if (!s_view.saved)
-    {
-        return 0;
-    }
-    s_view.saved = 0;
-    view_text(s_view.key, args->key_out, NAME_MAX_LEN);
-    view_text(s_view.value, args->value_out, PATH_MAX_LEN);
-    return 1;
-}
-
 unsigned int cli_view_commands_over_taken(void)
 {
     const unsigned int over = s_view.over;
     s_view.over = CLI_VIEW_OVER_NONE;
     return over;
+}
+
+CliViewWish cli_view_commands_wish_taken(void)
+{
+    const CliViewWish wish = s_view.wish;
+    s_view.wish = (CliViewWish){0};
+    return wish;
+}
+
+void cli_view_commands_motion_still(const CliViewCommandsCfg *args)
+{
+    s_view.motion_still = args->on;
 }
 
 int cli_view_commands_switched(const CliViewCommandsCfg *args)
@@ -175,7 +157,7 @@ static int view_checkers(const CliViewCommandsCfg *args)
         notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-save-setting"), .failed = 1});
         return 0;
     }
-    EMBED_CALL(cli_view_commands.setting_save, CliViewCommandsCfg, .key = args->name, .value = names);
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = names);
     if (!servers_problems_checking())
     {
         servers_problems_check(&(ServersProblemsCfg){.root = args->root});
@@ -240,7 +222,7 @@ static int view_fuzzy(const CliViewCommandsCfg *args)
     const int on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
                               .count = args->count, .on = cli_quick_fuzzy());
     cli_quick_fuzzy_set(&(CliQuickCfg){.on = on});
-    EMBED_CALL(cli_view_commands.setting_save, CliViewCommandsCfg, .key = args->name, .value = on ? "true" : "false");
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = on ? "true" : "false");
     return 1;
 }
 
@@ -304,8 +286,60 @@ static int view_preview(const CliViewCommandsCfg *args)
     return 1;
 }
 
+// the zoom moved a step in, a step out, or back to its default
+static int view_zoom(const CliViewCommandsCfg *args)
+{
+    const unsigned int out = view_is(args->name, "zoom-out") ? CLI_VIEW_ZOOM_OUT : CLI_VIEW_ZOOM_RESET;
+    s_view.wish.zoom = view_is(args->name, "zoom-in") ? CLI_VIEW_ZOOM_IN : out;
+    return 1;
+}
+
+// Less motion on or off by its word. With no word it turns from what shows, the saved setting or the system's wish
+static int view_motion(const CliViewCommandsCfg *args)
+{
+    const int still = s_view.motion_still || EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = args->name);
+    const int on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
+                              .count = args->count, .on = still);
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = args->name, .value = on ? "true" : "false");
+    return 1;
+}
+
+// the pane of the tool named `tool` asked for as `pane` says
+static int view_pane(const char *tool, unsigned int pane)
+{
+    s_view.wish.pane = pane;
+    s_view.wish.tool = EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = tool);
+    return 1;
+}
+
+// the side pane away where it shows, else shown with the tool that it had, the explorer where it had none
+static int view_side_bar(const CliViewCommandsCfg *args)
+{
+    (void)args;
+    return view_pane("explorer", CLI_VIEW_PANE_SIDE);
+}
+
+// the Commit tool's pane shown, its rows read again where it shows already
+static int view_commit(const CliViewCommandsCfg *args)
+{
+    (void)args;
+    return view_pane("commit", CLI_VIEW_PANE_SHOWN);
+}
+
+// the Search pane shown with the choice of a pattern of code on, and its field takes the keys
+static int view_shape_search(const CliViewCommandsCfg *args)
+{
+    if (!EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE))
+    {
+        EMBED_CALL(cli_search_pane.option, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE, .now_ms = args->now_ms);
+    }
+    return view_pane("search", CLI_VIEW_PANE_KEYS);
+}
+
 int cli_view_commands_command(const CliViewCommandsCfg *args)
 {
+    // after this command, only a setting that the command saves is new
+    cli_view_settings_passed();
     static const struct
     {
         const char *name;
@@ -313,6 +347,7 @@ int cli_view_commands_command(const CliViewCommandsCfg *args)
     } s_commands[] = {
         {"change-show", view_changes},
         {"checkers", view_checkers},
+        {"commit-view", view_commit},
         {"conflicts", view_conflicts},
         {"do-not-disturb", view_focus},
         {"fuzzy-files", view_fuzzy},
@@ -320,11 +355,17 @@ int cli_view_commands_command(const CliViewCommandsCfg *args)
         {"notice-show-again", view_notice_again},
         {"open-preview", view_preview},
         {"open-preview-to-the-side", view_preview},
+        {"reduce-motion", view_motion},
         {"review-structure", view_review},
+        {"shape-search", view_shape_search},
         {"show-changes", view_changes},
         {"show-or-focus-hover", view_hover},
+        {"side-bar", view_side_bar},
         {"trigger-parameter-hints", view_signature},
         {"trigger-suggest", view_suggest},
+        {"zoom-in", view_zoom},
+        {"zoom-out", view_zoom},
+        {"zoom-reset", view_zoom},
     };
     for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
     {

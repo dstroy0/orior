@@ -5,6 +5,7 @@
 #include "includes/command_line/command_line.h"
 #include "includes/system_calls/query_internal.h"
 #include "ui/cli/src/command_line/view_layout.h"
+#include "ui/cli/src/command_line/view_settings.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -96,10 +97,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_view_layout/test_view_layout.c");
-  run_test(test_a_tool_docks_where_its_command_says, "test_a_tool_docks_where_its_command_says", 60);
-  run_test(test_a_dock_refuses_a_tool_with_no_pane_and_a_word_that_is_no_dock, "test_a_dock_refuses_a_tool_with_no_pane_and_a_word_that_is_no_dock", 80);
-  run_test(test_an_icon_hides_and_shows, "test_an_icon_hides_and_shows", 90);
-  run_test(test_the_status_bar_reads_back_as_it_was_saved, "test_the_status_bar_reads_back_as_it_was_saved", 105);
+  run_test(test_a_tool_docks_where_its_command_says, "test_a_tool_docks_where_its_command_says", 61);
+  run_test(test_a_dock_refuses_a_tool_with_no_pane_and_a_word_that_is_no_dock, "test_a_dock_refuses_a_tool_with_no_pane_and_a_word_that_is_no_dock", 81);
+  run_test(test_an_icon_hides_and_shows, "test_an_icon_hides_and_shows", 91);
+  run_test(test_the_status_bar_reads_back_as_it_was_saved, "test_the_status_bar_reads_back_as_it_was_saved", 106);
 
   return UNITY_END();
 }

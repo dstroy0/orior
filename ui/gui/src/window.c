@@ -1457,6 +1457,7 @@ void window_motion_layout(const GuiWindowCtx *args)
 void gui_window_motion_wish(const GuiWindowReducedCfg *args)
 {
     args->window->chrome.motion_system = args->reduced;
+    EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = args->reduced);
     EMBED_CALL(window_motion_layout, GuiWindowCtx, .window = args->window);
 }
 

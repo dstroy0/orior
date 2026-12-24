@@ -38,6 +38,7 @@
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/view_commands.h"
+#include "../../cli/src/command_line/view_settings.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
 #include "../../cli/src/comms/sessions.h"

@@ -5,6 +5,8 @@
 #include "includes/command_line/command_line.h"
 #include "includes/system_calls/query_internal.h"
 #include "ui/cli/src/command_line/view_commands.h"
+#include "ui/cli/src/command_line/view_layout.h"
+#include "ui/cli/src/command_line/view_settings.h"
 #include "ui/cli/src/editor/quick.h"
 #include "ui/cli/src/preview/preview.h"
 
@@ -17,6 +19,8 @@ extern void test_a_switch_takes_its_word_or_turns(void);
 extern void test_a_setting_that_a_command_saves_is_new_once(void);
 extern void test_the_notices_and_the_preview_change_by_their_commands(void);
 extern void test_a_view_with_nothing_to_show_does_not_open(void);
+extern void test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once(void);
+extern void test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system(void);
 
 
 /*=======Mock Management=====*/
@@ -98,18 +102,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_view_with_nothing_to_show_does_not_open");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_view_commands/test_view_commands.c");
-  run_test(test_a_name_of_no_command_is_left_alone, "test_a_name_of_no_command_is_left_alone", 52);
-  run_test(test_a_command_that_a_person_chose_asks_for_its_words, "test_a_command_that_a_person_chose_asks_for_its_words", 59);
-  run_test(test_a_switch_takes_its_word_or_turns, "test_a_switch_takes_its_word_or_turns", 82);
-  run_test(test_a_setting_that_a_command_saves_is_new_once, "test_a_setting_that_a_command_saves_is_new_once", 92);
-  run_test(test_the_notices_and_the_preview_change_by_their_commands, "test_the_notices_and_the_preview_change_by_their_commands", 109);
-  run_test(test_a_view_with_nothing_to_show_does_not_open, "test_a_view_with_nothing_to_show_does_not_open", 121);
+  run_test(test_a_name_of_no_command_is_left_alone, "test_a_name_of_no_command_is_left_alone", 54);
+  run_test(test_a_command_that_a_person_chose_asks_for_its_words, "test_a_command_that_a_person_chose_asks_for_its_words", 61);
+  run_test(test_a_switch_takes_its_word_or_turns, "test_a_switch_takes_its_word_or_turns", 84);
+  run_test(test_a_setting_that_a_command_saves_is_new_once, "test_a_setting_that_a_command_saves_is_new_once", 94);
+  run_test(test_the_notices_and_the_preview_change_by_their_commands, "test_the_notices_and_the_preview_change_by_their_commands", 111);
+  run_test(test_a_view_with_nothing_to_show_does_not_open, "test_a_view_with_nothing_to_show_does_not_open", 123);
+  run_test(test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once, "test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once", 132);
+  run_test(test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system, "test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system", 151);
 
   return UNITY_END();
 }

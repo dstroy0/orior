@@ -742,7 +742,7 @@ static void r2d_preferences_checked(R2d *r2d)
     cli_check(r2d_row_at(r2d, "spine.sync", "on") && r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
               "a step of the row Sync turns Sync on in the editor");
     const int scale = r2d->frame.scale;
-    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .name = "zoom-in");
+    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .by = 1);
     const int zoomed = r2d->frame.scale;
     cli_check(zoomed > scale, "a step of the zoom makes the scale of the frame greater");
     EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SYNC, .on = 0);
@@ -775,7 +775,7 @@ static void r2d_preferences_checked(R2d *r2d)
               "for a game, Preferences opens with the same rows, and the strip lights its gear");
     r2d_preferences_toggled(&(R2dCfg){.r2d = r2d});
     r2d->game = 0;
-    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .name = "zoom-reset");
+    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .by = 0);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
 }
 

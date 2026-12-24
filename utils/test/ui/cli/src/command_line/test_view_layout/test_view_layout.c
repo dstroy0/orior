@@ -9,6 +9,7 @@
 #include "includes/command_line/command_line.h"
 #include "includes/system_calls/query_internal.h"
 #include "ui/cli/src/command_line/view_layout.h"
+#include "ui/cli/src/command_line/view_settings.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_home[PATH_MAX_LEN];
@@ -66,7 +67,7 @@ void test_a_tool_docks_where_its_command_says(void)
     TEST_ASSERT_EQUAL_UINT(TOOL_DOCK_RIGHT, EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg, .at = git));
     char key[NAME_MAX_LEN];
     char value[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_commands.setting_taken, CliViewCommandsCfg, .key_out = key, .value_out = value));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
     TEST_ASSERT_EQUAL_STRING("tool-dock.git", key);
     TEST_ASSERT_EQUAL_STRING("right", value);
     // the setting reads back into the dock, and a word that names no dock gives the tool its own
@@ -114,7 +115,7 @@ void test_the_status_bar_reads_back_as_it_was_saved(void)
     // the item at the left end has no place further to the left
     TEST_ASSERT_EQUAL_INT(1, commanded("status-move", "plugins", "left"));
     TEST_ASSERT_EQUAL_UINT8(8u, cli_view_layout_status()->order[8]);
-    EMBED_CALL(cli_view_commands.setting_save, CliViewCommandsCfg, .key = "status.order", .value = "focus lock focus no");
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = "status.order", .value = "focus lock focus no");
     status_read();
     // the items that the order names go first, each once, and the rest follow
     static const unsigned char s_order[CLI_STATUS_ITEMS] = {6u, 0u, 1u, 2u, 3u, 4u, 5u, 7u, 8u};

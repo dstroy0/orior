@@ -10,6 +10,8 @@
 #include "includes/command_line/command_line.h"
 #include "includes/system_calls/query_internal.h"
 #include "ui/cli/src/command_line/view_commands.h"
+#include "ui/cli/src/command_line/view_layout.h"
+#include "ui/cli/src/command_line/view_settings.h"
 #include "ui/cli/src/editor/quick.h"
 #include "ui/cli/src/preview/preview.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -29,7 +31,7 @@ void setUp(void)
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_home));
     char key[NAME_MAX_LEN];
     char value[PATH_MAX_LEN];
-    (void)EMBED_CALL(cli_view_commands.setting_taken, CliViewCommandsCfg, .key_out = key, .value_out = value);
+    (void)EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value);
     (void)cli_view_commands_question_taken();
     (void)cli_view_commands_over_taken();
     EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
@@ -97,11 +99,11 @@ void test_a_setting_that_a_command_saves_is_new_once(void)
     TEST_ASSERT_TRUE(commanded("fuzzy-files", "off", &ran));
     TEST_ASSERT_EQUAL_INT(1, ran);
     TEST_ASSERT_FALSE(cli_quick_fuzzy());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_commands.setting_taken, CliViewCommandsCfg, .key_out = key, .value_out = value));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
     TEST_ASSERT_EQUAL_STRING("fuzzy-files", key);
     TEST_ASSERT_EQUAL_STRING("false", value);
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_view_commands.setting_taken, CliViewCommandsCfg, .key_out = key, .value_out = value));
+        EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value));
     TEST_ASSERT_TRUE(commanded("fuzzy-files", NULL, &ran));
     TEST_ASSERT_TRUE(cli_quick_fuzzy());
 }
@@ -125,4 +127,41 @@ void test_a_view_with_nothing_to_show_does_not_open(void)
     TEST_ASSERT_TRUE(commanded("conflicts", NULL, &ran));
     TEST_ASSERT_EQUAL_INT(0, ran);
     TEST_ASSERT_EQUAL_UINT(CLI_VIEW_OVER_NONE, cli_view_commands_over_taken());
+}
+
+void test_the_zoom_and_the_panes_go_to_the_view_as_a_wish_once(void)
+{
+    int ran = 0;
+    (void)cli_view_commands_wish_taken();
+    TEST_ASSERT_TRUE(commanded("zoom-in", NULL, &ran));
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_ZOOM_IN, cli_view_commands_wish_taken().zoom);
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_ZOOM_NONE, cli_view_commands_wish_taken().zoom);
+    TEST_ASSERT_TRUE(commanded("zoom-out", NULL, &ran));
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_ZOOM_OUT, cli_view_commands_wish_taken().zoom);
+    TEST_ASSERT_TRUE(commanded("zoom-reset", NULL, &ran));
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_ZOOM_RESET, cli_view_commands_wish_taken().zoom);
+    TEST_ASSERT_TRUE(commanded("commit-view", NULL, &ran));
+    const CliViewWish commit = cli_view_commands_wish_taken();
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PANE_SHOWN, commit.pane);
+    TEST_ASSERT_EQUAL_STRING("commit", g_tools[commit.tool].name);
+    TEST_ASSERT_TRUE(commanded("side-bar", NULL, &ran));
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PANE_SIDE, cli_view_commands_wish_taken().pane);
+}
+
+void test_less_motion_turns_from_the_saved_setting_or_the_wish_of_the_system(void)
+{
+    int ran = 0;
+    EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = 0);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_TRUE(commanded("reduce-motion", NULL, &ran));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_TRUE(commanded("reduce-motion", NULL, &ran));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    // where the system asks for less motion, the command with no word turns it off
+    EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = 1);
+    TEST_ASSERT_TRUE(commanded("reduce-motion", NULL, &ran));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    TEST_ASSERT_TRUE(commanded("reduce-motion", "on", &ran));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_settings.on, CliViewSettingsCfg, .key = "reduce-motion"));
+    EMBED_CALL(cli_view_commands.motion_still, CliViewCommandsCfg, .on = 0);
 }

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_commands.h: the commands that change what a view of the tree shows. The menus, the keys and the door all run
 // them here. Each command leaves what it changed in this module's state, and the window reads that state and draws it.
-// The state holds the question for the words that a command needs, the setting saved last, and the view over the editor
-// (view_commands.c)
+// The state holds the question for the words that a command needs, and the view over the editor. It also holds what a
+// command asks of the zoom and the panes (view_commands.c)
 #ifndef CLI_VIEW_COMMANDS_H
 #define CLI_VIEW_COMMANDS_H
 #include "../../../../includes/command_line/commands.h"
@@ -14,6 +14,27 @@
 #define CLI_VIEW_OVER_CHANGES 1u
 #define CLI_VIEW_OVER_CONFLICTS 2u
 #define CLI_VIEW_OVER_REVIEW 3u
+
+// what a command asks of the zoom: nothing, a step in, a step out, or its default
+#define CLI_VIEW_ZOOM_NONE 0u
+#define CLI_VIEW_ZOOM_IN 1u
+#define CLI_VIEW_ZOOM_OUT 2u
+#define CLI_VIEW_ZOOM_RESET 3u
+
+// What a command asks of the pane of a tool. NONE asks nothing. SHOWN shows the pane, and reads its rows again where it
+// shows already. KEYS shows it and gives it the keys. SIDE turns the side pane, with the tool for a side that had none
+#define CLI_VIEW_PANE_NONE 0u
+#define CLI_VIEW_PANE_SHOWN 1u
+#define CLI_VIEW_PANE_KEYS 2u
+#define CLI_VIEW_PANE_SIDE 3u
+
+// what a command asks of the view: one of CLI_VIEW_ZOOM_*, and one of CLI_VIEW_PANE_* with the place of its tool
+typedef struct
+{
+    unsigned int zoom;
+    unsigned int pane;
+    unsigned int tool;
+} CliViewWish;
 
 typedef struct CliViewCommandsCfg CliViewCommandsCfg;
 
@@ -39,13 +60,12 @@ int cli_view_commands_ask(const CliViewCommandsCfg *args);
 const CliViewQuestion *cli_view_commands_question_taken(void);
 // the question asked last. Its command runs with the words typed
 const CliViewQuestion *cli_view_commands_question(void);
-// the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL. A notice says where it fails
-void cli_view_commands_setting_save(const CliViewCommandsCfg *args);
-// The setting saved last, its key into `key_out` and its value into `value_out`. The first has room for NAME_MAX_LEN
-// and the second for PATH_MAX_LEN. 1, or 0 where no setting is new since the last call
-int cli_view_commands_setting_taken(const CliViewCommandsCfg *args);
 // the view that a command opened over the editor, CLI_VIEW_OVER_NONE where none did since the last call
 unsigned int cli_view_commands_over_taken(void);
+// what a command asked of the zoom and the panes, with nothing in it where none did since the last call
+CliViewWish cli_view_commands_wish_taken(void);
+// whether the system asks for less motion, as `on` says
+void cli_view_commands_motion_still(const CliViewCommandsCfg *args);
 // what a switch that is `on` becomes by the first of its `count` `words`: on, off, or the other state with no word
 int cli_view_commands_switched(const CliViewCommandsCfg *args);
 
@@ -59,10 +79,6 @@ struct CliViewCommandsCfg
     int *ran_out;
     int on;
     const char *given;
-    const char *key;
-    const char *value;
-    char *key_out;
-    char *value_out;
 };
 
 typedef struct
@@ -70,17 +86,15 @@ typedef struct
     int (*command)(const CliViewCommandsCfg *args);
     void (*person)(const CliViewCommandsCfg *args);
     int (*ask)(const CliViewCommandsCfg *args);
-    void (*setting_save)(const CliViewCommandsCfg *args);
-    int (*setting_taken)(const CliViewCommandsCfg *args);
+    void (*motion_still)(const CliViewCommandsCfg *args);
     int (*switched)(const CliViewCommandsCfg *args);
 } CliViewCommandsNs;
-EMBED_TABLE_LAYOUT(CliViewCommandsNs, command, person, ask, setting_save, setting_taken, switched);
+EMBED_TABLE_LAYOUT(CliViewCommandsNs, command, person, ask, motion_still, switched);
 EMBED_TABLE_STORAGE CliViewCommandsNs cli_view_commands EMBED_UNUSED = {
     .command = cli_view_commands_command,
     .person = cli_view_commands_person,
     .ask = cli_view_commands_ask,
-    .setting_save = cli_view_commands_setting_save,
-    .setting_taken = cli_view_commands_setting_taken,
+    .motion_still = cli_view_commands_motion_still,
     .switched = cli_view_commands_switched,
 };
 

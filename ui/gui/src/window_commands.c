@@ -847,21 +847,6 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window,
                          .value = EMBED_CALL(window_refactor_kind, GuiWindowCtx, .name = name));
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-view"))
-    {
-        // the Commit tool's pane displayed where it is not, its rows read anew where it is
-        const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "commit");
-        ran = (tool < g_tools_count);
-        // the tools are fewer than an int counts
-        if (ran && (window->chrome.side_menu.displayed != (int)tool))
-        {
-            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
-        }
-        else if (ran)
-        {
-            EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
-        }
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "outline-pin"))
     {
         // The Outline stays on a file: the file displayed without words, else the file named, which opens first. The
@@ -887,28 +872,6 @@ int window_command_run(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "side-bar"))
-    {
-        // the side pane collapsed where it shows, else shown with the side tool it had, the explorer where it had none
-        const int displayed = window->chrome.side_menu.displayed;
-        unsigned int at = 0u;
-        if ((displayed >= 0) && ((unsigned int)displayed < g_tools_count) &&
-            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu,
-                        .at = (unsigned int)displayed) == TOOL_DOCK_LEFT))
-        {
-            // the tool displayed is among the tools where it is not negative
-            at = (unsigned int)displayed;
-        }
-        else
-        {
-            while ((at < g_tools_count) &&
-                   !cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "explorer", .cap = 16ULL}))
-            {
-                at += 1u;
-            }
-        }
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "next-problem") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "previous-problem"))
     {
@@ -925,13 +888,6 @@ int window_command_run(const GuiWindowCtx *args)
         }
         ran = EMBED_CALL(window_folder_window_open, GuiWindowCtx,
                          .name = (args->count != 0u) ? folder : command_line_root());
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "zoom-in") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "zoom-out") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "zoom-reset"))
-    {
-        EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = &window->preferences_view,
-                   .name = name);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-release-notes"))
     {
@@ -989,17 +945,6 @@ int window_command_run(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "save-all"))
     {
         EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_PREFERENCES_REDUCE_KEY))
-    {
-        // on or off by its word, else turned from what shows, the saved setting or the system's wish
-        const char *const first_word = (args->count != 0u) ? args->words[0] : "";
-        const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "on");
-        const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "off");
-        window->chrome.motion_saved = on || (!off && !(window->chrome.motion_saved || window->chrome.motion_system));
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_PREFERENCES_REDUCE_KEY,
-                   .value = window->chrome.motion_saved ? "true" : "false");
-        EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
     }
     else if (EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = name, .words = args->words,
                         .count = args->count, .root = command_line_root()))
@@ -1089,26 +1034,6 @@ int window_command_run(const GuiWindowCtx *args)
         window->editor.column = g_window_column_mode;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_COLUMN_KEY,
                    .value = g_window_column_mode ? "true" : "false");
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "shape-search"))
-    {
-        // the Search pane displayed with the choice of a pattern of code on, and its field takes the keys
-        if (!EMBED_CALL(cli_search_pane.on, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE))
-        {
-            EMBED_CALL(cli_search_pane.option, CliSearchPaneCfg, .which = CLI_SEARCH_SHAPE,
-                       .now_ms = clock_milliseconds());
-        }
-        const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "search");
-        // the tools are fewer than an int counts
-        if ((tool < g_tools_count) && (window->chrome.side_menu.displayed != (int)tool))
-        {
-            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
-        }
-        if (tool < g_tools_count)
-        {
-            window->panes[tool].keys = 1;
-        }
         window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||
