@@ -333,6 +333,39 @@ static unsigned int truetype_glyph(const Font *font, const FontNames *names, int
     return (glyph != 0u) ? glyph : truetype_code(font, 0u, 3u, character);
 }
 
+// The disc of ZapfDingbats: its code, its width in thousandths, then its middle and its radius in ems. Programs that plot
+// draw each circle with it, thus it keeps the size that the font gives it
+#define DISC_CODE 0x6cu
+#define DISC_ADVANCE 791.0f
+#define DISC_X 0.396f
+#define DISC_Y 0.347f
+#define DISC_RADIUS 0.361f
+// the part of the radius from the end of a quarter of a circle to its control
+#define DISC_CONTROL 0.5522847f
+
+// the disc put into `path` as four curves
+static void disc_outline(const float *matrix, PdfPath *path)
+{
+    // the end of each quarter from the middle, and the way that the circle goes on there
+    static const float s_ends[5][2] = {{1.0f, 0.0f}, {0.0f, 1.0f}, {-1.0f, 0.0f}, {0.0f, -1.0f}, {1.0f, 0.0f}};
+    const float em[6] = {DISC_RADIUS, 0.0f, 0.0f, DISC_RADIUS, DISC_X, DISC_Y};
+    float joined[6];
+    float curve[6];
+    pdf_matrix_joined(em, matrix, joined);
+    pdf_matrix_point(joined, s_ends[0][0], s_ends[0][1], curve);
+    pdf_path_step(path, PDF_MOVE, curve);
+    for (unsigned int quarter = 0u; quarter < 4u; quarter += 1u)
+    {
+        const float *const from = s_ends[quarter];
+        const float *const to = s_ends[quarter + 1u];
+        pdf_matrix_point(joined, from[0] + (DISC_CONTROL * to[0]), from[1] + (DISC_CONTROL * to[1]), curve);
+        pdf_matrix_point(joined, to[0] + (DISC_CONTROL * from[0]), to[1] + (DISC_CONTROL * from[1]), curve + 2);
+        pdf_matrix_point(joined, to[0], to[1], curve + 4);
+        pdf_path_step(path, PDF_CURVE, curve);
+    }
+    pdf_path_step(path, PDF_CLOSE, NULL);
+}
+
 // The glyph of `code` in the face of the caller that stands for the font. The width of the glyph goes over the width that
 // the file gives, or takes its place where the file gives none
 static unsigned int faced_glyph(PdfFont *font, const FontNames *names, unsigned int symbols, int wide,
@@ -352,6 +385,11 @@ static unsigned int faced_glyph(PdfFont *font, const FontNames *names, unsigned 
     if (!wide && (code < font->advances))
     {
         font->advance[code] = (glyph != 0u) ? advance : 0.0f;
+    }
+    if (own && (symbols == PDF_SYMBOLS_DINGBATS) && (code == DISC_CODE))
+    {
+        font->disc = 1;
+        font->advance[code] = wide ? font->advance[code] : DISC_ADVANCE;
     }
     const float place = (code < font->advances) ? font->advance[code] : 0.0f;
     font->narrowed[code] = ((place > 0.0f) && (advance > place)) ? place / advance : 1.0f;
@@ -621,6 +659,11 @@ void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, 
     {
         pdf_matrix_joined(font->type1.matrix, matrix, joined);
         pdf_type1_outline(&font->type1, glyph, joined, path);
+        return;
+    }
+    if (font->disc && (code == DISC_CODE))
+    {
+        disc_outline(matrix, path);
         return;
     }
     // a face shows nothing for a character that it does not have

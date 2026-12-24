@@ -428,7 +428,8 @@ unsigned int pdf_name_character(const char *name, unsigned int length);
 // where the code is the CID. `cid_glyph` gives the glyph of a CID, two bytes each.
 //
 // `faced` is 1 for a font that the file does not hold, whose glyphs are those of a face of the caller. `narrowed`
-// then gives the part of its width that the glyph of each code keeps, thus no glyph is wider than its place
+// then gives the part of its width that the glyph of each code keeps, thus no glyph is wider than its place. `disc` is 1
+// where the face stands for ZapfDingbats, whose disc keeps its own size
 typedef struct
 {
     PdfValue dictionary;
@@ -440,6 +441,7 @@ typedef struct
     unsigned short glyph[256];
     int faced;
     float narrowed[256];
+    int disc;
     PdfValue content[256];
     PdfValue resources;
     const unsigned short *code_cid;

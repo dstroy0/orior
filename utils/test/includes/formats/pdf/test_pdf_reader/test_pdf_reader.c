@@ -620,6 +620,26 @@ void test_a_font_that_the_file_does_not_hold_draws_with_a_face_of_the_caller(voi
     TEST_ASSERT_EQUAL_UINT(0u, inked(86u, SIDE));
 }
 
+void test_the_disc_of_the_dingbats_has_its_own_size_in_any_face(void)
+{
+    file_made("/Font << /F 5 0 R >>", "BT /F 40 Tf 30 30 Td (l) Tj ET",
+              "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >> endobj\n");
+    TEST_ASSERT_EQUAL_UINT(PDF_READ,
+                           EMBED_CALL(formats_pdf.page, PdfCfg, .bytes = s_file, .size = s_size, .raster = &s_raster,
+                                      .face = face_given, .owner = g_checks_owner));
+    // the middle is 45.8 from the left and 56.1 from the top, and the radius 14.4
+    pixel_is(33u, 56u, 0x000000u, 0);
+    pixel_is(58u, 56u, 0x000000u, 0);
+    pixel_is(46u, 43u, 0x000000u, 0);
+    pixel_is(46u, 68u, 0x000000u, 0);
+    pixel_is(36u, 47u, 0x000000u, 0);
+    pixel_is(29u, 56u, 0xffffffu, 0);
+    pixel_is(62u, 56u, 0xffffffu, 0);
+    pixel_is(46u, 39u, 0xffffffu, 0);
+    pixel_is(46u, 72u, 0xffffffu, 0);
+    pixel_is(33u, 44u, 0xffffffu, 0);
+}
+
 void test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses(void)
 {
     PdfHead head = {0};
