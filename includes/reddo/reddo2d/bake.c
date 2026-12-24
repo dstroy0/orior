@@ -51,7 +51,7 @@ static unsigned int bake_clip_points(const Reddo2dSkeleton *skeleton)
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        const unsigned int count = (attachment->type == REDDO2D_ATTACHMENT_CLIPPING) ? (attachment->numbers / 2u) : 0u;
+        const unsigned int count = (attachment->type == REDDO2D_ATTACHMENT_CLIPPING) ? attachment->vertices : 0u;
         points = (count > points) ? count : points;
     }
     return points + 1u;

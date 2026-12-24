@@ -27,11 +27,11 @@ unsigned int bake_mesh_vertices(const Reddo2dSkeleton *skeleton, unsigned int *t
     for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
     {
         const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        if (attachment->type == REDDO2D_ATTACHMENT_MESH)
-        {
-            vertices = (attachment->vertices > vertices) ? attachment->vertices : vertices;
-            *triangles_out += attachment->triangles;
-        }
+        const int mesh = attachment->type == REDDO2D_ATTACHMENT_MESH;
+        const int placed = mesh || (attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
+                           (attachment->type == REDDO2D_ATTACHMENT_CLIPPING);
+        vertices = (placed && (attachment->vertices > vertices)) ? attachment->vertices : vertices;
+        *triangles_out += mesh ? attachment->triangles : 0u;
     }
     return vertices;
 }

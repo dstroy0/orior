@@ -215,8 +215,9 @@ covered pixels, painted once. The image of a PNG file is the whole file. The UVs
 
 A mesh has 3 vertices at least, and two UVs for each vertex. A vertex with weights is the count of its bones, from 1 to
 7, then the chain, x, y and the weight of each bone. Its place is the sum of each place through the matrix of its bone,
-by its weight. The lines of `vertices` of one mesh all have weights, or none has them. `hull` is the count of the
-vertices of the edge of the mesh, from 0 to the count of its vertices.
+by its weight. The lines of `vertices` of one attachment all have weights, or none has them. A `boundingbox` and a clip
+take weights in the same way, as in Spine. `hull` is the count of the vertices of the edge of the mesh, from 0 to the
+count of its vertices.
 
 A linked mesh draws its own image on the vertices and the triangles of its parent mesh. `parent` is the name of the
 parent mesh, in the same `slot`. `skin` is the skin of the parent mesh, `default` where it is absent. With

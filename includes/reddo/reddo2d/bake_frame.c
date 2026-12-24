@@ -67,13 +67,27 @@ static embed_u32 frame_dark(const Reddo2dPoseSlot *slot)
     return (frame_channel(slot->dark[0]) << 16u) | (frame_channel(slot->dark[1]) << 8u) | frame_channel(slot->dark[2]);
 }
 
-// the point `at` of the vertices of an attachment, through the matrix of its bone, into the pixels of the frame
-static VectorPoint frame_vertex(const Bake *bake, const Reddo2dAttachment *attachment, const Reddo2dPoseBone *bone,
-                                unsigned int at)
+// The vertices of the attachment of the `slot` `slot` in the pixels of the frame, into the places of the bake. They
+// have the deform and the weights of the pose. The box of them that meets the frame goes into `reach`, as left, top,
+// right and bottom. The answer is the count of the vertices
+static unsigned int frame_vertices(Bake *bake, unsigned int slot, float *reach)
 {
-    const float *const number = &bake->skeleton->numbers[attachment->first_number + (2u * at)];
-    return (VectorPoint){.x = ((bone->a * number[0]) + (bone->b * number[1]) + bone->world_x) * bake->scale,
-                         .y = ((bone->c * number[0]) + (bone->d * number[1]) + bone->world_y) * bake->scale};
+    const unsigned int vertices =
+        EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = &bake->pose, .slot = slot,
+                   .positions_out = bake->positions, .room = 2u * bake->measure->vertices);
+    reach[0] = (float)bake->width;
+    reach[1] = (float)bake->height;
+    reach[2] = 0.0f;
+    reach[3] = 0.0f;
+    for (unsigned int place = 0u; place < (2u * vertices); place += 1u)
+    {
+        // the places go x then y
+        const unsigned int side = place % 2u;
+        bake->positions[place] *= bake->scale;
+        reach[side] = arith_min_f32(reach[side], bake->positions[place]);
+        reach[side + 2u] = arith_max_f32(reach[side + 2u], bake->positions[place]);
+    }
+    return vertices;
 }
 
 // a place across or down kept inside 0 to `side`, as a whole pixel
@@ -84,20 +98,16 @@ static unsigned int frame_kept(float place, unsigned int side)
     return (unsigned int)kept;
 }
 
-// The cover of the polygon of the clip `attachment` on the bone `bone`. The cover is clear before, and the box of the
-// polygon in the frame goes on the clip for its end to clear
-static void frame_clip_filled(Bake *bake, const Reddo2dAttachment *attachment, const Reddo2dPoseBone *bone)
+// The cover of the polygon of the clip of the `slot` `slot`. The cover is clear before, and the box of the polygon in
+// the frame goes on the clip for its end to clear
+static void frame_clip_filled(Bake *bake, unsigned int slot)
 {
     BakeClip *const clip = &bake->clip;
-    const unsigned int points = attachment->numbers / 2u;
-    float reach[4] = {(float)bake->width, (float)bake->height, 0.0f, 0.0f};
+    float reach[4];
+    const unsigned int points = frame_vertices(bake, slot, reach);
     for (unsigned int at = 0u; at < points; at += 1u)
     {
-        clip->points[at] = frame_vertex(bake, attachment, bone, at);
-        reach[0] = arith_min_f32(reach[0], clip->points[at].x);
-        reach[1] = arith_min_f32(reach[1], clip->points[at].y);
-        reach[2] = arith_max_f32(reach[2], clip->points[at].x);
-        reach[3] = arith_max_f32(reach[3], clip->points[at].y);
+        clip->points[at] = (VectorPoint){.x = bake->positions[2u * at], .y = bake->positions[(2u * at) + 1u]};
     }
     clip->box[0] = frame_kept(arith_floor_f32(reach[0]), bake->width);
     clip->box[1] = frame_kept(arith_floor_f32(reach[1]), bake->height);
@@ -129,13 +139,14 @@ static void frame_clip_ended(Bake *bake)
     }
 }
 
-// the box of the vertices of the boundingbox `attachment` on the bone `bone` added to the box of the frame
-static void frame_box_added(const Bake *bake, BakeFrame *frame, const Reddo2dAttachment *attachment,
-                            const Reddo2dPoseBone *bone)
+// the box of the vertices of the boundingbox of the `slot` `slot` added to the box of the frame
+static void frame_box_added(Bake *bake, BakeFrame *frame, unsigned int slot)
 {
-    for (unsigned int at = 0u; at < (attachment->numbers / 2u); at += 1u)
+    float reach[4];
+    const unsigned int points = frame_vertices(bake, slot, reach);
+    for (unsigned int at = 0u; at < points; at += 1u)
     {
-        const VectorPoint point = frame_vertex(bake, attachment, bone, at);
+        const VectorPoint point = {.x = bake->positions[2u * at], .y = bake->positions[(2u * at) + 1u]};
         const int first = frame->has_box == 0u;
         frame->box[0] = first ? point.x : arith_min_f32(frame->box[0], point.x);
         frame->box[1] = first ? point.y : arith_min_f32(frame->box[1], point.y);
@@ -256,20 +267,8 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
     {
         return REDDO2D_READ;
     }
-    const unsigned int vertices =
-        EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = &bake->pose, .slot = slot,
-                   .positions_out = bake->positions, .room = 2u * bake->measure->vertices);
-    // each place is a step of the scale: the units of the pose into the pixels of the frame
-    float low[2] = {(float)bake->width, (float)bake->height};
-    float high[2] = {0.0f, 0.0f};
-    for (unsigned int place = 0u; place < (2u * vertices); place += 1u)
-    {
-        // the places go x then y
-        const unsigned int side = place % 2u;
-        bake->positions[place] *= bake->scale;
-        low[side] = arith_min_f32(low[side], bake->positions[place]);
-        high[side] = arith_max_f32(high[side], bake->positions[place]);
-    }
+    float reach[4];
+    const unsigned int vertices = frame_vertices(bake, slot, reach);
     const int drawn =
         EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &bake->layer, .source = &region->image,
                    .positions = bake->positions, .uvs = &skeleton->numbers[mesh->first_uv],
@@ -282,8 +281,8 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
     }
     unsigned int columns[2];
     unsigned int rows[2];
-    bake_span(low[0], high[0], bake->width, columns);
-    bake_span(low[1], high[1], bake->height, rows);
+    bake_span(reach[0], reach[2], bake->width, columns);
+    bake_span(reach[1], reach[3], bake->height, rows);
     const unsigned int within[4] = {columns[0], rows[0], columns[1], rows[1]};
     return frame_layer_blended(bake, slot, at, clipped, within);
 }
@@ -356,14 +355,14 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
         const Reddo2dAttachment *const attachment = (at == REDDO2D_NONE) ? NULL : &skeleton->attachments[at];
         const Reddo2dPoseBone *const bone = &bake->pose.bones[skeleton->slots[slot].bone];
         const unsigned int type = (attachment == NULL) ? REDDO2D_NONE : attachment->type;
-        if ((type == REDDO2D_ATTACHMENT_CLIPPING) && (clip_end == REDDO2D_NONE) && (attachment->numbers >= 6u))
+        if ((type == REDDO2D_ATTACHMENT_CLIPPING) && (clip_end == REDDO2D_NONE) && (attachment->vertices >= 3u))
         {
-            frame_clip_filled(bake, attachment, bone);
+            frame_clip_filled(bake, slot);
             clip_end = attachment->end_slot;
         }
         if (type == REDDO2D_ATTACHMENT_BOUNDINGBOX)
         {
-            frame_box_added(bake, frame, attachment, bone);
+            frame_box_added(bake, frame, slot);
         }
         if (type == REDDO2D_ATTACHMENT_POINT)
         {

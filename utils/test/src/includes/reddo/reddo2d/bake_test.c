@@ -123,6 +123,38 @@ static const char s_clipped[] = "skeleton cut\n"
                                 "time 0\n"
                                 "end\n";
 
+// The square under a clip whose right side moves to the left by a deform key. A `boundingbox` has half the weight of
+// its vertices on a second bone. That bone stands four pixels to the right, and so the box moves by two
+static const char s_deformed[] = "skeleton bent\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 1\n"
+                                 "bone root\n"
+                                 "bone root.hand\n"
+                                 "slot root.mask attachment half\n"
+                                 "slot root.body attachment square\n"
+                                 "slot root.hit attachment box\n"
+                                 "skin default\n"
+                                 "attachment root.mask.half clipping end root.body\n"
+                                 "vertices -8 -8 0 -8 0 8 -8 8\n"
+                                 "end\n"
+                                 "attachment root.body.square region\n"
+                                 "rect -4 -4 8 8 color ff0000ff\n"
+                                 "end\n"
+                                 "attachment root.hit.box boundingbox\n"
+                                 "vertices 2 root -4 -4 0.5 root.hand -4 -4 0.5\n"
+                                 "vertices 2 root -2 -4 0.5 root.hand -2 -4 0.5\n"
+                                 "vertices 2 root -2 0 0.5 root.hand -2 0 0.5\n"
+                                 "end\n"
+                                 "end\n"
+                                 "animation still\n"
+                                 "time 0\n"
+                                 "root.mask.deform(half offset 2)\n"
+                                 "vertices -2 0 -2\n"
+                                 "root.hand.translate(px 4 0)\n"
+                                 "end\n";
+
 // a square that holds still for a second at 2 fps, which gives two frames of the same pixels
 static const char s_held[] = "skeleton held\n"
                              "x -8\n"
@@ -341,6 +373,17 @@ static void between_checked(void)
     platform_text_ended(&text);
 }
 
+static void deformed_checked(void)
+{
+    unsigned int refused = 0u;
+    cli_check((read_of(s_deformed) == REDDO2D_READ) && (baked(0ULL, &refused) == REDDO2D_READ),
+              "a clip with a deform key and a boundingbox with weights bake");
+    cli_check((s_regions[0].width == 2u) && (s_regions[0].height == 8u), "the clip cuts at its deformed side");
+    cli_check((s_regions[0].box[0] == 2) && (s_regions[0].box[1] == 0) && (s_regions[0].box[2] == 2) &&
+                  (s_regions[0].box[3] == 4),
+              "the box of the boundingbox follows the bones of its weights");
+}
+
 static void clip_checked(void)
 {
     unsigned int refused = 0u;
@@ -445,6 +488,7 @@ int program_main(int word_count, char **words)
     square_checked();
     between_checked();
     clip_checked();
+    deformed_checked();
     stepped_checked();
     held_checked();
     fallen_checked();

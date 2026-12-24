@@ -266,10 +266,10 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const StatementWor
     return answer;
 }
 
-// A statement of the body of a mesh or a path. A mesh takes `uvs`, `triangles` and `edges`. A path takes `lengths`.
-// Both take `vertices` with weights or without. Each line of `vertices` has weights where its third word is no number,
-// and all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part
-// of the body, or a refusal
+// A statement of the body of an attachment with vertices. A mesh takes `uvs`, `triangles` and `edges`. A path takes
+// `lengths`. Each takes `vertices` with weights or without. Each line of `vertices` has weights where its third word is
+// no number, and all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that
+// is no part of the body, or a refusal
 static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dAttachment *const attachment = &read->skeleton->attachments[read->attachment];
@@ -286,7 +286,7 @@ static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *
     {
         return skeleton_run_put(read, words, count, &attachment->first_edge, &attachment->edges);
     }
-    if ((!mesh) && statement_word_is(words[0], "lengths"))
+    if ((attachment->type == REDDO2D_ATTACHMENT_PATH) && statement_word_is(words[0], "lengths"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_length, &attachment->lengths);
     }
@@ -305,8 +305,8 @@ static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *
                             : skeleton_run_put(read, words, count, &attachment->first_number, &attachment->numbers);
 }
 
-// A statement of the body of the open attachment. It is a shape of a region, a list of a mesh or a path, or a
-// `vertices` of a polygon. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of the body, or a
+// A statement of the body of the open attachment. It is a shape of a region, or a list of an attachment
+// with vertices. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of the body, or a
 // refusal
 unsigned int skeleton_body_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
@@ -319,13 +319,9 @@ unsigned int skeleton_body_read(SkeletonRead *read, const StatementWord *words, 
     {
         answer = skeleton_shape_read(read, words, count, kind);
     }
-    else if ((type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_PATH))
+    else if (type != REDDO2D_ATTACHMENT_REGION)
     {
         answer = skeleton_mesh_read(read, words, count);
-    }
-    else if ((type != REDDO2D_ATTACHMENT_REGION) && statement_word_is(words[0], "vertices"))
-    {
-        answer = skeleton_run_put(read, words, count, &attachment->first_number, &attachment->numbers);
     }
     read->block = (answer == REDDO2D_NONE) ? read->block : SKELETON_BODY;
     return answer;

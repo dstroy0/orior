@@ -54,9 +54,10 @@
 unsigned int bake_scale(const Reddo2dBakeCfg *args);
 
 // The measure of a bake, which the bake takes once. It holds the side of a page, the size of a frame, the frames, and
-// the points of the largest clip. Then it holds the vertices of the largest mesh, and the triangles of all the meshes.
-// A bit for each kind of companion that the art gives follows, then the count of the regions.
-// Last it holds the bytes of each part of the cell, of the cell, of the text of the shapes, and of the whole bake
+// the points of the largest clip. Then it holds the most vertices of an attachment that the bake
+// places, and the triangles of all the meshes. A bit for each kind of companion that the art gives follows, then the
+// count of the regions. Last it holds the bytes of each part of the cell, of the cell, of the text of the shapes, and
+// of the whole bake
 typedef struct
 {
     unsigned int side;
@@ -288,7 +289,8 @@ unsigned int bake_record_shown(const Bake *bake, unsigned int slot);
 // name. The place of the group or of the part goes into `source` (bake_sequence.c)
 unsigned int bake_image_found(const Reddo2dBakeCfg *args, const Reddo2dAttachment *attachment, unsigned int index,
                               const char *end, unsigned int *source);
-// The vertices of the largest mesh of `skeleton`, and the triangles of all its meshes into `triangles_out`
+// The most vertices of a mesh, a `boundingbox` or a clip of `skeleton`, and the triangles of all its meshes into
+// `triangles_out`
 // (bake_mesh.c)
 unsigned int bake_mesh_vertices(const Reddo2dSkeleton *skeleton, unsigned int *triangles_out);
 // the bytes of the images of the meshes of `args` at most, and of the one copy of them
