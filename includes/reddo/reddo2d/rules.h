@@ -15,6 +15,12 @@
 // - `nop <key>` for a thing that changes no picture, and `err <key>` for a thing that the file cannot hold.
 // - `skip <member>` for a member that changes nothing, and `refuse <member>` for one that reddo2d does not hold.
 //
+// A format with a binary has its bytes in records of the name `bytes`, and `at` is then the name of the record whose
+// bytes they are. The statements of such a record are these, and the ruleset of Spine 4.2 gives what each word means:
+// - `field <member> <form>` with `when <bits>`, `with <member>`, `in <record>`, `default <value>`, `first false`,
+//   `apart true`, `vertices <number>`, `hull <number>`, `more <number>` and `part <number>`.
+// - `flag <member> <bits> <test>`, `code <word> <number>` and `keys <member> <number>`.
+//
 // A first pass counts the records and the rules. The caller takes one cell at the bytes of those counts, and the lay of
 // the cell gives each table its place (rules.c)
 #ifndef REDDO2D_RULES_H
@@ -38,6 +44,51 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 #define REDDO2D_RULE_SKIP 5u
 #define REDDO2D_RULE_REFUSE 6u
 #define REDDO2D_RULE_CURVE 7u
+#define REDDO2D_RULE_FIELD 8u
+#define REDDO2D_RULE_FLAG 9u
+#define REDDO2D_RULE_CODE 10u
+#define REDDO2D_RULE_KEYS 11u
+
+// the forms of a field, which are the kinds of its rule, in the order of their words
+#define REDDO2D_FIELD_TEXT 0u
+#define REDDO2D_FIELD_STRING 1u
+#define REDDO2D_FIELD_REF 2u
+#define REDDO2D_FIELD_COUNT 3u
+#define REDDO2D_FIELD_SIGNED 4u
+#define REDDO2D_FIELD_BYTE 5u
+#define REDDO2D_FIELD_TRUTH 6u
+#define REDDO2D_FIELD_LONG 7u
+#define REDDO2D_FIELD_FLOAT 8u
+#define REDDO2D_FIELD_PART 9u
+#define REDDO2D_FIELD_INVERSE 10u
+#define REDDO2D_FIELD_CODE 11u
+#define REDDO2D_FIELD_JOINED 12u
+#define REDDO2D_FIELD_COLOR 13u
+#define REDDO2D_FIELD_DARK 14u
+#define REDDO2D_FIELD_RGB 15u
+#define REDDO2D_FIELD_PLACE 16u
+#define REDDO2D_FIELD_PLACES 17u
+#define REDDO2D_FIELD_FLOATS 18u
+#define REDDO2D_FIELD_COUNTS 19u
+#define REDDO2D_FIELD_COUNTED 20u
+#define REDDO2D_FIELD_SIZE 21u
+#define REDDO2D_FIELD_VERTICES 22u
+#define REDDO2D_FIELD_RECORD 23u
+#define REDDO2D_FIELD_RECORDS 24u
+#define REDDO2D_FIELD_CURVE 25u
+#define REDDO2D_FIELD_HANDLES 26u
+#define REDDO2D_FIELD_STRINGS 27u
+#define REDDO2D_FIELD_TIMELINES 28u
+
+// the tests of a flag, which are the kinds of its rule, in the order of their words
+#define REDDO2D_TEST_TRUE 0u
+#define REDDO2D_TEST_GIVEN 1u
+#define REDDO2D_TEST_NONZERO 2u
+#define REDDO2D_TEST_OTHER 3u
+#define REDDO2D_TEST_WEIGHTED 4u
+#define REDDO2D_TEST_CODE 5u
+#define REDDO2D_TEST_STEPPED 6u
+#define REDDO2D_TEST_BEZIER 7u
 
 // the forms of a curve, which are the kinds of its rule
 #define REDDO2D_RULE_ABSOLUTE 0u
@@ -70,7 +121,11 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 // `always` is 1 for a row that goes out each time. `given` is 1 for a row whose default the import puts into the text.
 //
 // `other` is the second name of the member, empty for none. A `skip` and a `refuse` have no key, and a `curve` has the
-// key `curve`
+// key `curve`.
+//
+// The rules of the bytes of a record have no key. `bits` is the `when` of a field, the bits of a flag, or the number of
+// a code or of a type of timeline. `from` is the `with` of a field, and `other` is its `in`. `first` is 0 for a field
+// that the first record does not have, and `apart`, `vertices`, `hull`, `more` and `part` are its other keys
 typedef struct
 {
     unsigned int statement;
@@ -80,9 +135,16 @@ typedef struct
     unsigned int curves;
     unsigned int always;
     unsigned int given;
+    unsigned int bits;
+    unsigned int first;
+    unsigned int apart;
     unsigned int line;
     double fallback;
     double scale;
+    double vertices;
+    double hull;
+    double more;
+    double part;
     char member[REDDO2D_RULE_BYTES];
     char key[REDDO2D_RULE_BYTES];
     char fallback_word[REDDO2D_RULE_BYTES];

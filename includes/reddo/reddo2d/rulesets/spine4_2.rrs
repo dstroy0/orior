@@ -380,3 +380,536 @@ row string string text
 row volume volume number
 row balance balance number
 
+
+# The binary `.skel` of Spine 4.2. The export makes the JSON of the rows above first, and these records give its bytes.
+# They stand in the order of the file.
+#
+# `record bytes at <record>` begins the bytes of one record above, and `type` is its type. A record of a list goes out
+# as a count and then the bytes of each. An attachment and a timeline begin with the bytes of the names above them.
+#
+# `field <member> <form>` is one value, and the member `""` is the name of the record. A member that the JSON leaves
+# out has the default of its row above, or the value of its event in a key. Each number has its high byte first, and a
+# varint has 7 bits in each byte with the low bits first. These are the forms:
+# - `text` is a varint of the count of its bytes plus 1, and then its bytes. No text is 0. `string` is a text whose
+#   none is an empty text. `ref` is a varint of the place of a text in the table of `strings` plus 1.
+# - `float` is a float of 4 bytes, and `inverse` is 1 over the value. `part` is a byte from 0 to 255 for 0 to 1.
+# - `count` and `signed` are varints, and the low bit of `signed` is the sign. `byte` and `truth` are one byte, and
+#   `long` is 8 bytes of 0.
+# - `code` is the varint of the word among the lines of `code` after it. `joined` is an int of 4 bytes, which holds the
+#   code in its 4 low bits and the member of `in` above them.
+# - `color` is 4 bytes, and `rgb` is 3. `dark` is 4 bytes for a color of 3, and none has each bit set.
+# - `place` is a varint of the place of a name among the records of `in`, and `places` is a count and then each place.
+# - `floats` and `counts` are lists with no count. `counted` puts the count before its ints, and `size` is that count
+#   alone.
+# - `vertices` is the count of the vertices and then each. A vertex with weights has the count of its bones, and then
+#   the place, the x, the y and the weight of each.
+# - `record` is the record of `in`, and `records` is a count and then each.
+# - `curve` is the type of the curve that ends at the key, and then its numbers. `handles` is the numbers alone. The
+#   first key has none of the two.
+# - `strings` is the table of the texts of each `ref`, and `timelines` is the count of the timelines of an animation.
+#
+# `when` gives the bits of the last byte of flags that a field needs. `with` gives a member that it needs. A field with
+# `first false` is not in the first record. `more` is a number that goes onto the value. With `apart true`, each
+# timeline has the name on its own.
+#
+# A list with `vertices` must have a count that agrees with the vertices of its attachment. That count times `part` is
+# the vertices times `vertices`, the hull times `hull` and `more` together.
+#
+# `flag <member> <bits> <test>` puts its bits into a byte where its test holds, and the lines of `flag` with no field
+# between them are one byte. The tests are `true`, `given`, `nonzero`, `other` for a value that is not its default,
+# `weighted`, and `stepped` and `bezier` for the curve that ends at the key. `code` puts the code times the bits.
+#
+# `keys <member> <number>` begins the bytes of a key of one timeline, and the number is the type of that timeline. A
+# timeline whose member is `""` has no type.
+record bytes at head
+field "" long
+field spine text
+field x float
+field y float
+field width float
+field height float
+field referenceScale float
+field "" byte default 1
+field fps float
+field images text
+field audio text
+field "" strings
+
+record bytes at bone
+field name text
+field parent place in bone first false
+field rotation float
+field x float
+field y float
+field scaleX float
+field scaleY float
+field shearX float
+field shearY float
+field length float
+field inherit code
+code normal 0
+code onlyTranslation 1
+code noRotationOrReflection 2
+code noScale 3
+code noScaleOrReflection 4
+field skin truth
+field color color
+field icon text
+field visible truth
+
+record bytes at slot
+field name text
+field bone place in bone
+field color color
+field dark dark
+field attachment ref
+field blend code
+code normal 0
+code additive 1
+code multiply 2
+code screen 3
+field visible truth
+
+record bytes at ik
+field name text
+field order count
+field bones places in bone
+field target place in bone
+flag skin 1 true
+flag bendPositive 2 true
+flag compress 4 true
+flag stretch 8 true
+flag uniform 16 true
+flag mix 32 nonzero
+flag mix 64 other
+flag softness 128 nonzero
+field mix float when 96
+field softness float when 128
+
+record bytes at transform
+field name text
+field order count
+field bones places in bone
+field target place in bone
+flag skin 1 true
+flag local 2 true
+flag relative 4 true
+flag rotation 8 nonzero
+flag x 16 nonzero
+flag y 32 nonzero
+flag scaleX 64 nonzero
+flag scaleY 128 nonzero
+field rotation float when 8
+field x float when 16
+field y float when 32
+field scaleX float when 64
+field scaleY float when 128
+flag shearY 1 nonzero
+flag mixRotate 2 nonzero
+flag mixX 4 nonzero
+flag mixY 8 nonzero
+flag mixScaleX 16 nonzero
+flag mixScaleY 32 nonzero
+flag mixShearY 64 nonzero
+field shearY float when 1
+field mixRotate float when 2
+field mixX float when 4
+field mixY float when 8
+field mixScaleX float when 16
+field mixScaleY float when 32
+field mixShearY float when 64
+
+record bytes at path
+field name text
+field order count
+field skin truth
+field bones places in bone
+field target place in slot
+flag positionMode 1 code
+code fixed 0
+code percent 1
+flag spacingMode 2 code
+code length 0
+code fixed 1
+code percent 2
+code proportional 3
+flag rotateMode 8 code
+code tangent 0
+code chain 1
+code chainScale 2
+flag rotation 128 nonzero
+field rotation float when 128
+field position float
+field spacing float
+field mixRotate float
+field mixX float
+field mixY float
+
+record bytes at physics
+field name text
+field order count
+field bone place in bone
+flag skin 1 true
+flag x 2 nonzero
+flag y 4 nonzero
+flag rotate 8 nonzero
+flag scaleX 16 nonzero
+flag shearX 32 nonzero
+flag limit 64 other
+flag mass 128 other
+field x float when 2
+field y float when 4
+field rotate float when 8
+field scaleX float when 16
+field shearX float when 32
+field limit float when 64
+field fps byte
+field inertia float
+field strength float
+field damping float
+field mass inverse when 128
+field wind float
+field gravity float
+flag inertiaGlobal 1 true
+flag strengthGlobal 2 true
+flag dampingGlobal 4 true
+flag massGlobal 8 true
+flag windGlobal 16 true
+flag gravityGlobal 32 true
+flag mixGlobal 64 true
+flag mix 128 other
+field mix float when 128
+
+# The first skin is the default one, with its attachments alone. The color of a skin is one that only the editor of
+# Spine shows, and reddo2d has none
+record bytes at skin
+field name text
+field "" color default fe9e4fff
+field bones places in bone
+field ik places in ik
+field transform places in transform
+field path places in path
+field physics places in physics
+
+# the names above an attachment: its slot and its placeholder
+record bytes at attachment
+field "" place in slot
+field "" ref
+
+record bytes at attachment type region
+flag type 1 code
+code region 0
+flag name 8 given
+flag path 16 given
+flag color 32 other
+flag sequence 64 given
+flag rotation 128 nonzero
+field name ref when 8
+field path ref when 16
+field color color when 32
+field sequence record in sequence when 64
+field rotation float when 128
+field x float
+field y float
+field scaleX float
+field scaleY float
+field width float
+field height float
+
+record bytes at attachment type boundingbox
+flag type 1 code
+code boundingbox 1
+flag name 8 given
+flag vertices 16 weighted
+field name ref when 8
+field vertices vertices
+field color color
+
+record bytes at attachment type mesh
+flag type 1 code
+code mesh 2
+flag name 8 given
+flag path 16 given
+flag color 32 other
+flag sequence 64 given
+flag vertices 128 weighted
+field name ref when 8
+field path ref when 16
+field color color when 32
+field sequence record in sequence when 64
+field hull count
+field vertices vertices
+field uvs floats vertices 2
+field triangles counts vertices 6 hull -3 more -6
+field edges counted
+field width float
+field height float
+
+record bytes at attachment type linkedmesh
+flag type 1 code
+code linkedmesh 3
+flag name 8 given
+flag path 16 given
+flag color 32 other
+flag sequence 64 given
+flag timelines 128 true
+field name ref when 8
+field path ref when 16
+field color color when 32
+field sequence record in sequence when 64
+field skin place in skin
+field parent ref
+field width float
+field height float
+
+record bytes at attachment type path
+flag type 1 code
+code path 4
+flag name 8 given
+flag closed 16 true
+flag constantSpeed 32 true
+flag vertices 64 weighted
+field name ref when 8
+field vertices vertices
+field lengths floats vertices 1 part 3
+field color color
+
+record bytes at attachment type point
+flag type 1 code
+code point 5
+flag name 8 given
+field name ref when 8
+field rotation float
+field x float
+field y float
+field color color
+
+record bytes at attachment type clipping
+flag type 1 code
+code clipping 6
+flag name 8 given
+flag vertices 16 weighted
+field name ref when 8
+field end place in slot
+field vertices vertices
+field color color
+
+record bytes at sequence
+field count count
+field start count
+field digits count
+field setup count
+
+record bytes at event
+field "" text
+field int signed
+field float float
+field string string
+field audio text
+field volume float with audio
+field balance float with audio
+
+record bytes at animation
+field "" text
+field "" timelines
+
+record bytes at timelines type slot
+field "" place in slot
+keys attachment 0
+field time float
+field name ref
+keys rgba 1
+field time float
+field color color
+field curve curve
+keys rgb 2
+field time float
+field color rgb
+field curve curve
+keys rgba2 3
+field time float
+field light color
+field dark rgb
+field curve curve
+keys rgb2 4
+field time float
+field light rgb
+field dark rgb
+field curve curve
+keys alpha 5
+field time float
+field value part
+field curve curve
+
+record bytes at timelines type bone
+field "" place in bone
+keys rotate 0
+field time float
+field value float
+field curve curve
+keys translate 1
+field time float
+field x float
+field y float
+field curve curve
+keys translatex 2
+field time float
+field value float
+field curve curve
+keys translatey 3
+field time float
+field value float
+field curve curve
+keys scale 4
+field time float
+field x float
+field y float
+field curve curve
+keys scalex 5
+field time float
+field value float
+field curve curve
+keys scaley 6
+field time float
+field value float
+field curve curve
+keys shear 7
+field time float
+field x float
+field y float
+field curve curve
+keys shearx 8
+field time float
+field value float
+field curve curve
+keys sheary 9
+field time float
+field value float
+field curve curve
+keys inherit 10
+field time float
+field inherit code
+code normal 0
+code onlyTranslation 1
+code noRotationOrReflection 2
+code noScale 3
+code noScaleOrReflection 4
+
+record bytes at timelines type ik
+field "" place in ik
+keys "" 0
+flag mix 1 nonzero
+flag mix 2 other
+flag softness 4 nonzero
+flag bendPositive 8 true
+flag compress 16 true
+flag stretch 32 true
+flag curve 64 stepped
+flag curve 128 bezier
+field time float
+field mix float when 3
+field softness float when 4
+field curve handles when 128
+
+record bytes at timelines type transform
+field "" place in transform
+keys "" 0
+field time float
+field mixRotate float
+field mixX float
+field mixY float
+field mixScaleX float
+field mixScaleY float
+field mixShearY float
+field curve curve
+
+record bytes at timelines type path
+field "" place in path
+keys position 0
+field time float
+field value float
+field curve curve
+keys spacing 1
+field time float
+field value float
+field curve curve
+keys mix 2
+field time float
+field mixRotate float
+field mixX float
+field mixY float
+field curve curve
+
+# the place 0 is each physics constraint at once
+record bytes at timelines type physics
+field "" place in physics more 1
+keys inertia 0
+field time float
+field value float
+field curve curve
+keys strength 1
+field time float
+field value float
+field curve curve
+keys damping 2
+field time float
+field value float
+field curve curve
+keys mass 4
+field time float
+field value float
+field curve curve
+keys wind 5
+field time float
+field value float
+field curve curve
+keys gravity 6
+field time float
+field value float
+field curve curve
+keys mix 7
+field time float
+field value float
+field curve curve
+keys reset 8
+field time float
+
+record bytes at timelines type attachment
+field "" place in skin
+field "" place in slot
+field "" ref apart true
+keys deform 0
+field time float
+field curve curve
+field vertices size
+field offset count with vertices
+field vertices floats
+keys sequence 1
+field time float
+field mode joined in index
+code hold 0
+code once 1
+code loop 2
+code pingpong 3
+code onceReverse 4
+code loopReverse 5
+code pingpongReverse 6
+field delay float
+
+record bytes at timelines type draworder
+keys offsets 0
+field time float
+field offsets records in offset
+record bytes at offset
+field slot place in slot
+field offset count
+
+record bytes at timelines type event
+keys "" 0
+field time float
+field name place in event
+field int signed
+field float float
+field string text
+field volume float with audio
+field balance float with audio

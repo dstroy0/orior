@@ -9,9 +9,18 @@
 #include "statement.h"
 
 // the words of the statements of a rule, and of the kinds of a row, each in the order of its codes (rules.h)
-static const char *const s_statements[] = {"row", "list", "timeline", "nop", "err", "skip", "refuse", "curve"};
+static const char *const s_statements[] = {"row",    "list",  "timeline", "nop",  "err",  "skip",
+                                           "refuse", "curve", "field",    "flag", "code", "keys"};
 static const char *const s_kinds[] = {"number", "truth", "word", "text", "color", "dark", "bone", "slot", "bones",
                                       "names"};
+// the words of the forms of a field and of the tests of a flag, each in the order of its codes
+static const char *const s_fields[] = {"text",    "string", "ref",    "count",  "signed", "byte",     "truth",
+                                       "long",    "float",  "part",   "inverse", "code",  "joined",   "color",
+                                       "dark",    "rgb",    "place",  "places", "floats", "counts",   "counted",
+                                       "size",    "vertices", "record", "records", "curve", "handles", "strings",
+                                       "timelines"};
+static const char *const s_tests[] = {"true",     "given", "nonzero", "other",
+                                      "weighted", "code",  "stepped", "bezier"};
 // the words of the forms of a curve, in the order of their codes
 static const char *const s_curves[] = {"absolute", "share"};
 // the words of `negate`, each at its code less 1
@@ -22,6 +31,12 @@ static const char *const s_negates[] = {"true", "odd"};
 static const StatementWords s_statement_words = RULES_TABLE(s_statements);
 static const StatementWords s_kind_words = RULES_TABLE(s_kinds);
 static const StatementWords s_curve_words = RULES_TABLE(s_curves);
+static const StatementWords s_field_words = RULES_TABLE(s_fields);
+static const StatementWords s_test_words = RULES_TABLE(s_tests);
+_Static_assert((sizeof(s_fields) / sizeof(s_fields[0])) == (REDDO2D_FIELD_TIMELINES + 1u),
+               "each form of a field must have its word");
+_Static_assert((sizeof(s_tests) / sizeof(s_tests[0])) == (REDDO2D_TEST_BEZIER + 1u),
+               "each test of a flag must have its word");
 static const StatementWords s_negate_words[] = {RULES_TABLE(s_negates)};
 
 // the places of the values of a rule, and the places of its texts
@@ -30,7 +45,14 @@ static const StatementWords s_negate_words[] = {RULES_TABLE(s_negates)};
 #define RULES_CURVES 2u
 #define RULES_ALWAYS 3u
 #define RULES_GIVEN 4u
-#define RULES_VALUES 5u
+#define RULES_WHEN 5u
+#define RULES_FIRST 6u
+#define RULES_VERTICES 7u
+#define RULES_HULL 8u
+#define RULES_MORE 9u
+#define RULES_PART 10u
+#define RULES_APART 11u
+#define RULES_VALUES 12u
 #define RULES_DEFAULT 0u
 #define RULES_FROM 1u
 #define RULES_OR 2u
@@ -46,6 +68,16 @@ static const StatementKey s_row_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WOR
 static const StatementKey s_list_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WORD, 0u},
                                            {"scale", RULES_SCALE, STATEMENT_NUMBER, 0u}};
 static const StatementKey s_timeline_keys[] = {{"curves", RULES_CURVES, STATEMENT_NUMBER, 0u}};
+static const StatementKey s_field_keys[] = {{"default", RULES_DEFAULT, STATEMENT_TEXT, 0u},
+                                            {"with", RULES_FROM, STATEMENT_TEXT, 0u},
+                                            {"in", RULES_OR, STATEMENT_TEXT, 0u},
+                                            {"when", RULES_WHEN, STATEMENT_NUMBER, 0u},
+                                            {"first", RULES_FIRST, STATEMENT_TRUTH, 0u},
+                                            {"vertices", RULES_VERTICES, STATEMENT_NUMBER, 0u},
+                                            {"hull", RULES_HULL, STATEMENT_NUMBER, 0u},
+                                            {"more", RULES_MORE, STATEMENT_NUMBER, 0u},
+                                            {"part", RULES_PART, STATEMENT_NUMBER, 0u},
+                                            {"apart", RULES_APART, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_record_keys[] = {
     {"at", 0u, STATEMENT_TEXT, 0u}, {"type", 1u, STATEMENT_TEXT, 0u}, {"or", 2u, STATEMENT_TEXT, 0u}};
 
@@ -63,6 +95,10 @@ static const RulesForm s_forms[] = {{4u, STATEMENT_KEYS(s_row_keys)},
                                     {2u, NULL, 0u},
                                     {2u, NULL, 0u},
                                     {2u, NULL, 0u},
+                                    {3u, NULL, 0u},
+                                    {3u, STATEMENT_KEYS(s_field_keys)},
+                                    {4u, NULL, 0u},
+                                    {3u, NULL, 0u},
                                     {3u, NULL, 0u}};
 
 // the bytes of a table of `count` records of `size` bytes, aligned to 8
@@ -191,6 +227,65 @@ static unsigned int rules_checked(const Reddo2dRules *rules, const Reddo2dRule *
     return named ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
 }
 
+// The rule `rule` put at the end of the table and into its record
+static void rules_rule_put(Reddo2dRules *rules, const Reddo2dRule *rule)
+{
+    rules->rules[rules->rules_count] = *rule;
+    rules->rules_count += 1u;
+    rules->records[rules->records_count - 1u].rules += 1u;
+}
+
+// The bits `value` of a field or a flag, or the number of a code or a type, into `bits`. The answer is REDDO2D_READ, or
+// REDDO2D_RANGE for a number that one byte does not hold
+static unsigned int rules_bits_read(double value, unsigned int *bits)
+{
+    const int held = (value >= 0.0) && (value <= 255.0);
+    // the comparison comes first, and thus the cast holds the number
+    *bits = held ? (unsigned int)value : 0u;
+    return held ? REDDO2D_READ : REDDO2D_RANGE;
+}
+
+// The rule `rule` of the bytes of a record from its words `words`, and from the values and the texts of its keys in
+// `text`. Its member can be empty, and one member can have more than one such rule. The answer is REDDO2D_READ, or a
+// refusal
+static unsigned int rules_bytes_read(Reddo2dRule *rule, const char *text, const StatementWord *words,
+                                     const double *value, const unsigned int *texts)
+{
+    unsigned int answer = rules_word_set(rule->member, words[1]);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    if (rule->statement != REDDO2D_RULE_FIELD)
+    {
+        double number = 0.0;
+        answer = statement_number(words[2], &number);
+        answer = (answer == REDDO2D_READ) ? rules_bits_read(number, &rule->bits) : answer;
+        const int flag = rule->statement == REDDO2D_RULE_FLAG;
+        return ((answer == REDDO2D_READ) && flag) ? statement_code(words[3], &s_test_words, &rule->kind) : answer;
+    }
+    const StatementWord fallback = {text + texts[2u * RULES_DEFAULT], texts[(2u * RULES_DEFAULT) + 1u]};
+    const StatementWord with = {text + texts[2u * RULES_FROM], texts[(2u * RULES_FROM) + 1u]};
+    const StatementWord list = {text + texts[2u * RULES_OR], texts[(2u * RULES_OR) + 1u]};
+    rule->first = (value[RULES_FIRST] != 0.0) ? 1u : 0u;
+    rule->apart = (value[RULES_APART] != 0.0) ? 1u : 0u;
+    rule->vertices = value[RULES_VERTICES];
+    rule->hull = value[RULES_HULL];
+    rule->more = value[RULES_MORE];
+    rule->part = value[RULES_PART];
+    answer = statement_code(words[2], &s_field_words, &rule->kind);
+    answer = (answer == REDDO2D_READ) ? rules_bits_read(value[RULES_WHEN], &rule->bits) : answer;
+    answer = (answer == REDDO2D_READ) ? rules_word_set(rule->from, with) : answer;
+    answer = (answer == REDDO2D_READ) ? rules_word_set(rule->other, list) : answer;
+    if ((answer != REDDO2D_READ) || (fallback.length == 0u))
+    {
+        return answer;
+    }
+    rule->defaulted = 1u;
+    return (rule->kind == REDDO2D_FIELD_COLOR) ? statement_color(fallback, 8u, &rule->fallback)
+                                               : statement_number(fallback, &rule->fallback);
+}
+
 // The rule of the statement `statement` from the `count` words `words` of the line `line` of `text`, put at the end of
 // the table. The answer is REDDO2D_READ, or a refusal
 static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsigned int statement,
@@ -209,7 +304,7 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     {
         return REDDO2D_TABLE_FULL;
     }
-    double value[RULES_VALUES] = {0.0, 1.0, 0.0, 0.0, 0.0};
+    double value[RULES_VALUES] = {[RULES_SCALE] = 1.0, [RULES_FIRST] = 1.0, [RULES_PART] = 1.0};
     unsigned int given = 0u;
     unsigned int texts[2u * RULES_TEXTS] = {0u};
     StatementRecord keys = statement_record(form->keys, form->keys_count, value, &given);
@@ -219,6 +314,15 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &rule, .val = 0, .bytes = sizeof(rule));
     rule.statement = statement;
     rule.line = line;
+    if (statement >= REDDO2D_RULE_FIELD)
+    {
+        answer = (answer == REDDO2D_READ) ? rules_bytes_read(&rule, text, words, value, texts) : answer;
+        if (answer == REDDO2D_READ)
+        {
+            rules_rule_put(rules, &rule);
+        }
+        return answer;
+    }
     rule.scale = value[RULES_SCALE];
     rule.always = (value[RULES_ALWAYS] != 0.0) ? 1u : 0u;
     rule.given = (value[RULES_GIVEN] != 0.0) ? 1u : 0u;
@@ -254,9 +358,7 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     answer = (answer == REDDO2D_READ) ? rules_checked(rules, &rule) : answer;
     if (answer == REDDO2D_READ)
     {
-        rules->rules[rules->rules_count] = rule;
-        rules->rules_count += 1u;
-        rules->records[rules->records_count - 1u].rules += 1u;
+        rules_rule_put(rules, &rule);
     }
     return answer;
 }

@@ -18,7 +18,7 @@
 
 // the bytes of a ruleset of the check, and of the cell of its tables
 #define CHECK_TEXT_BYTES 32768u
-#define CHECK_CELL_BYTES 131072u
+#define CHECK_CELL_BYTES 262144u
 
 static char s_text[CHECK_TEXT_BYTES];
 static double s_cell[CHECK_CELL_BYTES / sizeof(double)];
@@ -272,7 +272,12 @@ static void refusals_checked(void)
          "a second rule of a key"},
         {"rrs 1\nruleset a\nversion 1\nrecord a\nskip a\nrefuse a\n", REDDO2D_TWICE, 6u,
          "a second statement of a member with no key"},
-        {"rrs 1\nruleset a\nversion 1\nrecord a\ncurve a round\n", REDDO2D_UNKNOWN, 5u, "a form of a curve that is none"},
+        {"rrs 1\nruleset a\nversion 1\nrecord a\ncurve a round\n", REDDO2D_UNKNOWN, 5u,
+         "a form of a curve that is none"},
+        {"rrs 1\nruleset a\nversion 1\nrecord a\nfield a real\n", REDDO2D_UNKNOWN, 5u,
+         "a form of a field that is none"},
+        {"rrs 1\nruleset a\nversion 1\nrecord a\nflag a 1 set\n", REDDO2D_UNKNOWN, 5u, "a test of a flag that is none"},
+        {"rrs 1\nruleset a\nversion 1\nrecord a\nflag a 256 true\n", REDDO2D_RANGE, 5u, "bits past one byte"},
         {"rrs 1\nruleset a\nversion 1\nrecord a\nrow b b number from a\n", REDDO2D_NAME_UNKNOWN, 5u,
          "a value from no row"},
         {"rrs 1\nruleset a\nversion 1\nrecord a_name_that_runs_past_the_bytes_of_a_word\n", REDDO2D_TEXT_LONG, 4u,
