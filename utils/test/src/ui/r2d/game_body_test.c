@@ -205,7 +205,7 @@ int program_main(int word_count, char **words)
               "the editor opens and reads the game");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_gameview_table, .frame = &frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = r2d_gameview_work_table(), .frame = &frame);
     R2dGameEditorShown shown;
     shown_read(&frame, &shown);
     // the scale of the frame is far inside an int

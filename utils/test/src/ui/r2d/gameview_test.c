@@ -749,7 +749,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key), "the tab opens as a game");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_gameview_table, .frame = &frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = r2d_gameview_work_table(), .frame = &frame);
     R2dGameEditorShown shown;
     shown_read(&frame, &shown);
     cli_check((shown.framed == 0u) && (shown.refusal_length == 0u), "before the first step the editor shows nothing");

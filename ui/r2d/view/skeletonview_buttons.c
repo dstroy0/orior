@@ -17,30 +17,6 @@
 
 #include "../../../includes/window/input_event.h"
 
-// the curve buttons of the Graph, as Spine names its curves, in the order of REDDO2D_CURVE_*
-const char *const r2d_skeletonview_curve_words[R2D_SKELETONVIEW_CURVE_WORDS] = {"Linear", "Stepped", "Bezier"};
-// the preset buttons of the Graph, as Spine names them, in the order of REDDO2D_DOPESHEET_AUTOMATIC and on
-const char *const r2d_skeletonview_preset_words[R2D_SKELETONVIEW_PRESET_WORDS] = {"Automatic", "Separate", "Flat",
-                                                                                  "Bounce",    "Ease out", "Ease in"};
-// the axes buttons in the order of the bits of R2D_SKELETON_GRAPH_LEFT_RIGHT and on, then Snapping
-const char *const r2d_skeletonview_snap_words[R2D_SKELETONVIEW_SNAP_WORDS] = {"Left/right", "Up/down", "Snapping"};
-// the handle modes, in the order of the modes of the editor
-const char *const r2d_skeletonview_handle_words[R2D_SKELETONVIEW_HANDLE_WORDS] = {"Value", "Shape"};
-const char *const r2d_skeletonview_store_words[R2D_SKELETONVIEW_STORE_WORDS] = {"Store", "Swap"};
-
-// the words after the lock, as Spine names them
-const char *const r2d_skeletonview_lock_words[R2D_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select", "Key shown"};
-// the toggles of the bar of the Dopesheet, as Spine names them
-const char *const r2d_skeletonview_shift_words[R2D_SKELETONVIEW_SHIFT_WORDS] = {"Shift", "Offset", "Adjust"};
-// the clipboard buttons of the bar of the Dopesheet, as Spine orders them
-const char *const r2d_skeletonview_clip_words[R2D_SKELETONVIEW_CLIP_WORDS] = {"Copy", "Cut", "Delete", "Paste"};
-// the buttons of the ends of the loop range, as Spine names them
-const char *const r2d_skeletonview_loop_words[R2D_SKELETONVIEW_LOOP_WORDS] = {"Loop Start", "End"};
-// the modes of the Favor slider, as Spine names them, in the order of R2D_SKELETON_FAVOR_*
-const char *const r2d_skeletonview_favor_words[R2D_SKELETONVIEW_FAVOR_WORDS] = {
-    "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
-    "Average (frame)", "Average (all)", "Default", "Setup",  "Store"};
-
 void skeletonview_rows_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;

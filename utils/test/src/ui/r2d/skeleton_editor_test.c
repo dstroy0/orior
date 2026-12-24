@@ -9587,7 +9587,7 @@ int program_main(int word_count, char **words)
               "the tab opens as a skeleton");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_skeletonview_table, .frame = &frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = r2d_skeletonview_work_table(), .frame = &frame);
     // the checks of a play step from frame to frame. The check of the Playback view plays between the frames
     EMBED_CALL(r2d_skeleton_playback.checked, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PLAYBACK_INTERPOLATED);
     cli_check(shown_read().playback.checks == 0u, "Interpolated is on at the start, and a press turns it off");

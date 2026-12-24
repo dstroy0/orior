@@ -12,15 +12,15 @@
 
 #include "../../../includes/window/input_event.h"
 
-_Static_assert((R2D_SKELETONVIEW_FILTER_WORDS == R2D_SKELETON_FILTERS + 2u) &&
-                   (R2D_SKELETONVIEW_PLOT_HANDLES + (4u * R2D_SKELETON_GRAPH_KEYS) <= R2D_SKELETONVIEW_FILTER),
-               "the menu holds each filter of the editor, then Filter and Reset, apart from the handles of the plot");
-
 // the words of the menu, as Spine names its filters, in the order of R2D_SKELETON_FILTER_*. Filter and Reset follow
-const char *const r2d_skeletonview_filter_words[R2D_SKELETONVIEW_FILTER_WORDS] = {
+static const char *const s_filter_words[R2D_SKELETONVIEW_FILTER_WORDS] = {
     "Rotate", "Translate",    "X",    "Y",       "Scale",  "X",      "Y",      "Shear", "X",
     "Y",      "Current tool", "RGBA", "RGB",     "Alpha",  "Attach", "Deform", "Event", "Draw order",
     "IK",     "Transform",    "Path", "Physics", "Filter", "Reset"};
+
+_Static_assert((R2D_SKELETONVIEW_FILTER_WORDS == R2D_SKELETON_FILTERS + 2u) &&
+                   (R2D_SKELETONVIEW_PLOT_HANDLES + (4u * R2D_SKELETON_GRAPH_KEYS) <= R2D_SKELETONVIEW_FILTER),
+               "the menu holds each filter of the editor, then Filter and Reset, apart from the handles of the plot");
 
 // the rows and the columns of the menu
 #define FILTER_ROWS 10
@@ -57,8 +57,8 @@ void skeletonview_filter_laid(const SkeletonviewCtx *args)
     int widest = 0;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_FILTER_WORDS; at += 1u)
     {
-        const int width = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                     .text = r2d_skeletonview_filter_words[at]);
+        const int width =
+            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_filter_words[at]);
         widest = (width > widest) ? width : widest;
     }
     // the menu stands over the viewport, its foot at the top of the bar, and the viewport clips it
@@ -150,6 +150,6 @@ void skeletonview_filter_draw(const SkeletonviewCtx *args)
         const int lit = (at < R2D_SKELETON_FILTERS) ? ((shown->filter & bits) == bits)
                                                     : ((at == R2D_SKELETON_FILTERS) && shown->filtering);
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->filters[at],
-                   .text = r2d_skeletonview_filter_words[at], .lit = (unsigned long long)(lit != 0));
+                   .text = s_filter_words[at], .lit = (unsigned long long)(lit != 0));
     }
 }

@@ -415,7 +415,7 @@ static int r2d_window_opened(R2d *r2d)
                .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
     EMBED_CALL(window_work.init, WorkCfg, .work = &r2d->work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &r2d->work,
-               .table = r2d->game ? &r2d_gameview_table : &r2d_skeletonview_table, .frame = &r2d->frame);
+               .table = r2d->game ? r2d_gameview_work_table() : r2d_skeletonview_work_table(), .frame = &r2d->frame);
     return 1;
 }
 
@@ -1412,7 +1412,7 @@ static int r2d_command_run(const R2dCfg *args)
         return r2d_view_saved(r2d);
     }
     // the skeleton view frames its selection with its key F (ui/r2d/view/skeletonview_keys.c)
-    if ((r2d->work.open == &r2d_skeletonview_table) &&
+    if ((r2d->work.open == r2d_skeletonview_work_table()) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
     {
         return EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
@@ -1673,7 +1673,7 @@ static int r2d_command_named(const R2dCfg *args)
 static int r2d_item_disabled(const CommandLineItem *item)
 {
     // a skeleton takes Frame Selected too
-    if ((s_r2d.work.open == &r2d_skeletonview_table) &&
+    if ((s_r2d.work.open == r2d_skeletonview_work_table()) &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = GAME_CAMERA_FRAME, .cap = LABEL_MAX_LEN))
     {
         return 0;

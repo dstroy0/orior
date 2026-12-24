@@ -390,7 +390,8 @@ int program_main(int word_count, char **words)
     file_written("room/dot.skeleton", s_skeleton);
     game_opened("room/nest.game");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_check.work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = r2d_gameview_work_table(),
+               .frame = &s_check.frame);
     s_r2d.game = 1;
     field_checked();
     renamed_checked();

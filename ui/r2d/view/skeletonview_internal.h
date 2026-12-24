@@ -47,34 +47,56 @@ _Static_assert((R2D_SKELETONVIEW_PRESET_WORDS == REDDO2D_DOPESHEET_PRESETS) && (
 // The words of the toolbar, the words of the mode switch, and the names of the icons of the controls of the playback.
 // Then comes the word of Auto Key. Last come the words of the tabs, the words of the Graph, its curve buttons, and its
 // preset buttons
-extern const char *const r2d_skeletonview_words[R2D_SKELETONVIEW_WORDS];
-extern const char *const r2d_skeletonview_modes[R2D_SKELETONVIEW_MODES];
-extern const char *const r2d_skeletonview_icons[R2D_SKELETONVIEW_CONTROLS];
-extern const char r2d_skeletonview_auto[];
-extern const char r2d_skeletonview_pose[];
-extern const char r2d_skeletonview_create[];
-extern const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS];
+static const char *const r2d_skeletonview_words[R2D_SKELETONVIEW_WORDS] = {"Rotate", "Translate", "Scale", "Shear",
+                                                                           "Local",  "Parent",    "World"};
+// the words of the mode switch, as Spine names its modes
+static const char *const r2d_skeletonview_modes[R2D_SKELETONVIEW_MODES] = {"Setup", "Animate"};
+// the icons of the controls of the playback, in the order of R2D_SKELETON_EDITOR_FIRST and on
+static const char *const r2d_skeletonview_icons[R2D_SKELETONVIEW_CONTROLS] = {"first", "previous", "reverse", "play",
+                                                                              "next",  "last",     "refresh"};
+// the word of Auto Key, as Spine names it
+static const char r2d_skeletonview_auto[] = "Auto Key";
+// the word of the Pose tool, as Spine names it
+static const char r2d_skeletonview_pose[] = "Pose";
+// the word of the Create tool, as Spine names it
+static const char r2d_skeletonview_create[] = "Create";
+// the words of Compensation, as Spine names them, in the order of the bits of REDDO2D_COMPENSATE_*
+static const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS] = {"Images", "Bones"};
 // the pink of a deformed vertex in animate mode, as in Spine
 #define R2D_SKELETONVIEW_DEFORMED 0xffff69b4u
 // 1 where the bits `bits_`, NULL for none, hold the bit of the vertex `vertex_`
 #define R2D_SKELETONVIEW_VERTEX_BIT(bits_, vertex_)                                                                    \
     (((bits_) != NULL) && ((((bits_)[(vertex_) / 64u] >> ((vertex_) % 64u)) & 1ULL) != 0ULL))
-extern const char r2d_skeletonview_pixels[];
+// the word that puts regions at whole and half pixels, as Spine names it
+static const char r2d_skeletonview_pixels[] = "Pixels";
 // the word of the Weights tool in the toolbar, as Spine names it
 #define R2D_SKELETONVIEW_WEIGHTS_WORD "Weights"
-extern const char *const r2d_skeletonview_tabs[R2D_SKELETONVIEW_TABS];
-extern const char *const r2d_skeletonview_plot_words[R2D_SKELETONVIEW_PLOT_WORDS];
-extern const char *const r2d_skeletonview_curve_words[R2D_SKELETONVIEW_CURVE_WORDS];
-extern const char *const r2d_skeletonview_preset_words[R2D_SKELETONVIEW_PRESET_WORDS];
-extern const char *const r2d_skeletonview_snap_words[R2D_SKELETONVIEW_SNAP_WORDS];
-extern const char *const r2d_skeletonview_handle_words[R2D_SKELETONVIEW_HANDLE_WORDS];
-extern const char *const r2d_skeletonview_favor_words[R2D_SKELETONVIEW_FAVOR_WORDS];
-extern const char *const r2d_skeletonview_lock_words[R2D_SKELETONVIEW_LOCK_WORDS];
-extern const char *const r2d_skeletonview_filter_words[R2D_SKELETONVIEW_FILTER_WORDS];
-extern const char *const r2d_skeletonview_store_words[R2D_SKELETONVIEW_STORE_WORDS];
-extern const char *const r2d_skeletonview_shift_words[R2D_SKELETONVIEW_SHIFT_WORDS];
-extern const char *const r2d_skeletonview_clip_words[R2D_SKELETONVIEW_CLIP_WORDS];
-extern const char *const r2d_skeletonview_loop_words[R2D_SKELETONVIEW_LOOP_WORDS];
+// the words of the tabs of the foot, and the words of the Graph, as Spine names them
+static const char *const r2d_skeletonview_tabs[R2D_SKELETONVIEW_TABS] = {"Dopesheet", "Graph"};
+static const char *const r2d_skeletonview_plot_words[R2D_SKELETONVIEW_PLOT_WORDS] = {"Frame", "Auto"};
+// the curve buttons of the Graph, as Spine names its curves, in the order of REDDO2D_CURVE_*
+static const char *const r2d_skeletonview_curve_words[R2D_SKELETONVIEW_CURVE_WORDS] = {"Linear", "Stepped", "Bezier"};
+// the preset buttons of the Graph, as Spine names them, in the order of REDDO2D_DOPESHEET_AUTOMATIC and on
+static const char *const r2d_skeletonview_preset_words[R2D_SKELETONVIEW_PRESET_WORDS] = {
+    "Automatic", "Separate", "Flat", "Bounce", "Ease out", "Ease in"};
+// the axes buttons in the order of the bits of R2D_SKELETON_GRAPH_LEFT_RIGHT and on, then Snapping
+static const char *const r2d_skeletonview_snap_words[R2D_SKELETONVIEW_SNAP_WORDS] = {"Left/right", "Up/down",
+                                                                                     "Snapping"};
+// the handle modes, in the order of the modes of the editor
+static const char *const r2d_skeletonview_handle_words[R2D_SKELETONVIEW_HANDLE_WORDS] = {"Value", "Shape"};
+// the modes of the Favor slider, as Spine names them, in the order of R2D_SKELETON_FAVOR_*
+static const char *const r2d_skeletonview_favor_words[R2D_SKELETONVIEW_FAVOR_WORDS] = {
+    "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
+    "Average (frame)", "Average (all)", "Default", "Setup",  "Store"};
+// the words after the lock, as Spine names them
+static const char *const r2d_skeletonview_lock_words[R2D_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select", "Key shown"};
+static const char *const r2d_skeletonview_store_words[R2D_SKELETONVIEW_STORE_WORDS] = {"Store", "Swap"};
+// the toggles of the bar of the Dopesheet, as Spine names them
+static const char *const r2d_skeletonview_shift_words[R2D_SKELETONVIEW_SHIFT_WORDS] = {"Shift", "Offset", "Adjust"};
+// the clipboard buttons of the bar of the Dopesheet, as Spine orders them
+static const char *const r2d_skeletonview_clip_words[R2D_SKELETONVIEW_CLIP_WORDS] = {"Copy", "Cut", "Delete", "Paste"};
+// the buttons of the ends of the loop range, as Spine names them
+static const char *const r2d_skeletonview_loop_words[R2D_SKELETONVIEW_LOOP_WORDS] = {"Loop Start", "End"};
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the

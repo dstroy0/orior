@@ -10,28 +10,6 @@
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
 
-// the words of the toolbar, as the main toolbar of Spine names its tools and its axes
-const char *const r2d_skeletonview_words[R2D_SKELETONVIEW_WORDS] = {"Rotate", "Translate", "Scale", "Shear",
-                                                                    "Local",  "Parent",    "World"};
-// the words of the mode switch, as Spine names its modes
-const char *const r2d_skeletonview_modes[R2D_SKELETONVIEW_MODES] = {"Setup", "Animate"};
-// the word of Auto Key, as Spine names it
-const char r2d_skeletonview_auto[] = "Auto Key";
-// the word of the Pose tool, as Spine names it
-const char r2d_skeletonview_pose[] = "Pose";
-// the word of the Create tool, as Spine names it
-const char r2d_skeletonview_create[] = "Create";
-// the words of Compensation, as Spine names them, in the order of the bits of REDDO2D_COMPENSATE_*
-const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS] = {"Images", "Bones"};
-// the word that puts regions at whole and half pixels, as Spine names it
-const char r2d_skeletonview_pixels[] = "Pixels";
-// the icons of the controls of the playback, in the order of R2D_SKELETON_EDITOR_FIRST and on
-const char *const r2d_skeletonview_icons[R2D_SKELETONVIEW_CONTROLS] = {"first", "previous", "reverse", "play",
-                                                                       "next",  "last",     "refresh"};
-// the words of the tabs of the foot, and the words of the Graph, as Spine names them
-const char *const r2d_skeletonview_tabs[R2D_SKELETONVIEW_TABS] = {"Dopesheet", "Graph"};
-const char *const r2d_skeletonview_plot_words[R2D_SKELETONVIEW_PLOT_WORDS] = {"Frame", "Auto"};
-
 // the view laid out from its rectangle, the zoom of the window and what the editor shows
 void skeletonview_laid(const SkeletonviewCtx *args)
 {
@@ -830,7 +808,7 @@ static unsigned int skeletonview_middle_press(const WorkCfg *args)
     return EMBED_CALL(skeletonview_viewport_boxed, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }
 
-const WorkTable r2d_skeletonview_table = {
+static const WorkTable s_work_table = {
     .name = "skeleton",
     .draw = skeletonview_drawn,
     .hit = skeletonview_hit,
@@ -844,3 +822,8 @@ const WorkTable r2d_skeletonview_table = {
     .pointed = skeletonview_pointed,
     .middle_press = skeletonview_middle_press,
 };
+
+const WorkTable *r2d_skeletonview_work_table(void)
+{
+    return &s_work_table;
+}

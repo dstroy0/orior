@@ -590,7 +590,7 @@ static unsigned int gameview_text_typed(const WorkCfg *args)
     return WORK_TAKEN;
 }
 
-const WorkTable r2d_gameview_table = {
+static const WorkTable s_work_table = {
     .name = "game",
     .draw = gameview_drawn,
     .hit = gameview_hit,
@@ -605,3 +605,8 @@ const WorkTable r2d_gameview_table = {
     .pointed = gameview_pointed,
     .middle_press = gameview_middle_press,
 };
+
+const WorkTable *r2d_gameview_work_table(void)
+{
+    return &s_work_table;
+}

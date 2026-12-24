@@ -261,7 +261,7 @@ static void json_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                   EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key) &&
                   file_stepped(key, "room/json.game"),
               "the editor opens and reads a game with a map in TMJ");
-    EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = &r2d_gameview_table, .frame = frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = r2d_gameview_work_table(), .frame = frame);
     cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_TINT, "tintcolor", "", 0u),
               "the tile layer of TMJ shows an empty row for its tint");
     row_pressed(work, frame, glyphs, LAYERS_HEAD_ROWS + LAYERS_TINT);
@@ -319,7 +319,7 @@ int program_main(int word_count, char **words)
               "the editor opens and reads the game");
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_gameview_table, .frame = &frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = r2d_gameview_work_table(), .frame = &frame);
     layers_checked(&frame);
     row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 2u);
     (void)text_sent(&work, &frame, &glyphs, "8");

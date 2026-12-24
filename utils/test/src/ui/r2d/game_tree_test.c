@@ -612,7 +612,8 @@ int program_main(int word_count, char **words)
     // the bytes of a refusal have no end mark, and so its length goes with them
     cli_check_text(shown_read().refusal, shown_read().refusal_length, "", "the read gives no refusal");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_check.work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = r2d_gameview_work_table(),
+               .frame = &s_check.frame);
     rows_checked();
     selection_checked();
     sections_checked();

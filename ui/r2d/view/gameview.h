@@ -51,6 +51,6 @@ R2dViewPanels gameview_panels(const WorkCfg *args);
 Rect gameview_laid(const WorkCfg *args, R2dGameEditorShown *shown);
 
 // the table of the game view
-extern const WorkTable r2d_gameview_table;
+const WorkTable *r2d_gameview_work_table(void);
 
 #endif

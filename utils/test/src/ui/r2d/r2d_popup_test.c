@@ -509,7 +509,8 @@ int program_main(int word_count, char **words)
               "the chrome of r2d takes its size");
     game_opened("room/nest.game");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_r2d.work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &s_r2d.work, .table = &r2d_gameview_table, .frame = &s_r2d.frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &s_r2d.work, .table = r2d_gameview_work_table(),
+               .frame = &s_r2d.frame);
     kept_checked();
     row_checked();
     rest_checked();

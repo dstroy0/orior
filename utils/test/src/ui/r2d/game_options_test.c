@@ -457,7 +457,8 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path),
               "the editor opens and reads the game");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_check.work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = r2d_gameview_work_table(),
+               .frame = &s_check.frame);
     lit_checked();
     eyes_checked();
     gizmos_checked();

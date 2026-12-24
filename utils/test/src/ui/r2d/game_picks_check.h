@@ -294,7 +294,8 @@ static inline int picks_begun(const char *folder)
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) && editor_stepped(),
               "the editor opens and reads the game");
     EMBED_CALL(window_work.init, WorkCfg, .work = &s_check.work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = &r2d_gameview_table, .frame = &s_check.frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &s_check.work, .table = r2d_gameview_work_table(),
+               .frame = &s_check.frame);
     cli_check((EMBED_CALL(r2d_game_tree.seen, R2dGameTreeCfg, .at = 0u) == PICKS_ROWS) && (picks_read() == 0u),
               "the tree has its rows, and no instance is selected");
     return 1;

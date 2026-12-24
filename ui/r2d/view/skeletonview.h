@@ -434,7 +434,7 @@ _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVI
                "the numbers of each part of the view stand apart");
 
 // the skeleton editor's table of the work host
-extern const WorkTable r2d_skeletonview_table;
+const WorkTable *r2d_skeletonview_work_table(void);
 
 // 1 while a press on a row of the tree that can begin a drag is down, or 0
 int r2d_skeletonview_drag_held(void);
