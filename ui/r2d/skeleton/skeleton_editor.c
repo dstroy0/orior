@@ -29,6 +29,7 @@
 #include "../../../includes/regexp/regexp.h"
 #include "../../../includes/text/text.h"
 #include "../console.h"
+#include "skeleton_run.h"
 #include "skeleton_tree_search.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -496,29 +497,6 @@ _Static_assert((REDDO2D_ATTACHMENTS < (1u << 22u)) && (REDDO2D_BONES < (1u << 22
                    (REDDO2D_TIMELINE_RGB2 < (1u << 5u)),
                "skeleton_editor.c: the marks of a path, of a bone and of a slot stand apart");
 
-// A read of the text of a view: `length` bytes of `text`, and the use of the skeleton that it holds, with its context
-typedef struct
-{
-    const char *text;
-    unsigned long long length;
-    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
-    void *context;
-} SkeletonEditorRead;
-
-// A run of the text of a view that takes the place of some lines. First come the text of the view and its length. Then
-// come the temporary cell of the run with the bytes in it, and the two ends of the lines. Then comes the line from 1
-// that the cursor takes, 0 where the text does not change. Last is the step of undo of the run, one of VIEW_DRAG_*
-typedef struct
-{
-    const char *text;
-    unsigned long long length;
-    char *cell;
-    size_t bytes;
-    Position ends[2];
-    unsigned int line;
-    unsigned int drag;
-} SkeletonEditorRun;
-
 // A press on the selection for a change of it. First come the skeleton and its pose. Then comes the bone or the
 // attachment under the pointer, the other REDDO2D_NONE. Then come the line of its statement from 1, the tool, the axes,
 // and the place of the press. With `alone` at 1, the bone takes the change alone. With `every` at 1, no selected bone
@@ -566,9 +544,6 @@ typedef struct
     const unsigned int *rode;
 } SkeletonEditorBones;
 
-// The skeleton of the text read into tables of a temporary cell, given to the use, and given back. 1 where the text
-// reads, else 0 (skeleton_editor.c)
-static int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor.c)
 static void skeleton_editor_tree_read(void);
 // The rows read again where the text changed since their last read. An undo can give back a text that the store has,
@@ -657,7 +632,7 @@ typedef struct
     unsigned int vertex;
     unsigned int answer;
     int finds;
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
 } SkeletonVertexRead;
 
 // The paste of `count` places onto the vertices `vertex` of the selection, x and y for each. With `world` at 1 they
@@ -1252,21 +1227,17 @@ static void skeleton_editor_deform_states(void);
 // The skin that a pose of `skeleton` takes: the active skin, or REDDO2D_NONE where none is active or the skeleton has
 // no such skin (skeleton_editor.c)
 static unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton);
-// The end of the `length` bytes at `text` into `line` and `units`, as a line from 0 and a column
-// (skeleton_editor.c)
-static void skeleton_editor_text_end(const char *text, unsigned long long length, unsigned long long *line,
-                                     unsigned long long *units);
-// The run `run` of `bytes` bytes made, between the two lines `places` from 1, each 0 for the end of the text. The
-// cursor takes the line `line` (skeleton_editor.c)
-static void skeleton_editor_run_made(SkeletonEditorRun *run, const unsigned int *places, size_t bytes,
-                                     unsigned int line);
 // The run `run` put into the text of the view `key` as one step of undo, and its cell given back. The answer is the
 // line that the cursor takes, or 0 where the text does not change (skeleton_editor.c)
-static unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run);
-// The run `run` made by `each` from the text of the view `key`, with `context`, and put there. The cursor stays, and so
+static unsigned int skeleton_editor_run_put(const char *key, R2dSkeletonRun *run);
+// The skeleton of the text of the view `key` given to `use` with `context`. The run `run` takes the text first, and it
+// is NULL for a use with no run (skeleton_editor.c)
+static void skeleton_editor_text_used(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
+                                      void *context, R2dSkeletonRun *run);
+// The run `run` made by `use` from the text of the view `key`, with `context`, and put there. The cursor stays, and so
 // does the pick of the tree. 1 where the text changed (skeleton_editor.c)
-static int skeleton_editor_run_stayed(const char *key, SkeletonEditorRun *run,
-                                      void (*each)(const EachTextLengthCfg *args), void *context);
+static int skeleton_editor_run_stayed(const char *key, R2dSkeletonRun *run,
+                                      void (*use)(const Reddo2dSkeleton *skeleton, void *context), void *context);
 // 1 where Set Parent shows for the selected bones, and 1 while it takes the next press (skeleton_editor.c)
 static int skeleton_editor_bone_parents(void);
 static int skeleton_editor_bone_parenting(void);
@@ -2290,8 +2261,8 @@ static void adjust_skeleton_used(const Reddo2dSkeleton *skeleton, void *context)
 static void adjust_text_read(const EachTextLengthCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = adjust_skeleton_used, .context = (void *)args});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = adjust_skeleton_used, .context = (void *)args, .owner = g_skeleton_owner);
 }
 
 static int skeleton_editor_adjusted(const SkeletonEditorBones *set, unsigned int drag)
@@ -2328,7 +2299,7 @@ static int skeleton_editor_adjusted(const SkeletonEditorBones *set, unsigned int
 // A new linked mesh has the line of the picked mesh in place of them
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int type;
     unsigned int slot;
     unsigned int bone;
@@ -2368,16 +2339,8 @@ static void box_change_made(const Reddo2dSkeleton *skeleton, void *context)
                                 .options = read->type, .text = read->run.text, .length = (unsigned int)read->run.length,
                                 .slot = links ? skeleton->attachments[mesh].slot : read->slot, .attachment = mesh,
                                 .bone = read->bone, .out = &out, .places_out = places, .lines_out = &line);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
-}
-
-static void box_text_read(const EachTextLengthCfg *args)
-{
-    BoxRead *const read = (BoxRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = box_change_made, .context = read});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
 }
 
 unsigned int r2d_skeleton_paths_made(const R2dSkeletonEditorCfg *args)
@@ -2389,7 +2352,7 @@ unsigned int r2d_skeleton_paths_made(const R2dSkeletonEditorCfg *args)
     }
     const int slotted = editor->slot_picked != REDDO2D_NONE;
     BoxRead read = {.type = args->at, .slot = editor->slot_picked, .bone = slotted ? REDDO2D_NONE : editor->link_place};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = box_text_read, .context = &read);
+    skeleton_editor_text_used(args->key, box_change_made, &read, &read.run);
     const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     if (line == 0u)
     {
@@ -2417,7 +2380,7 @@ unsigned int r2d_skeleton_mesh_linked(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     BoxRead read = {.type = REDDO2D_ATTACHMENT_LINKEDMESH, .line = editor->tree[editor->attachment_row].line};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = box_text_read, .context = &read);
+    skeleton_editor_text_used(args->key, box_change_made, &read, &read.run);
     const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     if (line != 0u)
     {
@@ -2491,7 +2454,7 @@ static SkeletonEditorBones s_bone_set;
 typedef struct
 {
     const R2dSkeletonEditorCfg *args;
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int bone;
     Reddo2dPoseValues values;
     unsigned int changed;
@@ -2516,26 +2479,10 @@ static Reddo2dPose *bone_posed(const Reddo2dSkeleton *skeleton)
 }
 
 // the text of the view `key` read as a skeleton, and given to `use` with `read`
-typedef struct
-{
-    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
-    SkeletonBoneRead *read;
-} SkeletonBoneUse;
-
-static void bone_text_read(const EachTextLengthCfg *args)
-{
-    const SkeletonBoneUse *const use = (const SkeletonBoneUse *)args->context;
-    use->read->run.text = args->text;
-    use->read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = use->use, .context = use->read});
-}
-
 static void bone_text_each(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
                            SkeletonBoneRead *read)
 {
-    SkeletonBoneUse text = {.use = use, .read = read};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = bone_text_read, .context = &text);
+    skeleton_editor_text_used(key, use, read, &read->run);
 }
 
 // The run of a new bone under the first selected bone of `skeleton`, which takes the slots of the selected attachments
@@ -2567,7 +2514,8 @@ static void bone_slotted(const Reddo2dSkeleton *skeleton, SkeletonBoneRead *read
         s_bone.rode[slot] = rode + ((skeleton->bones[rode].line >= line) ? 1u : 0u);
     }
     s_bone.cursor = skeleton->bones[parent].line;
-    skeleton_editor_run_made(&read->run, places, out.at, s_bone.slotted ? line : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = s_bone.slotted ? line : 0u);
 }
 
 // The press of Create in `skeleton`. With Alt it finds the bone under the cursor. Else it makes the run of a new bone
@@ -2601,7 +2549,8 @@ static void bone_pressed(const Reddo2dSkeleton *skeleton, void *context)
                        .bone = read->bone, .x = read->args->x, .y = read->args->y, .text = read->run.text,
                        // a text under REDDO2D_FILE_BYTES fits an unsigned int
                        .length = (unsigned int)read->run.length, .out = &out, .places_out = places, .lines_out = &line);
-        skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = made ? line : 0u);
     }
     if (pose != NULL)
     {
@@ -2667,7 +2616,8 @@ static void bone_stretched(const Reddo2dSkeleton *skeleton, void *context)
                                     // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                     .length = (unsigned int)read->run.length, .pose_read = pose,
                                     .changed_read = s_bone.touched, .out = &out, .places_out = places);
-        skeleton_editor_run_made(&read->run, places, out.at, made ? skeleton->bones[bone].line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = made ? skeleton->bones[bone].line : 0u);
     }
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -3160,7 +3110,7 @@ typedef struct
     const char *words[REDDO2D_BONES];
     unsigned long long picks[REDDO2D_POSE_BONE_WORDS];
     unsigned int line;
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
 } BoneKeysWrite;
 
 static BoneKeysRead s_bone_keys[REDDO2D_BONES];
@@ -3276,16 +3226,8 @@ static void bone_keys_made(const Reddo2dSkeleton *skeleton, void *context)
                    // a text under REDDO2D_FILE_BYTES fits an unsigned int
                    .length = (unsigned int)write->run.length, .vertex_picks = write->picks, .key_word = write->key_word,
                    .words_read = write->words, .out = &out, .places_out = places);
-    skeleton_editor_run_made(&write->run, places, out.at, made ? write->line : 0u);
-}
-
-static void bone_keys_text_read(const EachTextLengthCfg *args)
-{
-    BoneKeysWrite *const write = (BoneKeysWrite *)args->context;
-    write->run.text = args->text;
-    write->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = bone_keys_made, .context = write});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
+               .line = made ? write->line : 0u);
 }
 
 // The write put into the text of the view, with the cursor still on the statement of the bone on show. The rows of the
@@ -3293,7 +3235,7 @@ static void bone_keys_text_read(const EachTextLengthCfg *args)
 static int bone_keys_put(BoneKeysWrite *write)
 {
     const char *const key = s_skeleton_editor.key;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = bone_keys_text_read, .context = write);
+    skeleton_editor_text_used(key, bone_keys_made, write, &write->run);
     const unsigned int line = skeleton_editor_run_put(key, &write->run);
     if (line != 0u)
     {
@@ -3481,7 +3423,7 @@ static unsigned int s_parent_count;
 // moved
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int lead;
     unsigned int parent;
     char name[REDDO2D_CHAIN_BYTES];
@@ -3490,27 +3432,10 @@ typedef struct
 } BoneParentRead;
 
 // the text of the view `key` read as a skeleton, and given to `use` with `read`
-typedef struct
-{
-    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
-    BoneParentRead *read;
-} BoneParentUse;
-
-static void bone_parent_text_read(const EachTextLengthCfg *args)
-{
-    const BoneParentUse *const use = (const BoneParentUse *)args->context;
-    use->read->run.text = args->text;
-    use->read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = use->use, .context = use->read});
-}
-
 static void bone_parent_text_each(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
                                   BoneParentRead *read)
 {
-    BoneParentUse text = {.use = use, .read = read};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = bone_parent_text_read,
-                     .context = &text);
+    skeleton_editor_text_used(key, use, read, &read->run);
 }
 
 // the place of the bone `name` in `skeleton`, or REDDO2D_NONE
@@ -3603,7 +3528,8 @@ static void bone_parent_moved(const Reddo2dSkeleton *skeleton, void *context)
                        // a text under REDDO2D_FILE_BYTES fits an unsigned int
                        .length = (unsigned int)read->run.length, .out = &out, .places_out = places, .lines_out = &line,
                        .name_out = s_parent_names[read->at], .owner = g_skeleton_owner);
-        skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = made ? line : 0u);
     }
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -3695,7 +3621,8 @@ static void bone_parent_grown(const Reddo2dSkeleton *skeleton, void *context)
             .x = bone->world_x + (bone->a * length), .y = bone->world_y + (bone->c * length), .text = read->run.text,
             // a text under REDDO2D_FILE_BYTES fits an unsigned int
             .length = (unsigned int)read->run.length, .out = &out, .places_out = places, .lines_out = &line);
-        skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = made ? line : 0u);
     }
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -3747,7 +3674,7 @@ typedef struct
 // a read of the text for the most bones or for the split, with the bits of the bones in the new text
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
     unsigned long long picks[REDDO2D_POSE_BONE_WORDS];
 } BoneSplitRead;
@@ -3803,15 +3730,6 @@ static unsigned int split_count(void)
     return (s_split.count < s_split.most) ? s_split.count : s_split.most;
 }
 
-static void split_text_read(const EachTextLengthCfg *args)
-{
-    BoneSplitRead *const read = (BoneSplitRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = read->use, .context = read});
-}
-
 // the most bones that fit, into the pane
 static void split_most_found(const Reddo2dSkeleton *skeleton, void *context)
 {
@@ -3824,8 +3742,7 @@ static void split_most_read(void)
 {
     BoneSplitRead read = {.use = split_most_found};
     s_split.most = 0u;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_skeleton_editor.key, .each = split_text_read,
-                     .context = &read);
+    skeleton_editor_text_used(s_skeleton_editor.key, read.use, &read, &read.run);
 }
 
 // the run of the split in `skeleton`
@@ -3857,7 +3774,8 @@ static void split_made(const Reddo2dSkeleton *skeleton, void *context)
                                     // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                     .length = (unsigned int)read->run.length, .out = &out, .places_out = places,
                                     .lines_out = &line, .picks_out = read->picks, .owner = g_skeleton_owner);
-        skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = made ? line : 0u);
     }
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -3915,8 +3833,7 @@ unsigned int r2d_skeleton_split_put(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     BoneSplitRead read = {.use = split_made};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = split_text_read,
-                     .context = &read);
+    skeleton_editor_text_used(args->key, read.use, &read, &read.run);
     const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     s_split.open = 0;
     if (line != 0u)
@@ -4023,7 +3940,7 @@ static unsigned long long s_bones_regions[BONES_ATTACHMENT_WORDS];
 typedef struct
 {
     const SkeletonEditorBones *set;
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
 } SkeletonBonesWrite;
 
 // 1 where the selection has a bone above the bone `bone` of `skeleton`
@@ -4241,21 +4158,13 @@ static void bones_run_made(const Reddo2dSkeleton *skeleton, void *context)
                                     // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                     .length = (unsigned int)write->run.length, .pose_read = pose,
                                     .changed_read = changed, .out = &out, .places_out = places);
-        skeleton_editor_run_made(&write->run, places, out.at, made ? set->line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
+                   .line = made ? set->line : 0u);
     }
     if (pose != NULL)
     {
         g_platform_guard->buf_release(pose, g_skeleton_owner);
     }
-}
-
-static void bones_text_read(const EachTextLengthCfg *args)
-{
-    SkeletonBonesWrite *const write = (SkeletonBonesWrite *)args->context;
-    write->run.text = args->text;
-    write->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = bones_run_made, .context = write});
 }
 
 static int skeleton_editor_bones_changed(const char *key, const SkeletonEditorBones *set, unsigned int drag)
@@ -4272,7 +4181,7 @@ static int skeleton_editor_bones_written(const char *key, const SkeletonEditorBo
         return skeleton_editor_chain_keyed(set->bones, set->count, set->values, set->changed, drag);
     }
     SkeletonBonesWrite write = {.set = set};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = bones_text_read, .context = &write);
+    skeleton_editor_text_used(key, bones_run_made, &write, &write.run);
     write.run.drag = drag;
     const unsigned int line = skeleton_editor_run_put(key, &write.run);
     if (line != 0u)
@@ -4531,19 +4440,10 @@ static void store_used(const Reddo2dSkeleton *skeleton, void *context)
     }
 }
 
-// The text of the view read with the curves at the context of `args` as the use of its skeleton. The context of the
-// read is not const, and the use writes the curves alone
-static void store_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = store_used, .context = args->context});
-}
-
 // each curve of the active animation of the text of the view traced into `curves`
 static void store_curves_traced(StoreCurves *curves)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_skeleton_editor.key, .each = store_text_read,
-                     .context = curves);
+    skeleton_editor_text_used(s_skeleton_editor.key, store_used, curves, NULL);
 }
 
 static void skeleton_editor_store_matched(void)
@@ -4935,7 +4835,7 @@ static SkeletonChoose s_choose;
 // tables. Last are whether the press makes a bone, and whether the text takes the change
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int line;
     int placed;
     float x;
@@ -5156,7 +5056,8 @@ static void choose_bone_put(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
                    .x = read->x, .y = read->y, .text = read->run.text,
                    // a text under REDDO2D_FILE_BYTES fits an unsigned int
                    .length = (unsigned int)read->run.length, .out = &out, .places_out = places, .lines_out = &line);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
     read->grows = made;
 }
 
@@ -5208,13 +5109,15 @@ static void choose_statement_put(const Reddo2dSkeleton *skeleton, ChooseRead *re
         mmgr_line_ch(&out, '\n');
         const unsigned int places[2] = {line, line + 1u};
         read->taken = named && (mmgr_line_ok(&out) != EMBED_FALSE);
-        skeleton_editor_run_made(&read->run, places, out.at, read->taken ? line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = read->taken ? line : 0u);
         return;
     }
     // a statement after an open last line begins a line of its own
     unsigned long long breaks = 0ULL;
     unsigned long long units = 0ULL;
-    skeleton_editor_text_end(read->run.text, read->run.length, &breaks, &units);
+    breaks = EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = read->run.text, .length = read->run.length,
+                        .units_out = &units);
     VerbaLinea sized = mmgr_line_over(read->run.cell, room);
     edit.out = &sized;
     read->taken = reddo2d_edit_constraint.made(&edit);
@@ -5228,7 +5131,8 @@ static void choose_statement_put(const Reddo2dSkeleton *skeleton, ChooseRead *re
     const unsigned int places[2] = {before, before};
     // the count of the lines of a text under REDDO2D_FILE_BYTES fits an unsigned int
     const unsigned int last = (unsigned int)breaks + 1u + (unsigned int)open;
-    skeleton_editor_run_made(&read->run, places, out.at, read->taken ? ((before != 0u) ? before : last) : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = read->taken ? ((before != 0u) ? before : last) : 0u);
 }
 
 // the press of the read on `skeleton`: the run of a new target, or the run of the statement of the constraint
@@ -5261,20 +5165,11 @@ static void choose_skeleton_read(const Reddo2dSkeleton *skeleton, void *context)
     }
 }
 
-static void choose_text_read(const EachTextLengthCfg *args)
-{
-    ChooseRead *const read = (ChooseRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = choose_skeleton_read, .context = read});
-}
-
 // The press of `read` put into the text of the view `key`. The constraint then is the pick of the tree, with the cursor
 // on its statement. The answer is the line of its statement, 0 where the text does not change
 static unsigned int choose_put(const char *key, ChooseRead *read)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = choose_text_read, .context = read);
+    skeleton_editor_text_used(key, choose_skeleton_read, read, &read->run);
     ChooseRead next = {.line = 0u};
     if (read->grows)
     {
@@ -5284,8 +5179,7 @@ static unsigned int choose_put(const char *key, ChooseRead *read)
         {
             return 0u;
         }
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = choose_text_read,
-                         .context = &next);
+        skeleton_editor_text_used(key, choose_skeleton_read, &next, &next.run);
         next.run.drag = VIEW_DRAG_MOVED;
     }
     const unsigned int line = skeleton_editor_run_put(key, read->grows ? &next.run : &read->run);
@@ -5329,12 +5223,6 @@ static void choose_selection_read(const Reddo2dSkeleton *skeleton, void *context
     }
 }
 
-static void choose_selection_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = choose_selection_read, .context = NULL});
-}
-
 unsigned int r2d_skeleton_choose_begun(const R2dSkeletonEditorCfg *args)
 {
     const int again = (s_choose.mode == R2D_SKELETON_CHOOSE_NEW) && (s_choose.kind == args->at);
@@ -5346,8 +5234,7 @@ unsigned int r2d_skeleton_choose_begun(const R2dSkeletonEditorCfg *args)
     }
     s_choose.kind = args->at;
     s_choose.count = 0u;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = choose_selection_text_read,
-                     .context = NULL);
+    skeleton_editor_text_used(args->key, choose_selection_read, NULL, NULL);
     if (s_choose.count == 0u)
     {
         return 0u;
@@ -5563,7 +5450,7 @@ typedef struct
 {
     const SkeletonEditorBones *set;
     unsigned int drag;
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     int made;
     int keyed;
 } CompensateRead;
@@ -5641,8 +5528,8 @@ static void compensate_text_kept(const EachTextLengthCfg *args)
     if ((s_compensate.cell != NULL) && g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                                            .cell = s_compensate.cell, .offset = 0u, .src = args->text, .bytes = bytes}))
     {
-        (void)skeleton_editor_read(&(SkeletonEditorRead){
-            .text = args->text, .length = args->length, .use = compensate_posed, .context = args->context});
+        (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                         .use = compensate_posed, .context = args->context, .owner = g_skeleton_owner);
     }
 }
 
@@ -5715,7 +5602,8 @@ static void compensate_run_made(CompensateRead *read, const Reddo2dSkeleton *ske
                                 .line = read->set->line, .bones = read->set->rode, .lines_out = &line,
                                 .options = compensate_options(), .vertices_out = &s_compensate_made, .out = &out,
                                 .places_out = places);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
 }
 
 // the move of the read worked out from the press, in the skeleton of the text of the press
@@ -5765,7 +5653,7 @@ static void compensate_moved(const Reddo2dSkeleton *skeleton, void *context)
 // run before it. 1 where the text changed
 static int compensate_run_put(const char *key, CompensateRead *read)
 {
-    SkeletonEditorRun *const run = &read->run;
+    R2dSkeletonRun *const run = &read->run;
     if ((run->cell == NULL) || (run->line == 0u))
     {
         return (int)skeleton_editor_run_put(key, run);
@@ -5773,7 +5661,8 @@ static int compensate_run_put(const char *key, CompensateRead *read)
     run->ends[1] = s_compensate.put ? s_compensate.end : run->ends[1];
     // the end of the run counts from its first line, which it takes from column 0
     Position end = {0ULL, 0ULL};
-    skeleton_editor_text_end(run->cell, run->bytes, &end.line, &end.col);
+    end.line = EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = run->cell, .length = run->bytes,
+                          .units_out = &end.col);
     end.line += run->ends[0].line;
     const int put = skeleton_editor_run_put(key, run) != 0u;
     s_compensate.end = put ? end : s_compensate.end;
@@ -5816,8 +5705,8 @@ static int skeleton_editor_compensate_moved(const char *key, const SkeletonEdito
     if (g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_compensate.cell, .offset = 0u, .dst = text, .bytes = bytes}))
     {
-        (void)skeleton_editor_read(&(SkeletonEditorRead){
-            .text = text, .length = s_compensate.length, .use = compensate_moved, .context = &read});
+        (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = text, .length = s_compensate.length,
+                         .use = compensate_moved, .context = &read, .owner = g_skeleton_owner);
     }
     if (read.made)
     {
@@ -5981,12 +5870,6 @@ static void constraint_read(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-static void constraint_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = constraint_read, .context = args->context});
-}
-
 // The picked constraint read again where a mark of the last read is new. A play shows a new frame each few
 // milliseconds, and the properties follow it as it stops
 static void constraint_followed(void)
@@ -6008,8 +5891,7 @@ static void constraint_followed(void)
     s_constraint.row_count = 0u;
     if (placed && (editor->constraint_picked != REDDO2D_NONE))
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = constraint_text_read,
-                         .context = read);
+        skeleton_editor_text_used(editor->key, constraint_read, read, NULL);
     }
     const unsigned int count = read->found
                                    ? EMBED_CALL(r2d_skeleton_constraint_rule.ruled, R2dSkeletonConstraintRuleCfg,
@@ -6531,7 +6413,7 @@ int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args)
 // the end of the list. Both are REDDO2D_NONE for Reset
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int moved;
     unsigned int before;
 } ConstraintOrdered;
@@ -6599,17 +6481,8 @@ static void ordered_made(const Reddo2dSkeleton *skeleton, void *context)
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .length = (unsigned int)ordered->run.length, .out = &out, .places_out = places);
     // each statement keeps its line
-    skeleton_editor_run_made(&ordered->run, places, out.at,
-                             made ? skeleton->constraints[resets ? order[0] : ordered->moved].line : 0u);
-}
-
-static void ordered_text_read(const EachTextLengthCfg *args)
-{
-    ConstraintOrdered *const ordered = (ConstraintOrdered *)args->context;
-    ordered->run.text = args->text;
-    ordered->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = ordered_made, .context = ordered});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &ordered->run, .places_read = places, .bytes = out.at,
+               .line = made ? skeleton->constraints[resets ? order[0] : ordered->moved].line : 0u);
 }
 
 // the order of `ordered` put into the text of the view `key`. 1 where the text changed
@@ -6619,7 +6492,7 @@ static int ordered_put(const char *key, ConstraintOrdered *ordered)
     {
         return 0;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = ordered_text_read, .context = ordered);
+    skeleton_editor_text_used(key, ordered_made, ordered, &ordered->run);
     if (skeleton_editor_run_put(key, &ordered->run) == 0u)
     {
         return 0;
@@ -7666,20 +7539,12 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-// the skeleton in the text of the view read, and the drag begun from its setup pose
-static void drag_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = drag_skeleton_posed, .context = args->context});
-}
-
 int r2d_skeleton_editor_grabbed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonDragRead read = {args->x, args->y, args->grip, args->line, 0, 0};
     skeleton_editor_handle_placed(&read.x, &read.y);
     s_skeleton_drag.held = 0;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = drag_text_read,
-                     .context = &read);
+    skeleton_editor_text_used(args->key, drag_skeleton_posed, &read, NULL);
     s_skeleton_drag.held = read.begun;
     s_skeleton_drag.chained = read.chained;
     s_skeleton_drag.written = 0;
@@ -8112,7 +7977,7 @@ static int drawn_changed(const unsigned int *order, int keys)
 // A new order of the setup pose: the run of the text that it changes, the order, and the line that the cursor takes
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     const unsigned int *order;
     unsigned int line;
 } DrawnSetup;
@@ -8165,16 +8030,8 @@ static void drawn_setup_made(const Reddo2dSkeleton *skeleton, void *context)
                                 .order_read = setup->order, .text = setup->run.text,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .length = (unsigned int)setup->run.length, .out = &out, .lines_out = places);
-    skeleton_editor_run_made(&setup->run, places, out.at, made ? setup->line : 0u);
-}
-
-static void drawn_setup_read(const EachTextLengthCfg *args)
-{
-    DrawnSetup *const setup = (DrawnSetup *)args->context;
-    setup->run.text = args->text;
-    setup->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = drawn_setup_made, .context = setup});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &setup->run, .places_read = places, .bytes = out.at,
+               .line = made ? setup->line : 0u);
 }
 
 // The `slot` `slot` moved to the place `place` of the draw order, 0 for the back. The others keep their order. 1 where
@@ -8213,8 +8070,7 @@ static int drawn_moved(unsigned int slot, unsigned int place)
     {
         return 0;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = drawn_setup_read,
-                     .context = &setup);
+    skeleton_editor_text_used(editor->key, drawn_setup_made, &setup, &setup.run);
     const unsigned int line = skeleton_editor_run_put(editor->key, &setup.run);
     if (line == 0u)
     {
@@ -8310,7 +8166,7 @@ int r2d_skeleton_draw_order_keyed(const R2dSkeletonEditorCfg *args)
 // the read of a duplicate: the run of the text that it changes, and the name of the new skin
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     char name[REDDO2D_CHAIN_BYTES];
 } DuplicateRead;
 
@@ -8349,12 +8205,6 @@ static void duplicate_offers_read(const Reddo2dSkeleton *skeleton, void *context
     *(unsigned int *)context = offers;
 }
 
-static void duplicate_offers_text(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = duplicate_offers_read, .context = args->context});
-}
-
 static unsigned int skeleton_editor_duplicate_offers(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -8371,8 +8221,7 @@ int r2d_skeleton_duplicate_opened(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     editor->duplicate_offers = 0u;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = duplicate_offers_text,
-                     .context = &editor->duplicate_offers);
+    skeleton_editor_text_used(args->key, duplicate_offers_read, &editor->duplicate_offers, NULL);
     editor->duplicate_open = 1;
     return 1;
 }
@@ -8390,27 +8239,7 @@ void r2d_skeleton_duplicate_turned(const R2dSkeletonEditorCfg *args)
     s_skeleton_editor.duplicate_options ^= option & skeleton_editor_duplicate_offers();
 }
 
-// the place in the text of the run of the line `line` from 1, the end of the text for 0
-static Position duplicate_place(const SkeletonEditorRun *run, unsigned int line)
-{
-    Position place = {(unsigned long long)line - 1ULL, 0ULL};
-    if (line == 0u)
-    {
-        skeleton_editor_text_end(run->text, run->length, &place.line, &place.col);
-    }
-    return place;
-}
-
-static void skeleton_editor_run_made(SkeletonEditorRun *run, const unsigned int *places, size_t bytes,
-                                     unsigned int line)
-{
-    run->ends[0] = duplicate_place(run, places[0]);
-    run->ends[1] = duplicate_place(run, places[1]);
-    run->bytes = bytes;
-    run->line = line;
-}
-
-static unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run)
+static unsigned int skeleton_editor_run_put(const char *key, R2dSkeletonRun *run)
 {
     int taken = 0;
     if (run->line != 0u)
@@ -8461,16 +8290,8 @@ static void duplicate_made(const Reddo2dSkeleton *skeleton, void *context)
                                 .text = read->run.text, .length = (unsigned int)read->run.length, .skin = skin,
                                 .options = options, .out = &out, .places_out = places, .lines_out = &line,
                                 .name_out = read->name, .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
-}
-
-static void duplicate_text_read(const EachTextLengthCfg *args)
-{
-    DuplicateRead *const read = (DuplicateRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = duplicate_made, .context = read});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
 }
 
 unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
@@ -8482,8 +8303,7 @@ unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
     }
     editor->duplicate_open = 0;
     DuplicateRead read = {.run = {.line = 0u}};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = duplicate_text_read,
-                     .context = &read);
+    skeleton_editor_text_used(args->key, duplicate_made, &read, &read.run);
     const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     if (line != 0u)
     {
@@ -8548,7 +8368,7 @@ _Static_assert((R2D_SKELETON_TREE_DUPLICATE == 1u) && (R2D_SKELETON_TREE_RENAME 
 // Last is whether the edit has something to do
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int action;
     unsigned int *nodes;
     unsigned int count;
@@ -8561,27 +8381,11 @@ typedef struct
     int ready;
 } TreeEditRead;
 
-// the text of the view read as a skeleton, and given to `use` with `read`
-typedef struct
-{
-    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
-    TreeEditRead *read;
-} TreeEditUse;
-
-static void tree_edit_text_read(const EachTextLengthCfg *args)
-{
-    const TreeEditUse *const use = (const TreeEditUse *)args->context;
-    use->read->run.text = args->text;
-    use->read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = use->use, .context = use->read});
-}
-
+// the text of the view `key` read as a skeleton, and given to `use` with `read`
 static void tree_edit_text_each(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
                                 TreeEditRead *read)
 {
-    TreeEditUse text = {.use = use, .read = read};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = tree_edit_text_read, .context = &text);
+    skeleton_editor_text_used(key, use, read, &read->run);
 }
 
 // the node of the row `row` of the tree, REDDO2D_NONE for a row that is no node
@@ -8723,7 +8527,8 @@ static int tree_deleted(const Reddo2dSkeleton *skeleton, TreeEditRead *read, Red
                           .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
                           .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers, .out = &out,
                           .places_out = places, .gone_out = gone, .owner = g_skeleton_owner);
-        skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = made ? 1u : 0u);
     }
     if (pose != NULL)
     {
@@ -8889,31 +8694,15 @@ static int tree_names_equal(const char *one, const char *other)
            EMBED_FALSE;
 }
 
-// The count of the places of the text of `run` that hold `name`. The walk jumps from each one to the next
-static size_t tree_name_uses(const SkeletonEditorRun *run, const char *name)
-{
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-    const char *const end = run->text + run->length;
-    const char *at = run->text;
-    size_t uses = 0u;
-    while ((length != 0u) && (at != NULL) && (at < end))
-    {
-        // the rest of the text is at most the whole text
-        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = name,
-                        .other_len = length);
-        uses += (at != NULL) ? 1u : 0u;
-        at = (at != NULL) ? (at + length) : NULL;
-    }
-    return uses;
-}
-
 // the change of Rename of the one node of `read`, onto its run
 static void tree_renamed(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
 {
     const char *const name = s_tree_edit.typed;
     // each place that holds the old name takes the new name at most, and an attachment takes a `path` too
     const size_t room =
-        (size_t)read->run.length + ((tree_name_uses(&read->run, s_tree_edit.name) + 1u) * TREE_NAME_ADDS);
+        (size_t)read->run.length +
+        ((EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &read->run, .name = s_tree_edit.name) + 1u) *
+         TREE_NAME_ADDS);
     read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
     if (read->run.cell == NULL)
     {
@@ -8927,7 +8716,8 @@ static void tree_renamed(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
                    .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
                    .names_read = &name, .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers,
                    .out = &out, .places_out = places, .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? 1u : 0u);
 }
 
 // the change of Duplicate of the nodes of `read` onto its run, with the names of the copies
@@ -8947,7 +8737,8 @@ static void tree_duplicated(const Reddo2dSkeleton *skeleton, TreeEditRead *read)
                    .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = read->nodes,
                    .names_out = read->names, .nodes = read->count, .options = s_tree_edit.options & s_tree_edit.offers,
                    .out = &out, .places_out = places, .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? 1u : 0u);
     // the first attachment keeps the names of its `slot` and of its skin, as its copy stands there
     for (unsigned int node = read->count; node > 0u; node -= 1u)
     {
@@ -9256,7 +9047,8 @@ static void clean_put_read(const Reddo2dSkeleton *skeleton, void *context)
                    // a text under REDDO2D_FILE_BYTES fits an unsigned int
                    .text = read->run.text, .length = (unsigned int)read->run.length, .animations_read = picked,
                    .out = &out, .places_out = places, .gone_out = &gone, .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&read->run, places, out.at, (made && (gone != 0u)) ? places[0] : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = (made && (gone != 0u)) ? places[0] : 0u);
 }
 
 // The animations of the table are in the order of the text, and so are the sorted nodes. The run goes from the
@@ -9313,7 +9105,8 @@ static void layered_put_read(const Reddo2dSkeleton *skeleton, void *context)
         from = stop + 1;
     }
     const int whole = put && (mmgr_line_ok(&out) != EMBED_FALSE);
-    skeleton_editor_run_made(&read->run, places, out.at, whole ? places[0] : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = whole ? places[0] : 0u);
 }
 
 // The edit `use` of the selected animations put into the text of the view `key`. The selection stays, and the cursor
@@ -9695,18 +9488,11 @@ static void event_read(const Reddo2dSkeleton *skeleton, void *context)
     read->found = 1;
 }
 
-static void event_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = event_read, .context = args->context});
-}
-
 // The event `event` read into `read`, with its change over the values of the text. 1 where the text has it
 static int event_taken(unsigned int event, EventRead *read)
 {
     *read = (EventRead){.event = event};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_skeleton_editor.key, .each = event_text_read,
-                     .context = read);
+    skeleton_editor_text_used(s_skeleton_editor.key, event_read, read, NULL);
     const EventChange *const change = event_change_found(event);
     if (read->found && (change != NULL) && skeleton_editor_inherit_animates())
     {
@@ -11623,12 +11409,6 @@ static void graph_used(const Reddo2dSkeleton *skeleton, void *context)
     skeleton_editor_graph_made(skeleton);
 }
 
-static void graph_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = graph_used, .context = NULL});
-}
-
 static void skeleton_editor_graph_read(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -11644,8 +11424,7 @@ static void skeleton_editor_graph_read(void)
     editor->graph_line = skeleton_editor_cursor_line();
     if ((editor->tab == R2D_SKELETON_EDITOR_GRAPH) && (editor->span.frames != 0u))
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = graph_text_read,
-                         .context = NULL);
+        skeleton_editor_text_used(editor->key, graph_used, NULL, NULL);
     }
 }
 
@@ -12437,8 +12216,8 @@ static void skeleton_editor_keys_body_taken(const Reddo2dSkeleton *skeleton, voi
 static void keys_text_taken(const EachTextLengthCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = skeleton_editor_keys_body_taken, .context = (void *)args});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = skeleton_editor_keys_body_taken, .context = (void *)args, .owner = g_skeleton_owner);
 }
 
 static int skeleton_editor_keys_whole_taken(void)
@@ -12808,8 +12587,8 @@ static void link_text_read(const EachTextLengthCfg *args)
     // a text of a view is under REDDO2D_FILE_BYTES and fits an unsigned int
     read->text = args->text;
     read->length = (unsigned int)args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = link_put, .context = read});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = link_put, .context = read, .owner = g_skeleton_owner);
 }
 
 // The picked record put into the active skin, or out of the skin of its row, in the text of the view `key`. The
@@ -12911,12 +12690,6 @@ static void link_skins_read(const Reddo2dSkeleton *skeleton, void *context)
                    .kind = bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, .place = editor->link_place);
 }
 
-static void link_skins_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = link_skins_read, .context = args->context});
-}
-
 unsigned int r2d_skeleton_editor_skin_row(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -12926,8 +12699,7 @@ unsigned int r2d_skeleton_editor_skin_row(const R2dSkeletonEditorCfg *args)
     }
     skeleton_editor_link_picked(args->at);
     unsigned long long skins = 0ULL;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = link_skins_text_read,
-                     .context = &skins);
+    skeleton_editor_text_used(editor->key, link_skins_read, &skins, NULL);
     if (skins == 0ULL)
     {
         return 0u;
@@ -12970,7 +12742,7 @@ int r2d_skeleton_editor_skin_removed(const R2dSkeletonEditorCfg *args)
 // the read of a change: the run of the text that it changes, and the line of the picked attachment
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int line;
 } MeshRead;
 
@@ -13021,21 +12793,13 @@ static void mesh_change_made(const Reddo2dSkeleton *skeleton, void *context)
             // a text under REDDO2D_FILE_BYTES fits an unsigned int
             .length = (unsigned int)read->run.length, .attachment = at, .image_width = size[0], .image_height = size[1],
             .out = &out, .places_out = places, .lines_out = &line, .owner = g_skeleton_owner);
-        skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+        EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+                   .line = made ? line : 0u);
     }
     if (pose != NULL)
     {
         g_platform_guard->buf_release(pose, g_skeleton_owner);
     }
-}
-
-static void mesh_text_read(const EachTextLengthCfg *args)
-{
-    MeshRead *const read = (MeshRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = mesh_change_made, .context = read});
 }
 
 unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args)
@@ -13048,8 +12812,7 @@ unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     MeshRead read = {.line = editor->tree[editor->attachment_row].line};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = mesh_text_read,
-                     .context = &read);
+    skeleton_editor_text_used(args->key, mesh_change_made, &read, &read.run);
     const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     if (line != 0u)
     {
@@ -13099,7 +12862,7 @@ static Reddo2dEditMesh s_mesh_made;
 // with no change takes the mesh of the text alone. Last comes 1 where the read did its work
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int line;
     int (*change)(const Reddo2dEditCfg *args);
     const Reddo2dEditCfg *args;
@@ -13200,7 +12963,8 @@ static void mesh_run_made(MeshEditRead *read, const Reddo2dSkeleton *skeleton, c
                             .length = (unsigned int)read->run.length, .skeleton_read = skeleton, .pose_read = pose,
                             .attachment = at, .mesh_read = made, .mesh_from_read = &s_mesh_text, .out = &out,
                             .places_out = places, .lines_out = &line, .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&read->run, places, out.at, read->done ? line : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = read->done ? line : 0u);
 }
 
 // The change of the read made from the mesh of the text of `skeleton`, and written onto its run
@@ -13249,27 +13013,12 @@ static void mesh_begun(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-static void mesh_begun_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = mesh_begun, .context = args->context});
-}
-
-static void mesh_change_read(const EachTextLengthCfg *args)
-{
-    MeshEditRead *const read = (MeshEditRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = mesh_change_run, .context = read});
-}
-
 static unsigned int skeleton_editor_mesh_line_changed(const char *key, unsigned int line,
                                                       int (*change)(const Reddo2dEditCfg *args),
                                                       const Reddo2dEditCfg *args, unsigned int drag)
 {
     MeshEditRead read = {.line = line, .change = change, .args = args};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = mesh_change_read, .context = &read);
+    skeleton_editor_text_used(key, mesh_change_run, &read, &read.run);
     read.run.drag = drag;
     return skeleton_editor_run_put(key, &read.run);
 }
@@ -13386,8 +13135,7 @@ void r2d_skeleton_mesh_edited(const R2dSkeletonEditorCfg *args)
         return;
     }
     MeshEditRead read = {.line = editor->tree[editor->attachment_row].line};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = mesh_begun_read,
-                     .context = &read);
+    skeleton_editor_text_used(editor->key, mesh_begun, &read, NULL);
     if (!read.done)
     {
         return;
@@ -13455,8 +13203,8 @@ static void skeleton_editor_mesh_text(const EachTextLengthCfg *args)
     const SkeletonEditor *const editor = &s_skeleton_editor;
     MeshEditRead read = {.run = {.text = args->text, .length = args->length},
                          .line = editor->tree[editor->attachment_row].line};
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = mesh_corners_put, .context = &read});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = mesh_corners_put, .context = &read, .owner = g_skeleton_owner);
     if (read.run.line != 0u)
     {
         // the run stands between two lines of the text, and the bytes round it stay
@@ -14843,7 +14591,7 @@ static void skeleton_editor_origin_dropped(void)
 // The row is REDDO2D_NONE for a new placeholder
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int line;
     unsigned int row;
 } ParentRead;
@@ -14913,16 +14661,8 @@ static void parent_made(const Reddo2dSkeleton *skeleton, void *context)
                                 .text = read->run.text, .length = (unsigned int)read->run.length, .attachment = source,
                                 .skin = skin, .slot = target->slot, .value_word = target->name, .options = options,
                                 .out = &out, .places_out = places, .lines_out = &line, .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
-}
-
-static void parent_text_read(const EachTextLengthCfg *args)
-{
-    ParentRead *const read = (ParentRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = parent_made, .context = read});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
 }
 
 // The picked attachment of the view `key` moved to the placeholder of the row `row`, REDDO2D_NONE for a new one. Set
@@ -14931,7 +14671,7 @@ static unsigned int parent_moved(const char *key, unsigned int row)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     ParentRead read = {.line = editor->tree[editor->attachment_row].line, .row = row};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = parent_text_read, .context = &read);
+    skeleton_editor_text_used(key, parent_made, &read, &read.run);
     const unsigned int line = skeleton_editor_run_put(key, &read.run);
     if (line != 0u)
     {
@@ -15083,7 +14823,8 @@ static void paths_carried(SkeletonVertexRead *read, const Reddo2dEditCfg *change
     carried.lines_out = &line;
     carried.owner = g_skeleton_owner;
     const int changes = reddo2d_edit_vertices.carried(&carried) && paths_differ(read, places, out.at);
-    skeleton_editor_run_made(&read->run, places, out.at, changes ? line : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = changes ? line : 0u);
 }
 
 // The run of the read put into the text of the view `key` as the step of undo `drag`. The cursor goes to the statement
@@ -16263,7 +16004,9 @@ static void replace_run_made(const Reddo2dSkeleton *skeleton, ReplaceNames *name
         const size_t length =
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names->names[count], .cap = REDDO2D_CHAIN_BYTES);
         // each use of the name grows by the difference and two quotes, and a statement can take a ` path ` of its own
-        room += (tree_name_uses(&read->run, old) * (2u + ((length > was) ? (length - was) : 0u))) + length + was + 16u;
+        room += (EMBED_CALL(r2d_skeleton_run.names, R2dSkeletonRunCfg, .run = &read->run, .name = old) *
+                 (2u + ((length > was) ? (length - was) : 0u))) +
+                length + was + 16u;
         count += 1u;
     }
     read->run.cell = (count != 0u) ? g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner) : NULL;
@@ -16279,7 +16022,8 @@ static void replace_run_made(const Reddo2dSkeleton *skeleton, ReplaceNames *name
                    .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = names->asked,
                    .names_read = names->names, .nodes = count, .options = REDDO2D_RENAME_KEEP_PATH, .out = &out,
                    .places_out = places, .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = made ? 1u : 0u);
 }
 
 // The image preview of the tree, as in Spine. A rest of the pointer on a `slot`, a region or a mesh opens the pose bake
@@ -16650,8 +16394,7 @@ int r2d_skeleton_replace_put(const R2dSkeletonEditorCfg *args)
     read.nodes = tree_nodes_taken(&read.count);
     // a new name changes the identity of its row, and each row keeps its state at its place
     s_rows_staying = s_skeleton_editor.rows;
-    TreeEditUse use = {.use = replace_read, .read = &read};
-    const int changed = skeleton_editor_run_stayed(args->key, &read.run, tree_edit_text_read, &use);
+    const int changed = skeleton_editor_run_stayed(args->key, &read.run, replace_read, &read);
     s_rows_staying = 0u;
     if (read.nodes != NULL)
     {
@@ -16938,7 +16681,7 @@ void r2d_skeleton_playback_checked(const R2dSkeletonEditorCfg *args)
 // the text at the Timeline FPS `fps`, as one run
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     double fps;
 } PlaybackRate;
 
@@ -16958,16 +16701,8 @@ static void playback_rate_made(const Reddo2dSkeleton *skeleton, void *context)
                                 .fps = rate->fps, .text = rate->run.text,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .length = (unsigned int)rate->run.length, .out = &out, .lines_out = places);
-    skeleton_editor_run_made(&rate->run, places, out.at, made ? 1u : 0u);
-}
-
-static void playback_rate_read(const EachTextLengthCfg *args)
-{
-    PlaybackRate *const rate = (PlaybackRate *)args->context;
-    rate->run.text = args->text;
-    rate->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = playback_rate_made, .context = rate});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &rate->run, .places_read = places, .bytes = out.at,
+               .line = made ? 1u : 0u);
 }
 
 int r2d_skeleton_playback_released(const R2dSkeletonEditorCfg *args)
@@ -16981,8 +16716,7 @@ int r2d_skeleton_playback_released(const R2dSkeletonEditorCfg *args)
     Position cursor = {0ULL, 0ULL};
     (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor);
     PlaybackRate rate = {.fps = (double)s_playback.fps};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = playback_rate_read,
-                     .context = &rate);
+    skeleton_editor_text_used(args->key, playback_rate_made, &rate, &rate.run);
     if (skeleton_editor_run_put(args->key, &rate.run) == 0u)
     {
         return 0;
@@ -17733,13 +17467,6 @@ static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-// the skeleton of the text of the view read, and the bones on show posed from it
-static void pose_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = pose_bones_put, .context = NULL});
-}
-
 // The pose bake of the text of the view begun, at the whole scale 1 of the bake of the servers. The art reads from the
 // folder of the file. A text past the bound of the servers begins nothing, and a refusal leaves the pose bake closed
 static void skeleton_editor_pose_begun(const EachTextLengthCfg *args)
@@ -17815,8 +17542,7 @@ static void pose_bones_posed(void)
     editor->posed = (editor->pose_sheet.pose_bake.cell != NULL) && pose_sheet_drawn();
     if (!editor->posed)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_text_read,
-                         .context = NULL);
+        skeleton_editor_text_used(editor->key, pose_bones_put, NULL, NULL);
     }
 }
 
@@ -18783,12 +18509,6 @@ static void metrics_counted(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-static void metrics_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = metrics_counted, .context = NULL});
-}
-
 static void skeleton_editor_metrics_followed(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -18814,8 +18534,7 @@ static void skeleton_editor_metrics_followed(void)
         metrics_counted(&editor->pose_sheet.skeleton, NULL);
         return;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = metrics_text_read,
-                     .context = NULL);
+    skeleton_editor_text_used(editor->key, metrics_counted, NULL, NULL);
 }
 
 static R2dSkeletonMetricsShown skeleton_editor_metrics_shown(void)
@@ -19116,8 +18835,8 @@ static void pose_text_keyed(const Reddo2dSkeleton *skeleton, void *context)
 static void pose_text_taken(const EachTextLengthCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = pose_text_keyed, .context = (void *)args});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = pose_text_keyed, .context = (void *)args, .owner = g_skeleton_owner);
 }
 
 static int skeleton_editor_keys_put(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count,
@@ -19244,12 +18963,6 @@ static void position_handles_read(const Reddo2dSkeleton *skeleton, void *context
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-static void position_handles_text(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = position_handles_read, .context = args->context});
-}
-
 // the position nearest to the pointer of the read `context`, on the path of its constraint
 static void position_nearest_read(const Reddo2dSkeleton *skeleton, void *context)
 {
@@ -19262,12 +18975,6 @@ static void position_nearest_read(const Reddo2dSkeleton *skeleton, void *context
     read->found = EMBED_CALL(reddo2d_path.nearest, Reddo2dPoseCfg, .pose_read = pose, .constraint = read->constraint,
                              .x = read->x, .y = read->y, .positions_out = &read->position);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
-}
-
-static void position_nearest_text(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = position_nearest_read, .context = args->context});
 }
 
 static const R2dSkeletonPosition *skeleton_editor_positions(unsigned int *count_out)
@@ -19286,8 +18993,7 @@ static const R2dSkeletonPosition *skeleton_editor_positions(unsigned int *count_
         s_position.count = 0u;
         if (shows)
         {
-            (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = position_handles_text,
-                             .context = NULL);
+            skeleton_editor_text_used(editor->key, position_handles_read, NULL, NULL);
         }
     }
     *count_out = s_position.count;
@@ -19340,8 +19046,7 @@ static int skeleton_editor_position_dragged(const R2dSkeletonEditorCfg *args)
     PositionRead read = {.constraint = s_position.constraints[handle],
                          .x = args->x + s_position.way[0],
                          .y = args->y + s_position.way[1]};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = position_nearest_text,
-                     .context = &read);
+    skeleton_editor_text_used(args->key, position_nearest_read, &read, NULL);
     if (!read.found)
     {
         return 0;
@@ -20409,8 +20114,8 @@ static void separate_skeleton_used(const Reddo2dSkeleton *skeleton, void *contex
 static void separate_text_read(const EachTextLengthCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = separate_skeleton_used, .context = (void *)args});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = separate_skeleton_used, .context = (void *)args, .owner = g_skeleton_owner);
 }
 
 // The keys of the press changed in the text, as one step of undo. 1 where the text changed
@@ -20721,12 +20426,6 @@ static void sequence_read(const Reddo2dSkeleton *skeleton, void *context)
     }
 }
 
-static void sequence_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = sequence_read, .context = args->context});
-}
-
 // the number of the image `image` of `sequence` onto `line`, with its least digits
 static void sequence_number_put(const Reddo2dSequence *sequence, unsigned int image, VerbaLinea *line)
 {
@@ -20794,8 +20493,7 @@ static void sequence_followed(void)
     s_sequence.row_count = 0u;
     if (placed && (row_line != 0u))
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = sequence_text_read,
-                         .context = read);
+        skeleton_editor_text_used(editor->key, sequence_read, read, NULL);
     }
     const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
     for (unsigned int row = 0u; read->found && (row < SEQUENCE_ROWS); row += 1u)
@@ -20871,7 +20569,7 @@ static const char *skeleton_editor_sequence_text(unsigned int at)
 // is its new path, NULL where it keeps its path. `finds` is 1 where the art gives the sequence
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int line;
     Reddo2dSequence sequence;
     const char *path;
@@ -20963,16 +20661,8 @@ static void sequence_made(const Reddo2dSkeleton *skeleton, void *context)
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .length = (unsigned int)write->run.length, .out = &out, .places_out = places,
                                 .owner = g_skeleton_owner);
-    skeleton_editor_run_made(&write->run, places, out.at, made ? write->line : 0u);
-}
-
-static void sequence_write_read(const EachTextLengthCfg *args)
-{
-    SequenceWrite *const write = (SequenceWrite *)args->context;
-    write->run.text = args->text;
-    write->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = sequence_made, .context = write});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
+               .line = made ? write->line : 0u);
 }
 
 // the write `write` put into the text of the selected attachment as one step of undo. 1 where the text changed
@@ -20980,7 +20670,7 @@ static int sequence_written(SequenceWrite *write)
 {
     write->line = s_sequence.read.row_line;
     write->run.drag = VIEW_DRAG_NONE;
-    return skeleton_editor_run_stayed(s_skeleton_editor.key, &write->run, sequence_write_read, write);
+    return skeleton_editor_run_stayed(s_skeleton_editor.key, &write->run, sequence_made, write);
 }
 
 // The check Sequence turned. On, the art gives the range. Off, the path takes the number of the setup frame back, and
@@ -21498,12 +21188,6 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     }
 }
 
-static void sheet_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = sheet_rows_made, .context = NULL});
-}
-
 static void skeleton_editor_sheet_read(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -21518,8 +21202,7 @@ static void skeleton_editor_sheet_read(void)
     editor->graph_point_count = 0u;
     if (editor->span.frames != 0u)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = sheet_text_read,
-                         .context = NULL);
+        skeleton_editor_text_used(editor->key, sheet_rows_made, NULL, NULL);
     }
     editor->sheet_first = (editor->sheet_first < editor->sheet_rows) ? editor->sheet_first : 0u;
 }
@@ -22580,35 +22263,6 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     }
 }
 
-// The count of the line breaks of the `length` bytes at `text`. The walk jumps from each line break to the next
-static unsigned long long skin_breaks_counted(const char *text, unsigned long long length)
-{
-    unsigned long long breaks = 0ULL;
-    const char *const end = text + length;
-    const char *at = text;
-    while (at < end)
-    {
-        const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (size_t)(end - at));
-        if (next == NULL)
-        {
-            break;
-        }
-        breaks += 1ULL;
-        at = next + 1;
-    }
-    return breaks;
-}
-
-static void skeleton_editor_text_end(const char *text, unsigned long long length, unsigned long long *line,
-                                     unsigned long long *units)
-{
-    const char *const last = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = length, .byte = '\n');
-    const char *const tail = (last != NULL) ? (last + 1) : text;
-    *line = skin_breaks_counted(text, length);
-    // the last line of a text under REDDO2D_FILE_BYTES fits a size_t
-    *units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = tail, .size = (size_t)((text + length) - tail));
-}
-
 // The block of a new skin or a new skin placeholder of `skeleton`, and its place in the text of the read. A place past
 // the last line is the end of the text. A text with no line break at its end takes one before the block
 static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
@@ -22616,7 +22270,8 @@ static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
     SkinNew *const made = (SkinNew *)context;
     unsigned long long breaks = 0ULL;
     unsigned long long units = 0ULL;
-    skeleton_editor_text_end(made->text, made->length, &breaks, &units);
+    breaks = EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = made->text, .length = made->length,
+                        .units_out = &units);
     const int open = (made->length > 0ULL) && (made->text[made->length - 1ULL] != '\n');
     VerbaLinea out = mmgr_line_over(made->block, sizeof(made->block));
     (void)mmgr_line_put_n(&out, "\n", open ? 1u : 0u);
@@ -22650,8 +22305,8 @@ static void skin_text_read(const EachTextLengthCfg *args)
     SkinNew *const made = (SkinNew *)args->context;
     made->text = args->text;
     made->length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = skin_new_put, .context = made});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = skin_new_put, .context = made, .owner = g_skeleton_owner);
 }
 
 // The block of the read put into the text of the view `key` as one step of undo. The line of its statement from 1, or
@@ -22941,12 +22596,6 @@ static void slot_read(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-static void slot_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = slot_read, .context = NULL});
-}
-
 // The properties of the slots read again where a mark of the last read is new, and where something shows them. A play
 // shows a new frame each few milliseconds, and the properties follow it as it stops
 static void slot_followed(void)
@@ -22970,8 +22619,7 @@ static void slot_followed(void)
     s_slot.count = 0u;
     if (placed)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = slot_text_read,
-                         .context = NULL);
+        skeleton_editor_text_used(editor->key, slot_read, NULL, NULL);
     }
 }
 
@@ -23133,7 +22781,7 @@ typedef struct
 {
     const char *words[REDDO2D_SLOTS];
     unsigned long long picks[R2D_SKELETON_SLOT_WORDS];
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
 } TintWrite;
 static char s_tint_words[REDDO2D_SLOTS][COLOR_BYTES];
 
@@ -23281,16 +22929,8 @@ static void tint_made(const Reddo2dSkeleton *skeleton, void *context)
                    // a text under REDDO2D_FILE_BYTES fits an unsigned int
                    .length = (unsigned int)write->run.length, .vertex_picks = write->picks, .key_word = "color",
                    .words_read = write->words, .out = &out, .places_out = places);
-    skeleton_editor_run_made(&write->run, places, out.at, made ? places[0] : 0u);
-}
-
-static void tint_text_read(const EachTextLengthCfg *args)
-{
-    TintWrite *const write = (TintWrite *)args->context;
-    write->run.text = args->text;
-    write->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = tint_made, .context = write});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &write->run, .places_read = places, .bytes = out.at,
+               .line = made ? places[0] : 0u);
 }
 
 // The parts `parts` of the color `color`, 0xRRGGBBAA, put on each selected `slot`. `drag` is the step of undo. 1 where
@@ -23326,7 +22966,7 @@ static int tint_put(unsigned int parts, unsigned int color, unsigned int drag)
         // white with a whole alpha is the default, and has no key
         write.words[slot] = (own != 0xffffffffu) ? s_tint_words[slot] : NULL;
     }
-    return sets ? skeleton_editor_run_stayed(editor->key, &write.run, tint_text_read, &write)
+    return sets ? skeleton_editor_run_stayed(editor->key, &write.run, tint_made, &write)
                 : slot_changes_shown(keys, drag);
 }
 
@@ -23487,7 +23127,7 @@ static int skeleton_editor_tint_stepped(unsigned int field, float steps)
 // A turn of Tint Black: the run of the text that it changes, the `slot`, and 1 to turn it on
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int slot;
     unsigned int tint;
 } SlotTint;
@@ -23512,16 +23152,8 @@ static void slot_tint_made(const Reddo2dSkeleton *skeleton, void *context)
                                 .slot = turn->slot, .tint = turn->tint, .text = turn->run.text,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .length = (unsigned int)turn->run.length, .out = &out, .lines_out = places);
-    skeleton_editor_run_made(&turn->run, places, out.at, made ? skeleton->slots[turn->slot].line : 0u);
-}
-
-static void slot_tint_read(const EachTextLengthCfg *args)
-{
-    SlotTint *const turn = (SlotTint *)args->context;
-    turn->run.text = args->text;
-    turn->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = slot_tint_made, .context = turn});
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &turn->run, .places_read = places, .bytes = out.at,
+               .line = made ? skeleton->slots[turn->slot].line : 0u);
 }
 
 int r2d_skeleton_slot_tinted(const R2dSkeletonEditorCfg *args)
@@ -23535,7 +23167,7 @@ int r2d_skeleton_slot_tinted(const R2dSkeletonEditorCfg *args)
         return 0;
     }
     SlotTint turn = {.slot = s_skeleton_editor.slot_picked, .tint = shown.tinted ? 0u : 1u};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = slot_tint_read, .context = &turn);
+    skeleton_editor_text_used(key, slot_tint_made, &turn, &turn.run);
     const unsigned int line = skeleton_editor_run_put(key, &turn.run);
     if (line == 0u)
     {
@@ -24102,38 +23734,6 @@ int r2d_skeleton_transform_pasted(const R2dSkeletonEditorCfg *args)
 // count. Then each row goes into the table of the editor with the name that it shows, and the cell goes back. The
 // table is a cell of the persistent tier, and a count past its room takes a larger cell
 
-static int skeleton_editor_read(const SkeletonEditorRead *args)
-{
-    Reddo2dSkeletonCounts counts;
-    if ((args->length >= REDDO2D_FILE_BYTES) ||
-        // a text under REDDO2D_FILE_BYTES fits an unsigned int
-        (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text,
-                    .length = (unsigned int)args->length, .counts_out = &counts) != REDDO2D_READ))
-    {
-        return 0;
-    }
-    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
-    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
-    void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_skeleton_owner);
-    if (cell == NULL)
-    {
-        return 0;
-    }
-    Reddo2dSkeleton skeleton;
-    unsigned int line = 0u;
-    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
-    // a text under REDDO2D_FILE_BYTES fits an unsigned int
-    const int read =
-        EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = args->text, .length = (unsigned int)args->length,
-                   .skeleton = &skeleton, .owner = g_skeleton_owner, .line_out = &line) == REDDO2D_READ;
-    if (read)
-    {
-        args->use(&skeleton, args->context);
-    }
-    g_platform_guard->buf_release(cell, g_skeleton_owner);
-    return read;
-}
-
 // Room in the table of the editor for `count` rows. 1, or 0 where the pool gives no larger cell and the table keeps its
 // old rows
 static int tree_room_taken(unsigned int count)
@@ -24312,12 +23912,6 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     skeleton_editor_shape_followed(skeleton);
 }
 
-static void tree_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = tree_rows_made, .context = NULL});
-}
-
 // the serial of the text that the rows come from
 static unsigned long long s_tree_serial;
 
@@ -24325,8 +23919,7 @@ static void skeleton_editor_tree_read(void)
 {
     DocumentMarks marks;
     s_tree_serial = document_marks(s_skeleton_editor.key, &marks) ? marks.serial : 0ULL;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_skeleton_editor.key, .each = tree_text_read,
-                     .context = NULL);
+    skeleton_editor_text_used(s_skeleton_editor.key, tree_rows_made, NULL, NULL);
 }
 
 static int skeleton_editor_tree_followed(void)
@@ -24683,12 +24276,6 @@ static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-static void values_text_read(const EachTextLengthCfg *args)
-{
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = values_posed, .context = args->context});
-}
-
 static int skeleton_editor_values_followed(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
@@ -24721,8 +24308,7 @@ static int skeleton_editor_values_followed(void)
     ValuesRead read = {.line = cursor.line};
     if (placed)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = values_text_read,
-                         .context = &read);
+        skeleton_editor_text_used(editor->key, values_posed, &read, NULL);
     }
     const int changes = read.found || s_values.present;
     s_values.present = read.found;
@@ -24775,8 +24361,7 @@ static int values_put(unsigned int at, char act, float operand, float base, unsi
                        .continues = continues};
     if (s_values.present)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = values_text_read,
-                         .context = &read);
+        skeleton_editor_text_used(editor->key, values_posed, &read, NULL);
     }
     if (!read.found)
     {
@@ -25106,8 +24691,8 @@ static void vertices_text_read(const EachTextLengthCfg *args)
     read->text = args->text;
     // a text under REDDO2D_FILE_BYTES fits an unsigned int
     read->length = (unsigned int)args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = read->use, .context = read});
+    (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = args->text, .length = args->length,
+                     .use = read->use, .context = read, .owner = g_skeleton_owner);
 }
 
 static const char *skeleton_editor_lines_jumped(const SkeletonVertexRead *read, const char *from,
@@ -25191,7 +24776,8 @@ static int skeleton_editor_vertices_replaced(const char *key, unsigned int drag)
         // the linked mesh after its parent takes a new line where the block of the parent has a new count of lines
         unsigned long long ends = 0ULL;
         unsigned long long units = 0ULL;
-        skeleton_editor_text_end(write->put, write->length, &ends, &units);
+        ends = EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = write->put, .length = write->length,
+                          .units_out = &units);
         s_vertex_drag.linked += ends - (write->last - write->first);
     }
     // the cursor stays on the statement of the attachment, and its row in the tree stays lit
@@ -26064,7 +25650,7 @@ static void skeleton_editor_visible_keyed(int written)
 // of the `slot`
 typedef struct
 {
-    SkeletonEditorRun run;
+    R2dSkeletonRun run;
     unsigned int slot;
     unsigned int attachment;
     const char *key_word;
@@ -26115,24 +25701,24 @@ static void visible_slot_put(const Reddo2dSkeleton *skeleton, void *context)
     mmgr_line_ch(&out, '\n');
     const int fits = put && (mmgr_line_ok(&out) != EMBED_FALSE);
     const unsigned int places[2] = {line, line + 1u};
-    skeleton_editor_run_made(&read->run, places, out.at, fits ? line : 0u);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &read->run, .places_read = places, .bytes = out.at,
+               .line = fits ? line : 0u);
 }
 
-static void visible_text_read(const EachTextLengthCfg *args)
+static void skeleton_editor_text_used(const char *key, void (*use)(const Reddo2dSkeleton *skeleton, void *context),
+                                      void *context, R2dSkeletonRun *run)
 {
-    VisibleRead *const read = (VisibleRead *)args->context;
-    read->run.text = args->text;
-    read->run.length = args->length;
-    (void)skeleton_editor_read(
-        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = visible_slot_put, .context = read});
+    R2dSkeletonRunUse used = {.use = use, .context = context, .run = run, .owner = g_skeleton_owner};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = r2d_skeleton_run_used,
+                     .context = &used);
 }
 
-static int skeleton_editor_run_stayed(const char *key, SkeletonEditorRun *run,
-                                      void (*each)(const EachTextLengthCfg *args), void *context)
+static int skeleton_editor_run_stayed(const char *key, R2dSkeletonRun *run,
+                                      void (*use)(const Reddo2dSkeleton *skeleton, void *context), void *context)
 {
     Position cursor = {0ULL, 0ULL};
     const int held = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = each, .context = context);
+    skeleton_editor_text_used(key, use, context, run);
     if (skeleton_editor_run_put(key, run) == 0u)
     {
         return 0;
@@ -26157,7 +25743,7 @@ static int skeleton_editor_run_stayed(const char *key, SkeletonEditorRun *run,
 // the change `read` put into the text of the view `key`. 1 where the text changed
 static int visible_written(const char *key, VisibleRead *read)
 {
-    return skeleton_editor_run_stayed(key, &read->run, visible_text_read, read);
+    return skeleton_editor_run_stayed(key, &read->run, visible_slot_put, read);
 }
 
 static int skeleton_editor_slot_word_put(const char *key, unsigned int slot, const char *key_word, const char *word,

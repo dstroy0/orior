@@ -1,0 +1,82 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_run.h: a change of the text of a skeleton as one run, and the read of the skeleton that the change comes
+// from. Each call reads what its caller gives and holds no state (skeleton_run.c)
+#ifndef R2D_SKELETON_RUN_H
+#define R2D_SKELETON_RUN_H
+#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/editor/document.h"
+#include "../../../includes/platform/platform_pool.h"
+#include "../../../includes/reddo/reddo2d/skeleton.h"
+
+typedef struct R2dSkeletonRunCfg R2dSkeletonRunCfg;
+
+// A run of the text of a view that takes the place of some lines. First come the text of the view and its length. Then
+// come the temporary cell of the run with the bytes in it, and the two ends of the lines. Then comes the line from 1
+// that the cursor takes, 0 where the text does not change. Last is the step of undo of the run, one of VIEW_DRAG_*
+typedef struct
+{
+    const char *text;
+    unsigned long long length;
+    char *cell;
+    size_t bytes;
+    Position ends[2];
+    unsigned int line;
+    unsigned int drag;
+} R2dSkeletonRun;
+
+// A use of the skeleton of a text, with its context. The run `run` takes the text first, NULL for a use with no run.
+// The cell of the skeleton comes from `owner`. `read` then is 1 where the text reads as a skeleton
+typedef struct
+{
+    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
+    void *context;
+    R2dSkeletonRun *run;
+    const CellOwner *owner;
+    int read;
+} R2dSkeletonRunUse;
+
+// The skeleton of the `length` bytes at `text` given to `use` with `context`, from a cell of `owner`. 1, or 0 where the
+// text does not read or the pool has no room
+int r2d_skeleton_run_read(const R2dSkeletonRunCfg *args);
+// the same for a walk of the texts of the document, whose context is a R2dSkeletonRunUse
+void r2d_skeleton_run_used(const EachTextLengthCfg *args);
+// The run `run` made, with `bytes` bytes in its cell. It goes between the two lines `places_read` from 1, each 0 for
+// the end of the text. The cursor takes the line `line`, 0 for no change
+void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args);
+// The end of the `length` bytes at `text`: the answer is its line from 0, and its column goes into `units_out`
+unsigned long long r2d_skeleton_run_end(const R2dSkeletonRunCfg *args);
+// the count of the places in the text of the run `run` that hold `name`
+size_t r2d_skeleton_run_names(const R2dSkeletonRunCfg *args);
+
+struct R2dSkeletonRunCfg
+{
+    const char *text;
+    unsigned long long length;
+    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
+    void *context;
+    const CellOwner *owner;
+    R2dSkeletonRun *run;
+    const unsigned int *places_read;
+    size_t bytes;
+    unsigned int line;
+    const char *name;
+    unsigned long long *units_out;
+};
+
+typedef struct
+{
+    int (*read)(const R2dSkeletonRunCfg *args);
+    void (*made)(const R2dSkeletonRunCfg *args);
+    unsigned long long (*end)(const R2dSkeletonRunCfg *args);
+    size_t (*names)(const R2dSkeletonRunCfg *args);
+} R2dSkeletonRunNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, end, names);
+EMBED_TABLE_STORAGE R2dSkeletonRunNs r2d_skeleton_run EMBED_UNUSED = {
+    .read = r2d_skeleton_run_read,
+    .made = r2d_skeleton_run_made,
+    .end = r2d_skeleton_run_end,
+    .names = r2d_skeleton_run_names,
+};
+
+#endif
