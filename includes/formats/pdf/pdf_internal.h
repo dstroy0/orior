@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pdf_internal.h: the parts of the PDF reader. A value of the file is a range of its text, and no part builds a tree.
 //
-// The values are in pdf_values.c, the objects and the pages in pdf_places.c, and the streams in pdf_filters.c. The
-// paths are in pdf_scan.c, and the colors and the functions in pdf_colors.c. A compact font is in pdf_cff.c, and a font
-// of Type 1 in pdf_type1.c. The names of the glyphs are in pdf_names.c, and the glyph of each code in pdf_fonts.c. The
-// images are in pdf_images.c, the shadings in pdf_patterns.c and pdf_mesh.c, and the content of a page in pdf_page.c. The paint of its
-// paths is in pdf_paint.c, and the copy of a page for another PDF in pdf_form.c.
+// The values are in pdf_values.c, the objects and the pages in pdf_places.c, and the streams in pdf_filters.c and
+// pdf_fax.c. The paths are in pdf_scan.c, and the colors and the functions in pdf_colors.c. A compact font is in
+// pdf_cff.c, and a font of Type 1 in pdf_type1.c. The names of the glyphs are in pdf_names.c, and the glyph of each
+// code in pdf_fonts.c. The images are in pdf_images.c, the shadings in pdf_patterns.c and pdf_mesh.c, and the content
+// of a page in pdf_page.c. The paint of its paths is in pdf_paint.c, and the copy of a page for another PDF in
+// pdf_form.c.
 //
 // One document lives for one call. Its cells stand in the order of their takes, and go back from the last to the first
 #ifndef PDF_INTERNAL_H
@@ -160,6 +161,11 @@ int pdf_page_content(PdfDocument *document, const PdfPage *page, const unsigned 
 // names its keys short
 unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsigned char *bytes,
                          unsigned long long size, const unsigned char **out, unsigned long long *out_size);
+
+// The data of the filter CCITTFaxDecode with the options `options` decoded into rows of one bit a pixel, in a cell of the
+// document. NULL where the options or the pool do not give it (pdf_fax.c)
+const unsigned char *pdf_fax(PdfDocument *document, PdfValue options, const unsigned char *bytes,
+                             unsigned long long size, unsigned long long *out_size);
 
 // ---- the colors ----
 

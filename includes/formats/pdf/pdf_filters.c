@@ -378,6 +378,10 @@ unsigned int pdf_decoded(PdfDocument *document, PdfValue dictionary, const unsig
             made = (run != NULL) ? filter_runs(*out, *out_size, run) : 0ULL;
             *out = run;
         }
+        else if (pdf_named(filter, "CCITTFaxDecode") || pdf_named(filter, "CCF"))
+        {
+            *out = pdf_fax(document, option, *out, *out_size, &made);
+        }
         else if (pdf_named(filter, "Crypt"))
         {
             made = *out_size;

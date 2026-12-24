@@ -232,6 +232,64 @@ void test_a_form_and_an_image_draw_in_their_places(void)
     pixel_is(5u, 95u, 0x0000ffu, 0);
 }
 
+void test_an_image_of_fax_data_draws_its_rows(void)
+{
+    // The runs of each row of a picture of 60 by 12 pixels, white first. The fax encoder of Windows wrote both forms of it
+    static const unsigned char s_runs[12][7] = {{60u},
+                                                {5u, 50u, 5u},
+                                                {5u, 50u, 5u},
+                                                {5u, 3u, 44u, 3u, 5u},
+                                                {5u, 3u, 10u, 20u, 14u, 3u, 5u},
+                                                {5u, 3u, 9u, 22u, 13u, 3u, 5u},
+                                                {5u, 3u, 8u, 24u, 12u, 3u, 5u},
+                                                {5u, 3u, 44u, 3u, 5u},
+                                                {0u, 60u},
+                                                {0u, 1u, 58u, 1u},
+                                                {20u, 1u, 1u, 1u, 37u},
+                                                {60u}};
+    static const char *const s_options[4] = {"/K 0 /Columns 60", "/K -1 /Columns 60",
+                                             "/K -1 /Columns 60 /Rows 12 /BlackIs1 true", "/K -1 /Columns 60"};
+    static const char s_lengths[] = "0014b001c052c001c052c001c8b6c001c8e1a34b00072a0370ec001ca605c8b000722db0004d40b0004d52"
+                                    "da001108742c00296002002002>";
+    static const char s_changes[] = "9c052f98b7c9c347d3fa7f1e4d40b252dc48c4474c46002002>";
+    for (unsigned int form = 0u; form < 4u; form += 1u)
+    {
+        const char *const data = (form == 0u) ? s_lengths : s_changes;
+        const int turned = form == 2u;
+        // the last form is a stencil, whose black pixels take the color of the fill
+        const int stencil = form == 3u;
+        char objects[1024];
+        VerbaLinea line = {objects, sizeof(objects), 0ULL};
+        mmgr_line_put(&line, "5 0 obj << /Type /XObject /Subtype /Image /Width 60 /Height 12 /BitsPerComponent 1 ");
+        mmgr_line_put(&line, stencil ? "/ImageMask true " : "/ColorSpace /DeviceGray ");
+        mmgr_line_put(&line, turned ? "/Decode [1 0] " : "");
+        mmgr_line_put(&line, "/Filter [/ASCIIHexDecode /CCITTFaxDecode] /DecodeParms [null << ");
+        mmgr_line_put(&line, s_options[form]);
+        mmgr_line_put(&line, " >>] /Length ");
+        mmgr_line_decimal(&line, cellul.len(&(CatenaFinitaCfg){.src = data, .cap = 512u}), 1u);
+        mmgr_line_put(&line, " >> stream\n");
+        mmgr_line_put(&line, data);
+        mmgr_line_put(&line, "\nendstream endobj\n");
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line));
+        file_made("/XObject << /I 5 0 R >>", "1 0 0 rg q 60 0 0 12 20 40 cm /I Do Q", objects);
+        TEST_ASSERT_EQUAL_UINT(PDF_READ, page_drawn(0u));
+        const unsigned int dark = stencil ? 0xff0000u : 0x000000u;
+        for (unsigned int row = 0u; row < 12u; row += 1u)
+        {
+            unsigned int x = 20u;
+            for (unsigned int run = 0u; run < 7u; run += 1u)
+            {
+                for (unsigned int one = 0u; one < s_runs[row][run]; one += 1u)
+                {
+                    pixel_is(x, 48u + row, ((run & 1u) != 0u) ? dark : 0xffffffu, 0);
+                    x += 1u;
+                }
+            }
+            TEST_ASSERT_EQUAL_UINT(80u, x);
+        }
+    }
+}
+
 void test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text(void)
 {
     file_made("/Font << /T 5 0 R >>", "1 0 0 rg BT /T 20 Tf 10 10 Td (ab) Tj 0 40 Td [(a) -1000 (a)] TJ ET",
