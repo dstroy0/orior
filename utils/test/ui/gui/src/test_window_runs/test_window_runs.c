@@ -1061,12 +1061,6 @@ void test_the_margin_is_the_formatters_width_of_the_editors_file(void)
 
 // ---- the File menu's paths and notices ----
 
-void test_the_quick_opens_are_known_by_name(void)
-{
-    TEST_ASSERT_TRUE(window_quick_is(&(GuiWindowCtx){.name = "palette"}));
-    TEST_ASSERT_FALSE(window_quick_is(&(GuiWindowCtx){.name = "open-workspace"}));
-}
-
 void test_a_notice_of_a_failure_names_what_failed(void)
 {
     window_failed_notice(&(GuiWindowCtx){.key = "window-runs.window-could-not-open", .name = "why"});

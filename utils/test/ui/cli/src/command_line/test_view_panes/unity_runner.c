@@ -18,6 +18,7 @@ extern void test_a_pane_opens_shows_or_hides_as_asked_and_stays_where_it_is_so(v
 extern void test_a_tool_floats_out_of_the_main_window_and_goes_back(void);
 extern void test_a_part_floats_in_place_of_a_tool(void);
 extern void test_a_tool_takes_the_whole_inside_and_gives_it_back(void);
+extern void test_the_main_window_closes_or_goes_to_the_next_display_by_a_count(void);
 extern void test_a_pane_follows_its_dock_and_one_that_is_away_stays_away(void);
 
 
@@ -100,6 +101,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tool_takes_the_whole_inside_and_gives_it_back");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_main_window_closes_or_goes_to_the_next_display_by_a_count");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_pane_follows_its_dock_and_one_that_is_away_stays_away");
       UNITY_PRINT_EOL();
       return 0;
@@ -114,7 +117,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_tool_floats_out_of_the_main_window_and_goes_back, "test_a_tool_floats_out_of_the_main_window_and_goes_back", 135);
   run_test(test_a_part_floats_in_place_of_a_tool, "test_a_part_floats_in_place_of_a_tool", 157);
   run_test(test_a_tool_takes_the_whole_inside_and_gives_it_back, "test_a_tool_takes_the_whole_inside_and_gives_it_back", 171);
-  run_test(test_a_pane_follows_its_dock_and_one_that_is_away_stays_away, "test_a_pane_follows_its_dock_and_one_that_is_away_stays_away", 210);
+  run_test(test_the_main_window_closes_or_goes_to_the_next_display_by_a_count, "test_the_main_window_closes_or_goes_to_the_next_display_by_a_count", 198);
+  run_test(test_a_pane_follows_its_dock_and_one_that_is_away_stays_away, "test_a_pane_follows_its_dock_and_one_that_is_away_stays_away", 221);
 
   return UNITY_END();
 }

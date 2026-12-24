@@ -195,6 +195,17 @@ void test_a_tool_takes_the_whole_inside_and_gives_it_back(void)
     TEST_ASSERT_TRUE(shown("explorer"));
 }
 
+void test_the_main_window_closes_or_goes_to_the_next_display_by_a_count(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("next-display", NULL, NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("next-display", NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT(2u, cli_view_panes()->displays);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_view_panes()->closes);
+    TEST_ASSERT_EQUAL_INT(1, ran("exit", NULL, NULL));
+    TEST_ASSERT_EQUAL_UINT(1u, cli_view_panes()->closes);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_view_panes()->displays);
+}
+
 // the tool `name` docked at `dock`, as its setting gives it, and the panes moved to their docks
 static void docked(const char *name, const char *dock)
 {

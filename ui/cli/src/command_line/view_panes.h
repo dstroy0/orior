@@ -21,6 +21,8 @@
 // - `part`: one of CLI_VIEW_FLOATED_*
 // - `solo`: the part that takes the whole inside, one of FRAME_SOLO_*
 // - `minimized`: how many times a command asked for the main window to minimize
+// - `displays`: how many times a command asked for the main window on the next display
+// - `closes`: how many times a command asked for the main window to close
 typedef struct
 {
     SidePanes sides;
@@ -28,6 +30,8 @@ typedef struct
     unsigned int part;
     int solo;
     unsigned int minimized;
+    unsigned int displays;
+    unsigned int closes;
 } CliViewPanes;
 
 typedef struct CliViewPanesCfg CliViewPanesCfg;

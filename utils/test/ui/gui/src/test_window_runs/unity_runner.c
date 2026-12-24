@@ -33,7 +33,6 @@ extern void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_w
 extern void test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_went(void);
 extern void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void);
 extern void test_the_margin_is_the_formatters_width_of_the_editors_file(void);
-extern void test_the_quick_opens_are_known_by_name(void);
 extern void test_a_notice_of_a_failure_names_what_failed(void);
 extern void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(void);
 extern void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing(void);
@@ -149,8 +148,6 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_margin_is_the_formatters_width_of_the_editors_file");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_quick_opens_are_known_by_name");
-      UNITY_PRINT_EOL();
       UnityPrint("  test_a_notice_of_a_failure_names_what_failed");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why");
@@ -189,13 +186,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_went, "test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_went", 985);
   run_test(test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can, "test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can", 1013);
   run_test(test_the_margin_is_the_formatters_width_of_the_editors_file, "test_the_margin_is_the_formatters_width_of_the_editors_file", 1036);
-  run_test(test_the_quick_opens_are_known_by_name, "test_the_quick_opens_are_known_by_name", 1064);
-  run_test(test_a_notice_of_a_failure_names_what_failed, "test_a_notice_of_a_failure_names_what_failed", 1070);
-  run_test(test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why, "test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why", 1078);
-  run_test(test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing, "test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing", 1100);
-  run_test(test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing, "test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing", 1133);
-  run_test(test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right, "test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right", 1156);
-  run_test(test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked, "test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked", 1204);
+  run_test(test_a_notice_of_a_failure_names_what_failed, "test_a_notice_of_a_failure_names_what_failed", 1064);
+  run_test(test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why, "test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why", 1072);
+  run_test(test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing, "test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing", 1094);
+  run_test(test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing, "test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing", 1127);
+  run_test(test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right, "test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right", 1150);
+  run_test(test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked, "test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked", 1198);
 
   return UNITY_END();
 }

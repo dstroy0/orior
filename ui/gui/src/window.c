@@ -211,16 +211,6 @@ static void window_debug_shown(const GuiWindowCtx *args);
 static void window_debug_mixed_follow(const GuiWindowCtx *args);
 static int window_debug_is(const GuiWindowCtx *args);
 static int window_debug_run(const GuiWindowCtx *args);
-// whether `name` is a command of the profiler (window.c)
-static int window_profile_is(const GuiWindowCtx *args);
-// The profiler's command `name` run with its `words`, `count` of them: 1 where it ran, 2 where it refused with a
-// notice
-static int window_profile_run(const GuiWindowCtx *args);
-// whether `name` is a command of the Containers pane (window.c)
-static int window_containers_is(const GuiWindowCtx *args);
-// The Containers pane's command `name` run with its `words`, `count` of them: 1 where it ran, 2 where it refused with
-// a notice
-static int window_containers_run(const GuiWindowCtx *args);
 // The notebook of a tab (window.c). First whether `name` is one of its commands, and the command run: 1
 // where it ran, 2 where it refused with a notice. Then the model under `key` closed as its tab closes.
 // Last, the models' step and the view that follows the tab on display
@@ -232,7 +222,6 @@ static void window_notebook_follow(const GuiWindowCtx *args);
 // (window.c). 1, or 0 with a notice
 static int window_r2d_started(const GuiWindowCtx *args);
 static int window_print_run(const GuiWindowCtx *args);
-static int window_quick_is(const GuiWindowCtx *args);
 static void window_margin_step(const GuiWindowCtx *args);
 static void window_joined_notice(const GuiWindowCtx *args);
 static void window_failed_notice(const GuiWindowCtx *args);
@@ -2495,43 +2484,6 @@ EMBED_INLINE int window_terminal_item_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The language servers that no open tab needs stopped: those that have none of the tabs' files open. The paths go in
-// one cell of the temporary tier for this call alone. It holds a path's room for each tab and then a pointer to each.
-// A notice tells how many stopped
-EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
-{
-    (void)args;
-    const unsigned int count = editor_view_count();
-    const unsigned long long rooms = (unsigned long long)count * PATH_MAX_LEN;
-    char *const cell = (count != 0u) ? g_platform_guard->temporary_buf_alloc(
-                                           rooms + ((unsigned long long)count * sizeof(const char *)), g_view_owner)
-                                     : NULL;
-    // Explicit cast reads the cell past the rooms, a whole number of pointers' alignment, as the pointers to them
-    const char **const paths = (cell != NULL) ? (const char **)(void *)(cell + rooms) : NULL;
-    unsigned int given = 0u;
-    for (unsigned int at = 0u; (cell != NULL) && (at < count); at += 1u)
-    {
-        char *const path = cell + ((unsigned long long)at * PATH_MAX_LEN);
-        if (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}))
-        {
-            paths[given] = path;
-            given += 1u;
-        }
-    }
-    const unsigned int stopped =
-        ((count == 0u) || (cell != NULL)) ? servers_stop_idle(&(ServersPathsCfg){.paths = paths, .count = given}) : 0u;
-    g_platform_guard->buf_release(cell, g_view_owner);
-    char said[ERR_MSG_MAX_LEN];
-    VerbaLinea line = {said, sizeof(said), 0ULL};
-    command_line_message_put(&(MessageCfg){.id = "window-commands.language-servers-stopped",
-                                           .out = &line,
-                                           .number_names = (const char *const[]){"stopped"},
-                                           .numbers = (const unsigned long long[]){(unsigned long long)(stopped)},
-                                           .number_count = 1u});
-    (void)mmgr_line_finish(&line);
-    notice_post(&(NoticesCfg){.text = said, .failed = 0});
-}
-
 // The number of a cursor of the view in the word `word` into `number_out`: 1, or 0 where the word is no number or the
 // number is past VIEW_CURSORS
 static int window_cursor_number(const char *word, unsigned int *number_out)
@@ -2614,39 +2566,12 @@ static int window_command_run(const GuiWindowCtx *args)
     const char *part = "window";
     // what came of it where a fall below says, else ran or refused as `ran` says
     const char *outcome = NULL;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "exit"))
-    {
-        window->closing = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "next-display"))
-    {
-        // the view's thread orders the move of the system, and the system moves the window
-        window->displays_moved += 1u;
-    }
-    else if (EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = args->words,
+    if (EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = args->words,
                         .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(),
                         .ran_out = &ran, .console = (args->item != NULL) && args->item->console))
     {
         // the CLI ran the command, and the window draws what the command left
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = CLI_SYNC_PLACE_KEY))
-    {
-        // this machine's place for the settings' sync, which an export or an import with no file or folder takes
-        if (args->count == 0u)
-        {
-            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        else
-        {
-            EMBED_CALL(window_setting_save, GuiWindowCtx, .key = CLI_SYNC_PLACE_KEY, .value = args->words[0]);
-            EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = CLI_SYNC_PLACE_KEY,
-                       .value = args->words[0]);
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "servers-stop-idle"))
-    {
-        EMBED_CALL(window_servers_idle_stop, GuiWindowCtx, .window = window);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "back") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "forward"))
@@ -2700,23 +2625,10 @@ static int window_command_run(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
     }
-    else if (EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = name, .words = args->words,
-                        .count = args->count, .root = command_line_root()))
-    {
-        // the Database pane's own commands: db-choose, db-copy-name, db-first-rows, db-read-again and its head's
-        // actions
-        window->pending = 1;
-    }
     else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
     {
         ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
-    }
-    else if (EMBED_CALL(cli_latex_export.command, CliLatexExportCfg, .name = name, .words = args->words,
-                        .count = args->count, .root = command_line_root(), .ran_out = &ran))
-    {
-        // the CLI ran its export
-        window->pending = 1;
     }
     else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name))
     {
@@ -2727,27 +2639,6 @@ static int window_command_run(const GuiWindowCtx *args)
     {
         ran = EMBED_CALL(window_debug_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
-    }
-    else if (EMBED_CALL(window_profile_is, GuiWindowCtx, .name = name))
-    {
-        ran = EMBED_CALL(window_profile_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                         .count = args->count) == 1;
-    }
-    else if (EMBED_CALL(window_containers_is, GuiWindowCtx, .name = name))
-    {
-        ran = EMBED_CALL(window_containers_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                         .count = args->count) == 1;
-    }
-    else if (EMBED_CALL(window_quick_is, GuiWindowCtx, .name = name))
-    {
-        // the quick open for the command, with the command's word typed after what it reads
-        const char *const typed = (args->count != 0u) ? args->words[0] : "";
-        (void)EMBED_CALL(cli_quick.open, CliQuickCfg, .command = name, .root = command_line_root(),
-                         .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u), .text = typed,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_QUICK_TEXT_MAX}),
-                         .displayed = EMBED_CALL(gui_quick.displayed, GuiQuickCfg, .frame = &window->frame),
-                         .now_ms = clock_milliseconds());
-        window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-definition") ||
@@ -2796,30 +2687,10 @@ static int window_command_run(const GuiWindowCtx *args)
         // the definitions' column shown or taken away, as the bar's m does
         EMBED_CALL(window_definitions_toggle, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "menus-and-toolbar"))
-    {
-        // menus.json, made with a note on its parts where it is not there, opened in the reader's own program as
-        // the reader's settings.json is. It lies outside every tree. The window reads it again as it comes back to the
-        // front
-        char path[PATH_MAX_LEN];
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        ran = EMBED_CALL(reader_menus.file, ReaderMenusCfg, .path_out = path, .err_msg = &err_msg) &&
-              EMBED_CALL(path_err_msg_name_internal.home_reveal, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg);
-        if (!ran && (mmgr_line_finish(&err_msg) != 0ULL))
-        {
-            notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        }
-        window->pending = 1;
-    }
     else if (EMBED_CALL(window_widgets_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
     {
         window->pending = 1;
-    }
-    else if (terminal_tabs_command(&(TerminalTabsCfg){.name = name, .words = args->words, .count = args->count}))
-    {
-        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor"))
     {
@@ -3347,137 +3218,6 @@ static int window_comments_run(const GuiWindowCtx *args)
     }
     EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = comment.body);
     notice_post(&(NoticesCfg){.text = command_line_message("review-comments.copied")});
-    return 1;
-}
-
-// The Containers pane's commands. They choose Docker or the cluster, read the list again, and
-// start, stop or restart a container. A container's or a pod's logs, a terminal in it and a command in it each run in a
-// tab of the terminal. A folder of a container opens in a window of its own. The command lines are the Containers pane
-// module's (deploy/containers_pane.h). Its shape is the profiler's commands (window.c)
-
-// the Containers pane's commands that the window runs here
-static const char *const s_window_containers_commands[] = {
-    "containers-type", "containers-read", "container-logs", "container-run",    "container-terminal",
-    "container-open",  "container-start", "container-stop", "container-restart"};
-
-// The Containers pane shown at the work's foot where it is not
-EMBED_INLINE void window_containers_shown(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "containers");
-    // the tools are fewer than an int counts
-    if ((tool < g_tools_count) && (window->chrome.side_menu.panes->foot != (int)tool))
-    {
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
-    }
-    window->pending = 1;
-}
-
-// The act `key`, a word of the module's command lines, on the container or pod of `words`, run in a tab of the
-// terminal. 1 where the tab started, else 0 with a notice that tells why
-EMBED_INLINE int window_containers_terminal(const GuiWindowCtx *args)
-{
-    CliContainersLine line;
-    if (!EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = args->key, .words = args->words,
-                    .count = args->count, .line_out = &line))
-    {
-        notice_post(
-            &(NoticesCfg){.text = command_line_message("window-containers.window-cannot-make-command"), .failed = 1});
-        return 0;
-    }
-    if (!terminal_tabs_run(&(TerminalTabsCfg){.name = line.word[0], .words = line.word + 1, .count = line.count - 1u}))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("terminal.no-room"), .failed = 1});
-        return 0;
-    }
-    EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
-    return 1;
-}
-
-// The folder of `words`, the container and then the folder, opened in a window of its own as `docker:name:folder`. 1
-// where the window opened
-EMBED_INLINE int window_containers_folder(const GuiWindowCtx *args)
-{
-    char far[PATH_MAX_LEN];
-    VerbaLinea line = {far, sizeof(far), 0ULL};
-    mmgr_line_put(&line, "docker:");
-    mmgr_line_put(&line, args->words[0]);
-    mmgr_line_ch(&line, ':');
-    mmgr_line_put(&line, args->words[1]);
-    if (mmgr_line_finish(&line) == 0ULL)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("containers.folder-too-long"), .failed = 1});
-        return 0;
-    }
-    return EMBED_CALL(cli_project_commands.remote, CliProjectCfg, .address = far);
-}
-
-static int window_containers_is(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_window_containers_commands,
-                      .count = sizeof(s_window_containers_commands) / sizeof(s_window_containers_commands[0]));
-}
-
-static int window_containers_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const int read = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "containers-read");
-    if ((args->count == 0u) && !read)
-    {
-        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name) ? 1 : 2;
-    }
-    if (read || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "containers-type"))
-    {
-        if (!read)
-        {
-            const int pods = EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "pods");
-            if (!pods && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "docker"))
-            {
-                notice_post(&(NoticesCfg){.text = command_line_message("containers.type-needed"), .failed = 1});
-                return 2;
-            }
-            EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg,
-                       .kind = pods ? CLI_CONTAINERS_PODS : CLI_CONTAINERS_DOCKER);
-        }
-        else if (!EMBED_CALL(cli_containers_pane.read, CliContainersPaneCfg, .kind = 0u))
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("containers.refreshing"), .failed = 1});
-            return 2;
-        }
-        EMBED_CALL(window_containers_shown, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    const int logs = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "container-logs");
-    if (logs || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "container-terminal"))
-    {
-        return EMBED_CALL(window_containers_terminal, GuiWindowCtx, .window = window, .key = logs ? "logs" : "terminal",
-                          .words = args->words, .count = args->count)
-                   ? 1
-                   : 2;
-    }
-    const int run = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "container-run");
-    if (run || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "container-open"))
-    {
-        if (args->count == 1u)
-        {
-            return EMBED_CALL(window_words_rest_ask, GuiWindowCtx, .window = window, .name = name, .words = args->words)
-                       ? 1
-                       : 2;
-        }
-        const int done = run ? EMBED_CALL(window_containers_terminal, GuiWindowCtx, .window = window, .key = "run",
-                                          .words = args->words, .count = args->count)
-                             : EMBED_CALL(window_containers_folder, GuiWindowCtx, .words = args->words);
-        return done ? 1 : 2;
-    }
-    // a start, a stop or a restart: the act is the command's word after `container-`
-    const char *const act = name + sizeof("container-") - 1u;
-    if (!EMBED_CALL(cli_containers_pane.act, CliContainersPaneCfg, .act = act, .name = args->words[0]))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("containers.busy"), .failed = 1});
-        return 2;
-    }
-    EMBED_CALL(window_containers_shown, GuiWindowCtx, .window = window);
     return 1;
 }
 
@@ -8870,6 +8610,22 @@ static void window_tab_wish_done(const GuiWindowCtx *args)
     }
 }
 
+// What the commands of the tools ask of the window. The window draws the terminal as its tabs now are. It also tells the
+// quick open how many rows its box shows
+static void window_tool_wish_done(const GuiWindowCtx *args)
+{
+    const unsigned int wish = cli_tool_commands_wish_taken();
+    if ((wish & CLI_TOOL_WISH_TERMINAL) != 0u)
+    {
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
+    }
+    if ((wish & CLI_TOOL_WISH_QUICK) != 0u)
+    {
+        EMBED_CALL(cli_quick.step, CliQuickCfg,
+                   .displayed = EMBED_CALL(gui_quick.displayed, GuiQuickCfg, .frame = &args->window->frame));
+    }
+}
+
 // What the commands of folders and projects ask of the window. That is the box for the address of a far tree, whose
 // label and example come from the row of the command in the catalog. It is also the question of the trust, and the
 // plugins read again
@@ -8925,6 +8681,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window_wish_done(args, &wish);
     window_project_wish_done(args);
     window_tab_wish_done(args);
+    window_tool_wish_done(args);
     window_saved_done(window);
     window_opens_done(args);
     const unsigned int over = cli_view_commands_over_taken();
@@ -9302,156 +9059,6 @@ void gui_window_preferences_given(const GuiWindowCfg *args)
     window_frames_taken();
     window_preferences_given_called(args);
     window_frames_given();
-}
-
-// The profiler's commands. Profile File runs the Python file in the editor under the profiler, here
-// or on another machine, and Stop Profiling stops it. The Profile pane's rows open a function's file, and zoom in and
-// out
-
-// the profiler's commands that the window runs here
-static const char *const s_window_profile_commands[] = {
-    "profile", "profile-remote", "stop-profile", "profile-open", "profile-zoom", "profile-zoom-out", "profile-whole"};
-
-// The Profile pane shown at the work's foot where it is not
-EMBED_INLINE void window_profile_shown(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "profile");
-    // the tools are fewer than an int counts
-    if ((tool < g_tools_count) && (window->chrome.side_menu.panes->foot != (int)tool))
-    {
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
-    }
-    window->pending = 1;
-}
-
-// The file in the editor profiled, on the machine that `key` names as `user@host:folder` where it is not NULL. 1
-// where the profile began, else 0 with a notice that tells why
-EMBED_INLINE int window_profile_started(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    char path[PATH_MAX_LEN];
-    unsigned long long row = 0ULL;
-    if (!EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("profile.no-file"), .failed = 1});
-        return 0;
-    }
-    char language[NAME_MAX_LEN];
-    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = language) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "python", .cap = 8ULL}))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("profile.python-only"), .failed = 1});
-        return 0;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int started = EMBED_CALL(cli_profile_pane.start, CliProfilePaneCfg, .root = command_line_root(), .path = path,
-                                   .remote = args->key, .err_msg = &err_msg);
-    if (!started)
-    {
-        (void)mmgr_line_finish(&err_msg);
-        notice_post(&(NoticesCfg){.text = why, .failed = 1});
-    }
-    EMBED_CALL(window_profile_shown, GuiWindowCtx, .window = window);
-    return started;
-}
-
-// A function of the Profile pane, which `words`, `count` of them, name, opened at its line. 1, or 0 with a notice that
-// tells why
-EMBED_INLINE int window_profile_opened(const GuiWindowCtx *args)
-{
-    CliProfilePaneRow row;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_profile_pane.function, CliProfilePaneCfg, .words = args->words, .count = args->count,
-                    .row = &row, .err_msg = &err_msg))
-    {
-        (void)mmgr_line_finish(&err_msg);
-        notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        return 0;
-    }
-    if (!row.placed)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("profile.file-outside"), .failed = 1});
-        return 0;
-    }
-    const Position place = {row.line, 0ULL};
-    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = row.path, .place = &place);
-    return 1;
-}
-
-static int window_profile_is(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_window_profile_commands,
-                      .count = sizeof(s_window_profile_commands) / sizeof(s_window_profile_commands[0]));
-}
-
-static int window_profile_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile"))
-    {
-        return EMBED_CALL(window_profile_started, GuiWindowCtx, .window = window) ? 1 : 2;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile-remote"))
-    {
-        if (args->count == 0u)
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name) ? 1 : 2;
-        }
-        return EMBED_CALL(window_profile_started, GuiWindowCtx, .window = window, .key = args->words[0]) ? 1 : 2;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "stop-profile"))
-    {
-        CliProfilePaneStatus status;
-        EMBED_CALL(cli_profile_pane.status, CliProfilePaneCfg, .status_out = &status);
-        if (!status.running)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("profile.not-running"), .failed = 1});
-            return 2;
-        }
-        EMBED_CALL(cli_profile_pane.stop, CliProfilePaneCfg, .root = command_line_root());
-        window->pending = 1;
-        return 1;
-    }
-    if ((args->count == 0u) && (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile-open") ||
-                                EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile-zoom")))
-    {
-        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name) ? 1 : 2;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile-open"))
-    {
-        return EMBED_CALL(window_profile_opened, GuiWindowCtx, .window = window, .words = args->words,
-                          .count = args->count)
-                   ? 1
-                   : 2;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    int done = 1;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile-zoom"))
-    {
-        done = EMBED_CALL(cli_profile_pane.zoom, CliProfilePaneCfg, .words = args->words, .count = args->count,
-                          .err_msg = &err_msg);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile-zoom-out"))
-    {
-        done = EMBED_CALL(cli_profile_pane.zoom_out, CliProfilePaneCfg, .err_msg = &err_msg);
-    }
-    else
-    {
-        EMBED_CALL(cli_profile_pane.whole, CliProfilePaneCfg, .root = command_line_root());
-    }
-    if (!done)
-    {
-        (void)mmgr_line_finish(&err_msg);
-        notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        return 2;
-    }
-    EMBED_CALL(window_profile_shown, GuiWindowCtx, .window = window);
-    return 1;
 }
 
 // R2d, the skeleton editor and the game editor of reddo2d, started on a file. R2d is a program of its
@@ -10236,15 +9843,6 @@ static int window_print_run(const GuiWindowCtx *args)
                     : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.print-failed")),
         .failed = !printed});
     return 1;
-}
-
-// whether `name` is a command that the quick open reads, each with the box it opens
-static int window_quick_is(const GuiWindowCtx *args)
-{
-    static const char *const s_quick_commands[] = {
-        "palette", "file", "symbol", "line", "symbol-in-workspace", "quick-open", "quick-open-recent"};
-    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_quick_commands,
-                      .count = sizeof(s_quick_commands) / sizeof(s_quick_commands[0]));
 }
 
 // The formatter's line width of the editor's file read again where the file is not the one it is for. The file's
@@ -12303,6 +11901,8 @@ static void window_panes_follow(const GuiWindowCtx *args)
     const CliViewPanes now = *cli_view_panes();
     s_window_panes = now;
     window->minimized_asked = now.minimized;
+    window->displays_moved = now.displays;
+    window->closing = window->closing || (now.closes != before.closes);
     const TerminalPanel panel = terminal_tabs_panel();
     const int terminal = panel.open != window->terminal.panel.open;
     const int tabs = panel.open && (panel.tabs != window->terminal.panel.tabs);
