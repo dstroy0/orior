@@ -7068,6 +7068,89 @@ static void warnings_checked(Raster *raster, Work *work, const WindowFrame *fram
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// a press with Ctrl on the row of the constraint `name`, and its release
+static int constraint_added(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *name)
+{
+    const int answer =
+        EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                   .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, name), .mods = MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return answer;
+}
+
+// whether the row of the constraint `name` is in a selection of several
+static int constraint_selected(const char *name)
+{
+    return shown_read().tree[tree_row_found(REDDO2D_TREE_CONSTRAINT, name)].selected == 1u;
+}
+
+// Several constraints as the selection, and the paste of settings to each one of the same kind
+static void several_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_trio[] = "skeleton trio\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "bone root length 4\n"
+                                 "bone root.arm length 4\n"
+                                 "bone root.leg length 4\n"
+                                 "bone root.tail length 4\n"
+                                 "bone root.goal y 6 length 1\n"
+                                 "physics first bone root.arm rotate 0.5 inertia 0.25\n"
+                                 "physics second bone root.leg order 1\n"
+                                 "ik reach bones root.arm target root.goal order 2\n"
+                                 "physics third bone root.tail order 3\n"
+                                 "animation go\n"
+                                 "time 0\n"
+                                 "root.rotate(deg 0)\n"
+                                 "time 1\n"
+                                 "root.rotate(deg 0)\n"
+                                 "end\n";
+    file_written("skel/trio.skeleton", s_trio);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/trio.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/trio.skeleton", s_trio, 1ULL);
+    (void)editor_stepped(key, "skel/trio.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "first");
+    (void)key_typed(work, frame, glyphs, "Mod+C");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "second");
+    (void)constraint_added(work, frame, glyphs, "reach");
+    (void)constraint_added(work, frame, glyphs, "third");
+    cli_check(constraint_selected("second") && constraint_selected("reach") && constraint_selected("third") &&
+                  !constraint_selected("first") && constraint_shows("Inertia", "100"),
+              "Ctrl adds constraints to the selection, and the last one shows its properties");
+    cli_check((key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_EDITED) &&
+                  view_holds(key, "physics second bone root.leg order 1 rotate 0.5 inertia 0.25\n") &&
+                  view_holds(key, "physics third bone root.tail order 3 rotate 0.5 inertia 0.25\n") &&
+                  view_holds(key, "ik reach bones root.arm target root.goal order 2\n"),
+              "a paste goes to each selected constraint of the same kind");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "physics second bone root.leg order 1\n") &&
+                  view_holds(key, "physics third bone root.tail order 3\n"),
+              "one undo takes back the paste of each one");
+    (void)constraint_added(work, frame, glyphs, "third");
+    cli_check(constraint_selected("second") && constraint_selected("reach") && !constraint_selected("third"),
+              "Ctrl on a selected constraint takes it out");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "third");
+    cli_check(!constraint_selected("second") && !constraint_selected("reach") && constraint_shows("Inertia", "100"),
+              "a press alone selects one constraint alone");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "go"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/trio.skeleton");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "second");
+    (void)constraint_added(work, frame, glyphs, "third");
+    cli_check((shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) &&
+                  (key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_TAKEN) && constraint_shows("Inertia", "25"),
+              "in animate mode the paste is a change of each one");
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "second.inertia(0.25)\n") && view_holds(key, "third.inertia(0.25)\n"),
+              "K keys the change of each one");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -7193,6 +7276,7 @@ int program_main(int word_count, char **words)
     notes_checked(&raster, &work, &frame, &glyphs, palette);
     position_checked(&raster, &work, &frame, &glyphs, palette);
     warnings_checked(&raster, &work, &frame, &glyphs, palette);
+    several_checked(&work, &frame, &glyphs);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

@@ -1718,8 +1718,8 @@ int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args);
 // Copy of the settings of the picked constraint, 1 where there is one. With `on` 0 the copy goes, as another copy is
-// newer. The paste gives them to the picked constraint of the same kind, with its bones, its target and its order kept.
-// The answer is one of R2D_SKELETON_PASTE_*: NONE with nothing copied, or whether the text changed
+// newer. The paste gives them to each selected constraint of the same kind, with its bones, its target and its order
+// kept. The answer is one of R2D_SKELETON_PASTE_*: NONE with nothing copied, or whether the text changed
 int r2d_skeleton_constraint_copied(const R2dSkeletonEditorCfg *args);
 #define R2D_SKELETON_PASTE_NONE 0u
 #define R2D_SKELETON_PASTE_TAKEN 1u
@@ -1728,6 +1728,9 @@ unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args);
 // The row under Constraints of the annotation `to` of the row `at`, the count of the rows for none
 // (skeleton_editor_constraint_order.c)
 unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args);
+// The constraint of the row `at` put into the selection of constraints, or out of it. The answer is the row of the
+// constraint that then shows its properties, the count of the rows for none (skeleton_editor_constraint_picks.c)
+unsigned int r2d_skeleton_constraint_added(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1740,8 +1743,10 @@ typedef struct
     int (*copied)(const R2dSkeletonEditorCfg *args);
     unsigned int (*pasted)(const R2dSkeletonEditorCfg *args);
     unsigned int (*noted)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*added)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonConstraintNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled, copied, pasted, noted);
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, named, keyed, globaled, ordered, settled, copied, pasted, noted,
+                   added);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED = {
     .pressed = r2d_skeleton_constraint_pressed,
     .named = r2d_skeleton_constraint_named,
@@ -1752,6 +1757,7 @@ EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED
     .copied = r2d_skeleton_constraint_copied,
     .pasted = r2d_skeleton_constraint_pasted,
     .noted = r2d_skeleton_constraint_noted,
+    .added = r2d_skeleton_constraint_added,
 };
 
 // What the next press on a bone or on a `slot` gives a constraint. It is the target of a new one, a target, its bones,

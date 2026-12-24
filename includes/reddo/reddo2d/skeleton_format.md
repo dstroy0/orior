@@ -740,8 +740,9 @@ The tree shows the constraints in the order in which they apply, and a new one a
 a constraint up or down in the list, and the row Constraints has Reset. Reset puts a constraint after those that move
 its target or a bone over its bones. Both write the keys `order`.
 
-Ctrl+C copies the settings of the picked constraint, and Ctrl+V gives them to another one of the same kind. That one
-keeps its bones, its target and its order. In animate mode the pasted values are changes, which Auto Key or K keys.
+Ctrl with a press on a constraint in the tree puts it into the selection or out of it. Ctrl+C copies the settings of
+the constraint that shows its properties, and Ctrl+V gives them to each selected one of the same kind. Each one keeps
+its bones, its target and its order. In animate mode the pasted values are changes, which Auto Key or K keys.
 
 A bone that a constraint moves is hollow in the viewport, and each other bone with a length has a fill in its color. In
 the tree, a bone has a link for each constraint that moves it, and a target has a crosshair. A press on one of these

@@ -320,6 +320,18 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
         }
         return (moved != 0u) ? WORK_EDITED : WORK_TAKEN;
     }
+    if ((row < shown->rows) && (shown->tree[row].kind == REDDO2D_TREE_CONSTRAINT) && (shown->skin_adding == 0u) &&
+        ((args->work->mods & MOD_CONTROL) != 0u))
+    {
+        // Ctrl puts the constraint into the selection or out of it, and the cursor goes to one that is in it
+        const unsigned int picked = EMBED_CALL(r2d_skeleton_constraint.added, R2dSkeletonEditorCfg, .at = row);
+        if (picked >= shown->rows)
+        {
+            return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);
+        }
+        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[picked].line);
+        return WORK_CURSOR;
+    }
     EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
     // the mode of Add to Skin takes each press on a row
     if (shown->skin_adding != 0u)

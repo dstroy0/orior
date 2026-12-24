@@ -196,6 +196,7 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     editor->constraint_picked = constrains ? editor->tree_places[args->at] : REDDO2D_NONE;
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->constraint_name,
                .src = constrains ? editor->tree[args->at].name : "", .cap = REDDO2D_CHAIN_BYTES);
+    skeleton_editor_constraint_picks_alone();
     editor->slot_drawn = inside && (editor->tree[args->at].kind == REDDO2D_TREE_DRAWN);
     const int slot = editor->slot_drawn || (inside && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT));
     editor->slot_picked = slot ? editor->tree_places[args->at] : REDDO2D_NONE;

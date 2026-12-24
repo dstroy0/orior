@@ -915,6 +915,13 @@ void skeleton_editor_constraint_keying(void);
 int skeleton_editor_constraint_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
                                    unsigned int *any);
 void skeleton_editor_constraint_keyed(int written);
+// A bit for each selected constraint, by its place (skeleton_editor_constraint_picks.c). The next calls are in that
+// file too. They make the picked constraint the selection alone, find the places again in `skeleton` by the names, and
+// mark the rows of several in the tree
+unsigned long long skeleton_editor_constraint_picks(void);
+void skeleton_editor_constraint_picks_alone(void);
+void skeleton_editor_constraint_picks_followed(const Reddo2dSkeleton *skeleton);
+void skeleton_editor_constraint_picks_states(void);
 // The position `value` for the path constraint at the place `constraint`, whose statement is at the line `line` from 1.
 // Setup mode writes it. Animate mode holds it as a change, or keys it with Auto Key. `drag` is the step of undo. 1
 // where the text changed

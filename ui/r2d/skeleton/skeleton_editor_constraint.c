@@ -685,9 +685,8 @@ static int constraint_held_put(unsigned int constraint, unsigned int bits, int k
     return 0;
 }
 
-// The timelines of the bits `bits` of the picked constraint as changes, from the values of the read. They take a key
-// where Auto Key is on or `keys` is 1. 1 where the text changed
-static int constraint_changed(unsigned int bits, int keys)
+// the values of the timelines of the bits `bits` put from the read into the table of the changes
+static void constraint_amounts_held(unsigned int bits)
 {
     const ConstraintRead *const read = &s_constraint.read;
     for (unsigned int line = 0u; line < CONSTRAINT_TIMELINES; line += 1u)
@@ -701,7 +700,14 @@ static int constraint_changed(unsigned int bits, int keys)
             s_constraint.change[read->constraint][value] = (float)read->values[value];
         }
     }
-    return constraint_held_put(read->constraint, bits, keys, VIEW_DRAG_NONE);
+}
+
+// The timelines of the bits `bits` of the picked constraint as changes, from the values of the read. They take a key
+// where Auto Key is on or `keys` is 1. 1 where the text changed
+static int constraint_changed(unsigned int bits, int keys)
+{
+    constraint_amounts_held(bits);
+    return constraint_held_put(s_constraint.read.constraint, bits, keys, VIEW_DRAG_NONE);
 }
 
 int skeleton_editor_constraint_positioned(unsigned int constraint, unsigned int line, double value, unsigned int drag)
@@ -913,8 +919,9 @@ static int constraint_valued(const ConstraintRule *rule)
            (rule->type == R2D_SKELETON_CONSTRAINT_WORDS);
 }
 
-// the copied values that differ put into the statement of the picked constraint, as one step of undo
-static int constraint_pasted_setup(void)
+// The copied values that differ put into the statement of the picked constraint. `written` is 1 where the step of undo
+// has a write already, and the answer is 1 where it has one now
+static int constraint_pasted_setup(int written)
 {
     // each write reads the rows again, and thus the walk takes the rows and the values of now
     const ConstraintRule *rows[R2D_SKELETON_CONSTRAINT_ROWS];
@@ -922,7 +929,6 @@ static int constraint_pasted_setup(void)
     const unsigned int count = s_constraint.row_count;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = s_constraint.rows, .bytes = sizeof(rows));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = s_constraint.read.values, .bytes = sizeof(values));
-    int written = 0;
     int led = 0;
     for (unsigned int row = 0u; row < count; row += 1u)
     {
@@ -952,23 +958,10 @@ static int constraint_pasted_setup(void)
     return written;
 }
 
-unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args)
+// The copied values that differ made changes of the picked constraint, 1 where one differs
+static int constraint_pasted_change(void)
 {
-    (void)args;
-    constraint_followed();
-    if (!s_copied.held)
-    {
-        return R2D_SKELETON_PASTE_NONE;
-    }
     ConstraintRead *const read = &s_constraint.read;
-    if (!read->found || (read->kind != s_copied.kind))
-    {
-        return R2D_SKELETON_PASTE_TAKEN;
-    }
-    if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP)
-    {
-        return constraint_pasted_setup() ? R2D_SKELETON_PASTE_WRITTEN : R2D_SKELETON_PASTE_TAKEN;
-    }
     // a value with no timeline belongs to setup mode
     unsigned int bits = 0u;
     for (unsigned int row = 0u; row < s_constraint.row_count; row += 1u)
@@ -979,7 +972,48 @@ unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args)
         bits |= takes ? CONSTRAINT_BIT(rule->timeline) : 0u;
         read->values[rule->value] = takes ? s_copied.values[rule->value] : read->values[rule->value];
     }
-    return ((bits != 0u) && constraint_changed(bits, 0)) ? R2D_SKELETON_PASTE_WRITTEN : R2D_SKELETON_PASTE_TAKEN;
+    constraint_amounts_held(bits);
+    s_constraint.changed[read->constraint] |= bits;
+    s_constraint.keying[read->constraint] |= (g_skeleton_editor.auto_key != 0) ? bits : 0u;
+    return bits != 0u;
+}
+
+unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    if (!s_copied.held)
+    {
+        return R2D_SKELETON_PASTE_NONE;
+    }
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const int setup = editor->mode == R2D_SKELETON_EDITOR_SETUP;
+    const unsigned int picked = editor->constraint_picked;
+    const unsigned long long picks = skeleton_editor_constraint_picks();
+    int written = 0;
+    for (unsigned int at = 0u; at < REDDO2D_CONSTRAINTS; at += 1u)
+    {
+        if (((picks >> at) & 1ULL) == 0ULL)
+        {
+            continue;
+        }
+        // the read follows the picked constraint, and each selected one has its turn there
+        editor->constraint_picked = at;
+        constraint_followed();
+        if (s_constraint.read.found && (s_constraint.read.kind == s_copied.kind))
+        {
+            written = setup ? constraint_pasted_setup(written) : (constraint_pasted_change() || written);
+        }
+    }
+    editor->constraint_picked = picked;
+    if (!setup && written)
+    {
+        // each change then takes its key in one step of undo
+        editor->change_at = editor->at;
+        s_constraint.serial += 1ULL;
+        written = (editor->auto_key != 0) && skeleton_editor_visible_key(VIEW_DRAG_NONE);
+        skeleton_editor_frame_read();
+    }
+    return written ? R2D_SKELETON_PASTE_WRITTEN : R2D_SKELETON_PASTE_TAKEN;
 }
 
 int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args)

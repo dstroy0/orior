@@ -234,6 +234,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                               .constraints_shown = hidden ? editor->constraints_shown : NULL,
                               .every_skin = (unsigned int)(every_skin != 0));
     skeleton_editor_drawn_followed(skeleton);
+    skeleton_editor_constraint_picks_followed(skeleton);
     editor->group_row = REDDO2D_NONE;
     // the picked event keeps its pick by its name, and an edit of the text can move its place
     editor->event_picked = REDDO2D_NONE;
