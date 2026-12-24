@@ -65,8 +65,6 @@ typedef struct CliGradleScript
 extern const char *const g_cli_gradle_configurations[30];
 // what a `dependencies` block calls beside them
 extern const char *const g_cli_gradle_helpers[12];
-// the ends of the configurations that a source set or a build variant declares
-extern const char *const g_cli_gradle_suffixes[8];
 
 // each byte of the first `size` bytes of `text`, classed (gradle.c)
 void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args);

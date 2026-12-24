@@ -45,8 +45,6 @@ const char *const g_cli_gradle_configurations[30] = {"implementation",
 const char *const g_cli_gradle_helpers[12] = {"platform",     "enforcedPlatform", "project",       "files",
                                               "fileTree",     "gradleApi()",      "localGroovy()", "gradleTestKit()",
                                               "testFixtures", "constraints",      "components",    "modules"};
-const char *const g_cli_gradle_suffixes[8] = {"Implementation",      "Api",  "CompileOnly", "RuntimeOnly",
-                                              "AnnotationProcessor", "Kapt", "Ksp",         "CompileOnlyApi"};
 
 // what a build script names at its top
 static const char *const s_top[31] = {"plugins",

@@ -179,9 +179,6 @@ int cli_db_lite_interrupt(const CliDbErrMsgCtx *args);
 // the process ended (db_lite.c)
 void cli_db_lite_close(const CliDbErrMsgCtx *args);
 
-// the shim SQLite's process runs (db_lite_shim.c)
-extern const char g_cli_db_lite_shim[];
-
 // a tunnel opened through the ssh `through` names to `host`:`port`: 1, or 0 with the failure given; whether it is;
 // and it ended (db_tunnel.c)
 int cli_db_tunnel_open(const CliDbHostCtx *args);

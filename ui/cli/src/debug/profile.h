@@ -14,16 +14,13 @@
 //
 // A frame of a stack is the function's name, its file, and the line that it starts at. The file is a path under the
 // folder that the program ran in, where it is under it. A stack is its frames, the outermost first, each on a line of
-// its own (cli_profile.c, profile_shim.c)
+// its own (cli_profile.c)
 #ifndef PROFILE_H
 #define PROFILE_H
 #include "../tests/test_runs.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliProfileCfg CliProfileCfg;
-
-// the shim the program runs under (profile_shim.c)
-extern const char g_cli_profile_shim[];
 
 // the Python file at `file`, a path under `root`, profiled. That is on this machine, or on the machine that `remote`
 // names as `user@host:folder`, in that folder, by the same path. The call first stops any running profile. What it

@@ -13,6 +13,11 @@
 
 #include "../../../../includes/text/text.h"
 
+// the first words of the properties that Maven, Java and the system give a POM
+static const char *const s_input_heads[16] = {"project", "pom",     "env",      "settings",  "java", "os",
+                                              "user",    "maven",   "file",     "line",      "path", "sun",
+                                              "session", "basedir", "revision", "changelist"};
+
 // A POM read as a parent or as the user's settings: its bytes, mapped, and their size. The bytes are NULL where it is
 // not there or is larger than CLI_MAVEN_POM_TEXT
 typedef struct
@@ -181,9 +186,8 @@ int cli_maven_free(const CliMavenSizeNameCtx *args)
     const unsigned long long first = (dot != NULL) ? (unsigned long long)(dot - args->name) : args->size;
     for (unsigned int at = 0u; at < 16u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_input_heads[at], .cap = POOL_BYTES}) == first) &&
-            (memor.cmp(&(MemoriaCfg){
-                 .src = g_cli_maven_input_heads[at], .other = args->name, .bytes = (embed_word)first}) == 0))
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_input_heads[at], .cap = POOL_BYTES}) == first) &&
+            (memor.cmp(&(MemoriaCfg){.src = s_input_heads[at], .other = args->name, .bytes = (embed_word)first}) == 0))
         {
             return 1;
         }

@@ -39,14 +39,6 @@ typedef struct SconsFile
     unsigned char *class_of;
 } SconsFile;
 
-// the names that SCons gives an SConstruct and an SConscript, and an environment's methods. Also the construction
-// variables that an environment usually contains, and the calls whose keyword arguments are construction variables
-// (scons.c)
-extern const char *const g_cli_scons_globals[76];
-extern const char *const g_cli_scons_methods[52];
-extern const char *const g_cli_scons_variables[44];
-extern const char *const g_cli_scons_setters[16];
-
 // `size` bytes of a file read into `file_out`, its bytes classed into `class_of`, sized for `size`: 1, or 0 where it
 // is larger than CLI_SCONS_TEXT (scons.c)
 int cli_scons_read(const CliSconsTextSizeClassOfCtx *args);

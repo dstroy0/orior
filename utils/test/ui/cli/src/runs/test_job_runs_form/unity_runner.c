@@ -84,7 +84,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/runs/test_job_runs_form/test_job_runs_form.c");
-  run_test(test_the_form_takes_typed_values_and_choices_and_fills_the_defaults, "test_the_form_takes_typed_values_and_choices_and_fills_the_defaults", 132);
+  run_test(test_the_form_takes_typed_values_and_choices_and_fills_the_defaults, "test_the_form_takes_typed_values_and_choices_and_fills_the_defaults", 118);
 
   return UNITY_END();
 }

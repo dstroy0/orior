@@ -20,7 +20,7 @@
 // On a connection marked as one that matters, a statement that writes asks to confirm. Else, as the reader sets it, the
 // connection opens read-only and the server refuses a write. The code records each statement run in its connection's
 // history in orior's own folder. The code writes what a call gives as JSON, as the window reads it. The sources are
-// these (db_config.c, db_open.c, db_link.c, db_lite.c, db_lite_shim.c, db_tunnel.c, db_run.c, db_results.c,
+// these (db_config.c, db_open.c, db_link.c, db_lite.c, db_tunnel.c, db_run.c, db_results.c,
 // db_export.c, db_children.c, db_history.c, windows_keychain.c, posix_keychain.c, linux_keychain.c, macos_keychain.c)
 #ifndef DB_H
 #define DB_H

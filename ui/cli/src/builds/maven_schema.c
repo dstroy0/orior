@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // maven_schema.c: what a POM's elements may contain, and the words that its values take. That is the children that each
 // element may contain. An element inside a `configuration` or a `properties` is its plugin's or its reader's, and the
-// call does not check it. Also the scopes that a dependency takes, the phases of Maven's lifecycles, and the packagings
-// and types. Then the properties that a POM's `<properties>` usually sets. Last, the first words of the properties that
-// Maven, Java and the system give a POM, and those it can name of its project
+// call does not check it. Also the scopes that a dependency takes, and the phases of Maven's lifecycles
 #include "maven_internal.h"
 
 const char *const g_cli_maven_scopes[6] = {"compile", "provided", "runtime", "test", "system", "import"};
@@ -37,24 +35,6 @@ const char *const g_cli_maven_phases[29] = {"pre-clean",
                                             "pre-site",
                                             "site",
                                             "post-site"};
-const char *const g_cli_maven_packagings[8] = {"jar", "war", "ear", "pom", "maven-plugin", "ejb", "rar", "bundle"};
-const char *const g_cli_maven_types[7] = {"jar", "war", "pom", "test-jar", "ejb-client", "zip", "maven-plugin"};
-const char *const g_cli_maven_booleans[2] = {"true", "false"};
-const char *const g_cli_maven_common_properties[6] = {"maven.compiler.release",
-                                                      "maven.compiler.source",
-                                                      "maven.compiler.target",
-                                                      "project.build.sourceEncoding",
-                                                      "project.reporting.outputEncoding",
-                                                      "maven.compiler.encoding"};
-const char *const g_cli_maven_input_heads[16] = {"project", "pom",     "env",      "settings",  "java", "os",
-                                                 "user",    "maven",   "file",     "line",      "path", "sun",
-                                                 "session", "basedir", "revision", "changelist"};
-const char *const g_cli_maven_project_properties[11] = {"project.groupId",         "project.artifactId",
-                                                        "project.version",         "project.name",
-                                                        "project.basedir",         "project.baseUri",
-                                                        "project.build.directory", "project.build.outputDirectory",
-                                                        "project.build.finalName", "project.build.sourceDirectory",
-                                                        "project.parent.version"};
 
 // the children each element may contain, its name first and a NULL after the last child
 static const char *const s_schema[][31] = {

@@ -95,10 +95,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_recv/test_servers_recv.c");
-  run_test(test_a_setting_orior_does_not_send_is_left_to_the_servers_default, "test_a_setting_orior_does_not_send_is_left_to_the_servers_default", 119);
-  run_test(test_the_settings_on_by_default_stay_on, "test_the_settings_on_by_default_stay_on", 124);
-  run_test(test_pythons_analysis_is_alike_either_way, "test_pythons_analysis_is_alike_either_way", 140);
-  run_test(test_an_edit_the_server_requests_is_applied_and_passed_on, "test_an_edit_the_server_requests_is_applied_and_passed_on", 163);
+  run_test(test_a_setting_orior_does_not_send_is_left_to_the_servers_default, "test_a_setting_orior_does_not_send_is_left_to_the_servers_default", 107);
+  run_test(test_the_settings_on_by_default_stay_on, "test_the_settings_on_by_default_stay_on", 112);
+  run_test(test_pythons_analysis_is_alike_either_way, "test_pythons_analysis_is_alike_either_way", 128);
+  run_test(test_an_edit_the_server_requests_is_applied_and_passed_on, "test_an_edit_the_server_requests_is_applied_and_passed_on", 151);
 
   return UNITY_END();
 }

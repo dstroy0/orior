@@ -12,6 +12,77 @@
 #include "../tests/test_runs.h"
 #include "db_internal.h"
 
+// the shim of SQLite, a program of Python. It reads one request a line and answers one a line, in JSON. A thread of
+// its own takes an interrupt to the statement that runs
+static const char s_shim[] =
+    "import json, queue, sqlite3, sys, threading, urllib.parse\n"
+    "\n"
+    "conn = None\n"
+    "cursor = None\n"
+    "jobs = queue.Queue()\n"
+    "\n"
+    "def emit(value):\n"
+    "    sys.stdout.write(json.dumps(value) + \"\\n\")\n"
+    "    sys.stdout.flush()\n"
+    "\n"
+    "def read():\n"
+    "    for line in sys.stdin:\n"
+    "        request = json.loads(line)\n"
+    "        if \"interrupt\" in request:\n"
+    "            if conn is not None:\n"
+    "                conn.interrupt()\n"
+    "            continue\n"
+    "        jobs.put(request)\n"
+    "    jobs.put(None)\n"
+    "\n"
+    "def displayed(value):\n"
+    "    if value is None:\n"
+    "        return None\n"
+    "    if isinstance(value, bytes):\n"
+    "        return \"0x\" + value[:256].hex().upper() + (\"\xE2\x80\xA6 (%d bytes)\" % len(value) if len(value) > 256 "
+    "else \"\")\n"
+    "    return str(value)\n"
+    "\n"
+    "threading.Thread(target=read, daemon=True).start()\n"
+    "while True:\n"
+    "    request = jobs.get()\n"
+    "    if request is None:\n"
+    "        break\n"
+    "    try:\n"
+    "        if \"open\" in request:\n"
+    "            uri = \"file:\" + urllib.parse.quote(request[\"open\"]) + (\"?mode=ro\" if request.get(\"readonly\") "
+    "else "
+    "\"?mode=rwc\")\n"
+    "            conn = sqlite3.connect(uri, uri=True, isolation_level=None, check_same_thread=False)\n"
+    "            emit({\"version\": sqlite3.sqlite_version, \"tx\": False})\n"
+    "        elif \"start\" in request:\n"
+    "            cursor = conn.execute(request[\"start\"])\n"
+    "            if cursor.description is None:\n"
+    "                count = cursor.rowcount\n"
+    "                cursor = None\n"
+    "                emit({\"done\": \"%d row%s affected\" % (count, \"\" if count == 1 else \"s\") if count >= 0 else "
+    "\"\", \"tx\": conn.in_transaction})\n"
+    "            else:\n"
+    "                emit({\"columns\": [one[0] for one in cursor.description], \"tx\": conn.in_transaction})\n"
+    "        elif \"rows\" in request:\n"
+    "            rows = cursor.fetchmany(request[\"rows\"]) if cursor is not None else []\n"
+    "            types = [None] * (len(rows[0]) if rows else 0)\n"
+    "            for row in rows:\n"
+    "                for at, value in enumerate(row):\n"
+    "                    if types[at] is None and value is not None:\n"
+    "                        types[at] = type(value).__name__\n"
+    "            done = cursor is None or len(rows) < request[\"rows\"]\n"
+    "            if done:\n"
+    "                cursor = None\n"
+    "            emit({\"rows\": [[displayed(value) for value in row] for row in rows], \"types\": types, \"done\": "
+    "done, "
+    "\"tx\": conn.in_transaction})\n"
+    "    except sqlite3.Error as error:\n"
+    "        cursor = None\n"
+    "        emit({\"error\": str(error), \"code\": type(error).__name__, \"tx\": conn.in_transaction if conn is not "
+    "None "
+    "else False})\n";
+
 // The records of the databases, one for each database open at once, and the stamp of each place's grant. A record
 // holds its child process. Thus the records stay fixed outside the pool, where they punch no hole in the persistent
 // tier. The holder of a place alone reads and writes its record and its stamp
@@ -186,9 +257,8 @@ EMBED_INLINE int lite_shim_run(const DbLiteCtx *args)
     {
         s_shim_written =
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder) &&
-            EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
-                       .bytes = g_cli_db_lite_shim,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_db_lite_shim, .cap = POOL_BYTES}));
+            EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = s_shim,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = s_shim, .cap = POOL_BYTES}));
     }
     const int written = s_shim_written;
     return written;

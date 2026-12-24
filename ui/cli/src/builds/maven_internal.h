@@ -125,17 +125,9 @@ const char *const *cli_maven_schema(const CliMavenSizeNameCtx *args);
 // whether a character goes in an element's name
 int cli_xml_name_character(const CliMavenCtx *args);
 
-// The scopes of a dependency, the phases of the lifecycles of Maven, the packagings and types, and the booleans. Then
-// the properties that the `<properties>` of a POM usually sets. Last, the first words of the properties that Maven,
-// Java and the system give a POM, and the properties of its project (maven_schema.c)
+// the scopes of a dependency, and the phases of the lifecycles of Maven (maven_schema.c)
 extern const char *const g_cli_maven_scopes[6];
 extern const char *const g_cli_maven_phases[29];
-extern const char *const g_cli_maven_packagings[8];
-extern const char *const g_cli_maven_types[7];
-extern const char *const g_cli_maven_booleans[2];
-extern const char *const g_cli_maven_common_properties[6];
-extern const char *const g_cli_maven_input_heads[16];
-extern const char *const g_cli_maven_project_properties[11];
 
 // the max properties of a POM and its parents, the max dependencies their management gives a version, and the bytes
 // they take

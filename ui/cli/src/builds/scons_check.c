@@ -17,6 +17,127 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
+// the names that SCons gives an SConstruct and an SConscript
+static const char *const s_globals[76] = {"Environment",
+                                          "DefaultEnvironment",
+                                          "Program",
+                                          "Library",
+                                          "StaticLibrary",
+                                          "SharedLibrary",
+                                          "LoadableModule",
+                                          "Object",
+                                          "StaticObject",
+                                          "SharedObject",
+                                          "Command",
+                                          "Default",
+                                          "Alias",
+                                          "AlwaysBuild",
+                                          "Depends",
+                                          "Ignore",
+                                          "Requires",
+                                          "Install",
+                                          "InstallAs",
+                                          "Glob",
+                                          "Split",
+                                          "SConscript",
+                                          "Import",
+                                          "Export",
+                                          "Return",
+                                          "Help",
+                                          "AddOption",
+                                          "GetOption",
+                                          "SetOption",
+                                          "ARGUMENTS",
+                                          "ARGLIST",
+                                          "BUILD_TARGETS",
+                                          "COMMAND_LINE_TARGETS",
+                                          "DEFAULT_TARGETS",
+                                          "Dir",
+                                          "File",
+                                          "Entry",
+                                          "Clean",
+                                          "NoClean",
+                                          "Precious",
+                                          "SideEffect",
+                                          "Variables",
+                                          "BoolVariable",
+                                          "EnumVariable",
+                                          "ListVariable",
+                                          "PathVariable",
+                                          "PackageVariable",
+                                          "Builder",
+                                          "Action",
+                                          "Scanner",
+                                          "Configure",
+                                          "Exit",
+                                          "EnsurePythonVersion",
+                                          "EnsureSConsVersion",
+                                          "Decider",
+                                          "CacheDir",
+                                          "VariantDir",
+                                          "Repository",
+                                          "SConsignFile",
+                                          "Tool",
+                                          "WhereIs",
+                                          "Platform",
+                                          "Execute",
+                                          "Flatten",
+                                          "Mkdir",
+                                          "Copy",
+                                          "Delete",
+                                          "Move",
+                                          "Touch",
+                                          "Chmod",
+                                          "Literal",
+                                          "Value",
+                                          "GetLaunchDir",
+                                          "Progress",
+                                          "FindFile",
+                                          "Local"};
+
+// the methods of an environment
+static const char *const s_methods[52] = {"Append",        "AppendUnique",
+                                          "AppendENVPath", "Prepend",
+                                          "PrependUnique", "PrependENVPath",
+                                          "Replace",       "Clone",
+                                          "Dictionary",    "Detect",
+                                          "Dump",          "Glob",
+                                          "MergeFlags",    "ParseConfig",
+                                          "ParseFlags",    "SetDefault",
+                                          "subst",         "Tool",
+                                          "WhereIs",       "Alias",
+                                          "AlwaysBuild",   "Command",
+                                          "Default",       "Depends",
+                                          "Ignore",        "Install",
+                                          "InstallAs",     "Program",
+                                          "Library",       "StaticLibrary",
+                                          "SharedLibrary", "LoadableModule",
+                                          "Object",        "StaticObject",
+                                          "SharedObject",  "SConscript",
+                                          "Split",         "Dir",
+                                          "File",          "Entry",
+                                          "Clean",         "Precious",
+                                          "SideEffect",    "VariantDir",
+                                          "CacheDir",      "Decider",
+                                          "Requires",      "NoClean",
+                                          "Execute",       "Configure",
+                                          "Help",          "get"};
+
+// the construction variables that an environment usually contains
+static const char *const s_variables[44] = {
+    "CC",         "CXX",        "CFLAGS",     "CCFLAGS",     "CXXFLAGS",    "CPPFLAGS",     "CPPPATH",     "CPPDEFINES",
+    "LIBS",       "LIBPATH",    "LINKFLAGS",  "LINK",        "AR",          "AS",           "ASFLAGS",     "RANLIB",
+    "SHCC",       "SHCXX",      "SHCCFLAGS",  "SHCXXFLAGS",  "SHLINKFLAGS", "SHLIBPREFIX",  "SHLIBSUFFIX", "LIBPREFIX",
+    "LIBSUFFIX",  "PROGPREFIX", "PROGSUFFIX", "OBJPREFIX",   "OBJSUFFIX",   "ENV",          "TOOLS",       "BUILDERS",
+    "PLATFORM",   "FRAMEWORKS", "RPATH",      "TARGET_ARCH", "HOST_ARCH",   "MSVC_VERSION", "CCCOMSTR",    "CXXCOMSTR",
+    "LINKCOMSTR", "ARCOMSTR",   "tools",      "toolpath"};
+
+// the calls whose keyword arguments are construction variables
+static const char *const s_setters[16] = {"Environment",   "Append",       "AppendUnique",  "Prepend",
+                                          "PrependUnique", "Replace",      "Clone",         "SetDefault",
+                                          "Program",       "Library",      "StaticLibrary", "SharedLibrary",
+                                          "Object",        "StaticObject", "SharedObject",  "LoadableModule"};
+
 // The max names a file imports, and the max names exported matched to them with the bytes they take. Then the max
 // files the check reads for what they export, and the max bytes of one read
 #define CLI_SCONS_IMPORTS 4096u
@@ -377,8 +498,8 @@ void cli_scons_free(const CliSconsTextSizeContextCtx *args)
     void *context = args->context;
     for (unsigned int at = 0u; at < 76u; at += 1u)
     {
-        EMBED_CALL(each, EachNameSizeCfg, .context = context, .name = g_cli_scons_globals[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_scons_globals[at], .cap = POOL_BYTES}));
+        EMBED_CALL(each, EachNameSizeCfg, .context = context, .name = s_globals[at],
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = s_globals[at], .cap = POOL_BYTES}));
     }
     SconsFile file = {NULL, 0ULL, NULL};
     unsigned char *const class_of =
@@ -453,8 +574,8 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
                                          .size = opened - line_start);
         if ((opened > line_start) && (text[opened - 1u] == '['))
         {
-            EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
-                       .words = g_cli_scons_variables, .count = 44u, .type = "property",
+            EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items, .words = s_variables,
+                       .count = 44u, .type = "property",
                        .detail = command_line_message("scons-check.construction-variable"));
         }
         return;
@@ -465,8 +586,8 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
     }
     if (memor.chr(&(MemoriaCfg){.src = text + token, .val = '.', .bytes = (embed_word)(at - token)}) != NULL)
     {
-        EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
-                   .words = g_cli_scons_methods, .count = 52u, .type = "function", .detail = "environment");
+        EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items, .words = s_methods,
+                   .count = 52u, .type = "function", .detail = "environment");
         return;
     }
     const unsigned long long open = EMBED_CALL(check_call_open, SconsCheckCtx, .end = token, .file = args->file);
@@ -484,21 +605,19 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
                                       .size = token - since) == token - since);
         for (unsigned int one = 0u; blank && (one < 16u); one += 1u)
         {
-            if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_scons_setters[one], .cap = POOL_BYTES}) ==
-                 name_end - name) &&
-                (memor.cmp(&(MemoriaCfg){.src = g_cli_scons_setters[one],
-                                         .other = text + name,
-                                         .bytes = (embed_word)(name_end - name)}) == 0))
+            if ((cellul.len(&(CatenaFinitaCfg){.src = s_setters[one], .cap = POOL_BYTES}) == name_end - name) &&
+                (memor.cmp(&(MemoriaCfg){
+                     .src = s_setters[one], .other = text + name, .bytes = (embed_word)(name_end - name)}) == 0))
             {
                 EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
-                           .words = g_cli_scons_variables, .count = 44u, .type = "property",
+                           .words = s_variables, .count = 44u, .type = "property",
                            .detail = command_line_message("scons-check.construction-variable"));
             }
         }
     }
     for (unsigned int one = 0u; one < 76u; one += 1u)
     {
-        const char *const global = g_cli_scons_globals[one];
+        const char *const global = s_globals[one];
         int upper = 1;
         upper =
             EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = global, .at = 0ULL,

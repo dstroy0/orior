@@ -10,6 +10,10 @@
 
 #include "../../../../includes/text/text.h"
 
+// the ends of the configurations that a source set or a build variant declares
+static const char *const s_suffixes[8] = {"Implementation",      "Api",  "CompileOnly", "RuntimeOnly",
+                                          "AnnotationProcessor", "Kapt", "Ksp",         "CompileOnlyApi"};
+
 int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
 {
     for (unsigned int at = 0u; at < 30u; at += 1u)
@@ -48,10 +52,10 @@ int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
     }
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_suffixes[at], .cap = POOL_BYTES});
-        if ((args->size > length) && (memor.cmp(&(MemoriaCfg){.src = args->word_text + args->size - length,
-                                                              .other = g_cli_gradle_suffixes[at],
-                                                              .bytes = length}) == 0))
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = s_suffixes[at], .cap = POOL_BYTES});
+        if ((args->size > length) &&
+            (memor.cmp(&(MemoriaCfg){
+                 .src = args->word_text + args->size - length, .other = s_suffixes[at], .bytes = length}) == 0))
         {
             return 1;
         }

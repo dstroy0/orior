@@ -113,15 +113,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_arguments/test_debug_arguments.c");
-  run_test(test_launch_arguments_read_the_program_and_the_folder, "test_launch_arguments_read_the_program_and_the_folder", 62);
-  run_test(test_a_number_filled_in_is_a_number, "test_a_number_filled_in_is_a_number", 79);
-  run_test(test_breakpoints_retain_their_conditions_counts_and_messages, "test_breakpoints_retain_their_conditions_counts_and_messages", 93);
-  run_test(test_a_session_accepts_the_files_of_its_language, "test_a_session_accepts_the_files_of_its_language", 107);
-  run_test(test_memory_comes_as_base64, "test_memory_comes_as_base64", 117);
-  run_test(test_every_byte_of_memory_comes_through_base64, "test_every_byte_of_memory_comes_through_base64", 125);
-  run_test(test_debugpy_steps_only_in_the_users_code, "test_debugpy_steps_only_in_the_users_code", 134);
-  run_test(test_debugpy_skips_a_module_or_a_path, "test_debugpy_skips_a_module_or_a_path", 149);
-  run_test(test_lldb_avoids_the_patterns_it_is_sent, "test_lldb_avoids_the_patterns_it_is_sent", 163);
+  run_test(test_launch_arguments_read_the_program_and_the_folder, "test_launch_arguments_read_the_program_and_the_folder", 55);
+  run_test(test_a_number_filled_in_is_a_number, "test_a_number_filled_in_is_a_number", 72);
+  run_test(test_breakpoints_retain_their_conditions_counts_and_messages, "test_breakpoints_retain_their_conditions_counts_and_messages", 86);
+  run_test(test_a_session_accepts_the_files_of_its_language, "test_a_session_accepts_the_files_of_its_language", 100);
+  run_test(test_memory_comes_as_base64, "test_memory_comes_as_base64", 110);
+  run_test(test_every_byte_of_memory_comes_through_base64, "test_every_byte_of_memory_comes_through_base64", 118);
+  run_test(test_debugpy_steps_only_in_the_users_code, "test_debugpy_steps_only_in_the_users_code", 127);
+  run_test(test_debugpy_skips_a_module_or_a_path, "test_debugpy_skips_a_module_or_a_path", 142);
+  run_test(test_lldb_avoids_the_patterns_it_is_sent, "test_lldb_avoids_the_patterns_it_is_sent", 156);
 
   return UNITY_END();
 }

@@ -89,7 +89,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_cli_profile/test_cli_profile.c");
-  run_test(test_a_profile_reports_what_the_program_wrote_and_then_its_end, "test_a_profile_reports_what_the_program_wrote_and_then_its_end", 135);
+  run_test(test_a_profile_reports_what_the_program_wrote_and_then_its_end, "test_a_profile_reports_what_the_program_wrote_and_then_its_end", 128);
 
   return UNITY_END();
 }

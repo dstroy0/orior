@@ -86,7 +86,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_launch/test_servers_launch.c");
-  run_test(test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order, "test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order", 83);
+  run_test(test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order, "test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order", 71);
 
   return UNITY_END();
 }

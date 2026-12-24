@@ -89,7 +89,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_bytecode/test_debug_bytecode.c");
-  run_test(test_a_functions_bytecode_is_read_with_its_name_and_lines, "test_a_functions_bytecode_is_read_with_its_name_and_lines", 32);
+  run_test(test_a_functions_bytecode_is_read_with_its_name_and_lines, "test_a_functions_bytecode_is_read_with_its_name_and_lines", 25);
 
   return UNITY_END();
 }

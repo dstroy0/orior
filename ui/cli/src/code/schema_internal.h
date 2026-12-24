@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // schema_internal.h: what the schemas' reader shares. That is a JSON file read with the place of each of its values,
 // and what stopped its read. Also the schemas that a check reaches, each by its URL or its path, stored as JSON trees.
-// Also the check of a file's values against them (schema.c, schema_read.c, schema_bundled.c, schema_store.c,
+// Also the check of a file's values against them (schema.c, schema_read.c, schema_store.c,
 // schema_resolve.c, schema_check.c, schema_values.c, schema_bounds.c, schema_array.c, schema_object.c,
 // schema_complete.c, schema_offer.c)
 #ifndef SCHEMA_INTERNAL_H
@@ -126,9 +126,6 @@ void cli_schema_read(const CliSchemaReadTextCtx *args);
 const char *cli_schema_text(const CliSchemaReadAtCtx *args);
 // the type that a value is of as a schema names it, `integer` for a number with no fraction (schema_values.c)
 const char *cli_schema_type(const CliSchemaCtx *args);
-
-// the meta-schemas impero bundles, each its URL with no scheme and no `#` and its text (schema_bundled.c)
-extern const char *const g_cli_schema_bundled[5][2];
 
 // the max documents that a check reaches, and those that it could not find. Also the values and bytes that the code
 // takes their tree with, and the deepest that the code checks a value

@@ -12,6 +12,31 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
+// the packagings of a POM
+static const char *const s_packagings[8] = {"jar", "war", "ear", "pom", "maven-plugin", "ejb", "rar", "bundle"};
+
+// the types of a dependency
+static const char *const s_types[7] = {"jar", "war", "pom", "test-jar", "ejb-client", "zip", "maven-plugin"};
+
+// the two values of an element that is on or off
+static const char *const s_booleans[2] = {"true", "false"};
+
+// the properties that the `<properties>` of a POM usually sets
+static const char *const s_common_properties[6] = {"maven.compiler.release",
+                                                   "maven.compiler.source",
+                                                   "maven.compiler.target",
+                                                   "project.build.sourceEncoding",
+                                                   "project.reporting.outputEncoding",
+                                                   "maven.compiler.encoding"};
+
+// the properties of its project that a POM can name
+static const char *const s_project_properties[11] = {"project.groupId",         "project.artifactId",
+                                                     "project.version",         "project.name",
+                                                     "project.basedir",         "project.baseUri",
+                                                     "project.build.directory", "project.build.outputDirectory",
+                                                     "project.build.finalName", "project.build.sourceDirectory",
+                                                     "project.parent.version"};
+
 // the max folders of the local repository offered, and the bytes their names take
 #define CLI_MAVEN_FOLDERS 4096u
 #define CLI_MAVEN_FOLDERS_TEXT (1u << 20u)
@@ -76,9 +101,8 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
     for (unsigned int at = 0u; at < 11u; at += 1u)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
-                   .token_size = token_size, .value = g_cli_maven_project_properties[at],
-                   .value_size =
-                       cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_project_properties[at], .cap = POOL_BYTES}),
+                   .token_size = token_size, .value = s_project_properties[at],
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = s_project_properties[at], .cap = POOL_BYTES}),
                    .type = "constant", .detail = "Maven", .detail_size = 5u);
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
@@ -134,7 +158,7 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
     if (EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx, .xml = args->xml, .element = open,
                    .name = "properties"))
     {
-        names = g_cli_maven_common_properties;
+        names = s_common_properties;
         count = 6u;
         mmgr_line_put(&detail, "property");
     }
@@ -345,10 +369,10 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
         const char *name;
         const char *const *list;
         unsigned int count;
-    } s_lists[8] = {{"scope", g_cli_maven_scopes, 6u},         {"phase", g_cli_maven_phases, 29u},
-                    {"packaging", g_cli_maven_packagings, 8u}, {"type", g_cli_maven_types, 7u},
-                    {"modelVersion", s_version, 1u},           {"updatePolicy", s_update, 4u},
-                    {"checksumPolicy", s_checksum, 3u},        {"layout", s_layout, 2u}};
+    } s_lists[8] = {{"scope", g_cli_maven_scopes, 6u},  {"phase", g_cli_maven_phases, 29u},
+                    {"packaging", s_packagings, 8u},    {"type", s_types, 7u},
+                    {"modelVersion", s_version, 1u},    {"updatePolicy", s_update, 4u},
+                    {"checksumPolicy", s_checksum, 3u}, {"layout", s_layout, 2u}};
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         if ((cellul.len(&(CatenaFinitaCfg){.src = s_lists[at].name, .cap = POOL_BYTES}) == args->size) &&
@@ -360,7 +384,7 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
         if ((cellul.len(&(CatenaFinitaCfg){.src = s_boolean_names[at], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = s_boolean_names[at], .other = name, .bytes = (embed_word)args->size}) == 0))
         {
-            list = g_cli_maven_booleans;
+            list = s_booleans;
             count = 2u;
         }
     }
