@@ -52,7 +52,7 @@ unsigned int toolchains_manifest(const ToolchainsJsonNodesMoreCfg *args)
     // the program's own bytes are toolchains.json's text, and the call maps the reader's file to read it
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json_out,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const char *const bundled_text = (const char *)g_toolchains_json;
+    const char *const bundled_text = (const char *)bundled_toolchains_json();
     char path[PATH_MAX_LEN];
     unsigned long long added_size = 0ULL;
     const unsigned char *added_text = NULL;
@@ -68,7 +68,7 @@ unsigned int toolchains_manifest(const ToolchainsJsonNodesMoreCfg *args)
     }
     // the tree one cell sized to both texts' tokens and bytes and the array stored, the tokens one cell for the larger
     const unsigned int bundled_tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
-                                                   .text = bundled_text, .size = g_toolchains_json_size) +
+                                                   .text = bundled_text, .size = bundled_toolchains_json_size()) +
                                         1u;
     const unsigned int added_tokens = (added_text != NULL)
                                           ? (EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
@@ -82,13 +82,13 @@ unsigned int toolchains_manifest(const ToolchainsJsonNodesMoreCfg *args)
         (tokens != NULL) &&
         EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
                    .nodes_max = bundled_tokens + added_tokens + 1u + args->nodes_more,
-                   .text_max = g_toolchains_json_size + added_size + 1ULL + args->text_more,
+                   .text_max = bundled_toolchains_json_size() + added_size + 1ULL + args->text_more,
                    .owner = g_toolchains_owner);
     char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int bundled =
         reserved ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
-                              .json = args->json_out, .text = bundled_text, .size = g_toolchains_json_size,
+                              .json = args->json_out, .text = bundled_text, .size = bundled_toolchains_json_size(),
                               .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg)
                  : JSON_NONE;
     const unsigned int tools = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,

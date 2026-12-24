@@ -35,8 +35,8 @@
 #include "embed_dispatch_layout.h"
 
 // the bytes of toolchains.json in the program (plugins_bundled.c, which the build writes)
-extern const unsigned char g_toolchains_json[];
-extern const unsigned long long g_toolchains_json_size;
+const unsigned char *bundled_toolchains_json(void);
+unsigned long long bundled_toolchains_json_size(void);
 
 // the max folders a PATH contains as impero reads it, and the max bytes of a PATH
 #define PATH_FOLDERS 512u

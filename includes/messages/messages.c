@@ -362,11 +362,11 @@ static void messages_file_each(void *context, const char *name, int folder)
 // both have a tag, the two become one locale with the catalog and the file
 EMBED_INLINE void messages_locales_made(void)
 {
-    for (unsigned int at = 0u; at < g_messages_count; at += 1u)
+    for (unsigned int at = 0u; at < bundled_messages_count(); at += 1u)
     {
-        messages_locale_put(g_messages[at].tag,
-                            cellul.len(&(CatenaFinitaCfg){.src = g_messages[at].tag, .cap = MESSAGES_TAG}),
-                            &g_messages[at]);
+        messages_locale_put(bundled_messages()[at].tag,
+                            cellul.len(&(CatenaFinitaCfg){.src = bundled_messages()[at].tag, .cap = MESSAGES_TAG}),
+                            &bundled_messages()[at]);
     }
     char program[PATH_MAX_LEN];
     if (platform_program_path(program, sizeof(program)) != 0u)

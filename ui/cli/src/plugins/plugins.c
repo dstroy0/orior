@@ -146,10 +146,11 @@ static void cli_user_each(const EachNameIsFolderCfg *args)
 // each plugin.json where it lies and passes it on
 EMBED_INLINE void cli_each_passed(const PluginsCtx *args)
 {
-    for (unsigned int at = 0u; at < g_bundled_count; at += 1u)
+    for (unsigned int at = 0u; at < bundled_plugins_count(); at += 1u)
     {
         // a plugin's bytes are its JSON's text
-        const Plugin plugin = {g_bundled[at].id, "bundled", NULL, (const char *)g_bundled[at].text, g_bundled[at].size};
+        const Plugin plugin = {bundled_plugins()[at].id, "bundled", NULL, (const char *)bundled_plugins()[at].text,
+                               bundled_plugins()[at].size};
         EMBED_CALL(args->each, EachPluginCfg, .context = args->context, .plugin = &plugin);
     }
     char dir[PATH_MAX_LEN];
@@ -820,12 +821,12 @@ static void plugins_code_each(const EachPluginCfg *args)
 // the code built into the program of the plugin `id` that comes with orior, or NULL where it runs none
 EMBED_INLINE const Bundled *plugins_code_bundle(const PluginsCtx *args)
 {
-    for (unsigned int at = 0u; at < g_bundled_count; at += 1u)
+    for (unsigned int at = 0u; at < bundled_plugins_count(); at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = g_bundled[at].id, .other = args->id, .cap = POOL_BYTES}) &&
-            (g_bundled[at].code != NULL))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = bundled_plugins()[at].id, .other = args->id, .cap = POOL_BYTES}) &&
+            (bundled_plugins()[at].code != NULL))
         {
-            return &g_bundled[at];
+            return &bundled_plugins()[at];
         }
     }
     return NULL;

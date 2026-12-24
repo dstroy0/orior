@@ -578,7 +578,7 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     const unsigned long long name_at = cellul.len(&(CatenaFinitaCfg){.src = host_folder, .cap = PATH_MAX_LEN});
     host_folder[(ready && (name_at > 8ULL)) ? (name_at - 8ULL) : 0ULL] = '\0';
     if (ready && !EMBED_CALL(path_bytes_internal.private_file_write, PathBytesCtx, .path = host_path,
-                             .bytes = g_cli_scripts_host, .size = g_cli_scripts_host_size, .fresh = 1))
+                             .bytes = bundled_scripts_host(), .size = bundled_scripts_host_size(), .fresh = 1))
     {
         mmgr_line_put(args->err_msg, command_line_message("scripts.cannot-write-host-into"));
         ready = 0;

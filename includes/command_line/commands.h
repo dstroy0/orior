@@ -274,11 +274,11 @@ int menus_chord_first(const MenusCfg *args);
 int menus_named(const MenusCfg *args);
 
 // the bytes of commands.json in the program (plugins_bundled.c, which the build writes)
-extern const unsigned char g_commands_json[];
-extern const unsigned long long g_commands_json_size;
+const unsigned char *bundled_commands_json(void);
+unsigned long long bundled_commands_json_size(void);
 // the bytes of release_notes.md in the program, the notes of this release (plugins_bundled.c, which the build writes)
-extern const unsigned char g_release_notes[];
-extern const unsigned long long g_release_notes_size;
+const unsigned char *bundled_release_notes(void);
+unsigned long long bundled_release_notes_size(void);
 
 // the list read: 1, or 0 with why given (commands.c)
 int command_line_commands_read(const CommandsCfg *args);

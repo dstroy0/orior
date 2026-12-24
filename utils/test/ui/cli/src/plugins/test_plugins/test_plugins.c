@@ -303,10 +303,10 @@ static void plugins_tear_down(void)
 
 void test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its_code(void)
 {
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT(16u, g_bundled_count);
-    for (unsigned int at = 0u; at < g_bundled_count; at += 1u)
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(16u, bundled_plugins_count());
+    for (unsigned int at = 0u; at < bundled_plugins_count(); at += 1u)
     {
-        const unsigned int root = tree_read((const char *)g_bundled[at].text, g_bundled[at].size);
+        const unsigned int root = tree_read((const char *)bundled_plugins()[at].text, bundled_plugins()[at].size);
         const char *const id =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
@@ -317,9 +317,9 @@ void test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                           .object = root, .name = "type"),
                        .length_pointer = NULL);
-        TEST_ASSERT_NOT_NULL_MESSAGE(id, g_bundled[at].id);
-        TEST_ASSERT_EQUAL_STRING(g_bundled[at].id, id);
-        TEST_ASSERT_NOT_NULL_MESSAGE(type, g_bundled[at].id);
+        TEST_ASSERT_NOT_NULL_MESSAGE(id, bundled_plugins()[at].id);
+        TEST_ASSERT_EQUAL_STRING(bundled_plugins()[at].id, id);
+        TEST_ASSERT_NOT_NULL_MESSAGE(type, bundled_plugins()[at].id);
         if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "language", .cap = POOL_BYTES}))
         {
             static const char *const s_keys[3] = {"extensions", "names", "paths"};
@@ -350,15 +350,15 @@ void test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its
         else if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = POOL_BYTES}))
         {
             // a font plugin that comes with orior has its program in the font format built into the program
-            TEST_ASSERT_NOT_NULL_MESSAGE(g_bundled[at].code, id);
-            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_bundled[at].code_size);
+            TEST_ASSERT_NOT_NULL_MESSAGE(bundled_plugins()[at].code, id);
+            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, bundled_plugins()[at].code_size);
         }
         else
         {
             TEST_ASSERT_EQUAL_STRING_MESSAGE("script", type, id);
             // a script plugin that comes with orior runs the code built into the program beside its plugin.json
-            TEST_ASSERT_NOT_NULL_MESSAGE(g_bundled[at].code, id);
-            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_bundled[at].code_size);
+            TEST_ASSERT_NOT_NULL_MESSAGE(bundled_plugins()[at].code, id);
+            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, bundled_plugins()[at].code_size);
         }
     }
 }

@@ -31,8 +31,8 @@ typedef struct
     const unsigned char *text;
     unsigned long long size;
 } MessagesBundled;
-extern const MessagesBundled g_messages[];
-extern const unsigned int g_messages_count;
+const MessagesBundled *bundled_messages(void);
+unsigned int bundled_messages_count(void);
 
 // The text of the message `id` in the locale of the program. The catalog lasts as long as the program runs, and so does
 // the text. Where no catalog holds the ID, the answer is the ID itself. Thus a text that no catalog has shows its ID

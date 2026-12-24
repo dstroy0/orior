@@ -72,7 +72,7 @@ static void plugins_count(const EachPluginCfg *args)
 EMBED_INLINE unsigned int plugins_bundled_place(const char *text)
 {
     unsigned int at = 0u;
-    while ((at < g_bundled_count) && ((const char *)g_bundled[at].text != text))
+    while ((at < bundled_plugins_count()) && ((const char *)bundled_plugins()[at].text != text))
     {
         at += 1u;
     }
@@ -100,7 +100,7 @@ static void plugins_entry_add(const EachPluginCfg *args)
     plugins_text_copy(retained->id, sizeof(retained->id), args->plugin->id);
     retained->user = args->plugin->folder != NULL;
     plugins_text_copy(retained->folder, sizeof(retained->folder), retained->user ? args->plugin->folder : "");
-    retained->bundled = retained->user ? g_bundled_count : plugins_bundled_place(args->plugin->text);
+    retained->bundled = retained->user ? bundled_plugins_count() : plugins_bundled_place(args->plugin->text);
     retained->size = args->plugin->size;
     retained->root = JSON_NONE;
     if (retained->user)
@@ -306,9 +306,10 @@ EMBED_INLINE int plugins_entry_pass(const PluginsSettingsCtx *args)
     {
         return 0;
     }
-    const char *const body =
-        retained.user ? text
-                      : ((retained.bundled < g_bundled_count) ? (const char *)g_bundled[retained.bundled].text : "");
+    const char *const body = retained.user ? text
+                                           : ((retained.bundled < bundled_plugins_count())
+                                                  ? (const char *)bundled_plugins()[retained.bundled].text
+                                                  : "");
     const Plugin plugin = {retained.id,
                            retained.user ? "user" : "bundled",
                            retained.user ? retained.folder : NULL,

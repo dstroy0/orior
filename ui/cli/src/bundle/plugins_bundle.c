@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_bundle.c: the program that builds into the command line what comes with orior. That is first the plugins:
 // each folder under ui/plugins that holds a plugin.json by the folder's name. The program writes them as
-// plugins_bundled.c, with the table g_bundled of each one's id and bytes. It reads a coded plugin's code as the
+// plugins_bundled.c, with the table bundled_plugins of each one's id and bytes. It reads a coded plugin's code as the
 // window reads a reader's, in the order of their names. Next come the toolchains that impero knows, the bytes of
-// toolchains.json as g_toolchains_json. Then the menus and the command line's words, the bytes of commands.json as
-// g_commands_json
+// toolchains.json as bundled_toolchains_json. Then the menus and the command line's words, the bytes of commands.json
+// as bundled_commands_json
 //
-// Then comes the host that runs a script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Then come
-// the notes of the release, the bytes of release_notes.md as g_release_notes. Last come the message catalogs, one
-// for each locale's file in the first messages' folder, with the table g_messages of their tags. A later messages'
-// folder, as the folder of a program of its own, joins its members to the catalog of each locale.
+// Then comes the host that runs a script plugin's code, the bytes of scripts/host.js as bundled_scripts_host. Then come
+// the notes of the release, the bytes of release_notes.md as bundled_release_notes. Last come the message catalogs, one
+// for each locale's file in the first messages' folder, with the table bundled_messages of their tags. A later
+// messages' folder, as the folder of a program of its own, joins its members to the catalog of each locale.
 //
 // Run it as `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <messages>...
 // <out.c>`. The program writes the file a piece at a time. A plugin's array goes through a line of fixed bytes, which
@@ -25,10 +25,28 @@
 #include "../text/sort.h"
 
 // the bundled tables of the bundler itself, which runs before plugins_bundled.c exists: empty
-const Bundled g_bundled[1] = {{NULL, NULL, 0ULL, NULL, 0ULL}};
-const unsigned int g_bundled_count = 0u;
-const MessagesBundled g_messages[1] = {{"", NULL, 0ULL}};
-const unsigned int g_messages_count = 0u;
+static const Bundled s_bundled[1] = {{NULL, NULL, 0ULL, NULL, 0ULL}};
+static const MessagesBundled s_messages[1] = {{"", NULL, 0ULL}};
+
+const Bundled *bundled_plugins(void)
+{
+    return s_bundled;
+}
+
+unsigned int bundled_plugins_count(void)
+{
+    return 0u;
+}
+
+const MessagesBundled *bundled_messages(void)
+{
+    return s_messages;
+}
+
+unsigned int bundled_messages_count(void)
+{
+    return 0u;
+}
 
 // A plugin found under the plugins' folder: its id, and whether its plugin.json read and went into the bundle. For a
 // script plugin, also whether its code went into the bundle, and that code's bytes
@@ -132,7 +150,8 @@ EMBED_INLINE unsigned long long cli_array_text_bytes(const PluginsBundleCtx *arg
 {
     const unsigned long long lines = (args->size / CLI_BUNDLE_LINE_BYTES) + 1ULL;
     return (args->size * CLI_BUNDLE_BYTE_TEXT) + (lines * CLI_BUNDLE_LINE_LEAD) +
-           (2ULL * cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = NAME_MAX_LEN})) + CLI_BUNDLE_ARRAY_MORE;
+           (6ULL * cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = NAME_MAX_LEN})) +
+           (2ULL * CLI_BUNDLE_ARRAY_MORE);
 }
 
 // the text of `out` put on the end of the file at `written`, or as its start where `fresh`. The call gives 1, or 0
@@ -335,8 +354,9 @@ EMBED_INLINE int cli_plugin_path(const PluginsBundleCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// the `size` bytes at `bytes` written as the array `name`, ended by a 0 that its size leaves out. Its size goes as
-// `name`_size, on the end of the file at `written`: 1, or 0 where the text has no cell or the file refused it
+// The `size` bytes at `bytes` written as a static array, ended by a 0 that its size leaves out. The call `name` gives
+// the array, and `name`_size gives its size. All go on the end of the file at `written`: 1, or 0 where the text has
+// no cell or the file refused it
 EMBED_INLINE int cli_bytes_bundle(const PluginsBundleCtx *args)
 {
     const unsigned long long text_bytes =
@@ -347,7 +367,7 @@ EMBED_INLINE int cli_bytes_bundle(const PluginsBundleCtx *args)
         return 0;
     }
     VerbaLinea out = {text, text_bytes, 0ULL};
-    mmgr_line_put(&out, "const unsigned char ");
+    mmgr_line_put(&out, "static const unsigned char s_");
     mmgr_line_put(&out, args->name);
     mmgr_line_put(&out, "[] = {");
     for (unsigned long long byte = 0ULL; byte < args->size; byte += 1ULL)
@@ -356,11 +376,15 @@ EMBED_INLINE int cli_bytes_bundle(const PluginsBundleCtx *args)
         mmgr_line_hex(&out, args->bytes[byte], 2u);
         mmgr_line_ch(&out, ',');
     }
-    mmgr_line_put(&out, "\n    0x00};\n\nconst unsigned long long ");
+    mmgr_line_put(&out, "\n    0x00};\n\nconst unsigned char *");
     mmgr_line_put(&out, args->name);
-    mmgr_line_put(&out, "_size = ");
+    mmgr_line_put(&out, "(void)\n{\n    return s_");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, ";\n}\n\nunsigned long long ");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, "_size(void)\n{\n    return ");
     mmgr_line_decimal(&out, args->size, 1u);
-    mmgr_line_put(&out, "ull;\n");
+    mmgr_line_put(&out, "ull;\n}\n");
     const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
     g_platform_guard->buf_release(text, g_bundle_owner);
     return appended;
@@ -429,8 +453,9 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
     return done;
 }
 
-// the table g_bundled, a line for each bundled plugin, and its count, in a cell sized to the plugins' count. The
-// code puts it on the end of the file at `written`: 1, or 0 where the cells or the file refuse
+// The table of the bundled plugins, a line for each one, in a cell sized to the plugins' count. Then the calls that
+// give the table and its count. The code puts them on the end of the file at `written`: 1, or 0 where the cells or the
+// file refuse
 EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
 {
     const unsigned long long bytes =
@@ -442,7 +467,7 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
         return 0;
     }
     VerbaLinea out = {text, bytes, 0ULL};
-    mmgr_line_put(&out, "const Bundled g_bundled[] = {\n");
+    mmgr_line_put(&out, "static const Bundled s_bundled[] = {\n");
     unsigned int bundled = 0u;
     for (unsigned int at = 0u; at < args->found->count; at += 1u)
     {
@@ -480,9 +505,10 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
         bundled += 1u;
     }
     mmgr_line_put(&out, (bundled == 0u) ? "    {\"\", NULL, 0ULL, NULL, 0ULL}};\n\n" : "};\n\n");
-    mmgr_line_put(&out, "const unsigned int g_bundled_count = ");
+    mmgr_line_put(&out, "const Bundled *bundled_plugins(void)\n{\n    return s_bundled;\n}\n\n"
+                        "unsigned int bundled_plugins_count(void)\n{\n    return ");
     mmgr_line_decimal(&out, bundled, 1u);
-    mmgr_line_put(&out, "u;\n\n");
+    mmgr_line_put(&out, "u;\n}\n\n");
     const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
     g_platform_guard->buf_release(text, g_bundle_owner);
     return appended;
@@ -631,8 +657,8 @@ EMBED_INLINE int cli_catalog_joined(const PluginsBundleCtx *args)
 
 // The catalog of each locale of the first folder of `folders` bundled on the end of the file at `written`, as the
 // array cli_messages_text_ and its place. The catalog of a locale joins its catalogs in each folder. Then the table
-// g_messages of each one's tag, in the order of the tags, and its count. 1, or 0 where a catalog does not read, a tag
-// does not fit, or the first folder holds no en.json
+// bundled_messages of each one's tag, in the order of the tags, and its count. 1, or 0 where a catalog does not read, a
+// tag does not fit, or the first folder holds no en.json
 EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
 {
     static CliBundleLocales s_locales;
@@ -666,9 +692,9 @@ EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
             return 0;
         }
     }
-    char table[(CLI_BUNDLE_LOCALES + 2u) * (MESSAGES_TAG + CLI_BUNDLE_ARRAY_MORE)];
+    char table[(CLI_BUNDLE_LOCALES + 4u) * (MESSAGES_TAG + CLI_BUNDLE_ARRAY_MORE)];
     VerbaLinea out = {table, sizeof(table), 0ULL};
-    mmgr_line_put(&out, "const MessagesBundled g_messages[] = {\n");
+    mmgr_line_put(&out, "static const MessagesBundled s_messages[] = {\n");
     for (unsigned int at = 0u; at < s_locales.count; at += 1u)
     {
         // the size as a number, since an initializer of the table takes no other object
@@ -681,9 +707,10 @@ EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
         mmgr_line_decimal(&out, size, 1u);
         mmgr_line_put(&out, "ull},\n");
     }
-    mmgr_line_put(&out, "};\n\nconst unsigned int g_messages_count = ");
+    mmgr_line_put(&out, "};\n\nconst MessagesBundled *bundled_messages(void)\n{\n    return s_messages;\n}\n\n"
+                        "unsigned int bundled_messages_count(void)\n{\n    return ");
     mmgr_line_decimal(&out, s_locales.count, 1u);
-    mmgr_line_put(&out, "u;\n");
+    mmgr_line_put(&out, "u;\n}\n");
     return EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
 }
 
@@ -726,19 +753,19 @@ int program_main(int count, char **words)
         }
     }
     if (!EMBED_CALL(cli_table_appended, PluginsBundleCtx, .found = &found, .plugins = words[1], .written = written) ||
-        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[2], .name = "g_toolchains_json",
+        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[2], .name = "bundled_toolchains_json",
                     .written = written) ||
         !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||
-        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[3], .name = "g_commands_json",
+        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[3], .name = "bundled_commands_json",
                     .written = written) ||
         !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||
-        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[4], .name = "g_cli_scripts_host",
+        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[4], .name = "bundled_scripts_host",
                     .written = written) ||
         !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||
-        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[5], .name = "g_release_notes",
+        !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = words[5], .name = "bundled_release_notes",
                     .written = written) ||
         !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||

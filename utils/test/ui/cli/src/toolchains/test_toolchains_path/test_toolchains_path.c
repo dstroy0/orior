@@ -119,7 +119,8 @@ void test_the_manifest_reads_and_each_id_is_one_tool_with_a_program_and_an_https
     // the program's own bytes are toolchains.json's text
     const unsigned int read =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = (const char *)g_toolchains_json, .size = g_toolchains_json_size, .nodes_more = 0u,
+                   .text = (const char *)bundled_toolchains_json(),
+                   .size = bundled_toolchains_json_size(), .nodes_more = 0u,
                    .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
     const unsigned int tools = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = read, .name = "tools");

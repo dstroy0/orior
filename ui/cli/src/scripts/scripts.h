@@ -414,8 +414,8 @@ extern "C"
     };
 
     // the bytes of host.js, built into the program by bundle/plugins_bundle.c, and their count
-    extern const unsigned char g_cli_scripts_host[];
-    extern const unsigned long long g_cli_scripts_host_size;
+    const unsigned char *bundled_scripts_host(void);
+    unsigned long long bundled_scripts_host_size(void);
 
     // The ask `name` of the `source` given to the plugin `id`, with `length` bytes of JSON `value`, "null" where it
     // has none. A press of a panel also gives `fields_length` bytes of `fields`, a JSON object of the panel's fields.

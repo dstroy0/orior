@@ -179,7 +179,8 @@ EMBED_INLINE unsigned int on_bundle(const ToolchainsAddedCtx *args)
     // the program's own bytes are toolchains.json's text
     const unsigned int read =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
-                   .text = (const char *)g_toolchains_json, .size = g_toolchains_json_size, .nodes_more = 0u,
+                   .text = (const char *)bundled_toolchains_json(),
+                   .size = bundled_toolchains_json_size(), .nodes_more = 0u,
                    .text_more = 0ULL, .err_msg = &err_msg, .owner = g_toolchains_owner);
     return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = read,
                       .name = "tools");

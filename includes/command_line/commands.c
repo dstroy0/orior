@@ -113,8 +113,8 @@ static int commands_read_run(const CommandsCfg *args)
         return 1;
     }
     // the list's bytes read as the text they are
-    s_commands_text = (const char *)g_commands_json;
-    s_commands_size = g_commands_json_size;
+    s_commands_text = (const char *)bundled_commands_json();
+    s_commands_size = bundled_commands_json_size();
     const unsigned int tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_commands_text,
                                            .size = s_commands_size) +
                                 1u;

@@ -411,7 +411,8 @@ EMBED_INLINE unsigned long long found_against(const ToolchainsChosenCtx *args)
     // the program holds the manifest. Thus the code hashes it one time
     s_manifest = (s_manifest != 0ULL) ? s_manifest
                                       : EMBED_CALL(found_hash, ToolchainsChosenCtx, .hash = 14695981039346656037ULL,
-                                                   .bytes = g_toolchains_json, .size = g_toolchains_json_size);
+                                                   .bytes = bundled_toolchains_json(),
+                                                   .size = bundled_toolchains_json_size());
     unsigned long long hash = s_manifest;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {

@@ -116,8 +116,8 @@ typedef struct
 } Bundled;
 
 // the plugins in the program, in the order of their ids (plugins_bundled.c, which the build writes)
-extern const Bundled g_bundled[];
-extern const unsigned int g_bundled_count;
+const Bundled *bundled_plugins(void);
+unsigned int bundled_plugins_count(void);
 
 // A plugin as found: its id, and where it came from, "bundled" or "user". The record holds the folder of a reader's
 // own, NULL for one that comes with orior, and the text of its plugin.json. `json` is the tree of its settings and

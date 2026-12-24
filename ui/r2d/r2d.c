@@ -2262,8 +2262,8 @@ static int help_noted(const R2dCfg *args)
     }
     // the bytes of the notes go as characters
     if ((line.at == 0ULL) || (mmgr_line_finish(&line) == 0ULL) ||
-        !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = (const char *)g_release_notes,
-                    .size = g_release_notes_size, .fresh = 1))
+        !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
+                    .bytes = (const char *)bundled_release_notes(), .size = bundled_release_notes_size(), .fresh = 1))
     {
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = args->r2d,
                           .text = command_line_message("help.release-notes-not-written")) == 0;

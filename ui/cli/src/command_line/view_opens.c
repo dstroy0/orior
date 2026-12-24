@@ -241,8 +241,8 @@ static int opens_notes(const CliViewCommandsCfg *args)
         mmgr_line_put(&line, "/release_notes.md");
     }
     if ((mmgr_line_finish(&line) == 0ULL) ||
-        !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = (const char *)g_release_notes,
-                    .size = g_release_notes_size, .fresh = 1))
+        !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
+                    .bytes = (const char *)bundled_release_notes(), .size = bundled_release_notes_size(), .fresh = 1))
     {
         notice_post(&(NoticesCfg){.text = command_line_message("help.release-notes-not-written"), .failed = 1});
         return 0;
