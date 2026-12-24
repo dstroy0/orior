@@ -153,9 +153,8 @@ static const char s_twin[] = CHECK_HEAD
 
 static void twin_checked(void)
 {
-    cli_check(begun(s_twin) && (vertex_made(4.0f, 1.0f) == 4u) && written() &&
-                  said("deform(m offset 2)\nvertices 1 2 0 0 0 0 0.25 0.5\n") &&
-                  said("deform(twin offset 4)\nvertices 2 4 0 0 0.5 1\n"),
+    cli_check(begun(s_twin) && (vertex_made(8.05f, 2.0f) == 2u) && written() &&
+                  said("deform(m offset 2)\nvertices 1 2\n") && said("deform(twin offset 6)\nvertices 2 4\n"),
               "the keys of a linked mesh follow the vertices of its parent");
 }
 
@@ -165,10 +164,9 @@ static void create_checked(void)
                   (s_from.hull == 4u) && (s_from.triangles == 4u) && said("uvs 0 0 1 0 1 1 0 1 0.5 0.25\n") &&
                   said("-4 2\nvertices 0 -1\n"),
               "a new vertex inside the hull goes last and keeps the shape");
-    cli_check(said("deform(m offset 2)\nvertices 1 2 0 0 0 0 0.25 0.5\n"),
-              "the deform key takes the share of the new vertex");
+    cli_check(said("deform(m offset 2)\nvertices 1 2\n"), "the deform key gives no offset to the new vertex");
     cli_check(begun(s_quad) && (vertex_made(8.05f, 2.0f) == 2u) && written() && (s_from.hull == 5u) &&
-                  said("hull 5\nuvs 0 0 1 0 1 0.5 1 1 0 1\n") && said("offset 2)\nvertices 1 2 0.5 1\n"),
+                  said("hull 5\nuvs 0 0 1 0 1 0.5 1 1 0 1\n") && said("offset 2)\nvertices 1 2\n"),
               "a new vertex on the hull goes between the ends of its edge");
     cli_check(begun(s_quad) && deleted(2u) && written() && (vertex_made(7.0f, 1.0f) == 1u) && written() &&
                   (s_from.hull == 4u) && said("uvs 0 0 0.875 0.25 1 1 0 1\n") && said("vertices -4 -2 3 -1 4 2 -4 2\n"),
@@ -277,8 +275,7 @@ static void weights_checked(void)
     cli_check(begun(s_weighted) && (vertex_made(4.0f, 2.0f) == 4u) && written() &&
                   said("\nvertices 2 root.arm 0 0 0.75 root 10 0 0.25\nend\n"),
               "a new vertex takes the weights of its triangle by their shares");
-    cli_check(said("deform(m)\nvertices 2 0 0 0 0 0 0 0\nvertices 0 0 1 0 0 1\n"),
-              "the deform key takes the move of the new vertex on each of its bones");
+    cli_check(said("deform(m)\nvertices 2\n"), "the new vertex has no offset on each of its bones");
     cli_check(EMBED_CALL(reddo2d_edit_mesh.reset, Reddo2dEditCfg, .pose_read = &s_pose, .mesh_read = &s_from,
                          .mesh_out = &s_to) &&
                   written() && (s_from.set.weighted == 0u) && said("vertices -4 -2 4 -2 4 2 -4 2\nvertices 0 0\n"),

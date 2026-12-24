@@ -199,7 +199,7 @@ int edit_mesh_run_put(const Reddo2dEditCfg *args, const double *value)
     const int follows = (value == NULL) && (mesh->renewed == 0u);
     const EditKeysRun run = {.from = follows ? &from->set : NULL,
                              .to = follows ? &mesh->set : NULL,
-                             .shares = follows ? mesh->share : NULL,
+                             .sources = follows ? mesh->source : NULL,
                              .block = mesh_run_block,
                              .context = value};
     return edit_keys_run_put(args, &run);

@@ -57,7 +57,7 @@ void edit_mesh_edge_put(Reddo2dEditMesh *mesh, unsigned int one, unsigned int ot
     }
 }
 
-double edit_mesh_shares(const Reddo2dEditMesh *mesh, float x, float y, Reddo2dEditShare *share)
+double edit_mesh_shares(const Reddo2dEditMesh *mesh, float x, float y, EditMeshShare *share)
 {
     double greatest = MESH_FAR;
     for (unsigned int at = 0u; at < mesh->triangles; at += 1u)
@@ -88,7 +88,7 @@ double edit_mesh_shares(const Reddo2dEditMesh *mesh, float x, float y, Reddo2dEd
         {
             greatest = least;
             // a share is far inside the range of a float
-            *share = (Reddo2dEditShare){{held[0], held[1], held[2]}, {(float)first, (float)second, (float)third}};
+            *share = (EditMeshShare){{held[0], held[1], held[2]}, {(float)first, (float)second, (float)third}};
         }
     }
     return greatest;
@@ -96,7 +96,7 @@ double edit_mesh_shares(const Reddo2dEditMesh *mesh, float x, float y, Reddo2dEd
 
 // The numbers of a new vertex with weights after those of `to`, at its place in the world. It takes the weights of its
 // three sources by their shares. The REDDO2D_VERTEX_BONES greatest stay, and they add to 1
-static void mesh_weights_put(const Reddo2dEditCfg *args, Reddo2dEditVertices *to, const Reddo2dEditShare *share,
+static void mesh_weights_put(const Reddo2dEditCfg *args, Reddo2dEditVertices *to, const EditMeshShare *share,
                              const unsigned int *numbers, const unsigned int *weights)
 {
     const Reddo2dEditVertices *const from = &args->mesh_read->set;
@@ -159,7 +159,7 @@ static void mesh_weights_put(const Reddo2dEditCfg *args, Reddo2dEditVertices *to
 }
 
 // A vertex with the shares `share` of the old mesh after the vertices of `to`. 1, or 0 where `to` is at its bounds
-static int mesh_shared_put(const Reddo2dEditCfg *args, Reddo2dEditVertices *to, const Reddo2dEditShare *share,
+static int mesh_shared_put(const Reddo2dEditCfg *args, Reddo2dEditVertices *to, const EditMeshShare *share,
                            const unsigned int *numbers, const unsigned int *weights)
 {
     const Reddo2dEditVertices *const from = &args->mesh_read->set;
@@ -214,15 +214,16 @@ int edit_mesh_built(const Reddo2dEditCfg *args, const EditMeshList *list, unsign
     for (unsigned int at = 0u; put && (at < list->count); at += 1u)
     {
         const EditMeshEntry *const entry = &list->entry[at];
-        Reddo2dEditShare *const share = &to->share[at];
+        EditMeshShare share;
+        to->source[at] = entry->old;
         if (entry->shares != 0u)
         {
-            put = (edit_mesh_shares(from, entry->x, entry->y, share) > MESH_FAR) &&
-                  mesh_shared_put(args, &to->set, share, numbers, weights);
+            put = (edit_mesh_shares(from, entry->x, entry->y, &share) > MESH_FAR) &&
+                  mesh_shared_put(args, &to->set, &share, numbers, weights);
         }
         else
         {
-            *share = (Reddo2dEditShare){{entry->old, 0u, 0u}, {1.0f, 0.0f, 0.0f}};
+
             put = edit_vertex_put(&to->set, &from->set, entry->old, numbers[entry->old], weights[entry->old]);
         }
         to->uv[2u * at] = entry->x / from->width;

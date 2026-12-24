@@ -115,14 +115,14 @@ void edit_vertices_put(const Reddo2dEditCfg *args, const char *blank, unsigned i
 // (edit_knot.c)
 void edit_vertices_walked(const Reddo2dEditVertices *set, unsigned int *numbers, unsigned int *weights);
 
-// The change of an attachment and of its deform keys: the vertices before it, the vertices after it, and the shares of
-// each. With no shares, the keys go. `block` puts the block of the attachment at the byte `at` onto `out`, and it takes
-// `context`
+// The change of an attachment and of its deform keys: the vertices before it, the vertices after it, and the place
+// before it of each. With no places, the keys go. `block` puts the block of the attachment at the byte `at` onto `out`,
+// and it takes `context`
 typedef struct
 {
     const Reddo2dEditVertices *from;
     const Reddo2dEditVertices *to;
-    const Reddo2dEditShare *shares;
+    const unsigned int *sources;
     void (*block)(const Reddo2dEditCfg *args, const void *context, unsigned int at);
     const void *context;
 } EditKeysRun;

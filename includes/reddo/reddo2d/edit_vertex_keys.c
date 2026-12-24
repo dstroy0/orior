@@ -7,11 +7,11 @@
 // (edit_parent.c). The text between them stays. A linked mesh stands on the vertices of its parent. Thus the deform
 // keys of its own go with those of the parent.
 //
-// A key of an attachment whose vertices are all new goes. Each other key takes the offsets of the new vertices, and an
-// edit that keeps each vertex leaves the keys as they are.
+// A key of an attachment whose vertices are all new goes. In each other key a vertex keeps its offsets, and a new
+// vertex has none, as in Spine. An edit that keeps each vertex leaves the keys as they are.
 //
-// A vertex without weights takes the shares of the offsets of its sources. The offsets of a vertex with weights lie on
-// the axes of its bones. Thus they go into the world of the setup pose for the shares, and back onto each bone
+// The offsets of a vertex with weights lie on the axes of its bones. Where an edit gives a vertex other bones, its
+// offsets go into the world of the setup pose, and back onto each new bone
 #include "edit_mesh_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -48,7 +48,16 @@ static void carry_offset_world(const Reddo2dEditCfg *args, const Reddo2dEditVert
     }
 }
 
-// The offsets `old` of the old vertices as the offsets `made` of the new vertices. The answer is their count
+// 1 where the vertex whose weights start at `now` in `to` has the bones of the one whose weights start at `was` in
+// `from`, `pairs` of them
+static int carry_bones_same(const EditKeysRun *run, unsigned int was, unsigned int now, unsigned int pairs)
+{
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &run->from->bone[was], .other = &run->to->bone[now],
+                      .bytes = (size_t)pairs * sizeof(unsigned int)) == 0;
+}
+
+// The offsets `old` of the old vertices as the offsets `made` of the new vertices, which start at 0. The answer is
+// their count
 static unsigned int carry_offsets(const Reddo2dEditCfg *args, const EditKeysRun *run, const float *old, float *made)
 {
     const Reddo2dEditVertices *const from = run->from;
@@ -58,44 +67,35 @@ static unsigned int carry_offsets(const Reddo2dEditCfg *args, const EditKeysRun 
     unsigned int weights[REDDO2D_EDIT_VERTICES];
     edit_vertices_walked(from, numbers, weights);
     unsigned int number = 0u;
-    unsigned int weight = 0u;
-    unsigned int count = 0u;
+    // the place of the vertex in the offsets, by two: the count of the vertices or of the weights before it
+    unsigned int place = 0u;
     for (unsigned int vertex = 0u; vertex < to->vertices; vertex += 1u)
     {
-        const Reddo2dEditShare *const share = &run->shares[vertex];
         const unsigned int size = edit_vertex_size(to, number);
         const unsigned int pairs = weighted ? ((size - 1u) / 3u) : 1u;
-        const int whole = share->share[0] == 1.0f;
-        double sum[2] = {0.0, 0.0};
-        for (unsigned int each = 0u; each < REDDO2D_EDIT_SOURCES; each += 1u)
+        const unsigned int source = run->sources[vertex];
+        const int kept = source != REDDO2D_NONE;
+        const unsigned int was = kept ? (weighted ? weights[source] : source) : 0u;
+        const int same = !weighted || (kept && (edit_vertex_size(from, numbers[source]) == size) &&
+                                       carry_bones_same(run, was, place, pairs));
+        if (kept && same)
         {
-            const unsigned int source = share->source[each];
-            const float *const own = &old[2u * (weighted ? weights[source] : source)];
-            double world[2] = {(double)own[0], (double)own[1]};
-            if (weighted)
-            {
-                carry_offset_world(args, from, numbers[source], weights[source], own, world);
-            }
-            sum[0] += world[0] * (double)share->share[each];
-            sum[1] += world[1] * (double)share->share[each];
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &made[2u * place], .src = &old[2u * was],
+                       .bytes = 2u * (size_t)pairs * sizeof(float));
         }
-        for (unsigned int pair = 0u; pair < pairs; pair += 1u)
+        double world[2] = {0.0, 0.0};
+        if (kept && !same)
         {
-            float place[2] = {0.0f, 0.0f};
-            if (weighted && !whole)
-            {
-                edit_mesh_turned_back(&args->pose_read->bones[to->bone[weight + pair]], sum, place);
-            }
-            // a kept vertex keeps its offsets as the text gives them, and an offset is far inside a float
-            const float *const own = &old[2u * (weighted ? (weights[share->source[0]] + pair) : 0u)];
-            made[count] = weighted ? (whole ? own[0] : place[0]) : (float)sum[0];
-            made[count + 1u] = weighted ? (whole ? own[1] : place[1]) : (float)sum[1];
-            count += 2u;
+            carry_offset_world(args, from, numbers[source], was, &old[2u * was], world);
+        }
+        for (unsigned int pair = 0u; kept && !same && (pair < pairs); pair += 1u)
+        {
+            edit_mesh_turned_back(&args->pose_read->bones[to->bone[place + pair]], world, &made[2u * (place + pair)]);
         }
         number += size;
-        weight += weighted ? pairs : 0u;
+        place += pairs;
     }
-    return count;
+    return 2u * place;
 }
 
 // 1 where `offset` rounds to 0 in the text
@@ -113,6 +113,7 @@ static unsigned int carry_key_put(const Reddo2dEditCfg *args, const EditKeysRun 
     float made[CARRY_OFFSETS];
     VerbaLinea *const out = args->out;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = old, .val = 0, .bytes = sizeof(old));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = made, .val = 0, .bytes = sizeof(made));
     // the read keeps the places and the count whole and inside the offsets of the attachment
     const unsigned int offset = (unsigned int)key->value[REDDO2D_DEFORM_OFFSET];
     const unsigned int first = (unsigned int)key->value[REDDO2D_DEFORM_FIRST];
@@ -232,7 +233,7 @@ static void carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, con
         {
             at = edit_key_end(args, start, &lines);
             const unsigned int kept =
-                (run->shares == NULL) ? 0u : carry_key_put(args, run, start, &args->skeleton_read->keys[change.key]);
+                (run->sources == NULL) ? 0u : carry_key_put(args, run, start, &args->skeleton_read->keys[change.key]);
             // a key that gains lines wraps the count below 0, and the line of the attachment wraps it back
             gone += lines - kept;
         }
@@ -242,13 +243,15 @@ static void carry_walked(const Reddo2dEditCfg *args, const EditKeysRun *run, con
     args->places_out[1] = (at < args->length) ? number : 0u;
 }
 
-// 1 where the edit keeps each old vertex at its place in the tables
+// 1 where the edit keeps each old vertex at its place in the tables, on its bones
 static int carry_kept(const EditKeysRun *run)
 {
-    int kept = (run->shares != NULL) && (run->to->vertices == run->from->vertices);
+    int kept = (run->sources != NULL) && (run->to->vertices == run->from->vertices) &&
+               (run->to->weights == run->from->weights) && (run->to->numbers == run->from->numbers) &&
+               carry_bones_same(run, 0u, 0u, run->to->weights);
     for (unsigned int vertex = 0u; kept && (vertex < run->to->vertices); vertex += 1u)
     {
-        kept = (run->shares[vertex].source[0] == vertex) && (run->shares[vertex].share[0] == 1.0f);
+        kept = run->sources[vertex] == vertex;
     }
     return kept;
 }
@@ -302,13 +305,13 @@ static void carry_vertices_block(const Reddo2dEditCfg *args, const void *context
 int reddo2d_edit_vertices_carried(const Reddo2dEditCfg *args)
 {
     const int weighs = args->vertices_read->weighted == args->vertices_from_read->weighted;
-    if ((args->attachment >= args->skeleton_read->count.attachments) || ((args->shares_read != NULL) && !weighs))
+    if ((args->attachment >= args->skeleton_read->count.attachments) || ((args->sources_read != NULL) && !weighs))
     {
         return 0;
     }
     const EditKeysRun run = {.from = args->vertices_from_read,
                              .to = args->vertices_read,
-                             .shares = args->shares_read,
+                             .sources = args->sources_read,
                              .block = carry_vertices_block};
     return edit_keys_run_put(args, &run);
 }
