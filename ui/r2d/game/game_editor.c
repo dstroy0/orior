@@ -28,6 +28,7 @@
 #include "../../../includes/window/input_event.h"
 #include "../console.h"
 #include "game_align.h"
+#include "game_batch.h"
 #include "game_body.h"
 #include "game_copy.h"
 #include "game_copy_block.h"
@@ -1829,18 +1830,6 @@ static int game_align_commanded(const GameAlignCfg *args)
 // one pixel in 16.16, as the edges of the compositor are floats
 #define BATCH_ONE 65536.0f
 
-// A row: its kind, a R2D_GAME_EDITOR_ROW_* kind, and its batch. For a lamp, its place among the lamps of the surface,
-// and its light in the game. Then the counts of its tiles and of its edges
-typedef struct
-{
-    unsigned int kind;
-    unsigned int batch;
-    unsigned int lamp;
-    unsigned int light;
-    unsigned int tiles;
-    unsigned int edges;
-} GameBatchRow;
-
 // The batches of the last read. First whether they are open, and the bits of the layers of each batch with their count.
 // Then the rows and their count. Then the selected row, R2D_GAME_EDITOR_NONE for none, and the count of its edges at
 // the last show. Then the lens of that show. Last the runner of the read, NULL for none
@@ -1859,57 +1848,20 @@ typedef struct
 
 static GameBatches s_batches = {.selected = R2D_GAME_EDITOR_NONE, .lens = {.scale = 1u, .shrink = 1u}};
 
-// the first layer of the batch `batch`, whose bits are not 0
-static unsigned int batch_first_layer(unsigned int batch)
-{
-    unsigned int layer = 0u;
-    while (((s_batches.layers[batch] >> layer) & 1u) == 0u)
-    {
-        layer += 1u;
-    }
-    return layer;
-}
-
 // what the lamp `lamp` reaches on the batch `batch` into `reached`. 1, or 0 where it does not light the batch
 static int batch_lamp_reached(unsigned int batch, unsigned int lamp, CompositorReached *reached)
 {
     return EMBED_CALL(compositor_lamp.reached, CompositorReachedCfg, .compositor = &s_batches.runner->compositor,
-                      .surface = GAME_BATCH_SURFACE, .lamp = lamp, .layer = batch_first_layer(batch),
-                      .reached_out = reached);
+                      .surface = GAME_BATCH_SURFACE, .lamp = lamp,
+                      .layer = game_batch_first_layer(s_batches.layers[batch]), .reached_out = reached);
 }
 
-// The bits of the layers of each batch. The bit `layer` of `apart` is 1 where a lamp or an edge acts on one of `layer`
-// and the next layer and not on the other
+// the bits of the layers of each batch of the surface `surface`, with their count
 static void batch_layers_read(const CompositorSurface *surface)
 {
-    embed_u32 apart = 0u;
-    for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
-    {
-        apart |= surface->lamp[at].layers ^ (surface->lamp[at].layers >> 1u);
-    }
-    for (embed_u32 at = 0u; at < surface->edges; at += 1u)
-    {
-        apart |= surface->edge[at].layers ^ (surface->edge[at].layers >> 1u);
-    }
-    s_batches.batches = 1u;
-    s_batches.layers[0] = 1u << REDDO2D_LAYER_FAR;
-    for (unsigned int layer = REDDO2D_LAYER_NEAR; layer < REDDO2D_ROOM_LAYERS; layer += 1u)
-    {
-        if (((apart >> (layer - 1u)) & 1u) != 0u)
-        {
-            s_batches.layers[s_batches.batches] = 0u;
-            s_batches.batches += 1u;
-        }
-        s_batches.layers[s_batches.batches - 1u] |= 1u << layer;
-    }
-}
-
-// 1 where the batch before or after `batch` is there and `lamp` does not light it
-static int batch_lamp_parts(unsigned int batch, const CompositorLamp *lamp)
-{
-    const int before = (batch > 0u) && ((lamp->layers & s_batches.layers[batch - 1u]) == 0u);
-    const int after = ((batch + 1u) < s_batches.batches) && ((lamp->layers & s_batches.layers[batch + 1u]) == 0u);
-    return before || after;
+    embed_u32 layers[REDDO2D_ROOM_LAYERS] = {0u};
+    s_batches.batches = game_batch_layers(surface, layers);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_batches.layers, .src = layers, .bytes = sizeof(layers));
 }
 
 // the row `row` kept, where the table has room
@@ -1967,54 +1919,21 @@ static void game_batch_read(const GameBatchCfg *args)
             }
             // the low word of the key of a lamp is its place in the gather
             const embed_u32 gathered = (embed_u32)(scene->lamp_order[lamp] & 0xffffffffu);
-            batch_row_kept(
-                &(GameBatchRow){.kind = batch_lamp_parts(batch, &surface->lamp[lamp]) ? R2D_GAME_EDITOR_ROW_PARTS
-                                                                                      : R2D_GAME_EDITOR_ROW_LAMP,
-                                .batch = batch,
-                                .lamp = lamp,
-                                .light = scene->lamp_light[gathered],
-                                // the sides of a rectangle of tiles are 0 or more
-                                .tiles = (unsigned int)reached.tiles.width * (unsigned int)reached.tiles.height,
-                                .edges = reached.edges});
+            batch_row_kept(&(GameBatchRow){
+                .kind = game_batch_lamp_parts(s_batches.layers, s_batches.batches, batch, surface->lamp[lamp].layers)
+                            ? R2D_GAME_EDITOR_ROW_PARTS
+                            : R2D_GAME_EDITOR_ROW_LAMP,
+                .batch = batch,
+                .lamp = lamp,
+                .light = scene->lamp_light[gathered],
+                // the sides of a rectangle of tiles are 0 or more
+                .tiles = (unsigned int)reached.tiles.width * (unsigned int)reached.tiles.height,
+                .edges = reached.edges});
         }
     }
     const int kept =
         (s_batches.selected < s_batches.count) && (s_batches.row[s_batches.selected].kind != R2D_GAME_EDITOR_ROW_BATCH);
     s_batches.selected = kept ? s_batches.selected : R2D_GAME_EDITOR_NONE;
-}
-
-// the value of the row of the batch `batch`: its number, then the word of each of its layers
-static unsigned int batch_value(unsigned int batch, char *value)
-{
-    VerbaLinea line = mmgr_line_over(value, R2D_GAME_EDITOR_VALUE_BYTES);
-    mmgr_line_decimal(&line, batch, 1u);
-    for (unsigned int layer = 0u; layer < REDDO2D_ROOM_LAYERS; layer += 1u)
-    {
-        if (((s_batches.layers[batch] >> layer) & 1u) != 0u)
-        {
-            mmgr_line_ch(&line, ' ');
-            mmgr_line_put(&line, reddo2d_room_layers[layer]);
-        }
-    }
-    // a value is shorter than R2D_GAME_EDITOR_VALUE_BYTES, which an unsigned int holds
-    return (unsigned int)mmgr_line_finish(&line);
-}
-
-// the value of the row `row` of a lamp: the kind of its light, then the counts of its tiles and of its edges
-static unsigned int batch_lamp_value(const GameBatchRow *row, char *value)
-{
-    const Reddo2dLight *const light = &s_batches.runner->play.game.lights[row->light];
-    VerbaLinea line = mmgr_line_over(value, R2D_GAME_EDITOR_VALUE_BYTES);
-    command_line_message_put(&(MessageCfg){.id = "r2d.batch-lamp",
-                                           .out = &line,
-                                           .names = (const char *const[]){"kind"},
-                                           .values = &reddo2d_light_kinds[light->kind],
-                                           .count = 1u,
-                                           .number_names = (const char *const[]){"tiles", "edges"},
-                                           .numbers = (const unsigned long long[]){row->tiles, row->edges},
-                                           .number_count = 2u});
-    // a value is shorter than R2D_GAME_EDITOR_VALUE_BYTES, which an unsigned int holds
-    return (unsigned int)mmgr_line_finish(&line);
 }
 
 static int game_batch_row(const GameBatchCfg *args)
@@ -2029,7 +1948,8 @@ static int game_batch_row(const GameBatchCfg *args)
     *out = (R2dGameEditorRow){.key = headed ? command_line_message("r2d.batch")
                                             : s_batches.runner->play.game.lights[row->light].name,
                               .kind = row->kind};
-    out->length = headed ? batch_value(row->batch, out->value) : batch_lamp_value(row, out->value);
+    out->length = headed ? game_batch_value(s_batches.layers[row->batch], row->batch, out->value)
+                         : game_batch_lamp_value(&s_batches.runner->play.game.lights[row->light], row, out->value);
     return 1;
 }
 
@@ -2039,26 +1959,6 @@ static int game_batch_pressed(const GameBatchCfg *args)
     const int lamp = (args->index < s_batches.count) && (s_batches.row[args->index].kind != R2D_GAME_EDITOR_ROW_BATCH);
     s_batches.selected = (lamp && (args->index != before)) ? args->index : R2D_GAME_EDITOR_NONE;
     return s_batches.selected != before;
-}
-
-// The place `place` of the drawn view on the frame, across, or down where `axis` is 1. The place is in 16.16 of a
-// pixel. A pixel of the room has as many pixels of the drawn view as the scale of the draw
-static int batch_framed(long long place, unsigned int axis)
-{
-    // rounded up, as the lens rounds down
-    const long long way = -game_lens_floored(-place, (long long)s_batches.runner->fit.drawn);
-    return game_lens_pixels(&s_batches.lens, way, axis);
-}
-
-// the rectangle of the tiles `tiles` of the drawn view on the frame
-static CompositorRect batch_tiles_framed(const CompositorRect *tiles)
-{
-    // a count of tiles times a side is a place of a raster, far inside an int
-    const long long side = REDDO2D_FIXED((int)COMPOSITOR_TILE);
-    const int left = batch_framed(tiles->x * side, 0u);
-    const int top = batch_framed(tiles->y * side, 1u);
-    return (CompositorRect){left, top, batch_framed((tiles->x + tiles->width) * side, 0u) - left,
-                            batch_framed((tiles->y + tiles->height) * side, 1u) - top};
 }
 
 static void game_batch_shown(const GameBatchCfg *args)
@@ -2084,7 +1984,7 @@ static void game_batch_shown(const GameBatchCfg *args)
         batch_lamp_reached(s_batches.row[s_batches.selected].batch, s_batches.row[s_batches.selected].lamp, &reached))
     {
         shown->batch_tiles = reached.tiles;
-        shown->batch_frame = batch_tiles_framed(&reached.tiles);
+        shown->batch_frame = game_batch_tiles_framed(&s_batches.lens, s_batches.runner->fit.drawn, &reached.tiles);
         shown->batch_edges = reached.edges;
         s_batches.edges = reached.edges;
     }
@@ -2105,11 +2005,13 @@ int r2d_game_editor_edge(const R2dGameEditorCfg *args)
     const Compositor *const compositor = &s_batches.runner->compositor;
     const CompositorEdge *const edge =
         &compositor->surface[GAME_BATCH_SURFACE].edge[compositor->lane[0].edge_reaching[args->index]];
+    const GameLens *const lens = &s_batches.lens;
+    const unsigned int drawn = s_batches.runner->fit.drawn;
     // an edge of a room lies far inside an int, and thus its place in 16.16 fits 64 bits
-    *args->body_out = (R2dGameEditorBody){.x0 = batch_framed((long long)(edge->x0 * BATCH_ONE), 0u),
-                                          .y0 = batch_framed((long long)(edge->y0 * BATCH_ONE), 1u),
-                                          .x1 = batch_framed((long long)(edge->x1 * BATCH_ONE), 0u),
-                                          .y1 = batch_framed((long long)(edge->y1 * BATCH_ONE), 1u),
+    *args->body_out = (R2dGameEditorBody){.x0 = game_batch_framed(lens, drawn, (long long)(edge->x0 * BATCH_ONE), 0u),
+                                          .y0 = game_batch_framed(lens, drawn, (long long)(edge->y0 * BATCH_ONE), 1u),
+                                          .x1 = game_batch_framed(lens, drawn, (long long)(edge->x1 * BATCH_ONE), 0u),
+                                          .y1 = game_batch_framed(lens, drawn, (long long)(edge->y1 * BATCH_ONE), 1u),
                                           .kind = R2D_GAME_EDITOR_EDGE};
     return 1;
 }
