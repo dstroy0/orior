@@ -311,6 +311,8 @@ typedef struct
 #define SKELETON_EDITOR_PREVIEW_PAGE (REDDO2D_PAGES + 1u)
 // the page of a frame that names the image preview, after the page of the Preview
 #define SKELETON_EDITOR_PICTURE_PAGE (REDDO2D_PAGES + 2u)
+// the page of a frame that names the images of the ghosts, after the page of the image preview
+#define SKELETON_EDITOR_GHOST_PAGE (REDDO2D_PAGES + 3u)
 
 // The image preview of the tree. `node` is the node of the row `row` under the pointer, REDDO2D_NONE where the row has
 // no image. `rest_ms` is the end of its rest, 0 for none. `showing` is 1 from the end of a rest until the pointer goes
@@ -345,7 +347,7 @@ static void skeleton_editor_preview_closed(void);
 static R2dSkeletonPanesShown s_panes = {.order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS,
                                                   R2D_SKELETON_PANE_MESH_TOOLS, R2D_SKELETON_PANE_ANIMATIONS,
                                                   R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
-                                                  R2D_SKELETON_PANE_SLOT_COLOR}};
+                                                  R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING}};
 static void pane_opened(unsigned int pane);
 
 // The skins on show in the viewport, as the Skins view of Spine keeps them. A read of the text can move a skin in its
@@ -405,6 +407,20 @@ static SkeletonPlayback s_playback = {.speed = 100u, .checks = 1u << R2D_SKELETO
 static int skeleton_editor_playback_between(void);
 static int skeleton_editor_playback_posing(void);
 static R2dSkeletonPlaybackShown skeleton_editor_playback_shown(void);
+// The ghosts made again where what they show changed, and 1 while they need the pose bake to stay open
+// (skeleton_editor.c). Then come `Ghosting` as the view shows it, a row of the images of the ghosts, and the end of the
+// drag of a slider. The last two are the color `at` of `Ghosting`, 0xRRGGBBAA, and that color put at `color`
+static void skeleton_editor_ghosts_followed(void);
+static int skeleton_editor_ghosts_posing(void);
+static R2dSkeletonGhostsShown skeleton_editor_ghosts_shown(void);
+static int skeleton_editor_ghosts_row(const WindowImageRowCfg *args);
+static void skeleton_editor_ghosts_released(void);
+static unsigned int skeleton_editor_ghosts_color(unsigned int at);
+static void skeleton_editor_ghosts_colored(unsigned int at, unsigned int color);
+// the hull of each mesh of `skeleton` kept for Xray, and the bones of the ghosts gone with their skeleton
+// (skeleton_editor.c)
+static void skeleton_editor_ghosts_read(const Reddo2dSkeleton *skeleton);
+static void skeleton_editor_ghosts_cleared(void);
 // The shares of the drag of the vertices that goes on, and 1 while a stroke or a slider of the Weights tool goes on
 // (skeleton_editor.c)
 static const float *skeleton_editor_vertices_shares(void);
@@ -1789,6 +1805,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     s_skins.held = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_skins.first, .val = 0, .bytes = sizeof(s_skins.first));
     s_skins.serial += 1ULL;
+    skeleton_editor_ghosts_cleared();
     editor->group_picked = REDDO2D_NONE;
     editor->event_picked = REDDO2D_NONE;
     editor->event_row = REDDO2D_NONE;
@@ -1917,6 +1934,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_skin_states();
     skeleton_editor_picks_states();
     skeleton_editor_constraint_picks_states();
+    skeleton_editor_ghosts_followed();
     const SkeletonEditor *const editor = &s_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);
@@ -1947,6 +1965,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .soft = skeleton_editor_soft_shown(),
         .lists = skeleton_editor_lists_shown(),
         .playback = skeleton_editor_playback_shown(),
+        .ghosts = skeleton_editor_ghosts_shown(),
         .picture = skeleton_editor_picture_frame(),
         .picture_row = s_picture.row,
         .mode = editor->mode,
@@ -2151,6 +2170,10 @@ int r2d_skeleton_editor_row(const WindowImageRowCfg *args)
     if (args->page == SKELETON_EDITOR_PICTURE_PAGE)
     {
         return skeleton_editor_picture_row(args);
+    }
+    if (args->page == SKELETON_EDITOR_GHOST_PAGE)
+    {
+        return skeleton_editor_ghosts_row(args);
     }
     if (args->page != SKELETON_EDITOR_POSED_PAGE)
     {
@@ -2900,18 +2923,30 @@ static void color_followed(BoneColor *picker, unsigned int color)
     }
 }
 
+// 1 where the open pane is the picker of a color of `Ghosting`
+static int color_ghosting(void)
+{
+    return (s_color.pane >= R2D_SKELETON_BONE_PANE_GHOST_COLOR) && (s_color.pane < R2D_SKELETON_BONE_PANE_GHOST_LOOK);
+}
+
+// 1 where the open pane is a picker with an alpha
+static int color_alphas(void)
+{
+    return (s_color.pane == R2D_SKELETON_BONE_PANE_SLOT) || color_ghosting();
+}
+
 // 1 where the open pane is a picker
 static int color_picking(void)
 {
     return (s_color.pane == R2D_SKELETON_BONE_PANE_COLOR) || (s_color.pane == R2D_SKELETON_BONE_PANE_SLOT) ||
-           (s_color.pane == R2D_SKELETON_BONE_PANE_DARK);
+           (s_color.pane == R2D_SKELETON_BONE_PANE_DARK) || color_ghosting();
 }
 
 // The digits of the color 0xRRGGBB and the alpha `alpha` into `text`, R2D_SKELETON_FIELD_BYTES bytes. A picker with no
 // alpha gives six digits
 static void color_digits(unsigned int color, unsigned int alpha, char *text)
 {
-    const int alphas = s_color.pane == R2D_SKELETON_BONE_PANE_SLOT;
+    const int alphas = color_alphas();
     VerbaLinea line = mmgr_line_over(text, R2D_SKELETON_FIELD_BYTES);
     mmgr_line_hex(&line, alphas ? ((color << 8u) | alpha) : color, skeleton_editor_bone_color_digits());
     (void)mmgr_line_finish(&line);
@@ -2920,6 +2955,12 @@ static void color_digits(unsigned int color, unsigned int alpha, char *text)
 // The color 0xRRGGBB and the alpha `alpha` given to the owner of the open picker. A bone and a dark color take no alpha
 static int color_put(unsigned int color, unsigned int alpha, unsigned int drag)
 {
+    if (color_ghosting())
+    {
+        // the text has no part in `Ghosting`
+        skeleton_editor_ghosts_colored(s_color.pane - R2D_SKELETON_BONE_PANE_GHOST_COLOR, (color << 8u) | alpha);
+        return 0;
+    }
     if (s_color.pane != R2D_SKELETON_BONE_PANE_COLOR)
     {
         const int dark = s_color.pane == R2D_SKELETON_BONE_PANE_DARK;
@@ -2941,25 +2982,29 @@ static void skeleton_editor_picker_shown(const R2dSkeletonBoneShown *bone, const
                                          R2dSkeletonPickerShown *shown_out)
 {
     *shown_out = (R2dSkeletonPickerShown){.pane = R2D_SKELETON_BONE_PANE_NONE, .held = REDDO2D_NONE};
-    // a pane goes with its button
+    // a pane goes with its button, and the panes of `Ghosting` go with the `Ghosting` pane
     const int offers[R2D_SKELETON_BONE_PANE_BLEND + 1u] = {
         [R2D_SKELETON_BONE_PANE_ICON] = bone->offered,
         [R2D_SKELETON_BONE_PANE_COLOR] = bone->offered,
         [R2D_SKELETON_BONE_PANE_SLOT] = slot->offered,
         [R2D_SKELETON_BONE_PANE_DARK] = slot->offered && slot->tinted,
         [R2D_SKELETON_BONE_PANE_BLEND] = slot->offered && !slot->locked};
-    s_color.pane = offers[s_color.pane] ? s_color.pane : R2D_SKELETON_BONE_PANE_NONE;
+    const int ghosts = s_color.pane > R2D_SKELETON_BONE_PANE_BLEND;
+    const int offered = ghosts ? s_panes.pane[R2D_SKELETON_PANE_GHOSTING].open : offers[ghosts ? 0u : s_color.pane];
+    s_color.pane = offered ? s_color.pane : R2D_SKELETON_BONE_PANE_NONE;
     shown_out->pane = s_color.pane;
     if (!color_picking())
     {
         return;
     }
-    const unsigned int light = (s_color.pane == R2D_SKELETON_BONE_PANE_SLOT) ? slot->color : bone->color;
+    const unsigned int own = (s_color.pane == R2D_SKELETON_BONE_PANE_SLOT) ? slot->color : bone->color;
+    const unsigned int light =
+        color_ghosting() ? skeleton_editor_ghosts_color(s_color.pane - R2D_SKELETON_BONE_PANE_GHOST_COLOR) : own;
     const unsigned int color = (s_color.pane == R2D_SKELETON_BONE_PANE_DARK) ? slot->dark : (light >> 8u);
     color_followed(&s_color, color);
-    s_color.alpha = (s_color.pane == R2D_SKELETON_BONE_PANE_SLOT) ? (light & 0xffu) : 0xffu;
+    s_color.alpha = color_alphas() ? (light & 0xffu) : 0xffu;
     color_digits(color, s_color.alpha, s_color_text);
-    shown_out->alphas = s_color.pane == R2D_SKELETON_BONE_PANE_SLOT;
+    shown_out->alphas = color_alphas();
     shown_out->text = s_color_text;
     shown_out->hue = s_color.hue;
     shown_out->saturation = s_color.saturation;
@@ -2976,7 +3021,7 @@ static const char *skeleton_editor_bone_color_text(void)
 
 static unsigned int skeleton_editor_bone_color_digits(void)
 {
-    return (s_color.pane == R2D_SKELETON_BONE_PANE_SLOT) ? COLOR_DIGITS_ALPHA : COLOR_DIGITS;
+    return color_alphas() ? COLOR_DIGITS_ALPHA : COLOR_DIGITS;
 }
 
 static int skeleton_editor_bone_color_typed(const char *text, unsigned long long length)
@@ -8151,6 +8196,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     s_panes.held = 0u;
     s_skins.held = 0u;
     skeleton_editor_soft_released();
+    skeleton_editor_ghosts_released();
     skeleton_editor_preview_released();
     skeleton_editor_weights_released();
     skeleton_editor_keys_released(args->now_ms);
@@ -14421,6 +14467,7 @@ static void wire_kept(const Reddo2dSkeleton *skeleton, unsigned int at)
 
 static void skeleton_editor_wires_read(const Reddo2dSkeleton *skeleton, unsigned int selected)
 {
+    skeleton_editor_ghosts_read(skeleton);
     s_wire_count = 0u;
     s_wire_places = 0u;
     if (selected != REDDO2D_NONE)
@@ -18399,23 +18446,32 @@ void r2d_skeleton_graph_boxed(const R2dSkeletonEditorCfg *args)
 // keys takes the body of the active animation, and adds each key to the take at the frame on show. Then it writes the
 // body once (skeleton_editor.c)
 
-static void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
+// The setup pose of `skeleton` in the skins on show, and then its animation `animation` at the frame `frame`, which can
+// stand between two frames. REDDO2D_NONE gives the setup pose alone
+static void pose_animated(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, unsigned int animation, double frame)
 {
-    const SkeletonEditor *const editor = &s_skeleton_editor;
     // the place of the box of a skeleton is far inside the range of a float
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose,
                .skin = skeleton_editor_skin_of(skeleton), .pins_read = s_skins.places, .pins = s_skins.count,
                .x = (float)-skeleton->x, .y = (float)-skeleton->y,
                .every_bone = !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
+    if (animation != REDDO2D_NONE)
+    {
+        EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = pose, .animation = animation,
+                   .time = frame / skeleton->fps, .stepped = (s_playback.checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u);
+    }
+}
+
+static void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
     const unsigned int animation = ((editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (skeleton->fps > 0.0))
                                        ? skeleton_editor_animation_found(skeleton)
                                        : REDDO2D_NONE;
+    // a frame of an animation is far inside the places of a double
+    pose_animated(skeleton, pose, animation, (double)editor->at + (double)s_playback.part);
     if (animation != REDDO2D_NONE)
     {
-        // a frame of an animation is far inside the places of a double
-        EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = pose, .animation = animation,
-                   .time = ((double)editor->at + (double)s_playback.part) / skeleton->fps,
-                   .stepped = (s_playback.checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u);
         for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
         {
             // a change of the tools has no part in what the bone inherits
@@ -18511,11 +18567,13 @@ static void skeleton_editor_changes_cleared(void)
     pose_sheet_ended();
 }
 
-// The bones and the outlines on show from the pose `pose` of `skeleton`, at the scale 1 of the bake of the servers. A
-// frame whose outlines pass the room of the editor shows none
-static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
+// The outlines of the pose `pose` of `skeleton` into `outlines`, which has room for REDDO2D_SLOTS records. Their
+// vertices go into `places`, which has room for R2D_SKELETON_OUTLINE_VERTICES vertices. The scale is 1, as in the bake
+// of the servers. The answer is the count of the outlines, 0 where their vertices pass that room
+static unsigned int pose_outlined(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose,
+                                  Reddo2dBakeOutline *outlines, float *places)
 {
-    SkeletonEditor *const editor = &s_skeleton_editor;
+    const SkeletonEditor *const editor = &s_skeleton_editor;
     unsigned int count = 0u;
     const unsigned int room =
         EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = skeleton, .count_out = &count);
@@ -18531,14 +18589,22 @@ static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
         const int held = (cell != NULL) && EMBED_CALL(r2d_sheets.images, CliServersSheetsCfg, .path = editor->path,
                                                       .images_out = cell, .count = images);
         EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = skeleton, .pose_read = pose, .scale = 1u,
-                   .images_read = held ? cell : NULL, .images = held ? images : 0u, .outlines_out = editor->outlines,
-                   .places_out = editor->outline_places);
+                   .images_read = held ? cell : NULL, .images = held ? images : 0u, .outlines_out = outlines,
+                   .places_out = places);
         if (cell != NULL)
         {
             g_platform_guard->buf_release(cell, g_skeleton_owner);
         }
     }
-    editor->outline_count = fits ? count : 0u;
+    return fits ? count : 0u;
+}
+
+// The bones and the outlines on show from the pose `pose` of `skeleton`. A frame whose outlines pass the room of the
+// editor shows none
+static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->outline_count = pose_outlined(skeleton, pose, editor->outlines, editor->outline_places);
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         const Reddo2dPoseBone *const bone = &pose->bones[at];
@@ -18652,6 +18718,907 @@ static void pose_bones_posed(void)
     }
 }
 
+// The `Ghosting` view of Spine. A ghost is a pose of the active animation at another time, drawn under the skeleton or
+// over it. The keys of the text make a ghost, and a change that no key holds has no part in it.
+//
+// Frames gives a ghost at each step of frames round the frame on show, and Keys gives one at each frame with a key.
+// With Anchor on, the steps of Frames count from the frame 0. With Loop on, and Repeat on, the ghosts go past the ends
+// of the animation. A ghost stands off by the offsets for each frame between it and the frame on show.
+//
+// A ghost at a frame of the bake takes the image of that frame. Another pose goes through the pose bake of the text. A
+// time between two frames needs it, and so does Stepped. An active skin, a pinned skin, a hidden `slot` and a ghost of
+// some bones alone need it too.
+//
+// The images of the ghosts are one layer, the farthest ghost first. The layer changes only where what it shows does.
+// Motion Vectors and Xray are lines, and the view draws them at the pixels of the window
+
+// the ghosts at most: each frame on both sides of Frames and of Keys, and that of Current
+#define GHOSTS_MOST 128u
+_Static_assert(GHOSTS_MOST > (4u * (unsigned int)R2D_SKELETON_GHOST_FRAMES_MOST),
+               "skeleton_editor.c: the ghosts have room for each frame of each section");
+
+// a ghost: its frame, how many frames it is from the frame on show, its color 0xRRGGBBAA, and its two ways. Then come
+// whether the pose bake draws it, and its frame of the bake
+typedef struct
+{
+    float frame;
+    float distance;
+    unsigned int color;
+    unsigned int images;
+    unsigned int outline;
+    int posed;
+    R2dSheetFrame sheet;
+} SkeletonGhost;
+
+// the outlines of a pose, their count and their vertices
+typedef struct
+{
+    Reddo2dBakeOutline outlines[REDDO2D_SLOTS];
+    unsigned int count;
+    float places[2u * R2D_SKELETON_OUTLINE_VERTICES];
+} GhostShape;
+
+// The pixels of a ghost, each multiplied by its alpha, with the pixels from one row to the next. Then comes its
+// rectangle in the frame, with y down
+typedef struct
+{
+    const Color *pixels;
+    size_t pitch;
+    int x;
+    int y;
+    unsigned int width;
+    unsigned int height;
+} GhostPixels;
+
+// What the ghosts show. First come the puts of the file, the changes of `Ghosting` and of the skins, and the hidden
+// slots. Then come the frame on show and the animation. Last come Repeat, Stepped, and whether each skin bone and the
+// images show
+typedef struct
+{
+    unsigned long long puts;
+    unsigned long long serial;
+    unsigned long long skins;
+    SkeletonHidden hidden;
+    unsigned int at;
+    unsigned int first;
+    unsigned int frames;
+    unsigned int loop;
+    unsigned int stepped;
+    unsigned int skinned;
+    unsigned int imaged;
+    unsigned int wanted;
+} GhostKey;
+
+// `Ghosting`. First come the checks, the folded sections, the colors, the ways, the numbers, the slider of the drag
+// plus 1 and the options. Then come whether the ghosts show some bones alone, whether Lock is on, and a bit for each
+// bone. `serial` counts the changes of these.
+//
+// Then come what the ghosts show now, and whether they took the pose bake. The layer and its room in pixels follow,
+// with its rectangle in the frame, and then the lines, their room and their count. Last comes the hull of each mesh,
+// 0 for another attachment.
+//
+// The layer and the lines are on the persistent tier, as the draw reads them between two changes of the ghosts
+typedef struct
+{
+    unsigned int checks[R2D_SKELETON_GHOST_SECTIONS];
+    unsigned int folded;
+    unsigned int colors[R2D_SKELETON_GHOST_COLORS];
+    unsigned int looks[R2D_SKELETON_GHOST_LOOKS];
+    float sliders[R2D_SKELETON_GHOST_SLIDERS];
+    unsigned int slider;
+    unsigned int options;
+    int chosen;
+    int locked;
+    unsigned long long bones[R2D_SKELETON_PICK_WORDS];
+    unsigned long long serial;
+    GhostKey key;
+    int sheeted;
+    Color *layer;
+    size_t layer_room;
+    int x;
+    int y;
+    unsigned int width;
+    unsigned int height;
+    R2dSkeletonGhostLine *lines;
+    unsigned int line_room;
+    unsigned int line_count;
+    unsigned int hulls[REDDO2D_ATTACHMENTS];
+} SkeletonGhosts;
+
+static SkeletonGhosts s_ghosts = {
+    .colors = {0xff200fa0u, 0x0f20ffa0u, 0xffffffc0u, 0xffffffc0u, 0xff200fa0u, 0x0f20ffffu},
+    .looks = {R2D_SKELETON_GHOST_IMAGES, R2D_SKELETON_GHOST_NONE, R2D_SKELETON_GHOST_IMAGES, R2D_SKELETON_GHOST_NONE},
+    .sliders = {6.0f, 6.0f, 3.0f, 6.0f, 6.0f, 1.0f, 3.0f, 3.0f, 0.0f, 0.0f, 0.0f},
+    .options = (1u << R2D_SKELETON_GHOST_ANCHOR) | (1u << R2D_SKELETON_GHOST_LOOP)};
+static SkeletonGhost s_ghost_list[GHOSTS_MOST];
+
+// 1 where the check `check` of the section `section` is on
+static int ghosts_checked(unsigned int section, unsigned int check)
+{
+    return ((s_ghosts.checks[section] >> check) & 1u) != 0u;
+}
+
+// 1 where a check is on and an animation shows
+static int ghosts_wanted(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int any = s_ghosts.checks[R2D_SKELETON_GHOST_FRAMES] | s_ghosts.checks[R2D_SKELETON_GHOST_KEYS] |
+                             s_ghosts.checks[R2D_SKELETON_GHOST_MOTION];
+    return (any != 0u) && (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
+}
+
+// 1 where the ghosts show some bones alone
+static int ghosts_boned(void)
+{
+    unsigned long long any = 0ULL;
+    for (unsigned int word = 0u; word < R2D_SKELETON_PICK_WORDS; word += 1u)
+    {
+        any |= s_ghosts.bones[word];
+    }
+    return s_ghosts.chosen && (any != 0ULL);
+}
+
+static int skeleton_editor_ghosts_posing(void)
+{
+    return s_ghosts.sheeted && ghosts_wanted();
+}
+
+// the bones of the selection now taken for the ghosts
+static void ghosts_bones_taken(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned long long bones[R2D_SKELETON_PICK_WORDS] = {0ULL};
+    const unsigned long long line = skeleton_editor_cursor_line();
+    for (unsigned int at = 0u; at < editor->head.bones; at += 1u)
+    {
+        const int own = skeleton_editor_bone_picked(at) || ((unsigned long long)editor->head.bone_lines[at] == line);
+        bones[at / 64u] |= (unsigned long long)own << (at % 64u);
+    }
+    const int same =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = bones, .other = s_ghosts.bones, .bytes = sizeof(bones)) == 0;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_ghosts.bones, .src = bones, .bytes = sizeof(bones));
+    s_ghosts.serial += same ? 0ULL : 1ULL;
+}
+
+static void skeleton_editor_ghosts_cleared(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_ghosts.bones, .val = 0, .bytes = sizeof(s_ghosts.bones));
+    s_ghosts.locked = 0;
+    s_ghosts.serial += 1ULL;
+}
+
+static void skeleton_editor_ghosts_read(const Reddo2dSkeleton *skeleton)
+{
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const own = &skeleton->attachments[at];
+        const int linked = (own->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (own->parent < skeleton->count.attachments);
+        const Reddo2dAttachment *const mesh = linked ? &skeleton->attachments[own->parent] : own;
+        // the count of a hull is a small whole number, not negative
+        s_ghosts.hulls[at] =
+            (mesh->type == REDDO2D_ATTACHMENT_MESH) ? (unsigned int)mesh->value[REDDO2D_ATTACHMENT_HULL] : 0u;
+    }
+}
+
+// The ghost at the frame `frame`, `distance` frames from the frame on show, put in the list as its `count` entry. The
+// ghost has the color `color` and the ways of the section `section`. A frame past an end of the animation wraps where
+// `loops` is 1. The answer is the count of the list after it
+static unsigned int ghosts_added(unsigned int count, unsigned int section, float distance, unsigned int color,
+                                 int loops)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    // a frame and a count of frames are far inside a float
+    const float frames = (float)editor->span.frames;
+    const float past = (float)editor->at + distance;
+    const float frame =
+        (loops && ((past < 0.0f) || (past >= frames))) ? (past - (arith_floor_f32(past / frames) * frames)) : past;
+    if ((frame < 0.0f) || (frame > frames) || (count == GHOSTS_MOST))
+    {
+        return count;
+    }
+    SkeletonGhost *const ghost = &s_ghost_list[count];
+    *ghost = (SkeletonGhost){.frame = frame,
+                             .distance = distance,
+                             .color = s_ghosts.colors[color],
+                             .images = s_ghosts.looks[2u * section],
+                             .outline = s_ghosts.looks[(2u * section) + 1u]};
+    // a ghost with no image and no outline shows nothing
+    return count + (((ghost->images | ghost->outline) != 0u) ? 1u : 0u);
+}
+
+// The ghosts of Frames in the list from the entry `count` on. Anchor counts the steps from the frame 0
+static unsigned int ghosts_frames_listed(unsigned int count, int loops)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const float *const sliders = s_ghosts.sliders;
+    const float step = sliders[2];
+    const float at = (float)editor->at;
+    const int anchored = ((s_ghosts.options >> R2D_SKELETON_GHOST_ANCHOR) & 1u) != 0u;
+    // how far the last step is before the frame on show, and the next step after it
+    const float late = anchored ? (at - (arith_floor_f32(at / step) * step)) : 0.0f;
+    const float before = (late > 0.0f) ? late : step;
+    // the last frame of an animation stands before its end
+    const float last = (float)editor->span.frames - 1.0f;
+    for (float far = before;
+         ghosts_checked(R2D_SKELETON_GHOST_FRAMES, R2D_SKELETON_GHOST_BEFORE) && (far <= sliders[0]); far += step)
+    {
+        count = (loops || (far <= at)) ? ghosts_added(count, R2D_SKELETON_GHOST_FRAMES, -far, 0u, loops) : count;
+    }
+    for (float far = step - late;
+         ghosts_checked(R2D_SKELETON_GHOST_FRAMES, R2D_SKELETON_GHOST_AFTER) && (far <= sliders[1]); far += step)
+    {
+        count =
+            (loops || ((at + far) <= last)) ? ghosts_added(count, R2D_SKELETON_GHOST_FRAMES, far, 1u, loops) : count;
+    }
+    return count;
+}
+
+// The ghosts of Keys in the list from the entry `count` on. The overview of the Dopesheet has each key in the order of
+// its frames. The step counts the frames with a key from the first one
+static unsigned int ghosts_keys_listed(unsigned int count, int loops)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const float *const sliders = &s_ghosts.sliders[R2D_SKELETON_GHOST_SECTION_SLIDERS];
+    const int before = ghosts_checked(R2D_SKELETON_GHOST_KEYS, R2D_SKELETON_GHOST_BEFORE);
+    const int after = ghosts_checked(R2D_SKELETON_GHOST_KEYS, R2D_SKELETON_GHOST_AFTER);
+    const int listed =
+        (before || after) && (editor->sheet_rows != 0u) && (editor->sheet[0].kind == REDDO2D_DOPESHEET_OVERVIEW);
+    const unsigned int frames = editor->span.frames;
+    // the laps of the animation that the most frames of a slider can reach on one side. The number is small
+    const int laps = (listed && loops) ? (1 + ((int)R2D_SKELETON_GHOST_FRAMES_MOST / (int)frames)) : 0;
+    // the step is a whole number from 1
+    const unsigned int step = (unsigned int)sliders[2];
+    unsigned int known = 0u;
+    unsigned int last = REDDO2D_NONE;
+    for (unsigned int at = 0u; listed && (at < editor->sheet[0].keys); at += 1u)
+    {
+        const unsigned int frame = editor->keys[editor->sheet[0].first + at].frame;
+        // while the ghosts go past the ends, the end of the animation is its start
+        const int counts = (frame != last) && (frame <= frames) && !(loops && (frame == frames));
+        const int shown = counts && ((known % step) == 0u);
+        last = frame;
+        known += counts ? 1u : 0u;
+        for (int lap = -laps; shown && (lap <= laps); lap += 1)
+        {
+            // the frames of a few laps are far inside a float
+            const float distance = ((float)frame + ((float)lap * (float)frames)) - (float)editor->at;
+            const int early = before && (distance < 0.0f) && (-distance <= sliders[0]);
+            const int late = after && (distance > 0.0f) && (distance <= sliders[1]);
+            count =
+                (early || late) ? ghosts_added(count, R2D_SKELETON_GHOST_KEYS, distance, late ? 3u : 2u, loops) : count;
+        }
+    }
+    return count;
+}
+
+// the order of two ghosts of the list: the farther one from the frame on show first
+static int ghosts_order(const void *left, const void *right)
+{
+    const float one = arith_abs_f32(((const SkeletonGhost *)left)->distance);
+    const float other = arith_abs_f32(((const SkeletonGhost *)right)->distance);
+    return (int)(one < other) - (int)(one > other);
+}
+
+// 1 where the frame `frame` needs the pose bake, as the bake of the servers does not have its pose
+static int ghosts_poses(float frame)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int stepped = ((s_playback.checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u) != 0u;
+    const int skins = editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN);
+    return stepped || skins || skeleton_editor_skinned() || (s_skins.count != 0u) || skeleton_editor_slots_hidden() ||
+           ghosts_boned() || (frame != arith_floor_f32(frame)) || (frame >= (float)editor->span.frames);
+}
+
+// The pose bake open for the ghosts, begun where it is not. 1 where it is open
+static int ghosts_sheet_begun(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (editor->pose_sheet.pose_bake.cell == NULL)
+    {
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_editor_mesh_text,
+                         .context = NULL);
+        editor->posed_puts = editor->head.puts;
+    }
+    s_ghosts.sheeted = 1;
+    return editor->pose_sheet.pose_bake.cell != NULL;
+}
+
+// The pose at the frame `frame` in the pose bake, with no slots but those of the bones of the ghosts. The frame draws
+// where `drawn` is 1, and the outlines go into `shape` where it is not NULL. 1 where the pose bake is open
+static int ghosts_posed(float frame, int drawn, GhostShape *shape)
+{
+    const Reddo2dSkeleton *const skeleton = &s_skeleton_editor.pose_sheet.skeleton;
+    Reddo2dPose *const pose =
+        ghosts_sheet_begun() ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner) : NULL;
+    if (pose == NULL)
+    {
+        return 0;
+    }
+    pose_animated(skeleton, pose, (skeleton->fps > 0.0) ? skeleton_editor_animation_found(skeleton) : REDDO2D_NONE,
+                  (double)frame);
+    skeleton_editor_hidden_posed(pose);
+    const int boned = ghosts_boned();
+    for (unsigned int slot = 0u; boned && (slot < skeleton->count.slots); slot += 1u)
+    {
+        const unsigned int bone = skeleton->slots[slot].bone % REDDO2D_BONES;
+        const int own = ((s_ghosts.bones[bone / 64u] >> (bone % 64u)) & 1ULL) != 0ULL;
+        pose->slots[slot].attachment = own ? pose->slots[slot].attachment : REDDO2D_NONE;
+    }
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose, .physics = NULL, .physics_mode = REDDO2D_PHYSICS_NONE);
+    if (shape != NULL)
+    {
+        shape->count = pose_outlined(skeleton, pose, shape->outlines, shape->places);
+    }
+    unsigned int line = 0u;
+    const int answer =
+        !drawn || (EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_skeleton_editor.pose_sheet,
+                              .pose_read = pose, .line_out = &line) == REDDO2D_READ);
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+    return answer;
+}
+
+// the outlines of the frame `frame` of the bake into `shape`. 1 where the bake has them
+static int ghosts_outlined(float frame, GhostShape *shape)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    // the frame is a whole number inside the animation
+    const int held =
+        EMBED_CALL(r2d_sheets.outlines, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                   .at = editor->span.first + (unsigned int)frame, .outlines_out = shape->outlines,
+                   .places_out = shape->places, .count = REDDO2D_SLOTS, .room = R2D_SKELETON_OUTLINE_VERTICES);
+    shape->count = held ? editor->head.outlines : 0u;
+    return held;
+}
+
+// the color `color` 0xRRGGBBAA as a color of the raster, alpha first
+static Color ghosts_raster_color(unsigned int color)
+{
+    return (Color)((color >> 8u) | (color << 24u));
+}
+
+// The line from `x0`, `y0` to `x1`, `y1` put with the lines of the ghosts. The room has each vertex of each shape
+static void ghosts_line_put(const float *ends, Color color)
+{
+    if (s_ghosts.line_count < s_ghosts.line_room)
+    {
+        s_ghosts.lines[s_ghosts.line_count] =
+            (R2dSkeletonGhostLine){.ends = {ends[0], ends[1], ends[2], ends[3]}, .color = color};
+        s_ghosts.line_count += 1u;
+    }
+}
+
+// 1 where the outline `outline` is that of an image: a region or a mesh
+static int ghosts_imaged(const Reddo2dBakeOutline *outline)
+{
+    return (outline->attachment < REDDO2D_ATTACHMENTS) &&
+           ((outline->type == REDDO2D_ATTACHMENT_REGION) || (outline->type == REDDO2D_ATTACHMENT_MESH));
+}
+
+// Xray: the edge of each image of `shape` as lines, moved by `x` and `y`
+static void ghosts_xray_put(const GhostShape *shape, float x, float y, Color color)
+{
+    for (unsigned int at = 0u; at < shape->count; at += 1u)
+    {
+        const Reddo2dBakeOutline *const outline = &shape->outlines[at];
+        const int imaged = ghosts_imaged(outline);
+        const unsigned int hull = imaged ? s_ghosts.hulls[outline->attachment] : 0u;
+        const unsigned int edge = ((hull != 0u) && (hull < outline->count)) ? hull : outline->count;
+        const float *const own = &shape->places[2u * outline->first];
+        for (unsigned int from = 0u; imaged && (from < edge); from += 1u)
+        {
+            const unsigned int next = ((from + 1u) < edge) ? (from + 1u) : 0u;
+            const float ends[4] = {own[2u * from] + x, own[(2u * from) + 1u] + y, own[2u * next] + x,
+                                   own[(2u * next) + 1u] + y};
+            ghosts_line_put(ends, color);
+        }
+    }
+}
+
+// Motion Vectors: a line from each vertex of an image of `shape` to its place in `other`. A line shorter than the
+// threshold does not show, and an image that changed between the two has no line
+static void ghosts_motion_put(const GhostShape *shape, const GhostShape *other, Color color)
+{
+    const float least = s_ghosts.sliders[(R2D_SKELETON_GHOST_MOTION * R2D_SKELETON_GHOST_SECTION_SLIDERS) + 2u];
+    const unsigned int count = (shape->count == other->count) ? shape->count : 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const Reddo2dBakeOutline *const one = &shape->outlines[at];
+        const Reddo2dBakeOutline *const two = &other->outlines[at];
+        const int same = ghosts_imaged(one) && (one->attachment == two->attachment) && (one->count == two->count);
+        for (unsigned int vertex = 0u; same && (vertex < one->count); vertex += 1u)
+        {
+            const float *const from = &shape->places[2u * (one->first + vertex)];
+            const float *const to = &other->places[2u * (two->first + vertex)];
+            const float ends[4] = {from[0], from[1], to[0], to[1]};
+            const float x = to[0] - from[0];
+            const float y = to[1] - from[1];
+            const float far = (x * x) + (y * y);
+            if ((far > 0.0f) && (far >= (least * least)))
+            {
+                ghosts_line_put(ends, color);
+            }
+        }
+    }
+}
+
+// the outlines at the frame `frame` into `shape`, from the bake or from a pose. 1 where they are there
+static int ghosts_shaped(float frame, GhostShape *shape)
+{
+    return ghosts_poses(frame) ? ghosts_posed(frame, 0, shape) : ghosts_outlined(frame, shape);
+}
+
+// the lines of Motion Vectors on the sides whose checks are on. `shapes` has room for two shapes
+static void ghosts_motion_listed(GhostShape *shapes, int loops)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const float *const sliders = &s_ghosts.sliders[R2D_SKELETON_GHOST_MOTION * R2D_SKELETON_GHOST_SECTION_SLIDERS];
+    const float frames = (float)editor->span.frames;
+    const float at = (float)editor->at;
+    if ((s_ghosts.checks[R2D_SKELETON_GHOST_MOTION] == 0u) || !ghosts_shaped(at, &shapes[0]))
+    {
+        return;
+    }
+    for (unsigned int side = 0u; side < 2u; side += 1u)
+    {
+        const float past = (side == 0u) ? (at - sliders[0]) : (at + sliders[1]);
+        const float wrapped = past - (arith_floor_f32(past / frames) * frames);
+        // with no Loop, the motion stops at the ends of the animation
+        const float frame = loops ? wrapped : arith_clamp_f32(past, 0.0f, frames - 1.0f);
+        if (ghosts_checked(R2D_SKELETON_GHOST_MOTION, side) && ghosts_shaped(frame, &shapes[1]))
+        {
+            ghosts_motion_put(&shapes[0], &shapes[1],
+                              ghosts_raster_color(s_ghosts.colors[(2u * R2D_SKELETON_GHOST_MOTION) + side]));
+        }
+    }
+}
+
+// The moves of the ghost `ghost` by the offsets, in whole pixels. The Y offset goes up, and the y of a frame goes down
+static void ghosts_moved(const SkeletonGhost *ghost, int *x, int *y)
+{
+    // an offset times the frames of a slider is a few thousand pixels, far inside an int
+    *x = (int)arith_round_f32(ghost->distance * s_ghosts.sliders[R2D_SKELETON_GHOST_OFFSETS]);
+    *y = -(int)arith_round_f32(ghost->distance * s_ghosts.sliders[R2D_SKELETON_GHOST_OFFSETS + 1u]);
+}
+
+// The rectangle of the ghost `ghost` in the frame, with its moves: left, top, right and foot. A ghost of the pose bake
+// can cover the whole frame
+static void ghosts_box(SkeletonGhost *ghost, int *box)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    ghost->posed = ghosts_poses(ghost->frame);
+    // the frame of a ghost with no pose of its own is a whole number inside the animation
+    if (ghost->posed ||
+        !EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                    .at = editor->span.first + (unsigned int)ghost->frame, .frame_out = &ghost->sheet))
+    {
+        const unsigned int size = ghost->posed ? 1u : 0u;
+        ghost->sheet = (R2dSheetFrame){.width = size * editor->head.width, .height = size * editor->head.height};
+    }
+    int x = 0;
+    int y = 0;
+    ghosts_moved(ghost, &x, &y);
+    // the sides of a frame and its offsets are a few thousand pixels, far inside an int
+    box[0] = x + ghost->sheet.offset_x;
+    box[1] = y + ((int)editor->head.height - ghost->sheet.offset_y - (int)ghost->sheet.height);
+    box[2] = box[0] + (int)ghost->sheet.width;
+    box[3] = box[1] + (int)ghost->sheet.height;
+}
+
+// The images of the `count` ghosts laid out: the box of the ghosts that show pixels goes to the layer, which is then
+// clear. The answer is the most pixels of one ghost, 0 where no ghost shows pixels or the pool gives no cell
+static size_t ghosts_layer_laid(unsigned int count)
+{
+    int box[4] = {0, 0, 0, 0};
+    size_t most = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        SkeletonGhost *const ghost = &s_ghost_list[at];
+        int own[4];
+        ghosts_box(ghost, own);
+        const int pixels =
+            (ghost->images != R2D_SKELETON_GHOST_NONE) || (ghost->outline == R2D_SKELETON_GHOST_SILHOUETTE);
+        const size_t size = (size_t)ghost->sheet.width * ghost->sheet.height;
+        if (pixels && (size != 0u))
+        {
+            const int first = most == 0u;
+            box[0] = (first || (own[0] < box[0])) ? own[0] : box[0];
+            box[1] = (first || (own[1] < box[1])) ? own[1] : box[1];
+            box[2] = (first || (own[2] > box[2])) ? own[2] : box[2];
+            box[3] = (first || (own[3] > box[3])) ? own[3] : box[3];
+            most = (size > most) ? size : most;
+        }
+    }
+    const size_t room = (size_t)(box[2] - box[0]) * (size_t)(box[3] - box[1]);
+    if (room > s_ghosts.layer_room)
+    {
+        Color *const cell = g_platform_guard->persistent_buf_alloc(room * sizeof(Color), g_skeleton_owner);
+        if (cell == NULL)
+        {
+            return 0u;
+        }
+        if (s_ghosts.layer != NULL)
+        {
+            g_platform_guard->buf_release(s_ghosts.layer, g_skeleton_owner);
+        }
+        s_ghosts.layer = cell;
+        s_ghosts.layer_room = room;
+    }
+    if (room != 0u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_ghosts.layer, .val = 0, .bytes = room * sizeof(Color));
+    }
+    s_ghosts.x = box[0];
+    s_ghosts.y = box[1];
+    // the box goes from the least side to the most one, and so its sides are not negative
+    s_ghosts.width = (unsigned int)(box[2] - box[0]);
+    s_ghosts.height = (unsigned int)(box[3] - box[1]);
+    return most;
+}
+
+// The pixels of the ghost `ghost` into `out`. `plane` has room for a frame of the bake, whose rows go there. The pose
+// bake keeps the pixels of a pose. 1 where the pixels are there
+static int ghosts_pixels(const SkeletonGhost *ghost, Color *plane, GhostShape *shape, GhostPixels *out)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (ghost->posed)
+    {
+        if (!ghosts_posed(ghost->frame, 1, shape))
+        {
+            return 0;
+        }
+        const Reddo2dPoseBake *const bake = &editor->pose_sheet.pose_bake;
+        // the pixels of a frame are inside its raster, whose sides are a few thousand
+        *out = (GhostPixels){.pixels = bake->frame.pixels + ((size_t)bake->box[1] * bake->frame.width) + bake->box[0],
+                             .pitch = bake->frame.width,
+                             .x = (int)bake->box[0],
+                             .y = (int)bake->box[1],
+                             .width = bake->box[2],
+                             .height = bake->box[3]};
+        return 1;
+    }
+    const R2dSheetFrame *const frame = &ghost->sheet;
+    int held = (shape == NULL) || ghosts_outlined(ghost->frame, shape);
+    for (unsigned int row = 0u; held && (row < frame->height); row += 1u)
+    {
+        held = EMBED_CALL(r2d_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                          .page = frame->page, .x = frame->x, .y = frame->y + row, .width = frame->width,
+                          .row_out = plane + ((size_t)row * frame->width));
+    }
+    // the offsets and the sides of a frame are a few thousand pixels, far inside an int
+    *out = (GhostPixels){.pixels = plane,
+                         .pitch = frame->width,
+                         .x = frame->offset_x,
+                         .y = (int)editor->head.height - frame->offset_y - (int)frame->height,
+                         .width = frame->width,
+                         .height = frame->height};
+    return held;
+}
+
+// a pixel of the edge of a ghost: `light` where `own` has half its alpha at least and a pixel beside it does not
+static Color ghosts_edge(Color own, Color beside, Color light)
+{
+    // the top bit of an alpha is its half. A mask of whole bits takes the light or nothing
+    const Color edge = (own & ~beside) >> 31u;
+    return light & (0u - edge);
+}
+
+// the edge of the row `row` of `pixels` in the color `light` into `out`. `clear` is a row with no cover
+static void ghosts_edge_row(const GhostPixels *pixels, unsigned int row, const Color *clear, Color light, Color *out)
+{
+    const Color *const own = pixels->pixels + ((size_t)row * pixels->pitch);
+    const Color *const over = (row != 0u) ? (own - pixels->pitch) : clear;
+    const Color *const under = ((row + 1u) < pixels->height) ? (own + pixels->pitch) : clear;
+    const unsigned int last = pixels->width - 1u;
+    // a pixel at a side of the ghost has no cover beside it
+    out[0] = ghosts_edge(own[0], 0u, light);
+    out[last] = ghosts_edge(own[last], 0u, light);
+    for (unsigned int at = 1u; at < last; at += 1u)
+    {
+        out[at] = ghosts_edge(own[at], own[at - 1u] & own[at + 1u] & over[at] & under[at], light);
+    }
+}
+
+// The images of the ghost `ghost` from `pixels` put over the layer: its colors by the tint, or one color, and then its
+// edge. `rows` has room for two rows of a ghost, the second one clear
+static void ghosts_layer_put(const SkeletonGhost *ghost, const GhostPixels *pixels, Color *rows, unsigned int room)
+{
+    int x = 0;
+    int y = 0;
+    ghosts_moved(ghost, &x, &y);
+    const unsigned int alpha = ghost->color & 0xffu;
+    Color light = alpha << 24u;
+    for (unsigned int channel = 0u; channel < 3u; channel += 1u)
+    {
+        // the product of two bytes stays under 2^16
+        const unsigned int own = (ghost->color >> (8u * (channel + 1u))) & 0xffu;
+        light |= (((own * alpha) + 127u) / 255u) << (8u * channel);
+    }
+    const Color dark = (ghost->images == R2D_SKELETON_GHOST_SOLID) ? (ghost->color >> 8u) : COMPOSITOR_DARK_NONE;
+    // the box of the layer has room for each ghost, which thus starts inside it
+    const size_t left = (size_t)(x + pixels->x - s_ghosts.x);
+    const size_t top = (size_t)(y + pixels->y - s_ghosts.y);
+    for (unsigned int row = 0u; (pixels->width != 0u) && (row < pixels->height); row += 1u)
+    {
+        Color *const target = s_ghosts.layer + ((top + row) * s_ghosts.width) + left;
+        if (ghost->images != R2D_SKELETON_GHOST_NONE)
+        {
+            EMBED_CALL(compositor_blend.row, CompositorBlendCfg, .target = target,
+                       .source = pixels->pixels + ((size_t)row * pixels->pitch), .count = pixels->width, .light = light,
+                       .dark = dark, .mode = COMPOSITOR_NORMAL);
+        }
+        if (ghost->outline == R2D_SKELETON_GHOST_SILHOUETTE)
+        {
+            ghosts_edge_row(pixels, row, rows + room, light, rows);
+            EMBED_CALL(compositor_blend.over, CompositorOverCfg, .target = target, .source = rows,
+                       .count = pixels->width);
+        }
+    }
+}
+
+// room for the lines of `shapes` shapes. 1, or 0 where the pool gives no larger cell
+static int ghosts_lines_taken(unsigned int shapes)
+{
+    const unsigned int count = shapes * s_skeleton_editor.head.outline_room;
+    if (count <= s_ghosts.line_room)
+    {
+        return 1;
+    }
+    R2dSkeletonGhostLine *const cell =
+        g_platform_guard->persistent_buf_alloc((size_t)count * sizeof(R2dSkeletonGhostLine), g_skeleton_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    if (s_ghosts.lines != NULL)
+    {
+        g_platform_guard->buf_release(s_ghosts.lines, g_skeleton_owner);
+    }
+    s_ghosts.lines = cell;
+    s_ghosts.line_room = count;
+    return 1;
+}
+
+// The `count` ghosts of the list drawn, each one once: its images onto the layer, and its Xray as lines. `shape` has
+// room for the outlines of a pose
+static void ghosts_drawn(unsigned int count, GhostShape *shape)
+{
+    const size_t most = ghosts_layer_laid(count);
+    const unsigned int width = s_skeleton_editor.head.width;
+    // the plane of a ghost comes first, then the two rows of its edge
+    const size_t cells = most + (2u * (size_t)width);
+    Color *const plane = g_platform_guard->temporary_buf_alloc(cells * sizeof(Color), g_skeleton_owner);
+    if (plane == NULL)
+    {
+        s_ghosts.width = 0u;
+        s_ghosts.height = 0u;
+        return;
+    }
+    Color *const rows = plane + most;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rows, .val = 0, .bytes = 2u * (size_t)width * sizeof(Color));
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const SkeletonGhost *const ghost = &s_ghost_list[at];
+        const int rayed = ghost->outline == R2D_SKELETON_GHOST_XRAY;
+        const int layered = (most != 0u) && ((ghost->images != R2D_SKELETON_GHOST_NONE) ||
+                                             (ghost->outline == R2D_SKELETON_GHOST_SILHOUETTE));
+        GhostPixels pixels = {0};
+        const int held = layered ? ghosts_pixels(ghost, plane, rayed ? shape : NULL, &pixels)
+                                 : (rayed && ghosts_shaped(ghost->frame, shape));
+        if (held && layered)
+        {
+            ghosts_layer_put(ghost, &pixels, rows, width);
+        }
+        if (held && rayed)
+        {
+            int x = 0;
+            int y = 0;
+            ghosts_moved(ghost, &x, &y);
+            // a move is a few thousand pixels, far inside a float
+            ghosts_xray_put(shape, (float)x, (float)y, ghosts_raster_color(ghost->color));
+        }
+    }
+    g_platform_guard->buf_release(plane, g_skeleton_owner);
+}
+
+// the ghosts of the frame on show made: the list, then the layer and the lines
+static void ghosts_made(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const int loops = (editor->loop != 0) && (((s_ghosts.options >> R2D_SKELETON_GHOST_LOOP) & 1u) != 0u);
+    unsigned int count = ghosts_frames_listed(0u, loops);
+    count = ghosts_keys_listed(count, loops);
+    SkeletonGhost spare[GHOSTS_MOST];
+    if (count > 1u)
+    {
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_ghost_list, .bytes = sizeof(SkeletonGhost), .scratch = spare,
+                         .count = count, .order = ghosts_order);
+    }
+    // the ghost of the frame on show stands over the others, and has the color of Before
+    count = ghosts_checked(R2D_SKELETON_GHOST_FRAMES, R2D_SKELETON_GHOST_CURRENT)
+                ? ghosts_added(count, R2D_SKELETON_GHOST_FRAMES, 0.0f, 0u, 0)
+                : count;
+    GhostShape *const shapes = g_platform_guard->temporary_buf_alloc(2u * sizeof(GhostShape), g_skeleton_owner);
+    if (shapes == NULL)
+    {
+        return;
+    }
+    if (ghosts_lines_taken(count + 2u))
+    {
+        if (count != 0u)
+        {
+            ghosts_drawn(count, shapes);
+        }
+        ghosts_motion_listed(shapes, loops);
+    }
+    g_platform_guard->buf_release(shapes, g_skeleton_owner);
+}
+
+static void skeleton_editor_ghosts_followed(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (s_ghosts.chosen && !s_ghosts.locked && ghosts_wanted())
+    {
+        ghosts_bones_taken();
+    }
+    GhostKey key;
+    // the compare reads each byte, and so the bytes between the parts are clear too
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    key.wanted = ghosts_wanted() ? 1u : 0u;
+    if (key.wanted != 0u)
+    {
+        key.puts = editor->head.puts;
+        key.serial = s_ghosts.serial;
+        key.skins = s_skins.serial;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &key.hidden, .src = &s_hidden, .bytes = sizeof(s_hidden));
+        key.at = editor->at;
+        key.first = editor->span.first;
+        key.frames = editor->span.frames;
+        // each of these is 1 or 0
+        key.loop = (unsigned int)(editor->loop != 0);
+        key.stepped = (s_playback.checks >> R2D_SKELETON_PLAYBACK_STEPPED) & 1u;
+        key.skinned = (unsigned int)skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN);
+        key.imaged = (unsigned int)skeleton_editor_option_on(R2D_SKELETON_OPTION_IMAGES, R2D_SKELETON_OPTION_SHOW);
+    }
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &s_ghosts.key, .bytes = sizeof(key)) == 0)
+    {
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_ghosts.key, .src = &key, .bytes = sizeof(key));
+    s_ghosts.width = 0u;
+    s_ghosts.height = 0u;
+    s_ghosts.line_count = 0u;
+    s_ghosts.sheeted = 0;
+    if (key.wanted != 0u)
+    {
+        ghosts_made();
+    }
+    // the ghosts drew in the pose bake, and the frame on show draws there again
+    if (s_ghosts.sheeted && editor->posed)
+    {
+        editor->posed = pose_sheet_drawn();
+    }
+}
+
+static int skeleton_editor_ghosts_row(const WindowImageRowCfg *args)
+{
+    const int inside =
+        (args->y < s_ghosts.height) && (args->x <= s_ghosts.width) && (args->width <= (s_ghosts.width - args->x));
+    if (inside)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
+                   .src = s_ghosts.layer + ((size_t)args->y * s_ghosts.width) + args->x,
+                   .bytes = (size_t)args->width * sizeof(Color));
+    }
+    return inside;
+}
+
+static R2dSkeletonGhostsShown skeleton_editor_ghosts_shown(void)
+{
+    R2dSkeletonGhostsShown shown = {.folded = s_ghosts.folded,
+                                    .slider = s_ghosts.slider,
+                                    .options = s_ghosts.options,
+                                    .buttons = (s_ghosts.chosen ? (1u << R2D_SKELETON_GHOST_BONES) : 0u) |
+                                               (s_ghosts.locked ? (1u << R2D_SKELETON_GHOST_LOCK) : 0u),
+                                    .layer = {.page = SKELETON_EDITOR_GHOST_PAGE,
+                                              .width = s_ghosts.width,
+                                              .height = s_ghosts.height,
+                                              .offset_x = s_ghosts.x,
+                                              .offset_y = s_ghosts.y},
+                                    .lines = s_ghosts.lines,
+                                    .line_count = s_ghosts.line_count};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.checks, .src = s_ghosts.checks, .bytes = sizeof(shown.checks));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.colors, .src = s_ghosts.colors, .bytes = sizeof(shown.colors));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.looks, .src = s_ghosts.looks, .bytes = sizeof(shown.looks));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown.sliders, .src = s_ghosts.sliders, .bytes = sizeof(shown.sliders));
+    return shown;
+}
+
+static void skeleton_editor_ghosts_released(void)
+{
+    s_ghosts.slider = 0u;
+}
+
+static unsigned int skeleton_editor_ghosts_color(unsigned int at)
+{
+    return (at < R2D_SKELETON_GHOST_COLORS) ? s_ghosts.colors[at] : 0u;
+}
+
+static void skeleton_editor_ghosts_colored(unsigned int at, unsigned int color)
+{
+    if (at < R2D_SKELETON_GHOST_COLORS)
+    {
+        s_ghosts.colors[at] = color;
+        s_ghosts.serial += 1ULL;
+    }
+}
+
+void r2d_skeleton_ghosts_checked(const R2dSkeletonEditorCfg *args)
+{
+    // Current is a check of Frames alone
+    const unsigned int checks =
+        (args->to == R2D_SKELETON_GHOST_FRAMES) ? R2D_SKELETON_GHOST_CHECKS : R2D_SKELETON_GHOST_CURRENT;
+    if ((args->to < R2D_SKELETON_GHOST_SECTIONS) && (args->at < checks))
+    {
+        s_ghosts.checks[args->to] ^= 1u << args->at;
+        s_ghosts.serial += 1ULL;
+    }
+}
+
+void r2d_skeleton_ghosts_folded(const R2dSkeletonEditorCfg *args)
+{
+    s_ghosts.folded ^= (args->to < R2D_SKELETON_GHOST_SECTIONS) ? (1u << args->to) : 0u;
+}
+
+void r2d_skeleton_ghosts_looked(const R2dSkeletonEditorCfg *args)
+{
+    if ((args->at < R2D_SKELETON_GHOST_LOOKS) && (args->to < R2D_SKELETON_GHOST_WAYS))
+    {
+        s_ghosts.looks[args->at] = args->to;
+        s_ghosts.serial += 1ULL;
+    }
+}
+
+void r2d_skeleton_ghosts_slid(const R2dSkeletonEditorCfg *args)
+{
+    if (args->at >= R2D_SKELETON_GHOST_SLIDERS)
+    {
+        return;
+    }
+    const float share = arith_clamp_f32(args->place, 0.0f, 1.0f);
+    const int offsets = args->at >= R2D_SKELETON_GHOST_OFFSETS;
+    // the threshold can be 0, and each count of frames is 1 at least
+    const int threshold = args->at == (R2D_SKELETON_GHOST_OFFSETS - 1u);
+    const float least = threshold ? 0.0f : 1.0f;
+    const float number = offsets ? (((2.0f * share) - 1.0f) * R2D_SKELETON_GHOST_OFFSET_MOST)
+                                 : arith_max_f32(share * R2D_SKELETON_GHOST_FRAMES_MOST, least);
+    const float whole = arith_round_f32(number);
+    s_ghosts.slider = args->at + 1u;
+    s_ghosts.serial += (whole != s_ghosts.sliders[args->at]) ? 1ULL : 0ULL;
+    s_ghosts.sliders[args->at] = whole;
+}
+
+void r2d_skeleton_ghosts_optioned(const R2dSkeletonEditorCfg *args)
+{
+    if (args->at < R2D_SKELETON_GHOST_OPTIONS)
+    {
+        s_ghosts.options ^= 1u << args->at;
+        s_ghosts.serial += 1ULL;
+    }
+}
+
+void r2d_skeleton_ghosts_buttoned(const R2dSkeletonEditorCfg *args)
+{
+    const int bones = args->at == R2D_SKELETON_GHOST_BONES;
+    s_ghosts.chosen = bones ? !s_ghosts.chosen : s_ghosts.chosen;
+    s_ghosts.locked = (args->at == R2D_SKELETON_GHOST_LOCK) ? !s_ghosts.locked : s_ghosts.locked;
+    s_ghosts.serial += bones ? 1ULL : 0ULL;
+    // the first button takes the selection too, and thus Lock has the bones of that press
+    if ((bones && s_ghosts.chosen) || (args->at == R2D_SKELETON_GHOST_REFRESH))
+    {
+        ghosts_bones_taken();
+    }
+}
+
 static void skeleton_editor_changes_followed(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -18671,10 +19638,13 @@ static void skeleton_editor_changes_followed(void)
                        skeleton_editor_playback_posing() || skeleton_editor_mesh_viewed() ||
                        skeleton_editor_slots_hidden() || skeleton_editor_picture_viewed() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
-    if (!posing || ((editor->posed_puts != editor->head.puts) && !skeleton_editor_mesh_still()))
+    // the ghosts keep the pose bake open where they show poses that the bake does not have
+    const int kept = posing || skeleton_editor_ghosts_posing();
+    if (!kept || ((editor->posed_puts != editor->head.puts) && !skeleton_editor_mesh_still()))
     {
         pose_sheet_ended();
     }
+    editor->posed = editor->posed && posing;
     editor->posed_puts = editor->head.puts;
     if (posing)
     {

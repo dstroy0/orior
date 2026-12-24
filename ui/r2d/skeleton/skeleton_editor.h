@@ -166,7 +166,8 @@ typedef struct
 #define R2D_SKELETON_PANE_SKINS 4u
 #define R2D_SKELETON_PANE_PLAYBACK 5u
 #define R2D_SKELETON_PANE_SLOT_COLOR 6u
-#define R2D_SKELETON_PANES 7u
+#define R2D_SKELETON_PANE_GHOSTING 7u
+#define R2D_SKELETON_PANES 8u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -259,6 +260,71 @@ typedef struct
     unsigned int checks;
 } R2dSkeletonPlaybackShown;
 
+// The `Ghosting` view of Spine. Its sections are Frames, Keys and Motion Vectors. The checks of a section are Before,
+// After and, for Frames alone, Current. Each section has a color for Before and one for After. Frames and Keys have two
+// selects each: how a ghost shows its images, and how it shows its outline
+#define R2D_SKELETON_GHOST_FRAMES 0u
+#define R2D_SKELETON_GHOST_KEYS 1u
+#define R2D_SKELETON_GHOST_MOTION 2u
+#define R2D_SKELETON_GHOST_SECTIONS 3u
+#define R2D_SKELETON_GHOST_BEFORE 0u
+#define R2D_SKELETON_GHOST_AFTER 1u
+#define R2D_SKELETON_GHOST_CURRENT 2u
+#define R2D_SKELETON_GHOST_CHECKS 3u
+#define R2D_SKELETON_GHOST_COLORS (2u * R2D_SKELETON_GHOST_SECTIONS)
+#define R2D_SKELETON_GHOST_LOOKS 4u
+// the ways of a select: none, then Images or Silhouette, then Solid or Xray
+#define R2D_SKELETON_GHOST_NONE 0u
+#define R2D_SKELETON_GHOST_IMAGES 1u
+#define R2D_SKELETON_GHOST_SOLID 2u
+#define R2D_SKELETON_GHOST_SILHOUETTE 1u
+#define R2D_SKELETON_GHOST_XRAY 2u
+#define R2D_SKELETON_GHOST_WAYS 3u
+// The sliders: three for each section, which are the frames before, the frames after and the step. The third one of
+// Motion Vectors is the threshold in pixels. Then come the X offset and the Y offset in pixels for each frame
+#define R2D_SKELETON_GHOST_SECTION_SLIDERS 3u
+#define R2D_SKELETON_GHOST_OFFSETS (R2D_SKELETON_GHOST_SECTION_SLIDERS * R2D_SKELETON_GHOST_SECTIONS)
+#define R2D_SKELETON_GHOST_SLIDERS (R2D_SKELETON_GHOST_OFFSETS + 2u)
+#define R2D_SKELETON_GHOST_FRAMES_MOST 30.0f
+#define R2D_SKELETON_GHOST_OFFSET_MOST 100.0f
+// the options, a bit for each, and the buttons of the bones
+#define R2D_SKELETON_GHOST_ANCHOR 0u
+#define R2D_SKELETON_GHOST_TOP 1u
+#define R2D_SKELETON_GHOST_LOOP 2u
+#define R2D_SKELETON_GHOST_OPTIONS 3u
+#define R2D_SKELETON_GHOST_BONES 0u
+#define R2D_SKELETON_GHOST_LOCK 1u
+#define R2D_SKELETON_GHOST_REFRESH 2u
+#define R2D_SKELETON_GHOST_BUTTONS 3u
+
+// a line of a ghost in the pixels of the frame before its trim, and its color 0xAARRGGBB
+typedef struct
+{
+    float ends[4];
+    unsigned int color;
+} R2dSkeletonGhostLine;
+
+// `Ghosting` as the view shows it. First come a bit for each check of each section and a bit for each folded section.
+// Then come the colors 0xRRGGBBAA, the ways of the selects and the numbers of the sliders. The slider of the drag plus
+// 1 follows, 0 for none, and then a bit for each option and one for each lit button.
+//
+// `layer` has the images of the ghosts, 0 by 0 where none shows. Its offsets are the place of its left top corner in
+// the frame, with y down. Last come the lines of the ghosts and their count
+typedef struct
+{
+    unsigned int checks[R2D_SKELETON_GHOST_SECTIONS];
+    unsigned int folded;
+    unsigned int colors[R2D_SKELETON_GHOST_COLORS];
+    unsigned int looks[R2D_SKELETON_GHOST_LOOKS];
+    float sliders[R2D_SKELETON_GHOST_SLIDERS];
+    unsigned int slider;
+    unsigned int options;
+    unsigned int buttons;
+    R2dSheetFrame layer;
+    const R2dSkeletonGhostLine *lines;
+    unsigned int line_count;
+} R2dSkeletonGhostsShown;
+
 // The Mesh Tools view of Spine: its checks Soft selection and Hull vertices, and its sliders Size and Feather
 #define R2D_SKELETON_SOFT_ON 0u
 #define R2D_SKELETON_SOFT_HULL 1u
@@ -340,6 +406,10 @@ typedef struct
 #define R2D_SKELETON_BONE_PANE_SLOT 3u
 #define R2D_SKELETON_BONE_PANE_DARK 4u
 #define R2D_SKELETON_BONE_PANE_BLEND 5u
+// from the first on, the color `at` of `Ghosting`, and then the select `at` of `Ghosting`
+#define R2D_SKELETON_BONE_PANE_GHOST_COLOR 6u
+#define R2D_SKELETON_BONE_PANE_GHOST_LOOK (R2D_SKELETON_BONE_PANE_GHOST_COLOR + R2D_SKELETON_GHOST_COLORS)
+#define R2D_SKELETON_BONE_PANE_COUNT (R2D_SKELETON_BONE_PANE_GHOST_LOOK + R2D_SKELETON_GHOST_LOOKS)
 #define R2D_SKELETON_BONE_COLOR_SQUARE 0u
 #define R2D_SKELETON_BONE_COLOR_HUE 1u
 #define R2D_SKELETON_BONE_COLOR_ALPHA 2u
@@ -1168,6 +1238,7 @@ typedef struct
     R2dSkeletonSoftShown soft;
     R2dSkeletonListsShown lists;
     R2dSkeletonPlaybackShown playback;
+    R2dSkeletonGhostsShown ghosts;
     R2dSkeletonTintShown tint;
     R2dSkeletonPreviewShown preview;
     // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none
@@ -2867,6 +2938,39 @@ EMBED_TABLE_STORAGE R2dSkeletonPlaybackNs r2d_skeleton_playback EMBED_UNUSED = {
     .slid = r2d_skeleton_playback_slid,
     .released = r2d_skeleton_playback_released,
     .checked = r2d_skeleton_playback_checked,
+};
+
+// The check `at` of the section `to` of `Ghosting` turned, and the section `to` folded or unfolded (skeleton_editor.c).
+// The next calls are in that file too
+void r2d_skeleton_ghosts_checked(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_ghosts_folded(const R2dSkeletonEditorCfg *args);
+// the select `at` put at the way `to`
+void r2d_skeleton_ghosts_looked(const R2dSkeletonEditorCfg *args);
+// the slider `at` put at the share `place`, from 0 to 1
+void r2d_skeleton_ghosts_slid(const R2dSkeletonEditorCfg *args);
+// the option `at` turned
+void r2d_skeleton_ghosts_optioned(const R2dSkeletonEditorCfg *args);
+// The button `at` of the bones pressed. The first gives ghosts to the selected bones alone, or to each bone. The next
+// one locks those bones, and the last takes the bones that are the selection now
+void r2d_skeleton_ghosts_buttoned(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*checked)(const R2dSkeletonEditorCfg *args);
+    void (*folded)(const R2dSkeletonEditorCfg *args);
+    void (*looked)(const R2dSkeletonEditorCfg *args);
+    void (*slid)(const R2dSkeletonEditorCfg *args);
+    void (*optioned)(const R2dSkeletonEditorCfg *args);
+    void (*buttoned)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonGhostsNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonGhostsNs, checked, folded, looked, slid, optioned, buttoned);
+EMBED_TABLE_STORAGE R2dSkeletonGhostsNs r2d_skeleton_ghosts EMBED_UNUSED = {
+    .checked = r2d_skeleton_ghosts_checked,
+    .folded = r2d_skeleton_ghosts_folded,
+    .looked = r2d_skeleton_ghosts_looked,
+    .slid = r2d_skeleton_ghosts_slid,
+    .optioned = r2d_skeleton_ghosts_optioned,
+    .buttoned = r2d_skeleton_ghosts_buttoned,
 };
 
 // the track `at` made the active track of the Preview

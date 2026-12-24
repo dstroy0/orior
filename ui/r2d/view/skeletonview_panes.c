@@ -42,9 +42,12 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
      NULL, skeletonview_playback_dragged, skeletonview_playback_draw},
     {"Slot Color", R2D_SKELETONVIEW_TINT_PARTS, 0, skeletonview_tint_laid, skeletonview_tint_press, NULL, NULL, NULL,
      skeletonview_tint_draw},
+    {"Ghosting", R2D_SKELETONVIEW_GHOST_PARTS, 0, skeletonview_ghosts_laid, skeletonview_ghosts_press, NULL, NULL,
+     skeletonview_ghosts_dragged, skeletonview_ghosts_draw},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
-                   (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS),
+                   (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
+                   (R2D_SKELETONVIEW_GHOST_PARTS <= R2D_SKELETONVIEW_PANE_PARTS),
                "skeletonview_panes.c: the parts of a pane pass R2D_SKELETONVIEW_PANE_PARTS");
 
 void skeletonview_panes_laid(const SkeletonviewCtx *args)

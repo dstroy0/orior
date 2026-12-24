@@ -24,16 +24,63 @@ _Static_assert((R2D_SKELETONVIEW_BONE_ICONS <= (PANE_COLUMNS * PANE_ROWS)) &&
                    (R2D_SKELETONVIEW_BONE_PANE_FIELD < R2D_SKELETONVIEW_BONE_PANE_PARTS),
                "skeletonview_bone_pane.c: the icons fill the grid, and the ground stands before them");
 
+// the pane of a color or of a select of `Ghosting` is open
+static int pane_ghosting(unsigned int pane)
+{
+    return pane >= R2D_SKELETON_BONE_PANE_GHOST_COLOR;
+}
+
+// the open pane is a list of words: Blending, or a select of `Ghosting`
+static int pane_listing(unsigned int pane)
+{
+    return (pane == R2D_SKELETON_BONE_PANE_BLEND) || (pane >= R2D_SKELETON_BONE_PANE_GHOST_LOOK);
+}
+
+// the word `at` of the list of the pane `pane`, and the count of its words
+static const char *pane_word(unsigned int pane, unsigned int at)
+{
+    return pane_ghosting(pane) ? skeletonview_ghosts_way(pane - R2D_SKELETON_BONE_PANE_GHOST_LOOK, at)
+                               : EMBED_CALL(skeletonview_slot_blend, SkeletonviewCtx, .at = at);
+}
+
+static unsigned int pane_words(unsigned int pane)
+{
+    return pane_ghosting(pane) ? R2D_SKELETON_GHOST_WAYS : R2D_SKELETON_SLOT_BLENDS;
+}
+
+// The place of a pane `width` by `height` beside its button `button`. A pane of the Inspector stands before it, and a
+// pane of `Ghosting` stands under its button. Each one stays inside the view
+static Rect pane_placed(const SkeletonviewCtx *args, Rect button, int width, int height)
+{
+    const Rect view = args->work->rect;
+    const int pad =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_PAD);
+    const int ghosts = pane_ghosting(args->shown->picker.pane);
+    const int right = view.x + view.width - width;
+    const int foot = view.y + view.height - height;
+    const int wanted = ghosts ? button.x : (args->laid_out->inspector.x - width - pad);
+    const int down = ghosts ? (button.y + button.height) : button.y;
+    const int x = (wanted < right) ? wanted : right;
+    const int y = (ghosts && (down > foot)) ? foot : down;
+    return (Rect){(x > view.x) ? x : view.x, (y > view.y) ? y : view.y, width, height};
+}
+
 // the button of the open pane, or an empty rectangle
 static Rect pane_button(const SkeletonviewCtx *args)
 {
+    const unsigned int pane = args->shown->picker.pane;
+    if (pane_ghosting(pane))
+    {
+        return args->laid->panes[R2D_SKELETON_PANE_GHOSTING]
+                                [R2D_SKELETONVIEW_GHOST_COLOR + (pane - R2D_SKELETON_BONE_PANE_GHOST_COLOR)];
+    }
     const Rect buttons[R2D_SKELETON_BONE_PANE_BLEND + 1u] = {
         [R2D_SKELETON_BONE_PANE_ICON] = args->laid->bone_keys[R2D_SKELETONVIEW_BONE_ICON],
         [R2D_SKELETON_BONE_PANE_COLOR] = args->laid->bone_keys[R2D_SKELETONVIEW_BONE_COLOR],
         [R2D_SKELETON_BONE_PANE_SLOT] = args->laid->slot_keys[R2D_SKELETONVIEW_SLOT_COLOR],
         [R2D_SKELETON_BONE_PANE_DARK] = args->laid->slot_keys[R2D_SKELETONVIEW_SLOT_DARK],
         [R2D_SKELETON_BONE_PANE_BLEND] = args->laid->slot_keys[R2D_SKELETONVIEW_SLOT_BLEND]};
-    return buttons[args->shown->picker.pane];
+    return buttons[pane];
 }
 
 // whether the part `index` of the view is a button that opens a pane
@@ -44,30 +91,32 @@ static int pane_opener(unsigned int index)
            (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_COLOR)) ||
            (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_OPAQUE)) ||
            (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_DARK)) ||
-           (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_BLEND));
+           (index == (R2D_SKELETONVIEW_SLOT_KEYS + R2D_SKELETONVIEW_SLOT_BLEND)) ||
+           ((index >= (R2D_SKELETONVIEW_GHOSTS + R2D_SKELETONVIEW_GHOST_COLOR)) &&
+            (index < (R2D_SKELETONVIEW_GHOSTS + R2D_SKELETONVIEW_GHOST_SLIDER)));
 }
 
-// the blends laid in a column beside the button `button`
-static void pane_blends_laid(const SkeletonviewCtx *args, Rect button)
+// the words of the open list laid in a column beside the button `button`
+static void pane_words_laid(const SkeletonviewCtx *args, Rect button)
 {
     const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
+    const unsigned int pane = args->shown->picker.pane;
+    const unsigned int words = pane_words(pane);
     int wide = button.width;
-    for (unsigned int at = 0u; at < R2D_SKELETON_SLOT_BLENDS; at += 1u)
+    for (unsigned int at = 0u; at < words; at += 1u)
     {
-        const int own = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                   .text = EMBED_CALL(skeletonview_slot_blend, SkeletonviewCtx, .at = at));
+        const int own = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = pane_word(pane, at));
         wide = (own > wide) ? own : wide;
     }
-    const int left = laid->inspector.x - wide - (3 * pad);
-    const int x = (left > work->rect.x) ? left : work->rect.x;
-    // the count of the blends is a small number, far inside an int
-    laid->bone_pane[0] = (Rect){x, button.y, wide + (2 * pad), ((int)R2D_SKELETON_SLOT_BLENDS * bar) + (2 * pad)};
-    for (unsigned int at = 0u; at < R2D_SKELETON_SLOT_BLENDS; at += 1u)
+    // the count of the words is a small number, far inside an int
+    const Rect ground = pane_placed(args, button, wide + (2 * pad), ((int)words * bar) + (2 * pad));
+    laid->bone_pane[0] = ground;
+    for (unsigned int at = 0u; at < words; at += 1u)
     {
-        laid->bone_pane[at + 1u] = (Rect){x + pad, button.y + pad + ((int)at * bar), wide, bar};
+        laid->bone_pane[at + 1u] = (Rect){ground.x + pad, ground.y + pad + ((int)at * bar), wide, bar};
     }
 }
 
@@ -84,9 +133,9 @@ void skeletonview_bone_pane_laid(const SkeletonviewCtx *args)
     {
         return;
     }
-    if (args->shown->picker.pane == R2D_SKELETON_BONE_PANE_BLEND)
+    if (pane_listing(args->shown->picker.pane))
     {
-        pane_blends_laid(args, button);
+        pane_words_laid(args, button);
         return;
     }
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
@@ -101,11 +150,9 @@ void skeletonview_bone_pane_laid(const SkeletonviewCtx *args)
     const int high = bar - (2 * gap);
     const int width = (icons ? (PANE_COLUMNS * bar) : (square + bars)) + (2 * pad);
     const int height = (icons ? (PANE_ROWS * bar) : (square + gap + high)) + (2 * pad);
-    // the pane stands before the Inspector, inside the view
-    const int left = laid->inspector.x - width - pad;
-    const int x = (left > work->rect.x) ? left : work->rect.x;
-    const int y = button.y;
-    laid->bone_pane[0] = (Rect){x, y, width, height};
+    laid->bone_pane[0] = pane_placed(args, button, width, height);
+    const int x = laid->bone_pane[0].x;
+    const int y = laid->bone_pane[0].y;
     for (unsigned int at = 0u; icons && (at < R2D_SKELETONVIEW_BONE_ICONS); at += 1u)
     {
         // a place in the grid is a small count, far inside an int
@@ -179,9 +226,15 @@ unsigned int skeletonview_bone_pane_press(const SkeletonviewCtx *args)
                    ? WORK_EDITED
                    : WORK_TAKEN;
     }
-    if (pane == R2D_SKELETON_BONE_PANE_BLEND)
+    if (pane_listing(pane))
     {
         EMBED_CALL(r2d_skeleton_bone_color.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_BONE_PANE_NONE);
+        if (pane_ghosting(pane))
+        {
+            EMBED_CALL(r2d_skeleton_ghosts.looked, R2dSkeletonEditorCfg, .at = pane - R2D_SKELETON_BONE_PANE_GHOST_LOOK,
+                       .to = part - 1u);
+            return WORK_TAKEN;
+        }
         return EMBED_CALL(r2d_skeleton_slot.blended, R2dSkeletonEditorCfg, .at = part - 1u) ? WORK_EDITED : WORK_TAKEN;
     }
     if (part == R2D_SKELETONVIEW_BONE_PANE_FIELD)
@@ -349,15 +402,18 @@ void skeletonview_bone_pane_draw(const SkeletonviewCtx *args)
         return;
     }
     EMBED_CALL(skeletonview_panel_draw, SkeletonviewCtx, .work = work, .rect = laid->bone_pane[0]);
-    for (unsigned int at = 0u; (shown->picker.pane == R2D_SKELETON_BONE_PANE_BLEND) && (at < R2D_SKELETON_SLOT_BLENDS);
-         at += 1u)
+    const unsigned int pane = shown->picker.pane;
+    const int listing = pane_listing(pane);
+    const unsigned int look = pane - R2D_SKELETON_BONE_PANE_GHOST_LOOK;
+    const unsigned int picked =
+        (listing && pane_ghosting(pane)) ? shown->ghosts.looks[look % R2D_SKELETON_GHOST_LOOKS] : shown->slot.blend;
+    for (unsigned int at = 0u; listing && (at < pane_words(pane)); at += 1u)
     {
-        // a blend is on or off, and so 1 or 0
+        // a word is on or off, and so 1 or 0
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->bone_pane[at + 1u],
-                   .text = EMBED_CALL(skeletonview_slot_blend, SkeletonviewCtx, .at = at),
-                   .lit = (unsigned long long)(shown->slot.blend == at));
+                   .text = pane_word(pane, at), .lit = (unsigned long long)(picked == at));
     }
-    if (shown->picker.pane == R2D_SKELETON_BONE_PANE_BLEND)
+    if (listing)
     {
         return;
     }

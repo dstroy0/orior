@@ -680,6 +680,15 @@ void skeletonview_tint_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args);
 void skeletonview_tint_draw(const SkeletonviewCtx *args);
+// The content of the open `Ghosting` pane laid out in `laid_out`. Then come the press on its part `at`, a drag of its
+// sliders, and its draw (skeletonview_ghosts.c). The word of the way `way` of the select `look` follows. The last call
+// draws the ghosts in the viewport, with `at` 0 under the skeleton and with `at` 1 over it
+void skeletonview_ghosts_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_ghosts_press(const SkeletonviewCtx *args);
+int skeletonview_ghosts_dragged(const SkeletonviewCtx *args);
+void skeletonview_ghosts_draw(const SkeletonviewCtx *args);
+const char *skeletonview_ghosts_way(unsigned int look, unsigned int way);
+void skeletonview_ghosts_layer_draw(const SkeletonviewCtx *args);
 // The rings of the size and of the feather in the viewport, while a drag holds a slider of Mesh Tools. Then comes the
 // color of the vertex `at` of the selection. Its share of the soft selection puts it between dark blue and cyan, and a
 // vertex with no share is gray. With the soft selection off the answer is `plain` (skeletonview_soft.c)

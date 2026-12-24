@@ -6879,6 +6879,179 @@ static void playback_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the pixel `x`, `y` of the images of the ghosts, 0 past them
+static Color ghost_pixel(unsigned int x, unsigned int y)
+{
+    const R2dSheetFrame layer = shown_read().ghosts.layer;
+    Color pixel = 0u;
+    const int held =
+        r2d_skeleton_editor_row(&(WindowImageRowCfg){.page = layer.page, .x = x, .y = y, .width = 1u, .out = &pixel});
+    return held ? pixel : 0u;
+}
+
+// 1 where the images of the ghosts cover the box `x`, `y`, `width`, `height` of the frame
+static int ghosts_cover(int x, int y, unsigned int width, unsigned int height)
+{
+    const R2dSheetFrame layer = shown_read().ghosts.layer;
+    return (layer.offset_x == x) && (layer.offset_y == y) && (layer.width == width) && (layer.height == height);
+}
+
+// the slider `at` of `Ghosting` put at the number `number`, and let go
+static void ghosts_slid(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int at, float number)
+{
+    const float share = (at >= R2D_SKELETON_GHOST_OFFSETS) ? (0.5f + (number / (2.0f * R2D_SKELETON_GHOST_OFFSET_MOST)))
+                                                           : (number / R2D_SKELETON_GHOST_FRAMES_MOST);
+    EMBED_CALL(r2d_skeleton_ghosts.slid, R2dSkeletonEditorCfg, .at = at, .place = share);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// The `Ghosting` view of Spine. The box of the skeleton moves one unit to the right in each frame, and so the place of
+// a ghost tells its frame
+static void ghosts_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_ghostly[] = "skeleton ghostly\n"
+                                    "x -8\n"
+                                    "y -8\n"
+                                    "size 32 16\n"
+                                    "fps 4\n"
+                                    "bone root\n"
+                                    "bone root.cart\n"
+                                    "bone root.idle length 2\n"
+                                    "slot root.cart.box attachment crate\n"
+                                    "skin default\n"
+                                    "attachment root.cart.box.crate region\n"
+                                    "rect -2 -2 4 4 color 0000ffff\n"
+                                    "end\n"
+                                    "end\n"
+                                    "animation roll\n"
+                                    "time 0\n"
+                                    "root.cart.translate(px 0 0)\n"
+                                    "time 1\n"
+                                    "root.cart.translate(px 4 0)\n"
+                                    "time 2\n"
+                                    "root.cart.translate(px 8 0)\n"
+                                    "end\n";
+    file_written("skel/ghostly.skeleton", s_ghostly);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/ghostly.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/ghostly.skeleton", s_ghostly, 1ULL);
+    (void)editor_stepped(key, "skel/ghostly.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST);
+    for (unsigned int step = 0u; step < 4u; step += 1u)
+    {
+        (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_NEXT);
+    }
+    const int looped = shown_read().loop;
+    if (!looped)
+    {
+        (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_LOOP);
+    }
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_GHOSTING);
+    const R2dSkeletonGhostsShown first = shown_read().ghosts;
+    cli_check((shown_read().at == 4u) && (first.checks[R2D_SKELETON_GHOST_FRAMES] == 0u) && (first.layer.width == 0u) &&
+                  (first.line_count == 0u) &&
+                  (first.options == ((1u << R2D_SKELETON_GHOST_ANCHOR) | (1u << R2D_SKELETON_GHOST_LOOP))),
+              "Ghosting starts with no ghosts, and with Anchor and Loop on");
+    const unsigned int ghosts = R2D_SKELETONVIEW_GHOSTS;
+    const unsigned int option = ghosts + R2D_SKELETONVIEW_GHOST_OPTION;
+    const unsigned int check = ghosts + R2D_SKELETONVIEW_GHOST_CHECK;
+    const unsigned int keys = check + (R2D_SKELETON_GHOST_KEYS * R2D_SKELETON_GHOST_CHECKS);
+    const unsigned int motion = check + (R2D_SKELETON_GHOST_MOTION * R2D_SKELETON_GHOST_CHECKS);
+    (void)list_pressed(work, frame, glyphs, option + R2D_SKELETON_GHOST_LOOP, 1u);
+    (void)list_pressed(work, frame, glyphs, check + R2D_SKELETON_GHOST_BEFORE, 1u);
+    // the step 3 from the frame 0 gives the frames 0 and 3 before the frame 4
+    cli_check(ghosts_cover(6, 6, 7u, 4u), "with Anchor on, the ghosts stand at each step from the frame 0");
+    cli_check((ghost_pixel(1u, 1u) == 0xa0000009u) && (ghost_pixel(6u, 1u) == 0xa0000009u),
+              "Images shows the image of a ghost in the tint of Before");
+    (void)list_pressed(work, frame, glyphs, option + R2D_SKELETON_GHOST_ANCHOR, 1u);
+    cli_check(ghosts_cover(7, 6, 4u, 4u), "with Anchor off, the ghosts stand at each step from the frame on show");
+    const unsigned int looks = ghosts + R2D_SKELETONVIEW_GHOST_LOOK;
+    const unsigned int words = R2D_SKELETONVIEW_BONE_PANE + 1u;
+    (void)list_pressed(work, frame, glyphs, looks, 1u);
+    const unsigned int listed = shown_read().picker.pane;
+    (void)list_pressed(work, frame, glyphs, words + R2D_SKELETON_GHOST_SOLID, 1u);
+    cli_check((listed == R2D_SKELETON_BONE_PANE_GHOST_LOOK) &&
+                  (shown_read().picker.pane == R2D_SKELETON_BONE_PANE_NONE) && (ghost_pixel(1u, 1u) == 0xa0a01409u),
+              "a press on a select opens its list, and Solid gives each pixel the color");
+    ghosts_slid(work, frame, glyphs, R2D_SKELETON_GHOST_OFFSETS, 10.0f);
+    ghosts_slid(work, frame, glyphs, R2D_SKELETON_GHOST_OFFSETS + 1u, 2.0f);
+    // the ghost is 3 frames before the frame on show, and a positive Y offset goes up
+    cli_check(ghosts_cover(-23, 12, 4u, 4u), "the offsets move a ghost for each frame of its distance");
+    ghosts_slid(work, frame, glyphs, R2D_SKELETON_GHOST_OFFSETS, 0.0f);
+    ghosts_slid(work, frame, glyphs, R2D_SKELETON_GHOST_OFFSETS + 1u, 0.0f);
+    (void)list_pressed(work, frame, glyphs, looks, 1u);
+    (void)list_pressed(work, frame, glyphs, words + R2D_SKELETON_GHOST_NONE, 1u);
+    (void)list_pressed(work, frame, glyphs, looks + 1u, 1u);
+    (void)list_pressed(work, frame, glyphs, words + R2D_SKELETON_GHOST_SILHOUETTE, 1u);
+    cli_check((ghost_pixel(0u, 1u) == 0xa0a01409u) && (ghost_pixel(1u, 0u) == 0xa0a01409u) &&
+                  (ghost_pixel(1u, 1u) == 0u),
+              "Silhouette shows the edge of a ghost alone");
+    (void)list_pressed(work, frame, glyphs, looks + 1u, 1u);
+    (void)list_pressed(work, frame, glyphs, words + R2D_SKELETON_GHOST_XRAY, 1u);
+    const R2dSkeletonGhostsShown rayed = shown_read().ghosts;
+    cli_check((rayed.layer.width == 0u) && (rayed.line_count == 4u) && (rayed.lines[0].color == 0xa0ff200fu),
+              "Xray shows the edge of each image as lines");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "idle"), 1u);
+    (void)list_pressed(work, frame, glyphs, ghosts + R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_BONES, 1u);
+    const unsigned int idle = shown_read().ghosts.line_count;
+    (void)list_pressed(work, frame, glyphs, ghosts + R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_LOCK, 1u);
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "cart"), 1u);
+    const unsigned int locked = shown_read().ghosts.line_count;
+    (void)list_pressed(work, frame, glyphs, ghosts + R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_REFRESH, 1u);
+    cli_check(
+        (idle == 0u) && (locked == 0u) && (shown_read().ghosts.line_count == 4u),
+        "the ghosts show the slots of the selected bones alone, Lock keeps the bones, and Refresh takes the new ones");
+    (void)list_pressed(work, frame, glyphs, ghosts + R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_LOCK, 1u);
+    (void)list_pressed(work, frame, glyphs, ghosts + R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_BONES, 1u);
+    (void)list_pressed(work, frame, glyphs, check + R2D_SKELETON_GHOST_BEFORE, 1u);
+    (void)list_pressed(work, frame, glyphs, keys + R2D_SKELETON_GHOST_AFTER, 1u);
+    // the bake has no frame at the end, and so the pose bake draws the ghost in the whole frame
+    cli_check(ghosts_cover(0, 0, 32u, 16u) && (ghost_pixel(13u, 7u) == 0u) && (ghost_pixel(14u, 7u) == 0xc00000c0u) &&
+                  (ghost_pixel(17u, 7u) == 0xc00000c0u) && (ghost_pixel(18u, 7u) == 0u),
+              "Keys shows a ghost at the key that stands at the end of the animation");
+    (void)list_pressed(work, frame, glyphs, option + R2D_SKELETON_GHOST_LOOP, 1u);
+    cli_check(ghosts_cover(6, 6, 4u, 4u), "with Loop and Repeat on, the ghosts go past the end");
+    (void)list_pressed(work, frame, glyphs, keys + R2D_SKELETON_GHOST_AFTER, 1u);
+    (void)list_pressed(work, frame, glyphs, motion + R2D_SKELETON_GHOST_BEFORE, 1u);
+    const R2dSkeletonGhostsShown moved = shown_read().ghosts;
+    cli_check((moved.line_count == 4u) && ((moved.lines[0].ends[0] - moved.lines[0].ends[2]) == 3.0f) &&
+                  (moved.lines[0].ends[1] == moved.lines[0].ends[3]),
+              "Motion Vectors shows a line from each corner to its place 3 frames before");
+    ghosts_slid(work, frame, glyphs, R2D_SKELETON_GHOST_OFFSETS - 1u, 4.0f);
+    cli_check(shown_read().ghosts.line_count == 0u, "a line shorter than the threshold does not show");
+    ghosts_slid(work, frame, glyphs, R2D_SKELETON_GHOST_OFFSETS - 1u, 0.0f);
+    const unsigned int color = ghosts + R2D_SKELETONVIEW_GHOST_COLOR + (2u * R2D_SKELETON_GHOST_MOTION);
+    (void)list_pressed(work, frame, glyphs, color, 1u);
+    const R2dSkeletonPickerShown picker = shown_read().picker;
+    int x = 0;
+    int y = 0;
+    const unsigned int alpha = R2D_SKELETONVIEW_BONE_PANE + R2D_SKELETONVIEW_BONE_PANE_ALPHA;
+    (void)part_found(work, frame, glyphs, alpha, &x, &y);
+    (void)key_pressed(work, frame, glyphs, alpha, x, y, 0u, 1u);
+    (void)moved_to(work, frame, glyphs, x, y - 4000, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((picker.pane >= R2D_SKELETON_BONE_PANE_GHOST_COLOR) && (picker.alphas != 0) &&
+                  (shown_read().ghosts.lines[0].color == 0xffff200fu) && view_holds(key, s_ghostly),
+              "a press on a color opens the picker, and a drag there changes the ghosts and not the text");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)list_pressed(work, frame, glyphs, ghosts + R2D_SKELETONVIEW_GHOST_SECTION + R2D_SKELETON_GHOST_MOTION, 1u);
+    cli_check((shown_read().ghosts.folded == (1u << R2D_SKELETON_GHOST_MOTION)) &&
+                  !part_found(work, frame, glyphs, motion + R2D_SKELETON_GHOST_BEFORE, &x, &y),
+              "a press on the name of a section folds it");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(shown_read().ghosts.line_count == 0u, "setup mode shows no ghosts");
+    (void)list_pressed(work, frame, glyphs, ghosts + R2D_SKELETONVIEW_GHOST_SECTION + R2D_SKELETON_GHOST_MOTION, 1u);
+    (void)list_pressed(work, frame, glyphs, motion + R2D_SKELETON_GHOST_BEFORE, 1u);
+    if (!looped)
+    {
+        (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_LOOP);
+    }
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_GHOSTING);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -9481,6 +9654,7 @@ int program_main(int word_count, char **words)
     lists_checked(&work, &frame, &glyphs);
     playback_checked(&work, &frame, &glyphs);
     tint_checked(&work, &frame, &glyphs);
+    ghosts_checked(&work, &frame, &glyphs);
     folds_checked(&raster, &work, &frame, &glyphs, palette);
     parent_checked(&work, &frame, &glyphs);
     duplicate_checked(&work, &frame, &glyphs);

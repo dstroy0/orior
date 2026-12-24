@@ -180,12 +180,14 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = top, .start = laid->box.y),
         EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->width, .start = 0),
         EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->height, .start = 0)};
+    EMBED_CALL(skeletonview_ghosts_layer_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = 0u);
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
     {
         EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place, .clip = laid->viewport,
                    .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
                    .row = r2d_skeleton_editor_row);
     }
+    EMBED_CALL(skeletonview_ghosts_layer_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = 1u);
     EMBED_CALL(skeletonview_weights_overlay_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     EMBED_CALL(skeletonview_outlines_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     const unsigned int option = (R2D_SKELETON_OPTION_BONES * R2D_SKELETON_OPTION_COLUMNS) + R2D_SKELETON_OPTION_SHOW;

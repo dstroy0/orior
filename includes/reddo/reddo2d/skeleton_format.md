@@ -1336,6 +1336,24 @@ a selected attachment stands for its `slot`. A change of the color leaves the al
 of the alpha leaves its color. A radio button puts its number on the bar at the right. The area then shows the two other
 numbers, and for the brightness it is a wheel.
 
+`Ghosting` in the menu Window opens and closes the floating `Ghosting` pane. A ghost is the pose of the active animation at
+another frame. Ghosts show in animate mode, and the text does not have them. A change that no key holds has no ghost.
+
+- Frames shows a ghost at each Frame step, up to Before frames before the frame on show and After frames after it.
+  Current shows the ghost of the frame on show, in the color of Before.
+- Keys shows a ghost at each frame that has a key in the Dopesheet.
+- Motion Vectors draws a line from each vertex of an image to its place at another frame. A line shorter than Threshold
+  does not show.
+- The left color is for the frames before, and the right color is for the frames after.
+- Images shows a ghost in the tint of its color, and Solid in the color alone.
+- Silhouette draws the edge of the whole ghost, and Xray draws the edge of each image.
+- With Anchor on, the steps of Frames count from the frame 0.
+- With On top on, the ghosts draw over the skeleton.
+- With Loop on, and Repeat on, the ghosts go past the ends of the animation.
+- X offset and Y offset move a ghost by that many pixels for each frame of its distance.
+- The button with a bone shows the ghosts of the slots of the selected bones alone. Lock keeps those bones, and Refresh
+  takes the bones that are the selection now.
+
 A press on a floating pane puts it over the other panes, and a drag of its title moves it.
 
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
