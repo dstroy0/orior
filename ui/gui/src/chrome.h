@@ -88,8 +88,8 @@ typedef struct
 #define GUI_CHROME_WAKES 6u
 
 // The chrome begun: the strip with the tools `tools`, `tools_count` of them, the side, the panel, the claim at
-// `time_ms`, the wordmark, the ground and the beads. The chrome is all zero before the call. 1, or 0 where the ground
-// has no place
+// `time_ms`, the wordmark, the ground and the beads. The strip shows the panes of `panes`, which last as long as the
+// chrome. The chrome is all zero before the call. 1, or 0 where the ground has no place
 int gui_chrome_begin(const GuiChromeCfg *args);
 // The chrome let go: the ground's paint settled, and each of its parts let go. The block's parts stay the program's
 void gui_chrome_end(const GuiChromeCfg *args);
@@ -168,6 +168,7 @@ struct GuiChromeCfg
     const Buttons *buttons_more_read;
     const Tool *tools;
     unsigned int tools_count;
+    SidePanes *panes;
     const TopMenuTool *top_tools;
     const char *title;
     unsigned int marked;

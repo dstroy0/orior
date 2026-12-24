@@ -3,6 +3,8 @@
 // view_layout.c: the tools, their docks, the icons of the strip and the items of the status bar. A command changes the
 // state below and saves it as a setting. The settings read back into the same state as the view starts
 #include "view_layout.h"
+
+#include "view_panes.h"
 #include "view_opens.h"
 #include "view_settings.h"
 
@@ -346,6 +348,8 @@ static int layout_tool_dock(const CliViewCommandsCfg *args)
     // a dock is below 3, and one more than it fits in a byte
     s_layout.dock[at] = (unsigned char)(dock + 1u);
     layout_saved(LAYOUT_DOCK_KEY, at, s_dock_names[dock]);
+    // a pane on display follows its dock
+    cli_view_panes_docked();
     return 1;
 }
 

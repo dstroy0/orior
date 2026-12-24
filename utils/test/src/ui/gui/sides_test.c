@@ -38,7 +38,8 @@ int program_main(int word_count, char **words)
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
     SideMenu side_menu;
-    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu);
+    SidePanes panes;
+    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu, .panes = &panes);
     // the check's side_menus hold the window's tools, as the window gives them as it begins
     side_menu.tools = g_tools;
     side_menu.tools_count = g_tools_count;
@@ -56,7 +57,7 @@ int program_main(int word_count, char **words)
 
     EMBED_CALL(window_sides.toggle, SidesCfg, .sides = &sides, .side_menu = &side_menu, .at = explorer,
                .time_ms = 0ULL);
-    cli_check((side_menu.displayed == (int)explorer) && !side_menu.collapsed,
+    cli_check((side_menu.panes->displayed == (int)explorer) && !side_menu.panes->collapsed,
               "a press on a tool's icon shows its pane");
     cli_check(sides.collapse_ms == 0ULL, "the pane displayed by a press is with no wait");
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
@@ -71,10 +72,10 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = editor_x, .y = editor_y, .time_ms = 200ULL);
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 899ULL) &&
-                  !side_menu.collapsed,
+                  !side_menu.panes->collapsed,
               "the pane stays until its rest after the pointer leaves it");
     cli_check(EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 900ULL) &&
-                  side_menu.collapsed && (side_menu.displayed == (int)explorer),
+                  side_menu.panes->collapsed && (side_menu.panes->displayed == (int)explorer),
               "and collapses at its rest, its tool still the side_menu's");
 
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
@@ -82,13 +83,13 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 1249ULL),
               "the pointer on the edge shows nothing before its rest");
     cli_check(EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 1250ULL) &&
-                  !side_menu.collapsed,
+                  !side_menu.panes->collapsed,
               "its rest on the edge brings the pane back");
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 1999ULL) &&
-                  !side_menu.collapsed && (sides.collapse_ms == 0ULL),
+                  !side_menu.panes->collapsed && (sides.collapse_ms == 0ULL),
               "the pointer resting where the pane came is on it, with no wait");
 
-    side_menu.collapsed = 1;
+    side_menu.panes->collapsed = 1;
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = edge_x, .y = pane_y, .time_ms = 2000ULL);
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
@@ -96,32 +97,32 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = edge_x, .y = pane_y, .time_ms = 2150ULL);
     cli_check(EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 2250ULL) &&
-                  !side_menu.collapsed,
+                  !side_menu.panes->collapsed,
               "a pointer off the edge and back within the grace still rests there");
 
-    side_menu.collapsed = 1;
+    side_menu.panes->collapsed = 1;
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = edge_x, .y = pane_y, .time_ms = 3000ULL);
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = editor_x, .y = editor_y, .time_ms = 3050ULL);
     (void)EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 3170ULL);
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 3250ULL) &&
-                  side_menu.collapsed,
+                  side_menu.panes->collapsed,
               "a pointer off the edge past the grace ends its rest");
 
-    side_menu.collapsed = 0;
+    side_menu.panes->collapsed = 0;
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = pane_x, .y = pane_y, .time_ms = 4000ULL);
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = side_menu_x, .y = side_menu_y, .time_ms = 4100ULL);
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 4800ULL) &&
-                  !side_menu.collapsed,
+                  !side_menu.panes->collapsed,
               "the pointer on the side_menu leaves the pane located");
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = editor_x, .y = editor_y, .time_ms = 5000ULL);
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .menu_open = 1,
                           .time_ms = 5700ULL) &&
-                  !side_menu.collapsed,
+                  !side_menu.panes->collapsed,
               "a menu open leaves the pane located");
 
     const Rect button =
@@ -130,30 +131,30 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = button.x + 2, .y = button.y + 2, .time_ms = 6000ULL);
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 6349ULL) &&
-                  (side_menu.displayed == (int)explorer),
+                  (side_menu.panes->displayed == (int)explorer),
               "the pointer on another tool's icon shows nothing before its rest");
     cli_check(EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 6350ULL) &&
-                  (side_menu.displayed == (int)search) && !side_menu.collapsed,
+                  (side_menu.panes->displayed == (int)search) && !side_menu.panes->collapsed,
               "its rest on the icon shows the tool's pane as a preview");
     side_menu.pointed = SIDE_MENU_NONE;
     cli_check(!EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                           .x = editor_x, .y = editor_y, .time_ms = 6500ULL) &&
-                  (side_menu.displayed == (int)search) && !side_menu.collapsed,
+                  (side_menu.panes->displayed == (int)search) && !side_menu.panes->collapsed,
               "the pointer leaving the side_menu and the pane leaves the preview located through the rest");
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 7199ULL) &&
-                  (side_menu.displayed == (int)search),
+                  (side_menu.panes->displayed == (int)search),
               "a tick inside the rest takes nothing back");
     side_menu.pointed = (int)search;
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = button.x + 2, .y = button.y + 2, .time_ms = 6900ULL);
     cli_check(!EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 7300ULL) &&
-                  (side_menu.displayed == (int)search) && !side_menu.collapsed,
+                  (side_menu.panes->displayed == (int)search) && !side_menu.panes->collapsed,
               "the pointer back on the side_menu inside the rest retains the preview");
     side_menu.pointed = SIDE_MENU_NONE;
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = editor_x, .y = editor_y, .time_ms = 7400ULL);
     cli_check(EMBED_CALL(window_sides.tick, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 8100ULL) &&
-                  (side_menu.displayed == (int)explorer),
+                  (side_menu.panes->displayed == (int)explorer),
               "the rest off the side_menu and the pane reached takes the preview back");
 
     side_menu.pointed = (int)search;
@@ -166,20 +167,31 @@ int program_main(int word_count, char **words)
     side_menu.pointed = SIDE_MENU_NONE;
     cli_check(!EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                           .x = editor_x, .y = editor_y, .time_ms = 9500ULL) &&
-                  (side_menu.displayed == (int)search),
+                  (side_menu.panes->displayed == (int)search),
               "and the pane is as the pointer leaves");
 
     EMBED_CALL(window_sides.toggle, SidesCfg, .sides = &sides, .side_menu = &side_menu, .at = search,
                .time_ms = 9800ULL);
-    cli_check(side_menu.collapsed && (side_menu.displayed == (int)search),
+    cli_check(side_menu.panes->collapsed && (side_menu.panes->displayed == (int)search),
               "a press on the icon of the pane displayed collapses it");
     cli_check(EMBED_CALL(window_sides.next_deadline_ms, SidesCfg, .sides_read = &sides) == 0ULL,
               "with the pane collapsed by a press and the pointer at rest, no wait is");
 
+    // a call of another part changed the panes: the side goes on from them, and one more look finds nothing new
+    panes.displayed = (int)explorer;
+    panes.collapsed = 0;
+    cli_check(EMBED_CALL(window_sides.follow, SidesCfg, .sides = &sides, .side_menu = &side_menu, .time_ms = 9900ULL) &&
+                  EMBED_CALL(window_sides.is, SidesCfg, .sides_read = &sides, .side_menu_read = &side_menu,
+                             .time_ms = 9900ULL) &&
+                  !EMBED_CALL(window_sides.follow, SidesCfg, .sides = &sides, .side_menu = &side_menu,
+                              .time_ms = 9910ULL),
+              "a pane that another part displays slides in once");
+
     // The slide: a pane where none showed comes in from all its way gone. A pane that collapses goes over the slide,
     // and its width stays known until the slide ends. With motion still, the pane is where it goes at once
     SideMenu sliding;
-    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &sliding);
+    SidePanes slid_panes;
+    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &sliding, .panes = &slid_panes);
     sliding.tools = g_tools;
     sliding.tools_count = g_tools_count;
     Sides slid;

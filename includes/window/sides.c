@@ -44,7 +44,9 @@ EMBED_INLINE void sides_collapsed_set(const SidesCtx *args)
         EMBED_CALL(autohide_target.slide_to, AutohideTargetCfg, .slide_out = &sides->slide, .to = to,
                    .time_ms = args->time_ms, .lasts_ms = SIDES_SLIDE_MS);
     }
-    args->side_menu->collapsed = args->collapsed;
+    args->side_menu->panes->collapsed = args->collapsed;
+    sides->laid_displayed = args->side_menu->panes->displayed;
+    sides->laid_collapsed = args->collapsed;
 }
 
 void sides_init(const SidesCfg *args)
@@ -63,6 +65,8 @@ void sides_init(const SidesCfg *args)
     sides->previewed = SIDE_MENU_NONE;
     sides->before_displayed = SIDE_MENU_NONE;
     sides->before_collapsed = 0;
+    sides->laid_displayed = SIDE_MENU_NONE;
+    sides->laid_collapsed = 0;
     sides->slide = (Slide){.curve = CURVE_BEAD};
 }
 
@@ -74,7 +78,7 @@ void sides_settle(const SidesCfg *args)
 // whether the side_menu's tool displayed has a side pane
 EMBED_INLINE int sides_has_pane(const SidesCtx *args)
 {
-    const int at = args->side_menu_read->displayed;
+    const int at = args->side_menu_read->panes->displayed;
     // the tool displayed is among the tools
     return (at >= 0) && (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = args->side_menu_read,
                                     .at = (unsigned int)at) == TOOL_DOCK_LEFT);
@@ -95,27 +99,38 @@ EMBED_INLINE Rect sides_edge(const SidesCtx *args)
 
 void sides_toggle(const SidesCfg *args)
 {
+    SideMenu *const side_menu = args->side_menu;
+    // the tools are fewer than an int counts
+    const int at = (int)args->at;
+    side_menu->panes->collapsed = (side_menu->panes->displayed == at) && !side_menu->panes->collapsed;
+    side_menu->panes->displayed = at;
+    (void)EMBED_CALL(window_sides.follow, SidesCfg, .sides = args->sides, .side_menu = side_menu, .still = args->still,
+                     .time_ms = args->time_ms);
+}
+
+int sides_follow(const SidesCfg *args)
+{
     Sides *const sides = args->sides;
     SideMenu *const side_menu = args->side_menu;
-    sides->previewing = 0;
-    // the tools are fewer than an int counts
-    if ((side_menu->displayed == (int)args->at) && !side_menu->collapsed)
+    const int collapsed = side_menu->panes->collapsed;
+    if ((sides->laid_displayed == side_menu->panes->displayed) && (sides->laid_collapsed == collapsed))
     {
-        EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 1,
-                   .still = args->still, .time_ms = args->time_ms);
-        sides->collapse_ms = 0ULL;
-        return;
+        return 0;
     }
-    // a pane where none showed comes in from where a collapsed one is
-    if (!EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu))
+    sides->previewing = 0;
+    // a pane where none showed comes in from where a collapsed one is. The tool that showed is among the tools
+    const int had_pane =
+        (sides->laid_displayed >= 0) && (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = side_menu,
+                                                    .at = (unsigned int)sides->laid_displayed) == TOOL_DOCK_LEFT);
+    if (!collapsed && !had_pane)
     {
         sides->slide = (Slide){.from = FIXED_ONE, .to = FIXED_ONE, .curve = CURVE_BEAD};
     }
-    side_menu->displayed = (int)args->at;
-    EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0,
+    EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = collapsed,
                .still = args->still, .time_ms = args->time_ms);
     // the pane is with no wait: its rest begins as the pointer leaves it or the side_menu
     sides->collapse_ms = 0ULL;
+    return 1;
 }
 
 int sides_move(const SidesCfg *args)
@@ -125,12 +140,12 @@ int sides_move(const SidesCfg *args)
     const WindowFrame *const frame = args->frame;
     const int has_pane = EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu);
     const int over_pane =
-        has_pane && !side_menu->collapsed &&
+        has_pane && !side_menu->panes->collapsed &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->side, .x = args->x, .y = args->y);
     const int over_strip =
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->side_menu, .x = args->x, .y = args->y);
     const int over_edge =
-        has_pane && side_menu->collapsed &&
+        has_pane && side_menu->panes->collapsed &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(sides_edge, SidesCtx, .frame = frame), .x = args->x, .y = args->y);
     // the pane: no wait while the pointer is on it. While the pane shows, the wait begins as the pointer leaves the
@@ -140,7 +155,7 @@ int sides_move(const SidesCfg *args)
         sides->collapse_ms = 0ULL;
     }
     else if ((!over_pane && sides->over_pane) ||
-             (!over_strip && sides->over_strip && !over_pane && has_pane && !side_menu->collapsed))
+             (!over_strip && sides->over_strip && !over_pane && has_pane && !side_menu->panes->collapsed))
     {
         sides->collapse_ms = args->time_ms + SIDES_REST_MS;
     }
@@ -213,7 +228,7 @@ int sides_press(const SidesCfg *args)
     }
     const int on_strip = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->side_menu,
                                     .x = args->x, .y = args->y);
-    const int on_pane = !side_menu->collapsed && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+    const int on_pane = !side_menu->panes->collapsed && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                                                             .rect = args->frame->side, .x = args->x, .y = args->y);
     if (on_strip || on_pane)
     {
@@ -239,7 +254,7 @@ int sides_tick(const SidesCfg *args)
     if ((sides->edge_ms != 0ULL) && (now_ms >= sides->edge_ms))
     {
         sides->edge_ms = 0ULL;
-        if (has_pane && side_menu->collapsed)
+        if (has_pane && side_menu->panes->collapsed)
         {
             // the displayed pane is over the edge, and the edge and the place of the pointer on it go
             EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0,
@@ -258,17 +273,17 @@ int sides_tick(const SidesCfg *args)
         if (!sides->previewing)
         {
             sides->previewing = 1;
-            sides->before_displayed = side_menu->displayed;
-            sides->before_collapsed = side_menu->collapsed;
+            sides->before_displayed = side_menu->panes->displayed;
+            sides->before_collapsed = side_menu->panes->collapsed;
         }
         sides->previewed = sides->icon;
-        changed = (side_menu->displayed != sides->icon) || side_menu->collapsed;
+        changed = (side_menu->panes->displayed != sides->icon) || side_menu->panes->collapsed;
         // a pane where none showed comes in from where a collapsed one is
         if (!has_pane)
         {
             sides->slide = (Slide){.from = FIXED_ONE, .to = FIXED_ONE, .curve = CURVE_BEAD};
         }
-        side_menu->displayed = sides->icon;
+        side_menu->panes->displayed = sides->icon;
         EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0,
                    .still = args->still, .time_ms = now_ms);
         sides->collapse_ms = 0ULL;
@@ -283,7 +298,7 @@ int sides_tick(const SidesCfg *args)
     if ((sides->collapse_ms != 0ULL) && (now_ms >= sides->collapse_ms))
     {
         sides->collapse_ms = 0ULL;
-        if (EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu) && !side_menu->collapsed)
+        if (EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu) && !side_menu->panes->collapsed)
         {
             if (sides->over_pane || sides->over_strip || args->menu_open)
             {
@@ -293,7 +308,7 @@ int sides_tick(const SidesCfg *args)
             {
                 // a preview the pointer left: what showed before it displayed again
                 sides->previewing = 0;
-                side_menu->displayed = sides->before_displayed;
+                side_menu->panes->displayed = sides->before_displayed;
                 EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu,
                            .collapsed = sides->before_collapsed, .still = args->still, .time_ms = now_ms);
                 sides->collapse_ms = now_ms + SIDES_REST_MS;
@@ -339,7 +354,7 @@ unsigned long long sides_slide_end_ms(const SidesCfg *args)
 int sides_is(const SidesCfg *args)
 {
     return EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = args->side_menu_read) &&
-           (!args->side_menu_read->collapsed ||
+           (!args->side_menu_read->panes->collapsed ||
             (EMBED_CALL(window_sides.slide_end_ms, SidesCfg, .sides_read = args->sides_read,
                         .time_ms = args->time_ms) != 0ULL));
 }

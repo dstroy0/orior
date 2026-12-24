@@ -105,7 +105,8 @@ EMBED_INLINE int chrome_moving(const GuiChromeCfg *args)
 int gui_chrome_begin(const GuiChromeCfg *args)
 {
     GuiChrome *const chrome = args->chrome;
-    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &chrome->side_menu);
+    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &chrome->side_menu,
+               .panes = args->panes);
     chrome->side_menu.tools = args->tools;
     chrome->side_menu.tools_count = args->tools_count;
     chrome->top_menu_tool_pointed = TOP_MENU_TOOL_NONE;

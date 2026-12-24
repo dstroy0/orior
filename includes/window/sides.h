@@ -61,6 +61,8 @@ typedef struct
     int previewed;
     int before_displayed;
     int before_collapsed;
+    int laid_displayed;
+    int laid_collapsed;
     Slide slide;
 } Sides;
 
@@ -72,6 +74,9 @@ void sides_settle(const SidesCfg *args);
 // The tool `at` becomes the tool of the side_menu, at rest with no wait until the pointer leaves it or the side_menu. A
 // preview ends, with its pane at rest
 void sides_toggle(const SidesCfg *args);
+// The slide begun toward the tool and the collapse of the panes of the side_menu, where another module changed them.
+// The pane is then at rest with no wait, and a preview ends. The result is 1 where they changed
+int sides_follow(const SidesCfg *args);
 // the pointer moved to x, y at `time_ms`. Where it is begins and ends the waits and rests of the pane. A preview that
 // it leaves goes back. The result is 1 where the displayed pane changed
 int sides_move(const SidesCfg *args);
@@ -115,6 +120,7 @@ typedef struct
     void (*init)(const SidesCfg *args);
     void (*settle)(const SidesCfg *args);
     void (*toggle)(const SidesCfg *args);
+    int (*follow)(const SidesCfg *args);
     int (*move)(const SidesCfg *args);
     void (*leave)(const SidesCfg *args);
     int (*press)(const SidesCfg *args);
@@ -124,12 +130,13 @@ typedef struct
     int (*is)(const SidesCfg *args);
     unsigned long long (*slide_end_ms)(const SidesCfg *args);
 } SidesNs;
-EMBED_TABLE_LAYOUT(SidesNs, init, settle, toggle, move, leave, press, tick, next_deadline_ms, away, is,
+EMBED_TABLE_LAYOUT(SidesNs, init, settle, toggle, follow, move, leave, press, tick, next_deadline_ms, away, is,
                    slide_end_ms);
 EMBED_TABLE_STORAGE SidesNs window_sides EMBED_UNUSED = {
     .init = sides_init,
     .settle = sides_settle,
     .toggle = sides_toggle,
+    .follow = sides_follow,
     .move = sides_move,
     .leave = sides_leave,
     .press = sides_press,

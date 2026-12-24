@@ -5,6 +5,8 @@
 // notice says what came of a command of git
 #include "pane_commands.h"
 
+#include "view_panes.h"
+
 #include "../builds/builds.h"
 #include "../code/git.h"
 #include "../editor/files.h"
@@ -312,7 +314,8 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
            (pane_ran(s_changes, CHANGES_COMMANDS, args) || pane_ran(s_search, SEARCH_COMMANDS, args) ||
             pane_ran(s_git, GIT_COMMANDS, args) || pane_ran(s_problems, PROBLEMS_COMMANDS, args) ||
             pane_ran(s_panels, PANELS_COMMANDS, args) ||
-            pane_ran(s_tests, TESTS_COMMANDS, args) || pane_ran(s_builds, BUILDS_COMMANDS, args));
+            pane_ran(s_tests, TESTS_COMMANDS, args) || pane_ran(s_builds, BUILDS_COMMANDS, args) ||
+            cli_view_panes_command(args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)

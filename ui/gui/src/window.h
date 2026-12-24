@@ -17,6 +17,7 @@
 #include "../../../includes/window/window_calls.h"
 #include "../../../includes/window/work.h"
 #include "../../cli/src/command_line/view_layout.h"
+#include "../../cli/src/command_line/view_panes.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "chrome.h"
 #include "editor.h"
@@ -42,10 +43,6 @@
 #define GUI_WINDOW_MACRO_BYTES 8192u
 // the max bytes of a key's name, as the system names a key, its terminator among them
 #define GUI_WINDOW_CHORD 48u
-// what the floated window holds: a tool or the terminal, the view over the editor, or the preview
-#define GUI_FLOATED_TOOL 0u
-#define GUI_FLOATED_WORK 1u
-#define GUI_FLOATED_PREVIEW 2u
 // the hold of the floated view by a press of the right button
 #define GUI_FLOATED_HELD_RIGHT 2u
 #include "thread.h"
@@ -266,16 +263,15 @@ typedef struct WindowWindow
     unsigned int dialog_owner;
     int dialog_held;
     DialogChange dialog_answer;
-    // The floated tool's system window (window.c): the tool in it, SIDE_MENU_NONE for none. Its pane state
-    // is the tool's own in `panes`. Then the frame that its pane or the terminal draws in, and the terminal's screen
-    // that a drag began in, one past it, 0 for none. Then its raster and the pixels that the raster has room for, and
-    // its pointer. Then its client's size, the scale that the system draws it at, and whether it has the focus. Then
-    // whether it owes a frame.
+    // The window beside the main one, which holds a tool, the view over the editor or the preview (view_panes.h). The
+    // pane state of a tool in it is the tool's own in `panes`. First the frame that its pane or the terminal draws in.
+    // Next the screen of the terminal that a drag began in, one past it, 0 for none.
     //
-    // Last, what floats: a tool, or the view over the editor, or the preview (window.c), one of
-    // GUI_FLOATED_*. With the view or the preview, no tool floats. `floated_dragged` is 1 while a press of the left
-    // button on the view holds, and GUI_FLOATED_HELD_RIGHT while a press of the right button holds
-    int floated_tool;
+    // Then its raster and the pixels that the raster has room for, and its pointer. Then the size of its client, the
+    // scale that the system draws it at, and whether it has the focus. Last, whether it owes a frame.
+    //
+    // `floated_dragged` is 1 while a press of the left button on the view holds, and GUI_FLOATED_HELD_RIGHT while a
+    // press of the right button holds
     WindowFrame floated_frame;
     unsigned int floated_dragged;
     Raster floated_raster;
@@ -286,7 +282,6 @@ typedef struct WindowWindow
     int floated_scale;
     int floated_focused;
     int floated_pending;
-    unsigned int floated_part;
     PaletteOwn palette_own;
     // The palette Preferences shows while the reader chose a language plugin's: the window's colors with that plugin's
     // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none

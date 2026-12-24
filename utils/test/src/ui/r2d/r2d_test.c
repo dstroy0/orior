@@ -484,20 +484,20 @@ static void r2d_strip_checked(R2d *r2d)
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_GRAPH) && (r2d->shown.tab == R2D_SKELETON_EDITOR_GRAPH),
               "Graph puts the Graph at the foot");
     r2d_drawn_here(r2d);
-    cli_check((r2d->chrome.side_menu.displayed == (int)R2D_TOOL_ANIMATE) &&
-                  (r2d->chrome.side_menu.foot == (int)R2D_TOOL_GRAPH),
+    cli_check((r2d->chrome.side_menu.panes->displayed == (int)R2D_TOOL_ANIMATE) &&
+                  (r2d->chrome.side_menu.panes->foot == (int)R2D_TOOL_GRAPH),
               "the strip lights the tool of the mode and the tool of the view at the foot");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_DOPESHEET) && (r2d->shown.tab == R2D_SKELETON_EDITOR_DOPESHEET),
               "Dopesheet puts the Dopesheet at the foot");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PLAY) && (r2d->shown.playing != 0), "Play plays the animation");
     r2d_drawn_here(r2d);
-    cli_check(r2d->chrome.side_menu.right == (int)R2D_TOOL_PLAY, "the strip lights Play while the animation plays");
+    cli_check(r2d->chrome.side_menu.panes->right == (int)R2D_TOOL_PLAY, "the strip lights Play while the animation plays");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PLAY) && (r2d->shown.playing == 0), "Play again stops the play");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_SETUP) && (r2d->shown.mode == R2D_SKELETON_EDITOR_SETUP),
               "Setup puts the editor in setup mode");
     r2d_drawn_here(r2d);
-    cli_check((r2d->chrome.side_menu.displayed == (int)R2D_TOOL_SETUP) &&
-                  (r2d->chrome.side_menu.foot == SIDE_MENU_NONE),
+    cli_check((r2d->chrome.side_menu.panes->displayed == (int)R2D_TOOL_SETUP) &&
+                  (r2d->chrome.side_menu.panes->foot == SIDE_MENU_NONE),
               "in setup mode the strip lights Setup and no view at the foot");
     const unsigned int preview = 1u << R2D_TOOL_PREVIEW;
     const unsigned int preferences = 1u << R2D_TOOL_PREFERENCES;

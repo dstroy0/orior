@@ -70,11 +70,21 @@ typedef struct
 #define TOOL_DOCK_RIGHT 2u
 #define TOOL_DOCK_OWN 3u
 
+// The tool whose pane shows in each part of the work, SIDE_MENU_NONE for none. The parts are the side at the left, the
+// panel at the foot, and the side at the right. `collapsed` is 1 where the pane of the left side gave its width back to
+// the editor
+typedef struct
+{
+    int displayed;
+    int foot;
+    int right;
+    int collapsed;
+} SidePanes;
+
 // The side_menu:
-//   - the tool that the pointer is on, and the tool whose side window shows. Then the footer tool whose pane is in
-//     the panel at the foot of the work. Then the tool whose pane is in the side at the right of the work. Each is
-//     SIDE_MENU_NONE for none.
-//   - whether the pane of the side tool collapsed, its width back to the editor. The tool is unlit while it is so.
+//   - the tool that the pointer is on, SIDE_MENU_NONE for none.
+//   - the tools whose panes show. The program that holds the side_menu keeps them, and they last as long as the
+//     side_menu. The tool of the side is unlit while its pane has no width.
 //   - whether the Problems tool has its mark, as it does while errors exist.
 //   - how many query runs are live, and how many of those panicked. These mark the Runs tool.
 //   - a bit for each tool whose window is open apart from the side, as the panel of the terminal is. Bit n lights the
@@ -88,10 +98,7 @@ typedef struct
 typedef struct
 {
     int pointed;
-    int displayed;
-    int foot;
-    int right;
-    int collapsed;
+    SidePanes *panes;
     int problems_marked;
     unsigned int runs_live;
     unsigned int runs_panicked;
@@ -102,7 +109,8 @@ typedef struct
     unsigned char docks[SIDE_MENU_TOOLS_MAX];
 } SideMenu;
 
-// a side_menu that points at no tool and shows no tool, its beads at rest. It has no tools and no dock set
+// A side_menu that points at no tool and shows no tool, its beads at rest. It has no tools and no dock set. It reads
+// and changes the panes of `panes`, which the call sets to none
 void side_menu_init(const SideMenuInitCfg *args);
 // the rectangle of the button of the tool `at` of `side_menu_read` in the frame's side_menu. A side_menu with no tools
 // has an empty button
@@ -171,6 +179,7 @@ struct SideMenuCfg
 struct SideMenuInitCfg
 {
     SideMenu *side_menu;
+    SidePanes *panes;
 };
 
 typedef struct

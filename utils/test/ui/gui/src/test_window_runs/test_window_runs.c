@@ -932,6 +932,8 @@ void setUp(void)
     s_clipboard[0] = '\0';
     s_window_woken = NULL;
     memor.set(&(MemoriaCfg){.dst = &s_test_window, .val = 0, .bytes = sizeof(s_test_window)});
+    cli_view_panes_begin();
+    s_test_window.chrome.side_menu.panes = cli_view_panes_sides();
     memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = sizeof(s_frame)});
     // a case that stopped early leaves the end of its clone or picker on the ring, and its mark that one is out
     window_runs_ended_step(&(GuiWindowCtx){.window = &s_test_window});
@@ -974,12 +976,6 @@ void tearDown(void)
 {
 }
 
-// the command `name` of the View menu with `count` words at `words`: what the call returns
-static int view_ran(const char *name, const char *const *words, unsigned int count)
-{
-    return window_view_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
-}
-
 // the breakpoint command `name` with `count` words at `words`: what the call returns
 static int breakpoint_ran(const char *name, const char *const *words, unsigned int count)
 {
@@ -1003,51 +999,15 @@ static void displayed(const char *path, unsigned long long line)
 
 // ---- the View menu ----
 
-void test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word(void)
+void test_a_tool_is_found_by_its_name_and_a_command_of_the_view_by_its_id(void)
 {
     // the tool's place in the list, wherever a tool put before it moves it
     const unsigned int debug = window_tool_named(&(GuiWindowCtx){.name = "debug"});
     TEST_ASSERT_TRUE(debug < g_tools_count);
     TEST_ASSERT_EQUAL_STRING("debug", g_tools[debug].name);
     TEST_ASSERT_EQUAL_UINT(g_tools_count, window_tool_named(&(GuiWindowCtx){.name = "nowhere"}));
-    const char *const on[1] = {"on"};
-    const char *const off[1] = {"off"};
-    TEST_ASSERT_TRUE(window_switch_next(&(GuiWindowCtx){.words = on, .count = 1u, .on = 1}));
-    TEST_ASSERT_FALSE(window_switch_next(&(GuiWindowCtx){.words = off, .count = 1u, .on = 0}));
-    TEST_ASSERT_TRUE(window_switch_next(&(GuiWindowCtx){.words = NULL, .count = 0u, .on = 0}));
-    TEST_ASSERT_FALSE(window_switch_next(&(GuiWindowCtx){.words = NULL, .count = 0u, .on = 1}));
-    TEST_ASSERT_TRUE(window_view_is(&(GuiWindowCtx){.name = "solo"}));
+    TEST_ASSERT_TRUE(window_view_is(&(GuiWindowCtx){.name = "find-slow-plugin"}));
     TEST_ASSERT_FALSE(window_view_is(&(GuiWindowCtx){.name = "debug"}));
-}
-
-void test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it(void)
-{
-    // no tool named: the window asks for the words. A tool that the window has not, or a menu, is no tool window
-    TEST_ASSERT_TRUE(view_ran("pane-open", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" ask-pane-open", s_calls);
-    const char *const nowhere[1] = {"nowhere"};
-    TEST_ASSERT_FALSE(view_ran("pane-open", nowhere, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("view.tool-window-needed"), s_notice);
-    const char *const more[1] = {"more"};
-    TEST_ASSERT_FALSE(view_ran("pane-show", more, 1u));
-    // Open a Pane shows a tool that does not show, and leaves one that does
-    s_calls[0] = '\0';
-    const char *const debug[1] = {"debug"};
-    TEST_ASSERT_TRUE(view_ran("pane-open", debug, 1u));
-    TEST_ASSERT_EQUAL_STRING(" toggle-debug", s_calls);
-    s_tool_shown = 1;
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(view_ran("pane-open", debug, 1u));
-    TEST_ASSERT_EQUAL_STRING("", s_calls);
-    // Show or Hide a Pane turns it as its second word says
-    const char *const hide[2] = {"debug", "off"};
-    TEST_ASSERT_TRUE(view_ran("pane-show", hide, 2u));
-    TEST_ASSERT_EQUAL_STRING(" toggle-debug", s_calls);
-    // a tool view turns its tool, and a view of no tool is no command
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(view_ran("terminal-view", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" toggle-terminal", s_calls);
-    TEST_ASSERT_FALSE(view_ran("nowhere-view", NULL, 0u));
 }
 
 // ---- window_path_whole ----
@@ -1176,7 +1136,7 @@ void test_the_debug_pane_shows_once_with_its_view(void)
     window_debug_shown(&(GuiWindowCtx){.window = &s_test_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" toggle-debug pane-view", s_calls);
     // the debugger's tool is the foot's, at its place in the list
-    s_test_window.chrome.side_menu.foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
+    s_test_window.chrome.side_menu.panes->foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
     s_calls[0] = '\0';
     window_debug_shown(&(GuiWindowCtx){.window = &s_test_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" pane-view", s_calls);

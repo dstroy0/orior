@@ -36,7 +36,8 @@ int program_main(int word_count, char **words)
     static GuiMenubar s_menubar;
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &s_menubar);
     SideMenu side_menu;
-    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu);
+    SidePanes panes;
+    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu, .panes = &panes);
     // the check's side_menu holds the window's tools, as the window gives them as it begins
     side_menu.tools = g_tools;
     side_menu.tools_count = g_tools_count;

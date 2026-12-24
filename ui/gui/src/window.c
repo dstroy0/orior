@@ -130,7 +130,7 @@ static int window_floated_terminal(const GuiWindowCtx *args);
 static void window_floated_layout(const GuiWindowCtx *args);
 // The view over the editor and the preview in the floated window (window.c). First the host of the views
 // over the main window's editor: the window's host, or a host with no view while the view floats. Then the part `at`,
-// one of GUI_FLOATED_*, set floated, with GUI_FLOATED_TOOL for none. Last, the part's frame, its draw and its input
+// one of CLI_VIEW_FLOATED_*, set floated, with CLI_VIEW_FLOATED_TOOL for none. Last, the part's frame, its draw and its input
 static Work *window_work_here(const GuiWindowCtx *args);
 static void window_floated_part_set(const GuiWindowCtx *args);
 static void window_floated_part_frame(const GuiWindowCtx *args);
@@ -202,7 +202,6 @@ static int window_theme_run(const GuiWindowCtx *args);
 static void window_theme_image_draw(const GuiWindowCtx *args);
 static int window_setting_on(const GuiWindowCtx *args);
 static unsigned int window_tool_named(const GuiWindowCtx *args);
-static int window_switch_next(const GuiWindowCtx *args);
 static int window_view_is(const GuiWindowCtx *args);
 static int window_view_run(const GuiWindowCtx *args);
 static int window_displayed_place(const GuiWindowCtx *args);
@@ -307,6 +306,8 @@ static int window_comments_run(const GuiWindowCtx *args);
 // The pull request's comments taken as their job ends. A failure goes to a notice
 static void window_comments_step(const GuiWindowCtx *args);
 static void window_tool_toggle(const GuiWindowCtx *args);
+static void window_panes_follow(const GuiWindowCtx *args);
+static void window_session_save(const GuiWindowCtx *args);
 static int window_tool_shown(const GuiWindowCtx *args);
 static void window_menus_fill(const char *name);
 static int window_name_among(const GuiWindowCtx *args);
@@ -366,6 +367,9 @@ static int window_group_menu(const GuiWindowCtx *args);
 // The window, which the menus' answers and the walk's threads reach. Then whether the walk colored a line since the
 // window last took the frame, set on the walk's threads. Last, what wakes the view's thread
 static WindowWindow *s_window;
+
+// the panes of the CLI as the window last drew them
+static CliViewPanes s_window_panes;
 
 static embed_atomic_u32 s_window_colored;
 
@@ -435,8 +439,11 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &args->window->editor);
     args->window->editor.hints = servers_panels_hints();
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &args->window->menubar);
+    cli_view_panes_begin();
+    s_window_panes = *cli_view_panes();
     if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &args->window->chrome, .tools = g_tools,
-                    .tools_count = g_tools_count, .time_ms = clock_milliseconds()))
+                    .tools_count = g_tools_count, .panes = cli_view_panes_sides(),
+                    .time_ms = clock_milliseconds()))
     {
         mmgr_line_put(err_msg, command_line_message("window.lattice-no-slot-left"));
         return 0;
@@ -454,7 +461,6 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->dialog_pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->floated_pointer);
-    args->window->floated_tool = SIDE_MENU_NONE;
     for (unsigned int hand = 0u; hand < WINDOW_HANDS; hand += 1u)
     {
         args->window->hands[hand].used = 0;
@@ -594,8 +600,8 @@ void gui_window_end(const GuiWindowCfg *args)
 static const Tool *window_tool(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools, which are fewer than the pane states
-    return (args->window_read->chrome.side_menu.displayed >= 0)
-               ? &g_tools[args->window_read->chrome.side_menu.displayed]
+    return (args->window_read->chrome.side_menu.panes->displayed >= 0)
+               ? &g_tools[args->window_read->chrome.side_menu.panes->displayed]
                : NULL;
 }
 
@@ -608,16 +614,16 @@ static const GuiPaneTable *window_pane_table(const GuiWindowCtx *args)
 static GuiPane *window_pane(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools
-    return &args->window->panes[(args->window->chrome.side_menu.displayed >= 0)
-                                    ? (unsigned int)args->window->chrome.side_menu.displayed
+    return &args->window->panes[(args->window->chrome.side_menu.panes->displayed >= 0)
+                                    ? (unsigned int)args->window->chrome.side_menu.panes->displayed
                                     : 0u];
 }
 
 static const GuiPane *window_pane_read(const GuiWindowCtx *args)
 {
     // the tool displayed is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.displayed >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.displayed
+    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->displayed >= 0)
+                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->displayed
                                          : 0u];
 }
 
@@ -625,7 +631,7 @@ static const GuiPane *window_pane_read(const GuiWindowCtx *args)
 // pane's own state, one state for each tool
 static const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
 {
-    const int at = args->window_read->chrome.side_menu.foot;
+    const int at = args->window_read->chrome.side_menu.panes->foot;
     // the tool is among the tools
     const GuiPaneTable *const table =
         (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[at].name) : NULL;
@@ -639,7 +645,7 @@ static const GuiPaneTable *window_foot_table(const GuiWindowCtx *args)
 // The tool whose pane is in the side at the right of the work, NULL where none is. Then its pane
 static const GuiPaneTable *window_right_table(const GuiWindowCtx *args)
 {
-    const int at = args->window_read->chrome.side_menu.right;
+    const int at = args->window_read->chrome.side_menu.panes->right;
     // the tool is among the tools
     const GuiPaneTable *const table =
         (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[at].name) : NULL;
@@ -654,15 +660,15 @@ static GuiPane *window_right_pane(const GuiWindowCtx *args)
 {
     // the tool is among the tools
     return &args->window
-                ->panes[(args->window->chrome.side_menu.right >= 0) ? (unsigned int)args->window->chrome.side_menu.right
+                ->panes[(args->window->chrome.side_menu.panes->right >= 0) ? (unsigned int)args->window->chrome.side_menu.panes->right
                                                                     : 0u];
 }
 
 static const GuiPane *window_right_pane_read(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.right >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.right
+    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->right >= 0)
+                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->right
                                          : 0u];
 }
 
@@ -670,15 +676,15 @@ static GuiPane *window_foot_pane(const GuiWindowCtx *args)
 {
     // the tool is among the tools
     return &args->window
-                ->panes[(args->window->chrome.side_menu.foot >= 0) ? (unsigned int)args->window->chrome.side_menu.foot
+                ->panes[(args->window->chrome.side_menu.panes->foot >= 0) ? (unsigned int)args->window->chrome.side_menu.panes->foot
                                                                    : 0u];
 }
 
 static const GuiPane *window_foot_pane_read(const GuiWindowCtx *args)
 {
     // the tool is among the tools
-    return &args->window_read->panes[(args->window_read->chrome.side_menu.foot >= 0)
-                                         ? (unsigned int)args->window_read->chrome.side_menu.foot
+    return &args->window_read->panes[(args->window_read->chrome.side_menu.panes->foot >= 0)
+                                         ? (unsigned int)args->window_read->chrome.side_menu.panes->foot
                                          : 0u];
 }
 
@@ -691,7 +697,8 @@ static const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
 // the table of the tool in the floated window, NULL where no tool floats
 static const GuiPaneTable *window_floated_table(const GuiWindowCtx *args)
 {
-    const int at = args->window_read->floated_tool;
+    (void)args;
+    const int at = cli_view_panes()->floated;
     // the floated tool is among the tools
     return (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[at].name) : NULL;
 }
@@ -747,7 +754,7 @@ static void window_definitions_toggle(const GuiWindowCtx *args)
 // also where its tool's pane is in the panel at the foot, or in the side at the right
 static int window_table_displayed(const GuiWindowCtx *args)
 {
-    return ((window_pane_table(args) == args->table_read) && !args->window_read->chrome.side_menu.collapsed) ||
+    return ((window_pane_table(args) == args->table_read) && !args->window_read->chrome.side_menu.panes->collapsed) ||
            (window_foot_table(args) == args->table_read) || (window_right_table(args) == args->table_read);
 }
 
@@ -1647,7 +1654,8 @@ static void window_terminal(const GuiWindowCtx *args)
     const int floated = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = args->window);
     if (floated && !panel->open)
     {
-        args->window->floated_tool = SIDE_MENU_NONE;
+        EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = g_tools_count);
+        s_window_panes.floated = cli_view_panes()->floated;
     }
     // a panel's height in the page's pixels is far inside what an int represents
     const int height = ((panel->open && !floated) || foot) ? (int)panel->height : 0;
@@ -2330,7 +2338,7 @@ EMBED_INLINE int window_comms_run(const GuiWindowCtx *args)
     {
         // the tools are fewer than an int counts
         if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "comms", .cap = 16ULL}) &&
-            (window->chrome.side_menu.foot != (int)at))
+            (window->chrome.side_menu.panes->foot != (int)at))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
         }
@@ -2382,7 +2390,7 @@ EMBED_INLINE int window_widgets_run(const GuiWindowCtx *args)
         // The diff or merge view takes the id as a key of that name, as the editor's view does. The view is over the
         // editor or in the floated window
         (void)EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work,
-                         .frame = (window->floated_part == GUI_FLOATED_WORK) ? &window->floated_frame : &window->frame,
+                         .frame = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &window->floated_frame : &window->frame,
                          .glyphs = &window->glyphs, .name = name);
         window->pending = 1;
     }
@@ -2581,7 +2589,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
         // the References pane displayed where it is not, its rows read anew
         const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "references");
         // the tools are fewer than an int counts
-        if ((tool < g_tools_count) && (window->chrome.side_menu.displayed != (int)tool))
+        if ((tool < g_tools_count) && (window->chrome.side_menu.panes->displayed != (int)tool))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
         }
@@ -3669,7 +3677,7 @@ EMBED_INLINE void window_containers_shown(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "containers");
     // the tools are fewer than an int counts
-    if ((tool < g_tools_count) && (window->chrome.side_menu.foot != (int)tool))
+    if ((tool < g_tools_count) && (window->chrome.side_menu.panes->foot != (int)tool))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -5276,7 +5284,7 @@ EMBED_INLINE int window_floated_pixels(const WindowFloatedCtx *args)
 // whether the floated tool is the terminal
 static int window_floated_terminal(const GuiWindowCtx *args)
 {
-    const int at = args->window_read->floated_tool;
+    const int at = cli_view_panes()->floated;
     // the floated tool is among the tools
     return (at >= 0) &&
            cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "terminal", .cap = NAME_MAX_LEN});
@@ -5344,67 +5352,14 @@ EMBED_INLINE Rect window_floated_close_rect(const WindowFloatedCtx *args)
 EMBED_INLINE GuiPane *window_floated_pane(const GuiWindowCtx *args)
 {
     // the floated tool is among the tools
-    return &args->window->panes[(args->window->floated_tool >= 0) ? (unsigned int)args->window->floated_tool : 0u];
+    return &args->window->panes[(cli_view_panes()->floated >= 0) ? (unsigned int)cli_view_panes()->floated : 0u];
 }
 
-// Whether the main window's last change left the tool `at` in it: the side's tool not collapsed, or the panel's tool. A
-// pane that slides away is out, though it is still in sight
-EMBED_INLINE int window_floated_in(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    if (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = args->at) ==
-        TOOL_DOCK_LEFT)
-    {
-        // the tools are fewer than an int counts
-        return (window->chrome.side_menu.displayed == (int)args->at) && !window->chrome.side_menu.collapsed;
-    }
-    return EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = args->at);
-}
-
-// The tool `at` floated in its own window, or none where `at` is g_tools_count. A tool in the main window leaves
-// it as it floats. The tool that floated before goes back to the main window.
-//
-// The terminal's panel stays open while the terminal floats, and the main window lays itself out with no panel. A
-// closed panel opens as the terminal floats
+// the tool `at` in a window of its own, or none where `at` is g_tools_count
 static void window_floated_set(const GuiWindowCtx *args)
 {
-    WindowWindow *const window = args->window;
-    const int before = window->floated_tool;
-    const int terminal_before = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
-    const int terminal =
-        (args->at < g_tools_count) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = g_tools[args->at].name, .other = "terminal", .cap = NAME_MAX_LEN});
-    if (terminal && !window->terminal.panel.open)
-    {
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = args->at);
-    }
-    else if (!terminal && (args->at < g_tools_count) &&
-             EMBED_CALL(window_floated_in, GuiWindowCtx, .window_read = window, .at = args->at))
-    {
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = args->at);
-    }
-    // the tools' count is far inside what an int represents
-    const int at = (args->at < g_tools_count) ? (int)args->at : SIDE_MENU_NONE;
-    window->floated_tool = at;
-    window->floated_part = GUI_FLOATED_TOOL;
-    window->floated_dragged = 0u;
-    // the tool that floated before is among the tools
-    if ((before != SIDE_MENU_NONE) && (before != at) && !terminal_before &&
-        !EMBED_CALL(window_floated_in, GuiWindowCtx, .window_read = window, .at = (unsigned int)before))
-    {
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = (unsigned int)before);
-    }
-    EMBED_CALL(window_floated_frame, WindowFloatedCtx, .window_read = window, .frame_out = &window->floated_frame);
-    if (terminal || terminal_before)
-    {
-        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-    }
-    window->floated_pending = 1;
-    window->pending = 1;
-    if (at != SIDE_MENU_NONE)
-    {
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
-    }
+    EMBED_CALL(cli_view_panes_table.float_tool, CliViewPanesCfg, .at = args->at);
+    window_panes_follow(args);
 }
 
 void gui_window_floated_want(const GuiWindowDialogWantCfg *args)
@@ -5483,7 +5438,7 @@ EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
     const WindowFrame *const frame = &window->floated_frame;
     // the caller drew no floated tool below 0, and the read keeps the place inside the tools as window_floated_pane
     // does
-    const unsigned int tool = (window->floated_tool >= 0) ? (unsigned int)window->floated_tool : 0u;
+    const unsigned int tool = (cli_view_panes()->floated >= 0) ? (unsigned int)cli_view_panes()->floated : 0u;
     const char *const title = command_line_message(g_tools[tool].label);
     const int head =
         EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = GUI_PANE_SIDE_HEAD);
@@ -5507,10 +5462,10 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
     window->floated_pending = 0;
     const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
     const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
-    const int part = window->floated_part != GUI_FLOATED_TOOL;
+    const int part = cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL;
     // a floated tool is among the tools, and the draw below names it by its place
     if ((window->floated_raster.pixels == NULL) ||
-        (!part && ((window->floated_tool < 0) || ((table == NULL) && !terminal))))
+        (!part && ((cli_view_panes()->floated < 0) || ((table == NULL) && !terminal))))
     {
         return;
     }
@@ -5529,7 +5484,7 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
     else
     {
         // the tool's place, read past the test above
-        const unsigned int tool = (unsigned int)window->floated_tool;
+        const unsigned int tool = (unsigned int)cli_view_panes()->floated;
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table,
                    .pane_read = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = frame,
                    .raster = &window->floated_raster, .glyphs = &window->glyphs, .icons = &window->icons,
@@ -5634,7 +5589,7 @@ static void window_floated_press(const InputHandlerCfg *args)
     const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
     const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
     if ((args->input->button != BUTTON_LEFT) ||
-        ((table == NULL) && !terminal && (window->floated_part == GUI_FLOATED_TOOL)))
+        ((table == NULL) && !terminal && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL)))
     {
         return;
     }
@@ -5797,7 +5752,7 @@ static void window_floated_input_called(const GuiWindowInputTypeCfg *args)
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(window_floated_close_rect, WindowFloatedCtx, .window_read = window),
                    .x = input->x, .y = input->y);
-    if ((window->floated_part != GUI_FLOATED_TOOL) && !closes)
+    if ((cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL) && !closes)
     {
         EMBED_CALL(window_floated_part_input, GuiWindowCtx, .window = window, .input = input);
     }
@@ -5856,7 +5811,7 @@ static Work s_work_away;
 
 int gui_window_floated_open(const GuiWindowCfg *args)
 {
-    return (args->window->floated_tool != SIDE_MENU_NONE) || (args->window->floated_part != GUI_FLOATED_TOOL);
+    return (cli_view_panes()->floated != SIDE_MENU_NONE) || (cli_view_panes()->part != CLI_VIEW_FLOATED_TOOL);
 }
 
 // The view or the preview takes the client under the title row, as the editor's rect and the preview's rect. The
@@ -5876,29 +5831,14 @@ static void window_floated_part_frame(const GuiWindowCtx *args)
 
 static Work *window_work_here(const GuiWindowCtx *args)
 {
-    return (args->window->floated_part == GUI_FLOATED_WORK) ? &s_work_away : &args->window->work;
+    return (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &args->window->work;
 }
 
-// The part `at` floated, or none where `at` is GUI_FLOATED_TOOL. A floated tool goes back to the main window first. A
-// preview whose mode is off shows beside the text as it floats, and so it shows again there as it goes back. The main
-// window lays out its preview again at its next step
+// the part `at` in a window of its own, or none where `at` is CLI_VIEW_FLOATED_TOOL
 static void window_floated_part_set(const GuiWindowCtx *args)
 {
-    WindowWindow *const window = args->window;
-    if (window->floated_tool != SIDE_MENU_NONE)
-    {
-        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_tools_count);
-    }
-    if ((args->at == GUI_FLOATED_PREVIEW) &&
-        (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = clock_milliseconds()) == CLI_PREVIEW_OFF))
-    {
-        EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
-    }
-    window->floated_part = args->at;
-    window->floated_dragged = 0u;
-    EMBED_CALL(window_floated_layout, GuiWindowCtx, .window = window);
-    window->floated_pending = 1;
-    window->pending = 1;
+    EMBED_CALL(cli_view_panes_table.part, CliViewPanesCfg, .part = args->at, .now_ms = clock_milliseconds());
+    window_panes_follow(args);
 }
 
 // The title row: the name of the tab on display, in the face of a pane's head, as the floated terminal names itself
@@ -5935,7 +5875,7 @@ static void window_floated_part_draw(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     EMBED_CALL(window_floated_part_title, GuiWindowCtx, .window = window);
-    if (window->floated_part == GUI_FLOATED_WORK)
+    if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
         EMBED_CALL(window_work.draw, WorkCfg, .work_read = &args->window->work, .frame = &window->floated_frame,
                    .raster = &window->floated_raster, .glyphs = &window->glyphs, .icons = &window->icons,
@@ -5963,7 +5903,7 @@ EMBED_INLINE void window_floated_part_answered(const GuiWindowCtx *args)
 static void window_floated_part_move(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    if ((window->floated_dragged != 0u) && (window->floated_part == GUI_FLOATED_WORK))
+    if ((window->floated_dragged != 0u) && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK))
     {
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window,
                    .at = EMBED_CALL(window_work.moved, WorkCfg, .work = &args->window->work,
@@ -6020,7 +5960,7 @@ EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
 static void window_floated_part_press(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    if ((args->input->button == BUTTON_RIGHT) && (window->floated_part == GUI_FLOATED_WORK) &&
+    if ((args->input->button == BUTTON_RIGHT) && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) &&
         (window->floated_dragged == 0u))
     {
         EMBED_CALL(window_floated_part_right_press, GuiWindowCtx, .window = window, .input = args->input);
@@ -6030,7 +5970,7 @@ static void window_floated_part_press(const InputHandlerCfg *args)
     {
         return;
     }
-    if (window->floated_part == GUI_FLOATED_PREVIEW)
+    if (cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW)
     {
         EMBED_CALL(window_floated_preview_press, GuiWindowCtx, .window = window, .x = args->input->x,
                    .y = args->input->y);
@@ -6062,7 +6002,7 @@ static void window_floated_part_release(const InputHandlerCfg *args)
     {
         return;
     }
-    if (window->floated_part == GUI_FLOATED_WORK)
+    if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
         EMBED_CALL(window_work.released, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
@@ -6074,7 +6014,7 @@ static void window_floated_part_release(const InputHandlerCfg *args)
 static void window_floated_part_wheel(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
-    if (window->floated_part == GUI_FLOATED_WORK)
+    if (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
     {
         window->floated_pending = EMBED_CALL(window_work.wheel, WorkCfg, .work = &args->window->work,
                                              .frame = &window->floated_frame, .glyphs = &window->glyphs,
@@ -6094,7 +6034,7 @@ static void window_floated_part_key(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
     const int answer =
-        (window->floated_part == GUI_FLOATED_WORK)
+        (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
             ? EMBED_CALL(window_work.key, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
                          .glyphs = &window->glyphs, .name = args->input->name)
             : 0;
@@ -6112,7 +6052,7 @@ static void window_floated_part_text(const InputHandlerCfg *args)
 {
     WindowWindow *const window = args->window;
     const int answer =
-        (window->floated_part == GUI_FLOATED_WORK)
+        (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK)
             ? EMBED_CALL(window_work.text, WorkCfg, .work = &args->window->work, .frame = &window->floated_frame,
                          .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size)
             : 0;
@@ -8864,8 +8804,8 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     const GuiPaneTable *const tables[3] = {EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                                            EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
                                            EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window)};
-    const int indexes[3] = {window->chrome.side_menu.displayed, window->chrome.side_menu.foot,
-                            window->chrome.side_menu.right};
+    const int indexes[3] = {window->chrome.side_menu.panes->displayed, window->chrome.side_menu.panes->foot,
+                            window->chrome.side_menu.panes->right};
     for (unsigned int part = 0u; part < 3u; part += 1u)
     {
         const GuiPaneTable *const table = tables[part];
@@ -9324,7 +9264,7 @@ static void window_hit_read(const GuiWindowCtx *args)
     // the view over the editor takes every pixel of the editor and the map while it is there
     const unsigned int work =
         EMBED_CALL(window_work.hit, WorkCfg,
-                   .work_read = (window->floated_part == GUI_FLOATED_WORK) ? &s_work_away : &window->work,
+                   .work_read = (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) ? &s_work_away : &window->work,
                    .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
     if (work != WORK_OUTSIDE)
     {
@@ -9671,24 +9611,8 @@ static void window_layout_taken(const GuiWindowCtx *args)
             continue;
         }
         changed = 1;
-        const int shown = args->on && EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = at);
-        if (shown)
-        {
-            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
-        }
-        // a pane collapsed at the left is no longer the side's tool. The tools are fewer than an int counts
-        if (args->on && (window->chrome.side_menu.displayed == (int)at))
-        {
-            window->chrome.side_menu.displayed = SIDE_MENU_NONE;
-            window->chrome.side_menu.collapsed = 0;
-            EMBED_CALL(window_side, GuiWindowCtx, .window = window);
-        }
         EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &window->chrome.side_menu, .at = at,
                    .dock = dock);
-        if (shown)
-        {
-            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
-        }
     }
     // a slide under way takes stages made from the frame as it is now
     window->chrome.stages_stale = window->chrome.stages_stale || (args->on && changed);
@@ -9731,7 +9655,7 @@ static void window_wish_done(const GuiWindowCtx *args, const CliViewWish *asked)
         return;
     }
     // the tools are fewer than an int counts, and the tool on display is among them where it is not negative
-    const int displayed = window->chrome.side_menu.displayed;
+    const int displayed = window->chrome.side_menu.panes->displayed;
     if (wish.pane == CLI_VIEW_PANE_SIDE)
     {
         const int left = (displayed >= 0) && (EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg,
@@ -9840,6 +9764,7 @@ static void window_view_result_shown(const GuiWindowCtx *args)
     window->editor.history = cli_line_history();
     // a pane on display follows its dock first, and the setting of that dock then finds it there
     EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 1);
+    window_panes_follow(args);
     char key[NAME_MAX_LEN];
     char value[PATH_MAX_LEN];
     if (EMBED_CALL(cli_view_settings.taken, CliViewSettingsCfg, .key_out = key, .value_out = value))
@@ -10259,7 +10184,7 @@ EMBED_INLINE void window_profile_shown(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "profile");
     // the tools are fewer than an int counts
-    if ((tool < g_tools_count) && (window->chrome.side_menu.foot != (int)tool))
+    if ((tool < g_tools_count) && (window->chrome.side_menu.panes->foot != (int)tool))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -10454,13 +10379,6 @@ static unsigned int window_tool_named(const GuiWindowCtx *args)
     return EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->name);
 }
 
-// the switch's next state from its word and where it is `on`
-static int window_switch_next(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words, .count = args->count,
-                      .on = args->on);
-}
-
 static void window_hints_want(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window;
@@ -10471,121 +10389,9 @@ static void window_hints_want(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 static int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {
-        "edit-view",     "run-view",      "debug-view",       "profile-view",       "containers-view",
-        "database-view", "comms-view",    "pane-open",        "pane-show",          "float",
-        "solo",          POOL_BUDGET_KEY, "find-slow-plugin", GUI_WINDOW_SCHEME_KEY};
+    static const char *const s_view_switches[] = {POOL_BUDGET_KEY, "find-slow-plugin", GUI_WINDOW_SCHEME_KEY};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
-}
-
-// the main window's tool by the words: a tool by its name, `jobs` the Runs tool, `window` no name. With no name it is
-// the tool in the side, else the tool in the panel. The count where none is
-EMBED_INLINE unsigned int window_solo_named(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window_read;
-    const char *const word = (args->count != 0u) ? args->words[0] : "";
-    if ((args->count != 0u) && !EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "window"))
-    {
-        const int jobs = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "jobs");
-        return EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
-    }
-    // the tools displayed are among the tools
-    if ((window->chrome.side_menu.displayed >= 0) && !window->chrome.side_menu.collapsed)
-    {
-        return (unsigned int)window->chrome.side_menu.displayed;
-    }
-    if (window->chrome.side_menu.foot >= 0)
-    {
-        return (unsigned int)window->chrome.side_menu.foot;
-    }
-    return window->terminal.panel.open ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "terminal")
-                                       : g_tools_count;
-}
-
-// The editor given its room back, and the side free to collapse at rest again
-EMBED_INLINE void window_solo_ended(const GuiWindowCtx *args)
-{
-    args->window->chrome.sides.held = 0;
-    EMBED_CALL(frame_displayed.solo, FrameDisplayedCfg, .frame = &args->window->frame, .displayed = FRAME_SOLO_OFF);
-    // a slide under way takes stages made from the frame as it is now
-    args->window->chrome.stages_stale = 1;
-    EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
-    args->window->pending = 1;
-}
-
-// View, Show Only a Tool Window. The tool takes the whole inside, and the editor gets no room. A side tool's pane then
-// stays. The command again for the same tool, or with no word, gives the editor its room back.
-//
-// With the word `window`, the tool floats in a window of its own, and the main window minimizes
-static int window_solo_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const int alone =
-        ((args->count != 0u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "window")) ||
-        ((args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "window"));
-    const int worded =
-        (args->count != 0u) && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "window");
-    if (!alone && !worded && (window->frame.solo != FRAME_SOLO_OFF))
-    {
-        EMBED_CALL(window_solo_ended, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    const unsigned int named =
-        EMBED_CALL(window_solo_named, GuiWindowCtx, .window_read = window, .words = args->words, .count = args->count);
-    const int terminal =
-        (named < g_tools_count) && EMBED_CALL(window_is, GuiWindowCtx, .name = g_tools[named].name, .key = "terminal");
-    if ((named == g_tools_count) || g_tools[named].menu ||
-        ((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[named].name) == NULL) && !terminal))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("view.tool-window-needed"), .failed = 1});
-        return 1;
-    }
-    // the part that the tool's pane is in, as the tool docks; the terminal is in the panel at the foot
-    const unsigned int dock =
-        EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = named);
-    const int left = dock == TOOL_DOCK_LEFT;
-    int region = left ? FRAME_SOLO_SIDE : FRAME_SOLO_FOOT;
-    region = (dock == TOOL_DOCK_RIGHT) ? FRAME_SOLO_RIGHT : region;
-    // the tools' count is far inside what an int represents
-    const int floated = window->floated_tool == (int)named;
-    const int shown =
-        !floated && (left ? ((window->chrome.side_menu.displayed == (int)named) && !window->chrome.side_menu.collapsed)
-                          : EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named));
-    const int again = !alone && (window->frame.solo == region) && shown;
-    if (window->frame.solo != FRAME_SOLO_OFF)
-    {
-        EMBED_CALL(window_solo_ended, GuiWindowCtx, .window = window);
-    }
-    if (again)
-    {
-        return 1;
-    }
-    if (alone)
-    {
-        if (!floated)
-        {
-            EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = named);
-        }
-        window->minimized_asked += 1u;
-        return 1;
-    }
-    // the tool comes back from its own window, and shows in the main window where it does not
-    if (floated)
-    {
-        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_tools_count);
-    }
-    if (!EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named) ||
-        (left && window->chrome.side_menu.collapsed))
-    {
-        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = named);
-    }
-    window->chrome.sides.held = region == FRAME_SOLO_SIDE;
-    EMBED_CALL(frame_displayed.solo, FrameDisplayedCfg, .frame = &window->frame, .displayed = region);
-    window->chrome.stages_stale = 1;
-    EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-    window->pending = 1;
-    return 1;
 }
 
 // View, Memory Budget. The window's pool takes the MiB of the first word at the next start, and the setting holds them.
@@ -10721,98 +10527,7 @@ static int window_view_run(const GuiWindowCtx *args)
         return EMBED_CALL(window_budget_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                           .count = args->count);
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "solo"))
-    {
-        return EMBED_CALL(window_solo_run, GuiWindowCtx, .window = window, .words = args->words, .count = args->count);
-    }
-    // A tool by its name, the first word, in a window of its own, `jobs` the Runs tool. With no word it is the tool in
-    // the side, else the tool in the panel. The floated tool goes back to the main window as the command names it
-    // again. It also goes back to a command with no word and no tool in the main window.
-    //
-    // The word `work` floats the view over the editor, and `preview` the preview. Each goes back as the command names
-    // it again
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "float"))
-    {
-        const char *const word = (args->count != 0u) ? args->words[0] : "";
-        const unsigned int part =
-            EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "work")
-                ? GUI_FLOATED_WORK
-                : (EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "preview") ? GUI_FLOATED_PREVIEW
-                                                                                       : GUI_FLOATED_TOOL);
-        if (part != GUI_FLOATED_TOOL)
-        {
-            EMBED_CALL(window_floated_part_set, GuiWindowCtx, .window = window,
-                       .at = (window->floated_part == part) ? GUI_FLOATED_TOOL : part);
-            return 1;
-        }
-        const int jobs = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "jobs");
-        unsigned int named = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
-        if ((args->count == 0u) && (window->chrome.side_menu.displayed >= 0))
-        {
-            // the tool displayed is among the tools
-            named = (unsigned int)window->chrome.side_menu.displayed;
-        }
-        else if ((args->count == 0u) && (window->chrome.side_menu.foot >= 0))
-        {
-            // the tool in the panel is among the tools
-            named = (unsigned int)window->chrome.side_menu.foot;
-        }
-        else if ((args->count == 0u) && (window->floated_tool >= 0))
-        {
-            // the floated tool is among the tools
-            named = (unsigned int)window->floated_tool;
-        }
-        // a tool floats with its pane, or the terminal with its tabs and screens
-        if ((named == g_tools_count) || g_tools[named].menu ||
-            ((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[named].name) == NULL) &&
-             !EMBED_CALL(window_is, GuiWindowCtx, .name = g_tools[named].name, .key = "terminal")))
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("view.tool-window-needed"), .failed = 1});
-            return 1;
-        }
-        // the tools' count is far inside what an int represents
-        const int back = window->floated_tool == (int)named;
-        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = back ? g_tools_count : named);
-        return 1;
-    }
-    // A tool by its name, the first word. Open a Pane shows it, and Show or Hide a Pane turns it as the second word
-    // asks. A tool that already is as asked stays
-    const int open = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "pane-open");
-    if (open || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "pane-show"))
-    {
-        const unsigned int named =
-            (args->count != 0u) ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0]) : g_tools_count;
-        if (args->count == 0u)
-        {
-            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        if ((named == g_tools_count) || g_tools[named].menu)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("view.tool-window-needed"), .failed = 1});
-            return 0;
-        }
-        const int shown = EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named);
-        const int wanted = open || EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words + 1,
-                                              .count = args->count - 1u, .on = shown);
-        if (wanted != shown)
-        {
-            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = named);
-        }
-        return 1;
-    }
-    // a tool view: the tool whose command is `name`
-    unsigned int at = 0u;
-    while ((at < g_tools_count) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].command, .other = name, .cap = LABEL_MAX_LEN}))
-    {
-        at += 1u;
-    }
-    if (at == g_tools_count)
-    {
-        return 0;
-    }
-    EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
-    return 1;
+    return 0;
 }
 
 // The displayed view's file under the tree into `value_out`, sized for PATH_MAX_LEN, and its cursor's line from 0
@@ -11083,7 +10798,7 @@ static void window_debug_shown(const GuiWindowCtx *args)
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "debug");
     // the tools are fewer than an int counts
     // the side menu always has its debug tool
-    if ((tool < g_tools_count) && (window->chrome.side_menu.foot != (int)tool)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((tool < g_tools_count) && (window->chrome.side_menu.panes->foot != (int)tool)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -12797,8 +12512,14 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
                         .at = at) == TOOL_DOCK_LEFT) &&
             cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = group, .cap = 32ULL}))
         {
-            // the tools are fewer than an int counts
-            args->window->chrome.side_menu.displayed = (int)at;
+            if (!EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = at))
+            {
+                EMBED_CALL(cli_view_panes_table.turn, CliViewPanesCfg, .at = at);
+            }
+            // the pane is there as the window opens, with no slide
+            (void)EMBED_CALL(window_sides.follow, SidesCfg, .sides = &args->window->chrome.sides,
+                             .side_menu = &args->window->chrome.side_menu, .still = 1,
+                             .time_ms = clock_milliseconds());
         }
     }
     EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = args->window, .event = GUI_PANE_DISPLAYED);
@@ -13144,11 +12865,11 @@ static void window_step_called(const GuiWindowCfg *args)
     {
         // a mode is one of three
         const int mode = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms);
-        if ((window->floated_part == GUI_FLOATED_PREVIEW) && (mode == (int)CLI_PREVIEW_OFF))
+        if ((cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW) && (mode == (int)CLI_PREVIEW_OFF))
         {
-            EMBED_CALL(window_floated_part_set, GuiWindowCtx, .window = window, .at = GUI_FLOATED_TOOL);
+            EMBED_CALL(window_floated_part_set, GuiWindowCtx, .window = window, .at = CLI_VIEW_FLOATED_TOOL);
         }
-        const int floats = window->floated_part == GUI_FLOATED_PREVIEW;
+        const int floats = cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW;
         const int preview_mode = floats ? (int)CLI_PREVIEW_OFF : mode;
         const WindowFrame *const shown = floats ? &window->floated_frame : &window->frame;
         // a share is below a thousand
@@ -13452,7 +13173,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .pointed = args->window->editor_bar_dragged == 3u);
     }
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->side) &&
-        (args->window->chrome.side_menu.displayed >= 0))
+        (args->window->chrome.side_menu.panes->displayed >= 0))
     {
         // the tool displayed is among the tools; its pane drawn where it is as it slides, the side its rectangle moved
         // by its way gone
@@ -13488,7 +13209,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
                    .pane_read = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = args->window), .frame = frame,
                    .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette,
-                   .title = command_line_message(g_tools[args->window->chrome.side_menu.right].label),
+                   .title = command_line_message(g_tools[args->window->chrome.side_menu.panes->right].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
@@ -13506,7 +13227,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
             gui_pane.draw, GuiPaneCfg, .table = foot,
             .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
             .frame = &arriving, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-            .palette = palette, .title = command_line_message(g_tools[args->window->chrome.side_menu.foot].label),
+            .palette = palette, .title = command_line_message(g_tools[args->window->chrome.side_menu.panes->foot].label),
             .tree = (args->window->title != NULL) ? args->window->title : "",
             .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
@@ -13791,10 +13512,10 @@ static void window_menus_positioned(const GuiWindowCtx *args)
 }
 
 // the session of the views saved in orior's folder, and the side_menu's group where the tool displayed has the side
-EMBED_INLINE void window_session_save(const GuiWindowCtx *args)
+static void window_session_save(const GuiWindowCtx *args)
 {
     view_session_save(&(ViewAtCfg){.root = command_line_root()});
-    const int tool = args->window->chrome.side_menu.displayed;
+    const int tool = args->window->chrome.side_menu.panes->displayed;
     // the tool displayed is among the tools
     if ((tool >= 0) &&
         (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window->chrome.side_menu,
@@ -14386,96 +14107,87 @@ static void window_pane_opened(const GuiWindowCtx *args)
                .place = open->placed ? &open->place : NULL);
 }
 
-// The tool `at` of the side_menu on display, or hidden where it shows. Then the terminal's panel opened or closed
-// beside the side tool that shows, and the footer tool's pane in it goes. Then a footer tool's pane on display in the
-// panel at the foot, the terminal closed where it was open, or hidden where it shows. Last, the explorer listed as it
-// shows
-static void window_tool_toggle(const GuiWindowCtx *args)
+// The panes of the CLI drawn where they changed since the window last drew them. The side slides. The panel at the foot
+// and the side at the right lay out. The window beside the main one takes its tool or its part. A part that shows a
+// tool alone takes the whole inside
+static void window_panes_follow(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    if ((args->at >= g_tools_count) || g_tools[args->at].menu)
+    const CliViewPanes before = s_window_panes;
+    const CliViewPanes now = *cli_view_panes();
+    s_window_panes = now;
+    window->minimized_asked = now.minimized;
+    const int terminal = terminal_tabs_panel().open != window->terminal.panel.open;
+    const int right = now.sides.right != before.sides.right;
+    const int foot = now.sides.foot != before.sides.foot;
+    const int floats = (now.floated != before.floated) || (now.part != before.part);
+    const int solo = now.solo != before.solo;
+    if (solo)
     {
-        return;
+        // the side stays open at rest while it is the part alone
+        window->chrome.sides.held = now.solo == FRAME_SOLO_SIDE;
+        EMBED_CALL(frame_displayed.solo, FrameDisplayedCfg, .frame = &window->frame, .displayed = now.solo);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[args->at].name, .other = "terminal", .cap = 16ULL}))
+    if (right)
     {
-        window->chrome.side_menu.foot = SIDE_MENU_NONE;
-        (void)terminal_tabs_command(&(TerminalTabsCfg){.name = "toggle", .words = NULL, .count = 0u});
-        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-        return;
-    }
-    const GuiPaneTable *const table = EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[args->at].name);
-    const unsigned int dock =
-        EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = args->at);
-    if ((table != NULL) && (dock == TOOL_DOCK_RIGHT))
-    {
-        // the tool's pane in the side at the right, or gone where it shows there; the tools are fewer than an int
-        // counts
-        window->chrome.side_menu.right =
-            (window->chrome.side_menu.right == (int)args->at) ? SIDE_MENU_NONE : (int)args->at;
         EMBED_CALL(frame_displayed.right, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = window->chrome.side_menu.right >= 0);
-        // a slide under way takes stages made from the frame as it is now
-        window->chrome.stages_stale = 1;
-        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
-        EMBED_CALL(window_side, GuiWindowCtx, .window = window);
-        return;
+                   .displayed = now.sides.right >= 0);
     }
-    if ((table != NULL) && (dock == TOOL_DOCK_BOTTOM))
+    // a slide under way takes stages made from the frame as it is now
+    window->chrome.stages_stale = window->chrome.stages_stale || solo || right;
+    const int left = EMBED_CALL(window_sides.follow, SidesCfg, .sides = &window->chrome.sides,
+                                .side_menu = &window->chrome.side_menu, .still = window->chrome.motion_still,
+                                .time_ms = clock_milliseconds());
+    // the terminal that takes the panel from a tool keeps the keys as they are
+    if (left || right || (foot && ((now.sides.foot >= 0) || !terminal)))
     {
-        // the tools are fewer than an int counts
-        window->chrome.side_menu.foot =
-            (window->chrome.side_menu.foot == (int)args->at) ? SIDE_MENU_NONE : (int)args->at;
-        if (window->terminal.panel.open && (window->chrome.side_menu.foot >= 0))
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
+        if (left || foot)
         {
-            (void)terminal_tabs_command(&(TerminalTabsCfg){.name = "toggle", .words = NULL, .count = 0u});
+            EMBED_CALL(window_panels_hide, GuiWindowCtx, .window = window);
         }
-        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
-        EMBED_CALL(window_panels_hide, GuiWindowCtx, .window = window);
         EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+    }
+    if (left)
+    {
+        EMBED_CALL(window_session_save, GuiWindowCtx, .window = window);
+    }
+    if (left || right)
+    {
+        EMBED_CALL(window_side, GuiWindowCtx, .window = window);
+    }
+    if (floats)
+    {
+        window->floated_dragged = 0u;
+        EMBED_CALL(window_floated_frame, WindowFloatedCtx, .window_read = window, .frame_out = &window->floated_frame);
+        if (now.part != CLI_VIEW_FLOATED_TOOL)
+        {
+            EMBED_CALL(window_floated_part_frame, GuiWindowCtx, .window = window);
+        }
+        window->floated_pending = 1;
+    }
+    if (foot || terminal || solo || floats)
+    {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-        return;
     }
-    // a side tool's pane displayed, or collapsed where it shows; another tool's window displayed or hidden; the tools
-    // are fewer than an int counts
-    if (dock == TOOL_DOCK_LEFT)
+    if (floats && (now.floated != SIDE_MENU_NONE))
     {
-        EMBED_CALL(window_sides.toggle, SidesCfg, .sides = &window->chrome.sides,
-                   .side_menu = &window->chrome.side_menu, .at = args->at, .still = window->chrome.motion_still,
-                   .time_ms = clock_milliseconds());
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
     }
-    else
-    {
-        window->chrome.side_menu.displayed = (window->chrome.side_menu.displayed == (int)args->at) ? -1 : (int)args->at;
-        window->chrome.side_menu.collapsed = 0;
-    }
-    EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
-    EMBED_CALL(window_panels_hide, GuiWindowCtx, .window = window);
-    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
-    EMBED_CALL(window_session_save, GuiWindowCtx, .window = window);
-    EMBED_CALL(window_side, GuiWindowCtx, .window = window);
+    window->pending = 1;
 }
 
-// whether the tool `at` of the side_menu shows: the terminal's panel open, or the tool's pane or window on display
+// The pane of the tool `at` shown in the part where the tool docks, or away where it shows
+static void window_tool_toggle(const GuiWindowCtx *args)
+{
+    EMBED_CALL(cli_view_panes_table.turn, CliViewPanesCfg, .at = args->at);
+    window_panes_follow(args);
+}
+
+// whether the pane of the tool `at` shows in the main window
 static int window_tool_shown(const GuiWindowCtx *args)
 {
-    const WindowWindow *const window = args->window_read;
-    if (args->at >= g_tools_count)
-    {
-        return 0;
-    }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[args->at].name, .other = "terminal", .cap = 16ULL}))
-    {
-        return window->terminal.panel.open;
-    }
-    // A side tool shows while its pane is in the work, and a side tool marked on display with its pane collapsed does
-    // not. The tools are fewer than an int counts
-    const int displayed = window->chrome.side_menu.displayed == (int)args->at;
-    const int left = EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu,
-                                .at = args->at) == TOOL_DOCK_LEFT;
-    return (window->chrome.side_menu.foot == (int)args->at) || (window->chrome.side_menu.right == (int)args->at) ||
-           (displayed && (!left || EMBED_CALL(window_side_show, GuiWindowCtx, .window_read = window)));
+    return EMBED_CALL(cli_view_panes_table.shown, CliViewPanesCfg, .at = args->at);
 }
 
 // The menus' rows for a list's `fill` row, built as the part's own rows. The retained macros' rows play each by its
@@ -15164,7 +14876,7 @@ static void window_plugin_panels(const GuiWindowCtx *args)
     {
         // the tools are fewer than an int counts
         if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "plugins", .cap = 16ULL}) &&
-            (window->chrome.side_menu.foot != (int)at))
+            (window->chrome.side_menu.panes->foot != (int)at))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
         }

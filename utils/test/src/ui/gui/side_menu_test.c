@@ -35,7 +35,8 @@ int program_main(int word_count, char **words)
     WindowFrame frame = {0};
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     SideMenu side_menu;
-    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu);
+    SidePanes panes;
+    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu, .panes = &panes);
     cli_check(
         (side_menu.tools == NULL) && (side_menu.tools_count == 0u) &&
             (EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &side_menu, .frame = &frame, .at = 0u)

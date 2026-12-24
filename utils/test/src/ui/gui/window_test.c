@@ -1593,10 +1593,12 @@ static void table_checked(void)
     cli_check(caret_at_cells(cell, 9), "the caret at the line's end is at cell 9");
     cli_check((editor_frame() != NULL) && (editor_frame()->column_offset[3] == 10ULL),
               "the offset past the last column is at cell 10");
+    // the first key hides the parts at the edges, and the editor moves until their slide rests
+    displayed_waited(AUTOHIDE_NONE);
     // the second column's line, at cell 8, dragged to cell 10 widens the second column from 2 cells to 5
-    const Rect caret = caret_box();
     const int first_x = line_start_x(cell);
-    const int row_y = caret.y + (caret.height / 2);
+    // a press at the top of the window brings the bar, and the line of a column goes down the whole editor
+    const int row_y = s_window.frame.editor.y + (s_window.frame.editor.height / 2);
     pressed_with(cell_x(first_x, cell, 8), row_y, BUTTON_LEFT);
     cli_check(s_window.column_drag == 2u, "a press on the second column's line grips it");
     moved(cell_x(first_x, cell, 10), row_y);
@@ -1804,15 +1806,15 @@ static void bar_tools_checked(void)
 // The word jobs floats the Runs tool. The terminal floats with its tabs and screens, and a closed panel ends its float
 static void floated_window_checked(void)
 {
-    const int side_before = s_window.chrome.side_menu.displayed;
-    const int foot_before = s_window.chrome.side_menu.foot;
+    const int side_before = s_window.chrome.side_menu.panes->displayed;
+    const int foot_before = s_window.chrome.side_menu.panes->foot;
     cli_check(
-        asked("float", "explorer") && (s_window.floated_tool >= 0) &&
+        asked("float", "explorer") && (cli_view_panes()->floated >= 0) &&
             cellul.eq(
-                &(CatenaFinitaCfg){.src = g_tools[s_window.floated_tool].name, .other = "explorer", .cap = 32ULL}) &&
-            ((s_window.chrome.side_menu.displayed != s_window.floated_tool) || s_window.chrome.side_menu.collapsed),
+                &(CatenaFinitaCfg){.src = g_tools[cli_view_panes()->floated].name, .other = "explorer", .cap = 32ULL}) &&
+            ((s_window.chrome.side_menu.panes->displayed != cli_view_panes()->floated) || s_window.chrome.side_menu.panes->collapsed),
         "float explorer takes the explorer out of the side into a window of its own");
-    const int explorer = s_window.floated_tool;
+    const int explorer = cli_view_panes()->floated;
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
                .system_scale = SCALE_ONE);
     cli_check((s_window.floated_width == 380u) && (s_window.floated_height == 640u) && s_window.floated_pending &&
@@ -1848,19 +1850,19 @@ static void floated_window_checked(void)
     EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
                .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = BUTTON_LEFT});
     // the side's rest collapses the pane at a later step, as the pointer never comes to it
-    cli_check((s_window.floated_tool == SIDE_MENU_NONE) && (s_window.chrome.side_menu.displayed == explorer) &&
-                  !s_window.chrome.side_menu.collapsed,
+    cli_check((cli_view_panes()->floated == SIDE_MENU_NONE) && (s_window.chrome.side_menu.panes->displayed == explorer) &&
+                  !s_window.chrome.side_menu.panes->collapsed,
               "a press on its close mark puts the explorer back in the side");
     stepped();
     cli_check(
-        asked("float", "jobs") && (s_window.floated_tool >= 0) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = g_tools[s_window.floated_tool].name, .other = "runs", .cap = 32ULL}),
+        asked("float", "jobs") && (cli_view_panes()->floated >= 0) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = g_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}),
         "float jobs floats the Runs tool");
-    cli_check(asked("float", "jobs") && (s_window.floated_tool == SIDE_MENU_NONE), "and float jobs again puts it back");
+    cli_check(asked("float", "jobs") && (cli_view_panes()->floated == SIDE_MENU_NONE), "and float jobs again puts it back");
     const int panel_before = s_window.terminal.panel.open;
-    cli_check(asked("float", "terminal") && (s_window.floated_tool >= 0) &&
+    cli_check(asked("float", "terminal") && (cli_view_panes()->floated >= 0) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = g_tools[s_window.floated_tool].name, .other = "terminal", .cap = 32ULL}) &&
+                      .src = g_tools[cli_view_panes()->floated].name, .other = "terminal", .cap = 32ULL}) &&
                   s_window.terminal.panel.open,
               "float terminal floats the terminal, and its panel is open for the floated window");
     EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
@@ -1875,10 +1877,10 @@ static void floated_window_checked(void)
         screen |= s_window.floated_raster.pixels[((unsigned int)row * s_window.floated_raster.width) + 190u];
     }
     cli_check(!s_window.floated_pending && (screen != 0u), "the floated terminal draws into its raster");
-    cli_check(asked("float", "terminal") && (s_window.floated_tool == SIDE_MENU_NONE) && s_window.terminal.panel.open,
+    cli_check(asked("float", "terminal") && (cli_view_panes()->floated == SIDE_MENU_NONE) && s_window.terminal.panel.open,
               "and float terminal again puts it back in the main window's panel");
     cli_check(asked("float", "terminal") && asked("toggle", NULL) && !s_window.terminal.panel.open &&
-                  (s_window.floated_tool == SIDE_MENU_NONE),
+                  (cli_view_panes()->floated == SIDE_MENU_NONE),
               "a closed panel ends the terminal's float");
     if (panel_before)
     {
@@ -2011,14 +2013,14 @@ static void pointer_checked(void)
     cli_check(s_window.pointer.shape == POINTER_HAND, "over a tool of the bar the pointer is the hand");
     moved(1, editor.y + (editor.height / 2));
     cli_check(s_window.pointer.shape == POINTER_RESIZE_EW, "on the left border the pointer is the arrow both ways");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.foot != SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot != SIDE_MENU_NONE),
               "the Run tool opens its pane at the foot");
     stepped();
     const Rect foot = s_window.frame.terminal;
     moved(foot.x + (foot.width / 2), foot.y);
     cli_check((foot.height > 0) && (s_window.pointer.shape == POINTER_RESIZE_NS),
               "on the foot pane's top line the pointer is the arrow up and down");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.foot == SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
               "and the Run tool closes its pane again");
     stepped();
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window, .input = LEFT_INPUT());
@@ -3032,14 +3034,14 @@ static void sticky_notch_checked(void)
 // whole inside the same way. With the word window, the tool floats, and the main window asks to minimize
 static void solo_checked(void)
 {
-    const int side_before = s_window.chrome.side_menu.displayed;
-    const int foot_before = s_window.chrome.side_menu.foot;
+    const int side_before = s_window.chrome.side_menu.panes->displayed;
+    const int foot_before = s_window.chrome.side_menu.panes->foot;
     const int panel_before = s_window.terminal.panel.open;
     cli_check(asked("solo", "explorer") && (s_window.frame.solo == FRAME_SOLO_SIDE) && s_window.chrome.sides.held,
               "solo explorer makes the side the solo part");
     stepped_for(SIDES_REST_MS + SIDES_SLIDE_MS + 100ULL);
     const WindowFrame *const frame = &s_window.frame;
-    cli_check(!s_window.chrome.side_menu.collapsed && (frame->side.width == frame->inside.width) &&
+    cli_check(!s_window.chrome.side_menu.panes->collapsed && (frame->side.width == frame->inside.width) &&
                   (frame->editor.width == 0) && (frame->terminal.height == 0),
               "the explorer takes the whole inside past the rest, and the editor and the panel get no room");
     cli_check(asked("solo", "explorer") && (frame->solo == FRAME_SOLO_OFF) && !s_window.chrome.sides.held &&
@@ -3054,8 +3056,8 @@ static void solo_checked(void)
     const unsigned int minimized = s_window.minimized_asked;
     const char *const alone[2] = {"jobs", "window"};
     cli_check(
-        asked_words("solo", alone, 2u) && (s_window.floated_tool >= 0) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = g_tools[s_window.floated_tool].name, .other = "runs", .cap = 32ULL}) &&
+        asked_words("solo", alone, 2u) && (cli_view_panes()->floated >= 0) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = g_tools[cli_view_panes()->floated].name, .other = "runs", .cap = 32ULL}) &&
             (s_window.minimized_asked == minimized + 1u),
         "solo jobs window floats the Runs tool and asks the main window to minimize");
     (void)asked("float", "jobs");
@@ -3650,9 +3652,9 @@ static void view_checked(void)
             comms = (int)at;
         }
     }
-    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.foot == comms),
+    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == comms),
               "comms-view opens the Comms tool at the foot");
-    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.foot == SIDE_MENU_NONE), "and closes it again");
+    cli_check(asked("comms-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE), "and closes it again");
     // the Containers pane's kind, read from a kubectl that is not there, and so the same on every machine
     int containers = -1;
     for (unsigned int at = 0u; at < g_tools_count; at += 1u)
@@ -3671,12 +3673,12 @@ static void view_checked(void)
     CliContainersPaneStatus containers_status;
     const int typed = asked_words("containers-type", s_pods, 1u);
     EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &containers_status);
-    cli_check(typed && (s_window.chrome.side_menu.foot == containers) &&
+    cli_check(typed && (s_window.chrome.side_menu.panes->foot == containers) &&
                   (containers_status.kind == CLI_CONTAINERS_PODS),
               "containers-type pods shows the Containers pane on the cluster's pods");
     cli_check(!asked_words("containers-type", s_boats, 1u), "containers-type refuses a kind that is neither");
     EMBED_CALL(cli_containers_pane.waited, CliContainersPaneCfg, .kind = 0u);
-    cli_check(asked("containers-view", NULL) && (s_window.chrome.side_menu.foot == SIDE_MENU_NONE),
+    cli_check(asked("containers-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
               "containers-view closes the Containers pane");
 }
 
@@ -4245,7 +4247,7 @@ static void run_keys_checked(void)
 {
     tabs_closed("run_typed.txt", "one\n", NULL, NULL);
     cli_check(tab_opened("run_typed.txt"), "a file of text opens for the Run pane check");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.foot != SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot != SIDE_MENU_NONE),
               "the Run tool opens its pane at the foot");
     stepped();
     EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs, .jobs_max = 4u,
@@ -4264,7 +4266,7 @@ static void run_keys_checked(void)
     cli_check(EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u) == 1u, "the one group is listed");
     // Find a row by its text and a head action by its label, each in the foot pane.
     const Rect group_row = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = &gui_run_table,
-                                      .pane_read = &s_window.panes[(unsigned int)s_window.chrome.side_menu.foot],
+                                      .pane_read = &s_window.panes[(unsigned int)s_window.chrome.side_menu.panes->foot],
                                       .frame = &s_window.frame, .row = 0u);
     s_window.driven_count = 0u;
     const char *const to_row[5] = {"to", "row", "assemble", "--speed", "0"};
@@ -4283,7 +4285,7 @@ static void run_keys_checked(void)
     // A press on the group's row at 0 opens it and puts the job's row at 1. A press on the job's row puts its file's
     // row at 2 and its param's row at 3.
     // The foot is one of the tools.
-    const GuiPane *const pane = &s_window.panes[(unsigned int)s_window.chrome.side_menu.foot];
+    const GuiPane *const pane = &s_window.panes[(unsigned int)s_window.chrome.side_menu.panes->foot];
     static const unsigned int s_rows[3] = {0u, 1u, 3u};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
@@ -4301,7 +4303,7 @@ static void run_keys_checked(void)
                   (param.second_length == 2ULL) &&
                   (memor.cmp(&(MemoriaCfg){.src = param.second, .other = "ab", .bytes = 2u}) == 0),
               "the text typed reaches the param's value");
-    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.foot == SIDE_MENU_NONE),
+    cli_check(asked("run-view", NULL) && (s_window.chrome.side_menu.panes->foot == SIDE_MENU_NONE),
               "the Run tool closes its pane again");
     stepped();
 }
@@ -4672,8 +4674,8 @@ static unsigned int tool_at(const char *name)
 // left, it leaves the panel for the side. The window refuses a name that no tool has
 static void tool_dock_checked(void)
 {
-    const int side_before = s_window.chrome.side_menu.displayed;
-    const int foot_before = s_window.chrome.side_menu.foot;
+    const int side_before = s_window.chrome.side_menu.panes->displayed;
+    const int foot_before = s_window.chrome.side_menu.panes->foot;
     const unsigned int structure = tool_at("structure");
     const unsigned int explorer = tool_at("explorer");
     const WindowFrame *const frame = &s_window.frame;
@@ -4689,8 +4691,8 @@ static void tool_dock_checked(void)
                               .at = structure) == TOOL_DOCK_RIGHT),
               "tool-dock structure right docks Structure at the right");
     (void)asked_words("pane-show", explorer_on, 2u);
-    cli_check(asked_words("pane-show", structure_on, 2u) && (s_window.chrome.side_menu.right == (int)structure) &&
-                  (s_window.chrome.side_menu.displayed == (int)explorer),
+    cli_check(asked_words("pane-show", structure_on, 2u) && (s_window.chrome.side_menu.panes->right == (int)structure) &&
+                  (s_window.chrome.side_menu.panes->displayed == (int)explorer),
               "Structure shows in the right side, and the Explorer stays the left side's tool");
     s_window.chrome.sides.held = 1;
     stepped_for(SIDES_REST_MS + SIDES_SLIDE_MS + 100ULL);
@@ -4707,16 +4709,16 @@ static void tool_dock_checked(void)
     cli_check(asked_words("tool-dock", bottom_words, 2u) &&
                   (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
                               .at = structure) == TOOL_DOCK_BOTTOM) &&
-                  (s_window.chrome.side_menu.right == SIDE_MENU_NONE) && (frame->right.width == 0) &&
-                  (s_window.chrome.side_menu.foot == (int)structure),
+                  (s_window.chrome.side_menu.panes->right == SIDE_MENU_NONE) && (frame->right.width == 0) &&
+                  (s_window.chrome.side_menu.panes->foot == (int)structure),
               "tool-dock structure bottom moves the pane from the right side to the foot's panel");
     stepped_for(1000ULL);
     cli_check(frame->terminal.height > 0, "and the foot's panel has room for it");
     cli_check(asked_words("tool-dock", left_words, 2u) &&
                   (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
                               .at = structure) == TOOL_DOCK_LEFT) &&
-                  (s_window.chrome.side_menu.foot != (int)structure) &&
-                  (s_window.chrome.side_menu.displayed == (int)structure),
+                  (s_window.chrome.side_menu.panes->foot != (int)structure) &&
+                  (s_window.chrome.side_menu.panes->displayed == (int)structure),
               "tool-dock structure left moves the pane from the foot's panel to the left side");
     cli_check(!asked_words("tool-dock", unknown_words, 2u) &&
                   (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &s_window.chrome.side_menu,
@@ -4819,7 +4821,7 @@ static void symbols_checked(void)
     cursor_put(3ULL, 12ULL);
     // the tools are fewer than an int counts
     cli_check(asked("find-all-references", NULL) && (cli_references_rows() == 7u) &&
-                  (s_window.chrome.side_menu.displayed == (int)tool_at("references")),
+                  (s_window.chrome.side_menu.panes->displayed == (int)tool_at("references")),
               "Find All References lists the references by file in the References pane");
     cursor_put(3ULL, 12ULL);
     cli_check(asked("peek-references", NULL) && EMBED_CALL(gui_reference_peek.shown, GuiReferencePeekCfg, .x = 0) &&
@@ -5146,7 +5148,7 @@ static void right_drag_checked(void)
 // floated window go to the view. A tool that floats takes the window from the view
 static void floated_parts_checked(void)
 {
-    cli_check(asked("float", "work") && (s_window.floated_part == GUI_FLOATED_WORK) &&
+    cli_check(asked("float", "work") && (cli_view_panes()->part == CLI_VIEW_FLOATED_WORK) &&
                   EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
               "float work floats the view over the editor");
     EMBED_CALL(window_work.open, WorkCfg, .work = &s_window.work, .table = &s_floated_view, .frame = &s_window.frame);
@@ -5187,24 +5189,24 @@ static void floated_parts_checked(void)
                   (held == GUI_FLOATED_HELD_RIGHT) && (kept == GUI_FLOATED_HELD_RIGHT) &&
                   (s_floated_seen.releases == 2u) && (s_window.floated_dragged == 0u),
               "a right drag in the floated window goes to the view, and only the right release ends it");
-    cli_check(asked("float", "work") && (s_window.floated_part == GUI_FLOATED_TOOL) &&
+    cli_check(asked("float", "work") && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL) &&
                   !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window) &&
                   (s_window.work.open == &s_floated_view),
               "float work again puts the view back over the editor");
     right_drag_checked();
-    cli_check(asked("float", "work") && asked("float", "explorer") && (s_window.floated_part == GUI_FLOATED_TOOL) &&
-                  (s_window.floated_tool >= 0) && asked("float", "explorer") &&
+    cli_check(asked("float", "work") && asked("float", "explorer") && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL) &&
+                  (cli_view_panes()->floated >= 0) && asked("float", "explorer") &&
                   !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),
               "a tool that floats takes the floated window from the view");
     EMBED_CALL(window_work.close, WorkCfg, .work = &s_window.work, .frame = &s_window.frame);
     const unsigned int preview_was = EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL);
-    cli_check(asked("float", "preview") && (s_window.floated_part == GUI_FLOATED_PREVIEW) &&
+    cli_check(asked("float", "preview") && (cli_view_panes()->part == CLI_VIEW_FLOATED_PREVIEW) &&
                   (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .entries = NULL) != CLI_PREVIEW_OFF),
               "float preview floats the preview, and turns it on where it is off");
     stepped();
     cli_check((s_window.frame.preview.width == 0) && (s_window.floated_frame.preview.width > 0),
               "the main window lays out no preview while the preview floats");
-    cli_check(asked("float", "preview") && (s_window.floated_part == GUI_FLOATED_TOOL),
+    cli_check(asked("float", "preview") && (cli_view_panes()->part == CLI_VIEW_FLOATED_TOOL),
               "float preview again puts the preview back");
     if (preview_was == CLI_PREVIEW_OFF)
     {

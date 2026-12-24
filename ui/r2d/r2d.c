@@ -1048,6 +1048,9 @@ static void r2d_item_text(const GuiStatusbarCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
+// the tools whose panes the strip shows, as r2d_tools_lit gives them
+static SidePanes s_r2d_panes;
+
 static int r2d_chrome_begun(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -1056,7 +1059,7 @@ static int r2d_chrome_begun(const R2dCfg *args)
     EMBED_CALL(lights_table.display, LightsCfg, .width = r2d->monitor_width, .height = r2d->monitor_height);
     r2d->raster = &r2d->framebuffer.raster[0];
     if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &r2d->chrome, .tools = set->tools,
-                    .tools_count = set->count, .time_ms = clock_milliseconds()))
+                    .tools_count = set->count, .panes = &s_r2d_panes, .time_ms = clock_milliseconds()))
     {
         return 0;
     }
@@ -2113,24 +2116,24 @@ static void r2d_tools_lit(const R2dCfg *args)
     const R2dSkeletonEditorShown *const shown = &args->r2d->shown;
     SideMenu *const strip = &args->r2d->chrome.side_menu;
     const int preferring = args->r2d->preferences_view.preferences.displayed;
-    strip->collapsed = 0;
+    strip->panes->collapsed = 0;
     if (args->r2d->game)
     {
         const int batching = EMBED_CALL(r2d_game_editor.batching, R2dGameEditorCfg, .key = NULL);
         const int profiling = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = NULL);
-        strip->displayed = SIDE_MENU_NONE;
-        strip->foot = SIDE_MENU_NONE;
-        strip->right = SIDE_MENU_NONE;
+        strip->panes->displayed = SIDE_MENU_NONE;
+        strip->panes->foot = SIDE_MENU_NONE;
+        strip->panes->right = SIDE_MENU_NONE;
         strip->window_lit = (batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u) |
                             (profiling ? (1u << R2D_GAME_TOOL_PROFILER) : 0u) |
                             (preferring ? (1u << R2D_GAME_TOOL_PREFERENCES) : 0u);
         return;
     }
-    strip->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
-    strip->foot = (shown->mode != R2D_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
+    strip->panes->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
+    strip->panes->foot = (shown->mode != R2D_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
                   : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
                                                                : (int)R2D_TOOL_DOPESHEET;
-    strip->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
+    strip->panes->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
     strip->window_lit =
         ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) | (preferring ? (1u << R2D_TOOL_PREFERENCES) : 0u);
 }

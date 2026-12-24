@@ -61,10 +61,8 @@ void side_menu_dock_set(const SideMenuCfg *args)
 void side_menu_init(const SideMenuInitCfg *args)
 {
     args->side_menu->pointed = SIDE_MENU_NONE;
-    args->side_menu->displayed = SIDE_MENU_NONE;
-    args->side_menu->foot = SIDE_MENU_NONE;
-    args->side_menu->right = SIDE_MENU_NONE;
-    args->side_menu->collapsed = 0;
+    args->side_menu->panes = args->panes;
+    *args->panes = (SidePanes){SIDE_MENU_NONE, SIDE_MENU_NONE, SIDE_MENU_NONE, 0};
     args->side_menu->problems_marked = 0;
     args->side_menu->runs_live = 0u;
     args->side_menu->runs_panicked = 0u;
@@ -259,8 +257,8 @@ void side_menu_draw(const SideMenuFrameRasterCfg *args)
             continue;
         }
         // the tools are fewer than an int counts
-        const int displayed = ((args->side_menu_read->displayed == (int)at) && !args->side_menu_read->collapsed) ||
-                              (args->side_menu_read->foot == (int)at) || (args->side_menu_read->right == (int)at) ||
+        const int displayed = ((args->side_menu_read->panes->displayed == (int)at) && !args->side_menu_read->panes->collapsed) ||
+                              (args->side_menu_read->panes->foot == (int)at) || (args->side_menu_read->panes->right == (int)at) ||
                               ((args->side_menu_read->window_lit & (1u << at)) != 0u);
         const int pointed = args->side_menu_read->pointed == (int)at;
         // each tool's icon on the glass, then its bead of water over the icon
