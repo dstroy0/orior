@@ -734,28 +734,17 @@ void setUp(void)
     s_start_host[0] = '\0';
     s_start_port[0] = '\0';
     s_start_remote[0] = '\0';
-    // no bookmark stays from an earlier case, and a list with no tree saves nothing
-    EMBED_CALL(cli_bookmarks.begin, CliBookmarksCfg, .root = NULL);
     s_starts = 0;
     s_start_why = "";
     s_started = "";
     s_command_runs = 1;
     s_window_debug_mixed = 0ULL;
     // no breakpoint stays from an earlier case
-    cli_unity_file(s_tree, "none.json", "{}");
-    char why[ERR_MSG_MAX_LEN];
-    TEST_ASSERT_TRUE_MESSAGE(
-        EMBED_CALL(window_breakpoints_filed, GuiWindowCtx, .name = "none.json", .on = 0, .value_out = why), why);
+    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = NULL);
 }
 
 void tearDown(void)
 {
-}
-
-// the breakpoint command `name` with `count` words at `words`: what the call returns
-static int breakpoint_ran(const char *name, const char *const *words, unsigned int count)
-{
-    return window_breakpoint_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
 }
 
 // the Run menu's or the Debug pane's command `name` with `count` words at `words`: what the call returns
@@ -786,7 +775,7 @@ void test_a_tool_is_found_by_its_name_and_a_command_of_the_view_by_its_id(void)
     TEST_ASSERT_FALSE(window_view_is(&(GuiWindowCtx){.name = "debug"}));
 }
 
-// ---- the breakpoints ----
+// ---- the place on display ----
 
 void test_the_place_on_display_is_its_file_and_its_cursors_line(void)
 {
@@ -806,90 +795,6 @@ void test_the_place_on_display_is_its_file_and_its_cursors_line(void)
         window_displayed_place(&(GuiWindowCtx){.window_read = &s_test_window, .value_out = path, .row_out = &row}));
     TEST_ASSERT_EQUAL_STRING("b.c", path);
     TEST_ASSERT_EQUAL_UINT64(4ULL, row);
-}
-
-void test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_line(void)
-{
-    // no file on display: nothing turns
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint", NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(0u, cli_breakpoints_count());
-    displayed("a.c", 2ULL);
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint", NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(1u, cli_breakpoints_count());
-    TEST_ASSERT_TRUE(s_test_window.pending);
-    // a line from 1, with a condition, a hit count and a message; a message alone; then one taken out
-    const char *const edit[5] = {"b.c", "7", "x > 1", "3", "hit"};
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", edit, 5u));
-    TEST_ASSERT_EQUAL_UINT(2u, cli_breakpoints_count());
-    const char *const message[3] = {"b.c", "9", "seen"};
-    TEST_ASSERT_TRUE(breakpoint_ran("add-logpoint", message, 3u));
-    const char *const bare[2] = {"b.c", "11"};
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", bare, 2u));
-    TEST_ASSERT_TRUE(breakpoint_ran("add-logpoint", bare, 2u));
-    TEST_ASSERT_EQUAL_UINT(4u, cli_breakpoints_count());
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-remove", edit, 2u));
-    TEST_ASSERT_EQUAL_UINT(3u, cli_breakpoints_count());
-    // a line that is no number, a line 0, a number with more after it, and no line: the notice says how to name one
-    static const char *const s_lines[3] = {"x", "0", "4x"};
-    for (unsigned int at = 0u; at < 3u; at += 1u)
-    {
-        s_notice[0] = '\0';
-        const char *const words[2] = {"b.c", s_lines[at]};
-        TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", words, 2u));
-        TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.type-file-path-line"), s_notice);
-    }
-    s_notice[0] = '\0';
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-remove", edit, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.type-file-path-line"), s_notice);
-    TEST_ASSERT_FALSE(breakpoint_ran("nowhere", NULL, 0u));
-}
-
-void test_the_breakpoints_go_to_a_file_of_the_tree_and_come_back_from_it(void)
-{
-    const char *const edit[2] = {"b.c", "7"};
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", edit, 2u));
-    TEST_ASSERT_TRUE(breakpoint_ran("export-breakpoints", NULL, 0u));
-    const char *const saved[1] = {"saved.json"};
-    TEST_ASSERT_TRUE(breakpoint_ran("export-breakpoints", saved, 1u));
-    TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-remove", edit, 2u));
-    TEST_ASSERT_EQUAL_UINT(0u, cli_breakpoints_count());
-    TEST_ASSERT_TRUE(breakpoint_ran("import-breakpoints", saved, 1u));
-    TEST_ASSERT_EQUAL_UINT(1u, cli_breakpoints_count());
-    TEST_ASSERT_TRUE(breakpoint_ran("import-breakpoints", NULL, 0u));
-    TEST_ASSERT_EQUAL_UINT(1u, cli_breakpoints_count());
-}
-
-void test_a_breakpoints_file_that_cannot_be_written_or_read_says_why(void)
-{
-    // a file outside the tree, and a tree with no top
-    const char *const outside[1] = {"../outside.json"};
-    TEST_ASSERT_TRUE(breakpoint_ran("export-breakpoints", outside, 1u));
-    TEST_ASSERT_TRUE(s_notice[0] != '\0');
-    s_root = NULL;
-    s_notice[0] = '\0';
-    TEST_ASSERT_TRUE(breakpoint_ran("import-breakpoints", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.cannot-set-breakpoint"), s_notice);
-    s_root = s_tree;
-    // a folder where the file goes, and a write with no cell
-    char folder[PATH_MAX_LEN];
-    cli_unity_folder("window_runs_tree/taken.json", folder);
-    const char *const taken[1] = {"taken.json"};
-    TEST_ASSERT_TRUE(breakpoint_ran("export-breakpoints", taken, 1u));
-    TEST_ASSERT_TRUE(holds(s_notice, "taken.json"));
-    s_refused_size = 16u;
-    s_notice[0] = '\0';
-    TEST_ASSERT_TRUE(breakpoint_ran("export-breakpoints", NULL, 0u));
-    TEST_ASSERT_TRUE(holds(s_notice, "breakpoints.json"));
-    s_refused_size = 0u;
-    // a file that is not there, and one that is no breakpoints' JSON
-    const char *const missing[1] = {"missing.json"};
-    TEST_ASSERT_TRUE(breakpoint_ran("import-breakpoints", missing, 1u));
-    TEST_ASSERT_TRUE(holds(s_notice, "missing.json"));
-    cli_unity_file(s_tree, "broken.json", "{");
-    const char *const broken[1] = {"broken.json"};
-    s_notice[0] = '\0';
-    TEST_ASSERT_TRUE(breakpoint_ran("import-breakpoints", broken, 1u));
-    TEST_ASSERT_TRUE(s_notice[0] != '\0');
 }
 
 // ---- the debugger ----
@@ -1184,55 +1089,6 @@ void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_words_as
     s_calls[0] = '\0';
     TEST_ASSERT_TRUE(debug_ran("attach-address", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" ask-attach-address", s_calls);
-}
-
-// ---- the bookmarks ----
-
-// the bookmarks' command `name`: what the call returns
-static int bookmarks_ran(const char *name)
-{
-    return window_bookmarks_run(&(GuiWindowCtx){.window = &s_test_window, .name = name});
-}
-
-void test_a_line_on_display_turns_bookmarked_and_a_refusal_says_why(void)
-{
-    // no file on display bookmarks nothing
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
-    TEST_ASSERT_EQUAL_UINT(0u, cli_bookmarks_count());
-    displayed("y.c", 3ULL);
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.c", .line = 3u));
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = "y.c", .line = 3u));
-    // a full list refuses, and its notice says why
-    for (unsigned int at = 0u; at < CLI_BOOKMARKS_MAX; at += 1u)
-    {
-        (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "z.c", .line = at, .err_msg = NULL);
-    }
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("bookmarks.project-maximum-number-bookmarks"), s_notice);
-    TEST_ASSERT_FALSE(bookmarks_ran("bookmark-no-such"));
-}
-
-void test_the_bookmarks_list_in_a_menu_that_opens_each_at_its_line_and_none_says_so(void)
-{
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("bookmarks.none"), s_notice);
-    displayed("x.c", 0ULL);
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
-    displayed("x.c", 41ULL);
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
-    TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
-    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
-    // the row's label and its word are the path, a colon and the line from 1, and the row opens the file there
-    CommandLineItem item;
-    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 1u, .item = &item}));
-    TEST_ASSERT_EQUAL_STRING("x.c:42", item.label);
-    TEST_ASSERT_EQUAL_STRING("x.c:42", item.args);
-    TEST_ASSERT_EQUAL_STRING("file-open", item.command);
-    menus_close(&(MenusCfg){.level = 0u});
 }
 
 // ---- the print ----

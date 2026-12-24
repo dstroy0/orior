@@ -18,13 +18,6 @@ and parses its own copy.
 
 The fault did not come in 10 runs of the program alone, nor in 8 under gdb. The cause is still to find.
 
-### A tab's command of the door takes the view's key, not the file's path
-
-`imp tab tab-group <file> [group]` and the other rows of the Tab popup name `<file>`. The window finds the tab by its
-view's key in `cli_tab_commands_at`, `ui/cli/src/command_line/tab_commands.c`. The key is `window:` and the path under the tree, as
-`ui/cli/src/editor/view_files.c:166` writes it. A path alone, as `imp tab tab-group ui/a.c pair` gives it, finds no tab.
-The window then does nothing and says nothing. The sweep's forms pass a path, and they report such a run as ran.
-
 ### Every Linux build of the CLI fails to link
 
 Commit ee05ec5ac added `includes/platform/posix/linux/linux_runtime.c`, the entry of a static program with no C

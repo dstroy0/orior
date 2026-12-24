@@ -15,8 +15,8 @@
 int cli_tab_commands_command(const CliViewCommandsCfg *args);
 // what the commands asked of the window since the last call, CLI_TAB_WISH_* together, 0 for nothing
 unsigned int cli_tab_commands_wish_taken(void);
-// The place of the tab under `key`, or the count of the tabs where none has it. Then whether the tab under `key` has
-// changes not saved, in its text or in its notebook
+// The place of the tab that `key` names, by the key of its view or by the path of its file. It is the count of the tabs
+// where none has it. Then whether the tab under `key` has changes not saved, in its text or in its notebook
 unsigned int cli_tab_commands_at(const char *key);
 int cli_tab_commands_changed(const char *key);
 // the tab `at` closed, with its notebook. A tab with changes not saved closes at the second call

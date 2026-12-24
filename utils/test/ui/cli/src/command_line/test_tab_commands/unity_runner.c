@@ -16,6 +16,7 @@ extern void tearDown(void);
 extern void test_a_tab_closes_by_its_key_or_on_display_and_the_window_draws_the_next(void);
 extern void test_a_tab_with_changes_not_saved_closes_at_the_second_close(void);
 extern void test_each_other_tab_closes_and_the_view_before_shows_again(void);
+extern void test_a_tab_is_known_by_the_path_of_its_file_too(void);
 extern void test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others(void);
 extern void test_a_group_folds_by_its_word_or_to_the_other_state(void);
 extern void test_a_group_takes_a_name_or_joins_the_group_that_has_it(void);
@@ -98,6 +99,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_other_tab_closes_and_the_view_before_shows_again");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tab_is_known_by_the_path_of_its_file_too");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_group_folds_by_its_word_or_to_the_other_state");
@@ -121,13 +124,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_tab_closes_by_its_key_or_on_display_and_the_window_draws_the_next, "test_a_tab_closes_by_its_key_or_on_display_and_the_window_draws_the_next", 230);
   run_test(test_a_tab_with_changes_not_saved_closes_at_the_second_close, "test_a_tab_with_changes_not_saved_closes_at_the_second_close", 247);
   run_test(test_each_other_tab_closes_and_the_view_before_shows_again, "test_each_other_tab_closes_and_the_view_before_shows_again", 258);
-  run_test(test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others, "test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others", 273);
-  run_test(test_a_group_folds_by_its_word_or_to_the_other_state, "test_a_group_folds_by_its_word_or_to_the_other_state", 291);
-  run_test(test_a_group_takes_a_name_or_joins_the_group_that_has_it, "test_a_group_takes_a_name_or_joins_the_group_that_has_it", 308);
-  run_test(test_the_tabs_of_a_group_close_together, "test_the_tabs_of_a_group_close_together", 321);
-  run_test(test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why, "test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why", 332);
-  run_test(test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place, "test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place", 351);
-  run_test(test_the_marked_files_list_in_a_menu_and_none_says_so, "test_the_marked_files_list_in_a_menu_and_none_says_so", 372);
+  run_test(test_a_tab_is_known_by_the_path_of_its_file_too, "test_a_tab_is_known_by_the_path_of_its_file_too", 271);
+  run_test(test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others, "test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others", 291);
+  run_test(test_a_group_folds_by_its_word_or_to_the_other_state, "test_a_group_folds_by_its_word_or_to_the_other_state", 309);
+  run_test(test_a_group_takes_a_name_or_joins_the_group_that_has_it, "test_a_group_takes_a_name_or_joins_the_group_that_has_it", 326);
+  run_test(test_the_tabs_of_a_group_close_together, "test_the_tabs_of_a_group_close_together", 339);
+  run_test(test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why, "test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why", 350);
+  run_test(test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place, "test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place", 369);
+  run_test(test_the_marked_files_list_in_a_menu_and_none_says_so, "test_the_marked_files_list_in_a_menu_and_none_says_so", 390);
 
   return UNITY_END();
 }

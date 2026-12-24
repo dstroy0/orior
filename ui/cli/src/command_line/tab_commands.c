@@ -27,10 +27,13 @@ unsigned int cli_tab_commands_at(const char *key)
 {
     const unsigned int count = editor_view_count();
     char read[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = read}) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = read, .other = key, .cap = NAME_MAX_LEN}))
+        if ((editor_view_key(&(ViewAtCfg){.at = at, .key_out = read}) &&
+             cellul.eq(&(CatenaFinitaCfg){.src = read, .other = key, .cap = NAME_MAX_LEN})) ||
+            (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}) &&
+             cellul.eq(&(CatenaFinitaCfg){.src = path, .other = key, .cap = PATH_MAX_LEN})))
         {
             return at;
         }
@@ -64,12 +67,30 @@ void cli_tab_commands_close(unsigned int at)
     s_wish |= CLI_TAB_WISH_SHOWN;
 }
 
+// the tab that the first word of the command names into `at_out`. 1, or 0 where no tab has the file
+static int tab_named(const CliViewCommandsCfg *args, unsigned int *at_out)
+{
+    *at_out = cli_tab_commands_at((args->count != 0u) ? args->words[0] : "");
+    return *at_out < editor_view_count();
+}
+
+// the question for the words of the command, where its file has no tab
+static int tab_asked(const CliViewCommandsCfg *args)
+{
+    return EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
+}
+
 // the tab on display closed, or the tab named
 static int tab_close(const CliViewCommandsCfg *args)
 {
     if (tab_is(args->name, "tab-close"))
     {
-        cli_tab_commands_close(cli_tab_commands_at((args->count != 0u) ? args->words[0] : ""));
+        unsigned int named = 0u;
+        if (!tab_named(args, &named))
+        {
+            return tab_asked(args);
+        }
+        cli_tab_commands_close(named);
         return 1;
     }
     // the view on display is among the views where it is not negative
@@ -85,12 +106,15 @@ static int tab_close(const CliViewCommandsCfg *args)
 static int tab_close_all(const CliViewCommandsCfg *args)
 {
     const int others = tab_is(args->name, "tab-close-others");
-    const char *const kept = (args->count != 0u) ? args->words[0] : "";
-    char key[NAME_MAX_LEN];
+    unsigned int kept = editor_view_count();
+    if (others && !tab_named(args, &kept))
+    {
+        return tab_asked(args);
+    }
+    // a close moves only the tabs after the one closed, and thus the place of the one kept stays
     for (unsigned int at = editor_view_count(); at > 0u; at -= 1u)
     {
-        if (!others || (editor_view_key(&(ViewAtCfg){.at = at - 1u, .key_out = key}) &&
-                        !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = kept, .cap = NAME_MAX_LEN})))
+        if ((at - 1u) != kept)
         {
             cli_tab_commands_close(at - 1u);
         }
@@ -241,21 +265,27 @@ static void group_renamed(const char *name, const char *to)
 
 static int tab_group(const CliViewCommandsCfg *args)
 {
-    const unsigned int at = cli_tab_commands_at(args->words[0]);
-    if ((at < editor_view_count()) && group_fits(args->words[1]))
+    unsigned int at = 0u;
+    if (!tab_named(args, &at))
     {
-        group_join(at, args->words[1]);
+        return tab_asked(args);
     }
+    if (!group_fits(args->words[1]))
+    {
+        return 0;
+    }
+    group_join(at, args->words[1]);
     return 1;
 }
 
 static int tab_ungroup(const CliViewCommandsCfg *args)
 {
-    const unsigned int at = cli_tab_commands_at(args->words[0]);
-    if (at < editor_view_count())
+    unsigned int at = 0u;
+    if (!tab_named(args, &at))
     {
-        view_group_set(&(ViewAtCfg){.at = group_leave(at), .group = "", .on = 0});
+        return tab_asked(args);
     }
+    view_group_set(&(ViewAtCfg){.at = group_leave(at), .group = "", .on = 0});
     return 1;
 }
 
@@ -271,10 +301,11 @@ static int tab_group_fold(const CliViewCommandsCfg *args)
 
 static int tab_group_rename(const CliViewCommandsCfg *args)
 {
-    if (group_fits(args->words[1]))
+    if (!group_fits(args->words[1]))
     {
-        group_renamed(args->words[0], args->words[1]);
+        return 0;
     }
+    group_renamed(args->words[0], args->words[1]);
     return 1;
 }
 
@@ -424,12 +455,11 @@ int cli_tab_commands_command(const CliViewCommandsCfg *args)
         {
             continue;
         }
-        *args->ran_out = 1;
         // the question keeps the word that the command has
         if (args->count < s_commands[at].least)
         {
-            (void)EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name,
-                             .given = (args->count != 0u) ? args->words[0] : NULL);
+            *args->ran_out = EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name,
+                                        .given = (args->count != 0u) ? args->words[0] : NULL);
             return 1;
         }
         *args->ran_out = s_commands[at].run(args);

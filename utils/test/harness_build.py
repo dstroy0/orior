@@ -60,6 +60,7 @@ from utils.tools import toolchain_where  # noqa: E402
 import harness_move  # noqa: E402
 import harness_reddo2d  # noqa: E402
 import harness_rename  # noqa: E402
+import harness_unity  # noqa: E402
 
 ROOT = findroot.root()
 BUILD = os.path.join(ROOT, "build")
@@ -266,20 +267,22 @@ def cmd_source_analyze(a):
 def cmd_source_syntax(a):
     """Each source checked by the compiler alone. A .cu or a .cpp source goes through the C++ compiler as host code with
     no device, as the build of its program gives it. EMBED_CALL leaves out each member that is zero, and so the C++
-    check gives no warning for that. The folders of a.include go to the compiler before its own."""
+    check gives no warning for that. The folders of a.include go to the compiler before its own. The errors print
+    before the warnings, and thus the bound of the text cuts no error."""
     status = 0
     warns = ["-W" + named for named in a.warn]
     folders = [word for folder in a.include for word in ("-I", os.path.join(ROOT, *folder.split("/")))]
     for source in a.sources:
         cxx = source.endswith((".cu", ".cpp"))
         words = ["c++", "-std=c++20", "-DPLATFORM_DEVICE_ABSENT", "-Wno-missing-field-initializers", "-x", "c++"] if cxx else ["cc", "-std=c11"]
-        said = subprocess.run([*words, "-Wall", "-Wextra", *warns, "-fsyntax-only", *folders, *MMGR_FLAGS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
+        said = subprocess.run([*words, "-Wall", "-Wextra", *warns, "-fsyntax-only", *folders, *MMGR_FLAGS, *harness_unity.WINDOW_WORDS, os.path.join(ROOT, source)], capture_output=True, text=True, errors="replace")
         text = said.stdout + said.stderr
         if said.returncode == 0 and not text.strip():
             print("%s: clean" % source)
             continue
         print("%s:" % source)
-        found = "\n".join(line for line in text.splitlines() if re.search("error|warning", line))
+        lines = [line for line in text.splitlines() if re.search("error|warning", line)]
+        found = "\n".join(sorted(lines, key=lambda line: "error:" not in line))
         print(found if warns else found[:20 * 200])
         status = 1
     return status

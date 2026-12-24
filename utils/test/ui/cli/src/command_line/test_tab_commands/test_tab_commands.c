@@ -237,9 +237,9 @@ void test_a_tab_closes_by_its_key_or_on_display_and_the_window_draws_the_next(vo
     // the file opened last is on display
     TEST_ASSERT_EQUAL_INT(1, ran("close-editor", NULL, NULL));
     tabs_are("b");
-    // a key that no tab has closes nothing
+    // a file that no tab has closes nothing, and the command asks for its word
     (void)cli_tab_commands_wish_taken();
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-close", "none", NULL));
+    TEST_ASSERT_EQUAL_INT(ran("group-fold", NULL, NULL), ran("tab-close", "none", NULL));
     tabs_are("b");
     TEST_ASSERT_EQUAL_UINT(0u, cli_tab_commands_wish_taken());
 }
@@ -268,6 +268,24 @@ void test_each_other_tab_closes_and_the_view_before_shows_again(void)
     tabs_are("a");
 }
 
+void test_a_tab_is_known_by_the_path_of_its_file_too(void)
+{
+    tabs_opened();
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-group", "a.txt", "g"));
+    tabs_are("a(g)bc");
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-ungroup", "a.txt", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-close", "c.txt", NULL));
+    tabs_are("ab");
+    // no tab has the file: every tab stays
+    (void)ran("tab-close-others", "none.txt", NULL);
+    (void)ran("tab-close-others", NULL, NULL);
+    (void)ran("tab-group", "none.txt", "g");
+    (void)ran("tab-ungroup", "none.txt", NULL);
+    tabs_are("ab");
+    TEST_ASSERT_EQUAL_INT(1, ran("tab-close-others", "b.txt", NULL));
+    tabs_are("b");
+}
+
 // ---- the groups ----
 
 void test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others(void)
@@ -280,10 +298,10 @@ void test_a_tab_joins_a_group_after_its_last_tab_and_leaves_it_after_the_others(
     tabs_are("c(g)ab");
     TEST_ASSERT_EQUAL_STRING(" session session session", s_calls);
     // a group needs its name, and a notice refuses one past its room
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-group", key_of("a.txt", 0u), NULL));
+    (void)ran("tab-group", key_of("a.txt", 0u), NULL);
     static char s_name[VIEW_GROUP + 8u];
     memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
-    TEST_ASSERT_EQUAL_INT(1, ran("tab-group", key_of("a.txt", 0u), s_name));
+    TEST_ASSERT_EQUAL_INT(0, ran("tab-group", key_of("a.txt", 0u), s_name));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     tabs_are("c(g)ab");
 }

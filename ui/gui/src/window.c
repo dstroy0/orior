@@ -205,7 +205,6 @@ static unsigned int window_tool_named(const GuiWindowCtx *args);
 static int window_view_is(const GuiWindowCtx *args);
 static int window_view_run(const GuiWindowCtx *args);
 static int window_displayed_place(const GuiWindowCtx *args);
-static int window_breakpoint_run(const GuiWindowCtx *args);
 static int window_debug_started(const GuiWindowCtx *args);
 static int window_debug_begin(const GuiWindowCtx *args);
 static void window_debug_shown(const GuiWindowCtx *args);
@@ -222,11 +221,9 @@ static int window_containers_is(const GuiWindowCtx *args);
 // The Containers pane's command `name` run with its `words`, `count` of them: 1 where it ran, 2 where it refused with
 // a notice
 static int window_containers_run(const GuiWindowCtx *args);
-// Toggle Bookmark and Bookmarks…, the command `name` run (window.c). 1 where `name` is one of them
-static int window_bookmarks_run(const GuiWindowCtx *args);
 // The notebook of a tab (window.c). First whether `name` is one of its commands, and the command run: 1
 // where it ran, 2 where it refused with a notice. Then the model's text put into the view under `key`: 1, or 0 with a
-// notice. Then whether the tab under `key` has changes not saved. Then the model under `key` closed as its tab closes.
+// notice. Then the model under `key` closed as its tab closes.
 // Last, the models' step and the view that follows the tab on display
 static int window_notebook_is(const GuiWindowCtx *args);
 static int window_notebook_run(const GuiWindowCtx *args);
@@ -2727,17 +2724,6 @@ static int window_command_run(const GuiWindowCtx *args)
     {
         // the Database pane's own commands: db-choose, db-copy-name, db-first-rows, db-read-again and its head's
         // actions
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_breakpoint_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
-        // a breakpoint command ran
-    }
-    else if (EMBED_CALL(window_bookmarks_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
-        // a bookmarks' command ran
         window->pending = 1;
     }
     else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
@@ -7674,12 +7660,12 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
     char path[PATH_MAX_LEN];
     VerbaLinea line = {key, sizeof(key), 0ULL};
     const unsigned int named = cli_tab_commands_at(args->words[0]);
-    if (named >= editor_view_count())
+    if (!editor_view_key(&(ViewAtCfg){.at = named, .key_out = key}))
     {
         mmgr_line_put(&line, VIEW_KEY_HEAD);
+        mmgr_line_put(&line, args->words[0]);
+        (void)mmgr_line_finish(&line);
     }
-    mmgr_line_put(&line, args->words[0]);
-    (void)mmgr_line_finish(&line);
     // a file that no tab has opens in a tab of its own first
     if ((named >= editor_view_count()) && (cli_tab_commands_at(key) >= editor_view_count()))
     {
@@ -8964,17 +8950,18 @@ static void window_switch_shown(const GuiWindowCtx *args)
 }
 
 // What the commands of the tabs ask of the window. The window draws the view now on display, with its notebook. It also
-// opens the menu of the marked files at the editor
+// opens the menu of the marked files, or of the bookmarks, at the editor
 static void window_tab_wish_done(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const unsigned int wish = cli_tab_commands_wish_taken();
+    const int bookmarks = cli_line_commands_menu_taken();
     if ((wish & CLI_TAB_WISH_SHOWN) != 0u)
     {
         EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
         EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
     }
-    if ((wish & CLI_TAB_WISH_MENU) != 0u)
+    if (((wish & CLI_TAB_WISH_MENU) != 0u) || bookmarks)
     {
         menus_own_open(&(MenusCfg){.rows = NULL,
                                    .count = menus_own_count(),
@@ -9811,148 +9798,6 @@ static int window_displayed_place(const GuiWindowCtx *args)
     return 1;
 }
 
-// The breakpoints' JSON written to the tree's file `name` where `on`, else read from it in place of the table's. 1, or
-// 0 with why into `value_out`, sized for ERR_MSG_MAX_LEN. The text is in a cell of the temporary tier for this
-// call alone
-EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
-{
-    VerbaLinea err_msg = {args->value_out, ERR_MSG_MAX_LEN, 0ULL};
-    const char *const root = command_line_root();
-    char full[PATH_MAX_LEN];
-    if ((root == NULL) || !EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root, .relative = args->name,
-                                      .joined = full, .err_msg = &err_msg))
-    {
-        (void)mmgr_line_finish(&err_msg);
-        return 0;
-    }
-    if (args->on)
-    {
-        // a quote can double each text, and each breakpoint and file has its own marks
-        const unsigned long long one =
-            (2ULL * (PATH_MAX_LEN + CLI_BREAKPOINT_CONDITION + CLI_BREAKPOINT_HITS + CLI_BREAKPOINT_LOG)) + 96ULL;
-        const unsigned long long bytes = ((unsigned long long)cli_breakpoints_count() * one) + 16ULL;
-        char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
-        VerbaLinea json = {text, bytes, 0ULL};
-        if (text != NULL)
-        {
-            EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &json);
-        }
-        const unsigned long long length = (text != NULL) ? mmgr_line_finish(&json) : 0ULL;
-        const int written =
-            (length != 0ULL) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
-                                           .path = full, .bytes = text, .size = length);
-        g_platform_guard->buf_release(text, g_view_owner);
-        if (!written)
-        {
-            command_line_message_put(&(MessageCfg){.id = "window-runs.cannot-write",
-                                                   .out = &err_msg,
-                                                   .names = (const char *const[]){"name"},
-                                                   .values = (const char *const[]){args->name},
-                                                   .count = 1u});
-            (void)mmgr_line_finish(&err_msg);
-        }
-        return written;
-    }
-    unsigned long long size = 0ULL;
-    // the file's bytes read as its text
-    char *const text = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
-                                          .size_pointer = &size, .owner = g_view_owner);
-    const int read = (text != NULL) && EMBED_CALL(cli_breakpoints.read, CliBreakpointsCfg, .text = text, .size = size,
-                                                  .err_msg = &err_msg);
-    // A tree with no top returns above, and the read gives no reason of its own. Thus the reason is empty here
-    if ((text == NULL) && (err_msg.at == 0ULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-    {
-        command_line_message_put(&(MessageCfg){.id = "requests-ready.cannot-read",
-                                               .out = &err_msg,
-                                               .names = (const char *const[]){"name"},
-                                               .values = (const char *const[]){args->name},
-                                               .count = 1u});
-    }
-    (void)mmgr_line_finish(&err_msg);
-    g_platform_guard->buf_release(text, g_view_owner);
-    return read;
-}
-
-// The breakpoint commands with their `words`, `count` of them. Toggle Breakpoint turns one at the cursor's line. Edit
-// Breakpoint and Add Logpoint set one at a file's line, counted from 1, with its condition, hit count and
-// message. Remove Breakpoint takes one out. Export and Import Breakpoints write and read their JSON at a file of the
-// tree, breakpoints.json at its top where the words name none. 1 where `name` is one of them
-static int window_breakpoint_run(const GuiWindowCtx *args)
-{
-    const char *const name = args->name;
-    const char *const *const words = args->words;
-    const unsigned int count = args->count;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    int done = 1;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint"))
-    {
-        char path[PATH_MAX_LEN];
-        unsigned long long row = 0ULL;
-        if (!EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window, .value_out = path,
-                        .row_out = &row))
-        {
-            return 1;
-        }
-        // a line of a file is far inside what an unsigned int counts
-        done = EMBED_CALL(cli_breakpoints.toggle, CliBreakpointsCfg, .path = path, .line = (unsigned int)row,
-                          .err_msg = &err_msg) >= 0;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-edit") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-logpoint") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
-    {
-        const char *stop = NULL;
-        const unsigned long long line =
-            (count >= 2u) ? cellul.to_ulong(&(TransfiguroCfg){.src = words[1], .end = &stop}) : 0ULL;
-        // the whole word is the number, as Attach to Process reads its process's
-        const int placed = (stop != NULL) && (stop != words[1]) && (*stop == '\0') && (line > 0ULL);
-        if (!placed)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("window-runs.type-file-path-line"), .failed = 1});
-            return 1;
-        }
-        // the words' line counts from 1, and a line of a file is far inside what an unsigned int counts
-        const unsigned int at = (unsigned int)(line - 1ULL);
-        const int message = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-logpoint");
-        if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "breakpoint-remove"))
-        {
-            // a line with no breakpoint has none to take out, and that is no failure
-            (void)EMBED_CALL(cli_breakpoints.remove, CliBreakpointsCfg, .path = words[0], .line = at,
-                             .err_msg = &err_msg);
-        }
-        else
-        {
-            done = EMBED_CALL(cli_breakpoints.set, CliBreakpointsCfg, .path = words[0], .line = at,
-                              .condition = (!message && (count > 2u)) ? words[2] : "",
-                              .hits = (!message && (count > 3u)) ? words[3] : "",
-                              .log = message ? ((count > 2u) ? words[2] : "") : ((count > 4u) ? words[4] : ""),
-                              .err_msg = &err_msg);
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "export-breakpoints") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "import-breakpoints"))
-    {
-        done = EMBED_CALL(window_breakpoints_filed, GuiWindowCtx, .name = (count != 0u) ? words[0] : "breakpoints.json",
-                          .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "export-breakpoints"),
-                          .value_out = why);
-        err_msg.at = done ? 0ULL : cellul.len(&(CatenaFinitaCfg){.src = why, .cap = sizeof(why)});
-    }
-    else
-    {
-        return 0;
-    }
-    if (!done)
-    {
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                              ? why
-                                              : command_line_message("window-notice.cannot-set-breakpoint"),
-                                  .failed = 1});
-    }
-    args->window->pending = 1;
-    return 1;
-}
-
 // the most texts of the Debug pane's options, its exceptions and the patterns that a step skips. Then the bytes of a
 // list of the sessions or of the machine's processes
 #define WINDOW_DEBUG_OPTION_TEXTS 48u
@@ -10465,61 +10310,6 @@ static int window_debug_run(const GuiWindowCtx *args)
     }
     window->pending = 1;
     return ran ? 1 : 2;
-}
-
-// Toggle Bookmark turns the bookmark of the displayed file's cursor line. Bookmarks… lists every bookmarked line of
-// the tree in a menu at the editor's top, a row each, which opens its file at the line. 1 where `name` is one of them
-static int window_bookmarks_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    char path[PATH_MAX_LEN];
-    unsigned long long row = 0ULL;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bookmark"))
-    {
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        // a line of a file is far inside what an unsigned int counts
-        if (EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path,
-                       .row_out = &row) &&
-            (EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = path, .line = (unsigned int)row,
-                        .err_msg = &err_msg) < 0))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        }
-        return 1;
-    }
-    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bookmarks"))
-    {
-        return 0;
-    }
-    if (cli_bookmarks_count() == 0u)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("bookmarks.none"), .failed = 0});
-        return 1;
-    }
-    menus_own_begin();
-    unsigned int line = 0u;
-    for (unsigned int at = 0u;
-         EMBED_CALL(cli_bookmarks.at, CliBookmarksCfg, .at = at, .path_out = path, .line_out = &line); at += 1u)
-    {
-        // the row's label and its word are the path, a colon and the line from 1, which the open reads as its place
-        char place[PATH_MAX_LEN + 16u];
-        VerbaLinea placed = {place, sizeof(place), 0ULL};
-        mmgr_line_put(&placed, path);
-        mmgr_line_ch(&placed, ':');
-        mmgr_line_decimal(&placed, (unsigned long long)line + 1ULL, 1u);
-        (void)mmgr_line_finish(&placed);
-        menus_own_row(&(MenusCfg){.item = &(CommandLineItem){place, "file-open", "", place, "", "", 0, 0, 0, 0, 0u}});
-    }
-    menus_own_open(&(MenusCfg){.rows = NULL,
-                               .count = menus_own_count(),
-                               .place = MENU_PLACE_POINT,
-                               .x = window->frame.editor.x,
-                               .y = window->frame.editor.y});
-    EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
-    return 1;
 }
 
 // Print and Print Here for the displayed file. Print opens the print's form over the editor, its path the file's own
