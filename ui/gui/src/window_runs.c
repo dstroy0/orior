@@ -41,10 +41,8 @@ unsigned int window_dock_named(const GuiWindowCtx *args)
 // the switch's next state from its word and where it is `on`
 int window_switch_next(const GuiWindowCtx *args)
 {
-    const char *const first_word = (args->count != 0u) ? args->words[0] : "";
-    const int turn_on = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "on");
-    const int turn_off = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "off");
-    return turn_on || (!turn_off && !args->on);
+    return EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words, .count = args->count,
+                      .on = args->on);
 }
 
 void window_hints_want(const GuiWindowCtx *args)

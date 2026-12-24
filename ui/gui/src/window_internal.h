@@ -37,6 +37,7 @@
 #include "../../cli/src/code/review.h"
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/command_job.h"
+#include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
 #include "../../cli/src/comms/sessions.h"
@@ -480,6 +481,7 @@ int window_editor_menu(const GuiWindowCtx *args);
 // The box of the command `name` opened for the words after the first. The first word stays before what the reader
 // types. 1 where the box opened
 int window_words_rest_ask(const GuiWindowCtx *args);
+void window_view_result_shown(const GuiWindowCtx *args);
 
 // The commands of the tabs' groups in window_groups.c run with `words`, `count` of them. These are tab-group,
 // tab-ungroup, group-fold, group-rename, group-ungroup and group-close. 1, or 0 where `name` is none of them

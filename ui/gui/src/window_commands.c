@@ -744,6 +744,13 @@ int window_command_run(const GuiWindowCtx *args)
         // the view's thread orders the move of the system, and the system moves the window
         window->displays_moved += 1u;
     }
+    else if (EMBED_CALL(cli_view_commands.command, CliViewCommandsCfg, .name = name, .words = args->words,
+                        .count = args->count, .root = command_line_root(), .now_ms = clock_milliseconds(),
+                        .ran_out = &ran))
+    {
+        // the CLI ran the command, and the window draws what the command left
+        EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preferences") && (args->count >= 2u))
     {
         // a setting the CLI wrote to settings.json as it sent it here, its key and its text the command's words
@@ -783,44 +790,6 @@ int window_command_run(const GuiWindowCtx *args)
             EMBED_CALL(window_setting_save, GuiWindowCtx, .key = CLI_SYNC_PLACE_KEY, .value = args->words[0]);
             EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = CLI_SYNC_PLACE_KEY,
                        .value = args->words[0]);
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "checkers"))
-    {
-        // The checkers that the reader names, one word each, go into the setting `checkers` with commas between them.
-        // Without words, the box asks for them. A check of the tree then runs with them, where no check runs now. A
-        // check that runs now keeps the checkers that it began with
-        if (args->count == 0u)
-        {
-            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        else
-        {
-            char names[PATH_MAX_LEN];
-            VerbaLinea line = {names, sizeof(names), 0ULL};
-            for (unsigned int at = 0u; at < args->count; at += 1u)
-            {
-                if (at != 0u)
-                {
-                    mmgr_line_ch(&line, ',');
-                }
-                mmgr_line_put(&line, args->words[at]);
-            }
-            ran = (mmgr_line_finish(&line) != 0ULL);
-            if (ran)
-            {
-                EMBED_CALL(window_setting_save, GuiWindowCtx, .key = name, .value = names);
-                EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = name, .value = names);
-                if (!servers_problems_checking())
-                {
-                    servers_problems_check(&(ServersProblemsCfg){.root = command_line_root()});
-                }
-            }
-            else
-            {
-                notice_post(
-                    &(NoticesCfg){.text = command_line_message("window-notice.cannot-save-setting"), .failed = 1});
-            }
         }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "servers-stop-idle"))
@@ -883,24 +852,6 @@ int window_command_run(const GuiWindowCtx *args)
         // a refactor of its own kind at the cursor or over the choice
         ran = EMBED_CALL(window_actions_open, GuiWindowCtx, .window = window,
                          .value = EMBED_CALL(window_refactor_kind, GuiWindowCtx, .name = name));
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-or-focus-hover"))
-    {
-        // the hover of the word at the cursor
-        servers_panels_caret_hover();
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trigger-suggest"))
-    {
-        // the completions at the cursor
-        servers_panels_completion_show();
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trigger-parameter-hints"))
-    {
-        // the signature of the call the cursor is in
-        servers_panels_signature_show();
-        window->pending = 1;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-view"))
     {
@@ -1134,18 +1085,6 @@ int window_command_run(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window);
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "do-not-disturb"))
-    {
-        notices_focus(&(NoticesCfg){.on = !notices_focused()});
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "notice-show-again"))
-    {
-        if (args->count != 0u)
-        {
-            notices_show_again(&(NoticesCfg){.type = args->words[0]});
-        }
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_PREFERENCES_REDUCE_KEY))
     {
         // on or off by its word, else turned from what shows, the saved setting or the system's wish
@@ -1156,17 +1095,6 @@ int window_command_run(const GuiWindowCtx *args)
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_PREFERENCES_REDUCE_KEY,
                    .value = window->chrome.motion_saved ? "true" : "false");
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_AUTHORS_KEY))
-    {
-        // on or off by its word, else turned from what the Git pane shows
-        const char *const first_word = (args->count != 0u) ? args->words[0] : "";
-        const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "on");
-        const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "off");
-        EMBED_CALL(cli_git_log.authors_set, CliGitLogCfg,
-                   .on = on || (!off && !EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u)),
-                   .now_ms = clock_milliseconds());
-        window->pending = 1;
     }
     else if (EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = name, .words = args->words,
                         .count = args->count, .root = command_line_root()))
@@ -1258,13 +1186,6 @@ int window_command_run(const GuiWindowCtx *args)
                    .value = g_window_column_mode ? "true" : "false");
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "fuzzy-files"))
-    {
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = cli_quick_fuzzy());
-        cli_quick_fuzzy_set(&(CliQuickCfg){.on = on});
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FUZZY_KEY, .value = on ? "true" : "false");
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "shape-search"))
     {
         // the Search pane displayed with the choice of a pattern of code on, and its field takes the keys
@@ -1327,72 +1248,11 @@ int window_command_run(const GuiWindowCtx *args)
                          .count = args->count);
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-changes") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "change-show"))
-    {
-        // the file's changes against the last commit side by side over the editor, the displayed view's without a word
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = command_line_root(),
-                       .source = CLI_DIFF_VIEW_HEAD, .path = (args->count != 0u) ? args->words[0] : NULL,
-                       .err_msg = &err_msg))
-        {
-            EMBED_CALL(window_work.open, WorkCfg, .work = &g_window_work, .table = &gui_diffview_table,
-                       .frame = &window->frame);
-        }
-        else if (mmgr_line_finish(&err_msg) != 0ULL)
-        {
-            notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        }
-        window->pending = 1;
-    }
     else if (EMBED_CALL(window_comments_is, GuiWindowCtx, .name = name))
     {
         // a command of the Review popup on a review comment by its id
         ran = EMBED_CALL(window_comments_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count);
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "conflicts"))
-    {
-        // A file that a merge left in conflict, in three columns over the editor. A word names the file under the
-        // tree, and with none the view takes the first file that git holds in conflict
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const char *const root = command_line_root();
-        ran = (root != NULL) && EMBED_CALL(cli_merge.open, CliMergeCfg, .root = root,
-                                           .path = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg);
-        if (ran)
-        {
-            EMBED_CALL(window_work.open, WorkCfg, .work = &g_window_work, .table = &gui_mergeview_table,
-                       .frame = &window->frame);
-        }
-        else
-        {
-            notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                                  ? why
-                                                  : command_line_message("merge-view.no-file-in-conflict"),
-                                      .failed = 1});
-        }
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "review-structure"))
-    {
-        // The change of the tree against its last commit, reviewed by its structure over the editor. A word names a
-        // commit, whose change against its first parent the review shows
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        ran = EMBED_CALL(cli_review_opening.open, CliReviewOpenCfg, .root = command_line_root(),
-                         .commit = (args->count != 0u) ? args->words[0] : NULL, .err_msg = &err_msg);
-        if (ran)
-        {
-            EMBED_CALL(window_work.open, WorkCfg, .work = &g_window_work, .table = &gui_reviewview_table,
-                       .frame = &window->frame);
-        }
-        else if (mmgr_line_finish(&err_msg) != 0ULL)
-        {
-            notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        }
         window->pending = 1;
     }
     else if (EMBED_CALL(window_comms_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
@@ -1424,17 +1284,6 @@ int window_command_run(const GuiWindowCtx *args)
         {
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-preview-to-the-side") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-preview"))
-    {
-        // the mode its word reads, else the command's own turned on or off; the step positions the frame for it
-        EMBED_CALL(cli_preview.mode_set, CliPreviewCfg,
-                   .mode = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-preview")
-                               ? CLI_PREVIEW_ALONE
-                               : CLI_PREVIEW_BESIDE,
-                   .mode_word = (args->count != 0u) ? args->words[0] : NULL);
         window->pending = 1;
     }
     else if (EMBED_CALL(window_words_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
@@ -1828,10 +1677,10 @@ void window_menu_chosen(const GuiWindowCtx *args)
                                                     .value_out = copied, .words_out = words, .byte = '\t')
                                        : 0u;
         // a person chose the row, and a command that needs its words asks for them
-        args->window->words_asking = 1;
+        EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = args->item->command,
                          .item = args->item, .words = words, .count = count);
-        args->window->words_asking = 0;
+        EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
     }
 }
 
@@ -1847,8 +1696,8 @@ void window_quick_chosen(const GuiWindowCtx *args)
     else if (choice->type == CLI_QUICK_CHOSE_COMMAND)
     {
         // a person chose the command, and a command that needs its words asks for them
-        args->window->words_asking = 1;
+        EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
         (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = args->window, .name = choice->command);
-        args->window->words_asking = 0;
+        EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
     }
 }

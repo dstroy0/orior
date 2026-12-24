@@ -19,10 +19,10 @@ EMBED_INLINE int window_keyed_run(const GuiWindowCtx *args)
     {
         return 0;
     }
-    window->words_asking = 1;
+    EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
     const int ran =
         EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command, .item = &item, .keyed = 1);
-    window->words_asking = 0;
+    EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
     return ran != 0;
 }
 
@@ -72,14 +72,15 @@ void window_key_take(const GuiWindowCtx *args)
             char typed[2u * NAME_MAX_LEN];
             char command[LABEL_MAX_LEN];
             VerbaLinea typed_line = {typed, sizeof(typed), 0ULL};
-            if (window->words_given[0] != '\0')
+            const CliViewQuestion *const question = cli_view_commands_question();
+            if (question->given[0] != '\0')
             {
-                mmgr_line_put(&typed_line, window->words_given);
+                mmgr_line_put(&typed_line, question->given);
                 mmgr_line_ch(&typed_line, ' ');
             }
             mmgr_line_put(&typed_line, window->words.text);
             (void)mmgr_line_finish(&typed_line);
-            memor.cpy(&(MemoriaCfg){.dst = command, .src = window->words_command, .bytes = sizeof(command)});
+            memor.cpy(&(MemoriaCfg){.dst = command, .src = question->command, .bytes = sizeof(command)});
             // the pattern the box opened with, still whole, is no words the reader typed
             const int typed_some = !window->words.selected;
             EMBED_CALL(gui_rename.close, GuiRenameCfg, .rename = &window->words);
@@ -89,10 +90,10 @@ void window_key_take(const GuiWindowCtx *args)
                 const char *words[GUI_WINDOW_WORDS];
                 const unsigned int count = EMBED_CALL(window_words_split, GuiWindowCtx, .name = typed,
                                                       .value_out = copied, .words_out = words, .byte = ' ');
-                window->words_asking = 1;
+                EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 1);
                 (void)EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = command, .words = words,
                                  .count = count);
-                window->words_asking = 0;
+                EMBED_CALL(cli_view_commands.person, CliViewCommandsCfg, .on = 0);
             }
         }
         window->pending = 1;

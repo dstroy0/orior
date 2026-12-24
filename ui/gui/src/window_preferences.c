@@ -39,61 +39,62 @@ unsigned int window_words_split(const GuiWindowCtx *args)
     return count;
 }
 
-// The box that asks for the words of the command `name`, opened where the command runs without the words it needs.
-// Its label names the words, and its empty field shows an example of them. Each comes from the command's row in the
-// catalog: its input and its hint, else its label and its pattern of words. Enter runs the command with the words
-// typed, a space between two of them. 1, as the command's run counts as done.
-//
-// A run that no person chose, as a command through the door, opens no box. The command refuses with a notice of the
-// words it needs, and the call gives 0
+// The box of the question that a command asked and no view shows yet. Its label names the words, and its empty field
+// shows an example of them. Enter runs the command with the words typed, a space between two of them
+static void window_question_shown(const GuiWindowCtx *args)
+{
+    const CliViewQuestion *const question = cli_view_commands_question_taken();
+    if (question != NULL)
+    {
+        EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &args->window->words, .text = NULL,
+                   .label = question->label, .hint = question->hint);
+        args->window->pending = 1;
+    }
+}
+
 int window_words_ask(const GuiWindowCtx *args)
 {
-    WindowWindow *const window = args->window;
-    CommandLineItem item;
-    const int named = menus_named(&(MenusCfg){.name = args->name, .item = &item});
-    if (!window->words_asking)
-    {
-        char said[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {said, sizeof(said), 0ULL};
-        const char *const wanted =
-            (named && (item.input != NULL) && (item.input[0] != '\0')) ? item.input : (named ? item.args : "");
-        command_line_message_put(&(MessageCfg){.id = "window-preferences.needs-arguments",
-                                               .out = &line,
-                                               .names = (const char *const[]){"command", "arguments"},
-                                               .values = (const char *const[]){args->name, wanted},
-                                               .count = 2u});
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->name, .failed = 1});
-        return 0;
-    }
-    VerbaLinea command = {window->words_command, sizeof(window->words_command), 0ULL};
-    mmgr_line_put(&command, args->name);
-    (void)mmgr_line_finish(&command);
-    window->words_given[0] = '\0';
-    const int has_input = named && (item.input != NULL) && (item.input[0] != '\0');
-    const int has_hint = named && (item.hint != NULL) && (item.hint[0] != '\0');
-    EMBED_CALL(gui_rename.open_empty, GuiRenameCfg, .rename = &window->words, .text = NULL,
-               .label = has_input ? item.input : (named ? item.label : NULL),
-               .hint = has_hint ? item.hint : (named ? item.args : NULL));
-    window->pending = 1;
-    return 1;
+    const int asked = EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name);
+    window_question_shown(args);
+    return asked;
 }
 
 int window_words_rest_ask(const GuiWindowCtx *args)
 {
+    const int asked = EMBED_CALL(cli_view_commands.ask, CliViewCommandsCfg, .name = args->name, .given = args->words[0]);
+    window_question_shown(args);
+    return asked;
+}
+
+// What a command of the CLI left for the window to show. That is its question, the setting that it saved, and the view
+// that it opened over the editor
+void window_view_result_shown(const GuiWindowCtx *args)
+{
     WindowWindow *const window = args->window;
-    if (!EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name))
+    static const WorkTable *const s_over[4] = {
+        [CLI_VIEW_OVER_CHANGES] = &gui_diffview_table,
+        [CLI_VIEW_OVER_CONFLICTS] = &gui_mergeview_table,
+        [CLI_VIEW_OVER_REVIEW] = &gui_reviewview_table,
+    };
+    window_question_shown(args);
+    char key[NAME_MAX_LEN];
+    char value[PATH_MAX_LEN];
+    if (EMBED_CALL(cli_view_commands.setting_taken, CliViewCommandsCfg, .key_out = key, .value_out = value))
     {
-        return 0;
+        EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = key, .value = value);
     }
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = window->words_given, .src = args->words[0], .cap = sizeof(window->words_given)});
-    return 1;
+    const unsigned int over = cli_view_commands_over_taken();
+    if (over != CLI_VIEW_OVER_NONE)
+    {
+        EMBED_CALL(window_work.open, WorkCfg, .work = &g_window_work, .table = s_over[over], .frame = &window->frame);
+    }
+    window->pending = 1;
 }
 
 // the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
 void window_setting_save(const GuiWindowCtx *args)
 {
-    EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = args->key, .value = args->value);
+    EMBED_CALL(cli_view_commands.setting_save, CliViewCommandsCfg, .key = args->key, .value = args->value);
 }
 
 // The frame laid out again at the zoom and the palette, with the system's scale and the window's size kept. A color or

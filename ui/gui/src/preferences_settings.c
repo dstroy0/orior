@@ -2,22 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preferences_settings.c: the settings of orior's folder that each program with Preferences takes. They are the zoom,
 // the language of the messages, the opacities, less motion, the still lattice, the colors and the keys of the commands
+#include "../../cli/src/command_line/view_commands.h"
 #include "preferences_view_internal.h"
 
 void gui_preferences_view_setting_save(const GuiPreferencesViewCfg *args)
 {
-    char folder[PATH_MAX_LEN];
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder) &&
-        !state_value_save(
-            &(StateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
-    {
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                              ? why
-                                              : command_line_message("window-notice.cannot-save-setting"),
-                                  .failed = 1});
-    }
+    EMBED_CALL(cli_view_commands.setting_save, CliViewCommandsCfg, .key = args->key, .value = args->value);
 }
 
 void gui_preferences_view_percent_read(const GuiPreferencesViewCfg *args)
