@@ -15,7 +15,7 @@
 #define SPINE_PACK_WRITTEN 2u
 
 // A name of the JSON: its bytes with their count. Then come the place of the record `bytes` whose list holds it, its
-// place in the order of that list, and its node. A text of the table of texts has a list, a place and a node of 0
+// place in the order of that list, and its node. A text of the table of texts has a list and a place of 0
 typedef struct
 {
     const char *text;
