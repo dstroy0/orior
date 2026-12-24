@@ -92,6 +92,40 @@ static void runs_checked(void)
               "a name has the count of its places in the text, and an empty name has none");
 }
 
+// 1 where the run `said` between the lines `first` and `last` from 1 makes the text `whole`
+static int splices(const char *said, unsigned int first, unsigned int last, const char *whole)
+{
+    static char s_cell[16];
+    const size_t bytes = (size_t)text_length(said);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_cell, .src = said, .cap = sizeof(s_cell));
+    R2dSkeletonRun run = {.text = s_text, .length = text_length(s_text), .cell = s_cell};
+    const unsigned int places[2] = {first, last};
+    unsigned long long length = 0ULL;
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &run, .places_read = places, .bytes = bytes,
+               .line = 1u);
+    char *const made = EMBED_CALL(r2d_skeleton_run.spliced, R2dSkeletonRunCfg, .run = &run, .owner = g_view_owner,
+                                  .length_out = &length);
+    if (made == NULL)
+    {
+        return 0;
+    }
+    const int same =
+        (length == text_length(whole)) && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = made, .cap = (size_t)length,
+                                                     .other = whole, .other_len = (size_t)length);
+    g_platform_guard->buf_release(made, g_view_owner);
+    return same;
+}
+
+static void splices_checked(void)
+{
+    cli_check(splices("bone hip\n", 2u, 3u, "skeleton o\nbone hip\nbone root.arm\n"),
+              "a run takes the place of its lines in the text");
+    cli_check(splices("fps 9\n", 2u, 2u, "skeleton o\nfps 9\nbone root\nbone root.arm\n"),
+              "a run with no lines goes in before its line");
+    cli_check(splices("bone hip\n", 3u, 0u, "skeleton o\nbone root\nbone hip\n") && splices("", 2u, 0u, "skeleton o\n"),
+              "a run goes to the end of the text");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -100,5 +134,6 @@ int program_main(int word_count, char **words)
     reads_checked();
     ends_checked();
     runs_checked();
+    splices_checked();
     return cli_on_check();
 }

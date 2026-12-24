@@ -100,3 +100,31 @@ unsigned int reddo2d_skeleton_line_named(const Reddo2dSkeletonLineCfg *args)
     const int same = (found != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(found) == args->kind);
     return same ? REDDO2D_SKELETON_INDEX(found) : REDDO2D_NONE;
 }
+
+unsigned int reddo2d_skeleton_line_record(const Reddo2dSkeletonLineCfg *args)
+{
+    static const unsigned int s_kinds[4] = {REDDO2D_SKELETON_BONE, REDDO2D_SKELETON_SLOT, REDDO2D_SKELETON_CONSTRAINT,
+                                            REDDO2D_SKELETON_EVENT};
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int kind = 0u; (found == REDDO2D_NONE) && (kind < 4u); kind += 1u)
+    {
+        const unsigned int at =
+            EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = args->skeleton_read,
+                       .kind = s_kinds[kind], .line = args->line);
+        found = (at != REDDO2D_NONE) ? REDDO2D_SKELETON_PLACE(s_kinds[kind], at) : REDDO2D_NONE;
+    }
+    return found;
+}
+
+unsigned int reddo2d_skeleton_line_target(const Reddo2dSkeletonLineCfg *args)
+{
+    unsigned int found = reddo2d_skeleton_line_record(args);
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dAnimation *const held = &skeleton->animations[args->animation];
+    for (unsigned int at = 0u; at < held->keys; at += 1u)
+    {
+        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
+        found = ((unsigned long long)key->line == args->line) ? key->target : found;
+    }
+    return found;
+}

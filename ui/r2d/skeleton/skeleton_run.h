@@ -50,6 +50,9 @@ void r2d_skeleton_run_made(const R2dSkeletonRunCfg *args);
 unsigned long long r2d_skeleton_run_end(const R2dSkeletonRunCfg *args);
 // the count of the places in the text of the run `run` that hold `name`
 size_t r2d_skeleton_run_names(const R2dSkeletonRunCfg *args);
+// The text of the run `run` with the run in the place of its lines, in a temporary cell of `owner`. The length goes
+// into `length_out`. NULL where the pool has no room
+char *r2d_skeleton_run_spliced(const R2dSkeletonRunCfg *args);
 
 struct R2dSkeletonRunCfg
 {
@@ -64,6 +67,7 @@ struct R2dSkeletonRunCfg
     unsigned int line;
     const char *name;
     unsigned long long *units_out;
+    unsigned long long *length_out;
 };
 
 typedef struct
@@ -72,13 +76,15 @@ typedef struct
     void (*made)(const R2dSkeletonRunCfg *args);
     unsigned long long (*end)(const R2dSkeletonRunCfg *args);
     size_t (*names)(const R2dSkeletonRunCfg *args);
+    char *(*spliced)(const R2dSkeletonRunCfg *args);
 } R2dSkeletonRunNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, end, names);
+EMBED_TABLE_LAYOUT(R2dSkeletonRunNs, read, made, end, names, spliced);
 EMBED_TABLE_STORAGE R2dSkeletonRunNs r2d_skeleton_run EMBED_UNUSED = {
     .read = r2d_skeleton_run_read,
     .made = r2d_skeleton_run_made,
     .end = r2d_skeleton_run_end,
     .names = r2d_skeleton_run_names,
+    .spliced = r2d_skeleton_run_spliced,
 };
 
 #endif

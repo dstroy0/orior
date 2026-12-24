@@ -5,9 +5,11 @@
 #include "skeleton_run.h"
 
 #include "../../../includes/platform/platform.h"
+#include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/text/text.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 int r2d_skeleton_run_read(const R2dSkeletonRunCfg *args)
 {
@@ -112,4 +114,33 @@ size_t r2d_skeleton_run_names(const R2dSkeletonRunCfg *args)
         at = (at != NULL) ? (at + length) : NULL;
     }
     return uses;
+}
+
+// the byte of the text of the run where the place `place` is: the start of its line, or the end of the text
+static size_t run_byte(const R2dSkeletonRun *run, Position place)
+{
+    const char *const from = (place.col == 0ULL)
+                                 ? EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = run->text,
+                                              .end = run->text + run->length, .lines = place.line)
+                                 : NULL;
+    // a text under REDDO2D_FILE_BYTES fits a size_t, and the line starts inside it
+    return (from != NULL) ? (size_t)(from - run->text) : (size_t)run->length;
+}
+
+char *r2d_skeleton_run_spliced(const R2dSkeletonRunCfg *args)
+{
+    const R2dSkeletonRun *const run = args->run;
+    const size_t from = run_byte(run, run->ends[0]);
+    const size_t to = run_byte(run, run->ends[1]);
+    // the second end of a run is not before the first, and the length fits a size_t
+    const size_t rest = (size_t)run->length - to;
+    char *const whole = g_platform_guard->temporary_buf_alloc(from + run->bytes + rest + 1u, args->owner);
+    if (whole != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole, .src = run->text, .bytes = from);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole + from, .src = run->cell, .bytes = run->bytes);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole + from + run->bytes, .src = run->text + to, .bytes = rest);
+        *args->length_out = from + run->bytes + rest;
+    }
+    return whole;
 }

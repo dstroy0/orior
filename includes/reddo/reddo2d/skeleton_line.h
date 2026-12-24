@@ -19,6 +19,11 @@ unsigned int reddo2d_skeleton_line_found(const Reddo2dSkeletonLineCfg *args);
 // The place in its table of the record of the kind `kind` with the chain `name`. REDDO2D_NONE for an empty name, and
 // for a name of another kind
 unsigned int reddo2d_skeleton_line_named(const Reddo2dSkeletonLineCfg *args);
+// The record whose statement is at the line `line` from 1, a REDDO2D_SKELETON_PLACE. It is a bone, a `slot`, a
+// constraint or an event, and REDDO2D_NONE for no such record
+unsigned int reddo2d_skeleton_line_record(const Reddo2dSkeletonLineCfg *args);
+// the same, or the target of the key of the animation `animation` at that line
+unsigned int reddo2d_skeleton_line_target(const Reddo2dSkeletonLineCfg *args);
 // The start of the line that is `lines` lines after the one at `text`, in a text that ends at `end`. NULL past the last
 // line, and for a `text` of NULL
 const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args);
@@ -38,20 +43,25 @@ struct Reddo2dSkeletonLineCfg
     const char *end;
     unsigned long long lines;
     const char *name;
+    unsigned int animation;
 };
 
 typedef struct
 {
     unsigned int (*found)(const Reddo2dSkeletonLineCfg *args);
     unsigned int (*named)(const Reddo2dSkeletonLineCfg *args);
+    unsigned int (*record)(const Reddo2dSkeletonLineCfg *args);
+    unsigned int (*target)(const Reddo2dSkeletonLineCfg *args);
     const char *(*passed)(const Reddo2dSkeletonLineCfg *args);
     const char *(*stop)(const Reddo2dSkeletonLineCfg *args);
     unsigned long long (*skins)(const Reddo2dSkeletonLineCfg *args);
 } Reddo2dSkeletonLineNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonLineNs, found, named, passed, stop, skins);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonLineNs, found, named, record, target, passed, stop, skins);
 EMBED_TABLE_STORAGE Reddo2dSkeletonLineNs reddo2d_skeleton_line EMBED_UNUSED = {
     .found = reddo2d_skeleton_line_found,
     .named = reddo2d_skeleton_line_named,
+    .record = reddo2d_skeleton_line_record,
+    .target = reddo2d_skeleton_line_target,
     .passed = reddo2d_skeleton_line_passed,
     .stop = reddo2d_skeleton_line_stop,
     .skins = reddo2d_skeleton_line_skins,

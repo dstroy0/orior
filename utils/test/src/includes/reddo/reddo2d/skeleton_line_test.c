@@ -68,6 +68,27 @@ static void skeleton_made(void)
 
 static void names_checked(void);
 
+// the record at the line `line`, and the record or the target of a key there
+static void records_checked(void)
+{
+    static Reddo2dKey s_keys[2];
+    s_keys[0] = (Reddo2dKey){.line = 14u, .target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)};
+    s_keys[1] = (Reddo2dKey){.line = 16u, .target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 0u)};
+    s_skeleton.keys = s_keys;
+    s_animations[0].keys = 2u;
+    const Reddo2dSkeletonLineCfg bone = {.skeleton_read = &s_skeleton, .line = 4ULL};
+    const Reddo2dSkeletonLineCfg attachment = {.skeleton_read = &s_skeleton, .line = 8ULL};
+    const Reddo2dSkeletonLineCfg key = {.skeleton_read = &s_skeleton, .line = 14ULL};
+    cli_check((reddo2d_skeleton_line.record(&bone) == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)) &&
+                  (reddo2d_skeleton_line.record(&attachment) == REDDO2D_NONE) &&
+                  (reddo2d_skeleton_line.record(&key) == REDDO2D_NONE),
+              "a line gives the record of its statement, of each kind with a chain");
+    cli_check((reddo2d_skeleton_line.target(&key) == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)) &&
+                  (reddo2d_skeleton_line.target(&bone) == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, 1u)) &&
+                  (reddo2d_skeleton_line.target(&attachment) == REDDO2D_NONE),
+              "the line of a key gives the target of the key");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -96,6 +117,7 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = &s_skeleton,
                               .kind = REDDO2D_SKELETON_BONE, .place = 0u) == 0ULL),
               "each skin that names a record has its bit");
+    records_checked();
     names_checked();
     return cli_on_check();
 }

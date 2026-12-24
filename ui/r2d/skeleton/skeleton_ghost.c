@@ -5,6 +5,7 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/compositor/compositor_internal.h"
+#include "../../../includes/reddo/reddo2d/mesh_source.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -339,15 +340,10 @@ unsigned int r2d_skeleton_ghost_vectors(const R2dSkeletonGhostCfg *args)
 
 void r2d_skeleton_ghost_hulls(const R2dSkeletonGhostCfg *args)
 {
-    const Reddo2dSkeleton *const skeleton = args->skeleton;
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; at < args->skeleton->count.attachments; at += 1u)
     {
-        const Reddo2dAttachment *const own = &skeleton->attachments[at];
-        const int linked = (own->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (own->parent < skeleton->count.attachments);
-        const Reddo2dAttachment *const mesh = linked ? &skeleton->attachments[own->parent] : own;
-        // the count of a hull is a small whole number from 0
-        args->hulls_out[at] =
-            (mesh->type == REDDO2D_ATTACHMENT_MESH) ? (unsigned int)mesh->value[REDDO2D_ATTACHMENT_HULL] : 0u;
+        args->hulls_out[at] = EMBED_CALL(reddo2d_mesh_source.hull, Reddo2dMeshSourceCfg,
+                                         .skeleton_read = args->skeleton, .attachment = at);
     }
 }
 
