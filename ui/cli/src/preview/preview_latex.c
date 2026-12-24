@@ -369,7 +369,8 @@ typedef struct
 //
 // The ragged skip is the stretch of each side skip that the commands of ragged2e set. A ragged skip of 0 gives
 // the infinite stretch of LaTeX's own commands. Last, whether a page keeps its natural height, as \raggedbottom
-// sets it, or stretches to the foot, as \flushbottom does. Then how many lists and quotes hold the text
+// sets it, or stretches to the foot, as \flushbottom does. Then how many lists and quotes hold the text. Last, the place
+// of the size of Verbatim plus 1, 0 for the size of the text around it, and whether its long lines break
 typedef struct
 {
     LayFont font;
@@ -388,6 +389,8 @@ typedef struct
     int tolerance[2];
     int ragged_bottom;
     unsigned int list_depth;
+    unsigned int fancy_size;
+    int fancy_breaks;
 } LayScope;
 
 // The geometry package's options: each dimension given, with whether it was, and the scales of the text block. Then
@@ -3654,6 +3657,7 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_SWITCH 93u
 #define T_PROTRUSION 94u
 #define T_MICROTYPE 95u
+#define T_FVSET 96u
 
 // The settings that a row of the plugin turns on. They are the box of a caption, the heads of classicthesis, and the
 // script sizes of the math face
@@ -5686,8 +5690,84 @@ static void list_set(unsigned int kind, unsigned int from, unsigned int to, int 
     text_goes_on();
 }
 
+static void size_put(unsigned int place);
+
+// The options of Verbatim from `at` to before `to`, as fancyvrb and fvextra read them. The key fontsize names a size
+// command, and the key breaklines says whether a long line breaks. Any other key passes
+static void fancy_read(unsigned int at, unsigned int to)
+{
+    const char *const text = g_cli_latex.text;
+    while (at < to)
+    {
+        unsigned int key[2];
+        unsigned int value[2];
+        at = option_next(at, to, key, value);
+        if (range_named(key[0], key[1], "breaklines"))
+        {
+            s_lay.scope.fancy_breaks = !range_named(value[0], value[1], "false");
+        }
+        if (range_named(key[0], key[1], "fontsize") && (value[1] > value[0] + 1u) && (text[value[0]] == '\\'))
+        {
+            const unsigned int found = command_found(value[0] + 1u, latex_name_end(value[0] + 1u, value[1]));
+            // a size's place is below ten
+            s_lay.scope.fancy_size = ((found != s_command_count) && (s_commands[found].handler == T_SIZE))
+                                         ? (unsigned int)s_commands[found].value + 1u
+                                         : 0u;
+        }
+    }
+}
+
+// The end of the part of a line of code that starts at the glyph `first` of the `count` placed ones. The part ends
+// before the column `most`, at its last space, or at any glyph where it has no space
+static unsigned int code_part_end(unsigned int first, unsigned int count, int most, int cell)
+{
+    const LatexPlaced *const glyph = g_cli_latex.placed;
+    unsigned int end = first + 1u;
+    while ((end < count) && (glyph[end].x < (most * cell)))
+    {
+        end += 1u;
+    }
+    if (end >= count)
+    {
+        return count;
+    }
+    for (unsigned int at = end; at > first + 1u; at -= 1u)
+    {
+        if (glyph[at].x > (glyph[at - 1u].x + cell))
+        {
+            return at;
+        }
+    }
+    return end;
+}
+
+// The parts of the placed line of code after its first one, which ends before the glyph `at`. Each goes on a line of its
+// own, four cells past the start of the text, as fvextra sets them. Its mark is an arrow that ends two cells before it
+static void code_parts_set(unsigned int at, int measure, int cell, int height, int depth, unsigned int line)
+{
+    const unsigned int count = g_cli_latex.placed_count;
+    const unsigned int tiny = s_sizes[0];
+    const LatexPlaced mark = {.code = 0x21AAu,
+                              .size = tiny,
+                              .width = text_advance(0x21AAu, tiny, LATEX_FACE_MATH, 0u),
+                              .role = s_lay.scope.font.role,
+                              .face = LATEX_FACE_MATH};
+    const int start = g_cli_latex.placed[0].x + (4 * cell);
+    // a line takes one glyph at least, in a measure of any width
+    const int most = (measure > start) ? (measure - start) / cell : 0;
+    while (at < count)
+    {
+        const int from = g_cli_latex.placed[at].x;
+        const unsigned int end = code_part_end(at, count, (from / cell) + most, cell);
+        const long long baseline = vertical_line(height, depth);
+        glyphs_emit(at, end - at, (s_lay.scope.left + start) - from, baseline, line);
+        row_emit(&mark, 1u, ((s_lay.scope.left + start) - (2 * cell)) - mark.width, baseline);
+        at = end;
+    }
+}
+
 // the lines of a verbatim body from `from` to before `to`, each in the monospaced type with its spaces kept
-static void verbatim_set(unsigned int from, unsigned int to, unsigned int at)
+static void verbatim_set(unsigned int from, unsigned int to, unsigned int at, int breaks)
 {
     para_end();
     if (s_lay.quiet)
@@ -5751,7 +5831,13 @@ static void verbatim_set(unsigned int from, unsigned int to, unsigned int at)
             block = block_put(line, top, 0);
             first = 0;
         }
-        glyphs_emit(0u, g_cli_latex.placed_count, s_lay.scope.left, baseline, line);
+        // the lines of code that break are those of Verbatim, at the measure of the text
+        const int measure = s_lay.scope.width;
+        const unsigned int part = (breaks && (g_cli_latex.placed_count > 0u))
+                                      ? code_part_end(0u, g_cli_latex.placed_count, measure / cell, cell)
+                                      : g_cli_latex.placed_count;
+        glyphs_emit(0u, part, s_lay.scope.left, baseline, line);
+        code_parts_set(part, measure, cell, 700 * (int)size, 200 * (int)size, line);
         line_from = after;
     }
     g_cli_latex.placed_count = 0u;
@@ -9464,14 +9550,24 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
     case E_VERBATIM: {
         s_lay.scope.font.family = LAY_MONO;
         unsigned int body = after_name;
-        if (environment->value != 0u)
+        if (environment->value == 1u)
         {
             unsigned int skipped[2];
             body = arg_read(option_read(body, end, skipped), end, skipped);
         }
-        unsigned int skipped[2];
-        body = (text[name[0]] == 'l') ? option_read(body, end, skipped) : body;
-        verbatim_set(body, end, at);
+        // the environment of fancyvrb takes its size and its breaks from its options, over those of \fvset
+        const int fancy = environment->value == 2u;
+        unsigned int options[2] = {0u, 0u};
+        body = (fancy || (text[name[0]] == 'l')) ? option_read(body, end, options) : body;
+        if (fancy)
+        {
+            fancy_read(options[0], options[1]);
+        }
+        if (fancy && (s_lay.scope.fancy_size != 0u))
+        {
+            size_put(s_lay.scope.fancy_size - 1u);
+        }
+        verbatim_set(body, end, at, fancy && s_lay.scope.fancy_breaks);
         break;
     }
     case E_MINIPAGE: {
@@ -10335,6 +10431,11 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         // the fonts that the rows are for come before them
         const unsigned int past = arg_read(arg_read(option_read(args_at, to, option), to, range), to, range);
         protrusion_read(range[0], range[1]);
+        return past;
+    }
+    case T_FVSET: {
+        const unsigned int past = arg_read(args_at, to, range);
+        fancy_read(range[0], range[1]);
         return past;
     }
     case T_MICROTYPE: {
@@ -11368,6 +11469,7 @@ static const LayAction s_command_actions[] = {
     {"foot", T_FOOT, {V_SLOT, V_NUMBER, V_NUMBER}},
     {"footnote", T_FOOTNOTE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"french", T_FRENCH, {V_NUMBER, V_NUMBER, V_NUMBER}},
+    {"fvset", T_FVSET, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"geometry", T_GEOMETRY, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"graphic", T_GRAPHIC, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"graphicspath", T_GRAPHICSPATH, {V_NUMBER, V_NUMBER, V_NUMBER}},

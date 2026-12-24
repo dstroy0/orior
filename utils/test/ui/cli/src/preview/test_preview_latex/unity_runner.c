@@ -68,6 +68,7 @@ extern void test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_i
 extern void test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it(void);
 extern void test_a_cell_of_a_fixed_width_breaks_its_lines_as_sloppy_does(void);
 extern void test_the_ends_of_a_line_hang_into_the_margins_under_microtype(void);
+extern void test_a_long_line_of_verbatim_breaks_as_fvextra_breaks_it(void);
 extern void test_a_line_end_under_centering_ends_its_paragraph(void);
 extern void test_a_graphic_goes_into_its_line_as_one_box(void);
 extern void test_a_page_of_a_pdf_sets_as_a_picture_of_its_box(void);
@@ -251,6 +252,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_ends_of_a_line_hang_into_the_margins_under_microtype");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_long_line_of_verbatim_breaks_as_fvextra_breaks_it");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_line_end_under_centering_ends_its_paragraph");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_graphic_goes_into_its_line_as_one_box");
@@ -320,10 +323,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it, "test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it", 1981);
   run_test(test_a_cell_of_a_fixed_width_breaks_its_lines_as_sloppy_does, "test_a_cell_of_a_fixed_width_breaks_its_lines_as_sloppy_does", 2014);
   run_test(test_the_ends_of_a_line_hang_into_the_margins_under_microtype, "test_the_ends_of_a_line_hang_into_the_margins_under_microtype", 2059);
-  run_test(test_a_line_end_under_centering_ends_its_paragraph, "test_a_line_end_under_centering_ends_its_paragraph", 2080);
-  run_test(test_a_graphic_goes_into_its_line_as_one_box, "test_a_graphic_goes_into_its_line_as_one_box", 2139);
-  run_test(test_a_page_of_a_pdf_sets_as_a_picture_of_its_box, "test_a_page_of_a_pdf_sets_as_a_picture_of_its_box", 2186);
-  run_test(test_a_png_sets_as_a_picture_of_its_size_and_its_scale, "test_a_png_sets_as_a_picture_of_its_size_and_its_scale", 2203);
+  run_test(test_a_long_line_of_verbatim_breaks_as_fvextra_breaks_it, "test_a_long_line_of_verbatim_breaks_as_fvextra_breaks_it", 2080);
+  run_test(test_a_line_end_under_centering_ends_its_paragraph, "test_a_line_end_under_centering_ends_its_paragraph", 2120);
+  run_test(test_a_graphic_goes_into_its_line_as_one_box, "test_a_graphic_goes_into_its_line_as_one_box", 2179);
+  run_test(test_a_page_of_a_pdf_sets_as_a_picture_of_its_box, "test_a_page_of_a_pdf_sets_as_a_picture_of_its_box", 2226);
+  run_test(test_a_png_sets_as_a_picture_of_its_size_and_its_scale, "test_a_png_sets_as_a_picture_of_its_size_and_its_scale", 2243);
 
   return UNITY_END();
 }

@@ -2077,6 +2077,46 @@ void test_the_ends_of_a_line_hang_into_the_margins_under_microtype(void)
     TEST_ASSERT_INT_WITHIN(2, small + 34500, end);
 }
 
+void test_a_long_line_of_verbatim_breaks_as_fvextra_breaks_it(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\usepackage{fvextra}\n\\fvset{breaklines=true,fontsize=\\small}\n"
+               "\\begin{document}\n\\begin{Verbatim}\nshort\n"
+               "aaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbb ccccccccccccccccccc ddddddddddddddddddd eeeeeeeeeeeeeeeeeee\n"
+               "\\end{Verbatim}\n\\begin{Verbatim}[breaklines=false,fontsize=\\tiny]\nwhole\n\\end{Verbatim}\n"
+               "\\begin{verbatim}\nplain\n\\end{verbatim}\n\\end{document}\n",
+               &items);
+    CliPreviewItem first = {0};
+    CliPreviewItem last = {0};
+    CliPreviewItem whole = {0};
+    CliPreviewItem plain = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "short", &first));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "ddddddddddddddddddd", &last));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "whole", &whole));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "plain", &plain));
+    // the type is the 9 points of \small, and the fourth word goes on four cells past the start of the text
+    const int cell = first.width / 5;
+    TEST_ASSERT_INT_WITHIN(5, (plain.width * 9) / 10, first.width);
+    TEST_ASSERT_INT_WITHIN(5, plain.width / 2, whole.width);
+    TEST_ASSERT_INT_WITHIN(8, first.x + (4 * cell), last.x);
+    TEST_ASSERT_TRUE(baseline_of(&last) >= (baseline_of(&first) + 2100));
+    // the mark ends two cells before that word, on its line
+    unsigned int marks = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        const int apart = baseline_of(&item) - baseline_of(&last);
+        const int before = (item.x + item.width) < last.x;
+        if ((item.type == CLI_PREVIEW_ITEM_TEXT) && before && (apart > -100) && (apart < 100))
+        {
+            TEST_ASSERT_INT_WITHIN(8, last.x - (2 * cell), item.x + item.width);
+            marks += 1u;
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, marks);
+    released(&items);
+}
+
 void test_a_line_end_under_centering_ends_its_paragraph(void)
 {
     CliPreviewItems items;

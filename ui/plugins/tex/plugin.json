@@ -421,6 +421,7 @@
       ["footnotetext", "skip", 1],
       ["frenchspacing", "french", 1],
       ["frontmatter", "matter"],
+      ["fvset", "fvset"],
       ["geometry", "geometry"],
       ["graphicspath", "graphicspath"],
       ["hbadness", "assign"],
@@ -574,7 +575,7 @@
       ["widowpenalty", "penalty", "widow"]
     ],
     "environments": [
-      ["Verbatim", "verbatim"],
+      ["Verbatim", "verbatim", 2],
       ["abstract", "abstract"],
       ["align", "display", "align", 1],
       ["align*", "display", "align"],
