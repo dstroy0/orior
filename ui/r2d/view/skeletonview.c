@@ -79,86 +79,79 @@ void skeletonview_read(const SkeletonviewCtx *args)
                .laid_out = args->laid_out);
 }
 
-static int skeletonview_hit(const WorkCfg *args)
+// the part of the view `laid` at the place of `work`, into its `index_out`. 1, or 0 for none
+static int skeletonview_half_found(const SkeletonviewCtx *args)
 {
-    R2dSkeletonEditorShown read;
-    SkeletonviewLaid read_laid;
-    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &read, .laid_out = &read_laid);
-    // while Sync is on, the half of the other view finds its own parts
-    R2dSkeletonEditorShown shown = read;
-    SkeletonviewLaid laid = read_laid;
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = read_laid.other, .x = args->x, .y = args->y))
-    {
-        EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &read, .shown_out = &shown,
-                   .laid_out = &laid);
-    }
+    const WorkCfg *const work = args->work;
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    const SkeletonviewLaid *const laid = args->laid;
     // The panes of the paste, of the edits of the tree, of Split and of the image resize stand over each other part.
     // Then come the floating panes and the open menu of the filters
-    if (EMBED_CALL(skeletonview_paste_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_tree_edit_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_replace_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_split_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_panes_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
-        EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_tree_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_search_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_tree_bar_hit, SkeletonviewCtx, .work = args, .laid = &laid))
+    if (EMBED_CALL(skeletonview_paste_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_tree_edit_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_replace_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_split_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_panes_hit, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid) ||
+        EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_tree_filter_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_search_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_tree_bar_hit, SkeletonviewCtx, .work = work, .laid = laid))
     {
         return 1;
     }
     unsigned int space = 0u;
-    if (EMBED_CALL(r2d_view_panels.hit, R2dViewPanelsCfg, .work = args, .laid = &laid.panels, .at_out = &space))
+    if (EMBED_CALL(r2d_view_panels.hit, R2dViewPanelsCfg, .work = work, .laid = &laid->panels, .at_out = &space))
     {
-        *args->index_out = R2D_PANEL_SPACES + space;
+        *work->index_out = R2D_PANEL_SPACES + space;
         return 1;
     }
-    if (r2d_consoleview_hit(args, &laid.panels))
+    if (r2d_consoleview_hit(work, &laid->panels))
     {
         return 1;
     }
     // a press on the tree is on the row under it, or past the last row where none is
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->tree, .x = work->x, .y = work->y))
     {
         // the place is inside the tree, and the row under it is not negative
-        const unsigned int down = (unsigned int)((args->y - laid.tree.y) / ((laid.row > 0) ? laid.row : 1));
-        const unsigned int place = laid.first + down;
-        const unsigned int row = (place < shown.seen) ? shown.tree_seen[place] : shown.rows;
+        const unsigned int down = (unsigned int)((work->y - laid->tree.y) / ((laid->row > 0) ? laid->row : 1));
+        const unsigned int place = laid->first + down;
+        const unsigned int row = (place < shown->seen) ? shown->tree_seen[place] : shown->rows;
         // the row is on show, and its place is far inside an int
-        const Rect rect = {laid.tree.x, laid.tree.y + ((int)down * laid.row), laid.tree.width, laid.row};
-        if ((row < shown.rows) && (shown.tree[row].leads != 0u) &&
+        const Rect rect = {laid->tree.x, laid->tree.y + ((int)down * laid->row), laid->tree.width, laid->row};
+        if ((row < shown->rows) && (shown->tree[row].leads != 0u) &&
             EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                       .rect = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = args, .rect = rect,
-                                          .at = shown.tree[row].indent),
-                       .x = args->x, .y = args->y))
+                       .rect = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect,
+                                          .at = shown->tree[row].indent),
+                       .x = work->x, .y = work->y))
         {
-            *args->index_out = R2D_SKELETONVIEW_ROW_ARROWS + row;
+            *work->index_out = R2D_SKELETONVIEW_ROW_ARROWS + row;
             return 1;
         }
-        if ((row < shown.rows) &&
-            EMBED_CALL(skeletonview_notes_hit, SkeletonviewCtx, .work = args, .shown = &shown, .rect = rect, .at = row))
+        if ((row < shown->rows) &&
+            EMBED_CALL(skeletonview_notes_hit, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .at = row))
         {
             return 1;
         }
-        const int clipped = (row < shown.rows) && ((shown.tree[row].clip != R2D_SKELETON_TREE_CLIP_NONE) ||
-                                                   (shown.tree[row].viewport != R2D_SKELETON_TREE_DOT_NONE));
+        const int clipped = (row < shown->rows) && ((shown->tree[row].clip != R2D_SKELETON_TREE_CLIP_NONE) ||
+                                                    (shown->tree[row].viewport != R2D_SKELETON_TREE_DOT_NONE));
         if (clipped && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                                   .rect = EMBED_CALL(skeletonview_row_clip, SkeletonviewCtx, .rect = rect),
-                                  .x = args->x, .y = args->y))
+                                  .x = work->x, .y = work->y))
         {
-            *args->index_out = R2D_SKELETONVIEW_ROW_CLIPS + row;
+            *work->index_out = R2D_SKELETONVIEW_ROW_CLIPS + row;
             return 1;
         }
-        const int buttoned = (row < shown.rows) && ((shown.tree[row].key_state != R2D_SKELETON_EDITOR_KEY_OFF) ||
-                                                    (shown.tree[row].dot != R2D_SKELETON_TREE_DOT_NONE));
+        const int buttoned = (row < shown->rows) && ((shown->tree[row].key_state != R2D_SKELETON_EDITOR_KEY_OFF) ||
+                                                     (shown->tree[row].dot != R2D_SKELETON_TREE_DOT_NONE));
         const int keyed =
             buttoned && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                                    .rect = EMBED_CALL(skeletonview_row_key, SkeletonviewCtx, .rect = rect),
-                                   .x = args->x, .y = args->y);
-        const unsigned int found = R2D_SKELETONVIEW_ROWS + ((row < shown.rows) ? row : shown.rows);
-        *args->index_out = keyed ? (R2D_SKELETONVIEW_ROW_BUTTONS + row) : found;
+                                   .x = work->x, .y = work->y);
+        const unsigned int found = R2D_SKELETONVIEW_ROWS + ((row < shown->rows) ? row : shown->rows);
+        *work->index_out = keyed ? (R2D_SKELETONVIEW_ROW_BUTTONS + row) : found;
         return 1;
     }
     // the parts that a press finds, with the number of the first of each
@@ -167,71 +160,96 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[30] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
-                   {laid.mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
-                   {laid.mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
-                   {laid.words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
-                   {&laid.posing, 1u, R2D_SKELETONVIEW_POSING},
-                   {&laid.creating, 1u, R2D_SKELETONVIEW_CREATING},
-                   {&laid.weighing, 1u, R2D_SKELETONVIEW_WEIGHING},
-                   {laid.modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
-                   {laid.keying, R2D_SKELETONVIEW_TOOLS, R2D_SKELETONVIEW_KEYING},
-                   {&laid.automatic, 1u, R2D_SKELETONVIEW_AUTO},
-                   {laid.compensating, R2D_SKELETONVIEW_COMPENSATE_WORDS, R2D_SKELETONVIEW_COMPENSATE},
-                   {&laid.pixels, 1u, R2D_SKELETONVIEW_PIXELS},
-                   {laid.controls, R2D_SKELETONVIEW_CONTROLS, R2D_SKELETONVIEW_CONTROL},
-                   {laid.tabs, R2D_SKELETONVIEW_TABS, R2D_SKELETONVIEW_TAB},
-                   {laid.plotting, R2D_SKELETONVIEW_PLOT_WORDS, R2D_SKELETONVIEW_PLOTTING},
-                   {laid.curving, R2D_SKELETONVIEW_CURVE_WORDS, R2D_SKELETONVIEW_CURVING},
-                   {laid.shaping, R2D_SKELETONVIEW_PRESET_WORDS, R2D_SKELETONVIEW_SHAPING},
-                   {laid.snapping, R2D_SKELETONVIEW_SNAP_WORDS, R2D_SKELETONVIEW_SNAPPING},
-                   {laid.handling, R2D_SKELETONVIEW_HANDLE_WORDS, R2D_SKELETONVIEW_HANDLING},
-                   {laid.storing, R2D_SKELETONVIEW_STORE_WORDS, R2D_SKELETONVIEW_STORING},
-                   {laid.favoring, 3u, R2D_SKELETONVIEW_FAVORING},
-                   {laid.locking, R2D_SKELETONVIEW_LOCK_WORDS + 1u, R2D_SKELETONVIEW_LOCKING},
-                   {&laid.filtering, 1u, R2D_SKELETONVIEW_FILTERING},
-                   {laid.shifting, R2D_SKELETONVIEW_SHIFT_WORDS, R2D_SKELETONVIEW_SHIFTING},
-                   {laid.clipping, R2D_SKELETONVIEW_CLIP_WORDS, R2D_SKELETONVIEW_CLIPPING},
-                   {&laid.current, 1u, R2D_SKELETONVIEW_CURRENT},
-                   {laid.fields, R2D_SKELETON_FIELDS, R2D_SKELETONVIEW_FIELD},
-                   {laid.values, R2D_SKELETON_VALUES, R2D_SKELETONVIEW_VALUES},
-                   {laid.looping, R2D_SKELETONVIEW_LOOP_WORDS, R2D_SKELETONVIEW_LOOPING},
-                   {laid.properties, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_SKELETONVIEW_PROPERTIES}};
+    } parts[30] = {{laid->path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+                   {laid->mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
+                   {laid->mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
+                   {laid->words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
+                   {&laid->posing, 1u, R2D_SKELETONVIEW_POSING},
+                   {&laid->creating, 1u, R2D_SKELETONVIEW_CREATING},
+                   {&laid->weighing, 1u, R2D_SKELETONVIEW_WEIGHING},
+                   {laid->modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
+                   {laid->keying, R2D_SKELETONVIEW_TOOLS, R2D_SKELETONVIEW_KEYING},
+                   {&laid->automatic, 1u, R2D_SKELETONVIEW_AUTO},
+                   {laid->compensating, R2D_SKELETONVIEW_COMPENSATE_WORDS, R2D_SKELETONVIEW_COMPENSATE},
+                   {&laid->pixels, 1u, R2D_SKELETONVIEW_PIXELS},
+                   {laid->controls, R2D_SKELETONVIEW_CONTROLS, R2D_SKELETONVIEW_CONTROL},
+                   {laid->tabs, R2D_SKELETONVIEW_TABS, R2D_SKELETONVIEW_TAB},
+                   {laid->plotting, R2D_SKELETONVIEW_PLOT_WORDS, R2D_SKELETONVIEW_PLOTTING},
+                   {laid->curving, R2D_SKELETONVIEW_CURVE_WORDS, R2D_SKELETONVIEW_CURVING},
+                   {laid->shaping, R2D_SKELETONVIEW_PRESET_WORDS, R2D_SKELETONVIEW_SHAPING},
+                   {laid->snapping, R2D_SKELETONVIEW_SNAP_WORDS, R2D_SKELETONVIEW_SNAPPING},
+                   {laid->handling, R2D_SKELETONVIEW_HANDLE_WORDS, R2D_SKELETONVIEW_HANDLING},
+                   {laid->storing, R2D_SKELETONVIEW_STORE_WORDS, R2D_SKELETONVIEW_STORING},
+                   {laid->favoring, 3u, R2D_SKELETONVIEW_FAVORING},
+                   {laid->locking, R2D_SKELETONVIEW_LOCK_WORDS + 1u, R2D_SKELETONVIEW_LOCKING},
+                   {&laid->filtering, 1u, R2D_SKELETONVIEW_FILTERING},
+                   {laid->shifting, R2D_SKELETONVIEW_SHIFT_WORDS, R2D_SKELETONVIEW_SHIFTING},
+                   {laid->clipping, R2D_SKELETONVIEW_CLIP_WORDS, R2D_SKELETONVIEW_CLIPPING},
+                   {&laid->current, 1u, R2D_SKELETONVIEW_CURRENT},
+                   {laid->fields, R2D_SKELETON_FIELDS, R2D_SKELETONVIEW_FIELD},
+                   {laid->values, R2D_SKELETON_VALUES, R2D_SKELETONVIEW_VALUES},
+                   {laid->looping, R2D_SKELETONVIEW_LOOP_WORDS, R2D_SKELETONVIEW_LOOPING},
+                   {laid->properties, R2D_SKELETONVIEW_PROPERTY_WORDS, R2D_SKELETONVIEW_PROPERTIES}};
     // the count of the parts is the count of the table, a few dozen
     for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
-            if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = parts[part].rects[at], .x = args->x,
-                           .y = args->y))
+            if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = parts[part].rects[at], .x = work->x,
+                           .y = work->y))
             {
-                *args->index_out = parts[part].first + at;
+                *work->index_out = parts[part].first + at;
                 return 1;
             }
         }
     }
-    const int graph = shown.tab == R2D_SKELETON_EDITOR_GRAPH;
-    if (graph ? EMBED_CALL(skeletonview_graph_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
-              : EMBED_CALL(skeletonview_sheet_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
+    const int graph = shown->tab == R2D_SKELETON_EDITOR_GRAPH;
+    if (graph ? EMBED_CALL(skeletonview_graph_hit, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid)
+              : EMBED_CALL(skeletonview_sheet_hit, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid))
     {
         return 1;
     }
-    if (EMBED_CALL(skeletonview_bone_keys_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_slot_keys_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_event_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_constraint_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_choose_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_camera_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_options_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
+    if (EMBED_CALL(skeletonview_bone_keys_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_slot_keys_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_event_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_constraint_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_choose_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_camera_hit, SkeletonviewCtx, .work = work, .laid = laid) ||
+        EMBED_CALL(skeletonview_options_hit, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid))
     {
         return 1;
     }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.viewport, .x = args->x, .y = args->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->viewport, .x = work->x, .y = work->y))
     {
-        *args->index_out = R2D_SKELETONVIEW_VIEWPORT;
+        *work->index_out = R2D_SKELETONVIEW_VIEWPORT;
         return 1;
     }
     return 0;
+}
+
+// the part at a place where Sync shows the half of the other view, which finds its own parts
+static int skeletonview_other_found(const SkeletonviewCtx *args)
+{
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args->work, .shown = args->shown, .shown_out = &shown,
+               .laid_out = &laid);
+    return EMBED_CALL(skeletonview_half_found, SkeletonviewCtx, .work = args->work, .shown = &shown, .laid = &laid);
+}
+
+int skeletonview_found(const SkeletonviewCtx *args)
+{
+    const int other = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->other,
+                                 .x = args->work->x, .y = args->work->y);
+    return other ? skeletonview_other_found(args) : skeletonview_half_found(args);
+}
+
+static int skeletonview_hit(const WorkCfg *args)
+{
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    return EMBED_CALL(skeletonview_found, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }
 
 // A press on a word of the toolbar picks it, and a press on a word of the mode switch sets the mode. A press on a
@@ -789,8 +807,10 @@ static void skeletonview_pointed(const WorkCfg *args)
     unsigned int index = WORK_NOTHING;
     WorkCfg under = *args;
     under.index_out = &index;
-    const int inside = skeletonview_hit(&under) && (index == R2D_SKELETONVIEW_VIEWPORT) &&
-                       !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box);
+    const int inside =
+        EMBED_CALL(skeletonview_found, SkeletonviewCtx, .work = &under, .shown = &shown, .laid = &laid) &&
+        (index == R2D_SKELETONVIEW_VIEWPORT) &&
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box);
     skeletonview_camera_pointed(&(SkeletonviewCtx){.work = args}, inside);
     const int covers = (index >= R2D_SKELETONVIEW_TREE_FILTER) && (index < R2D_SKELETONVIEW_TREE_SEARCH);
     EMBED_CALL(skeletonview_picture_pointed, SkeletonviewCtx, .work = args, .at = covers ? 1u : 0u);

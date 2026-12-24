@@ -37,6 +37,7 @@
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/skeletonview.h"
+#include "../../../../../ui/r2d/view/skeletonview_internal.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
@@ -51,6 +52,35 @@ int r2d_refused(const R2dCfg *args)
 {
     cli_check(0, args->text);
     return 1;
+}
+
+// The view as one read of the editor gives it. The searches of the check find each part in it, and an input makes it
+// old
+static R2dSkeletonEditorShown s_looked_shown;
+static SkeletonviewLaid s_looked_laid;
+static WorkCfg s_looked;
+
+// the view read for the calls of part_looked that follow, with no input between
+static void view_looked(const Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    s_looked =
+        (WorkCfg){.work_read = work, .frame = frame, .glyphs = glyphs, .rect = frame->editor, .table = work->open};
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = &s_looked, .shown_out = &s_looked_shown,
+               .laid_out = &s_looked_laid);
+}
+
+// the part of the view at the place `x`, `y`, as window_work.hit answers it
+static unsigned int part_looked(int x, int y)
+{
+    unsigned int index = WORK_NOTHING;
+    WorkCfg at = s_looked;
+    at.x = x;
+    at.y = y;
+    at.index_out = &index;
+    return EMBED_CALL(skeletonview_found, SkeletonviewCtx, .work = &at, .shown = &s_looked_shown,
+                      .laid = &s_looked_laid)
+               ? index
+               : WORK_NOTHING;
 }
 
 static char s_root[PATH_MAX_LEN];
@@ -791,10 +821,10 @@ static void curve_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *
 {
     const int strip_y = plot.y + plot.height + (R2D_SKELETONVIEW_BAR / 2);
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = frame->editor.x; x < plot.x + plot.width; x += 1)
     {
-        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int index = part_looked(x, strip_y);
         const unsigned int button = index - R2D_SKELETONVIEW_CURVING;
         // each button found sets its bit
         found |= (button < R2D_SKELETONVIEW_CURVE_WORDS) ? (1u << button) : 0u;
@@ -836,10 +866,10 @@ static void preset_buttons_checked(Work *work, const WindowFrame *frame, Glyphs 
 {
     const int strip_y = plot.y + plot.height + (R2D_SKELETONVIEW_BAR / 2);
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
     {
-        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int index = part_looked(x, strip_y);
         const unsigned int button = index - R2D_SKELETONVIEW_SHAPING;
         // each button found sets its bit
         found |= (button < R2D_SKELETONVIEW_PRESET_WORDS) ? (1u << button) : 0u;
@@ -925,10 +955,10 @@ static void snap_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
 {
     const int strip_y = plot.y + plot.height + (R2D_SKELETONVIEW_BAR / 2);
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
     {
-        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int index = part_looked(x, strip_y);
         const unsigned int button = index - R2D_SKELETONVIEW_SNAPPING;
         // each button found sets its bit
         found |= (button < R2D_SKELETONVIEW_SNAP_WORDS) ? (1u << button) : 0u;
@@ -981,10 +1011,10 @@ static void handle_mode_checked(Work *work, const WindowFrame *frame, Glyphs *gl
 {
     const int strip_y = plot.y + plot.height + (R2D_SKELETONVIEW_BAR / 2);
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
     {
-        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int index = part_looked(x, strip_y);
         const unsigned int button = index - R2D_SKELETONVIEW_HANDLING;
         // each button found sets its bit
         found |= (button < R2D_SKELETONVIEW_HANDLE_WORDS) ? (1u << button) : 0u;
@@ -1036,10 +1066,10 @@ static void store_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
 {
     const int strip_y = plot.y + plot.height + (R2D_SKELETONVIEW_BAR / 2);
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
     {
-        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int index = part_looked(x, strip_y);
         const unsigned int button = index - R2D_SKELETONVIEW_STORING;
         // each button found sets its bit
         found |= (button < R2D_SKELETONVIEW_STORE_WORDS) ? (1u << button) : 0u;
@@ -1083,10 +1113,10 @@ static void favor_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
     const int strip_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     int ends[2] = {frame->editor.x + frame->editor.width, frame->editor.x};
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
     {
-        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int index = part_looked(x, strip_y);
         const unsigned int part = index - R2D_SKELETONVIEW_FAVORING;
         // each part found sets its bit, and the slider gives its first and its last column
         found |= (part < 3u) ? (1u << part) : 0u;
@@ -1161,12 +1191,10 @@ static void filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
     const Rect rect = panel_body(frame, R2D_PANEL_FOOT);
     const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     int button_x = -1;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x + rect.width - 1; x >= rect.x; x -= 1)
     {
-        button_x = (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                               .y = bar_y) == R2D_SKELETONVIEW_FILTERING)
-                       ? x
-                       : button_x;
+        button_x = (part_looked(x, bar_y) == R2D_SKELETONVIEW_FILTERING) ? x : button_x;
     }
     const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     view_input(key, &on_bone);
@@ -1179,11 +1207,10 @@ static void filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
               "a press on the filter button opens its menu");
     // the first column of the menu stands over the button
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int y = bar_y; y >= frame->editor.y; y -= 1)
     {
-        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                             .glyphs = glyphs, .x = button_x + R2D_SKELETONVIEW_PAD + 2, .y = y) -
-                                  R2D_SKELETONVIEW_FILTER;
+        const unsigned int part = part_looked(button_x + R2D_SKELETONVIEW_PAD + 2, y) - R2D_SKELETONVIEW_FILTER;
         // each word found sets its bit
         found |= (part < R2D_SKELETONVIEW_FILTER_WORDS) ? (1u << part) : 0u;
     }
@@ -1233,11 +1260,10 @@ static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     const Rect rect = panel_body(frame, R2D_PANEL_FOOT);
     const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
-        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                             .glyphs = glyphs, .x = x, .y = bar_y) -
-                                  R2D_SKELETONVIEW_LOCKING;
+        const unsigned int part = part_looked(x, bar_y) - R2D_SKELETONVIEW_LOCKING;
         // each part found sets its bit
         found |= (part < 4u) ? (1u << part) : 0u;
     }
@@ -1444,10 +1470,10 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     const Rect rect = panel_body(frame, R2D_PANEL_FOOT);
     const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
-        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                              .glyphs = glyphs, .x = x, .y = bar_y);
+        const unsigned int index = part_looked(x, bar_y);
         const unsigned int part = index - R2D_SKELETONVIEW_LOCKING;
         // each part found sets its bit, and the filter button sets the bit after them
         found |= (part < 4u) ? (1u << part) : 0u;
@@ -1515,11 +1541,10 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *g
     const Rect rect = panel_body(frame, R2D_PANEL_FOOT);
     const int foot_y = rect.y + rect.height - R2D_SKELETONVIEW_BAR + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
-        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                             .glyphs = glyphs, .x = x, .y = foot_y) -
-                                  R2D_SKELETONVIEW_CLIPPING;
+        const unsigned int part = part_looked(x, foot_y) - R2D_SKELETONVIEW_CLIPPING;
         // each button found sets its bit
         found |= (part < R2D_SKELETONVIEW_CLIP_WORDS) ? (1u << part) : 0u;
     }
@@ -1597,10 +1622,10 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, Glyphs *gly
               "a drag back puts the columns and the rows back, and a move after the release pans nothing");
     const int bar_y = sheet_y + R2D_SKELETONVIEW_GAP + 1;
     int found = 0;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
-        found |= EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                            .y = bar_y) == R2D_SKELETONVIEW_CURRENT;
+        found |= part_looked(x, bar_y) == R2D_SKELETONVIEW_CURRENT;
     }
     cli_check(found && (pressed(work, frame, glyphs, R2D_SKELETONVIEW_CURRENT) == (int)WORK_TAKEN) &&
                   shown_read().sheet_current,
@@ -1697,32 +1722,22 @@ static void sheet_settings_checked(Work *work, const WindowFrame *frame, Glyphs 
     const R2dSkeletonEditorShown first = shown_read();
     unsigned int play = 0u;
     unsigned int copy = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
         // the controls and the clipboard buttons found at their rows
-        play |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                            .y = bar_y) == R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY)
-                    ? 1u
-                    : 0u;
-        copy |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                            .y = foot_y) == R2D_SKELETONVIEW_CLIPPING)
-                    ? 1u
-                    : 0u;
+        play |= (part_looked(x, bar_y) == R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY) ? 1u : 0u;
+        copy |= (part_looked(x, foot_y) == R2D_SKELETONVIEW_CLIPPING) ? 1u : 0u;
     }
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLBAR);
     unsigned int play_after = 0u;
     unsigned int copy_after = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
         // a control or a clipboard button found after Toolbar turned off
-        play_after |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                                  .y = bar_y) == R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY)
-                          ? 1u
-                          : 0u;
-        copy_after |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                                  .y = foot_y) == R2D_SKELETONVIEW_CLIPPING)
-                          ? 1u
-                          : 0u;
+        play_after |= (part_looked(x, bar_y) == R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY) ? 1u : 0u;
+        copy_after |= (part_looked(x, foot_y) == R2D_SKELETONVIEW_CLIPPING) ? 1u : 0u;
     }
     cli_check(first.view_settings[R2D_SKELETON_SETTING_TOOLBAR] && first.view_settings[R2D_SKELETON_SETTING_ROWS] &&
                   !first.view_settings[R2D_SKELETON_SETTING_SYNC] && (play == 1u) && (copy == 1u) &&
@@ -1739,13 +1754,6 @@ static void sheet_settings_checked(Work *work, const WindowFrame *frame, Glyphs 
                   shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR] &&
                   shown_read().view_settings[R2D_SKELETON_SETTING_ROWS],
               "Rows off hides the names, and the ruler starts at the left edge. Each setting turns back on");
-}
-
-// 1 where the part `index` of the view is at the place `x`, `y`
-static int part_at(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index, int x, int y)
-{
-    return EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y) ==
-           index;
 }
 
 // The room that can hold the part `index` of the view. The Hierarchy holds the parts of a row of the tree, and the
@@ -1782,23 +1790,24 @@ static int part_found(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsi
 {
     const Rect rect = part_room(frame, index);
     int found = 0;
+    view_looked(work, frame, glyphs);
     for (int step = 16; !found && (step >= 2); step -= 14)
     {
         for (int y = rect.y; !found && (y < rect.y + rect.height); y += step)
         {
             for (int x = rect.x; !found && (x < rect.x + rect.width); x += step)
             {
-                found = part_at(work, frame, glyphs, index, x, y);
+                found = (part_looked(x, y) == index);
                 *x_out = found ? x : *x_out;
                 *y_out = found ? y : *y_out;
             }
         }
     }
-    while (found && (*y_out - 2 >= rect.y) && part_at(work, frame, glyphs, index, *x_out, *y_out - 2))
+    while (found && (*y_out - 2 >= rect.y) && (part_looked(*x_out, *y_out - 2) == index))
     {
         *y_out -= 2;
     }
-    while (found && (*x_out - 2 >= rect.x) && part_at(work, frame, glyphs, index, *x_out - 2, *y_out))
+    while (found && (*x_out - 2 >= rect.x) && (part_looked(*x_out - 2, *y_out) == index))
     {
         *x_out -= 2;
     }
@@ -2075,11 +2084,10 @@ static void sheet_fields_checked(Work *work, const WindowFrame *frame, Glyphs *g
     const Rect rect = panel_body(frame, R2D_PANEL_FOOT);
     const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
-        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                             .glyphs = glyphs, .x = x, .y = bar_y) -
-                                  R2D_SKELETONVIEW_FIELD;
+        const unsigned int part = part_looked(x, bar_y) - R2D_SKELETONVIEW_FIELD;
         // each field and each loop button found sets its bit
         found |= (part < R2D_SKELETONVIEW_LOOPING + R2D_SKELETONVIEW_LOOP_WORDS - R2D_SKELETONVIEW_FIELD) ? (1u << part)
                                                                                                           : 0u;
@@ -2428,11 +2436,11 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
               "Alt let go in the drag puts the keys after the moved key back");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the move with Shift");
     unsigned int toggles = 0u;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
         const unsigned int part =
-            EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                       .y = rect.y + rect.height - R2D_SKELETONVIEW_BAR + R2D_SKELETONVIEW_GAP + 1) -
+            part_looked(x, rect.y + rect.height - R2D_SKELETONVIEW_BAR + R2D_SKELETONVIEW_GAP + 1) -
             R2D_SKELETONVIEW_SHIFTING;
         // each toggle found sets its bit
         toggles |= (part < R2D_SKELETONVIEW_SHIFT_WORDS) ? (1u << part) : 0u;
@@ -2487,12 +2495,10 @@ static int bar_part_x(const Work *work, const WindowFrame *frame, Glyphs *glyphs
     const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
     const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_TOOLBAR + (R2D_SKELETONVIEW_BAR / 2);
     int found = -1;
+    view_looked(work, frame, glyphs);
     for (int x = rect.x; (x < (rect.x + rect.width)) && (found < 0); x += 1)
     {
-        found = (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
-                            .y = bar_y) == index)
-                    ? x
-                    : -1;
+        found = (part_looked(x, bar_y) == index) ? x : -1;
     }
     return found;
 }

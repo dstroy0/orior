@@ -1123,6 +1123,9 @@ float skeletonview_favor_place(const SkeletonviewCtx *args);
 
 // what the model shows into `shown_out`, and the view laid out from it (skeletonview.c)
 void skeletonview_read(const SkeletonviewCtx *args);
+// The part at the place of `work` into its `index_out`, from what skeletonview_read gave. Thus one read serves each
+// place while no input comes. 1, or 0 for none (skeletonview.c)
+int skeletonview_found(const SkeletonviewCtx *args);
 // The view laid out in the panels, from the zoom and what the model shows. The tree fills the Hierarchy. In animate
 // mode the Dopesheet fills the Animation panel. The toolbar stands at the foot of the Scene (skeletonview.c)
 void skeletonview_laid(const SkeletonviewCtx *args);
