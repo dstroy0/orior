@@ -123,7 +123,7 @@ ui/cli/src/editor/highlight_store.c	cli_grammar_store	grammar.key	args->key	1	bo
 ui/cli/src/editor/watch.c	cli_change_append	args->changes->text + args->changes->used	args->path	1	bounded	e470f1c564282034	the check above refuses a path past the bytes of the changes' text
 ui/cli/src/editor/watch.c	cli_watch_start	s_watching.root	args->root	1	bounded	361575e7c178712b	s_watching.root is PATH_MAX_LEN, and the one caller passes the window's root, PATH_MAX_LEN
 ui/cli/src/editor/watch.c	cli_watch_gathered_get	s_watching.root	args->root	1	bounded	8421ecd02f451e01	s_watching.root is PATH_MAX_LEN, and root is the tree's by the contract; only test_watch calls it yet
-includes/machine/home.c	command_line_home_file_ensure	folder	path	1	bounded	e6976806043cfe79	folder is PATH_MAX_LEN, and every path the callers pass is written by a line of PATH_MAX_LEN: home_by_name, the settings path of window_tabs.c and Maven's settings
+includes/machine/home.c	command_line_home_file_ensure	folder	path	1	bounded	e6976806043cfe79	folder is PATH_MAX_LEN, and every path the callers pass is written by a line of PATH_MAX_LEN: home_by_name, the settings path of window.c and Maven's settings
 includes/machine/report.c	strike	forms[form]	args->found	1	bounded	f56cbbc92a086ddd	each form is PATH_MAX_LEN; found is a home read with the room of a path, a user name of NAME_MAX_LEN, or the root, root_text of command_line_console.c, PATH_MAX_LEN
 includes/machine/report.c	report_scrub	struck	args->text	1	bounded	9265acac9d5d2f76	struck is a cell of length plus 1 bytes, measured from the same text the copy takes
 includes/machine/report_file.c	file_by_gh	url_buf	last + 1	1	bounded	7cf0d49680f41e84	last points inside the url, a room of REPORT_URL as url_buf

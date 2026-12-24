@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gameview_menu.c: the rows of the menus of a right press (gameview_menu.h). The rows come from the catalog by their
-// commands, as those of the menu of the editor of tab do (ui/gui/src/window_input.c). Thus each has its label, its keys
+// commands, as those of the menu of the editor of tab do (ui/gui/src/window.c). Thus each has its label, its keys
 // and its gray state from there. The module takes no memory
 #include "gameview_menu.h"
 

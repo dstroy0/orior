@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_window_runs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/gui/src/window_runs.c
+// ui/gui/src/window.c
 //
 // The window of the case is zeros, and no part of it draws. Its settings, panes, tools and questions are stand-ins
 // that record what the source asked of them. So are the notices, the view on display, the tree's top and a file's
@@ -300,12 +300,12 @@ static unsigned int marks_count_given(void)
 }
 
 // the key of the view on display, NULL for none, and a file opened in a tab
-static const char *s_displayed_key;
+static const char *s_key_given;
 
 static const char *displayed_key_given(const GuiWindowCtx *args)
 {
     (void)args;
-    return s_displayed_key;
+    return s_key_given;
 }
 
 static void file_open_given(const GuiWindowCtx *args)
@@ -631,9 +631,9 @@ static void clipboard_put_given(const GuiWindowCtx *args)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_clipboard, .src = args->name, .cap = sizeof(s_clipboard)});
 }
 
-static void save_all_given(void *context)
+static void tabs_save_given(const GuiWindowCtx *args)
 {
-    (void)context;
+    (void)args;
     called("save-all");
 }
 
@@ -707,13 +707,28 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 
 // the source compiled here, with the case's window parts, notices, view, tree, languages, debugger and guard
 #define g_platform_guard s_test_guard
-#define window_setting_save setting_save_given
-#define window_pane_read_event pane_read_event_given
-#define window_autohide autohide_given
-#define window_tool_toggle tool_toggle_given
-#define window_tool_shown tool_shown_given
-#define window_words_ask words_ask_given
-#define window_menus_positioned menus_positioned_given
+// A stand-in of a function of the window has the name of that function. The macro gives the function of the source
+// another name. A call of the source has its function in parentheses, and thus it reaches the stand-in
+static void(window_setting_save)(const GuiWindowCtx *args);
+static void(window_pane_read_event)(const GuiWindowCtx *args);
+static void(window_autohide)(const GuiWindowCtx *args);
+static void(window_tool_toggle)(const GuiWindowCtx *args);
+static int(window_tool_shown)(const GuiWindowCtx *args);
+static int(window_words_ask)(const GuiWindowCtx *args);
+static void(window_menus_positioned)(const GuiWindowCtx *args);
+static const char *(window_displayed_key)(const GuiWindowCtx *args);
+static void(window_file_open)(const GuiWindowCtx *args);
+static int(window_file_run)(const GuiWindowCtx *args);
+static void(window_clipboard_put)(const GuiWindowCtx *args);
+static void(window_tabs_save)(const GuiWindowCtx *args);
+
+#define window_setting_save(args_) window_setting_save_source(args_)
+#define window_pane_read_event(args_) window_pane_read_event_source(args_)
+#define window_autohide(args_) window_autohide_source(args_)
+#define window_tool_toggle(args_) window_tool_toggle_source(args_)
+#define window_tool_shown(args_) window_tool_shown_source(args_)
+#define window_words_ask(args_) window_words_ask_source(args_)
+#define window_menus_positioned(args_) window_menus_positioned_source(args_)
 #define notice_post notice_given
 #define editor_view_displayed view_displayed_given
 #define view_path_at view_path_at_given
@@ -726,8 +741,8 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #define debug_pane_view s_test_pane_view
 #define cli_marks s_test_marks
 #define cli_marks_count marks_count_given
-#define window_displayed_key displayed_key_given
-#define window_file_open file_open_given
+#define window_displayed_key(args_) window_displayed_key_source(args_)
+#define window_file_open(args_) window_file_open_source(args_)
 #define gui_printform_set printform_set_given
 #define gui_printform_print printform_print_given
 #define window_work s_test_work
@@ -740,7 +755,7 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #define cli_git_err_msg s_test_git
 #define cli_git_err_msg_folder s_test_git_folder
 #define thread_internal s_test_thread
-#define window_file_run file_run_given
+#define window_file_run(args_) window_file_run_source(args_)
 #define cli_trust_answer trust_answer_given
 #define gui_window_dialog_asking s_test_dialog
 #define cli_trust_folder s_test_trust
@@ -750,9 +765,11 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #define job_runs_row s_test_rows
 #define job_runs_run s_test_runs
 #define command_line_clipboard_text_write clipboard_write_given
-#define window_clipboard_put clipboard_put_given
-#define window_save_all save_all_given
-#include "ui/gui/src/window_runs.c"
+#define window_clipboard_put(args_) window_clipboard_put_source(args_)
+#define window_tabs_save(args_) window_tabs_save_source(args_)
+#undef EMBED_CALL
+#define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
+#include "ui/gui/src/window.c"
 #undef g_platform_guard
 #undef window_setting_save
 #undef window_pane_read_event
@@ -798,11 +815,73 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #undef job_runs_run
 #undef command_line_clipboard_text_write
 #undef window_clipboard_put
-#undef window_save_all
+#undef window_tabs_save
+#undef EMBED_CALL
+#define EMBED_CALL(entry_, ArgsType_, ...) entry_(&(ArgsType_){__VA_ARGS__})
+
+static void window_setting_save(const GuiWindowCtx *args)
+{
+    setting_save_given(args);
+}
+
+static void window_pane_read_event(const GuiWindowCtx *args)
+{
+    pane_read_event_given(args);
+}
+
+static void window_autohide(const GuiWindowCtx *args)
+{
+    autohide_given(args);
+}
+
+static void window_tool_toggle(const GuiWindowCtx *args)
+{
+    tool_toggle_given(args);
+}
+
+static int window_tool_shown(const GuiWindowCtx *args)
+{
+    return tool_shown_given(args);
+}
+
+static int window_words_ask(const GuiWindowCtx *args)
+{
+    return words_ask_given(args);
+}
+
+static void window_menus_positioned(const GuiWindowCtx *args)
+{
+    menus_positioned_given(args);
+}
+
+static const char *window_displayed_key(const GuiWindowCtx *args)
+{
+    return displayed_key_given(args);
+}
+
+static void window_file_open(const GuiWindowCtx *args)
+{
+    file_open_given(args);
+}
+
+static int window_file_run(const GuiWindowCtx *args)
+{
+    return file_run_given(args);
+}
+
+static void window_clipboard_put(const GuiWindowCtx *args)
+{
+    clipboard_put_given(args);
+}
+
+static void window_tabs_save(const GuiWindowCtx *args)
+{
+    tabs_save_given(args);
+}
 
 // ---- the fixture ----
 
-static WindowWindow s_window;
+static WindowWindow s_test_window;
 static ViewFrame s_frame;
 static char s_tree[PATH_MAX_LEN];
 
@@ -816,7 +895,7 @@ void setUp(void)
     s_marks = 0u;
     s_mark_refused = 0;
     s_mark_why = "";
-    s_displayed_key = NULL;
+    s_key_given = NULL;
     s_print_path[0] = '\0';
     s_prints = 1;
     s_print_why = "";
@@ -851,14 +930,14 @@ void setUp(void)
     s_chosen_id = "";
     s_chosen_stays = 0;
     s_clipboard[0] = '\0';
-    g_window_woken = NULL;
-    memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
+    s_window_woken = NULL;
+    memor.set(&(MemoriaCfg){.dst = &s_test_window, .val = 0, .bytes = sizeof(s_test_window)});
     memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = sizeof(s_frame)});
     // a case that stopped early leaves the end of its clone or picker on the ring, and its mark that one is out
-    window_runs_ended_step(&(GuiWindowCtx){.window = &s_window});
+    window_runs_ended_step(&(GuiWindowCtx){.window = &s_test_window});
     s_clone.out = 0;
     s_pick.out = 0;
-    s_window.pending = 0;
+    s_test_window.pending = 0;
     s_calls[0] = '\0';
     s_notice[0] = '\0';
     s_tool_shown = 0;
@@ -898,19 +977,19 @@ void tearDown(void)
 // the command `name` of the View menu with `count` words at `words`: what the call returns
 static int view_ran(const char *name, const char *const *words, unsigned int count)
 {
-    return window_view_run(&(GuiWindowCtx){.window = &s_window, .name = name, .words = words, .count = count});
+    return window_view_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
 }
 
 // the breakpoint command `name` with `count` words at `words`: what the call returns
 static int breakpoint_ran(const char *name, const char *const *words, unsigned int count)
 {
-    return window_breakpoint_run(&(GuiWindowCtx){.window = &s_window, .name = name, .words = words, .count = count});
+    return window_breakpoint_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
 }
 
 // the Run menu's or the Debug pane's command `name` with `count` words at `words`: what the call returns
 static int debug_ran(const char *name, const char *const *words, unsigned int count)
 {
-    return window_debug_run(&(GuiWindowCtx){.window = &s_window, .name = name, .words = words, .count = count});
+    return window_debug_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
 }
 
 // the view on display as the file `path`, its cursor on the line `line` from 0
@@ -919,7 +998,7 @@ static void displayed(const char *path, unsigned long long line)
     s_displayed = 0;
     s_displayed_path = path;
     s_frame.cursor.line = line;
-    s_window.editor.frame = &s_frame;
+    s_test_window.editor.frame = &s_frame;
 }
 
 // ---- the View menu ----
@@ -991,17 +1070,17 @@ void test_the_place_on_display_is_its_file_and_its_cursors_line(void)
     char path[PATH_MAX_LEN];
     unsigned long long row = 0ULL;
     TEST_ASSERT_FALSE(
-        window_displayed_place(&(GuiWindowCtx){.window_read = &s_window, .value_out = path, .row_out = &row}));
+        window_displayed_place(&(GuiWindowCtx){.window_read = &s_test_window, .value_out = path, .row_out = &row}));
     s_displayed = 0;
     TEST_ASSERT_FALSE(
-        window_displayed_place(&(GuiWindowCtx){.window_read = &s_window, .value_out = path, .row_out = &row}));
+        window_displayed_place(&(GuiWindowCtx){.window_read = &s_test_window, .value_out = path, .row_out = &row}));
     displayed("b.c", 4ULL);
     s_path_reads = 0;
     TEST_ASSERT_FALSE(
-        window_displayed_place(&(GuiWindowCtx){.window_read = &s_window, .value_out = path, .row_out = &row}));
+        window_displayed_place(&(GuiWindowCtx){.window_read = &s_test_window, .value_out = path, .row_out = &row}));
     s_path_reads = 1;
     TEST_ASSERT_TRUE(
-        window_displayed_place(&(GuiWindowCtx){.window_read = &s_window, .value_out = path, .row_out = &row}));
+        window_displayed_place(&(GuiWindowCtx){.window_read = &s_test_window, .value_out = path, .row_out = &row}));
     TEST_ASSERT_EQUAL_STRING("b.c", path);
     TEST_ASSERT_EQUAL_UINT64(4ULL, row);
 }
@@ -1014,7 +1093,7 @@ void test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_l
     displayed("a.c", 2ULL);
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint", NULL, 0u));
     TEST_ASSERT_EQUAL_UINT(1u, cli_breakpoints_count());
-    TEST_ASSERT_TRUE(s_window.pending);
+    TEST_ASSERT_TRUE(s_test_window.pending);
     // a line from 1, with a condition, a hit count and a message; a message alone; then one taken out
     const char *const edit[5] = {"b.c", "7", "x > 1", "3", "hit"};
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", edit, 5u));
@@ -1094,12 +1173,12 @@ void test_a_breakpoints_file_that_cannot_be_written_or_read_says_why(void)
 
 void test_the_debug_pane_shows_once_with_its_view(void)
 {
-    window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = DEBUG_VIEW_CONSOLE});
+    window_debug_shown(&(GuiWindowCtx){.window = &s_test_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" toggle-debug pane-view", s_calls);
     // the debugger's tool is the foot's, at its place in the list
-    s_window.chrome.side_menu.foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
+    s_test_window.chrome.side_menu.foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
     s_calls[0] = '\0';
-    window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = DEBUG_VIEW_CONSOLE});
+    window_debug_shown(&(GuiWindowCtx){.window = &s_test_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" pane-view", s_calls);
 }
 
@@ -1145,18 +1224,18 @@ void test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_proce
     TEST_ASSERT_EQUAL_UINT64(7ULL, s_window_debug_mixed);
     // the session reports no process yet: the window follows it still
     s_sessions = "[{\"id\":7},{\"id\":8,\"process\":5}]";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_window});
+    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
     TEST_ASSERT_EQUAL_UINT64(7ULL, s_window_debug_mixed);
     // then it does, and a session of C attaches to it with the session as its parent
     s_sessions = "[{\"id\":7,\"process\":4321}]";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_window});
+    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
     TEST_ASSERT_EQUAL_STRING("process", s_start_type);
     TEST_ASSERT_EQUAL_STRING("c", s_start_language);
     TEST_ASSERT_EQUAL_STRING("7", s_start_parent);
     // with nothing to follow, the call does nothing
     s_calls[0] = '\0';
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_window});
+    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     // a record shorter than its number starts all the same
     s_started = "{}";
@@ -1168,11 +1247,11 @@ void test_a_session_followed_that_ends_or_has_no_cell_goes(void)
 {
     s_window_debug_mixed = 9ULL;
     s_refused_size = WINDOW_DEBUG_LISTED;
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_window});
+    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
     TEST_ASSERT_EQUAL_UINT64(9ULL, s_window_debug_mixed);
     s_refused_size = 0u;
     s_sessions = "[{\"id\":3}]";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_window});
+    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
 }
 
@@ -1298,11 +1377,11 @@ void test_a_list_of_processes_or_sessions_past_its_cell_or_no_json_reads_as_none
     TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
     s_window_debug_mixed = 7ULL;
     s_sessions = past_a_list("[");
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_window});
+    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
     s_window_debug_mixed = 7ULL;
     s_sessions = "[";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_window});
+    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
 }
 
@@ -1329,7 +1408,7 @@ void test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_re
     const char *const py[1] = {"tool.py"};
     TEST_ASSERT_EQUAL_INT(1, debug_ran("debug", py, 1u));
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
-    TEST_ASSERT_TRUE(window_debug_started(&(GuiWindowCtx){.window = &s_window, .name = "tool.py", .key = NULL}));
+    TEST_ASSERT_TRUE(window_debug_started(&(GuiWindowCtx){.window = &s_test_window, .name = "tool.py", .key = NULL}));
     TEST_ASSERT_EQUAL_STRING("file", s_start_type);
     // a record of the session longer than the call reads
     static char s_record[ERR_MSG_MAX_LEN + 64u];
@@ -1355,7 +1434,7 @@ void test_a_request_that_the_pool_has_no_room_to_read_starts_nothing(void)
 // the marks' command `name` with `count` words at `words`: what the call returns
 static int marks_ran(const char *name, const char *const *words, unsigned int count)
 {
-    return window_marks_run(&(GuiWindowCtx){.window = &s_window, .name = name, .words = words, .count = count});
+    return window_marks_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
 }
 
 void test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why(void)
@@ -1448,7 +1527,7 @@ void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_words_as
 // the bookmarks' command `name`: what the call returns
 static int bookmarks_ran(const char *name)
 {
-    return window_bookmarks_run(&(GuiWindowCtx){.window = &s_window, .name = name});
+    return window_bookmarks_run(&(GuiWindowCtx){.window = &s_test_window, .name = name});
 }
 
 void test_a_line_on_display_turns_bookmarked_and_a_refusal_says_why(void)
@@ -1497,7 +1576,7 @@ void test_the_bookmarks_list_in_a_menu_that_opens_each_at_its_line_and_none_says
 // the print's command `name`: what the call returns
 static int print_ran(const char *name)
 {
-    return window_print_run(&(GuiWindowCtx){.window = &s_window, .name = name});
+    return window_print_run(&(GuiWindowCtx){.window = &s_test_window, .name = name});
 }
 
 void test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_went(void)
@@ -1506,7 +1585,7 @@ void test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_w
     // no key on display, and a key with no file
     TEST_ASSERT_TRUE(print_ran("print"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("print.no-file"), s_notice);
-    s_displayed_key = "view-1";
+    s_key_given = "view-1";
     s_notice[0] = '\0';
     TEST_ASSERT_TRUE(print_ran("print"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("print.no-file"), s_notice);
@@ -1530,7 +1609,7 @@ void test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_w
 
 void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
 {
-    s_displayed_key = "view-1";
+    s_key_given = "view-1";
     displayed("a.c", 0ULL);
     s_root = NULL;
     TEST_ASSERT_TRUE(print_ran("print"));
@@ -1547,8 +1626,8 @@ void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
 // a step of the margin for the editor's file `path`
 static void margin_stepped(const char *path)
 {
-    s_window.editor.path = path;
-    window_margin_step(&(GuiWindowCtx){.window = &s_window});
+    s_test_window.editor.path = path;
+    window_margin_step(&(GuiWindowCtx){.window = &s_test_window});
 }
 
 void test_the_margin_is_the_formatters_width_of_the_editors_file(void)
@@ -1556,25 +1635,25 @@ void test_the_margin_is_the_formatters_width_of_the_editors_file(void)
     s_format_language = "c";
     s_format_width = 100u;
     margin_stepped("m.c");
-    TEST_ASSERT_EQUAL_UINT(100u, s_window.editor.margin);
-    TEST_ASSERT_TRUE(s_window.pending);
+    TEST_ASSERT_EQUAL_UINT(100u, s_test_window.editor.margin);
+    TEST_ASSERT_TRUE(s_test_window.pending);
     // the same file reads nothing again
     s_format_width = 80u;
     margin_stepped("m.c");
-    TEST_ASSERT_EQUAL_UINT(100u, s_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(100u, s_test_window.editor.margin);
     // a language with no width and a file with no language. Then an editor with no file, and a window with no tree
     margin_stepped("n.c");
-    TEST_ASSERT_EQUAL_UINT(80u, s_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(80u, s_test_window.editor.margin);
     s_format_width = 0u;
     margin_stepped("o.c");
-    TEST_ASSERT_EQUAL_UINT(0u, s_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(0u, s_test_window.editor.margin);
     s_format_language = NULL;
     margin_stepped("p.c");
     margin_stepped(NULL);
-    TEST_ASSERT_EQUAL_UINT(0u, s_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(0u, s_test_window.editor.margin);
     s_root = NULL;
     margin_stepped("q.c");
-    TEST_ASSERT_EQUAL_UINT(0u, s_window.editor.margin);
+    TEST_ASSERT_EQUAL_UINT(0u, s_test_window.editor.margin);
 }
 
 // ---- the File menu's paths and notices ----
@@ -1740,15 +1819,15 @@ void test_a_folder_wanted_is_its_word_or_the_one_the_reader_picks(void)
 
 void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(void)
 {
-    window_own_file_open(&(GuiWindowCtx){.window = &s_window, .name = "/home/me/.orior/settings.json"});
+    window_own_file_open(&(GuiWindowCtx){.window = &s_test_window, .name = "/home/me/.orior/settings.json"});
     TEST_ASSERT_EQUAL_STRING(" open-@m1", s_calls);
     s_mount_refused = 1;
     s_mount_why = "no such file";
-    window_own_file_open(&(GuiWindowCtx){.window = &s_window, .name = "/nowhere"});
+    window_own_file_open(&(GuiWindowCtx){.window = &s_test_window, .name = "/nowhere"});
     TEST_ASSERT_TRUE(holds(s_notice, "no such file"));
     s_mount_why = "";
     s_notice[0] = '\0';
-    window_own_file_open(&(GuiWindowCtx){.window = &s_window, .name = "/nowhere"});
+    window_own_file_open(&(GuiWindowCtx){.window = &s_test_window, .name = "/nowhere"});
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
 }
 
@@ -1757,18 +1836,18 @@ void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(v
 // a clone of the repository at `url`: what the call returns
 static int cloned(const char *url)
 {
-    return window_clone_open(&(GuiWindowCtx){.window = &s_window, .name = url});
+    return window_clone_open(&(GuiWindowCtx){.window = &s_test_window, .name = url});
 }
 
 // the ended threads taken at a step of the window
 static void ends_stepped(void)
 {
-    window_runs_ended_step(&(GuiWindowCtx){.window = &s_window});
+    window_runs_ended_step(&(GuiWindowCtx){.window = &s_test_window});
 }
 
 void test_a_clone_runs_on_its_thread_and_its_end_opens_the_repository_in_a_window_of_its_own(void)
 {
-    g_window_woken = woken_given;
+    s_window_woken = woken_given;
     TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
     TEST_ASSERT_TRUE(holds(s_calls, "woken"));
     TEST_ASSERT_TRUE(holds(s_notice, "repo"));
@@ -1830,7 +1909,7 @@ void test_a_clone_with_no_folder_an_address_past_its_room_or_no_thread_says_so(v
 // a picker opened for the File command `name`: what the call returns
 static int picked(const char *name)
 {
-    return window_pick_open(&(GuiWindowCtx){.window = &s_window, .name = name, .at = PICK_FOLDER});
+    return window_pick_open(&(GuiWindowCtx){.window = &s_test_window, .name = name, .at = PICK_FOLDER});
 }
 
 void test_a_picker_runs_on_its_thread_and_its_end_runs_its_command_on_the_path_chosen(void)
@@ -1841,7 +1920,7 @@ void test_a_picker_runs_on_its_thread_and_its_end_runs_its_command_on_the_path_c
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.system-s-picker-open"), s_notice);
     ends_stepped();
     TEST_ASSERT_EQUAL_STRING(" file-run-open-folder-/chosen", s_calls);
-    TEST_ASSERT_TRUE(s_window.pending);
+    TEST_ASSERT_TRUE(s_test_window.pending);
     // a picker that the reader closes runs nothing
     s_picked = NULL;
     s_calls[0] = '\0';
@@ -1865,7 +1944,7 @@ void test_a_picker_for_a_name_past_its_room_or_with_no_thread_does_not_open(void
 // the trust question asked: what the call returns
 static int trust_asked(void)
 {
-    return window_trust_ask(&(GuiWindowCtx){.window = &s_window});
+    return window_trust_ask(&(GuiWindowCtx){.window = &s_test_window});
 }
 
 void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing(void)
@@ -1873,32 +1952,32 @@ void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_o
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-ask"), s_dialog_body);
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    TEST_ASSERT_TRUE(s_window.trust_asked);
+    TEST_ASSERT_TRUE(s_test_window.trust_asked);
     s_answered = 1;
     s_trusted = 1;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-on"), s_dialog_body);
     s_trusted = 0;
-    s_window.preferences_view.preferences.displayed = 1;
-    s_window.preferences_view.preferences.focused = 1;
+    s_test_window.preferences_view.preferences.displayed = 1;
+    s_test_window.preferences_view.preferences.focused = 1;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-off"), s_dialog_body);
     TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
-    s_window.preferences_view.preferences.focused = 0;
+    s_test_window.preferences_view.preferences.focused = 0;
     TEST_ASSERT_TRUE(trust_asked());
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    s_window.trust_asked = 0;
+    s_test_window.trust_asked = 0;
     s_dialog_opens = 0;
     TEST_ASSERT_FALSE(trust_asked());
-    TEST_ASSERT_FALSE(s_window.trust_asked);
+    TEST_ASSERT_FALSE(s_test_window.trust_asked);
 }
 
 // the dialog ended with `type` and `button`, then the trust's answer taken
 static void trust_answered(int asked, unsigned int type, unsigned int button)
 {
-    s_window.trust_asked = asked;
-    s_window.dialog_answer = (DialogChange){type, button};
-    window_trust_answered(&(GuiWindowCtx){.window = &s_window});
+    s_test_window.trust_asked = asked;
+    s_test_window.dialog_answer = (DialogChange){type, button};
+    window_trust_answered(&(GuiWindowCtx){.window = &s_test_window});
 }
 
 void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
@@ -1907,7 +1986,7 @@ void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
     trust_answered(1, DIALOG_NOTHING, 0u);
     trust_answered(1, DIALOG_CLOSED, 0u);
     TEST_ASSERT_EQUAL_STRING("", s_calls);
-    TEST_ASSERT_FALSE(s_window.trust_asked);
+    TEST_ASSERT_FALSE(s_test_window.trust_asked);
     trust_answered(1, DIALOG_ANSWERED, 0u);
     TEST_ASSERT_EQUAL_STRING(" trusted", s_calls);
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.trusted"), s_notice);
@@ -1921,21 +2000,21 @@ void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
 // a script plugin's question asked where it can be
 static void rights_asked(void)
 {
-    window_rights_ask(&(GuiWindowCtx){.window = &s_window});
+    window_rights_ask(&(GuiWindowCtx){.window = &s_test_window});
 }
 
 void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right(void)
 {
     // a question asked already, a trust question that waits, and a dialog on display: no question now
-    s_window.rights_asked = 1;
+    s_test_window.rights_asked = 1;
     rights_asked();
-    s_window.rights_asked = 0;
-    s_window.trust_asked = 1;
+    s_test_window.rights_asked = 0;
+    s_test_window.trust_asked = 1;
     rights_asked();
-    s_window.trust_asked = 0;
-    s_window.dialog.displayed = 1;
+    s_test_window.trust_asked = 0;
+    s_test_window.dialog.displayed = 1;
     rights_asked();
-    s_window.dialog.displayed = 0;
+    s_test_window.dialog.displayed = 0;
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     // no question that waits, then one asked, then one whose dialog does not open
     s_question_waits = 0;
@@ -1943,33 +2022,33 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     s_question_waits = 1;
     rights_asked();
-    TEST_ASSERT_TRUE(s_window.rights_asked);
+    TEST_ASSERT_TRUE(s_test_window.rights_asked);
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    s_window.rights_asked = 0;
-    s_window.preferences_view.preferences.displayed = 1;
-    s_window.preferences_view.preferences.focused = 1;
+    s_test_window.rights_asked = 0;
+    s_test_window.preferences_view.preferences.displayed = 1;
+    s_test_window.preferences_view.preferences.focused = 1;
     rights_asked();
-    TEST_ASSERT_TRUE(s_window.rights_asked);
+    TEST_ASSERT_TRUE(s_test_window.rights_asked);
     TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
     TEST_ASSERT_EQUAL_STRING("wants the network", s_dialog_body);
     // the dialog over the main window where Preferences do not have the keys
-    s_window.rights_asked = 0;
-    s_window.preferences_view.preferences.focused = 0;
+    s_test_window.rights_asked = 0;
+    s_test_window.preferences_view.preferences.focused = 0;
     rights_asked();
     TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
-    s_window.rights_asked = 0;
+    s_test_window.rights_asked = 0;
     s_dialog_opens = 0;
     rights_asked();
-    TEST_ASSERT_FALSE(s_window.rights_asked);
+    TEST_ASSERT_FALSE(s_test_window.rights_asked);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, s_rights_answer);
 }
 
 // the dialog ended with `type` and `button`, then the right's answer taken
 static void rights_answered(int asked, unsigned int type, unsigned int button)
 {
-    s_window.rights_asked = asked;
-    s_window.dialog_answer = (DialogChange){type, button};
-    window_rights_answered(&(GuiWindowCtx){.window = &s_window});
+    s_test_window.rights_asked = asked;
+    s_test_window.dialog_answer = (DialogChange){type, button};
+    window_rights_answered(&(GuiWindowCtx){.window = &s_test_window});
 }
 
 void test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked(void)
@@ -1990,7 +2069,7 @@ void test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked(void)
 // the Run pane's command `name` with `count` words at `words`: what the call returns
 static int jobs_ran(const char *name, const char *const *words, unsigned int count)
 {
-    return window_jobs_run(&(GuiWindowCtx){.window = &s_window, .name = name, .words = words, .count = count});
+    return window_jobs_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
 }
 
 void test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all(void)

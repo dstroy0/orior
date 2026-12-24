@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_window_tabs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/gui/src/window_tabs.c
+// ui/gui/src/window.c
 //
 // The window of the case is zeros, and no part of it draws. The file on display and its language are stand-ins that
 // the case sets. The menus' items are records of the case
@@ -58,13 +58,13 @@ static int language_given(const PluginsLanguagesPathCfg *args)
 static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
 // the key of the view on display, NULL for none, and the count of its changes against the last commit
-static const char *s_displayed_key;
+static const char *s_key_given;
 static unsigned int s_change_count;
 
 static const char *displayed_key_given(const GuiWindowCtx *args)
 {
     (void)args;
-    return s_displayed_key;
+    return s_key_given;
 }
 
 static int changes_given(const CliChangeCfg *args)
@@ -83,19 +83,44 @@ static int tab_changed_given(const GuiWindowCtx *args)
 }
 
 // the source compiled here, with the case's window, file on display, languages and changes
-#define g_window s_test_window
-#define window_displayed_place displayed_place_given
-#define window_displayed_key displayed_key_given
-#define window_tab_changed tab_changed_given
+#define s_window s_test_window
+// A stand-in of a function of the window has the name of that function. The macro gives the function of the source
+// another name. A call of the source has its function in parentheses, and thus it reaches the stand-in
+static int(window_displayed_place)(const GuiWindowCtx *args);
+static const char *(window_displayed_key)(const GuiWindowCtx *args);
+static int(window_tab_changed)(const GuiWindowCtx *args);
+
+#define window_displayed_place(args_) window_displayed_place_source(args_)
+#define window_displayed_key(args_) window_displayed_key_source(args_)
+#define window_tab_changed(args_) window_tab_changed_source(args_)
 #define plugins_languages_path s_test_languages
 #define cli_document_change s_test_changes
-#include "ui/gui/src/window_tabs.c"
-#undef g_window
+#undef EMBED_CALL
+#define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
+#include "ui/gui/src/window.c"
+#undef s_window
 #undef window_displayed_place
 #undef window_displayed_key
 #undef window_tab_changed
 #undef plugins_languages_path
 #undef cli_document_change
+#undef EMBED_CALL
+#define EMBED_CALL(entry_, ArgsType_, ...) entry_(&(ArgsType_){__VA_ARGS__})
+
+static int window_displayed_place(const GuiWindowCtx *args)
+{
+    return displayed_place_given(args);
+}
+
+static const char *window_displayed_key(const GuiWindowCtx *args)
+{
+    return displayed_key_given(args);
+}
+
+static int window_tab_changed(const GuiWindowCtx *args)
+{
+    return tab_changed_given(args);
+}
 
 void setUp(void)
 {
@@ -103,7 +128,7 @@ void setUp(void)
     memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
     s_test_window = &s_window;
     s_displayed_path = NULL;
-    s_displayed_key = NULL;
+    s_key_given = NULL;
     s_change_count = 0u;
 }
 
@@ -170,7 +195,7 @@ void test_an_item_that_needs_changes_is_on_where_the_view_on_display_has_changes
 {
     const CommandLineItem item = item_needing("changes");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    s_displayed_key = "notes.txt";
+    s_key_given = "notes.txt";
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_change_count = 2u;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
@@ -180,11 +205,11 @@ void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_th
 {
     const CommandLineItem item = item_needing("changes");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    g_window_work.open = &gui_diffview_table;
+    s_window.work.open = &gui_diffview_table;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    g_window_work.open = &gui_mergeview_table;
+    s_window.work.open = &gui_mergeview_table;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    g_window_work.open = NULL;
+    s_window.work.open = NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 
@@ -192,11 +217,11 @@ void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_
 {
     const CommandLineItem item = item_needing("compares");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
-    g_window_work.open = &gui_diffview_table;
+    s_window.work.open = &gui_diffview_table;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    g_window_work.open = &gui_mergeview_table;
+    s_window.work.open = &gui_mergeview_table;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
-    g_window_work.open = NULL;
+    s_window.work.open = NULL;
     TEST_ASSERT_TRUE(window_item_disabled(&item));
 }
 

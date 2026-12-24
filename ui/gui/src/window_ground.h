@@ -11,7 +11,7 @@
 typedef struct GuiGroundCfg GuiGroundCfg;
 
 // The call that wakes the window's thread, set as the window starts. The end of a paint calls it. NULL wakes nothing
-extern void (*g_window_woken)(void);
+void gui_ground_waking(void (*woken)(void));
 
 // The ground `ground` ticked on the window's thread with the colors of `palette`. A ground whose clock reached its next
 // draw sends a paint to the grounds' thread. A ground with no next raster draws on the window's thread. The result is 1

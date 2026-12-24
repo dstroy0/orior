@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_menus.c: the menu bar of r2d, on the thread of the window. It is the menu bar of tab (ui/gui/src/menubar.h) over
 // the catalog of r2d (commands.json), with the titles of the Unity editor. The calls stand in the order of tab
-// (window_input.c, window_step.c, window_pointer.c and window_tabs.c in ui/gui/src).
+// (window.c, window.c, window.c and window.c in ui/gui/src).
 //
 // A press on a title opens its menu, and a press on a row runs its command. A press on neither closes each open menu.
 // A right press on the Hierarchy opens the menu of the row at the pointer, as in the Unity editor.

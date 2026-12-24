@@ -21,7 +21,7 @@ The fault did not come in 10 runs of the program alone, nor in 8 under gdb. The 
 ### A tab's command of the door takes the view's key, not the file's path
 
 `imp tab tab-group <file> [group]` and the other rows of the Tab popup name `<file>`. The window finds the tab by its
-view's key in `window_tab_at`, `ui/gui/src/window_tabs.c:1089`. The key is `window:` and the path under the tree, as
+view's key in `window_tab_at`, `ui/gui/src/window.c`. The key is `window:` and the path under the tree, as
 `ui/cli/src/editor/view_files.c:166` writes it. A path alone, as `imp tab tab-group ui/a.c pair` gives it, finds no tab.
 The window then does nothing and says nothing. The sweep's forms pass a path, and they report such a run as ran.
 

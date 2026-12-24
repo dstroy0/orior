@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // viewpanels.c: the layout, the drawing and the drags of the panels of the views of r2d (viewpanels.h). The drag of a
-// size copies the one of the terminal of tab (window_terminal_drag in ui/gui/src/window_input.c). The look of a tab
+// size copies the one of the terminal of tab (window_terminal_drag in ui/gui/src/window.c). The look of a tab
 // copies the row of the tabs of tab (ui/gui/src/tabs.c). A tab stands on its own ground, with a line along its top
 #include "viewpanels.h"
 

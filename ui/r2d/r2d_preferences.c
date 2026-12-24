@@ -178,7 +178,7 @@ EMBED_INLINE R2d *r2d_of_preferences(const GuiPreferencesViewCfg *args)
 }
 
 // The opacities, less motion and the lattice taken from the settings. Where `on` is 1, a zoom or a color changed, and
-// the frame lays out again. The shape copies window_settings_layout of tab (ui/gui/src/window_preferences.c)
+// the frame lays out again. The shape copies window_settings_layout of tab (ui/gui/src/window.c)
 static void r2d_preferences_layout(const GuiPreferencesViewCfg *args)
 {
     R2d *const r2d = r2d_of_preferences(args);

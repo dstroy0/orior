@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_import.c: Import Spine Skeleton, the command `import-spine <json|skel>...` of r2d. Each word is the path of the
 // JSON or the binary of a skeleton of Spine, from the top of the tree. The files import in the order of the words
-// (r2d_import_file.c). Then r2d starts on the first skeleton that went, as tab starts it (ui/gui/src/window_r2d.c).
+// (r2d_import_file.c). Then r2d starts on the first skeleton that went, as tab starts it (ui/gui/src/window.c).
 //
 // A person who chooses the command with no path chooses the file in the picker of the system. The picker is on a thread
-// of its own, as the picker of tab is (ui/gui/src/window_runs.c), and the window answers while it is open.
+// of its own, as the picker of tab is (ui/gui/src/window.c), and the window answers while it is open.
 //
 // Here too is the open of a file from the tree, in an r2d of its own or in the window of tab
 #include "../../includes/servers/servers_internal.h"

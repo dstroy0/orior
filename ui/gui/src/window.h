@@ -15,6 +15,7 @@
 #include "../../../includes/window/tip.h"
 #include "../../../includes/window/top_menu.h"
 #include "../../../includes/window/window_calls.h"
+#include "../../../includes/window/work.h"
 #include "../../cli/src/command_line/view_layout.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "chrome.h"
@@ -265,13 +266,13 @@ typedef struct WindowWindow
     unsigned int dialog_owner;
     int dialog_held;
     DialogChange dialog_answer;
-    // The floated tool's system window (window_floated.c): the tool in it, SIDE_MENU_NONE for none. Its pane state
+    // The floated tool's system window (window.c): the tool in it, SIDE_MENU_NONE for none. Its pane state
     // is the tool's own in `panes`. Then the frame that its pane or the terminal draws in, and the terminal's screen
     // that a drag began in, one past it, 0 for none. Then its raster and the pixels that the raster has room for, and
     // its pointer. Then its client's size, the scale that the system draws it at, and whether it has the focus. Then
     // whether it owes a frame.
     //
-    // Last, what floats: a tool, or the view over the editor, or the preview (window_floated_view.c), one of
+    // Last, what floats: a tool, or the view over the editor, or the preview (window.c), one of
     // GUI_FLOATED_*. With the view or the preview, no tool floats. `floated_dragged` is 1 while a press of the left
     // button on the view holds, and GUI_FLOATED_HELD_RIGHT while a press of the right button holds
     int floated_tool;
@@ -414,6 +415,8 @@ typedef struct WindowWindow
     // the frames' line, the walk's line a step and a frame take's line. They are off until the interface's
     // `telemetry on`
     int telemetry;
+    // the view that shows over the editor, none while its table is NULL
+    Work work;
 } WindowWindow;
 
 // The double-click window and the pixels a press may move and still count. The caret's blink shows the caret for the
@@ -703,7 +706,7 @@ EMBED_TABLE_STORAGE CliWindowIconNs cli_window_icon EMBED_UNUSED = {
     .icon = gui_window_icon,
 };
 
-// The dialog's system window (window_dialog.c) is modal over the surface that owns it. A caller asks it with the
+// The dialog's system window (window.c) is modal over the surface that owns it. A caller asks it with the
 // texts and the surface that owns it. Where `held` is 1, the open interface command takes the answer. The answer is
 // the pressed button's label, or nothing for a close. Else `dialog_answer` keeps the answer for the caller. The
 // dialog shows one ask at a time and refuses a second ask while one shows.
@@ -806,7 +809,7 @@ EMBED_TABLE_STORAGE GuiWindowDialogNs gui_window_dialog_table EMBED_UNUSED = {
     .close = gui_window_dialog_close,
 };
 
-// The floated tool's system window (window_floated.c) shows one tool's pane beside the main window. The size its client
+// The floated tool's system window (window.c) shows one tool's pane beside the main window. The size its client
 // wants at the main window's scale comes first. Then its client takes the size at the scale the system draws it at.
 // Then an input in it, and where the pointer on the input is. Then what a pixel is on, written into `hits`, and its
 // frame drawn into its own raster. Then the tool goes back to the main window, as the system asks.

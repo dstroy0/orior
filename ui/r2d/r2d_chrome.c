@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_chrome.c: the chrome of r2d, on the thread of the window. R2d holds one GuiChrome, as tab does, and makes the
-// calls of tab in the order of tab (ui/gui/src/window.c, window_step.c, window_input.c and thread.c). The frame holds
+// calls of tab in the order of tab (ui/gui/src/window.c, window.c, window.c and thread.c). The frame holds
 // one view alone, with no tools in the bar. The bar, the strip and the status bar always show, as in the Unity editor.
 // The menu bar stands in the bar (r2d_menus.c), and the toolbar in the row under it (r2d_toolbar.c).
 //
@@ -101,7 +101,7 @@ int r2d_chrome_begun(const R2dCfg *args)
     r2d->pointer_shape_sent = POINTER_SHAPES;
     r2d->pointer_shown_sent = 0;
     r2d->pointer_sent = NULL;
-    g_window_woken = r2d_ground_painted;
+    gui_ground_waking(r2d_ground_painted);
     menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled});
     return r2d_preferences_begun(args);
 }
@@ -110,7 +110,7 @@ void r2d_chrome_ended(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     // no paint wakes the window as the chrome lets its rasters go
-    g_window_woken = NULL;
+    gui_ground_waking(NULL);
     r2d_preferences_ended(args);
     EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &r2d->chrome, .time_ms = clock_milliseconds());
     EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg, .framebuffer = &r2d->framebuffer);
@@ -297,7 +297,7 @@ int r2d_chrome_pressed(const R2dCfg *args)
     return 1;
 }
 
-// The undo or the redo that `name` names, sent to the view as a key, as the keys of tab send it (window_step.c). 1, or
+// The undo or the redo that `name` names, sent to the view as a key, as the keys of tab send it (window.c). 1, or
 // 0 with the reason said
 static int r2d_view_stepped(R2d *r2d, const char *name)
 {
@@ -312,7 +312,7 @@ static int r2d_view_stepped(R2d *r2d, const char *name)
     return 1;
 }
 
-// The view written to its file, as tab saves a tab (window_tabs.c). 1, or 0 with the reason said
+// The view written to its file, as tab saves a tab (window.c). 1, or 0 with the reason said
 static int r2d_view_saved(R2d *r2d)
 {
     char reason[ERR_MSG_MAX_LEN];
@@ -447,7 +447,7 @@ void r2d_chrome_tip_cleared(const R2dCfg *args)
         r2d->owed;
 }
 
-// The tip for the pointer at x, y, as the tips of tab are (ui/gui/src/window_input.c). A tool of the strip shows the
+// The tip for the pointer at x, y, as the tips of tab are (ui/gui/src/window.c). A tool of the strip shows the
 // label and the keys of its command at the right of its button. A control shows its name over it, and the eye in the
 // bar shows the name of the program over it. No tip shows elsewhere
 static void r2d_tip_pointed(R2d *r2d, int x, int y)

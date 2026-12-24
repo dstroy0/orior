@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_window_edit.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/gui/src/window_edit.c
+// ui/gui/src/window.c
 //
 // The window of the case is zeros, and no part of it draws. The tree's top and the notices are stand-ins. The top is
 // none, as a window with no tree has none, and a notice is kept to read
@@ -31,17 +31,17 @@ static void notice_given(const NoticesCfg *args)
 
 #define command_line_root root_given
 #define notice_post notice_given
-#include "ui/gui/src/window_edit.c"
+#include "ui/gui/src/window.c"
 #undef command_line_root
 #undef notice_post
 
-static WindowWindow s_window;
+static WindowWindow s_test_window;
 
 // the file command `name` run with the `count` words `words`: what it answers
 static int file_ran(const char *name, const char *const *words, unsigned int count)
 {
     s_notice[0] = '\0';
-    return EMBED_CALL(window_file_run, GuiWindowCtx, .window = &s_window, .name = name, .words = words,
+    return EMBED_CALL(window_file_run, GuiWindowCtx, .window = &s_test_window, .name = name, .words = words,
                       .count = count);
 }
 

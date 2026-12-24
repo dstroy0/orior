@@ -8,7 +8,8 @@
 // writes the table. One worker thread takes the paints in the order of the table, as scripts_panels.c takes its
 // presses. It wakes the window at the end of each paint
 #include "../../../includes/job_ring/job_ring.h"
-#include "window_internal.h"
+#include "../../../includes/system_calls/system_calls.h"
+#include "window_ground.h"
 
 // the grounds that paint: the window's own, Preferences' and the dialog's
 #define WINDOW_GROUNDS 3u
@@ -38,7 +39,8 @@ static JobRing s_ground_jobs = JOB_RING_INIT(s_ground_jobs);
 static Wake s_ground_asked = WAKE_INIT;
 static Wake s_ground_painted = WAKE_INIT;
 static Thread s_ground_worker;
-void (*g_window_woken)(void);
+// the call that wakes the window's thread, or NULL
+static void (*s_ground_woken)(void);
 
 // One call of the paints as a job: the paint that goes in or comes out, the result, and 1 where the call starts the
 // worker
@@ -163,11 +165,16 @@ static void window_ground_work(void *context)
                        .elapsed_ms = job.paint.elapsed_ms, .deep = job.paint.deep);
         job_ring_run(&s_ground_jobs, window_ground_ended_job, &job);
         EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_ground_painted);
-        if (g_window_woken != NULL)
+        if (s_ground_woken != NULL)
         {
-            g_window_woken();
+            s_ground_woken();
         }
     }
+}
+
+void gui_ground_waking(void (*woken)(void))
+{
+    s_ground_woken = woken;
 }
 
 int gui_ground_tick(const GuiGroundCfg *args)
@@ -228,18 +235,6 @@ int gui_ground_shown(const GuiGroundCfg *args)
     EMBED_CALL(background_paint_table.shown, BackgroundPaintCfg, .background_fill = ground,
                .next_draw_ms = job.paint.next_draw_ms);
     return 1;
-}
-
-void window_ground_step(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    window->pending =
-        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->chrome.background_fill) || window->pending;
-    window->preferences_view.pending =
-        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->preferences_view.ground) ||
-        window->preferences_view.pending;
-    window->dialog_pending =
-        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->dialog_ground) || window->dialog_pending;
 }
 
 void gui_ground_settled(const GuiGroundCfg *args)

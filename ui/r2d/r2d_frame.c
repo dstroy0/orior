@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_frame.c: the frames of r2d, on the thread of the window. The menus take an input first (r2d_menus.c), and then
 // the chrome (r2d_chrome.c). An input that the chrome does not take goes to the skeleton view as the floated view of
-// tab routes it (ui/gui/src/window_floated_view.c). A key that the view passes runs its command of the catalog of r2d.
+// tab routes it (ui/gui/src/window.c). A key that the view passes runs its command of the catalog of r2d.
 //
 // Each frame runs the commands of the door, and asks the baker for the sheet where the text or the art changed. The
 // baker bakes on a thread of its own, and the editor shows the last sheet until the new one is there. Then the frame
 // steps the editor and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's
-// parts over them, in the order of tab (ui/gui/src/window_step.c). Then the window of Preferences follows
+// parts over them, in the order of tab (ui/gui/src/window.c). Then the window of Preferences follows
 // (r2d_preferences.c). Last it tells the pacer the next wake
 #include "../cli/src/editor/files.h"
 #include "r2d.h"
@@ -253,7 +253,7 @@ void r2d_released(const R2dCfg *args)
 }
 
 // A key that the view passes runs the command of its item in the catalog of r2d, as the keys of tab do
-// (window_step.c)
+// (window.c)
 static void r2d_key_passed(R2d *r2d, const char *name)
 {
     CommandLineItem item;
@@ -319,7 +319,7 @@ static void r2d_input(const EachInputCfg *args)
         (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = (input->type == INPUT_LEFT) ? NULL : input);
         EMBED_CALL(r2d_pointer_sent, R2dCfg, .r2d = r2d);
     }
-    // a press or a key takes the tip away, as in tab (ui/gui/src/window_input.c)
+    // a press or a key takes the tip away, as in tab (ui/gui/src/window.c)
     if ((input->type == INPUT_DOWN) || (input->type == INPUT_KEY))
     {
         EMBED_CALL(r2d_chrome_tip_cleared, R2dCfg, .r2d = r2d);
