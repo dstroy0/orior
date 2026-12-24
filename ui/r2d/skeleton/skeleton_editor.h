@@ -46,6 +46,8 @@
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
 #include "../sheets/sheets.h"
+#include "skeleton_curves.h"
+#include "skeleton_filter.h"
 #include "skeleton_tree_row.h"
 
 typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
@@ -811,11 +813,8 @@ typedef struct
     float pointer[2];
 } R2dSkeletonWeightsShown;
 
-// The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
-// records whose dots each set where the Graph shows each bone
-#define R2D_SKELETON_GRAPH_ROWS 256u
-#define R2D_SKELETON_GRAPH_KEYS 4096u
-#define R2D_SKELETON_GRAPH_POINTS 32768u
+// the curves of the Graph whose dots stay set at most, and the most records whose dots each set where it shows each
+// bone
 #define R2D_SKELETON_GRAPH_SHOWN 64u
 #define R2D_SKELETON_GRAPH_FEW 4u
 
@@ -838,85 +837,6 @@ typedef struct
 #define R2D_SKELETON_FAVOR_SETUP 8u
 #define R2D_SKELETON_FAVOR_STORE 9u
 #define R2D_SKELETON_FAVOR_MODES 10u
-
-// The filters of the Graph and of the Dopesheet, in the order of their words in the menu of Spine. Translate, Scale and
-// Shear each hold their X and their Y. Current tool holds the bone transform of the tool of the main toolbar. ALL holds
-// each filter
-#define R2D_SKELETON_FILTER_ROTATE 0u
-#define R2D_SKELETON_FILTER_TRANSLATE 1u
-#define R2D_SKELETON_FILTER_TRANSLATE_X 2u
-#define R2D_SKELETON_FILTER_TRANSLATE_Y 3u
-#define R2D_SKELETON_FILTER_SCALE 4u
-#define R2D_SKELETON_FILTER_SCALE_X 5u
-#define R2D_SKELETON_FILTER_SCALE_Y 6u
-#define R2D_SKELETON_FILTER_SHEAR 7u
-#define R2D_SKELETON_FILTER_SHEAR_X 8u
-#define R2D_SKELETON_FILTER_SHEAR_Y 9u
-#define R2D_SKELETON_FILTER_TOOL 10u
-#define R2D_SKELETON_FILTER_RGBA 11u
-#define R2D_SKELETON_FILTER_RGB 12u
-#define R2D_SKELETON_FILTER_ALPHA 13u
-#define R2D_SKELETON_FILTER_ATTACH 14u
-#define R2D_SKELETON_FILTER_DEFORM 15u
-#define R2D_SKELETON_FILTER_EVENT 16u
-#define R2D_SKELETON_FILTER_DRAWORDER 17u
-#define R2D_SKELETON_FILTER_IK 18u
-#define R2D_SKELETON_FILTER_TRANSFORM 19u
-#define R2D_SKELETON_FILTER_PATH 20u
-#define R2D_SKELETON_FILTER_PHYSICS 21u
-#define R2D_SKELETON_FILTERS 22u
-#define R2D_SKELETON_FILTER_ALL ((1u << R2D_SKELETON_FILTERS) - 1u)
-
-// A row of the Graph: its kind, one of REDDO2D_DOPESHEET_*, where a row of a timeline is one curve. Then 1 where its
-// dot is on, else 0. Then the line of the statement of its record, or of the first key of its curve, from 1.
-//
-// A curve then holds its timeline, its place among the curves of its key, and the count of those curves. The place of
-// its first point and the count of its points follow. Then come the place of its first key and the count of its keys.
-// Then come the name that it shows, and the whole name of its record, empty for the overview. The same curve in the
-// store of the Graph comes next: the place of its first point, and the count of its points, 0 for none. Last come the
-// values of the curve at rest, in the units of its keys: the default of Spine, then the setup pose (skeleton.h)
-typedef struct
-{
-    unsigned int kind;
-    unsigned int shown;
-    unsigned int line;
-    unsigned int timeline;
-    unsigned int value;
-    unsigned int curves;
-    unsigned int first_point;
-    unsigned int points;
-    unsigned int first_key;
-    unsigned int keys;
-    char name[REDDO2D_CHAIN_BYTES];
-    char record[REDDO2D_CHAIN_BYTES];
-    unsigned int stored_first;
-    unsigned int stored_points;
-    float rest[2];
-} R2dSkeletonGraphRow;
-
-// a point of a curve of the Graph: its frame and its value
-typedef struct
-{
-    float frame;
-    float value;
-} R2dSkeletonGraphPoint;
-
-// A key of a curve of the Graph: its frame, its value, and the line of its statement from 1. Then 1 where the selection
-// holds it, and 1 where it has the handles of a bezier. Then come the frame and the value of the handle out of the
-// key, then those of the handle into the next key. Then comes the curve of the key, REDDO2D_CURVE_*. Last come the
-// states of its handles, automatic and separate
-typedef struct
-{
-    float frame;
-    float value;
-    unsigned int line;
-    unsigned int selected;
-    unsigned int handled;
-    float handles[4];
-    unsigned int curve;
-    unsigned int automatic;
-    unsigned int separate;
-} R2dSkeletonGraphKey;
 
 // The paperclip icon of an attachment in the tree. First comes a row with no icon. Then comes an attachment that its
 // `slot` hides, and last the attachment that its `slot` shows

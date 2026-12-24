@@ -871,21 +871,6 @@ typedef struct
     unsigned char carried[R2D_SKELETON_EDITOR_SHEET_KEYS];
 } SkeletonKeysTake;
 
-// The tables that a trace of the Graph fills: its rows, its keys and its points, each with its count
-typedef struct
-{
-    R2dSkeletonGraphRow *rows;
-    unsigned int *rows_count;
-    R2dSkeletonGraphKey *keys;
-    unsigned int *key_count;
-    R2dSkeletonGraphPoint *points;
-    unsigned int *point_count;
-} SkeletonGraphOut;
-
-// Each curve of each bone, slot and constraint of the animation `animation` of `skeleton` traced into `out`, as the
-// Graph traces its curves. A full table keeps what fits (skeleton_editor.c)
-static void skeleton_editor_graph_traced(const Reddo2dSkeleton *skeleton, unsigned int animation,
-                                         const SkeletonGraphOut *out);
 // Each row of a curve of the Graph given the points of the same curve in the store: their place and their count.
 // A store of another animation gives none (skeleton_editor.c)
 static void skeleton_editor_store_matched(void);
@@ -1620,6 +1605,8 @@ static double skeleton_editor_handle_reached(const float *key, const float *orig
 // The mask of the filters of the view `foot` at the foot, the bits of R2D_SKELETON_FILTER_*
 // (skeleton_editor.c)
 static unsigned int skeleton_editor_filter_mask(unsigned int foot);
+// the filters of the view `foot` at the foot, with the tool of the main toolbar (skeleton_editor.c)
+static R2dSkeletonFilter skeleton_editor_filter_read(unsigned int foot);
 // 1 where the filters of the view `foot` at the foot show the curve `value` of the row of a timeline `sheet`
 // (skeleton_editor.c)
 static int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *sheet,
@@ -4521,15 +4508,21 @@ static int store_order(const void *left, const void *right)
 static void store_used(const Reddo2dSkeleton *skeleton, void *context)
 {
     StoreCurves *const curves = (StoreCurves *)context;
-    const SkeletonGraphOut out = {curves->rows,       &curves->rows_count, curves->keys,
-                                  &curves->key_count, curves->points,      &curves->point_count};
     curves->rows_count = 0u;
     curves->key_count = 0u;
     curves->point_count = 0u;
     const unsigned int animation = skeleton_editor_animation_found(skeleton);
     if (animation != REDDO2D_NONE)
     {
-        skeleton_editor_graph_traced(skeleton, animation, &out);
+        const R2dSkeletonCurvesCount traced =
+            EMBED_CALL(r2d_skeleton_curves.traced, R2dSkeletonCurvesCfg, .skeleton_read = skeleton,
+                       .animation = animation, .filter = skeleton_editor_filter_read(R2D_SKELETON_EDITOR_GRAPH),
+                       .key_kept = skeleton_editor_active_kept, .sheet_rows = R2D_SKELETON_EDITOR_SHEET_ROWS,
+                       .sheet_keys = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_out = curves->rows, .keys_out = curves->keys,
+                       .points_out = curves->points, .owner = g_skeleton_owner);
+        curves->rows_count = traced.rows;
+        curves->key_count = traced.keys;
+        curves->point_count = traced.points;
     }
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < curves->rows_count; at += 1u)
@@ -11324,116 +11317,30 @@ static int skeleton_editor_loop_range(unsigned int *start_out, unsigned int *end
 //
 // The editor keeps the bits that the mask leaves out, so that the mask of a new editor holds each filter
 
-// the bit of each filter of R2D_SKELETON_FILTER_*
-#define FILTER_BIT(filter_) (1u << R2D_SKELETON_FILTER_##filter_)
-// the timelines that a curve has, from REDDO2D_TIMELINE_ROTATE to REDDO2D_TIMELINE_EVENT
-#define FILTER_TIMELINES (REDDO2D_TIMELINE_EVENT + 1u)
-
-_Static_assert(R2D_SKELETON_FILTERS <= 32u, "the bits of the filters must fit in one unsigned int");
-_Static_assert((REDDO2D_TOOL_ROTATE == 0u) && (REDDO2D_TOOL_TRANSLATE == 1u) && (REDDO2D_TOOL_SCALE == 2u) &&
-                   (REDDO2D_TOOL_SHEAR == 3u) && (REDDO2D_CONSTRAINT_IK == 0u) &&
-                   (REDDO2D_CONSTRAINT_TRANSFORM == 1u) && (REDDO2D_CONSTRAINT_PATH == 2u) &&
-                   (REDDO2D_CONSTRAINT_PHYSICS == 3u),
-               "the tables of the tools and of the kinds of constraint keep their order");
-
-// The bits of each filter of the menu. Translate, Scale and Shear hold the bits of their X and of their Y
-static const unsigned int s_filter_bits[R2D_SKELETON_FILTERS] = {
-    FILTER_BIT(ROTATE),
-    FILTER_BIT(TRANSLATE_X) | FILTER_BIT(TRANSLATE_Y),
-    FILTER_BIT(TRANSLATE_X),
-    FILTER_BIT(TRANSLATE_Y),
-    FILTER_BIT(SCALE_X) | FILTER_BIT(SCALE_Y),
-    FILTER_BIT(SCALE_X),
-    FILTER_BIT(SCALE_Y),
-    FILTER_BIT(SHEAR_X) | FILTER_BIT(SHEAR_Y),
-    FILTER_BIT(SHEAR_X),
-    FILTER_BIT(SHEAR_Y),
-    FILTER_BIT(TOOL),
-    FILTER_BIT(RGBA),
-    FILTER_BIT(RGB),
-    FILTER_BIT(ALPHA),
-    FILTER_BIT(ATTACH),
-    FILTER_BIT(DEFORM),
-    FILTER_BIT(EVENT),
-    FILTER_BIT(DRAWORDER),
-    FILTER_BIT(IK),
-    FILTER_BIT(TRANSFORM),
-    FILTER_BIT(PATH),
-    FILTER_BIT(PHYSICS),
-};
-
-// The bit of the first curve of each timeline and of each curve after it. 0 shows the curve at all times. A mix
-// takes the bit of the kind of its constraint
-static const unsigned int s_filter_curve[FILTER_TIMELINES][2] = {
-    [REDDO2D_TIMELINE_ROTATE] = {FILTER_BIT(ROTATE), FILTER_BIT(ROTATE)},
-    [REDDO2D_TIMELINE_TRANSLATE] = {FILTER_BIT(TRANSLATE_X), FILTER_BIT(TRANSLATE_Y)},
-    [REDDO2D_TIMELINE_TRANSLATE_X] = {FILTER_BIT(TRANSLATE_X), FILTER_BIT(TRANSLATE_X)},
-    [REDDO2D_TIMELINE_TRANSLATE_Y] = {FILTER_BIT(TRANSLATE_Y), FILTER_BIT(TRANSLATE_Y)},
-    [REDDO2D_TIMELINE_SCALE] = {FILTER_BIT(SCALE_X), FILTER_BIT(SCALE_Y)},
-    [REDDO2D_TIMELINE_SCALE_X] = {FILTER_BIT(SCALE_X), FILTER_BIT(SCALE_X)},
-    [REDDO2D_TIMELINE_SCALE_Y] = {FILTER_BIT(SCALE_Y), FILTER_BIT(SCALE_Y)},
-    [REDDO2D_TIMELINE_SHEAR] = {FILTER_BIT(SHEAR_X), FILTER_BIT(SHEAR_Y)},
-    [REDDO2D_TIMELINE_SHEAR_X] = {FILTER_BIT(SHEAR_X), FILTER_BIT(SHEAR_X)},
-    [REDDO2D_TIMELINE_SHEAR_Y] = {FILTER_BIT(SHEAR_Y), FILTER_BIT(SHEAR_Y)},
-    [REDDO2D_TIMELINE_ATTACHMENT] = {FILTER_BIT(ATTACH), FILTER_BIT(ATTACH)},
-    [REDDO2D_TIMELINE_RGBA] = {FILTER_BIT(RGBA), FILTER_BIT(RGBA)},
-    [REDDO2D_TIMELINE_RGB] = {FILTER_BIT(RGB), FILTER_BIT(RGB)},
-    [REDDO2D_TIMELINE_ALPHA] = {FILTER_BIT(ALPHA), FILTER_BIT(ALPHA)},
-    [REDDO2D_TIMELINE_RGBA2] = {FILTER_BIT(RGBA), FILTER_BIT(RGBA)},
-    [REDDO2D_TIMELINE_RGB2] = {FILTER_BIT(RGB), FILTER_BIT(RGB)},
-    [REDDO2D_TIMELINE_DRAWORDER] = {FILTER_BIT(DRAWORDER), FILTER_BIT(DRAWORDER)},
-    [REDDO2D_TIMELINE_POSITION] = {FILTER_BIT(PATH), FILTER_BIT(PATH)},
-    [REDDO2D_TIMELINE_SPACING] = {FILTER_BIT(PATH), FILTER_BIT(PATH)},
-    [REDDO2D_TIMELINE_INERTIA] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
-    [REDDO2D_TIMELINE_STRENGTH] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
-    [REDDO2D_TIMELINE_DAMPING] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
-    [REDDO2D_TIMELINE_MASS] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
-    [REDDO2D_TIMELINE_WIND] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
-    [REDDO2D_TIMELINE_GRAVITY] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
-    [REDDO2D_TIMELINE_RESET] = {FILTER_BIT(PHYSICS), FILTER_BIT(PHYSICS)},
-    [REDDO2D_TIMELINE_DEFORM] = {FILTER_BIT(DEFORM), FILTER_BIT(DEFORM)},
-    [REDDO2D_TIMELINE_SEQUENCE] = {FILTER_BIT(ATTACH), FILTER_BIT(ATTACH)},
-    [REDDO2D_TIMELINE_EVENT] = {FILTER_BIT(EVENT), FILTER_BIT(EVENT)},
-};
-
-// the bit of a mix for each kind of constraint, in the order of REDDO2D_CONSTRAINT_*
-static const unsigned int s_filter_mix[4] = {FILTER_BIT(IK), FILTER_BIT(TRANSFORM), FILTER_BIT(PATH),
-                                             FILTER_BIT(PHYSICS)};
-
-// The bits of the bone transform of each tool, in the order of REDDO2D_TOOL_*, then the Pose tool. The Pose tool turns
-// and translates
-static const unsigned int s_filter_tool[R2D_SKELETON_TOOL_POSE + 1u] = {
-    FILTER_BIT(ROTATE), FILTER_BIT(TRANSLATE_X) | FILTER_BIT(TRANSLATE_Y), FILTER_BIT(SCALE_X) | FILTER_BIT(SCALE_Y),
-    FILTER_BIT(SHEAR_X) | FILTER_BIT(SHEAR_Y), FILTER_BIT(ROTATE) | FILTER_BIT(TRANSLATE_X) | FILTER_BIT(TRANSLATE_Y)};
-
 static unsigned int skeleton_editor_filter_mask(unsigned int foot)
 {
     // the view at the foot is 0 or 1, and the mask keeps it inside the table
     return R2D_SKELETON_FILTER_ALL & ~s_skeleton_editor.filter_out[foot & 1u];
 }
 
+// the filters of the view `foot` at the foot, with the tool of the main toolbar
+static R2dSkeletonFilter skeleton_editor_filter_read(unsigned int foot)
+{
+    return (R2dSkeletonFilter){.on = s_skeleton_editor.filtering[foot & 1u],
+                               .mask = skeleton_editor_filter_mask(foot),
+                               .tool = s_skeleton_editor.tool};
+}
+
 unsigned int r2d_skeleton_filter_bits(const R2dSkeletonEditorCfg *args)
 {
-    return (args->at < R2D_SKELETON_FILTERS) ? s_filter_bits[args->at] : 0u;
+    return EMBED_CALL(r2d_skeleton_filter_row.bits, R2dSkeletonFilterRowCfg, .at = args->at);
 }
 
 static int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *sheet,
                                          unsigned int value, unsigned int foot)
 {
-    const SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int timeline = (sheet->timeline < FILTER_TIMELINES) ? sheet->timeline : REDDO2D_TIMELINE_INHERIT;
-    const unsigned int index = REDDO2D_SKELETON_INDEX(sheet->target);
-    const int constraint =
-        (REDDO2D_SKELETON_KIND(sheet->target) == REDDO2D_SKELETON_CONSTRAINT) && (index < skeleton->count.constraints);
-    // a kind of constraint is less than 4, and the mask keeps it inside the table
-    const unsigned int mix = constraint ? s_filter_mix[skeleton->constraints[index].kind & 3u] : 0u;
-    const unsigned int bit =
-        (timeline == REDDO2D_TIMELINE_MIX) ? mix : s_filter_curve[timeline][(unsigned int)(value != 0u)];
-    const unsigned int mask = skeleton_editor_filter_mask(foot);
-    // a tool past the table takes the bits of the Pose tool
-    const unsigned int picked = (editor->tool < R2D_SKELETON_TOOL_POSE) ? editor->tool : R2D_SKELETON_TOOL_POSE;
-    const unsigned int tool = ((mask & FILTER_BIT(TOOL)) != 0u) ? s_filter_tool[picked] : 0u;
-    return !editor->filtering[foot & 1u] || (bit == 0u) || ((bit & (mask | tool)) != 0u);
+    return EMBED_CALL(r2d_skeleton_filter_row.passed, R2dSkeletonFilterRowCfg, .skeleton_read = skeleton,
+                      .sheet = sheet, .value = value, .filter = skeleton_editor_filter_read(foot));
 }
 
 void r2d_skeleton_filter_opened(const R2dSkeletonEditorCfg *args)
@@ -12213,184 +12120,6 @@ static void skeleton_editor_graph_selected(void)
     }
 }
 
-// The curve `value` of the row of a timeline `sheet` put as a row of the Graph, with its keys and its points at the
-// frames of `skeleton`. The curves go first into `keys` and `points`, cells of the room of the editor. The row goes
-// into the tables of `out`. A full table keeps the rows, the keys and the points that fit
-typedef struct
-{
-    const Reddo2dSkeleton *skeleton;
-    unsigned int animation;
-    const Reddo2dDopesheetRow *sheet;
-    const Reddo2dDopesheetKey *sheet_keys;
-    const char *record;
-    Reddo2dGraphKey *keys;
-    Reddo2dGraphPoint *points;
-    const SkeletonGraphOut *out;
-} GraphCurve;
-
-static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigned int curves)
-{
-    const SkeletonGraphOut *const out = curve->out;
-    const Reddo2dDopesheetRow *const sheet = curve->sheet;
-    const unsigned int room = R2D_SKELETON_GRAPH_KEYS - *out->key_count;
-    if ((*out->rows_count >= R2D_SKELETON_GRAPH_ROWS) || (sheet->keys > room))
-    {
-        return;
-    }
-    const Reddo2dKey *const first = &curve->skeleton->keys[curve->sheet_keys[sheet->first].key];
-    unsigned int points = 0u;
-    (void)EMBED_CALL(reddo2d_graph.traced, Reddo2dGraphCfg, .skeleton_read = curve->skeleton,
-                     .keys_read = &curve->sheet_keys[sheet->first], .count = sheet->keys, .value = value,
-                     .keys_out = curve->keys, .points_out = curve->points,
-                     .points_room = R2D_SKELETON_GRAPH_POINTS - *out->point_count, .points_count_out = &points);
-    R2dSkeletonGraphRow *const row = &out->rows[*out->rows_count];
-    *row = (R2dSkeletonGraphRow){REDDO2D_DOPESHEET_TIMELINE, 0u,     first->line,     sheet->timeline, value, curves,
-                                 *out->point_count,          points, *out->key_count, sheet->keys,     "",    ""};
-    VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
-    (void)mmgr_line_put(&name, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = sheet->timeline));
-    const char *const part = EMBED_CALL(reddo2d_graph.name, Reddo2dGraphCfg, .skeleton_read = curve->skeleton,
-                                        .key_read = first, .value = value);
-    if (part[0] != '\0')
-    {
-        (void)mmgr_line_put(&name, " ");
-        (void)mmgr_line_put(&name, part);
-    }
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->record, .src = curve->record, .cap = REDDO2D_CHAIN_BYTES);
-    for (unsigned int setup = 0u; setup < 2u; setup += 1u)
-    {
-        float rest[REDDO2D_CURVES] = {0.0f};
-        EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = curve->skeleton, .key_read = first,
-                   .values_out = rest, .setup = (int)setup);
-        row->rest[setup] = rest[value];
-    }
-    // a time of an animation is a few minutes, and its frame is far inside a float
-    const float fps = (float)curve->skeleton->fps;
-    for (unsigned int at = 0u; at < points; at += 1u)
-    {
-        out->points[*out->point_count + at] =
-            (R2dSkeletonGraphPoint){(float)curve->points[at].time * fps, curve->points[at].value};
-    }
-    for (unsigned int at = 0u; at < sheet->keys; at += 1u)
-    {
-        const Reddo2dGraphKey *const key = &curve->keys[at];
-        out->keys[*out->key_count + at] =
-            (R2dSkeletonGraphKey){(float)key->time * fps,
-                                  key->value,
-                                  key->line,
-                                  0u,
-                                  key->handled,
-                                  {key->handles[0] * fps, key->handles[1], key->handles[2] * fps, key->handles[3]},
-                                  key->curve,
-                                  key->automatic,
-                                  key->separate};
-    }
-    *out->point_count += points;
-    *out->key_count += sheet->keys;
-    *out->rows_count += 1u;
-}
-
-// A row of the overview or of a record put as a row of the Graph, where the room holds it
-static void graph_row_put(const Reddo2dSkeleton *skeleton, unsigned int animation, const Reddo2dDopesheetRow *sheet,
-                          const SkeletonGraphOut *out)
-{
-    if (*out->rows_count >= R2D_SKELETON_GRAPH_ROWS)
-    {
-        return;
-    }
-    R2dSkeletonGraphRow *const row = &out->rows[*out->rows_count];
-    *row = (R2dSkeletonGraphRow){sheet->kind, 0u, sheet->line, REDDO2D_NONE, 0u, 0u, 0u, 0u, 0u, 0u, "", ""};
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
-               .src = EMBED_CALL(reddo2d_dopesheet.name, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
-                                 .animation = animation, .row = sheet),
-               .cap = REDDO2D_CHAIN_BYTES);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->record,
-               .src =
-                   EMBED_CALL(reddo2d_dopesheet.record, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .row = sheet),
-               .cap = REDDO2D_CHAIN_BYTES);
-    *out->rows_count += 1u;
-}
-
-// Each row of the Dopesheet of an expanded record put into the Graph: the overview, each expanded record, and each
-// curve of its timelines. The answer is the count of the records
-static unsigned int graph_rows_put(const GraphCurve *curve, const Reddo2dDopesheetRow *rows, unsigned int count)
-{
-    unsigned int records = 0u;
-    int expanded = 0;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        const Reddo2dDopesheetRow *const sheet = &rows[at];
-        expanded = (sheet->kind == REDDO2D_DOPESHEET_RECORD) ? (sheet->expanded != 0u) : expanded;
-        if ((sheet->kind == REDDO2D_DOPESHEET_OVERVIEW) || ((sheet->kind == REDDO2D_DOPESHEET_RECORD) && expanded))
-        {
-            graph_row_put(curve->skeleton, curve->animation, sheet, curve->out);
-            // a row of a record adds 1, and the overview adds 0
-            records += (unsigned int)(sheet->kind == REDDO2D_DOPESHEET_RECORD);
-            continue;
-        }
-        if ((sheet->kind != REDDO2D_DOPESHEET_TIMELINE) || !expanded)
-        {
-            continue;
-        }
-        const unsigned int curves =
-            EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = curve->skeleton,
-                       .key_read = &curve->skeleton->keys[curve->sheet_keys[sheet->first].key]);
-        const GraphCurve put = {
-            curve->skeleton,
-            curve->animation,
-            sheet,
-            curve->sheet_keys,
-            EMBED_CALL(reddo2d_dopesheet.record, Reddo2dDopesheetCfg, .skeleton_read = curve->skeleton, .row = sheet),
-            curve->keys,
-            curve->points,
-            curve->out};
-        for (unsigned int value = 0u; value < curves; value += 1u)
-        {
-            if (skeleton_editor_filter_passed(curve->skeleton, sheet, value, R2D_SKELETON_EDITOR_GRAPH))
-            {
-                graph_curve_put(&put, value, curves);
-            }
-        }
-    }
-    return records;
-}
-
-// The rows of the Dopesheet with the records of `places` expanded, put into the tables of `out`. Temporary cells at
-// the bounds of the editor hold them first. The answer is the count of the records, and 0 where a cell is not there
-static unsigned int graph_curves_made(const Reddo2dSkeleton *skeleton, unsigned int animation,
-                                      const unsigned int *places, unsigned int expansions, const SkeletonGraphOut *out)
-{
-    Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
-        (size_t)R2D_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
-    Reddo2dDopesheetKey *const sheet_keys = g_platform_guard->temporary_buf_alloc(
-        (size_t)R2D_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_skeleton_owner);
-    Reddo2dGraphKey *const keys = g_platform_guard->temporary_buf_alloc(
-        (size_t)R2D_SKELETON_GRAPH_KEYS * sizeof(Reddo2dGraphKey), g_skeleton_owner);
-    Reddo2dGraphPoint *const points = g_platform_guard->temporary_buf_alloc(
-        (size_t)R2D_SKELETON_GRAPH_POINTS * sizeof(Reddo2dGraphPoint), g_skeleton_owner);
-    unsigned int records = 0u;
-    if ((rows != NULL) && (sheet_keys != NULL) && (keys != NULL) && (points != NULL))
-    {
-        unsigned int rows_count = 0u;
-        unsigned int keys_count = 0u;
-        (void)EMBED_CALL(
-            reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .animation = animation,
-            .expanded = places, .expansions = expansions, .rows_out = rows, .rows_room = R2D_SKELETON_EDITOR_SHEET_ROWS,
-            .keys_out = sheet_keys, .keys_room = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
-            .keys_count_out = &keys_count, .owner = g_skeleton_owner, .key_kept = skeleton_editor_active_kept);
-        const GraphCurve curve = {skeleton, animation, NULL, sheet_keys, "", keys, points, out};
-        records = graph_rows_put(&curve, rows, rows_count);
-    }
-    void *const cells[4] = {points, keys, sheet_keys, rows};
-    for (unsigned int at = 0u; at < 4u; at += 1u)
-    {
-        if (cells[at] != NULL)
-        {
-            g_platform_guard->buf_release(cells[at], g_skeleton_owner);
-        }
-    }
-    return records;
-}
-
 static void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
@@ -12419,11 +12148,16 @@ static void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
         places[at] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, at);
     }
     places[0] = (target != REDDO2D_NONE) ? target : places[0];
-    const SkeletonGraphOut out = {editor->graph,        &editor->graph_rows,
-                                  editor->graph_keys,   &editor->graph_key_count,
-                                  editor->graph_points, &editor->graph_point_count};
-    const unsigned int records =
-        graph_curves_made(skeleton, animation, places, (target != REDDO2D_NONE) ? 1u : bones, &out);
+    const R2dSkeletonCurvesCount count =
+        EMBED_CALL(r2d_skeleton_curves.made, R2dSkeletonCurvesCfg, .skeleton_read = skeleton, .animation = animation,
+                   .places = places, .places_count = (target != REDDO2D_NONE) ? 1u : bones,
+                   .filter = skeleton_editor_filter_read(R2D_SKELETON_EDITOR_GRAPH),
+                   .key_kept = skeleton_editor_active_kept, .sheet_rows = R2D_SKELETON_EDITOR_SHEET_ROWS,
+                   .sheet_keys = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_out = editor->graph,
+                   .keys_out = editor->graph_keys, .points_out = editor->graph_points, .owner = g_skeleton_owner);
+    editor->graph_rows = count.rows;
+    editor->graph_key_count = count.keys;
+    editor->graph_point_count = count.points;
     const Reddo2dDopesheetRow lit = {REDDO2D_DOPESHEET_RECORD, target, REDDO2D_NONE, 0u, 0u, 0u, 0u};
     const char *const record = (target != REDDO2D_NONE) ? EMBED_CALL(reddo2d_dopesheet.record, Reddo2dDopesheetCfg,
                                                                      .skeleton_read = skeleton, .row = &lit)
@@ -12436,7 +12170,7 @@ static void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     editor->graph_each = each;
     if (changed)
     {
-        graph_dots_begun(records);
+        graph_dots_begun(count.records);
     }
     skeleton_editor_graph_dots_read();
     skeleton_editor_graph_selected();
@@ -12448,31 +12182,6 @@ static void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     {
         skeleton_editor_graph_fitted(0);
     }
-}
-
-static void skeleton_editor_graph_traced(const Reddo2dSkeleton *skeleton, unsigned int animation,
-                                         const SkeletonGraphOut *out)
-{
-    *out->rows_count = 0u;
-    *out->key_count = 0u;
-    *out->point_count = 0u;
-    // the places of the bones, the slots and the constraints, in the order of their kind and index, and so sorted
-    static unsigned int s_places[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS];
-    const unsigned int kinds[3] = {REDDO2D_SKELETON_BONE, REDDO2D_SKELETON_SLOT, REDDO2D_SKELETON_CONSTRAINT};
-    const unsigned int counts[3] = {(skeleton->count.bones < REDDO2D_BONES) ? skeleton->count.bones : REDDO2D_BONES,
-                                    (skeleton->count.slots < REDDO2D_SLOTS) ? skeleton->count.slots : REDDO2D_SLOTS,
-                                    (skeleton->count.constraints < REDDO2D_CONSTRAINTS) ? skeleton->count.constraints
-                                                                                        : REDDO2D_CONSTRAINTS};
-    unsigned int places = 0u;
-    for (unsigned int kind = 0u; kind < 3u; kind += 1u)
-    {
-        for (unsigned int at = 0u; at < counts[kind]; at += 1u)
-        {
-            s_places[places] = REDDO2D_SKELETON_PLACE(kinds[kind], at);
-            places += 1u;
-        }
-    }
-    (void)graph_curves_made(skeleton, animation, s_places, places, out);
 }
 
 static void graph_used(const Reddo2dSkeleton *skeleton, void *context)
