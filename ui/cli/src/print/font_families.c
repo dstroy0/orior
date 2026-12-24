@@ -174,6 +174,13 @@ void cli_font_monospace(const CliFontFamiliesCfg *args)
     EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_families, .count = 8u, .paths = args->paths);
 }
 
+void cli_font_symbol(const CliFontFamiliesCfg *args)
+{
+    static const char *const s_families[3][4] = {
+        {"seguisym.ttf", "", "", ""}, {"DejaVuSans.ttf", "", "", ""}, {"NotoSansSymbols2-Regular.ttf", "", "", ""}};
+    EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_families, .count = 3u, .paths = args->paths);
+}
+
 void cli_font_sans(const CliFontFamiliesCfg *args)
 {
     static const char *const s_families[6][4] = {

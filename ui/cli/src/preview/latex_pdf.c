@@ -52,8 +52,10 @@ typedef struct
 } PdfFile;
 
 // The state of one write: the PDF, the offsets of its objects, the files and the marks of their glyphs. Then the items
-// and their text read out of its cell. Then the row of the first item of each picture. `sheet` has one more than the count of the objects that a page of a PDF needs, 0 for any other picture. Then the count of the pictures, their first object, and the first of the
-// objects of those pages
+// and their text read out of its cell. Then the row of the first item of each picture. `sheet` has one more than the
+// count of the objects that a page of a PDF needs, 0 for any other picture. `framed` is 1 for a picture that does not
+// read, whose frame draws alone. Then the count of the pictures, their first object, and the first of the objects of
+// those pages
 typedef struct
 {
     PlatformText out;
@@ -64,6 +66,7 @@ typedef struct
     const char *text;
     unsigned int *picture;
     unsigned int *sheet;
+    unsigned int *framed;
     unsigned int pictures;
     unsigned int first_picture;
     unsigned int first_sheet;
@@ -238,16 +241,6 @@ static CliPreviewItem pdf_item(const CliPreviewItems *items, unsigned int at)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = items->cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
     return item;
-}
-
-// the page that holds a place `y` down the column of pages
-static unsigned int pdf_page_of(const CliPreviewItems *items, int y)
-{
-    const int pitch = items->page_height + items->page_gap;
-    const int from = y - items->page_gap;
-    // a place below the first page's top is a whole count of pitches down
-    const unsigned int page = ((from <= 0) || (pitch <= 0)) ? 0u : (unsigned int)(from / pitch);
-    return (page < items->pages) ? page : (items->pages - 1u);
 }
 
 // the glyph of `code` in the file's font, 0 where the font has none
@@ -819,12 +812,13 @@ static int pdf_pictures_listed(PdfWrite *write)
         count += (pdf_item(write->items, at).type == CLI_PREVIEW_ITEM_PICTURE) ? 1u : 0u;
     }
     write->picture = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)count + 1ULL) * 2ULL * sizeof(unsigned int), g_preview_owner);
+        ((unsigned long long)count + 1ULL) * 3ULL * sizeof(unsigned int), g_preview_owner);
     if (write->picture == NULL)
     {
         return 0;
     }
     write->sheet = write->picture + count + 1u;
+    write->framed = write->sheet + count + 1u;
     for (unsigned int at = 0u; at < write->items->items; at += 1u)
     {
         const CliPreviewItem item = pdf_item(write->items, at);
@@ -838,6 +832,10 @@ static int pdf_pictures_listed(PdfWrite *write)
     {
         unsigned int objects = 0u;
         write->sheet[at] = pdf_sheet(write, at, 0u, &objects) ? objects + 1u : 0u;
+        char path[PATH_MAX_LEN];
+        const int reads =
+            (write->sheet[at] != 0u) || (pdf_picture_path(write, at, path) && latex_picture_reads(path));
+        write->framed[at] = reads ? 0u : 1u;
     }
     return 1;
 }
@@ -938,7 +936,7 @@ static void pdf_page_put(PdfWrite *write, unsigned int page, VerbaLinea *content
     for (unsigned int at = 0u; at < items->items; at += 1u)
     {
         const CliPreviewItem item = pdf_item(items, at);
-        if ((item.type == CLI_PREVIEW_ITEM_BLOCK) || (pdf_page_of(items, item.y) != page))
+        if ((item.type == CLI_PREVIEW_ITEM_BLOCK) || (cli_preview_page_of(items, item.y) != page))
         {
             continue;
         }
@@ -956,17 +954,19 @@ static void pdf_page_put(PdfWrite *write, unsigned int page, VerbaLinea *content
             pdf_rectangle(content, place[0], place[1], place[2] - place[0], place[3] - place[1]);
             mmgr_line_put(content, " re f\n");
         }
-        if ((item.type == CLI_PREVIEW_ITEM_BOX) && (item.stroke != CLI_PREVIEW_ROLE_NONE))
+        const int framed = (item.type == CLI_PREVIEW_ITEM_PICTURE) && (write->framed[pdf_picture_of(write, &item)] != 0u);
+        if (((item.type == CLI_PREVIEW_ITEM_BOX) && (item.stroke != CLI_PREVIEW_ROLE_NONE)) || framed)
         {
-            // the border inside the box, its line's middle half its width in from each side
-            pdf_ink(content, item.stroke, "RG ");
+            // The border inside the box, its line's middle half its width in from each side. A picture that does not read
+            // has the frame that the window draws in its place
+            pdf_ink(content, framed ? item.role : item.stroke, "RG ");
             pdf_number(content, border);
             mmgr_line_put(content, " w ");
             pdf_rectangle(content, place[0] + (border / 2LL), place[1] + (border / 2LL), place[2] - place[0] - border,
                           place[3] - place[1] - border);
             mmgr_line_put(content, " re S\n");
         }
-        if (item.type == CLI_PREVIEW_ITEM_PICTURE)
+        if ((item.type == CLI_PREVIEW_ITEM_PICTURE) && !framed)
         {
             // an image fills the unit square, which the matrix lays on the item's place
             mmgr_line_put(content, "q ");

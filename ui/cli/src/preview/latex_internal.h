@@ -96,6 +96,8 @@ typedef struct
 #define LATEX_FACE_SANS 1u
 #define LATEX_FACE_CODE 2u
 #define LATEX_FACE_SERIF 3u
+// the symbol face of the system, for a character that neither the face of the text nor the math face holds
+#define LATEX_FACE_SYMBOL 4u
 
 // A box: its width, and how far it goes above and below its baseline, in thousandths of a pixel
 typedef struct

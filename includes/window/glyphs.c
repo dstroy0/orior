@@ -296,6 +296,11 @@ EMBED_INLINE int glyphs_symbol_read(const GlyphsCtx *args)
     return glyphs->has[FACE_SYMBOL];
 }
 
+int glyphs_symbol_had(const GlyphsCfg *args)
+{
+    return EMBED_CALL(glyphs_symbol_read, GlyphsCtx, .glyphs = args->glyphs);
+}
+
 int glyphs_math_read(const GlyphsCfg *args)
 {
     Glyphs *const glyphs = args->glyphs;

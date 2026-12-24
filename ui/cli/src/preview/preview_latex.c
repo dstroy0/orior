@@ -1035,6 +1035,12 @@ const CliLatexMetric *latex_metric(unsigned int code)
 int latex_advance(unsigned int code, unsigned int size)
 {
     const CliLatexMetric *const metric = latex_metric(code);
+    int held = 0;
+    if ((metric == NULL) && (code >= 0x80u) &&
+        latex_file_advance(latex_file_of(CLI_PREVIEW_FACE_SYMBOL, 0u), code, size, &held))
+    {
+        return held;
+    }
     // an advance in thousandths of an em times a size in pixels is thousandths of a pixel, a few dozen thousand
     return ((metric != NULL) ? metric->advance : 500) * (int)size;
 }
@@ -1428,13 +1434,35 @@ static unsigned int utf8_written(unsigned int code, char bytes_out[4])
 // the preview's face of the layout's face `face`
 static unsigned int preview_face(unsigned int face)
 {
-    static const unsigned int s_faces[4] = {CLI_PREVIEW_FACE_MATH, CLI_PREVIEW_FACE_SANS, CLI_PREVIEW_FACE_CODE,
-                                            CLI_PREVIEW_FACE_SERIF};
-    return (face < 4u) ? s_faces[face] : CLI_PREVIEW_FACE_MATH;
+    static const unsigned int s_faces[5] = {CLI_PREVIEW_FACE_MATH, CLI_PREVIEW_FACE_SANS, CLI_PREVIEW_FACE_CODE,
+                                            CLI_PREVIEW_FACE_SERIF, CLI_PREVIEW_FACE_SYMBOL};
+    return (face < 5u) ? s_faces[face] : CLI_PREVIEW_FACE_MATH;
+}
+
+// The face that draws a placed glyph. A character past ASCII that its own face lacks goes in the symbol face where that
+// holds it. Else it goes in the math face where that does. Else it stays in its own face. latex_advance measures a
+// character of the symbol face with that face too
+static unsigned int placed_face(const LatexPlaced *placed)
+{
+    int held = 0;
+    const int math = latex_metric(placed->code) != NULL;
+    if ((placed->code < 0x80u) ||
+        ((placed->face == LATEX_FACE_MATH) ? math
+                                           : latex_file_advance(latex_file_of(preview_face(placed->face), placed->flags),
+                                                                placed->code, 1u, &held)))
+    {
+        return placed->face;
+    }
+    if (latex_file_advance(latex_file_of(CLI_PREVIEW_FACE_SYMBOL, 0u), placed->code, 1u, &held))
+    {
+        return LATEX_FACE_SYMBOL;
+    }
+    return math ? LATEX_FACE_MATH : placed->face;
 }
 
 // the placed glyphs and rules, `count` from `first`, put as items with their left at `x` and their baseline at
-// `baseline`. Glyphs of one size, role, link and rise that follow each other with no gap go as one run
+// `baseline`. Glyphs of one size, role, link and rise that follow each other with no gap go as one run. A glyph of the
+// symbol face is a run of its own, as code gives it the width of its cell
 static void glyphs_emit(unsigned int first, unsigned int count, int x, long long baseline, unsigned int line)
 {
     if (s_lay.quiet)
@@ -1482,13 +1510,14 @@ static void glyphs_emit(unsigned int first, unsigned int count, int x, long long
         char bytes[4];
         unsigned int length = utf8_written(start->code, bytes);
         const unsigned int text = text_put(bytes, length);
+        const unsigned int drawn = placed_face(start);
         int run_end = start->x + start->width;
         unsigned int next = at + 1u;
-        while ((next < end) && (g_cli_latex.placed[next].code != 0u) && (g_cli_latex.placed[next].x == run_end) &&
+        while ((next < end) && (drawn != LATEX_FACE_SYMBOL) && (g_cli_latex.placed[next].code != 0u) && (g_cli_latex.placed[next].x == run_end) &&
                (g_cli_latex.placed[next].y == start->y) && (g_cli_latex.placed[next].size == start->size) &&
                (g_cli_latex.placed[next].role == start->role) && (g_cli_latex.placed[next].link == start->link) &&
                (g_cli_latex.placed[next].link_length == start->link_length) &&
-               (g_cli_latex.placed[next].face == start->face) && (g_cli_latex.placed[next].flags == start->flags))
+               (placed_face(&g_cli_latex.placed[next]) == drawn) && (g_cli_latex.placed[next].flags == start->flags))
         {
             const unsigned int more = utf8_written(g_cli_latex.placed[next].code, bytes);
             (void)text_put(bytes, more);
@@ -1501,8 +1530,8 @@ static void glyphs_emit(unsigned int first, unsigned int count, int x, long long
         const int right = (x + run_end + 999) / 1000;
         // A run of the window's text faces has its baseline at its foot, as a run of the math face has. Thus the two
         // share one baseline on a line
-        const unsigned int face = preview_face(start->face);
-        const unsigned int foot = (start->face != LATEX_FACE_MATH) ? (start->flags | CLI_PREVIEW_FOOT) : 0u;
+        const unsigned int face = preview_face(drawn);
+        const unsigned int foot = (drawn != LATEX_FACE_MATH) ? (start->flags | CLI_PREVIEW_FOOT) : 0u;
         (void)item_put(&(CliPreviewItem){.type = CLI_PREVIEW_ITEM_TEXT,
                                          .x = left,
                                          .y = glyph_baseline - (int)start->size,
@@ -2263,17 +2292,21 @@ static void glyph_face_put(unsigned int code, unsigned int size, int raise, unsi
     {
         return;
     }
-    // a character past ASCII that the text face lacks and the math face holds goes in the math face
+    // A character past ASCII that the text face lacks goes in the math face where that holds it. Else it goes in the
+    // symbol face where that holds it
     int held = 0;
     const unsigned int file = latex_file_of(preview_face(face), flags);
-    if ((face != LATEX_FACE_MATH) && (code >= 0x80u) && !latex_file_advance(file, code, size, &held) &&
-        (latex_metric(code) != NULL))
+    if ((face != LATEX_FACE_MATH) && (code >= 0x80u) && !latex_file_advance(file, code, size, &held))
     {
-        face = LATEX_FACE_MATH;
-        flags = 0u;
+        const int symbol = latex_file_advance(latex_file_of(CLI_PREVIEW_FACE_SYMBOL, 0u), code, size, &held);
+        const unsigned int other = symbol ? LATEX_FACE_SYMBOL : face;
+        const unsigned int chosen = (latex_metric(code) != NULL) ? LATEX_FACE_MATH : other;
+        flags = (chosen != face) ? 0u : flags;
+        face = chosen;
     }
     // XeTeX applies the liga feature by default, but microtype's letter-spacing turns ligatures off
-    const int joins = (face != LATEX_FACE_MATH) && (s_lay.scope.font.tracking == 0);
+    const int joins =
+        (face != LATEX_FACE_MATH) && (face != LATEX_FACE_SYMBOL) && (s_lay.scope.font.tracking == 0);
     if (joins && ligature_put(word, code, size, raise, face, flags))
     {
         return;
@@ -11273,15 +11306,13 @@ static void pass_begun(LayLaid *laid, int writing, unsigned int first_line)
     memor.cpy(&(MemoriaCfg){.dst = g_cli_latex.number, .src = "", .bytes = 1u});
 }
 
-// A block's group of items as the order puts it: its block's top and row, and how many items it holds. Last, the
-// block's number before the order
+// A block in the order of the tops: its top, the row of its item, and its number before the order
 typedef struct
 {
     int top;
     unsigned int item;
-    unsigned int count;
     unsigned int block;
-} LayGroup;
+} LayTopOrder;
 
 // A block in the order of the lines: its line, its top, and its number
 typedef struct
@@ -11291,11 +11322,11 @@ typedef struct
     unsigned int block;
 } LayLineOrder;
 
-// two groups in the order of their tops, and of their rows where two tops are the same
-static int group_order(const void *one, const void *other)
+// two blocks in the order of their tops, and of their items' rows where two tops are the same
+static int top_order(const void *one, const void *other)
 {
-    const LayGroup *const first = (const LayGroup *)one;
-    const LayGroup *const second = (const LayGroup *)other;
+    const LayTopOrder *const first = (const LayTopOrder *)one;
+    const LayTopOrder *const second = (const LayTopOrder *)other;
     if (first->top != second->top)
     {
         return (first->top < second->top) ? -1 : 1;
@@ -11319,16 +11350,75 @@ static int line_order(const void *one, const void *other)
     return (first->block < second->block) ? -1 : ((first->block > second->block) ? 1 : 0);
 }
 
-// The items and the blocks of `laid` put in the order of the blocks' tops, each block's items after it. The window
-// draws them from the block at the view's top down.
+// The items of `laid` put in the order of their pages, each page's items in the order that the pass set them out.
+// `pages` gives the size of the pages. A page that closes puts its head and its number after the items that a break
+// moves to the next page. Thus the order of the pass is not that of the pages. Each block keeps the row of its item.
+// The result is 0 where no temporary cell is there for the order
+static int items_ordered(LayLaid *laid, const CliPreviewItems *pages)
+{
+    unsigned int last = 0u;
+    int ordered = 1;
+    for (unsigned int item = 0u; ordered && (item < laid->items); item += 1u)
+    {
+        const unsigned int page = cli_preview_page_of(pages, laid->item[item].y);
+        ordered = page >= last;
+        last = page;
+    }
+    if (ordered)
+    {
+        return 1;
+    }
+    // the items as they were, then the new row of each, then the row that each page's next item takes
+    const unsigned long long item_bytes = (unsigned long long)laid->items * sizeof(CliPreviewItem);
+    const unsigned long long row_bytes = (unsigned long long)laid->items * sizeof(unsigned int);
+    const unsigned long long page_bytes = ((unsigned long long)pages->pages + 1ULL) * sizeof(unsigned int);
+    unsigned char *const room =
+        g_platform_guard->temporary_buf_alloc(item_bytes + row_bytes + page_bytes, g_preview_owner);
+    if (room == NULL)
+    {
+        return 0;
+    }
+    CliPreviewItem *const items = (CliPreviewItem *)(void *)room;
+    unsigned int *const row = (unsigned int *)(void *)(room + item_bytes);
+    unsigned int *const next = (unsigned int *)(void *)(room + item_bytes + row_bytes);
+    memor.cpy(&(MemoriaCfg){.dst = items, .src = laid->item, .bytes = item_bytes});
+    memor.set(&(MemoriaCfg){.dst = next, .val = 0, .bytes = page_bytes});
+    for (unsigned int item = 0u; item < laid->items; item += 1u)
+    {
+        next[cli_preview_page_of(pages, items[item].y) + 1u] += 1u;
+    }
+    for (unsigned int page = 0u; page < pages->pages; page += 1u)
+    {
+        next[page + 1u] += next[page];
+    }
+    for (unsigned int item = 0u; item < laid->items; item += 1u)
+    {
+        const unsigned int page = cli_preview_page_of(pages, items[item].y);
+        row[item] = next[page];
+        next[page] += 1u;
+        laid->item[row[item]] = items[item];
+    }
+    for (unsigned int block = 0u; block < laid->blocks; block += 1u)
+    {
+        laid->block[block].item = row[laid->block[block].item];
+    }
+    g_platform_guard->buf_release(room, g_preview_owner);
+    return 1;
+}
+
+// The items of `laid` put in the order of the pages of `pages`, and its blocks in the order of their tops. The window
+// draws the items a page at a time.
 //
-// A float and a footnote set out of the order of the source. So
-// where a block's top is above the last one's, the call puts the order back. The items before the first block stay
-// first. Then the blocks' numbers go into `order` in the order of their lines, for the block of a source line. The
-// result is 0 where no temporary cell is there for the order
-static int layout_ordered(LayLaid *laid, unsigned int *order)
+// A float and a footnote set out of the order of the source. So where a block's top is above the last one's, the call
+// puts the order back. Then the blocks' numbers go into `order` in the order of their lines, for the block of a source
+// line. The result is 0 where no temporary cell is there for the order
+static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned int *order)
 {
     const unsigned int count = laid->blocks;
+    if (!items_ordered(laid, pages))
+    {
+        return 0;
+    }
     int ordered = 1;
     for (unsigned int block = 1u; block < count; block += 1u)
     {
@@ -11336,40 +11426,25 @@ static int layout_ordered(LayLaid *laid, unsigned int *order)
     }
     if (!ordered)
     {
-        const unsigned long long item_bytes = (unsigned long long)laid->items * sizeof(CliPreviewItem);
         const unsigned long long block_bytes = (unsigned long long)count * sizeof(CliPreviewBlock);
         unsigned char *const room = g_platform_guard->temporary_buf_alloc(
-            item_bytes + block_bytes + ((unsigned long long)count * sizeof(LayGroup)), g_preview_owner);
+            block_bytes + ((unsigned long long)count * sizeof(LayTopOrder)), g_preview_owner);
         if (room == NULL)
         {
             return 0;
         }
-        CliPreviewItem *const items = (CliPreviewItem *)(void *)room;
-        CliPreviewBlock *const blocks = (CliPreviewBlock *)(void *)(room + item_bytes);
-        LayGroup *const groups = (LayGroup *)(void *)(room + item_bytes + block_bytes);
+        CliPreviewBlock *const blocks = (CliPreviewBlock *)(void *)room;
+        LayTopOrder *const tops = (LayTopOrder *)(void *)(room + block_bytes);
         for (unsigned int block = 0u; block < count; block += 1u)
         {
-            const unsigned int item = laid->block[block].item;
-            const unsigned int next = (block + 1u < count) ? laid->block[block + 1u].item : laid->items;
-            groups[block] = (LayGroup){laid->block[block].top, item, next - item, block};
+            tops[block] = (LayTopOrder){laid->block[block].top, laid->block[block].item, block};
         }
-        EMBED_CALL(cli_sort, CliSortCfg, .base = groups, .count = count, .size = sizeof(LayGroup),
-                   .order = group_order);
-        memor.cpy(&(MemoriaCfg){.dst = items, .src = laid->item, .bytes = item_bytes});
+        EMBED_CALL(cli_sort, CliSortCfg, .base = tops, .count = count, .size = sizeof(LayTopOrder),
+                   .order = top_order);
         memor.cpy(&(MemoriaCfg){.dst = blocks, .src = laid->block, .bytes = block_bytes});
-        unsigned int at = blocks[0].item;
         for (unsigned int rank = 0u; rank < count; rank += 1u)
         {
-            const LayGroup *const group = &groups[rank];
-            if (group->count > 0u)
-            {
-                memor.cpy(&(MemoriaCfg){.dst = laid->item + at,
-                                        .src = items + group->item,
-                                        .bytes = group->count * sizeof(CliPreviewItem)});
-            }
-            laid->block[rank] = blocks[group->block];
-            laid->block[rank].item = at;
-            at += group->count;
+            laid->block[rank] = blocks[tops[rank].block];
         }
         g_platform_guard->buf_release(room, g_preview_owner);
     }
@@ -11927,11 +12002,13 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     g_platform_guard->buf_release(s_float_block, g_preview_owner);
     s_float_item = NULL;
     s_float_block = NULL;
-    // the items in the order of their blocks' tops, and the blocks' numbers in the order of their lines
-    const int ordered =
-        layout_ordered(&positioned, (positioning != NULL) ? (unsigned int *)(void *)(positioning + order_at) : NULL);
-    // the column of pages ends a gap under the last page
+    // the items in the order of their pages, and the blocks' numbers in the order of their lines
     const unsigned int pages = s_lay.page + 1u;
+    const CliPreviewItems sheets = {
+        .page_height = px(s_lay.paper_height), .page_gap = px(LAY_PAGE_GAP), .pages = pages};
+    const int ordered = layout_ordered(
+        &positioned, &sheets, (positioning != NULL) ? (unsigned int *)(void *)(positioning + order_at) : NULL);
+    // the column of pages ends a gap under the last page
     const int foot = px(page_top_of(pages));
     positioned.height = (foot > positioned.height) ? foot : positioned.height;
     // the cells the items are in, written once, the cells they were in before released

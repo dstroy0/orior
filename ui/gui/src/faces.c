@@ -17,10 +17,6 @@ static const char *const s_serif[6][4] = {
      "LiberationSerif-BoldItalic.ttf"},
     {"Times New Roman.ttf", "", "", ""},
     {"times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"}};
-// the families that the call looks for the symbol face among, in the order of preference. The system's own text falls
-// back to that face for a character that its face lacks
-static const char *const s_symbol[3][4] = {
-    {"seguisym.ttf", "", "", ""}, {"DejaVuSans.ttf", "", "", ""}, {"NotoSansSymbols2-Regular.ttf", "", "", ""}};
 
 // each face's path, looked for once; a face the system has none of retains an empty path
 static char s_path[WINDOW_FACES][PATH_MAX_LEN];
@@ -32,8 +28,8 @@ typedef struct
 } FacesCtx;
 
 // The path of `face` found. The code faces are among the monospace fonts, and the interface face and its bold, italic
-// and bold italic among the sans families. The reading face is among the serif families, and the symbol face among its
-// own. The faces of the pages and the math face are the files that the LaTeX preview measures with and its PDF embeds.
+// and bold italic among the sans families. The reading face is among the serif families. The symbol face is the font of
+// symbols that the CLI finds. The faces of the pages and the math face are the files that the LaTeX preview measures with and its PDF embeds.
 // Its plugin names them, and they follow each change of its choice
 static const char *faces_path(const FacesCtx *args)
 {
@@ -87,8 +83,7 @@ static const char *faces_path(const FacesCtx *args)
         }
         else
         {
-            EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_symbol,
-                       .count = sizeof(s_symbol) / sizeof(s_symbol[0]), .paths = paths);
+            EMBED_CALL(cli_font_families.symbol, CliFontFamiliesCfg, .paths = paths);
             memor.cpy(&(MemoriaCfg){.dst = s_path[FACE_SYMBOL], .src = paths[0], .bytes = sizeof(paths[0])});
             s_looked[FACE_SYMBOL] = 1;
         }

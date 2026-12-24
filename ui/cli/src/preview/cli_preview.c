@@ -60,7 +60,8 @@ static const char *const s_mode_words[3] = {"off", "beside", "alone"};
 //
 // Then the width they had and the rectangle's height, in unscaled pixels, and the frame's scale in percent. Then the
 // scroll top in the items' unit, the millisecond of the last look at the text, and the view's top last seen. Last,
-// whether the cursor's line showed and which it was, and the marked block, PREVIEW_NONE_AT for none
+// whether the cursor's line showed and which it was, and the marked block, PREVIEW_NONE_AT for none. The count of the
+// changes of the LaTeX faces at the layout follows them
 typedef struct
 {
     unsigned int mode;
@@ -83,6 +84,7 @@ typedef struct
     int cursor_seen;
     unsigned long long cursor_line;
     unsigned int marked;
+    unsigned int face_changes;
 } Preview;
 
 static Preview s_preview = {.marked = PREVIEW_NONE_AT};
@@ -328,20 +330,16 @@ EMBED_INLINE unsigned int heading_of(const PreviewCtx *args)
         {
             continue;
         }
-        CliPreviewBlock after = {0};
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_preview.items.cell,
-                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, block + 1u),
-                                .dst = &after,
-                                .bytes = sizeof(after)});
-        const unsigned int end = (block + 1u < items->blocks) ? after.item : items->items;
+        // the items of the heading end at the item of the next block
         unsigned int matched = 0u;
         int same = 1;
-        for (unsigned int at = here.item + 1u; same && (at < end); at += 1u)
+        int own = 1;
+        for (unsigned int at = here.item + 1u; same && own && (at < items->items); at += 1u)
         {
             CliPreviewItem item = {0};
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+            own = item.type != CLI_PREVIEW_ITEM_BLOCK;
             for (unsigned int character = 0u; same && (item.type == CLI_PREVIEW_ITEM_TEXT) && (character < item.length);
                  character += 1u)
             {
@@ -747,6 +745,7 @@ static void preview_text_looked(const EachTextLengthCfg *args)
         s_preview.source_cell = source;
         s_preview.source_length = size;
         s_preview.positioned = 1;
+        s_preview.face_changes = latex_faces_changes();
         s_preview.cursor_seen = 0;
         s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px);
         looked->redrawn = 1;
@@ -839,6 +838,9 @@ int cli_preview_step(const CliPreviewCfg *args)
         }
         return redrawn;
     }
+    // an export of another file can choose other faces, and the pages then lay out again with their own
+    s_preview.positioned = s_preview.positioned && ((s_preview.type != CLI_PREVIEW_LATEX) ||
+                                                    (s_preview.face_changes == latex_faces_changes()));
     Position cursor = {0ULL, 0ULL};
     const int cursor_read =
         EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_preview.key, .cursor = &cursor);
@@ -918,6 +920,47 @@ const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args)
     return &s_row;
 }
 
+unsigned int cli_preview_page_of(const CliPreviewItems *items, int y)
+{
+    const int pitch = items->page_height + items->page_gap;
+    const int from = y - items->page_gap;
+    // a place below the first page's top is a whole count of pitches down
+    const unsigned int page = ((from <= 0) || (pitch <= 0)) ? 0u : (unsigned int)(from / pitch);
+    return (page < items->pages) ? page : (items->pages - 1u);
+}
+
+// the first item on the page `page` or on a page after it, the count of the items where none is. The items are in the
+// order of their pages, thus a binary search finds it
+static unsigned int item_of_page(unsigned int page)
+{
+    unsigned int low = 0u;
+    unsigned int high = s_preview.items.items;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        CliPreviewItem probed = {0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                                                     .offset = CLI_PREVIEW_ITEM_AT(middle),
+                                                                     .dst = &probed,
+                                                                     .bytes = sizeof(probed)});
+        if (cli_preview_page_of(&s_preview.items, probed.y) < page)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+unsigned int cli_preview_item_end(const CliPreviewItemCfg *args)
+{
+    return (s_preview.items.pages != 0u) ? item_of_page(cli_preview_page_of(&s_preview.items, args->top_px) + 1u)
+                                         : s_preview.items.items;
+}
+
 unsigned int cli_preview_item_first(const CliPreviewItemCfg *args)
 {
     unsigned int block = EMBED_CALL(block_by_top, PreviewCtx, .top_px = args->top_px);
@@ -940,7 +983,10 @@ unsigned int cli_preview_item_first(const CliPreviewItemCfg *args)
                                 .dst = &here,
                                 .bytes = sizeof(here)});
     }
-    return here.item;
+    const unsigned int paged = (s_preview.items.pages != 0u)
+                                   ? item_of_page(cli_preview_page_of(&s_preview.items, args->top_px))
+                                   : here.item;
+    return (paged < here.item) ? paged : here.item;
 }
 
 int cli_preview_item_extent(const CliPreviewItemCfg *args)
@@ -1153,13 +1199,13 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
     const int pad = (items->pages != 0u) ? CLI_PREVIEW_PAD : 0;
     const int x = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->x - pad);
     const int y = EMBED_CALL(pixels_units, PreviewCtx, .pixels = args->y) + s_preview.top_px;
-    for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = y); at < items->items;
-         at += 1u)
+    const unsigned int end = EMBED_CALL(cli_preview_item.end, CliPreviewItemCfg, .top_px = y);
+    for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = y); at < end; at += 1u)
     {
         CliPreviewItem item = {0};
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
-        if ((item.type == CLI_PREVIEW_ITEM_BLOCK) && (item.y > y))
+        if ((items->pages == 0u) && (item.type == CLI_PREVIEW_ITEM_BLOCK) && (item.y > y))
         {
             break;
         }

@@ -16,6 +16,8 @@
 // latex_picture_released. The raster is the file's own size. 1, or 0 where the file does not read or the pool
 // cannot meet the cells
 int latex_picture_read(const char *path, Raster *picture);
+// 1 where the pixels of the PNG or JPEG file at `path` read, and 0 where the window draws a frame in their place
+int latex_picture_reads(const char *path);
 // The head of the JPEG file at `path` read into `head`. 1, or 0 where the file is no JPEG that reads
 int latex_picture_jpeg(const char *path, JpegHead *head);
 // The bytes of the PDF file at `path` in a temporary cell, and their count into `size`. The caller gives the cell back. NULL

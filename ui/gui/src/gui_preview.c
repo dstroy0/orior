@@ -203,6 +203,14 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
         }
         face = FACE_MATH;
     }
+    else if (item->face == CLI_PREVIEW_FACE_SYMBOL)
+    {
+        if (!EMBED_CALL(window_glyphs.symbol_read, GlyphsCfg, .glyphs = preview->glyphs))
+        {
+            return;
+        }
+        face = FACE_SYMBOL;
+    }
     else if (pages || (item->face == CLI_PREVIEW_FACE_SERIF))
     {
         const unsigned int first = (item->face == CLI_PREVIEW_FACE_SERIF)  ? FACE_SERIF
@@ -293,6 +301,8 @@ EMBED_INLINE void preview_picture_draw(const PreviewCtx *args)
                    .color = args->color);
         return;
     }
+    // a picture larger than its file shows each pixel with sharp sides, as the PDF does
+    const unsigned int linear = (picture->width >= (unsigned int)place.width) ? 1u : 0u;
     // the part of the picture under the cut, in 16.16 of its pixels. A side of a picture is at most 16384 pixels
     const long long across = (long long)picture->width * 65536LL;
     const long long down = (long long)picture->height * 65536LL;
@@ -302,7 +312,7 @@ EMBED_INLINE void preview_picture_draw(const PreviewCtx *args)
                      .from_x = (embed_i32)((across * (cut.x - place.x)) / place.width),
                      .from_y = (embed_i32)((down * (cut.y - place.y)) / place.height),
                      .from_width = (from_width > 0) ? from_width : 1,
-                     .from_height = (from_height > 0) ? from_height : 1, .place = cut, .linear = 1u);
+                     .from_height = (from_height > 0) ? from_height : 1, .place = cut, .linear = linear);
 }
 
 // the item drawn at `place` as its type, no further than `clip`
@@ -430,8 +440,12 @@ void gui_preview_draw(const GuiPreviewCfg *args)
         EMBED_CALL(preview_fill, PreviewCtx, .preview = args, .place = (Rect){x, y, right - x, foot - y}, .clip = rect,
                    .color = FORMATS_RGB(0xffu, 0xffu, 0xffu));
     }
-    const unsigned int count = EMBED_CALL(cli_preview_item.count, CliPreviewItemCfg, .at = 0u);
-    for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = top); at < count; at += 1u)
+    // the place at the rectangle's foot in the items' unit, far inside an int
+    const int last =
+        top + 1 +
+        (int)((float)rect.height / EMBED_CALL(preview_zoom, PreviewCtx, .preview = args, .pages = &pages));
+    const unsigned int end = EMBED_CALL(cli_preview_item.end, CliPreviewItemCfg, .top_px = last);
+    for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = top); at < end; at += 1u)
     {
         const char *text = NULL;
         const CliPreviewItem *const item =
@@ -446,7 +460,7 @@ void gui_preview_draw(const GuiPreviewCfg *args)
             EMBED_CALL(preview_down, PreviewCtx, .preview = args, .pages = &pages, .pixels = item->y + item->height,
                        .top = top) -
                 y};
-        if ((item->type == CLI_PREVIEW_ITEM_BLOCK) && (place.y >= bottom))
+        if ((pages.pages == 0u) && (item->type == CLI_PREVIEW_ITEM_BLOCK) && (place.y >= bottom))
         {
             break;
         }

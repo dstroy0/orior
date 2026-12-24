@@ -63,13 +63,14 @@ typedef struct CliPreviewMarkCfg CliPreviewMarkCfg;
 #define CLI_PREVIEW_ITEM_PICTURE 5u
 
 // the faces that a run uses: the interface's sans, the code face and the math face of the tree. Then the serif of the
-// LaTeX preview's roman text. A run of the math face has its baseline at the foot of its rectangle. Also the flags of
+// LaTeX preview's roman text, and the symbol face of its characters that no other face holds. A run of the math face has its baseline at the foot of its rectangle. Also the flags of
 // an item: bold, italic, struck through, underlined, and marked by the cursor's line. A run with the foot flag also
 // has its baseline at the foot of its rectangle
 #define CLI_PREVIEW_FACE_SANS 0u
 #define CLI_PREVIEW_FACE_CODE 1u
 #define CLI_PREVIEW_FACE_MATH 2u
 #define CLI_PREVIEW_FACE_SERIF 3u
+#define CLI_PREVIEW_FACE_SYMBOL 4u
 #define CLI_PREVIEW_BOLD 1u
 #define CLI_PREVIEW_ITALIC 2u
 #define CLI_PREVIEW_STRIKE 4u
@@ -173,6 +174,9 @@ typedef struct
     unsigned long long order_at;
 } CliPreviewItems;
 #define CLI_PREVIEW_ITEM_AT(at_) ((unsigned long long)(at_) * sizeof(CliPreviewItem))
+// The page of `items` that a place `y` down their column is on, counted from 0. The gap above a page is of the page
+// before it. The layout, the window and the PDF put an item on its page with this call alone (cli_preview.c)
+unsigned int cli_preview_page_of(const CliPreviewItems *items, int y);
 #define CLI_PREVIEW_BLOCK_AT(items_, at_) ((items_)->block_at + ((unsigned long long)(at_) * sizeof(CliPreviewBlock)))
 #define CLI_PREVIEW_ORDER_AT(items_, at_) ((items_)->order_at + ((unsigned long long)(at_) * sizeof(unsigned int)))
 
@@ -263,9 +267,12 @@ unsigned int cli_preview_item_count(const CliPreviewItemCfg *args);
 // the item `at`, copied out of its cell, with its text copied beside it and its first byte into `text_out` where that
 // is not NULL. The copy stays until the next read of a row. The item, NULL past the last
 const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args);
-// the first item that a draw from the top `top_px` starts at: the first item of the outermost block at that top. A
-// binary search over the blocks' tops finds it
+// The first item that a draw from the top `top_px` starts at: the first item of the outermost block at that top. Items
+// on pages start no later than the first item of the page at that top. A binary search finds each
 unsigned int cli_preview_item_first(const CliPreviewItemCfg *args);
+// The item that a draw down to the place `top_px` ends before. For items on pages, that is the first item of the page
+// after the page at that place. For other items it is the count of the items
+unsigned int cli_preview_item_end(const CliPreviewItemCfg *args);
 // the height that every item fills, in the items' unit
 int cli_preview_item_extent(const CliPreviewItemCfg *args);
 // The pages of the items into `pages_out`, and the zoom that lays them in the rectangle. Pages fill the rectangle's
@@ -303,15 +310,17 @@ typedef struct
     unsigned int (*count)(const CliPreviewItemCfg *args);
     const CliPreviewItem *(*item)(const CliPreviewItemCfg *args);
     unsigned int (*first)(const CliPreviewItemCfg *args);
+    unsigned int (*end)(const CliPreviewItemCfg *args);
     int (*extent)(const CliPreviewItemCfg *args);
     void (*pages)(const CliPreviewItemCfg *args);
     unsigned int (*ink)(const CliPreviewItemCfg *args);
 } CliPreviewItemNs;
-EMBED_TABLE_LAYOUT(CliPreviewItemNs, count, item, first, extent, pages, ink);
+EMBED_TABLE_LAYOUT(CliPreviewItemNs, count, item, first, end, extent, pages, ink);
 EMBED_TABLE_STORAGE CliPreviewItemNs cli_preview_item EMBED_UNUSED = {
     .count = cli_preview_item_count,
     .item = cli_preview_item_row,
     .first = cli_preview_item_first,
+    .end = cli_preview_item_end,
     .extent = cli_preview_item_extent,
     .pages = cli_preview_item_pages,
     .ink = cli_preview_item_ink,

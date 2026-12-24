@@ -224,6 +224,15 @@ int latex_picture_read(const char *path, Raster *picture)
     return picture_read_at(path, picture, PNG_SIDE_MAX, PNG_SIDE_MAX, 0);
 }
 
+int latex_picture_reads(const char *path)
+{
+    Raster picture = {0};
+    // the smallest raster of the reader does, as each size reads the whole file
+    const int read = picture_read_at(path, &picture, 1u, 1u, 0);
+    latex_picture_released(&picture);
+    return read;
+}
+
 void latex_picture_released(Raster *picture)
 {
     g_platform_guard->buf_release(picture->pixels, g_preview_owner);

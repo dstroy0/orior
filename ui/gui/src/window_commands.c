@@ -1202,10 +1202,15 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
     }
-    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name) ||
-             EMBED_CALL(window_export_run, GuiWindowCtx, .window = window, .name = name))
+    else if (EMBED_CALL(cli_latex_export.command, CliLatexExportCfg, .name = name, .words = args->words,
+                        .count = args->count, .root = command_line_root(), .ran_out = &ran))
     {
-        // a print or an export command ran
+        // the CLI ran its export
+        window->pending = 1;
+    }
+    else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name))
+    {
+        // a print command ran
         window->pending = 1;
     }
     else if (EMBED_CALL(window_debug_is, GuiWindowCtx, .name = name))

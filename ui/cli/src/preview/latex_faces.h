@@ -9,13 +9,14 @@
 #include "../../../includes/font/font.h"
 
 // The files: the sans family's regular, bold, italic and bold italic, then the monospace family's four in that order.
-// Then the serif family's four, and the math face. A style's file is its family's first plus 1 for bold and 2 for
+// Then the serif family's four, the math face, and the symbol face of the system. A style's file is its family's first plus 1 for bold and 2 for
 // italic
 #define LATEX_FILE_SANS 0u
 #define LATEX_FILE_CODE 4u
 #define LATEX_FILE_SERIF 8u
 #define LATEX_FILE_MATH 12u
-#define LATEX_FILES 13u
+#define LATEX_FILE_SYMBOL 13u
+#define LATEX_FILES 14u
 
 // the math face's file, from the tree's top, where the plugin names none
 #define LATEX_MATH_FACE_PATH "ui/fonts/orior_math.ttf"

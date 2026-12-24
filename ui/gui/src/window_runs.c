@@ -5,7 +5,6 @@
 // jobs.
 #include "../../../includes/command_line/command_line_base_calls.h"
 #include "../../../includes/messages/messages.h"
-#include "../../cli/src/preview/latex_pdf.h"
 #include "window_internal.h"
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
@@ -1454,66 +1453,6 @@ int window_print_run(const GuiWindowCtx *args)
                     ? whole
                     : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.print-failed")),
         .failed = !printed});
-    return 1;
-}
-
-// Export as PDF for the displayed TeX file. Its PDF goes beside it, with .pdf in place of the file's ending, and a
-// notice tells where the PDF went or why it failed. 1 where `name` is the command
-int window_export_run(const GuiWindowCtx *args)
-{
-    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "export-as-pdf"))
-    {
-        return 0;
-    }
-    char path[PATH_MAX_LEN];
-    unsigned long long row = 0ULL;
-    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    if ((key == NULL) || !EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window,
-                                     .value_out = path, .row_out = &row))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("editor.no-file"), .failed = 1});
-        return 1;
-    }
-    // the file's ending starts at the last dot after the last slash, and a name with no dot keeps all of it
-    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '/'});
-    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .byte = '.'});
-    const size_t stem = ((dot != NULL) && ((slash == NULL) || (dot > slash)))
-                            ? (size_t)(dot - path)
-                            : cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)});
-    char whole[PATH_MAX_LEN];
-    VerbaLinea pdf = {whole, sizeof(whole), 0ULL};
-    mmgr_line_put(&pdf, (command_line_root() != NULL) ? command_line_root() : "");
-    mmgr_line_ch(&pdf, '/');
-    (void)mmgr_line_put_n(&pdf, path, stem);
-    mmgr_line_put(&pdf, ".pdf");
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    int written = 0;
-    if (mmgr_line_finish(&pdf) == 0ULL)
-    {
-        command_line_message_put(&(MessageCfg){.id = "command-line-files.cannot-write",
-                                               .out = &err_msg,
-                                               .names = (const char *const[]){"file"},
-                                               .values = (const char *const[]){path},
-                                               .count = 1u});
-    }
-    else
-    {
-        // the files that the text reads come from the folder of its file, and its PDF goes in that folder too
-        char folder[PATH_MAX_LEN];
-        const char *const last = cellul.chr_last(&(CatenaFinitaCfg){.src = whole, .cap = sizeof(whole), .byte = '/'});
-        const size_t folder_length = (last != NULL) ? (size_t)(last - whole) : 0u;
-        memor.cpy(&(MemoriaCfg){.dst = folder, .src = whole, .bytes = folder_length});
-        folder[folder_length] = '\0';
-        // the rules of LaTeX come from the language plugin of the text's file
-        char plugin[NAME_MAX_LEN];
-        const int named =
-            EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = plugin);
-        written = EMBED_CALL(cli_latex_pdf.exported, CliLatexPdfCfg, .key = key, .path = whole, .folder = folder,
-                             .plugin = named ? plugin : NULL, .title = path, .err_msg = &err_msg);
-    }
-    (void)mmgr_line_finish(&err_msg);
-    notice_post(&(NoticesCfg){.text = written ? whole : why, .failed = !written});
     return 1;
 }
 

@@ -3,8 +3,10 @@
 // at_terminal.c: the window's menu commands run at the terminal. That is git's branches listed, made, switched to,
 // merged, rebased onto, renamed and deleted. A branch whose commits no other branch contains goes only with --force,
 // as the window confirms first. Also the stashes made, listed, applied, popped and dropped. Then the commits of other
-// branches that the open branch does not contain, listed, and one picked. Last, the tests that the words name run,
-// and the settings sent, taken in, and the import undone
+// branches that the open branch does not contain, listed, and one picked.
+//
+// Then the tests that the words name run,
+// and the settings sent, taken in, and the import undone. Last, a LaTeX file written as a PDF
 #include "at_terminal.h"
 #include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/machine/state.h"
@@ -13,6 +15,7 @@
 #include "../builds/builds.h"
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
+#include "../preview/latex_export.h"
 
 int cli_at_terminal_runs(const CliAtTerminalCommandCfg *args)
 {
@@ -365,6 +368,15 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         }
         return EMBED_CALL(cli_at_terminal_root.tests, CliAtTerminalRootCfg, .root = root, .supplied = args->request,
                           .count = count, .cover = cover, .out = out, .err_msg = err_msg);
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "export-as-pdf", .cap = POOL_BYTES}))
+    {
+        char pdf[PATH_MAX_LEN];
+        const int written =
+            EMBED_CALL(cli_latex_export.file, CliLatexExportCfg, .root = root,
+                       .file = (first[0] != '\0') ? first : NULL, .pdf_out = pdf, .err_msg = err_msg);
+        mmgr_line_put(out, written ? pdf : "");
+        return written;
     }
     char home[PATH_MAX_LEN];
     // An export or an import with no file or folder takes the place that this machine saved as `sync.place`

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // at_terminal.h: the commands of the window's menus that run at the terminal where no window is open on the tree. That
 // is git's pushes, pulls, branches, stashes and cherry-picks, the tree's tests run, and the settings carried to and
-// from another machine. Each does what its menu does in the window. The words of the command line stand in for what the
+// from another machine. It is also a LaTeX file written as a PDF. Each does what its menu does in the window. The words of the command line stand in for what the
 // window would confirm, and each reports what it did. A window opens to run a command that the window alone can do
 // (at_terminal.c, at_terminal_tests.c)
 #ifndef AT_TERMINAL_H

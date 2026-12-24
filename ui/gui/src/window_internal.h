@@ -42,6 +42,7 @@
 #include "../../cli/src/comms/sessions.h"
 #include "../../cli/src/databases/db_grid.h"
 #include "../../cli/src/databases/db_pane.h"
+#include "../../cli/src/preview/latex_export.h"
 #include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/debug/profile_pane.h"
 #include "../../cli/src/deploy/containers_pane.h"
@@ -363,8 +364,6 @@ void window_notebook_follow(const GuiWindowCtx *args);
 // (window_r2d.c). 1, or 0 with a notice
 int window_r2d_started(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
-// Export as PDF for the displayed TeX file, its PDF beside it (window_runs.c). 1 where `name` is the command
-int window_export_run(const GuiWindowCtx *args);
 int window_quick_is(const GuiWindowCtx *args);
 int window_line_history_set(const GuiWindowCtx *args);
 void window_margin_step(const GuiWindowCtx *args);

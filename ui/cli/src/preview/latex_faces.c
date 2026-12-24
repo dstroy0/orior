@@ -173,9 +173,14 @@ static void faces_row_found(const LatexRow *row, void *context)
 
 // The paths of each kind found, first among the plugin's families. A kind that the plugin names none of takes the
 // system's own. Those are the sans and the monospace that the window finds, and the math face of the tree. A serif
-// that no family gives falls back to the sans when a caller asks for the file. A family of `named` comes first
+// that no family gives falls back to the sans when a caller asks for the file. A family of `named` comes first. The
+// symbol face is the system's, and no plugin names it
 static void faces_paths_found(const char *folder, const LatexFaceNames *named)
 {
+    char symbol[4][PATH_MAX_LEN];
+    EMBED_CALL(cli_font_families.symbol, CliFontFamiliesCfg, .paths = symbol);
+    memor.cpy(&(MemoriaCfg){.dst = s_files[LATEX_FILE_SYMBOL].path, .src = symbol[0], .bytes = sizeof(symbol[0])});
+    s_files[LATEX_FILE_SYMBOL].looked = 1;
     for (unsigned int kind = 0u; kind < 4u; kind += 1u)
     {
         FacesWalk walk = {folder, kind * 4u, (kind == 3u) ? 1u : 4u, 0, 0ULL};
@@ -389,6 +394,10 @@ unsigned int latex_file_of(unsigned int face, unsigned int flags)
     if (face == CLI_PREVIEW_FACE_MATH)
     {
         return faces_has(LATEX_FILE_MATH) ? LATEX_FILE_MATH : LATEX_FILES;
+    }
+    if (face == CLI_PREVIEW_FACE_SYMBOL)
+    {
+        return faces_has(LATEX_FILE_SYMBOL) ? LATEX_FILE_SYMBOL : LATEX_FILES;
     }
     const unsigned int first = (face == CLI_PREVIEW_FACE_CODE)    ? LATEX_FILE_CODE
                                : (face == CLI_PREVIEW_FACE_SERIF) ? LATEX_FILE_SERIF

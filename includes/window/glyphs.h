@@ -210,6 +210,8 @@ void glyphs_head_bold_free(const GlyphsCfg *args);
 // the math face, read the first time a caller asks for it and kept. The call looks for it once. The result is 1 where
 // the code holds the face
 int glyphs_math_read(const GlyphsCfg *args);
+// the symbol face read, where the caller draws a run in it by its name. 1 where the system holds it
+int glyphs_symbol_had(const GlyphsCfg *args);
 // The bold, the italic or the bold italic interface face `face`, or a face of the pages. The call reads it the first
 // time a caller asks for it, and keeps it. It looks for each once. The result is 1 where the code holds the face
 int glyphs_styled_read(const GlyphsCfg *args);
@@ -348,16 +350,18 @@ typedef struct
     int (*head_bold_read)(const GlyphsCfg *args);
     void (*head_bold_free)(const GlyphsCfg *args);
     int (*math_read)(const GlyphsCfg *args);
+    int (*symbol_read)(const GlyphsCfg *args);
     int (*styled_read)(const GlyphsCfg *args);
     void (*face_free)(const GlyphsCfg *args);
 } GlyphsNs;
-EMBED_TABLE_LAYOUT(GlyphsNs, init, free, head_bold_read, head_bold_free, math_read, styled_read, face_free);
+EMBED_TABLE_LAYOUT(GlyphsNs, init, free, head_bold_read, head_bold_free, math_read, symbol_read, styled_read, face_free);
 EMBED_TABLE_STORAGE GlyphsNs window_glyphs EMBED_UNUSED = {
     .init = glyphs_init,
     .free = glyphs_free,
     .head_bold_read = glyphs_head_bold_read,
     .head_bold_free = glyphs_head_bold_free,
     .math_read = glyphs_math_read,
+    .symbol_read = glyphs_symbol_had,
     .styled_read = glyphs_styled_read,
     .face_free = glyphs_face_free,
 };
