@@ -97,12 +97,10 @@ void pool_reported(const char *name, const VerbaLinea *report)
     }
 }
 
-// The pool that the entry of the platform places before program_main: POOL_BYTES whole, the regions of the
-// temporary tier among them. The open of pool_made then finds it placed
-unsigned long long program_pool_bytes(int count, char **words)
+// The pool that the entry of the platform places before program_main, where the program defines no pool of its own.
+// It is POOL_BYTES whole, the regions of the temporary tier among them. The open of pool_made then finds it placed
+unsigned long long library_pool_bytes(void)
 {
-    (void)count;
-    (void)words;
     return POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
 }
 

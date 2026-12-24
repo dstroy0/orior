@@ -45,9 +45,14 @@ int program_main(int argc, char **argv);
 
 // The bytes of the pool that the program asks for as it starts, before the pool is there. A program defines this call
 // where a setting of its own or a word of its command line sizes its pool. It reads the `count` words of `words`, the
-// words that program_main then takes, and takes no cell. The platform's own call gives 0, the fewest bytes
-// that it places
+// words that program_main then takes, and takes no cell. The platform's own call gives the bytes of
+// library_pool_bytes
 unsigned long long program_pool_bytes(int count, char **words);
+
+// The bytes of the pool that a library of the program asks for, where the program defines no call of its own. A
+// library that every one of its programs needs at a size defines this call. The platform's own call gives 0, the
+// fewest bytes that it places
+unsigned long long library_pool_bytes(void);
 
 // the process stage, which main runs. The pool of `bytes`, at least
 // PLATFORM_POOL_BYTES_LEAST, goes over pages from the system, with the regions of the temporary tier beside it. The
