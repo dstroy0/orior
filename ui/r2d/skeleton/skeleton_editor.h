@@ -403,14 +403,65 @@ typedef struct
 #define R2D_SKELETON_FIELD_RENAME (R2D_SKELETON_FIELD_SPLIT + 1u)
 // the field of the text search of the tree (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_SEARCH (R2D_SKELETON_FIELD_RENAME + 1u)
+// the fields Find and Replace of the pane of Find and replace (skeleton_editor.c)
+#define R2D_SKELETON_FIELD_FIND (R2D_SKELETON_FIELD_SEARCH + 1u)
+#define R2D_SKELETON_FIELD_REPLACE (R2D_SKELETON_FIELD_FIND + 1u)
 // the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor.c)
-#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_SEARCH + 1u)
+#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_REPLACE + 1u)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
 // the bytes of the string and of the audio path of an event, with the end
 #define R2D_SKELETON_FIELD_LONG 256u
+
+// The options of Find and replace, each the place of its bit, and their count. In order they are `Match case`,
+// `First occurence`, `Regular expression`, `Unused` and `Missing images`
+#define R2D_SKELETON_REPLACE_CASE 0u
+#define R2D_SKELETON_REPLACE_FIRST 1u
+#define R2D_SKELETON_REPLACE_REGEX 2u
+#define R2D_SKELETON_REPLACE_UNUSED 3u
+#define R2D_SKELETON_REPLACE_MISSING 4u
+#define R2D_SKELETON_REPLACE_OPTIONS 5u
+// its scopes, and their count: Entire project, Tree selection and Current skin
+#define R2D_SKELETON_REPLACE_PROJECT 0u
+#define R2D_SKELETON_REPLACE_SELECTION 1u
+#define R2D_SKELETON_REPLACE_SKIN 2u
+#define R2D_SKELETON_REPLACE_SCOPES 3u
+// the matches that the pane has room for
+#define R2D_SKELETON_REPLACE_ROWS 14u
+
+// A match of Find and replace: its name, and the name after the replace. Then come whether its check is on, whether the
+// replace changes the name, and whether the new name can go
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    char made[REDDO2D_CHAIN_BYTES];
+    int on;
+    int changes;
+    int fits;
+} R2dSkeletonReplaceRow;
+
+// The pane of Find and replace: whether it is open, its two texts, the bits of its options, and its scope. Then come
+// whether it looks at the paths, and the bits of its types (edit_tree.h). `wrong` is 1 where its regular expression
+// does not read. The count of the matches, that of those with a check, and the first match on show follow. Last are the
+// matches on show
+typedef struct
+{
+    int open;
+    const char *find;
+    const char *with;
+    unsigned int options;
+    unsigned int scope;
+    int paths;
+    unsigned int types;
+    int wrong;
+    unsigned int count;
+    unsigned int checked;
+    unsigned int first;
+    unsigned int rows;
+    const R2dSkeletonReplaceRow *row;
+} R2dSkeletonReplaceShown;
 
 // The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
 // records whose dots each set where the Graph shows each bone
@@ -948,6 +999,8 @@ typedef struct
     int search_wrong;
     int searching;
     int search_filters;
+    // the pane of Find and replace
+    R2dSkeletonReplaceShown replace;
     unsigned int skin_adding;
     // whether the pane of Duplicate is open, the options that it shows, those that are on, and the name of the skin
     int duplicate_open;
@@ -2586,6 +2639,53 @@ EMBED_TABLE_LAYOUT(R2dSkeletonSearchNs, stepped, cleared);
 EMBED_TABLE_STORAGE R2dSkeletonSearchNs r2d_skeleton_search EMBED_UNUSED = {
     .stepped = r2d_skeleton_search_stepped,
     .cleared = r2d_skeleton_search_cleared,
+};
+
+// The pane of Find and replace opened with `on` at 1, with its field Find open, or closed (skeleton_editor.c)
+void r2d_skeleton_replace_opened(const R2dSkeletonEditorCfg *args);
+// the option `at` turned, R2D_SKELETON_REPLACE_CASE and those after it
+void r2d_skeleton_replace_turned(const R2dSkeletonEditorCfg *args);
+// the scope `at` picked, R2D_SKELETON_REPLACE_PROJECT and those after it
+void r2d_skeleton_replace_scoped(const R2dSkeletonEditorCfg *args);
+// Field of Spine: the paths with `on` at 1, or the names
+void r2d_skeleton_replace_fielded(const R2dSkeletonEditorCfg *args);
+// the type `at` picked alone, REDDO2D_FIND_*, or turned with `adds`
+void r2d_skeleton_replace_typed(const R2dSkeletonEditorCfg *args);
+// the check of the match `at` turned, or with `every` the check of each match put on with `on` and off with none
+void r2d_skeleton_replace_checked(const R2dSkeletonEditorCfg *args);
+// the matches on show moved by `rows`, no further than the last one
+void r2d_skeleton_replace_scrolled(const R2dSkeletonEditorCfg *args);
+// Select of Spine: the matches with a check as the selection of the tree. The answer is the line of the first one from
+// 1, 0 for none
+unsigned int r2d_skeleton_replace_selected(const R2dSkeletonEditorCfg *args);
+// Replace of Spine in the text of the view `key`, as one step of undo. Each match with a check whose new name can go
+// takes it, and an image keeps its `path`. 1 where the text changed
+int r2d_skeleton_replace_put(const R2dSkeletonEditorCfg *args);
+
+// Find and replace over the names and the paths of the tree
+typedef struct
+{
+    void (*opened)(const R2dSkeletonEditorCfg *args);
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*scoped)(const R2dSkeletonEditorCfg *args);
+    void (*fielded)(const R2dSkeletonEditorCfg *args);
+    void (*typed)(const R2dSkeletonEditorCfg *args);
+    void (*checked)(const R2dSkeletonEditorCfg *args);
+    void (*scrolled)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*selected)(const R2dSkeletonEditorCfg *args);
+    int (*put)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonReplaceNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonReplaceNs, opened, turned, scoped, fielded, typed, checked, scrolled, selected, put);
+EMBED_TABLE_STORAGE R2dSkeletonReplaceNs r2d_skeleton_replace EMBED_UNUSED = {
+    .opened = r2d_skeleton_replace_opened,
+    .turned = r2d_skeleton_replace_turned,
+    .scoped = r2d_skeleton_replace_scoped,
+    .fielded = r2d_skeleton_replace_fielded,
+    .typed = r2d_skeleton_replace_typed,
+    .checked = r2d_skeleton_replace_checked,
+    .scrolled = r2d_skeleton_replace_scrolled,
+    .selected = r2d_skeleton_replace_selected,
+    .put = r2d_skeleton_replace_put,
 };
 
 // A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_search.c: the search box at the top of the tree, with its previous and next buttons, as in Spine.
+// skeletonview_search.c: the search box at the top of the tree, as in Spine. Its previous and next buttons stand at its
+// right, and after them the button that opens the pane of Find and replace (skeletonview_replace.c).
 //
 // A press on the box or Enter opens it. The tree dims each node that does not match the text. Enter, F3 and the next
 // button select the next match, and Shift with them or the previous button selects the one before. Escape in the box
@@ -14,8 +15,9 @@
 #define SEARCH_FIELD 0u
 #define SEARCH_PREVIOUS 1u
 #define SEARCH_NEXT 2u
-_Static_assert((SEARCH_NEXT + 1u) == R2D_SKELETONVIEW_TREE_SEARCH_PARTS,
-               "skeletonview_search.c: the next button is the last part of the search");
+#define SEARCH_REPLACE 3u
+_Static_assert((SEARCH_REPLACE + 1u) == R2D_SKELETONVIEW_TREE_SEARCH_PARTS,
+               "skeletonview_search.c: the button of Find and replace is the last part of the search");
 
 // the width of a button and the space over and under the box, in pixels of the page
 #define SEARCH_BUTTON 20
@@ -33,7 +35,7 @@ void skeletonview_search_laid(const SkeletonviewCtx *args)
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = SEARCH_BUTTON);
     const int space = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = SEARCH_SPACE);
-    const int width = tree.width - (2 * pad) - (2 * side);
+    const int width = tree.width - (2 * pad) - (3 * side);
     // a small Hierarchy keeps its rows
     if ((tree.height < (3 * laid->row)) || (width < (2 * side)))
     {
@@ -42,6 +44,7 @@ void skeletonview_search_laid(const SkeletonviewCtx *args)
     laid->tree_search[SEARCH_FIELD] = (Rect){tree.x + pad, tree.y + space, width, laid->row - (2 * space)};
     laid->tree_search[SEARCH_PREVIOUS] = (Rect){tree.x + pad + width, tree.y, side, laid->row};
     laid->tree_search[SEARCH_NEXT] = (Rect){tree.x + pad + width + side, tree.y, side, laid->row};
+    laid->tree_search[SEARCH_REPLACE] = (Rect){tree.x + pad + width + (2 * side), tree.y, side, laid->row};
     laid->tree = (Rect){tree.x, tree.y + laid->row, tree.width, tree.height - laid->row};
 }
 
@@ -80,6 +83,11 @@ unsigned int skeletonview_search_press(const SkeletonviewCtx *args)
     if (part == SEARCH_FIELD)
     {
         EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_SEARCH);
+        return WORK_TAKEN;
+    }
+    if (part == SEARCH_REPLACE)
+    {
+        EMBED_CALL(r2d_skeleton_replace.opened, R2dSkeletonEditorCfg, .on = !args->shown->replace.open);
         return WORK_TAKEN;
     }
     return search_stepped(args->work, part == SEARCH_NEXT);
@@ -162,4 +170,7 @@ void skeletonview_search_draw(const SkeletonviewCtx *args)
                .rect = args->laid->tree_search[SEARCH_PREVIOUS], .text = "previous", .lit = 0ULL);
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = args->laid->tree_search[SEARCH_NEXT],
                .text = "next", .lit = 0ULL);
+    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work,
+               .rect = args->laid->tree_search[SEARCH_REPLACE], .text = "replace",
+               .lit = shown->replace.open ? 1ULL : 0ULL);
 }

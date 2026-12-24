@@ -21,9 +21,11 @@
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/reddo/reddo2d/warning.h"
+#include "../../../includes/regexp/regexp.h"
 #include "../../../includes/text/text.h"
 #include "../console.h"
 
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "clz/clz.h"
 #include "memoria_operor/memoria_operor.h"
@@ -756,6 +758,13 @@ static unsigned int tree_filter_bits(void);
 // the matches of the search of the tree found again, and the text of its field taken as the search
 static void tree_searched(void);
 static void tree_search_typed(void);
+// What the pane of Find and replace shows. Then the text of an open field of the pane goes into the pane. The matches
+// are then old where the text of the view changed, and the next step finds them again (skeleton_editor.c)
+static R2dSkeletonReplaceShown skeleton_editor_replace_shown(void);
+static const char *skeleton_editor_replace_text(unsigned int field);
+static void skeleton_editor_replace_typed(void);
+static void skeleton_editor_replace_aged(void);
+static void skeleton_editor_replace_followed(void);
 // 1 where the view setting `at` of the Dopesheet is on, R2D_SKELETON_SETTING_*. The editor keeps the settings that
 // differ from their first state (skeleton_editor.c)
 static int skeleton_editor_setting_on(unsigned int at);
@@ -1729,6 +1738,7 @@ static int skeleton_sheet_read(void)
 
 int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 {
+    skeleton_editor_replace_followed();
     const int read = skeleton_sheet_read() | skeleton_editor_tree_followed() | skeleton_editor_mesh_left();
     const int faded = skeleton_editor_event_faded(args->now_ms);
     const int advanced = skeleton_editor_advanced(args->now_ms) | faded;
@@ -1779,6 +1789,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .search_wrong = editor->search_wrong,
         .searching = (editor->search_length != 0ULL) && !editor->search_wrong,
         .search_filters = editor->tree_filtering && editor->search_filters,
+        .replace = skeleton_editor_replace_shown(),
         .mode = editor->mode,
         .span = &editor->span,
         .at = editor->at,
@@ -10633,11 +10644,17 @@ static int field_constrained(unsigned int field)
     return field >= R2D_SKELETON_FIELD_CONSTRAINT;
 }
 
-// 1 where the field `field` has a text of an event, the text of the search or the name of Rename. The first two take
-// each byte but a quote and a control byte
+// 1 where the field `field` is Find or Replace of the pane of Find and replace
+static int field_replaces(unsigned int field)
+{
+    return (field == R2D_SKELETON_FIELD_FIND) || (field == R2D_SKELETON_FIELD_REPLACE);
+}
+
+// 1 where the field `field` has a text of an event, a text to find or to put, or the name of Rename. Each but the last
+// takes each byte but a quote and a control byte
 static int field_worded(unsigned int field)
 {
-    return (field == R2D_SKELETON_FIELD_RENAME) || (field == R2D_SKELETON_FIELD_SEARCH) ||
+    return (field == R2D_SKELETON_FIELD_RENAME) || (field == R2D_SKELETON_FIELD_SEARCH) || field_replaces(field) ||
            (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
            (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO));
 }
@@ -10666,6 +10683,10 @@ static void field_value_opened(unsigned int field)
     else if (field == R2D_SKELETON_FIELD_SEARCH)
     {
         text = editor->search_text;
+    }
+    else if (field_replaces(field))
+    {
+        text = skeleton_editor_replace_text(field);
     }
     else if (field_evented(field))
     {
@@ -10748,6 +10769,7 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     editor->field_length = kept + (unsigned int)args->length;
     editor->field_selected = 0;
     tree_search_typed();
+    skeleton_editor_replace_typed();
     return 1;
 }
 
@@ -10774,9 +10796,9 @@ static int field_put(void)
         skeleton_editor_tree_name_typed(editor->field_text);
         return 0;
     }
-    if (field == R2D_SKELETON_FIELD_SEARCH)
+    if ((field == R2D_SKELETON_FIELD_SEARCH) || field_replaces(field))
     {
-        // each typed character is in the search
+        // each typed character is in the search and in the pane
         return 0;
     }
     if (field == R2D_SKELETON_FIELD_LENGTH)
@@ -10884,6 +10906,7 @@ int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
         editor->field_length = left;
         editor->field_selected = 0;
         tree_search_typed();
+        skeleton_editor_replace_typed();
     }
     const int changed = puts ? field_put() : field_stepped(args->name);
     return changed ? 2 : 1;
@@ -16427,6 +16450,591 @@ unsigned int r2d_skeleton_tree_ranged(const R2dSkeletonEditorCfg *args)
     skeleton_editor_nodes_put(nodes, skeleton_editor_lines_sorted(nodes, count), 1);
     g_platform_guard->buf_release(nodes, g_skeleton_owner);
     return rows_led(from, lead);
+}
+
+// Find and replace of Spine over the names of the nodes, or over the paths of the images. Each change of the pane finds
+// the matches again from the text of the view. The engine lists the nodes and judges the new names (edit_tree_find.c,
+// edit_tree_rename.c), and the finds go through regexp.h.
+//
+// A replace with Regular expression takes the group `n` of the match for `$n`, and `\\` before a character takes the
+// character itself. With an empty Find, `Unused` and `Missing images` match each node that they leave
+
+// the nodes of a list at most: an attachment of a skin comes with its placeholder
+#define REPLACE_NODES                                                                                                  \
+    (REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_SKINS + REDDO2D_ANIMATIONS +       \
+     (2u * REDDO2D_ATTACHMENTS))
+#define REPLACE_WORDS ((REPLACE_NODES + 63u) / 64u)
+
+// What the pane holds. `node` has the node of each match, and `off` has a bit for each match with no check. `missing`
+// has a bit for each attachment whose image the art does not have. `aged` is 1 where the tree changed after the last
+// find, and `refused` is 1 where the last replace did not go
+typedef struct
+{
+    int open;
+    int aged;
+    int refused;
+    char find[R2D_SKELETON_FIELD_LONG];
+    char with[R2D_SKELETON_FIELD_LONG];
+    unsigned int options;
+    unsigned int scope;
+    int paths;
+    unsigned int types;
+    int wrong;
+    unsigned int node[REPLACE_NODES];
+    unsigned long long off[REPLACE_WORDS];
+    unsigned int count;
+    unsigned int checked;
+    unsigned int first;
+    unsigned long long missing[REDDO2D_ART_WORDS];
+    R2dSkeletonReplaceRow row[R2D_SKELETON_REPLACE_ROWS];
+    unsigned int rows;
+} SkeletonReplace;
+static SkeletonReplace s_replace = {.types = REDDO2D_FIND_ALL};
+
+// The names of a find. The cell holds the pattern first, then the name of each match and its new name. The rename then
+// takes the nodes, their new names and the answers of the judge, one for each match that changes
+typedef struct
+{
+    Regexp regexp;
+    unsigned int *asked;
+    const char **names;
+    unsigned int *place;
+    unsigned char *fits;
+    char (*made)[REDDO2D_CHAIN_BYTES];
+    unsigned int changes;
+} ReplaceNames;
+
+static int replace_option(unsigned int at)
+{
+    return ((s_replace.options >> at) & 1u) != 0u;
+}
+
+static int replace_checked(unsigned int match)
+{
+    return ((s_replace.off[match / 64u] >> (match % 64u)) & 1ULL) == 0ULL;
+}
+
+static R2dSkeletonReplaceShown skeleton_editor_replace_shown(void)
+{
+    return (R2dSkeletonReplaceShown){.open = s_replace.open,
+                                     .find = s_replace.find,
+                                     .with = s_replace.with,
+                                     .options = s_replace.options,
+                                     .scope = s_replace.scope,
+                                     .paths = s_replace.paths,
+                                     .types = s_replace.types,
+                                     .wrong = s_replace.wrong,
+                                     .count = s_replace.count,
+                                     .checked = s_replace.checked,
+                                     .first = s_replace.first,
+                                     .rows = s_replace.rows,
+                                     .row = s_replace.row};
+}
+
+static const char *skeleton_editor_replace_text(unsigned int field)
+{
+    return s_replace.open ? ((field == R2D_SKELETON_FIELD_FIND) ? s_replace.find : s_replace.with) : NULL;
+}
+
+static void skeleton_editor_replace_aged(void)
+{
+    s_replace.aged = 1;
+}
+
+// the replacement of the match of the groups `groups` in the name `name` onto `out`
+static void replace_with_put(const char *name, const unsigned int *bytes, const RegexpSpan *groups, unsigned int count,
+                             VerbaLinea *out)
+{
+    const char *const with = s_replace.with;
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = with, .cap = R2D_SKELETON_FIELD_LONG);
+    if (!replace_option(R2D_SKELETON_REPLACE_REGEX))
+    {
+        mmgr_line_put_n(out, with, length);
+        return;
+    }
+    size_t at = 0u;
+    while (at < length)
+    {
+        const size_t run =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = with + at, .cap = length - at, .other = "$\\");
+        mmgr_line_put_n(out, with + at, run);
+        at += run;
+        if (at >= length)
+        {
+            continue;
+        }
+        const char next = ((at + 1u) < length) ? with[at + 1u] : '\0';
+        const int digit = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)next});
+        if ((with[at] == '$') && digit)
+        {
+            // a digit less the digit 0 is from 0 to 9
+            const unsigned int group = (unsigned int)(next - '0');
+            if ((group <= count) && groups[group].set)
+            {
+                mmgr_line_put_n(out, name + bytes[groups[group].from],
+                                bytes[groups[group].to] - bytes[groups[group].from]);
+            }
+            at += 2u;
+        }
+        else if ((with[at] == '\\') && (next != '\0'))
+        {
+            mmgr_line_ch(out, next);
+            at += 2u;
+        }
+        else
+        {
+            mmgr_line_ch(out, with[at]);
+            at += 1u;
+        }
+    }
+}
+
+// The name `name` with each match of the pattern replaced into `made`, empty where it is too long. The answer is the
+// count of the matches
+static unsigned int replace_name_made(const Regexp *regexp, const char *name, char *made)
+{
+    unsigned int characters[REDDO2D_CHAIN_BYTES];
+    // the byte that each character starts at, and the end of the name after the last one
+    unsigned int bytes[REDDO2D_CHAIN_BYTES + 1u];
+    const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name, .size = size,
+                                                .characters = characters, .capacity_u64 = REDDO2D_CHAIN_BYTES);
+    bytes[0] = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int one = characters[at];
+        bytes[at + 1u] = bytes[at] + 1u + (unsigned int)(one >= 0x80u) + (unsigned int)(one >= 0x800u) +
+                         (unsigned int)(one >= 0x10000u);
+    }
+    made[0] = '\0';
+    // a name that is not UTF-8 has no match, as its characters give no byte
+    if (bytes[count] != size)
+    {
+        return 0u;
+    }
+    VerbaLinea line = mmgr_line_over(made, REDDO2D_CHAIN_BYTES);
+    unsigned int found = 0u;
+    unsigned long long kept = 0ULL;
+    const int once = replace_option(R2D_SKELETON_REPLACE_FIRST);
+    for (unsigned long long at = 0ULL; at <= count;)
+    {
+        RegexpSpan groups[REGEXP_GROUPS + 1u] = {0};
+        const int matched = !(once && (found != 0u)) &&
+                            EMBED_CALL(regexp_text_u_32s.match_into, RegexpTextU32sCfg, .regexp = regexp,
+                                       .text_u32s = characters, .length = count, .at = at, .groups = groups);
+        if (!matched)
+        {
+            at += 1ULL;
+            continue;
+        }
+        mmgr_line_put_n(&line, name + bytes[kept], bytes[at] - bytes[kept]);
+        replace_with_put(name, bytes, groups, regexp->groups, &line);
+        found += 1u;
+        kept = groups[0].to;
+        // a match of no character goes on after the next one
+        at = (kept > at) ? kept : (at + 1ULL);
+    }
+    mmgr_line_put_n(&line, name + bytes[kept], size - bytes[kept]);
+    if (mmgr_line_finish(&line) == 0u)
+    {
+        made[0] = '\0';
+    }
+    return found;
+}
+
+// the text of Find read as a pattern into the work state `work_state`. 1, or 0 where it does not read
+static int replace_pattern_read(RegexpWorkState *work_state, Regexp *regexp)
+{
+    char source[(2u * R2D_SKELETON_FIELD_LONG) + 1u];
+    VerbaLinea line = mmgr_line_over(source, sizeof(source));
+    if (replace_option(R2D_SKELETON_REPLACE_REGEX))
+    {
+        mmgr_line_put(&line, s_replace.find);
+    }
+    else
+    {
+        EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = &line, .text = s_replace.find,
+                   .set = ".*+?^${}()|[]\\", .mark = '\\');
+    }
+    (void)mmgr_line_finish(&line);
+    char reason[R2D_SKELETON_FIELD_LONG];
+    VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
+    EMBED_CALL(regexp_capacity.capacity, RegexpWorkStateCfg, .regexp_out = regexp, .work_state = work_state);
+    return EMBED_CALL(regexp_source.read, RegexpSourceCfg, .regexp_out = regexp, .source = source,
+                      .flags = replace_option(R2D_SKELETON_REPLACE_CASE) ? "" : "i", .err_msg = &refusal);
+}
+
+// 1 where the scope and `Missing images` leave the node `node`. `taken` has the `count` nodes of the selection
+static int replace_scoped(unsigned int node, const unsigned int *taken, unsigned int count)
+{
+    const unsigned int index = REDDO2D_SKELETON_INDEX(node);
+    const unsigned int kind = REDDO2D_SKELETON_KIND(node);
+    // the selection holds an attachment, and not its path
+    const unsigned int own =
+        (kind == REDDO2D_NODE_PATH) ? REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, index) : node;
+    const int selected = (s_replace.scope != R2D_SKELETON_REPLACE_SELECTION) || node_held(taken, count, own);
+    const int imaged = (kind == REDDO2D_NODE_ATTACHMENT) || (kind == REDDO2D_NODE_PATH);
+    const int missing = !replace_option(R2D_SKELETON_REPLACE_MISSING) ||
+                        (imaged && (((s_replace.missing[index / 64u] >> (index % 64u)) & 1ULL) != 0ULL));
+    return selected && missing;
+}
+
+// The nodes of the pane listed again, and those with a match kept, with their new names at `names`
+static void replace_matched(const Reddo2dSkeleton *skeleton, const TreeEditRead *read, unsigned int listed,
+                            ReplaceNames *names)
+{
+    // with no text to find, an option that leaves some nodes matches each of them
+    const int empty = s_replace.find[0] == '\0';
+    const int leaves = replace_option(R2D_SKELETON_REPLACE_UNUSED) || replace_option(R2D_SKELETON_REPLACE_MISSING);
+    s_replace.count = 0u;
+    for (unsigned int at = 0u; at < listed; at += 1u)
+    {
+        const unsigned int node = s_replace.node[at];
+        const char *const name = replace_scoped(node, read->nodes, read->count)
+                                     ? EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg,
+                                                  .skeleton_read = skeleton, .nodes_read = &node, .nodes = 1u)
+                                     : NULL;
+        char *const made = names->made[s_replace.count];
+        if (name == NULL)
+        {
+            continue;
+        }
+        if (empty)
+        {
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+        }
+        const int matches = empty ? leaves : (replace_name_made(&names->regexp, name, made) != 0u);
+        s_replace.node[s_replace.count] = node;
+        s_replace.count += matches ? 1u : 0u;
+    }
+}
+
+// The matches with a check whose name changes, asked of the judge
+static void replace_judged(const Reddo2dSkeleton *skeleton, ReplaceNames *names)
+{
+    names->changes = 0u;
+    s_replace.checked = 0u;
+    for (unsigned int match = 0u; match < s_replace.count; match += 1u)
+    {
+        const char *const name = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                                            .nodes_read = &s_replace.node[match], .nodes = 1u);
+        const int on = replace_checked(match);
+        s_replace.checked += on ? 1u : 0u;
+        names->place[names->changes] = match;
+        names->asked[names->changes] = s_replace.node[match];
+        names->names[names->changes] = names->made[match];
+        names->changes += (on && !tree_names_equal(name, names->made[match])) ? 1u : 0u;
+    }
+    if ((names->changes != 0u) &&
+        !EMBED_CALL(reddo2d_edit_tree.judged, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .nodes_read = names->asked,
+                    .names_read = names->names, .nodes = names->changes, .fits_out = names->fits,
+                    .owner = g_skeleton_owner))
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = names->fits, .val = 0, .bytes = names->changes);
+    }
+}
+
+// the matches on show put into the rows of the pane
+static void replace_rows_put(const Reddo2dSkeleton *skeleton, const ReplaceNames *names)
+{
+    const unsigned int most =
+        (s_replace.count > R2D_SKELETON_REPLACE_ROWS) ? (s_replace.count - R2D_SKELETON_REPLACE_ROWS) : 0u;
+    s_replace.first = (s_replace.first < most) ? s_replace.first : most;
+    s_replace.rows = 0u;
+    unsigned int change = 0u;
+    for (unsigned int match = s_replace.first;
+         (match < s_replace.count) && (s_replace.rows < R2D_SKELETON_REPLACE_ROWS); match += 1u)
+    {
+        while ((change < names->changes) && (names->place[change] < match))
+        {
+            change += 1u;
+        }
+        const int changes = (change < names->changes) && (names->place[change] == match);
+        R2dSkeletonReplaceRow *const row = &s_replace.row[s_replace.rows];
+        *row = (R2dSkeletonReplaceRow){.on = replace_checked(match),
+                                       .changes = changes,
+                                       .fits = !changes || ((names->fits[change] != 0u) && !s_replace.refused)};
+        const char *const name = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                                            .nodes_read = &s_replace.node[match], .nodes = 1u);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->made, .src = names->made[match],
+                   .cap = REDDO2D_CHAIN_BYTES);
+        s_replace.rows += 1u;
+    }
+}
+
+// The new names put into the run of the read. A name that cannot go stays out
+static void replace_run_made(const Reddo2dSkeleton *skeleton, ReplaceNames *names, TreeEditRead *read)
+{
+    unsigned int count = 0u;
+    size_t room = read->run.length + 1u;
+    for (unsigned int change = 0u; change < names->changes; change += 1u)
+    {
+        names->asked[count] = names->asked[change];
+        names->names[count] = names->names[change];
+        if (names->fits[change] == 0u)
+        {
+            continue;
+        }
+        const char *const old = EMBED_CALL(reddo2d_edit_tree.named, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                                           .nodes_read = &names->asked[count], .nodes = 1u);
+        const size_t was = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = old, .cap = REDDO2D_CHAIN_BYTES);
+        const size_t length =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names->names[count], .cap = REDDO2D_CHAIN_BYTES);
+        // each use of the name grows by the difference and two quotes, and a statement can take a ` path ` of its own
+        room += (tree_name_uses(&read->run, old) * (2u + ((length > was) ? (length - was) : 0u))) + length + was + 16u;
+        count += 1u;
+    }
+    read->run.cell = (count != 0u) ? g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner) : NULL;
+    if (read->run.cell == NULL)
+    {
+        return;
+    }
+    VerbaLinea out = mmgr_line_over(read->run.cell, room);
+    unsigned int places[2] = {0u, 0u};
+    const int made =
+        EMBED_CALL(reddo2d_edit_tree.renamed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                   // a text under REDDO2D_FILE_BYTES fits an unsigned int
+                   .text = read->run.text, .length = (unsigned int)read->run.length, .nodes_read = names->asked,
+                   .names_read = names->names, .nodes = count, .options = REDDO2D_RENAME_KEEP_PATH, .out = &out,
+                   .places_out = places, .owner = g_skeleton_owner);
+    skeleton_editor_run_made(&read->run, places, out.at, made ? 1u : 0u);
+}
+
+// The matches of the pane in `skeleton`. A read with the action Rename makes the run of the replace too
+static void replace_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    TreeEditRead *const read = (TreeEditRead *)context;
+    s_replace.wrong = 0;
+    s_replace.rows = 0u;
+    const unsigned int skin = skeleton_editor_skin_of(skeleton);
+    // a skeleton with no skin has no node in the skin
+    const int skinless = (s_replace.scope == R2D_SKELETON_REPLACE_SKIN) && (skin == REDDO2D_NONE);
+    const unsigned int listed =
+        skinless ? 0u
+                 : EMBED_CALL(reddo2d_edit_tree.listed, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
+                              .types = s_replace.types, .paths = s_replace.paths,
+                              .unused = replace_option(R2D_SKELETON_REPLACE_UNUSED),
+                              .skin = (s_replace.scope == R2D_SKELETON_REPLACE_SKIN) ? skin : REDDO2D_NONE,
+                              .nodes_out = s_replace.node, .room = REPLACE_NODES);
+    s_replace.count = 0u;
+    s_replace.checked = 0u;
+    // the pattern, the pointers and the numbers stand before the names, each at the alignment of a pointer
+    const size_t rows = (size_t)listed + 1u;
+    const size_t pointers = rows * sizeof(const char *);
+    const size_t numbers = ((rows + 1u) & ~(size_t)1u) * sizeof(unsigned int);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
+        sizeof(RegexpWorkState) + pointers + (2u * numbers) + (rows * REDDO2D_CHAIN_BYTES) + rows, g_skeleton_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    unsigned char *const after = cell + sizeof(RegexpWorkState);
+    ReplaceNames names = {.names = (const char **)(void *)after,
+                          .asked = (unsigned int *)(void *)(after + pointers),
+                          .place = (unsigned int *)(void *)(after + pointers + numbers),
+                          .made = (char (*)[REDDO2D_CHAIN_BYTES])(void *)(after + pointers + (2u * numbers)),
+                          .fits = after + pointers + (2u * numbers) + (rows * REDDO2D_CHAIN_BYTES)};
+    s_replace.wrong = !replace_pattern_read((RegexpWorkState *)(void *)cell, &names.regexp);
+    if (!s_replace.wrong)
+    {
+        replace_matched(skeleton, read, listed, &names);
+        replace_judged(skeleton, &names);
+        replace_rows_put(skeleton, &names);
+    }
+    if (!s_replace.wrong && (read->action == R2D_SKELETON_TREE_RENAME))
+    {
+        replace_run_made(skeleton, &names, read);
+    }
+    g_platform_guard->buf_release(cell, g_skeleton_owner);
+}
+
+// the images that the art of `skeleton` does not have
+static void replace_missing_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_skeleton_editor.path, .out = folder))
+    {
+        folder[0] = '.';
+        folder[1] = '\0';
+    }
+    (void)EMBED_CALL(reddo2d_art.missing, Reddo2dArtCfg, .folder = folder, .skeleton_read = skeleton,
+                     .missing_out = s_replace.missing, .owner = g_skeleton_owner);
+}
+
+// The matches found again in the text of the view. A find of other nodes, `fresh` 1, puts each check on
+static void replace_found(int fresh)
+{
+    if (!s_replace.open)
+    {
+        return;
+    }
+    if (fresh)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_replace.off, .val = 0, .bytes = sizeof(s_replace.off));
+        s_replace.first = 0u;
+        s_replace.refused = 0;
+    }
+    TreeEditRead read = {.action = R2D_SKELETON_TREE_NONE};
+    read.nodes = tree_nodes_taken(&read.count);
+    tree_edit_text_each(s_skeleton_editor.key, replace_read, &read);
+    if (read.nodes != NULL)
+    {
+        g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
+    }
+    s_replace.aged = 0;
+}
+
+static void replace_missing_found(void)
+{
+    if (replace_option(R2D_SKELETON_REPLACE_MISSING))
+    {
+        TreeEditRead read = {.action = R2D_SKELETON_TREE_NONE};
+        tree_edit_text_each(s_skeleton_editor.key, replace_missing_read, &read);
+    }
+}
+
+static void skeleton_editor_replace_followed(void)
+{
+    if (s_replace.open && s_replace.aged)
+    {
+        replace_missing_found();
+        replace_found(1);
+    }
+}
+
+static void skeleton_editor_replace_typed(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (!s_replace.open || !field_replaces(editor->field))
+    {
+        return;
+    }
+    const int finds = editor->field == R2D_SKELETON_FIELD_FIND;
+    char *const text = finds ? s_replace.find : s_replace.with;
+    // the text of a field is shorter than its room
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = editor->field_text, .bytes = editor->field_length);
+    text[editor->field_length] = '\0';
+    s_replace.refused = 0;
+    replace_found(finds);
+}
+
+void r2d_skeleton_replace_opened(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    s_replace.open = args->on != 0;
+    editor->field_open = editor->field_open && !field_replaces(editor->field);
+    if (s_replace.open)
+    {
+        replace_missing_found();
+        replace_found(1);
+        EMBED_CALL(r2d_skeleton_field.opened, R2dSkeletonEditorCfg, .at = R2D_SKELETON_FIELD_FIND);
+    }
+}
+
+void r2d_skeleton_replace_turned(const R2dSkeletonEditorCfg *args)
+{
+    s_replace.options ^= 1u << (args->at % R2D_SKELETON_REPLACE_OPTIONS);
+    replace_missing_found();
+    replace_found(1);
+}
+
+void r2d_skeleton_replace_scoped(const R2dSkeletonEditorCfg *args)
+{
+    s_replace.scope = args->at % R2D_SKELETON_REPLACE_SCOPES;
+    replace_found(1);
+}
+
+void r2d_skeleton_replace_fielded(const R2dSkeletonEditorCfg *args)
+{
+    s_replace.paths = args->on != 0;
+    replace_found(1);
+}
+
+void r2d_skeleton_replace_typed(const R2dSkeletonEditorCfg *args)
+{
+    const unsigned int bit = 1u << (args->at % REDDO2D_FIND_TYPES);
+    s_replace.types = args->adds ? (s_replace.types ^ bit) : bit;
+    replace_found(1);
+}
+
+void r2d_skeleton_replace_checked(const R2dSkeletonEditorCfg *args)
+{
+    if (args->every)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_replace.off, .val = (args->on != 0) ? 0 : 0xff,
+                   .bytes = sizeof(s_replace.off));
+    }
+    else if (args->at < s_replace.count)
+    {
+        s_replace.off[args->at / 64u] ^= 1ULL << (args->at % 64u);
+    }
+    s_replace.refused = 0;
+    replace_found(0);
+}
+
+void r2d_skeleton_replace_scrolled(const R2dSkeletonEditorCfg *args)
+{
+    // the matches are a few thousand at most, and so are the rows of one turn
+    const long long first = (long long)s_replace.first + (long long)args->rows;
+    s_replace.first = (first > 0) ? (unsigned int)first : 0u;
+    replace_found(0);
+}
+
+unsigned int r2d_skeleton_replace_selected(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    const unsigned int lead = rows_lead_kept();
+    unsigned int *const nodes =
+        g_platform_guard->temporary_buf_alloc(((size_t)s_replace.count + 1u) * sizeof(unsigned int), g_skeleton_owner);
+    if (!s_replace.open || (nodes == NULL))
+    {
+        return 0u;
+    }
+    unsigned int count = 0u;
+    for (unsigned int match = 0u; match < s_replace.count; match += 1u)
+    {
+        const unsigned int node = s_replace.node[match];
+        const int pathed = REDDO2D_SKELETON_KIND(node) == REDDO2D_NODE_PATH;
+        // the row of an attachment stands for its path
+        nodes[count] = pathed ? REDDO2D_SKELETON_PLACE(REDDO2D_NODE_ATTACHMENT, REDDO2D_SKELETON_INDEX(node)) : node;
+        count += replace_checked(match) ? 1u : 0u;
+    }
+    unsigned int line = 0u;
+    if (count != 0u)
+    {
+        picks_emptied();
+        skeleton_editor_rows_emptied();
+        s_constraint_picks.picks = 0ULL;
+        skeleton_editor_nodes_put(nodes, skeleton_editor_lines_sorted(nodes, count), 1);
+        line = rows_led(rows_first_held(), lead);
+    }
+    g_platform_guard->buf_release(nodes, g_skeleton_owner);
+    return line;
+}
+
+int r2d_skeleton_replace_put(const R2dSkeletonEditorCfg *args)
+{
+    if (!s_replace.open)
+    {
+        return 0;
+    }
+    TreeEditRead read = {.action = R2D_SKELETON_TREE_RENAME};
+    read.nodes = tree_nodes_taken(&read.count);
+    // a new name changes the identity of its row, and each row keeps its state at its place
+    s_rows_staying = s_skeleton_editor.rows;
+    TreeEditUse use = {.use = replace_read, .read = &read};
+    const int changed = skeleton_editor_run_stayed(args->key, &read.run, tree_edit_text_read, &use);
+    s_rows_staying = 0u;
+    if (read.nodes != NULL)
+    {
+        g_platform_guard->buf_release(read.nodes, g_skeleton_owner);
+    }
+    // names that the judge let go can still not read together, and then each arrow has the color of an error
+    s_replace.refused = !changed && (read.run.text != NULL);
+    replace_found(changed);
+    return changed;
 }
 
 void r2d_skeleton_tree_deselected(const R2dSkeletonEditorCfg *args)
@@ -22141,6 +22749,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     tree_searched();
+    skeleton_editor_replace_aged();
     skeleton_editor_folds_put(&folds, &hidden_folds, &taken_folds);
     for (unsigned int at = 0u; (attachment != 0ULL) && (at < editor->rows); at += 1u)
     {

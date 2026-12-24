@@ -33,11 +33,22 @@ typedef struct
     unsigned long long seen[ART_SEQUENCE_WORDS];
 } ArtSequence;
 
+// The names of the images of the attachments, a row for each attachment and empty for one with no image. Then come the
+// count of the rows, and a bit for each image that the walk has not seen
+typedef struct
+{
+    char (*names)[ART_IMAGE_BYTES];
+    unsigned int count;
+    unsigned long long *missing;
+} ArtMissing;
+
 // A walk of a folder of PNG files. It holds the path of the file at hand, its bytes, and the bytes of the path of the
 // art with the slash after it. It holds the count of the PNG files, the bytes of the largest, and the newest time of
 // change. It holds whether the walk fills, and the place in the cell for the bytes of one file. Last come the art, the
-// owner, whether the cells go on the persistent tier, and the answer. A walk for the images of a sequence holds the
-// sequence, and it reads no file
+// owner, whether the cells go on the persistent tier, and the answer.
+//
+// A walk for the images of a sequence holds the sequence, and one for the images that are not there holds those. These
+// two read no file
 typedef struct
 {
     char path[REDDO2D_ART_PATH];
@@ -53,6 +64,7 @@ typedef struct
     unsigned int persistent;
     unsigned int answer;
     ArtSequence *sequence;
+    ArtMissing *missing;
 } ArtWalk;
 
 // a cell of `bytes` from the owner of the walk, on the persistent tier where the walk asks for it, else temporary
@@ -168,6 +180,17 @@ static void art_image_seen(ArtSequence *sequence, const char *name, unsigned int
     }
 }
 
+// the image `name` is in the art, and each attachment that has it gives back its bit
+static void art_image_had(const ArtMissing *missing, const char *name)
+{
+    for (unsigned int at = 0u; at < missing->count; at += 1u)
+    {
+        const int same = (name[0] != '\0') && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = missing->names[at],
+                                                         .other = name, .cap = ART_IMAGE_BYTES);
+        missing->missing[at / 64u] &= ~((same ? 1ULL : 0ULL) << (at % 64u));
+    }
+}
+
 // The name of the image of the PNG file `path` of `length` bytes into `image`, of ART_IMAGE_BYTES. It is the name of
 // its part, then the index as the path gives it. The answer is its bytes, 0 for a file that names no part
 static unsigned int art_image_named(const char *path, unsigned int length, char *image)
@@ -219,11 +242,18 @@ static void art_entry(void *context, const char *name, int folder)
     {
         art_listed(walk);
     }
-    else if (walk->sequence != NULL)
+    else if ((walk->sequence != NULL) || (walk->missing != NULL))
     {
-        char image[ART_IMAGE_BYTES];
+        char image[ART_IMAGE_BYTES] = {0};
         const unsigned int bytes = art_image_named(walk->path + walk->base, walk->length - walk->base, image);
-        art_image_seen(walk->sequence, image, bytes);
+        if (walk->sequence != NULL)
+        {
+            art_image_seen(walk->sequence, image, bytes);
+        }
+        else if (bytes != 0u)
+        {
+            art_image_had(walk->missing, image);
+        }
     }
     else
     {
@@ -453,6 +483,89 @@ unsigned int reddo2d_art_sequence(const Reddo2dArtCfg *args)
         *args->sequence_out = (Reddo2dSequence){.count = count, .start = sequence.least, .digits = sequence.digits};
     }
     return answer;
+}
+
+// The name of the image of the attachment `one` into `name`, of ART_IMAGE_BYTES. It is empty for one with no image. The
+// name of a PNG file has dots in place of the slashes of its path. 1 where the attachment has an image
+static int art_attachment_named(const Reddo2dAttachment *one, int svg, char *name)
+{
+    name[0] = '\0';
+    const int drawn = ((one->type == REDDO2D_ATTACHMENT_REGION) && (one->shapes == 0u)) ||
+                      (one->type == REDDO2D_ATTACHMENT_MESH) || (one->type == REDDO2D_ATTACHMENT_LINKEDMESH);
+    if (!drawn)
+    {
+        return 0;
+    }
+    char path[ART_IMAGE_BYTES + ART_END_BYTES + REDDO2D_SEQUENCE_DIGITS];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, one->path);
+    if (one->value[REDDO2D_ATTACHMENT_SEQUENCE_COUNT] != 0.0)
+    {
+        // the numbers of a sequence are small whole numbers, which the read holds
+        const unsigned int number = (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_START] +
+                                    (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_SETUP];
+        const unsigned int digits = (unsigned int)one->value[REDDO2D_ATTACHMENT_SEQUENCE_DIGITS];
+        mmgr_line_decimal(&line, number, (digits != 0u) ? digits : 1u);
+    }
+    mmgr_line_put(&line, svg ? "" : s_png_end);
+    // a chain, a number and the end of a file lie inside the room
+    const unsigned int length = (unsigned int)mmgr_line_finish(&line);
+    if (svg)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = name, .src = path, .cap = ART_IMAGE_BYTES);
+    }
+    else if ((length == 0u) || (art_image_named(path, length, name) == 0u))
+    {
+        name[0] = '\0';
+    }
+    return 1;
+}
+
+unsigned int reddo2d_art_missing(const Reddo2dArtCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->missing_out, .val = 0,
+               .bytes = REDDO2D_ART_WORDS * sizeof(unsigned long long));
+    const int svg = art_ends(skeleton->images, art_length(skeleton->images), s_svg_end);
+    ArtMissing missing = {.names = g_platform_guard->temporary_buf_alloc(
+                              ((size_t)skeleton->count.attachments + 1u) * ART_IMAGE_BYTES, args->owner),
+                          .count = skeleton->count.attachments,
+                          .missing = args->missing_out};
+    if (missing.names == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    for (unsigned int at = 0u; at < missing.count; at += 1u)
+    {
+        const int imaged = art_attachment_named(&skeleton->attachments[at], svg, missing.names[at]);
+        args->missing_out[at / 64u] |= (imaged ? 1ULL : 0ULL) << (at % 64u);
+    }
+    Reddo2dArt art = {0};
+    unsigned int line = 0u;
+    Reddo2dArtCfg read = *args;
+    read.images = skeleton->images;
+    read.art = &art;
+    read.line_out = &line;
+    read.persistent = 0u;
+    unsigned int answer = svg ? reddo2d_art_read(&read) : REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < art.svg.document.groups_count); at += 1u)
+    {
+        art_image_had(&missing, art.svg.document.groups[at].name);
+    }
+    ArtWalk walk = {.answer = answer, .missing = &missing};
+    const int walks = !svg && (skeleton->images[0] != '\0');
+    if (walks && !art_path_put(&walk, &read))
+    {
+        walk.answer = REDDO2D_TEXT_LONG;
+    }
+    else if (walks)
+    {
+        art_listed(&walk);
+    }
+    // a read that refused has no cells to give back
+    reddo2d_art_ended(&read);
+    g_platform_guard->buf_release(missing.names, args->owner);
+    return walk.answer;
 }
 
 unsigned int reddo2d_art_read(const Reddo2dArtCfg *args)

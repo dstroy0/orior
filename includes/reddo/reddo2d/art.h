@@ -9,6 +9,7 @@
 #ifndef REDDO2D_ART_H
 #define REDDO2D_ART_H
 #include "png_art.h"
+#include "skeleton.h"
 #include "svg_file.h"
 
 typedef struct Reddo2dArtCfg Reddo2dArtCfg;
@@ -69,6 +70,15 @@ unsigned int reddo2d_art_stamp(const Reddo2dArtCfg *args);
 // REDDO2D_NAME_UNKNOWN where the art has no such image, or a refusal of the read of the art
 unsigned int reddo2d_art_sequence(const Reddo2dArtCfg *args);
 
+// The attachments of `skeleton_read` whose image the art of its `images` does not have, from the folder `folder`, a bit
+// for each of them in `missing_out`. An attachment with a sequence looks for the image of its setup frame. The read
+// decodes no PNG file. The answer is REDDO2D_READ, or a refusal of the read of the art, which then has no image
+unsigned int reddo2d_art_missing(const Reddo2dArtCfg *args);
+
+// the words of the bits of the attachments
+#define REDDO2D_ART_WORDS (REDDO2D_ATTACHMENTS / 64u)
+_Static_assert((REDDO2D_ATTACHMENTS % 64u) == 0u, "art.h: the attachments fill each word of their bits");
+
 struct Reddo2dArtCfg
 {
     const char *folder;
@@ -80,6 +90,8 @@ struct Reddo2dArtCfg
     unsigned int persistent;
     const char *name;
     Reddo2dSequence *sequence_out;
+    const Reddo2dSkeleton *skeleton_read;
+    unsigned long long *missing_out;
 };
 
 typedef struct
@@ -88,13 +100,15 @@ typedef struct
     void (*ended)(const Reddo2dArtCfg *args);
     unsigned int (*stamp)(const Reddo2dArtCfg *args);
     unsigned int (*sequence)(const Reddo2dArtCfg *args);
+    unsigned int (*missing)(const Reddo2dArtCfg *args);
 } Reddo2dArtNs;
-EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended, stamp, sequence);
+EMBED_TABLE_LAYOUT(Reddo2dArtNs, read, ended, stamp, sequence, missing);
 EMBED_TABLE_STORAGE Reddo2dArtNs reddo2d_art EMBED_UNUSED = {
     .read = reddo2d_art_read,
     .ended = reddo2d_art_ended,
     .stamp = reddo2d_art_stamp,
     .sequence = reddo2d_art_sequence,
+    .missing = reddo2d_art_missing,
 };
 
 #endif

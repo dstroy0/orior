@@ -29,6 +29,7 @@
 // that the read refuses shows its refusal
 #include "../../../../../includes/command_line/command_line.h"
 #include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/gui/src/pane.h"
@@ -5869,6 +5870,113 @@ static void tree_search_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     EMBED_CALL(r2d_skeleton_fold.put, R2dSkeletonEditorCfg, .on = 0, .every = 1);
 }
 
+// a press on the part `part` of the pane of Find and replace, with the modifier keys `mods`
+static void replace_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int part, unsigned int mods)
+{
+    (void)key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE + part, 0, 0, mods, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// `find` typed in the field Find and `with` in the field Replace, each in place of the text there
+static void replace_filled(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *find, const char *with)
+{
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_FIND, 0u);
+    (void)key_typed(work, frame, glyphs, "Backspace");
+    (void)field_typed(work, frame, glyphs, find);
+    (void)key_typed(work, frame, glyphs, "Tab");
+    (void)key_typed(work, frame, glyphs, "Backspace");
+    (void)field_typed(work, frame, glyphs, with);
+}
+
+// 1 where the match `at` of the pane has the name `name` and the new name `made`, which goes where `fits` is 1
+static int replace_shows(unsigned int at, const char *name, const char *made, int fits)
+{
+    const R2dSkeletonReplaceShown pane = shown_read().replace;
+    return (at < pane.rows) && (pane.row[at].fits == fits) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pane.row[at].name, .other = name,
+                      .cap = REDDO2D_CHAIN_BYTES) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pane.row[at].made, .other = made, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// The pane of Find and replace: the matches and their arrows, the options, the types, Path, Select and Replace
+static void tree_replace_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key,
+                                 const char *path)
+{
+    const unsigned int option = R2D_SKELETONVIEW_REPLACE_OPTION;
+    const unsigned int type = R2D_SKELETONVIEW_REPLACE_TYPE;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_SEARCH + 3u);
+    cli_check(shown_read().replace.open && shown_read().field_open && (shown_read().field == R2D_SKELETON_FIELD_FIND) &&
+                  (shown_read().replace.count == 0u),
+              "the button of Find and replace opens its pane, with the field Find open and no match");
+    replace_filled(work, frame, glyphs, "NET", "web");
+    cli_check((shown_read().replace.count == 2u) && replace_shows(0u, "net", "web", 1) &&
+                  replace_shows(1u, "net", "web", 1),
+              "a find takes the slot and its attachment without case, and shows their new names");
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_CASE, 0u);
+    const int cased = shown_read().replace.count == 0u;
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_CASE, 0u);
+    replace_filled(work, frame, glyphs, "left", "right");
+    cli_check(cased && (shown_read().replace.count == 1u) && replace_shows(0u, "left", "right", 0) &&
+                  (key_typed(work, frame, glyphs, "Enter") == (int)WORK_TAKEN) &&
+                  view_holds(key, "bone root.left x -4"),
+              "Match case leaves the other case out, and a name that another bone has does not go");
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_REGEX, 0u);
+    replace_filled(work, frame, glyphs, "(.)l(a)te", "$2$1\\$");
+    const int grouped = replace_shows(0u, "plate", "ap$", 1);
+    replace_filled(work, frame, glyphs, "(", "");
+    const int wrong = shown_read().replace.wrong;
+    replace_filled(work, frame, glyphs, "o|n", "");
+    replace_pressed(work, frame, glyphs, type + REDDO2D_FIND_BOUNDINGBOX, 0u);
+    const int each = replace_shows(0u, "zone", "ze", 1);
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_FIRST, 0u);
+    cli_check(grouped && wrong && each && replace_shows(0u, "zone", "zne", 1) && (shown_read().replace.count == 1u),
+              "a regular expression puts its groups, First occurence takes one match, and a type leaves the others");
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_FIRST, 0u);
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_REGEX, 0u);
+    replace_pressed(work, frame, glyphs, type + REDDO2D_FIND_SLOTS, 0u);
+    replace_pressed(work, frame, glyphs, type + REDDO2D_FIND_MESH, MOD_CONTROL);
+    replace_filled(work, frame, glyphs, "net", "web");
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_ROW + 1u, 0u);
+    cli_check((shown_read().replace.checked == 1u) && (key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.left.web attachment net\n") &&
+                  view_holds(key, "attachment root.left.web.net mesh path net "),
+              "Enter puts the new name of the match with a check, and the one with none stays");
+    arm_undone(work, frame, glyphs, key);
+    (void)editor_stepped(key, path);
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_FIELD + 1u, 0u);
+    replace_filled(work, frame, glyphs, "net", "grid");
+    const int pathed = (shown_read().replace.count == 1u) && replace_shows(0u, "net", "grid", 1);
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_ACTION + 3u, 0u);
+    const int written = view_holds(key, "attachment root.left.net.net mesh path grid hull 3\n");
+    replace_filled(work, frame, glyphs, "", "");
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_MISSING, 0u);
+    cli_check(pathed && written && (shown_read().replace.count == 1u) && replace_shows(0u, "grid", "grid", 1),
+              "Path takes the path of an image, and Missing images then finds it, as the art has no such image");
+    arm_undone(work, frame, glyphs, key);
+    (void)editor_stepped(key, path);
+    cli_check(shown_read().replace.count == 0u, "after the undo the image is there, and no image is missing");
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_MISSING, 0u);
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_FIELD, 0u);
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_UNUSED, 0u);
+    replace_pressed(work, frame, glyphs, type + REDDO2D_FIND_BONES, 0u);
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_ROW, 0u);
+    const int unused = (shown_read().replace.count == 3u) && (shown_read().replace.checked == 2u);
+    (void)key_typed(work, frame, glyphs, "Mod+Enter");
+    cli_check(unused && tidy_led(REDDO2D_TREE_BONE, "left") && tidy_held(REDDO2D_TREE_BONE, "right") &&
+                  !tidy_led(REDDO2D_TREE_BONE, "root"),
+              "Unused finds the bones with no key, and Mod and Enter selects those with a check");
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_SCOPE + R2D_SKELETON_REPLACE_SELECTION, 0u);
+    const int scoped = shown_read().replace.count == 2u;
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_SCOPE + R2D_SKELETON_REPLACE_SKIN, 0u);
+    const int skinless = shown_read().replace.count == 0u;
+    replace_pressed(work, frame, glyphs, R2D_SKELETONVIEW_REPLACE_SCOPE, 0u);
+    replace_pressed(work, frame, glyphs, option + R2D_SKELETON_REPLACE_UNUSED, 0u);
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check(scoped && skinless && !shown_read().replace.open && !shown_read().field_open &&
+                  view_holds(key, "slot root.left.net attachment net\n"),
+              "Tree selection and Current skin leave the other nodes, and Escape closes the pane");
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -5918,6 +6026,7 @@ static void items_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)editor_stepped(key, path);
     tree_filter_checked(work, frame, glyphs, key);
     tree_search_checked(work, frame, glyphs);
+    tree_replace_checked(work, frame, glyphs, key, path);
     baked(path, s_shelf, 1ULL);
     (void)editor_stepped(key, path);
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,

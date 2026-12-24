@@ -169,6 +169,56 @@ static void sequence_checked(void)
     cli_check(sequence_is("eyes.svg", "eye", 2u, 1u, 0u), "the groups of an SVG file give a sequence too");
 }
 
+// the skeleton of the check of the images that the art does not have, and its cell
+static double s_missing_cell[1u << 14u];
+static Reddo2dSkeleton s_missing_skeleton;
+
+// The bits of the attachments of the skeleton whose text is `text` with no image in the art. ~0 where a read refuses
+static unsigned long long missing_of(const char *text)
+{
+    // a text of the check is short
+    const unsigned int length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = REDDO2D_FILE_BYTES);
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
+                    .counts_out = &counts) != REDDO2D_READ) ||
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_missing_cell)))
+    {
+        return ~0ULL;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_missing_cell,
+               .skeleton = &s_missing_skeleton);
+    static unsigned long long s_missing[REDDO2D_ART_WORDS];
+    const int read =
+        EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
+                   .skeleton = &s_missing_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+    const unsigned int answer =
+        read ? EMBED_CALL(reddo2d_art.missing, Reddo2dArtCfg, .folder = s_root, .skeleton_read = &s_missing_skeleton,
+                          .missing_out = s_missing, .owner = g_view_owner)
+             : REDDO2D_NONE;
+    return ((answer == REDDO2D_READ) || (answer == REDDO2D_NAME_UNKNOWN)) ? s_missing[0] : ~0ULL;
+}
+
+#define MISSING_BODY                                                                                                   \
+    "bone root\nslot root.leg attachment leg08\nslot root.arm attachment arm\nskin default\n"                          \
+    "attachment root.leg.leg08 region width 4 height 4\n"                                                              \
+    "attachment root.leg.lost region width 4 height 4\n"                                                               \
+    "attachment root.arm.up region path arm/up_3 width 4 height 4\n"                                                   \
+    "attachment root.arm.box boundingbox\nvertices 0 0 4 0 4 4\nend\nend\n"
+
+static void missing_checked(void)
+{
+    cli_check(missing_of("skeleton t\nimages run\n" MISSING_BODY) == 2ULL,
+              "a region whose image is not in the folder is missing, and one in a folder of the art is not");
+    cli_check(missing_of("skeleton t\nimages none\n" MISSING_BODY) == 11ULL,
+              "with no folder of art, each image is missing, and a boundingbox has no image");
+    cli_check(missing_of("skeleton t\nimages eyes.svg\nbone root\nslot root.eye attachment eye1\nskin default\n"
+                         "attachment root.eye.eye1 region width 2 height 2\n"
+                         "attachment root.eye.eye3 region width 2 height 2\nend\n") == 2ULL,
+              "a group that an SVG file does not have is missing");
+}
+
 static void reasons_checked(void)
 {
     const char *const reason = EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_TWICE);
@@ -196,6 +246,7 @@ int program_main(int word_count, char **words)
     svg_checked();
     png_checked();
     sequence_checked();
+    missing_checked();
     reasons_checked();
     return cli_on_check();
 }

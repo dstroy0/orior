@@ -19,9 +19,15 @@ static int offers_imaged(const Reddo2dAttachment *one)
 }
 
 // 1 where the attachment `one` is in the skin `default`
-static int offers_plain(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *one)
+int tree_names_plain(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *one)
 {
     return (one->skin != REDDO2D_NONE) && tree_names_same(skeleton->skins[one->skin].name, "default");
+}
+
+int tree_names_imaged(const Reddo2dAttachment *one)
+{
+    return ((one->type == REDDO2D_ATTACHMENT_REGION) && (one->shapes == 0u)) ||
+           (one->type == REDDO2D_ATTACHMENT_MESH) || (one->type == REDDO2D_ATTACHMENT_LINKEDMESH);
 }
 
 const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node)
@@ -29,10 +35,10 @@ const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node)
     const unsigned int at = REDDO2D_SKELETON_INDEX(node);
     const Reddo2dSkeletonCounts *const count = &skeleton->count;
     const unsigned int kind = REDDO2D_SKELETON_KIND(node);
-    const unsigned int counts[REDDO2D_NODE_PLACEHOLDER + 1u] = {
+    const unsigned int counts[REDDO2D_NODE_PATH + 1u] = {
         0u,           count->bones,      count->slots,       count->constraints, count->events,
-        count->skins, count->animations, count->attachments, count->attachments};
-    if ((node == REDDO2D_NONE) || (kind > REDDO2D_NODE_PLACEHOLDER) || (at >= counts[kind]))
+        count->skins, count->animations, count->attachments, count->attachments, count->attachments};
+    if ((node == REDDO2D_NONE) || (kind > REDDO2D_NODE_PATH) || (at >= counts[kind]))
     {
         return NULL;
     }
@@ -60,6 +66,8 @@ const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node)
         return skeleton->skins[at].name;
     case REDDO2D_SKELETON_ANIMATION:
         return skeleton->animations[at].name;
+    case REDDO2D_NODE_PATH:
+        return skeleton->attachments[at].path;
     default:
         one = &skeleton->attachments[at];
         // an image of a skin but `default` has a name of its own in its `path`
@@ -72,7 +80,7 @@ int tree_names_pathed(const Reddo2dSkeleton *skeleton, unsigned int attachment)
     const Reddo2dAttachment *const one = &skeleton->attachments[attachment];
     const int imaged = (one->type == REDDO2D_ATTACHMENT_REGION) || (one->type == REDDO2D_ATTACHMENT_MESH) ||
                        (one->type == REDDO2D_ATTACHMENT_LINKEDMESH);
-    return imaged && (one->skin != REDDO2D_NONE) && !offers_plain(skeleton, one);
+    return imaged && (one->skin != REDDO2D_NONE) && !tree_names_plain(skeleton, one);
 }
 
 unsigned int tree_names_slot_same(const Reddo2dSkeleton *skeleton, unsigned int bone)
@@ -109,7 +117,7 @@ static int offers_kept(const Reddo2dSkeleton *skeleton, unsigned int at)
     for (unsigned int other = 0u; !kept && (other < skeleton->count.attachments); other += 1u)
     {
         const Reddo2dAttachment *const has = &skeleton->attachments[other];
-        kept = (has->slot == one->slot) && offers_imaged(has) && offers_plain(skeleton, has) &&
+        kept = (has->slot == one->slot) && offers_imaged(has) && tree_names_plain(skeleton, has) &&
                tree_names_same(has->name, one->name);
     }
     return kept;

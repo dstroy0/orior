@@ -1002,6 +1002,16 @@ The tree dims each node that does not match the text. Enter, F3 or the next butt
 the key or the previous button selects the one before. Escape clears the search. With Text search filters on in the menu
 of the filters, the tree shows the matches alone (`skeletonview_search.c`).
 
+The button at the right of the search box opens the pane of Find and replace. It looks at the names of the nodes, or at
+the paths of the images. Its options are Match case, First occurence, Regular expression, Unused and `Missing images`. Its
+scopes are Entire project, Tree selection and Current skin. A press on a type takes that type alone, and with Ctrl or
+Shift it turns the type.
+
+The matches stand at the right of the pane, each with its new name. A press on a match turns its check. A green arrow
+says that the new name can go, and a red one says that it cannot. Select or Mod and Enter selects the matches in the
+tree. Replace or Enter puts the new names as one step of undo, and Escape closes the pane. With Regular expression, `$1`
+in the new text is the first group of the match (`skeletonview_replace.c`).
+
 A drag of a row begins a quarter of a second after its press. While the pointer is over or under the tree, the tree
 scrolls that way. The wheel scrolls the tree in a drag too, and a right press closes or opens a row
 (`skeletonview_tree_drag.c`).

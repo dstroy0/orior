@@ -85,6 +85,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_split_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_tree_edit_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_replace_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_tree_bar_laid, SkeletonviewCtx, .work = work, .laid_out = laid);
     EMBED_CALL(skeletonview_tree_filter_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -118,6 +119,7 @@ static int skeletonview_hit(const WorkCfg *args)
     if (EMBED_CALL(skeletonview_paste_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_tree_edit_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_replace_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_split_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_resize_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
@@ -304,7 +306,13 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return picking;
     }
-    const unsigned int sought = EMBED_CALL(skeletonview_search_press, SkeletonviewCtx, .work = args);
+    const unsigned int replaced =
+        EMBED_CALL(skeletonview_replace_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (replaced != WORK_PASSED)
+    {
+        return replaced;
+    }
+    const unsigned int sought = EMBED_CALL(skeletonview_search_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (sought != WORK_PASSED)
     {
         return sought;
@@ -566,6 +574,10 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    if (EMBED_CALL(skeletonview_replace_wheel, SkeletonviewCtx, .work = args, .laid = &laid))
+    {
+        return WORK_TAKEN;
+    }
     const unsigned int valued = EMBED_CALL(skeletonview_values_wheel, SkeletonviewCtx, .work = args, .laid = &laid);
     if (valued != WORK_PASSED)
     {

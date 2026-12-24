@@ -162,6 +162,7 @@ typedef struct
     Rect tree_menu;
     Rect tree_filters[R2D_SKELETONVIEW_TREE_FILTER_WORDS];
     Rect tree_search[R2D_SKELETONVIEW_TREE_SEARCH_PARTS];
+    Rect replace_parts[R2D_SKELETONVIEW_REPLACE_PARTS];
     Rect tree_edit_parts[R2D_SKELETONVIEW_TREE_EDIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -833,6 +834,15 @@ unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args);
 void skeletonview_tree_bar_draw(const SkeletonviewCtx *args);
 // the row of the cursor shown as skeletonview_row_revealed shows it, while Auto scroll is on (skeletonview_tree_bar.c)
 void skeletonview_row_followed(const SkeletonviewCtx *args);
+// The pane of Find and replace laid out (skeletonview_replace.c). The next two find its part under the pointer and
+// take a press. The two after them take a key while the pane is open, and turn the wheel over its matches. Last comes
+// the draw
+void skeletonview_replace_laid(const SkeletonviewCtx *args);
+int skeletonview_replace_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_replace_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_replace_key(const SkeletonviewCtx *args);
+int skeletonview_replace_wheel(const SkeletonviewCtx *args);
+void skeletonview_replace_draw(const SkeletonviewCtx *args);
 // The search box over the tree laid out (skeletonview_search.c). The next two find its part under the pointer and take
 // a press. `key` takes the keys of the open box and F3, and `hotkey` opens the box at Enter. Last comes the draw
 void skeletonview_search_laid(const SkeletonviewCtx *args);

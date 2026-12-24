@@ -113,6 +113,12 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return edited;
     }
+    // Enter in the pane of Find and replace replaces, and Escape closes it
+    const unsigned int replaced = EMBED_CALL(skeletonview_replace_key, SkeletonviewCtx, .work = args);
+    if (replaced != WORK_PASSED)
+    {
+        return replaced;
+    }
     // Enter in the search box of the tree selects the next match, and Escape clears the search
     const unsigned int sought = EMBED_CALL(skeletonview_search_key, SkeletonviewCtx, .work = args);
     if (sought != WORK_PASSED)

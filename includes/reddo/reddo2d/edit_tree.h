@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_tree.h: the edits of the selected nodes of the tree of Spine, any count of them and of any type. Each edit is
 // one run of the text. Delete is in edit_tree_delete.c, Rename is in edit_tree_rename.c, and Duplicate is in
-// edit_tree_duplicate.c. The options that some nodes have a use for are in edit_tree_offers.c
+// edit_tree_duplicate.c. The options that some nodes have a use for are in edit_tree_offers.c, and the nodes of Find
+// and replace are in edit_tree_find.c
 #ifndef REDDO2D_EDIT_TREE_H
 #define REDDO2D_EDIT_TREE_H
 
@@ -16,6 +17,27 @@ typedef struct Reddo2dEditTreeCfg Reddo2dEditTreeCfg;
 // its index is the place of one of them
 #define REDDO2D_NODE_ATTACHMENT 7u
 #define REDDO2D_NODE_PLACEHOLDER 8u
+// The `path` of an attachment with an image, for Rename and for Find and replace alone. Its index is that of the
+// attachment, and its name is the `path`
+#define REDDO2D_NODE_PATH 9u
+
+// The types of nodes that Find and replace looks at, and their count. The first nine stand in the order of the filters
+// of the tree
+#define REDDO2D_FIND_BONES 0u
+#define REDDO2D_FIND_SLOTS 1u
+#define REDDO2D_FIND_PLACEHOLDERS 2u
+#define REDDO2D_FIND_REGION 3u
+#define REDDO2D_FIND_MESH 4u
+#define REDDO2D_FIND_BOUNDINGBOX 5u
+#define REDDO2D_FIND_CLIPPING 6u
+#define REDDO2D_FIND_PATH 7u
+#define REDDO2D_FIND_POINT 8u
+#define REDDO2D_FIND_CONSTRAINTS 9u
+#define REDDO2D_FIND_EVENTS 10u
+#define REDDO2D_FIND_SKINS 11u
+#define REDDO2D_FIND_ANIMATIONS 12u
+#define REDDO2D_FIND_TYPES 13u
+#define REDDO2D_FIND_ALL ((1u << REDDO2D_FIND_TYPES) - 1u)
 
 // The option of Delete of a skin that deletes the skin placeholders that no other skin fills. Without it, each of them
 // stays as a statement `placeholder`
@@ -74,6 +96,16 @@ int reddo2d_edit_tree_deleted(const Reddo2dEditTreeCfg *args);
 // a bracket, a comma or a quote, or is the name of another thing. 0 too where a thing gets another parent by its name,
 // and where a node is the skin `default`. The last two are no change, and no room in `out` or in the pool of `owner`
 int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args);
+// Whether Rename of the `nodes` nodes at `nodes_read` to the names at `names_read` can go, for each node alone. The
+// answer goes into its byte of `fits_out`, 1 or 0. It is 0 where no statement takes the name, and where another thing
+// has the name after the rename. 1, or 0 where the pool of `owner` has no cell
+int reddo2d_edit_tree_judged(const Reddo2dEditTreeCfg *args);
+// The nodes that Find and replace of Spine looks at, of the types of `types`, a bit for each REDDO2D_FIND_*. With
+// `paths`, they are the paths of the attachments with an image. With `unused`, no key has the node, and an attachment
+// is not in the setup pose. `skin` takes the nodes of one skin alone, REDDO2D_NONE for each.
+//
+// The nodes go into `nodes_out` as far as `room` goes. The answer is the count of all of them
+unsigned int reddo2d_edit_tree_listed(const Reddo2dEditTreeCfg *args);
 // Duplicate of Spine for the `nodes` nodes at `nodes_read`. A copy takes the name of its source and the first number
 // from 2 that no thing has. The name of the copy of each node goes into its row of `names_out`. The row is empty for a
 // node under another node that takes a copy.
@@ -110,6 +142,13 @@ struct Reddo2dEditTreeCfg
     VerbaLinea *out;
     unsigned int *places_out;
     Reddo2dEditTreeGone *gone_out;
+    unsigned char *fits_out;
+    unsigned int types;
+    int paths;
+    int unused;
+    unsigned int skin;
+    unsigned int *nodes_out;
+    unsigned int room;
     const CellOwner *owner;
 };
 
@@ -120,14 +159,18 @@ typedef struct
     int (*duplicated)(const Reddo2dEditTreeCfg *args);
     const char *(*named)(const Reddo2dEditTreeCfg *args);
     unsigned int (*offered)(const Reddo2dEditTreeCfg *args);
+    int (*judged)(const Reddo2dEditTreeCfg *args);
+    unsigned int (*listed)(const Reddo2dEditTreeCfg *args);
 } Reddo2dEditTreeNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, renamed, duplicated, named, offered);
+EMBED_TABLE_LAYOUT(Reddo2dEditTreeNs, deleted, renamed, duplicated, named, offered, judged, listed);
 EMBED_TABLE_STORAGE Reddo2dEditTreeNs reddo2d_edit_tree EMBED_UNUSED = {
     .deleted = reddo2d_edit_tree_deleted,
     .renamed = reddo2d_edit_tree_renamed,
     .duplicated = reddo2d_edit_tree_duplicated,
     .named = reddo2d_edit_tree_named,
     .offered = reddo2d_edit_tree_offered,
+    .judged = reddo2d_edit_tree_judged,
+    .listed = reddo2d_edit_tree_listed,
 };
 
 #endif

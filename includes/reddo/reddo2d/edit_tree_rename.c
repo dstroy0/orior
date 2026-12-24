@@ -37,6 +37,14 @@ static int rename_timeline(const char *name)
     return word;
 }
 
+// 1 where a statement takes `path` as the path of an image. It can have a blank, which its quotes hold
+static int rename_path_legal(const char *path)
+{
+    const size_t length = tree_names_length(path);
+    return (length != 0u) && (length < REDDO2D_CHAIN_BYTES) &&
+           (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = path, .cap = length, .other = "\"\t\r\n") == length);
+}
+
 // the attachments with the name of the attachment `at` in its `slot`, each with the new name `name`
 static void rename_attachments_named(TreeNames *names, unsigned int at, const char *name)
 {
@@ -76,46 +84,60 @@ static void rename_same_named(TreeNames *names, const char **links, unsigned int
     }
 }
 
-// The new names of the nodes of the arguments, each at its thing. A bone, a `slot` and a constraint take theirs into
-// `links`, which has a pointer for each of them. 1, or 0 where a node is not in its table, names the skin `default` or
-// has a name that no statement takes
-static int rename_nodes_named(TreeNames *names, const char **links)
+// The new name of the node at the place `node` of the arguments, put at its thing. A bone, a `slot` and a constraint
+// take theirs into `links`, which has a pointer for each of them. 1, or 0 where the node is not in its table, names the
+// skin `default` or has a name that no statement takes
+static int rename_node_named(TreeNames *names, const char **links, unsigned int node)
 {
     const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
     const Reddo2dSkeletonCounts *const count = &skeleton->count;
+    const unsigned int at = REDDO2D_SKELETON_INDEX(names->args->nodes_read[node]);
+    const unsigned int kind = REDDO2D_SKELETON_KIND(names->args->nodes_read[node]);
+    const char *const name = names->args->names_read[node];
+    const unsigned int counts[REDDO2D_NODE_PATH + 1u] = {
+        0u,           count->bones,      count->slots,       count->constraints, count->events,
+        count->skins, count->animations, count->attachments, count->attachments, count->attachments};
+    if ((kind > REDDO2D_NODE_PATH) || (at >= counts[kind]))
+    {
+        return 0;
+    }
+    if (kind == REDDO2D_NODE_PATH)
+    {
+        names->path[at] = name;
+        return tree_names_imaged(&skeleton->attachments[at]) && rename_path_legal(name);
+    }
+    if (!rename_legal(name) || ((kind <= REDDO2D_SKELETON_CONSTRAINT) && rename_timeline(name)) ||
+        ((kind == REDDO2D_SKELETON_SKIN) && tree_names_same(skeleton->skins[at].name, "default")))
+    {
+        return 0;
+    }
+    const char **const tables[REDDO2D_NODE_ATTACHMENT] = {
+        NULL,         links,       links + REDDO2D_BONES, links + REDDO2D_BONES + REDDO2D_SLOTS,
+        names->event, names->skin, names->animation};
+    if (kind < REDDO2D_NODE_ATTACHMENT)
+    {
+        tables[kind][at] = name;
+        rename_same_named(names, links, names->args->nodes_read[node], name);
+    }
+    else if ((kind == REDDO2D_NODE_ATTACHMENT) && tree_names_pathed(skeleton, at))
+    {
+        // an attachment of the skin `default` has the name of the `slot`, and one of another skin has its `path`
+        names->path[at] = name;
+    }
+    else
+    {
+        rename_attachments_named(names, at, name);
+    }
+    return 1;
+}
+
+// The new names of the nodes of the arguments, each at its thing. 1, or 0 where one of them does not go
+static int rename_nodes_named(TreeNames *names, const char **links)
+{
     int fits = names->args->nodes != 0u;
     for (unsigned int node = 0u; fits && (node < names->args->nodes); node += 1u)
     {
-        const unsigned int at = REDDO2D_SKELETON_INDEX(names->args->nodes_read[node]);
-        const unsigned int kind = REDDO2D_SKELETON_KIND(names->args->nodes_read[node]);
-        const char *const name = names->args->names_read[node];
-        const unsigned int counts[REDDO2D_NODE_PLACEHOLDER + 1u] = {
-            0u,           count->bones,      count->slots,       count->constraints, count->events,
-            count->skins, count->animations, count->attachments, count->attachments};
-        fits = (kind <= REDDO2D_NODE_PLACEHOLDER) && (at < counts[kind]) && rename_legal(name) &&
-               ((kind > REDDO2D_SKELETON_CONSTRAINT) || !rename_timeline(name)) &&
-               ((kind != REDDO2D_SKELETON_SKIN) || !tree_names_same(skeleton->skins[at].name, "default"));
-        if (!fits)
-        {
-            return 0;
-        }
-        const char **const tables[REDDO2D_NODE_ATTACHMENT] = {
-            NULL,         links,       links + REDDO2D_BONES, links + REDDO2D_BONES + REDDO2D_SLOTS,
-            names->event, names->skin, names->animation};
-        if (kind < REDDO2D_NODE_ATTACHMENT)
-        {
-            tables[kind][at] = name;
-            rename_same_named(names, links, names->args->nodes_read[node], name);
-        }
-        else if ((kind == REDDO2D_NODE_ATTACHMENT) && tree_names_pathed(skeleton, at))
-        {
-            // an attachment of the skin `default` has the name of the `slot`, and one of another skin has its `path`
-            names->path[at] = name;
-        }
-        else
-        {
-            rename_attachments_named(names, at, name);
-        }
+        fits = rename_node_named(names, links, node);
     }
     return fits;
 }
@@ -126,21 +148,81 @@ static const char *rename_attachment_name(const TreeNames *names, unsigned int a
     return (names->attachment[at] != NULL) ? names->attachment[at] : names->args->skeleton_read->attachments[at].name;
 }
 
+// 1 where no attachment of the `slot` of the attachment `at` with another name takes the name that `at` has after the
+// rename
+static int rename_attachment_apart(const TreeNames *names, unsigned int at)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    const Reddo2dAttachment *const one = &skeleton->attachments[at];
+    int apart = 1;
+    for (unsigned int other = 0u; apart && (names->attachment[at] != NULL) && (other < skeleton->count.attachments);
+         other += 1u)
+    {
+        const Reddo2dAttachment *const has = &skeleton->attachments[other];
+        apart = (has->slot != one->slot) || tree_names_same(has->name, one->name) ||
+                !tree_names_same(names->attachment[at], rename_attachment_name(names, other));
+    }
+    return apart;
+}
+
 // 1 where no two names of a `slot` become one name. Two skins can have one name of a `slot`, and the read of the
 // skeleton does not refuse two that meet
 static int rename_attachments_apart(const TreeNames *names)
 {
-    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
     int apart = 1;
-    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    for (unsigned int at = 0u; apart && (at < names->args->skeleton_read->count.attachments); at += 1u)
     {
-        const Reddo2dAttachment *const one = &skeleton->attachments[at];
-        for (unsigned int other = 0u; apart && (names->attachment[at] != NULL) && (other < skeleton->count.attachments);
-             other += 1u)
+        apart = rename_attachment_apart(names, at);
+    }
+    return apart;
+}
+
+// the name that the thing `at` of the kind `kind` has after the rename. That of a bone, a `slot` or a constraint is its
+// chain
+static const char *rename_name_after(const TreeNames *names, unsigned int kind, unsigned int at)
+{
+    const Reddo2dSkeleton *const skeleton = names->args->skeleton_read;
+    switch (kind)
+    {
+    case REDDO2D_SKELETON_BONE:
+        return names->bone[at];
+    case REDDO2D_SKELETON_SLOT:
+        return names->slot[at];
+    case REDDO2D_SKELETON_CONSTRAINT:
+        return names->constraint[at];
+    case REDDO2D_SKELETON_EVENT:
+        return (names->event[at] != NULL) ? names->event[at] : skeleton->events[at].name;
+    case REDDO2D_SKELETON_SKIN:
+        return (names->skin[at] != NULL) ? names->skin[at] : skeleton->skins[at].name;
+    default:
+        return (names->animation[at] != NULL) ? names->animation[at] : skeleton->animations[at].name;
+    }
+}
+
+// 1 where no other thing has the name that the node `node` has after the rename. The bones, the slots and the
+// constraints share their names, and each other kind has its own
+static int rename_node_apart(const TreeNames *names, unsigned int node)
+{
+    const Reddo2dSkeletonCounts *const count = &names->args->skeleton_read->count;
+    const unsigned int at = REDDO2D_SKELETON_INDEX(node);
+    const unsigned int kind = REDDO2D_SKELETON_KIND(node);
+    if (kind >= REDDO2D_NODE_ATTACHMENT)
+    {
+        const int pathed = (kind == REDDO2D_NODE_PATH) ||
+                           ((kind == REDDO2D_NODE_ATTACHMENT) && tree_names_pathed(names->args->skeleton_read, at));
+        return pathed || rename_attachment_apart(names, at);
+    }
+    const unsigned int counts[REDDO2D_NODE_ATTACHMENT] = {
+        0u, count->bones, count->slots, count->constraints, count->events, count->skins, count->animations};
+    const int chained = kind <= REDDO2D_SKELETON_CONSTRAINT;
+    const unsigned int last = chained ? REDDO2D_SKELETON_CONSTRAINT : kind;
+    const char *const name = rename_name_after(names, kind, at);
+    int apart = 1;
+    for (unsigned int of = chained ? REDDO2D_SKELETON_BONE : kind; of <= last; of += 1u)
+    {
+        for (unsigned int other = 0u; apart && (other < counts[of]); other += 1u)
         {
-            const Reddo2dAttachment *const has = &skeleton->attachments[other];
-            apart = (has->slot != one->slot) || tree_names_same(has->name, one->name) ||
-                    !tree_names_same(names->attachment[at], rename_attachment_name(names, other));
+            apart = ((of == kind) && (other == at)) || !tree_names_same(name, rename_name_after(names, of, other));
         }
     }
     return apart;
@@ -242,6 +324,29 @@ static int rename_kept(const Reddo2dSkeleton *skeleton, const Reddo2dSkeleton *m
                (skeleton->keys[at].timeline == made->keys[at].timeline);
     }
     return kept;
+}
+
+int reddo2d_edit_tree_judged(const Reddo2dEditTreeCfg *args)
+{
+    TreeNames *const names = tree_names_begun(args);
+    if (names == NULL)
+    {
+        return 0;
+    }
+    const char *links[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS] = {NULL};
+    for (unsigned int node = 0u; node < args->nodes; node += 1u)
+    {
+        args->fits_out[node] = rename_node_named(names, links, node) ? 1u : 0u;
+    }
+    // a chain that is too long is empty, and the rename itself refuses it
+    (void)rename_chains_made(names, links);
+    for (unsigned int node = 0u; node < args->nodes; node += 1u)
+    {
+        args->fits_out[node] =
+            ((args->fits_out[node] != 0u) && rename_node_apart(names, args->nodes_read[node])) ? 1u : 0u;
+    }
+    g_platform_guard->buf_release(names, args->owner);
+    return 1;
 }
 
 int reddo2d_edit_tree_renamed(const Reddo2dEditTreeCfg *args)

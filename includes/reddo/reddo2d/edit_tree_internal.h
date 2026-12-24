@@ -81,8 +81,12 @@ size_t tree_names_length(const char *name);
 unsigned int tree_names_front(const Reddo2dSkeleton *skeleton, const char *name, unsigned int kinds, int whole,
                               size_t *length_out);
 // The name of the node `node` of the tree. That of a bone, a `slot` or a constraint is the part of its chain after the
-// bone that it is under. NULL where the node is not in its table (edit_tree_offers.c). The next three are there too
+// bone that it is under. NULL where the node is not in its table (edit_tree_offers.c). The next five are there too
 const char *tree_names_own(const Reddo2dSkeleton *skeleton, unsigned int node);
+// 1 where the attachment `one` is in the skin `default`
+int tree_names_plain(const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *one);
+// 1 where the attachment `one` shows an image of the art, which its `path` names
+int tree_names_imaged(const Reddo2dAttachment *one);
 // 1 where the attachment `attachment` has a name of its own in its `path`
 int tree_names_pathed(const Reddo2dSkeleton *skeleton, unsigned int attachment);
 // the `slot` of the bone `bone` that has the name of the bone, REDDO2D_NONE for none

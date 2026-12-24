@@ -279,9 +279,23 @@
 // filters, Filter and Reset
 #define R2D_SKELETONVIEW_TREE_FILTER 0x15C0000u
 #define R2D_SKELETONVIEW_TREE_FILTER_WORDS 12u
-// the search box at the top of the tree from R2D_SKELETONVIEW_TREE_SEARCH on, then its previous and next buttons
+// The search box at the top of the tree from R2D_SKELETONVIEW_TREE_SEARCH on. Then come its previous and next buttons
+// and the button of Find and replace
 #define R2D_SKELETONVIEW_TREE_SEARCH 0x15E0000u
-#define R2D_SKELETONVIEW_TREE_SEARCH_PARTS 3u
+#define R2D_SKELETONVIEW_TREE_SEARCH_PARTS 4u
+// The parts of the pane of Find and replace from R2D_SKELETONVIEW_REPLACE on: its ground, the fields Find and Replace,
+// the options and the scopes. Then come Name and Path, the types, and All, None, Select, Replace and Cancel. Last are
+// the matches on show
+#define R2D_SKELETONVIEW_REPLACE 0x16C0000u
+#define R2D_SKELETONVIEW_REPLACE_FIND 1u
+#define R2D_SKELETONVIEW_REPLACE_OPTION 3u
+#define R2D_SKELETONVIEW_REPLACE_SCOPE (R2D_SKELETONVIEW_REPLACE_OPTION + R2D_SKELETON_REPLACE_OPTIONS)
+#define R2D_SKELETONVIEW_REPLACE_FIELD (R2D_SKELETONVIEW_REPLACE_SCOPE + R2D_SKELETON_REPLACE_SCOPES)
+#define R2D_SKELETONVIEW_REPLACE_TYPE (R2D_SKELETONVIEW_REPLACE_FIELD + 2u)
+#define R2D_SKELETONVIEW_REPLACE_ACTION (R2D_SKELETONVIEW_REPLACE_TYPE + 13u)
+#define R2D_SKELETONVIEW_REPLACE_ACTIONS 5u
+#define R2D_SKELETONVIEW_REPLACE_ROW (R2D_SKELETONVIEW_REPLACE_ACTION + R2D_SKELETONVIEW_REPLACE_ACTIONS)
+#define R2D_SKELETONVIEW_REPLACE_PARTS (R2D_SKELETONVIEW_REPLACE_ROW + R2D_SKELETON_REPLACE_ROWS)
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local
