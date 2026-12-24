@@ -25,6 +25,7 @@
 #include "../../../includes/window/input_event.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
+#include "game_lens.h"
 #include "verba_scribo/verba_linea.h"
 #include "verba_scribo/verba_scribo.h"
 
@@ -83,9 +84,6 @@ typedef struct
 
 // the reach of a press round a handle, in the pixels of the window
 #define R2D_GAME_EDITOR_GRIP 8
-
-// the farthest place on the frame that a handle or a point takes, in the pixels of the window
-#define R2D_GAME_EDITOR_FAR 1000000
 
 // no handle
 #define R2D_GAME_EDITOR_NONE 0xFFFFFFFFu
@@ -756,76 +754,6 @@ struct GameLayerRowsCfg
     unsigned int field_length;
 };
 
-// The way from a place of the room to a pixel of the frame, inside the game editor alone (game_editor.h).
-// Each handle, point and body of the editor goes through one lens. The Game has the lens of the view of the world, and
-// the Scene has the lens of its camera (game_editor.h)
-
-// A lens. First the place of the room at the top left of the frame, in 16.16. Then the pixels that a pixel of the room
-// covers in the raster of the runner. Then the pixels of that raster that one pixel of the frame covers on each side,
-// 1 or more.
-//
-// Last, where a rule changes the size of the view, come the pixels of the view of the game across and down.
-// The size of the view of the world in 16.16 is with them, and the frame shows the second at the size of the first. All
-// four are 0 for no such rule, and so they are in the lens of the Scene. A press writes a place in the Scene alone, and
-// thus a way from the frame into the room takes no such size
-typedef struct
-{
-    long long x;
-    long long y;
-    unsigned int scale;
-    unsigned int shrink;
-    unsigned int view[2];
-    embed_i32 size[2];
-} GameLens;
-
-// `value` over `size`, rounded down, with `size` above 0
-EMBED_INLINE long long game_lens_floored(long long value, long long size)
-{
-    const long long whole = value / size;
-    return ((value < 0LL) && ((whole * size) != value)) ? (whole - 1LL) : whole;
-}
-
-// The way `way` in 16.16 of the room across, or down where `axis` is 1, as pixels of the frame, rounded down. It stays
-// inside R2D_GAME_EDITOR_FAR
-EMBED_INLINE int game_lens_pixels(const GameLens *lens, long long way, unsigned int axis)
-{
-    const int sized = lens->size[axis] != 0;
-    // The place of a point is far below 2^50, and a scale is a small whole number. In a game that runs, a place is
-    // below 2^34 and a view below 2^13
-    const long long times = (long long)lens->scale * (sized ? (long long)lens->view[axis] : 1LL);
-    const long long over = (long long)lens->shrink * (sized ? (long long)lens->size[axis] : REDDO2D_FIXED(1));
-    const long long pixel = game_lens_floored(way * times, over);
-    const long long raised = (pixel < -R2D_GAME_EDITOR_FAR) ? -R2D_GAME_EDITOR_FAR : pixel;
-    // the clamp keeps the pixel far inside an int
-    return (int)((raised > R2D_GAME_EDITOR_FAR) ? R2D_GAME_EDITOR_FAR : raised);
-}
-
-// the place `place` across, in 16.16 of the room, on the frame
-EMBED_INLINE int game_lens_across(const GameLens *lens, long long place)
-{
-    return game_lens_pixels(lens, place - lens->x, 0u);
-}
-
-// the place `place` down, in 16.16 of the room, on the frame
-EMBED_INLINE int game_lens_down(const GameLens *lens, long long place)
-{
-    return game_lens_pixels(lens, place - lens->y, 1u);
-}
-
-// `pixels` pixels of the frame as a way in 16.16 of the room
-EMBED_INLINE long long game_lens_way(const GameLens *lens, long long pixels)
-{
-    const long long scale = (lens->scale != 0u) ? (long long)lens->scale : 1LL;
-    return game_lens_floored(pixels * (long long)lens->shrink * REDDO2D_FIXED(1), scale);
-}
-
-// `pixels` pixels of the frame in whole pixels of the game, rounded down
-EMBED_INLINE long long game_lens_whole(const GameLens *lens, long long pixels)
-{
-    const long long scale = (lens->scale != 0u) ? (long long)lens->scale : 1LL;
-    return game_lens_floored(pixels * (long long)lens->shrink, scale);
-}
-
 // The light batches of the frame in the game editor, inside the editor alone (game_editor.h). A batch is
 // a run of layers of the room with the same lamps and the same casters, as Unity shows its batches. Each batch gives a
 // row, then a row for each lamp that lights it. The row of a lamp holds the kind of its light, and the counts of its
@@ -1488,6 +1416,7 @@ EMBED_TABLE_STORAGE R2dSceneSnapNs r2d_scene_snap EMBED_UNUSED = {
 struct GameSnapCfg
 {
     const Reddo2dRunner *runner;
+    const R2dSceneSnap *snap;
     const char *name;
     const double *from;
     const double *axis;
@@ -1553,6 +1482,8 @@ struct GameTextsCfg
 {
     const char *key;
     const char *path;
+    const char *root;
+    const char *refused;
     const Reddo2dPlay *play_read;
     char *key_out;
 };

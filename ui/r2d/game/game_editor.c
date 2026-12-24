@@ -27,6 +27,39 @@
 #include "../../../includes/window/image.h"
 #include "../../../includes/window/input_event.h"
 #include "../console.h"
+#include "game_align.h"
+#include "game_body.h"
+#include "game_copy.h"
+#include "game_copy_block.h"
+#include "game_create.h"
+#include "game_create_parent.h"
+#include "game_family.h"
+#include "game_frame.h"
+#include "game_inspector.h"
+#include "game_inspector_group.h"
+#include "game_inspector_write.h"
+#include "game_layer_rows.h"
+#include "game_live_rows.h"
+#include "game_nest.h"
+#include "game_nest_line.h"
+#include "game_nest_order.h"
+#include "game_picks.h"
+#include "game_place.h"
+#include "game_pose.h"
+#include "game_profile.h"
+#include "game_region.h"
+#include "game_rename.h"
+#include "game_replace.h"
+#include "game_sections.h"
+#include "game_shape.h"
+#include "game_shape_write.h"
+#include "game_snap.h"
+#include "game_state.h"
+#include "game_texts.h"
+#include "game_tool.h"
+#include "game_tool_write.h"
+#include "game_tree.h"
+#include "game_zoom.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_dispatch_layout.h"
@@ -35,16 +68,12 @@
 #include "verba_scribo/verba_linea.h"
 #include "verba_scribo/verba_scribo.h"
 
-// 1 where `name` is one of the commands, whether it has a use now or not. Else 0
-static int game_align_named(const GameAlignCfg *args);
 // 1 where the command `name` has a use for the instance `index` of the game of `runner`. A runner of NULL has none
 static int game_align_offered(const GameAlignCfg *args);
 // The command `name` run for the instance `index`, in the text of the view `key`. 1 where the text, the world or the
 // camera changed
 static int game_align_commanded(const GameAlignCfg *args);
 
-// 1 where `name` is one of the commands, whether it has a use now or not. Else 0
-static int game_copy_named(const GameCopyCfg *args);
 // 1 where the command `name` has a use for `game` and its active instance `index`, REDDO2D_NONE for none. A paste
 // needs a copy, and a paste as a child needs a selection too. 0 where `game` is NULL.
 //
@@ -62,15 +91,7 @@ static int game_copy_written(const GameCopyCfg *args);
 // view `key` read into `block_out`. 1, or 0 where the lines pass the room of a block or the text has other lines there.
 // The block is then empty
 static int game_copy_block_read(const GameCopyBlockCfg *args);
-// A name for each line of `block` into `names_out`, REDDO2D_CHAIN_BYTES each, empty where the line has none. A name
-// that no instance of `game` has stays. Another gets the number past the greatest one of its name, after a `_`.
-//
-// `taken` is a name that the same write gives to an instance of `game`, or NULL. It counts as a name of the game. 1, or
-// 0 where a name passes its bound or the pool has no cell
-static int game_copy_block_named(const GameCopyBlockCfg *args);
 
-// 1 where `name` is one of the commands, whether it has a use now or not. Else 0
-static int game_create_named(const GameCreateCfg *args);
 // 1 where the command `name` has a use for `game` and its selected instance `selected`. A command of the menu
 // Component adds to the object of that instance. 0 where `game` is NULL
 static int game_create_offered(const GameCreateCfg *args);
@@ -116,24 +137,6 @@ static int game_inspector_group_mixed(const GameInspectorGroupCfg *args);
 // All of the lines are one step of the undo. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN where the text stays. It is
 // REDDO2D_WORD_COUNT for an empty field of a value with no key, and REDDO2D_NO_CELL with no room for the lines
 static unsigned int game_inspector_group_entered(const GameInspectorGroupCfg *args);
-
-// The place after the last word of a line, whose words are the `count` keys at `keys` of the `length` bytes at `text`.
-// It is the place `at` of the line where the line gives none
-static unsigned int game_inspector_last(const GameInspectorWriteCfg *args);
-// The places of the key `word` of `keys` into `row_out`, for the line at `at` of `text` whose last word ends at `end`.
-// The key and its marks go into `shown` of that row, and no value does
-static void game_inspector_placed(const GameInspectorWriteCfg *args);
-// The text that an edit of the row `row` puts into its line, onto `put`. The line begins at `line`. The bytes of the
-// line that the text replaces go from `from_out` to `to_out`, from the start of the line.
-//
-// A value that the line gives takes the field, and an empty field takes out its key and the gap before it. A value that
-// the line does not give goes after the last word of the line. The row of a head statement that no line gives writes a
-// new line there. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN where the line keeps its text. It is
-// REDDO2D_WORD_COUNT for an empty field of a value with no key
-static unsigned int game_inspector_span(const GameInspectorWriteCfg *args);
-// The field written over the row `row` in the text of the view `key` as one replace. The answers are those of
-// game_inspector_span, and REDDO2D_UNKNOWN too where the view does not take the text
-static unsigned int game_inspector_entered(const GameInspectorWriteCfg *args);
 
 // The rows of the layers of the map of the room `room` of `play_read`: the order of each layer and its
 // REDDO2D_MAP_KEYS keys. Where `layer` is not REDDO2D_NONE, the rows are those of that layer alone.
@@ -243,8 +246,6 @@ static void game_live_rows_shown(const GameLiveRowsCfg *args);
 // reason why the value does not go in
 static unsigned int game_live_rows_entered(const GameLiveRowsCfg *args);
 
-// 1 where `name` is a command of a parent or of the siblings, whether it has a use now or not. Else 0
-static int game_nest_named(const GameNestCfg *args);
 // 1 where the command `name` has a use for the instance `index` of `game`. Those of a parent and of the siblings need a
 // top with a parent (game_editor.h). Make Parent needs another selected instance that can go below that one. Clear
 // Default Parent is for the default parent, and Set as Default Parent for each other one
@@ -295,14 +296,6 @@ static int game_nested_inside(const GameNestedCfg *args);
 // the switch `at` turned round, inside the editor alone
 static void game_options_switched(const R2dSceneOptionsCfg *args);
 
-// the matrix of the Transform `frame` of the room into `place_out`, from its scales, its turn and its skew
-static void game_place_of(const GamePlaceCfg *args);
-// the own place `own_x`, `own_y` in 16.16 as the way from the origin of the instance `place` into `way_out`, in 16.16
-static void game_place_out(const GamePlaceCfg *args);
-// The way `x`, `y` in pixels of the window as the way of the own place of the instance `place` into `pixels_out`. An
-// instance with a scale of 0 has no way back, and the way is then 0, 0
-static void game_place_back(const GamePlaceCfg *args);
-
 // The 2D profiler opened where `on` is 1, and else closed. The open starts a play where the game does not play. The
 // close ends the play that the open started, and no other
 static void game_play_profiled(const GamePlayCfg *args);
@@ -320,24 +313,6 @@ static int game_pose_lives(const GamePoseCfg *args);
 // The pose of the instance `index` of the game of `runner` into `pose_out`. Its gizmo is at the middle of its sprite
 // where `center` is 1, and at its place where that is 0. 1, or 0 where game_pose_lives gives 0
 static int game_pose_read(const GamePoseCfg *args);
-
-// the cosines and the sines of `pose` worked out from its turn and its skew
-static void game_pose_turning(GamePose *pose);
-// the corner `corner` of the box of `pose` in pixels of the room into `out`, round from the top left
-static void game_pose_corner(const GamePose *pose, unsigned int corner, double out[2]);
-
-// the way `x`, `y` turned by the cosine and the sine of `pose` into `out`
-static void game_pose_turned(const GamePose *pose, double x, double y, double out[2]);
-// the way `x`, `y` turned back into `out`
-static void game_pose_back(const GamePose *pose, double x, double y, double out[2]);
-// The way `x`, `y` along the own axes of `pose` as a way of the room into `out`. The way down has the skew of the
-// instance
-static void game_pose_skewed(const GamePose *pose, double x, double y, double out[2]);
-// the own place `x`, `y` of the sprite of `pose` as the way from its place in the room into `out`
-static void game_pose_out(const GamePose *pose, double x, double y, double out[2]);
-// The way `x`, `y` of the room into `out`, as a way along each own axis of `pose`. An instance whose two axes go along
-// one line has no such way, and `out` is then 0, 0
-static void game_pose_in(const GamePose *pose, double x, double y, double out[2]);
 
 // the profiler opened, or closed where it is open. No frame stays, and no row stays selected
 static void game_profile_turned(const GameProfileCfg *args);
@@ -390,10 +365,6 @@ static int game_region_outline(const R2dGameRegionCfg *args);
 // has no cell, and REDDO2D_UNKNOWN where the view does not take the text
 static unsigned int game_rename_written(const GameRenameCfg *args);
 
-// `each` run with `context` over the text of the view `key`, which lays `replace`. Then the replace sent to that view
-// with the drag `drag` of view.h. 1 where the view took a change
-static int game_replace_sent(const GameReplaceCfg *args);
-
 // The selected point taken back, and the drag let go
 static void game_shape_cleared(const GameShapeCfg *args);
 // The selected point kept where the selection `selected` of `game` still has it. Else no point stays selected
@@ -419,32 +390,11 @@ static int game_shape_keyed(const GameShapeCfg *args);
 static int game_shape_line(const GameShapeCfg *args);
 // the count of the points of the shapes and the selected point into `shown_out`
 static void game_shape_shown(const GameShapeCfg *args);
-// The place `place_x`, `place_y` in whole pixels of the game, moved by `x`, `y` pixels of the frame through the lens
-// `lens`. The new place goes over the third and the fourth word of the line `line` at `at` of the view `key`, with
-// the drag `drag` of view.h. 1 where the view took a change
-static int game_shape_placed(const GameShapeCfg *args);
-// A new line after the line `line` at `at` of the view `key`, with the first two words of that line. Its place is
-// `place_x`, `place_y` moved by `x`, `y` pixels of the frame through the lens `lens`. 1 where the view took it
-static int game_shape_added(const GameShapeCfg *args);
-// the line `line` at `at` taken out of the view `key`, with one end of a line. 1 where the view took it
-static int game_shape_cut(const GameShapeCfg *args);
 
 // the grid back at its start, as at the open of a game. The next call of game_snap_begun sizes it
 static void game_snap_cleared(const GameSnapCfg *args);
 // the grid sized by the game of `runner`, once after each open
 static void game_snap_begun(const GameSnapCfg *args);
-// The place of the command `name` in the table of the commands, R2D_SNAP_COMMANDS for none
-static unsigned int game_snap_command(const GameSnapCfg *args);
-// The way `way` of the gizmo from `from`, in pixels of the room, put on the grid or on the increments. `axis` is the
-// direction of the axis across, and `parts` has a bit for each axis that the drag moves. `aligned` is 1 where the axes
-// go along the room, and `stepped` is 1 for the increments of Control. 1 where a snap is on
-static int game_snap_moved(const GameSnapCfg *args);
-// The turn `amount` in degrees on the increments of Rotate, and the factor `amount` on those of Scale. Each comes back
-// as it is where its switch is off and `stepped` is 0
-static double game_snap_turn(const GameSnapCfg *args);
-static double game_snap_scale(const GameSnapCfg *args);
-// The place `from` of the room moved to the nearest crossing of the grid into `way`, on each axis of `parts`
-static void game_snap_pushed(const GameSnapCfg *args);
 // The grid moved to the place `from` where `parts` is not 0, and turned to `amount` degrees where `parts` is 0. That
 // becomes the last custom place
 static void game_snap_carried(const GameSnapCfg *args);
@@ -452,8 +402,6 @@ static void game_snap_carried(const GameSnapCfg *args);
 static void game_snap_world(const GameSnapCfg *args);
 static void game_snap_custom(const GameSnapCfg *args);
 
-// the three calls inside the editor alone, for a tree that shows its rows
-static unsigned long long game_state_room(const R2dSceneStateCfg *args);
 static void game_state_written(const R2dSceneStateCfg *args);
 static void game_state_read(const R2dSceneStateCfg *args);
 
@@ -469,13 +417,8 @@ static void game_texts_kept(const GameTextsCfg *args);
 // 1 where the view of a file of the kept read is open with another serial, or closed since. Else 0. The call reads the
 // files of `play_read`, or the file of the kept refusal
 static int game_texts_changed(const GameTextsCfg *args);
-// The key of the view of the file at the whole path `path` into `key_out`, sized for GAME_TEXTS_KEY_BYTES. 1, or 0
-// where the tree holds no such path
-static int game_texts_key(const GameTextsCfg *args);
-// The view of the file at the whole path `path` opened where none is open, and its key into `key_out`, sized for
-// GAME_TEXTS_KEY_BYTES. The view on display before the open stays on display. 1, or 0 where the tree holds no such
-// path or the window refuses the file
-static int game_texts_opened(const GameTextsCfg *args);
+// the top of the tree of the texts, or NULL where the editor did not find it
+static const char *texts_root(void);
 
 // The gizmo of the instance `index` of the game of `runner` into `gizmo_out`, through the lens `lens`, with axes of
 // `size` pixels. 1, or 0 where the game has no such instance
@@ -509,26 +452,6 @@ static void game_tool_released(const GameToolCfg *args);
 // where its value is not that of the object. While the game plays, the values go to the instance in the world, and the
 // text does not change. 1 where the text or the world changed (game_editor.c)
 static int game_tool_written(const GameToolCfg *args);
-
-// The line of the instance `index` of `game` in the `length` bytes at `text` put onto `out` with the changes `edit`,
-// with no line end. With a `game` of NULL, the line begins at `at`. 1, or 0 where the text has another line there
-static int game_nest_line_put(const GameNestLineCfg *args);
-// The values of the Transform `now` put into the changes `edit_out`, each one that is not that of `before`
-static void game_nest_line_moved(const GameNestLineCfg *args);
-// The place past the last byte of the line that begins at `at`, before its line end
-static unsigned int game_nest_line_end(const GameNestLineCfg *args);
-// A name for an instance of the object `base` that has none, into `name_out` of REDDO2D_CHAIN_BYTES. It is the last
-// link of the object, with a number after it where another instance has that name. 1, or 0 where the name goes past its
-// bound
-static int game_nest_line_named(const GameNestLineCfg *args);
-
-// The lines of the instance `index` of `game` and of each of its children written with the changes that `edited` gives,
-// in the text of the view `key`. With `marks`, the lines are those of each instance whose byte there is not 0. `drag`
-// is the drag of view.h that the write is part of.
-//
-// The answer is REDDO2D_READ, or REDDO2D_NO_CELL with no room for the lines. It is
-// REDDO2D_UNKNOWN where the text stays, as for lines that do not change
-static unsigned int game_family_written(const GameFamilyCfg *args);
 
 // The pose of the gizmo of the group into `pose_out`, where the instance `index` of `tool` is the active one. Its
 // scales are 1, and it has no skew. Its turn is that of the active instance, or 0 for the box of Rect with Global. 1,
@@ -568,8 +491,6 @@ static void game_inspector_shown(const GameInspectorCfg *args);
 // The key `name` to the edit of the view `key`, as r2d_game_editor_keyed gives it. Where no edit is open, the answer
 // gives R2D_GAME_EDITOR_PASSED
 static int game_inspector_keyed(const GameInspectorCfg *args);
-// the UTF-16 units of the `bytes` bytes of UTF-8 at `text`, as the view counts its columns
-static unsigned long long game_inspector_units(const char *text, unsigned long long bytes);
 
 // The row `row` of all rows, those of a closed arrow among them, or NULL past the last one. It stays until the next
 // read of the tree
@@ -1806,10 +1727,6 @@ int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
 #define GAME_ALIGN_WITH 2u
 #define GAME_ALIGN_VIEW 3u
 #define GAME_ALIGN_TOGGLE 4u
-#define GAME_ALIGN_COMMANDS 5u
-
-static const char *const s_align_commands[GAME_ALIGN_COMMANDS] = {
-    "center-on-children", "move-to-view", "align-with-view", "align-view-to-selected", "toggle-active-state"};
 
 // a parent that goes to the middle of its children, with its new Transform in the room
 typedef struct
@@ -1818,18 +1735,6 @@ typedef struct
     unsigned int index;
     Reddo2dTransform frame;
 } GameAlignCenter;
-
-// the place of the command `name` among the commands, GAME_ALIGN_COMMANDS where it is none of them
-static unsigned int align_command(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < GAME_ALIGN_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_align_commands[at],
-                                                     .other = name, .cap = REDDO2D_CHAIN_BYTES))
-    {
-        at += 1u;
-    }
-    return at;
-}
 
 // The Transform in the room of the parent `index` at the mean place of its children, into `center`. 1, or 0 where it
 // has no child
@@ -1918,11 +1823,6 @@ static int align_viewed(const GameAlignCfg *args)
     return 1;
 }
 
-static int game_align_named(const GameAlignCfg *args)
-{
-    return align_command(args->name) < GAME_ALIGN_COMMANDS;
-}
-
 static int game_align_offered(const GameAlignCfg *args)
 {
     if ((args->runner == NULL) || (args->index >= args->runner->play.game.count.placements))
@@ -1930,7 +1830,7 @@ static int game_align_offered(const GameAlignCfg *args)
         return 0;
     }
     GameAlignCenter center;
-    return (align_command(args->name) != GAME_ALIGN_CENTER) ||
+    return (game_align_command(args->name) != GAME_ALIGN_CENTER) ||
            (!game_live_plays(&(GameLiveCfg){.runner = NULL}) && align_centered(args, &center));
 }
 
@@ -1941,7 +1841,7 @@ static int game_align_commanded(const GameAlignCfg *args)
         return 0;
     }
     GameAlignCenter center;
-    switch (align_command(args->name))
+    switch (game_align_command(args->name))
     {
     case GAME_ALIGN_CENTER:
         return align_centered(args, &center) &&
@@ -2300,13 +2200,6 @@ static void body_kept(const GameBody *body)
     }
 }
 
-// the place at the share `share` of the way from `before` to `after`
-static embed_i32 body_between(embed_i32 before, embed_i32 after, embed_i32 share)
-{
-    // the share is below 65536, and thus the place lies between two numbers of 32 bits
-    return before + (embed_i32)((((embed_i64)after - before) * share) / REDDO2D_FIXED(1));
-}
-
 // The bones and the limits of the ragdoll of the row `row` of `world`, at the share `share` of its step. A ragdoll that
 // has no pose gives none
 static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row, embed_i32 share)
@@ -2329,10 +2222,10 @@ static void body_ragdoll_kept(Reddo2dWorld *world, unsigned int row, embed_i32 s
         {
             continue;
         }
-        const embed_i32 joint_x = body_between(ragdoll->x_previous[parent], ragdoll->x[parent], share);
-        const embed_i32 joint_y = body_between(ragdoll->y_previous[parent], ragdoll->y[parent], share);
-        const embed_i32 end_x = body_between(ragdoll->x_previous[point], ragdoll->x[point], share);
-        const embed_i32 end_y = body_between(ragdoll->y_previous[point], ragdoll->y[point], share);
+        const embed_i32 joint_x = game_body_between(ragdoll->x_previous[parent], ragdoll->x[parent], share);
+        const embed_i32 joint_y = game_body_between(ragdoll->y_previous[parent], ragdoll->y[parent], share);
+        const embed_i32 end_x = game_body_between(ragdoll->x_previous[point], ragdoll->x[point], share);
+        const embed_i32 end_y = game_body_between(ragdoll->y_previous[point], ragdoll->y[point], share);
         body_kept(&(GameBody){joint_x, joint_y, end_x, end_y, R2D_GAME_EDITOR_BONE, placement});
         if (((ragdoll->limited >> point) & 1u) != 0u)
         {
@@ -2369,8 +2262,8 @@ static void game_body_read(const GameBodyCfg *args)
         }
         PhysicsBox box;
         EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = row,
-                   .x = body_between(world->xprevious[row], world->x[row], share),
-                   .y = body_between(world->yprevious[row], world->y[row], share), .box_out = &box);
+                   .x = game_body_between(world->xprevious[row], world->x[row], share),
+                   .y = game_body_between(world->yprevious[row], world->y[row], share), .box_out = &box);
         if ((box.right > box.left) && (box.bottom > box.top))
         {
             body_kept(
@@ -2406,21 +2299,8 @@ static void game_body_shown(const GameBodyCfg *args)
 // Its state is one static record, as that of the play is (game_editor.c).
 //
 // The camera keeps the place of the room at the middle of the Scene. Thus a new size of the panel shows more of the
-// room on each side alike. The top left of the frame is a whole pixel of the raster, and no line of the room blurs
-
-// the largest whole zoom, and the largest zoom that a frame of the selection takes
-#define CAMERA_NEAREST 64
-#define CAMERA_FRAMED 16
-
-// the most pixels of the raster that a zoom below 1 averages for the Scene
-#define CAMERA_PIXELS (1ULL << 25u)
-
-// the least and the greatest place of a room, in 16.16
-#define CAMERA_LEAST (-32768LL * REDDO2D_FIXED(1))
-#define CAMERA_MOST (32767LL * REDDO2D_FIXED(1))
-
-// half of the side that a row with no box takes in a frame of the selection, in 16.16
-#define CAMERA_POINT ((long long)REDDO2D_FIXED(16))
+// room on each side alike. The top left of the frame is a whole pixel of the raster, and no line of the room blurs.
+// The steps of the zoom and the frame of a zoom keep no state, and they are in game_zoom.c
 
 // The camera. First its zoom: 1 and above is a whole scale, below -1 is the share -zoom, and 0 is a camera with no
 // place. Then the place of the room at its middle, in 16.16. Then the largest zoom and the largest share that the game
@@ -2439,84 +2319,10 @@ typedef struct
     unsigned int height;
 } GameCamera;
 
-// the shares of a zoom below 1, the largest share first
-static const int s_shares[] = {8, 6, 4, 3, 2};
-#define CAMERA_SHARES ((unsigned int)(sizeof(s_shares) / sizeof(s_shares[0])))
-
-static GameCamera s_camera = {.nearest = CAMERA_NEAREST, .farthest = 8};
+static GameCamera s_camera = {.nearest = GAME_ZOOM_NEAREST, .farthest = GAME_ZOOM_FARTHEST};
 
 // a mark for each instance that a command of the camera takes
 static unsigned char s_camera_marks[REDDO2D_INSTANCES];
-
-// the zoom above the whole zoom `zoom`: one more, or a quarter more where that is more
-static int camera_above(int zoom)
-{
-    const int quarter = zoom / 4;
-    return zoom + ((quarter > 1) ? quarter : 1);
-}
-
-// The next zoom from `zoom` toward the room, inside the limit of the game
-static int camera_nearer(int zoom)
-{
-    if (zoom >= 1)
-    {
-        const int above = camera_above(zoom);
-        return (above > s_camera.nearest) ? s_camera.nearest : above;
-    }
-    for (unsigned int at = 0u; at < CAMERA_SHARES; at += 1u)
-    {
-        if (s_shares[at] < -zoom)
-        {
-            return -s_shares[at];
-        }
-    }
-    return 1;
-}
-
-// The next zoom from `zoom` away from the room, inside the limit of the game
-static int camera_farther(int zoom)
-{
-    if (zoom > 1)
-    {
-        int below = 1;
-        while (camera_above(below) < zoom)
-        {
-            below = camera_above(below);
-        }
-        return below;
-    }
-    const int share = (zoom < 0) ? -zoom : 1;
-    for (unsigned int at = CAMERA_SHARES; at > 0u; at -= 1u)
-    {
-        if ((s_shares[at - 1u] > share) && (s_shares[at - 1u] <= s_camera.farthest))
-        {
-            return -s_shares[at - 1u];
-        }
-    }
-    return zoom;
-}
-
-// the scale of the raster and the share of the frame at the zoom `zoom`
-static GameLens camera_lens(int zoom)
-{
-    // a zoom is a small number, and a share has no sign
-    return (GameLens){.scale = (zoom > 1) ? (unsigned int)zoom : 1u, .shrink = (zoom < -1) ? (unsigned int)-zoom : 1u};
-}
-
-// The place of the room at the left or the top of a raster of `pixels` pixels at `scale`, whose middle is `middle`. The
-// middle first moves inside the places of a room, and the start is a whole pixel of the raster
-static long long camera_start(long long *middle, unsigned int pixels, unsigned int scale)
-{
-    const long long half = ((long long)pixels * REDDO2D_FIXED(1)) / (2LL * scale);
-    const long long least = CAMERA_LEAST + half;
-    const long long most = CAMERA_MOST - half;
-    const long long inside = (*middle < least) ? least : ((*middle > most) ? most : *middle);
-    *middle = (least > most) ? 0LL : inside;
-    const long long center = game_lens_floored((*middle * scale) + (REDDO2D_FIXED(1) / 2), REDDO2D_FIXED(1));
-    const long long left = (center - (long long)(pixels / 2u)) * REDDO2D_FIXED(1);
-    const long long start = game_lens_floored(left, (long long)scale);
-    return (start < CAMERA_LEAST) ? CAMERA_LEAST : start;
-}
 
 // The camera begun on the view of the game: its middle, at the largest whole scale that fits the Scene inside the
 // margin
@@ -2541,14 +2347,7 @@ static int camera_box(const Reddo2dWorld *world, unsigned int index, long long b
     {
         return 0;
     }
-    PhysicsBox mask;
-    EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = row, .x = world->x[row],
-               .y = world->y[row], .box_out = &mask);
-    const int masked = (mask.right > mask.left) && (mask.bottom > mask.top);
-    box[0] = masked ? (long long)mask.left : ((long long)world->x[row] - CAMERA_POINT);
-    box[1] = masked ? (long long)mask.top : ((long long)world->y[row] - CAMERA_POINT);
-    box[2] = masked ? (long long)mask.right : ((long long)world->x[row] + CAMERA_POINT);
-    box[3] = masked ? (long long)mask.bottom : ((long long)world->y[row] + CAMERA_POINT);
+    game_zoom_box(&(GameZoomCfg){.world = world, .row = row, .box_out = box});
     return 1;
 }
 
@@ -2592,32 +2391,21 @@ static void camera_centered(const long long box[4])
     s_camera.y = (box[1] + box[3]) / 2LL;
 }
 
-// 1 where `box` covers half of the Scene of the last look at most, on each axis, at the zoom `zoom`
-static int camera_fits(const long long box[4], int zoom)
-{
-    const GameLens lens = camera_lens(zoom);
-    return ((2LL * game_lens_pixels(&lens, box[2] - box[0], 0u)) <= (long long)s_camera.width) &&
-           ((2LL * game_lens_pixels(&lens, box[3] - box[1], 1u)) <= (long long)s_camera.height);
-}
-
 // the camera put on `box`, at the largest zoom that shows it in half of the Scene
 static void camera_framed(const long long box[4])
 {
     camera_centered(box);
-    int zoom = -s_shares[0];
-    int nearer = camera_nearer(zoom);
-    while ((nearer != zoom) && (nearer <= CAMERA_FRAMED) && camera_fits(box, nearer))
-    {
-        zoom = nearer;
-        nearer = camera_nearer(zoom);
-    }
-    s_camera.zoom = (zoom < -s_camera.farthest) ? -s_camera.farthest : zoom;
+    s_camera.zoom = game_zoom_framed(&(GameZoomCfg){.box = box,
+                                                    .nearest = s_camera.nearest,
+                                                    .farthest = s_camera.farthest,
+                                                    .width = s_camera.width,
+                                                    .height = s_camera.height});
 }
 
 static void game_camera_cleared(const GameCameraCfg *args)
 {
     (void)args;
-    s_camera = (GameCamera){.nearest = CAMERA_NEAREST, .farthest = s_shares[0]};
+    s_camera = (GameCamera){.nearest = GAME_ZOOM_NEAREST, .farthest = GAME_ZOOM_FARTHEST};
 }
 
 static void game_camera_looked(const GameCameraCfg *args)
@@ -2631,12 +2419,8 @@ static void game_camera_looked(const GameCameraCfg *args)
     {
         camera_centered(box);
     }
-    GameLens lens = camera_lens(s_camera.zoom);
-    const unsigned long long pixels = (unsigned long long)args->width * args->height;
-    while ((lens.shrink > 1u) && ((pixels * lens.shrink * lens.shrink) > CAMERA_PIXELS))
-    {
-        lens.shrink -= 1u;
-    }
+    GameLens lens =
+        game_zoom_fitted(&(GameZoomCfg){.zoom = s_camera.zoom, .width = args->width, .height = args->height});
     if (s_camera.zoom < 0)
     {
         // a share is a small number, and thus it fits an int
@@ -2644,8 +2428,14 @@ static void game_camera_looked(const GameCameraCfg *args)
     }
     const unsigned int across = args->width * lens.shrink;
     const unsigned int down = args->height * lens.shrink;
-    lens.x = camera_start(&s_camera.x, across, lens.scale);
-    lens.y = camera_start(&s_camera.y, down, lens.scale);
+    long long middle_x = s_camera.x;
+    long long middle_y = s_camera.y;
+    lens.x = game_zoom_start(
+        &(GameZoomCfg){.middle = s_camera.x, .pixels = across, .scale = lens.scale, .middle_out = &middle_x});
+    lens.y = game_zoom_start(
+        &(GameZoomCfg){.middle = s_camera.y, .pixels = down, .scale = lens.scale, .middle_out = &middle_y});
+    s_camera.x = middle_x;
+    s_camera.y = middle_y;
     s_camera.lens = lens;
     s_camera.width = args->width;
     s_camera.height = args->height;
@@ -2661,13 +2451,13 @@ static int game_camera_refused(const GameCameraCfg *args)
     const int zoom = s_camera.zoom;
     if (zoom > 1)
     {
-        s_camera.zoom = camera_farther(zoom);
+        s_camera.zoom = game_zoom_farther(&(GameZoomCfg){.zoom = zoom, .farthest = s_camera.farthest});
         s_camera.nearest = s_camera.zoom;
         return 1;
     }
     if (zoom < 0)
     {
-        s_camera.zoom = camera_nearer(zoom);
+        s_camera.zoom = game_zoom_nearer(&(GameZoomCfg){.zoom = zoom, .nearest = s_camera.nearest});
         s_camera.farthest = (s_camera.zoom < 0) ? -s_camera.zoom : 1;
         return 1;
     }
@@ -2685,13 +2475,13 @@ int game_camera_place(const GameCameraCfg *args)
 static void game_camera_placed(const GameCameraCfg *args)
 {
     // the clamps keep each number inside its type
-    const int zoom = (int)arith_clamp(args->place[2], -(double)s_shares[0], (double)CAMERA_NEAREST);
+    const int zoom = (int)arith_clamp(args->place[2], -(double)GAME_ZOOM_FARTHEST, (double)GAME_ZOOM_NEAREST);
     if ((zoom == 0) || (zoom == -1))
     {
         return;
     }
-    s_camera.x = (long long)arith_clamp(args->place[0], (double)CAMERA_LEAST, (double)CAMERA_MOST);
-    s_camera.y = (long long)arith_clamp(args->place[1], (double)CAMERA_LEAST, (double)CAMERA_MOST);
+    s_camera.x = (long long)arith_clamp(args->place[0], (double)GAME_ZOOM_LEAST, (double)GAME_ZOOM_MOST);
+    s_camera.y = (long long)arith_clamp(args->place[1], (double)GAME_ZOOM_LEAST, (double)GAME_ZOOM_MOST);
     s_camera.zoom = zoom;
     s_camera.locked = 0u;
 }
@@ -2760,13 +2550,15 @@ void r2d_game_editor_zoomed(const R2dGameEditorCfg *args)
     {
         return;
     }
-    const GameLens before = camera_lens(s_camera.zoom);
+    const GameLens before = game_zoom_lens(&(GameZoomCfg){.zoom = s_camera.zoom});
     const int steps = (args->steps < 0) ? -args->steps : args->steps;
     for (int step = 0; step < steps; step += 1)
     {
-        s_camera.zoom = (args->steps > 0) ? camera_nearer(s_camera.zoom) : camera_farther(s_camera.zoom);
+        const GameZoomCfg step_zoom = {
+            .zoom = s_camera.zoom, .nearest = s_camera.nearest, .farthest = s_camera.farthest};
+        s_camera.zoom = (args->steps > 0) ? game_zoom_nearer(&step_zoom) : game_zoom_farther(&step_zoom);
     }
-    const GameLens after = camera_lens(s_camera.zoom);
+    const GameLens after = game_zoom_lens(&(GameZoomCfg){.zoom = s_camera.zoom});
     // the sides of the Scene are far inside an int
     const long long across = (long long)args->x - (long long)(s_camera.width / 2u);
     const long long down = (long long)args->y - (long long)(s_camera.height / 2u);
@@ -2795,34 +2587,11 @@ void r2d_game_editor_zoomed(const R2dGameEditorCfg *args)
 #define GAME_COPY_CHILD_LOCAL 4u
 #define GAME_COPY_DUPLICATE 5u
 #define GAME_COPY_DELETE 6u
-#define GAME_COPY_COMMANDS 7u
-
-static const char *const s_copy_commands[GAME_COPY_COMMANDS] = {
-    "cut", "copy", "paste", "paste-as-child-world", "paste-as-child-local", "duplicate", "delete"};
 
 // what a top of a block keeps: its place in the room, the values of its line, or its line with its parent
 #define COPY_WORLD 0u
 #define COPY_LOCAL 1u
 #define COPY_LINE 2u
-
-// The write of a command: its call, its block, and the new name of each line. `keeps` is a COPY_* value. `parent` is
-// the new parent of the tops, and `over` is the name of that parent. `named` is 1 where its line gets that name.
-//
-// `first` is the first instance that goes out with Delete. Then comes the cell of the text with its room
-typedef struct
-{
-    const GameCopyCfg *args;
-    const GameCopyBlock *block;
-    char (*names)[REDDO2D_CHAIN_BYTES];
-    unsigned int keeps;
-    unsigned int parent;
-    char over[REDDO2D_CHAIN_BYTES];
-    unsigned int named;
-    unsigned int first;
-    char *put;
-    size_t room;
-    GameReplace replace;
-} GameCopyEntry;
 
 // the clipboard, which lasts from one copy to the next
 static GameCopyBlock s_clipboard;
@@ -2833,26 +2602,9 @@ static unsigned int s_copy_places[REDDO2D_INSTANCES];
 // 1 for each instance that goes out with Delete, or for each one of the new text that a paste selects
 static unsigned char s_copy_marks[REDDO2D_INSTANCES];
 
-// the place of the command `name` among the commands, GAME_COPY_COMMANDS where it is none of them
-static unsigned int copy_command(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < GAME_COPY_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_copy_commands[at],
-                                                    .other = name, .cap = REDDO2D_CHAIN_BYTES))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-static int game_copy_named(const GameCopyCfg *args)
-{
-    return copy_command(args->name) < GAME_COPY_COMMANDS;
-}
-
 static int game_copy_offered(const GameCopyCfg *args)
 {
-    const unsigned int command = copy_command(args->name);
+    const unsigned int command = game_copy_command(args->name);
     if ((args->game == NULL) || (command == GAME_COPY_COMMANDS))
     {
         return 0;
@@ -2864,59 +2616,9 @@ static int game_copy_offered(const GameCopyCfg *args)
 
 static int game_copy_kept(const GameCopyCfg *args)
 {
-    return (copy_command(args->name) == GAME_COPY_COPY) && game_copy_offered(args) &&
+    return (game_copy_command(args->name) == GAME_COPY_COPY) && game_copy_offered(args) &&
            EMBED_CALL(game_copy_block_read, GameCopyBlockCfg, .game = args->game, .key = args->key,
                       .index = args->index, .block_out = &s_clipboard);
-}
-
-// 1 where `game` has the object `name`
-static int copy_object_found(const Reddo2dGame *game, const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < game->count.objects) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = game->objects[at].name,
-                                                     .other = name, .cap = REDDO2D_CHAIN_BYTES))
-    {
-        at += 1u;
-    }
-    return at < game->count.objects;
-}
-
-// 1 where `game` has the object of each line of `block`. A block can come from another game
-static int copy_objects_found(const Reddo2dGame *game, const GameCopyBlock *block)
-{
-    int found = 1;
-    for (unsigned int line = 0u; found && (line < block->count); line += 1u)
-    {
-        Reddo2dGameKey keys[REDDO2D_GAME_KEYS];
-        unsigned int count = 0u;
-        const int reads =
-            EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = block->text, .length = block->length,
-                       .at = block->lines[line].at, .keys_out = keys, .keys_count_out = &count) == REDDO2D_READ;
-        if (!reads || (count == 0u) || (keys[0].at == REDDO2D_NONE))
-        {
-            return 0;
-        }
-        char object[REDDO2D_CHAIN_BYTES];
-        VerbaLinea name = mmgr_line_over(object, sizeof(object));
-        mmgr_line_put_n(&name, block->text + keys[0].at, keys[0].length);
-        found = (mmgr_line_finish(&name) != 0ULL) && copy_object_found(game, object);
-    }
-    return found;
-}
-
-// the bytes of the line of the new parent put onto the room, inside the call that reads the text
-static void copy_measured(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the command
-    GameCopyEntry *const entry = (GameCopyEntry *)args->context;
-    const unsigned int at = entry->args->game->placements[entry->parent].at;
-    if ((args->length <= REDDO2D_FILE_BYTES) && (at < args->length))
-    {
-        // the length is REDDO2D_FILE_BYTES at most, as tested
-        const unsigned int end = EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text,
-                                            .length = (unsigned int)args->length, .at = at);
-        entry->room += end - at;
-    }
 }
 
 // The changes of the line `line` of the block into `edit`. A child gets the new name of its parent. A top gets the new
@@ -2977,49 +2679,6 @@ static void copy_built(const EachTextLengthCfg *args)
                                    .ready = reads && (bytes != 0ULL)};
 }
 
-// the line of the new parent with its name built into the cell, inside the call that reads the text
-static void copy_parent_built(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the command
-    GameCopyEntry *const entry = (GameCopyEntry *)args->context;
-    const Reddo2dPlacement *const parent = &entry->args->game->placements[entry->parent];
-    if ((args->length > REDDO2D_FILE_BYTES) || (parent->at >= args->length))
-    {
-        return;
-    }
-    // the length is REDDO2D_FILE_BYTES at most, as tested
-    const unsigned int length = (unsigned int)args->length;
-    const unsigned int end =
-        EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = length, .at = parent->at);
-    const GameNestEdit edit = {.name = entry->over};
-    VerbaLinea out = mmgr_line_over(entry->put, entry->room);
-    const int reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .text = args->text, .length = length,
-                                 .at = parent->at, .edit = &edit, .out = &out);
-    const unsigned long long bytes = mmgr_line_finish(&out);
-    const unsigned long long line = (unsigned long long)parent->line - 1ULL;
-    entry->replace = (GameReplace){.put = entry->put,
-                                   .length = bytes,
-                                   .from_line = line,
-                                   .to_line = line,
-                                   .to_column = game_inspector_units(args->text + parent->at, end - parent->at),
-                                   .ready = reads && (bytes != 0ULL)};
-}
-
-// The name of the new parent into the write. 0 where a new name for it passes its bound
-static int copy_parent_named(GameCopyEntry *entry)
-{
-    const Reddo2dGame *const game = entry->args->game;
-    if (entry->parent == REDDO2D_NONE)
-    {
-        return 1;
-    }
-    const Reddo2dPlacement *const parent = &game->placements[entry->parent];
-    entry->named = (parent->name[0] == '\0') ? 1u : 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->over, .src = parent->name, .bytes = sizeof(entry->over));
-    return (entry->named == 0u) || EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = game,
-                                              .base = game->objects[parent->object].name, .name_out = entry->over);
-}
-
 // The block of `entry` sent to the view, then the name of its parent. 1 where the view took the lines
 static int copy_sent(GameCopyEntry *entry)
 {
@@ -3032,7 +2691,7 @@ static int copy_sent(GameCopyEntry *entry)
     {
         entry->replace.ready = 0;
         sent = game_replace_sent(&(GameReplaceCfg){.key = entry->args->key,
-                                                   .each = copy_parent_built,
+                                                   .each = game_copy_parent_built,
                                                    .context = entry,
                                                    .replace = &entry->replace,
                                                    .drag = VIEW_DRAG_MOVED});
@@ -3061,7 +2720,8 @@ static void copy_states_put(const GameCopyBlock *block, unsigned int count)
 static int copy_put(const GameCopyCfg *args, const GameCopyBlock *block, unsigned int parent, unsigned int keeps)
 {
     const unsigned int count = args->game->count.placements;
-    if ((block->count == 0u) || (block->count > (REDDO2D_INSTANCES - count)) || !copy_objects_found(args->game, block))
+    if ((block->count == 0u) || (block->count > (REDDO2D_INSTANCES - count)) ||
+        !game_copy_objects_found(args->game, block))
     {
         return 0;
     }
@@ -3072,7 +2732,7 @@ static int copy_put(const GameCopyCfg *args, const GameCopyBlock *block, unsigne
     if (parent != REDDO2D_NONE)
     {
         // the line of a parent that gets a name goes into the same cell
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = copy_measured,
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_copy_measured,
                          .context = &entry);
     }
     char *const cell = g_platform_guard->temporary_buf_alloc(names + entry.room, g_game_editor_owner);
@@ -3083,7 +2743,7 @@ static int copy_put(const GameCopyCfg *args, const GameCopyBlock *block, unsigne
     // Explicit cast reads the head of the cell as the names of the lines, which have no alignment
     entry.names = (char (*)[REDDO2D_CHAIN_BYTES])cell;
     entry.put = cell + names;
-    const int sent = copy_parent_named(&entry) &&
+    const int sent = game_copy_parent_named(&entry) &&
                      EMBED_CALL(game_copy_block_named, GameCopyBlockCfg, .game = args->game, .block = block,
                                 .names_out = entry.names, .taken = (entry.named != 0u) ? entry.over : NULL) &&
                      copy_sent(&entry);
@@ -3211,7 +2871,7 @@ static int game_copy_written(const GameCopyCfg *args)
     }
     const unsigned int count = args->game->count.placements;
     const unsigned int beside = (args->index < count) ? args->game->placements[args->index].parent : REDDO2D_NONE;
-    switch (copy_command(args->name))
+    switch (game_copy_command(args->name))
     {
     case GAME_COPY_CUT:
         return EMBED_CALL(game_copy_block_read, GameCopyBlockCfg, .game = args->game, .key = args->key,
@@ -3237,19 +2897,6 @@ static int game_copy_written(const GameCopyCfg *args)
 //
 // The names of the game and those of the block go into one temporary cell at their count, sorted once. A name is a stem
 // and a number after a `_`. The records of one stem stand together, and the last of them has the greatest number
-
-// the digits of the number of a name at most. A name with more has no number
-#define BLOCK_DIGITS 9u
-
-// A name in the sort: its bytes, the bytes of its stem, and its number, 0 for none. `line` is its line in the block, or
-// REDDO2D_NONE for a name of the game
-typedef struct
-{
-    const char *name;
-    unsigned int stem;
-    unsigned int number;
-    unsigned int line;
-} BlockName;
 
 // the line of each instance of the game in the block, or REDDO2D_NONE
 static unsigned int s_line[REDDO2D_INSTANCES];
@@ -3341,146 +2988,6 @@ static int game_copy_block_read(const GameCopyBlockCfg *args)
     return block->count != 0u;
 }
 
-// The record of the name `name`. A number has no 0 before its first digit, and a stem before its `_`
-static BlockName block_name(const char *name, unsigned int line)
-{
-    // a name is REDDO2D_CHAIN_BYTES at most
-    const unsigned int length =
-        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-    BlockName out = {.name = name, .stem = length, .number = 0u, .line = line};
-    const char *const mark = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = length, .byte = '_');
-    if ((mark == NULL) || (mark == name))
-    {
-        return out;
-    }
-    // the mark is inside the name
-    const unsigned int stem = (unsigned int)(mark - name);
-    const unsigned int first = stem + 1u;
-    if ((first == length) || ((length - first) > BLOCK_DIGITS) || (name[first] == '0'))
-    {
-        return out;
-    }
-    unsigned long long end = 0ULL;
-    const unsigned long long number =
-        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = name, .at = first, .size = length, .end = &end);
-    if (end == length)
-    {
-        out.stem = stem;
-        // a number of BLOCK_DIGITS digits is inside an unsigned int
-        out.number = (unsigned int)number;
-    }
-    return out;
-}
-
-// the order of two stems
-static int block_stem_order(const BlockName *left, const BlockName *right)
-{
-    const unsigned int bytes = (left->stem < right->stem) ? left->stem : right->stem;
-    const int order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->name, .other = right->name, .bytes = bytes);
-    return (order != 0) ? order : ((left->stem > right->stem) ? 1 : ((left->stem < right->stem) ? -1 : 0));
-}
-
-// the order of the names: by stem, then by number, and a name of the game before the same name of the block
-static int block_name_order(const void *left, const void *right)
-{
-    // Explicit casts read the elements of the sort as the records that they are
-    const BlockName *const one = (const BlockName *)left;
-    const BlockName *const other = (const BlockName *)right;
-    const int stem = block_stem_order(one, other);
-    if (stem != 0)
-    {
-        return stem;
-    }
-    if (one->number != other->number)
-    {
-        return (one->number > other->number) ? 1 : -1;
-    }
-    const int mine = one->line != REDDO2D_NONE;
-    const int theirs = other->line != REDDO2D_NONE;
-    return mine - theirs;
-}
-
-// The new names of the lines among the `count` sorted records of one stem. 1, or 0 where a name passes its bound
-static int block_stem_named(const GameCopyBlockCfg *args, const BlockName *names, unsigned int count)
-{
-    unsigned int greatest = names[count - 1u].number;
-    int fits = 1;
-    for (unsigned int at = 0u; fits && (at < count); at += 1u)
-    {
-        const BlockName *const name = &names[at];
-        if (name->line == REDDO2D_NONE)
-        {
-            continue;
-        }
-        const int meets =
-            (at != 0u) && (names[at - 1u].line == REDDO2D_NONE) && (names[at - 1u].number == name->number);
-        VerbaLinea out = mmgr_line_over(args->names_out[name->line], REDDO2D_CHAIN_BYTES);
-        if (meets)
-        {
-            greatest += 1u;
-            mmgr_line_put_n(&out, name->name, name->stem);
-            mmgr_line_ch(&out, '_');
-            mmgr_line_decimal(&out, greatest, 1u);
-        }
-        else
-        {
-            mmgr_line_put(&out, name->name);
-        }
-        fits = mmgr_line_finish(&out) != 0ULL;
-    }
-    return fits;
-}
-
-static int game_copy_block_named(const GameCopyBlockCfg *args)
-{
-    const Reddo2dGame *const game = args->game;
-    const GameCopyBlock *const block = args->block;
-    // one more for the name that the write takes
-    const size_t room = (size_t)game->count.placements + block->count + 1u;
-    BlockName *const names = g_platform_guard->temporary_buf_alloc(room * sizeof(*names), g_game_editor_owner);
-    if (names == NULL)
-    {
-        return 0;
-    }
-    unsigned int count = 0u;
-    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
-    {
-        if (game->placements[at].name[0] != '\0')
-        {
-            names[count] = block_name(game->placements[at].name, REDDO2D_NONE);
-            count += 1u;
-        }
-    }
-    if (args->taken != NULL)
-    {
-        names[count] = block_name(args->taken, REDDO2D_NONE);
-        count += 1u;
-    }
-    for (unsigned int line = 0u; line < block->count; line += 1u)
-    {
-        args->names_out[line][0] = '\0';
-        if (block->lines[line].name[0] != '\0')
-        {
-            names[count] = block_name(block->lines[line].name, line);
-            count += 1u;
-        }
-    }
-    int fits = (count == 0u) ||
-               (statement_sorted(names, count, sizeof(*names), block_name_order, g_game_editor_owner) != REDDO2D_NONE);
-    for (unsigned int first = 0u; fits && (first < count);)
-    {
-        unsigned int end = first + 1u;
-        while ((end < count) && (block_stem_order(&names[first], &names[end]) == 0))
-        {
-            end += 1u;
-        }
-        fits = block_stem_named(args, names + first, end - first);
-        first = end;
-    }
-    g_platform_guard->buf_release(names, g_game_editor_owner);
-    return fits;
-}
-
 // The commands of the menus GameObject and Component (game_editor.h). Each command reads its places
 // inside the call that reads the text. It then goes to the view as a replace, as the points of a shape do
 // (game_editor.c). A command with two replaces joins them as one drag, and thus one undo takes back both.
@@ -3502,237 +3009,13 @@ static int game_copy_block_named(const GameCopyBlockCfg *args)
 
 // the commands, in the order of the menus
 #define GAME_CREATE_EMPTY 0u
-#define GAME_CREATE_CHILD 1u
 #define GAME_CREATE_FREEFORM 2u
 #define GAME_CREATE_SPRITE 3u
 #define GAME_CREATE_SPOT 4u
-#define GAME_CREATE_GLOBAL 5u
 #define GAME_CREATE_LIGHT 6u
 #define GAME_CREATE_CASTER 7u
 #define GAME_CREATE_COMPOSITE 8u
 #define GAME_CREATE_PARENT 9u
-#define GAME_CREATE_COMMANDS 10u
-
-// the bytes of a replace: six names, and the words and the numbers beside them
-#define GAME_CREATE_BYTES (8u * REDDO2D_CHAIN_BYTES)
-
-// the most replaces of a command
-#define GAME_CREATE_WRITES 2u
-
-// a command: its name, the name of its new object or light, and the kind of its light. Each is NULL for none
-typedef struct
-{
-    const char *command;
-    const char *name;
-    const char *kind;
-} GameCreateRow;
-
-// one replace: the text that goes in and its bytes, then the span that it replaces
-typedef struct
-{
-    char text[GAME_CREATE_BYTES];
-    unsigned long long length;
-    Position from;
-    Position to;
-} GameCreateWrite;
-
-// The write of a command: its call and its place among the commands. `near` is the instance whose line the command
-// changes: the selection, or the default parent where that takes the new instance. REDDO2D_NONE is no such instance.
-// Then come the replaces and their count
-typedef struct
-{
-    const GameCreateCfg *args;
-    unsigned int command;
-    unsigned int near;
-    GameCreateWrite writes[GAME_CREATE_WRITES];
-    unsigned int count;
-} GameCreateEntry;
-
-static const GameCreateRow s_create_commands[GAME_CREATE_COMMANDS] = {
-    {"create-empty", "game_object", NULL},
-    {"create-empty-child", "game_object", NULL},
-    {"freeform-light-2d", "freeform_light_2d", "freeform"},
-    {"sprite-light-2d", "sprite_light_2d", "sprite"},
-    {"spot-light-2d", "spot_light_2d", "spot"},
-    {"global-light-2d", "global_light_2d", "global"},
-    {"light-2d", NULL, "spot"},
-    {"shadow-caster-2d", NULL, NULL},
-    {"composite-shadow-caster-2d", NULL, NULL},
-    {"create-empty-parent", "game_object", NULL},
-};
-
-// the end of the name of a light that an object carries, after the name of the object
-static const char s_light_end[] = "_light";
-
-// the corners of the square of a caster with no sprite, in pixels, as those of a new freeform light
-static const int s_square[4][2] = {{-50, -50}, {50, -50}, {50, 50}, {-50, 50}};
-
-// the place of the command `name` among the commands, GAME_CREATE_COMMANDS where it is none of them
-static unsigned int create_command(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < GAME_CREATE_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_create_commands[at].command,
-                                                      .other = name, .cap = REDDO2D_CHAIN_BYTES))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-// the object of the selected instance, or NULL where the selection is no instance
-static const Reddo2dObject *create_object(const GameCreateCfg *args)
-{
-    const Reddo2dGame *const game = args->game;
-    return (args->selected < game->count.placements) ? &game->objects[game->placements[args->selected].object] : NULL;
-}
-
-// the sprite of a new sprite light: that of the selected object, else the first of the objects. NULL for none
-static const char *create_sprite(const GameCreateCfg *args)
-{
-    const Reddo2dGame *const game = args->game;
-    const Reddo2dObject *const object = create_object(args);
-    if ((object != NULL) && (object->sprite[0] != '\0'))
-    {
-        return object->sprite;
-    }
-    unsigned int at = 0u;
-    while ((at < game->count.objects) && (game->objects[at].sprite[0] == '\0'))
-    {
-        at += 1u;
-    }
-    return (at < game->count.objects) ? game->objects[at].sprite : NULL;
-}
-
-// the first blend style that no global light of `game` has, or REDDO2D_STYLES where each has one
-static unsigned int create_style(const Reddo2dGame *game)
-{
-    unsigned int taken = 0u;
-    for (unsigned int at = 0u; at < game->count.lights; at += 1u)
-    {
-        const Reddo2dLight *const light = &game->lights[at];
-        // a blend style is a whole number from 0 to 3 in 16.16
-        const unsigned int style =
-            (unsigned int)(light->value[REDDO2D_LIGHT_BLEND_STYLE] >> REDDO2D_FIXED_SHIFT) % REDDO2D_STYLES;
-        taken |= (light->kind == REDDO2D_LIGHT_GLOBAL) ? (1u << style) : 0u;
-    }
-    unsigned int style = 0u;
-    while ((style < REDDO2D_STYLES) && ((taken & (1u << style)) != 0u))
-    {
-        style += 1u;
-    }
-    return style;
-}
-
-// the greatest composite group of the objects of `game`, 0 for none
-static int create_composite(const Reddo2dGame *game)
-{
-    int greatest = 0;
-    for (unsigned int at = 0u; at < game->count.objects; at += 1u)
-    {
-        const int group = (int)(game->objects[at].value[REDDO2D_OBJECT_COMPOSITE] >> REDDO2D_FIXED_SHIFT);
-        greatest = (group > greatest) ? group : greatest;
-    }
-    return greatest;
-}
-
-// whether `name` fits and names nothing in `game`
-static int create_free(const Reddo2dGame *game, const char *name)
-{
-    return EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = game, .name = name) == REDDO2D_NONE;
-}
-
-// `base` and `end` as a name into `name`. A number stands between them where `turn` is not 0. 1, or 0 for a name past
-// its bound
-static int create_name(const char *base, unsigned int turn, const char *end, char *name)
-{
-    VerbaLinea line = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
-    mmgr_line_put(&line, base);
-    if (turn != 0u)
-    {
-        mmgr_line_ch(&line, '_');
-        mmgr_line_decimal(&line, turn, 1u);
-    }
-    mmgr_line_put(&line, end);
-    return mmgr_line_finish(&line) != 0u;
-}
-
-// The first name of `base` that `game` does not have, into `name`. With `light`, the name of the light of that object
-// goes there, and `game` must not have it either. 1, or 0 where the name goes past its bound
-static int create_names(const Reddo2dGame *game, const char *base, char *name, char *light)
-{
-    // each turn that fails meets a name of the game, and thus a turn past two times their count gives a free name
-    const unsigned int turns = (2u * game->count.names) + 1u;
-    for (unsigned int turn = 0u; turn < turns; turn += 1u)
-    {
-        if (!create_name(base, turn, "", name) || ((light != NULL) && !create_name(name, 0u, s_light_end, light)))
-        {
-            return 0;
-        }
-        if (create_free(game, name) && ((light == NULL) || create_free(game, light)))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// the place of the end of the line `line`, from 1, that begins at `at` of the `length` bytes at `text`
-static Position create_line_end(const char *text, unsigned long long length, unsigned int at, unsigned int line)
-{
-    const char *const start = text + at;
-    const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = start, .cap = length - at, .byte = '\n');
-    // the end of a line is inside the text, after its start
-    const unsigned long long bytes = (end != NULL) ? (unsigned long long)(end - start) : (length - at);
-    return (Position){(unsigned long long)line - 1ULL, game_inspector_units(start, bytes)};
-}
-
-// the line `line` over the text of the replace `write`, which goes in at `place` and replaces nothing
-static VerbaLinea create_begun(GameCreateWrite *write, Position place)
-{
-    write->from = place;
-    write->to = place;
-    return mmgr_line_over(write->text, GAME_CREATE_BYTES);
-}
-
-// the text `line` of the next replace of `entry` ended. A text past its bound adds no replace, and the command ends
-static void create_ended(GameCreateEntry *entry, VerbaLinea *line)
-{
-    GameCreateWrite *const write = &entry->writes[entry->count];
-    write->length = mmgr_line_finish(line);
-    entry->count = (write->length != 0ULL) ? (entry->count + 1u) : 0u;
-}
-
-// The line of the instance `near` with the changes `edit` onto `out`, with no line end. 1, or 0 where the text has
-// another line there
-static int create_line(const GameCreateEntry *entry, const EachTextLengthCfg *args, const GameNestEdit *edit,
-                       VerbaLinea *out)
-{
-    // the read of the game took the text, whose length an unsigned int holds
-    return EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = entry->args->game, .text = args->text,
-                      .length = (unsigned int)args->length, .index = entry->near, .edit = edit, .out = out);
-}
-
-// the text of the next replace of `entry`, which goes in for the whole line of the instance `near`
-static VerbaLinea create_line_begun(GameCreateEntry *entry, const EachTextLengthCfg *args)
-{
-    const Reddo2dPlacement *const placement = &entry->args->game->placements[entry->near];
-    GameCreateWrite *const write = &entry->writes[entry->count];
-    const VerbaLinea line = create_begun(write, (Position){(unsigned long long)placement->line - 1ULL, 0ULL});
-    write->to = create_line_end(args->text, args->length, placement->at, placement->line);
-    return line;
-}
-
-// The name of the instance `near` as a parent into `name`. An instance with no name gets the one of its object, and
-// `named` is then 1. 1, or 0 where the name goes past its bound
-static int create_parent_name(const GameCreateEntry *entry, char *name, unsigned int *named)
-{
-    const Reddo2dGame *const game = entry->args->game;
-    const Reddo2dPlacement *const placement = &game->placements[entry->near];
-    *named = (placement->name[0] == '\0') ? 1u : 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = placement->name, .bytes = REDDO2D_CHAIN_BYTES);
-    return (*named == 0u) || EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = game,
-                                        .base = game->objects[placement->object].name, .name_out = name);
-}
 
 // The place of a new instance as the two numbers of its line onto `line`. A child of the selection stands at the place
 // 0, 0 of it. A default parent with no area gives no way back from the room, and its child stands at 0, 0 too
@@ -3778,14 +3061,14 @@ static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *arg
     const int child = entry->near != REDDO2D_NONE;
     char parent[REDDO2D_CHAIN_BYTES];
     unsigned int named = 0u;
-    if (!create_names(game, row->name, name, (row->kind != NULL) ? light : NULL) ||
-        (child && !create_parent_name(entry, parent, &named)))
+    if (!game_create_names(game, row->name, name, (row->kind != NULL) ? light : NULL) ||
+        (child && !game_create_parent_name(entry, parent, &named)))
     {
         return;
     }
-    VerbaLinea line =
-        create_begun(&entry->writes[0], create_line_end(args->text, args->length, (last != NULL) ? last->at : head->at,
-                                                        (last != NULL) ? last->line : head->line));
+    VerbaLinea line = game_create_begun(
+        &entry->writes[0], game_create_line_end(args->text, args->length, (last != NULL) ? last->at : head->at,
+                                                (last != NULL) ? last->line : head->line));
     if (row->kind != NULL)
     {
         mmgr_line_put(&line, "\nlight ");
@@ -3796,7 +3079,7 @@ static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *arg
     if (entry->command == GAME_CREATE_SPRITE)
     {
         mmgr_line_put(&line, " sprite ");
-        mmgr_line_put(&line, create_sprite(entry->args));
+        mmgr_line_put(&line, game_create_sprite(entry->args));
     }
     mmgr_line_put(&line, "\nobject ");
     mmgr_line_put(&line, name);
@@ -3814,132 +3097,21 @@ static void create_instance(GameCreateEntry *entry, const EachTextLengthCfg *arg
         mmgr_line_put(&line, " parent ");
         statement_name_put(&line, parent);
     }
-    create_ended(entry, &line);
+    game_create_ended(entry, &line);
     if (named != 0u)
     {
         const GameNestEdit edit = {.name = parent};
-        VerbaLinea over = create_line_begun(entry, args);
-        if (!create_line(entry, args, &edit, &over))
+        VerbaLinea over = game_create_line_begun(entry, args);
+        if (!game_create_line(entry, args, &edit, &over))
         {
             // the command ends with no text, as one with a text past its bound does
             entry->count = 0u;
             return;
         }
-        create_ended(entry, &over);
+        game_create_ended(entry, &over);
     }
     *entry->args->kind_out = R2D_GAME_TREE_INSTANCE;
     *entry->args->index_out = game->count.placements;
-}
-
-// a new global light before the first light, or after the statement `game` of a file with no light
-static void create_global(GameCreateEntry *entry, const EachTextLengthCfg *args)
-{
-    const Reddo2dGame *const game = entry->args->game;
-    const Reddo2dHeadPlace *const head = &game->head[REDDO2D_HEAD_GAME];
-    const int first = game->count.lights == 0u;
-    const unsigned int style = create_style(game);
-    char name[REDDO2D_CHAIN_BYTES];
-    if (!create_names(game, s_create_commands[entry->command].name, name, NULL))
-    {
-        return;
-    }
-    const Position place = first ? create_line_end(args->text, args->length, head->at, head->line)
-                                 : (Position){(unsigned long long)game->lights[0].line - 1ULL, 0ULL};
-    VerbaLinea line = create_begun(&entry->writes[0], place);
-    mmgr_line_put(&line, first ? "\nlight " : "light ");
-    mmgr_line_put(&line, name);
-    mmgr_line_put(&line, " global");
-    if (style != 0u)
-    {
-        mmgr_line_put(&line, " blend_style ");
-        mmgr_line_decimal(&line, style, 1u);
-    }
-    mmgr_line_put(&line, first ? "" : "\n");
-    create_ended(entry, &line);
-    *entry->args->kind_out = R2D_GAME_TREE_LIGHT;
-    *entry->args->index_out = 0u;
-}
-
-// The key `key` of the line of `object` set to `value` in the next replace of `entry`. A value that the line gives
-// goes away for it. A key that the line does not give goes after the last word of the line
-static void create_key(GameCreateEntry *entry, const EachTextLengthCfg *args, const Reddo2dObject *object,
-                       const char *key, const char *value)
-{
-    Reddo2dGameKey keys[REDDO2D_GAME_KEYS];
-    unsigned int count = 0u;
-    // the read of the game took the text, whose length an unsigned int holds. It took the line of the object too, and
-    // thus the keys of the line read
-    (void)EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = args->text, .length = (unsigned int)args->length,
-                     .at = object->at, .keys_out = keys, .keys_count_out = &count);
-    const Reddo2dGameKey *given = NULL;
-    unsigned int end = object->at;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        const int valued = keys[at].at != REDDO2D_NONE;
-        const int named = valued && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[at].key, .other = key,
-                                               .cap = REDDO2D_CHAIN_BYTES);
-        given = named ? &keys[at] : given;
-        end = (valued && ((keys[at].at + keys[at].length) > end)) ? (keys[at].at + keys[at].length) : end;
-    }
-    const unsigned int from = (given != NULL) ? given->at : end;
-    const char *const start = args->text + object->at;
-    const Position place = {(unsigned long long)object->line - 1ULL, game_inspector_units(start, from - object->at)};
-    GameCreateWrite *const write = &entry->writes[entry->count];
-    VerbaLinea line = create_begun(write, place);
-    if (given != NULL)
-    {
-        write->to.col += game_inspector_units(args->text + given->at, given->length);
-    }
-    else
-    {
-        mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, key);
-        mmgr_line_ch(&line, ' ');
-    }
-    mmgr_line_put(&line, value);
-    create_ended(entry, &line);
-}
-
-// a new spot on `object`, on a line of its own before that of the object
-static void create_light(GameCreateEntry *entry, const EachTextLengthCfg *args, const Reddo2dObject *object)
-{
-    char base[REDDO2D_CHAIN_BYTES];
-    char light[REDDO2D_CHAIN_BYTES];
-    if (!create_name(object->name, 0u, s_light_end, base) || !create_names(entry->args->game, base, light, NULL))
-    {
-        return;
-    }
-    create_key(entry, args, object, "light", light);
-    VerbaLinea line =
-        create_begun(&entry->writes[entry->count], (Position){(unsigned long long)object->line - 1ULL, 0ULL});
-    mmgr_line_put(&line, "light ");
-    mmgr_line_put(&line, light);
-    mmgr_line_ch(&line, ' ');
-    mmgr_line_put(&line, s_create_commands[entry->command].kind);
-    mmgr_line_ch(&line, '\n');
-    create_ended(entry, &line);
-}
-
-// `object` made a caster. One with no sprite and no points takes the corners of a square after its line
-static void create_caster(GameCreateEntry *entry, const EachTextLengthCfg *args, const Reddo2dObject *object)
-{
-    const int sprited = (object->sprite[0] != '\0') || (object->mask[0] != '\0');
-    if (!sprited && (object->caster_points == 0u))
-    {
-        VerbaLinea line = create_begun(&entry->writes[entry->count],
-                                       create_line_end(args->text, args->length, object->at, object->line));
-        for (unsigned int at = 0u; at < 4u; at += 1u)
-        {
-            mmgr_line_put(&line, "\ncaster_point ");
-            mmgr_line_put(&line, object->name);
-            mmgr_line_ch(&line, ' ');
-            mmgr_line_decimal_signed(&line, s_square[at][0]);
-            mmgr_line_ch(&line, ' ');
-            mmgr_line_decimal_signed(&line, s_square[at][1]);
-        }
-        create_ended(entry, &line);
-    }
-    create_key(entry, args, object, "shadow_caster", sprited ? "sprite_renderer" : "shape_editor");
 }
 
 // the replaces of the command laid against the text, inside the call that reads it
@@ -3947,10 +3119,10 @@ static void create_read(const EachTextLengthCfg *args)
 {
     // Explicit cast reads the context as the write of the command
     GameCreateEntry *const entry = (GameCreateEntry *)args->context;
-    const Reddo2dObject *const object = create_object(entry->args);
+    const Reddo2dObject *const object = game_create_object(entry->args);
     if (entry->command == GAME_CREATE_GLOBAL)
     {
-        create_global(entry, args);
+        game_create_global(entry, args);
     }
     else if (entry->command < GAME_CREATE_GLOBAL)
     {
@@ -3958,47 +3130,42 @@ static void create_read(const EachTextLengthCfg *args)
     }
     else if (entry->command == GAME_CREATE_LIGHT)
     {
-        create_light(entry, args, object);
+        game_create_light(entry, args, object);
     }
     else if (entry->command == GAME_CREATE_CASTER)
     {
-        create_caster(entry, args, object);
+        game_create_caster(entry, args, object);
     }
     else
     {
         char group[16];
         VerbaLinea line = mmgr_line_over(group, sizeof(group));
-        mmgr_line_decimal_signed(&line, (long long)create_composite(entry->args->game) + 1LL);
+        mmgr_line_decimal_signed(&line, (long long)game_create_composite(entry->args->game) + 1LL);
         (void)mmgr_line_finish(&line);
-        create_key(entry, args, object, "composite", group);
+        game_create_key(entry, args, object, "composite", group);
     }
-}
-
-static int game_create_named(const GameCreateCfg *args)
-{
-    return create_command(args->name) < GAME_CREATE_COMMANDS;
 }
 
 static int game_create_offered(const GameCreateCfg *args)
 {
-    const unsigned int command = create_command(args->name);
+    const unsigned int command = game_create_command(args->name);
     if ((args->game == NULL) || (command == GAME_CREATE_COMMANDS))
     {
         return 0;
     }
     if (command == GAME_CREATE_SPRITE)
     {
-        return create_sprite(args) != NULL;
+        return game_create_sprite(args) != NULL;
     }
     if (command == GAME_CREATE_GLOBAL)
     {
-        return create_style(args->game) < REDDO2D_STYLES;
+        return game_create_style(args->game) < REDDO2D_STYLES;
     }
     if (command == GAME_CREATE_PARENT)
     {
         return game_create_parent_offered(&(GameCreateParentCfg){.game = args->game, .index = args->selected});
     }
-    const Reddo2dObject *const object = create_object(args);
+    const Reddo2dObject *const object = game_create_object(args);
     if (command == GAME_CREATE_CHILD)
     {
         return object != NULL;
@@ -4011,7 +3178,7 @@ static int game_create_offered(const GameCreateCfg *args)
     if (command == GAME_CREATE_COMPOSITE)
     {
         return casts && (object->value[REDDO2D_OBJECT_COMPOSITE] == 0) &&
-               (create_composite(args->game) < REDDO2D_COMPOSITE_MOST);
+               (game_create_composite(args->game) < REDDO2D_COMPOSITE_MOST);
     }
     return (command == GAME_CREATE_LIGHT) ? (object->light[0] == '\0') : !casts;
 }
@@ -4034,7 +3201,7 @@ static void create_moved(const GameCreateCfg *args)
 static int create_parent(const GameCreateCfg *args, unsigned int command)
 {
     char object[REDDO2D_CHAIN_BYTES];
-    const int written = create_names(args->game, s_create_commands[command].name, object, NULL) &&
+    const int written = game_create_names(args->game, s_create_commands[command].name, object, NULL) &&
                         game_create_parent_written(&(GameCreateParentCfg){.game = args->game,
                                                                           .key = args->key,
                                                                           .object = object,
@@ -4042,14 +3209,6 @@ static int create_parent(const GameCreateCfg *args, unsigned int command)
                                                                           .index_out = args->index_out});
     *args->kind_out = written ? R2D_GAME_TREE_INSTANCE : *args->kind_out;
     return written;
-}
-
-// the instance whose line the command `command` changes, or REDDO2D_NONE
-static unsigned int create_near(const GameCreateCfg *args, unsigned int command)
-{
-    // a command past the global light changes an object, and a global light has no instance
-    return (command == GAME_CREATE_CHILD) ? args->selected
-                                          : ((command < GAME_CREATE_GLOBAL) ? args->adopter : REDDO2D_NONE);
 }
 
 static int game_create_written(const GameCreateCfg *args)
@@ -4060,12 +3219,12 @@ static int game_create_written(const GameCreateCfg *args)
     }
     *args->kind_out = R2D_GAME_EDITOR_NONE;
     *args->index_out = 0u;
-    const unsigned int command = create_command(args->name);
+    const unsigned int command = game_create_command(args->name);
     if (command == GAME_CREATE_PARENT)
     {
         return create_parent(args, command);
     }
-    GameCreateEntry entry = {.args = args, .command = command, .near = create_near(args, command)};
+    GameCreateEntry entry = {.args = args, .command = command, .near = game_create_near(args, command)};
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = create_read, .context = &entry);
     int taken = entry.count != 0u;
     for (unsigned int at = 0u; (at < entry.count) && taken; at += 1u)
@@ -4094,22 +3253,6 @@ static int game_create_written(const GameCreateCfg *args)
 //
 // The new parent has no turn and the scale 1, and the change of a place is then a difference. The span from the first
 // top to the last one goes to the view as one replace, as that of a family does (game_editor.c)
-
-// The write: its call, the first top and the last one, and their count. Then the place of the new parent and its name.
-// Last, the cell of the text, its size, and the replace
-typedef struct
-{
-    const GameCreateParentCfg *args;
-    unsigned int first;
-    unsigned int last;
-    unsigned int tops;
-    long long x;
-    long long y;
-    char name[REDDO2D_CHAIN_BYTES];
-    char *put;
-    size_t room;
-    GameReplace replace;
-} GameCreateParentEntry;
 
 // 1 for each instance that goes below the new parent
 static unsigned char s_parent_tops[REDDO2D_INSTANCES];
@@ -4162,57 +3305,6 @@ static int game_create_parent_offered(const GameCreateParentCfg *args)
     return parent_ranged(&entry);
 }
 
-// the end of the line of the instance `at`
-static unsigned int parent_end(const GameCreateParentEntry *entry, const EachTextLengthCfg *args, unsigned int at)
-{
-    // the length is REDDO2D_FILE_BYTES at most, as parent_fits tested
-    return EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = (unsigned int)args->length,
-                      .at = entry->args->game->placements[at].at);
-}
-
-// 1 where the text has the place of each line
-static int parent_fits(const GameCreateParentEntry *entry, const EachTextLengthCfg *args)
-{
-    return (args->length <= REDDO2D_FILE_BYTES) && (entry->args->game->placements[entry->last].at < args->length);
-}
-
-// The room of the lines, inside the call that reads the text
-static void parent_measured(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the parent
-    GameCreateParentEntry *const entry = (GameCreateParentEntry *)args->context;
-    if (parent_fits(entry, args))
-    {
-        const unsigned int from = entry->args->game->placements[entry->first].at;
-        // the two lines of the parent have the object twice, and a line of a top gets one more name
-        entry->room = (size_t)(parent_end(entry, args, entry->last) - from) +
-                      (((size_t)entry->tops + 2u) * (size_t)GAME_NEST_LINE_ADDED) + 1u;
-    }
-}
-
-// the line of the new object and that of its instance onto `out`
-static void parent_line_put(const GameCreateParentEntry *entry, VerbaLinea *out)
-{
-    const Reddo2dGame *const game = entry->args->game;
-    const unsigned int up = game->placements[entry->first].parent;
-    mmgr_line_put(out, "object ");
-    mmgr_line_put(out, entry->args->object);
-    mmgr_line_put(out, "\ninstance ");
-    mmgr_line_put(out, entry->args->object);
-    mmgr_line_ch(out, ' ');
-    statement_value_put(out, (double)entry->x / 65536.0);
-    mmgr_line_ch(out, ' ');
-    statement_value_put(out, (double)entry->y / 65536.0);
-    if (up != REDDO2D_NONE)
-    {
-        mmgr_line_put(out, " parent ");
-        statement_name_put(out, game->placements[up].name);
-    }
-    mmgr_line_put(out, " name ");
-    mmgr_line_put(out, entry->name);
-    mmgr_line_ch(out, '\n');
-}
-
 // The lines built into the cell, inside the call that reads the text
 static void parent_built(const EachTextLengthCfg *args)
 {
@@ -4221,12 +3313,12 @@ static void parent_built(const EachTextLengthCfg *args)
     const Reddo2dGame *const game = entry->args->game;
     const Reddo2dPlacement *const first = &game->placements[entry->first];
     const Reddo2dPlacement *const last = &game->placements[entry->last];
-    if (!parent_fits(entry, args))
+    if (!game_parent_fits(entry, args))
     {
         return;
     }
     VerbaLinea out = mmgr_line_over(entry->put, entry->room);
-    parent_line_put(entry, &out);
+    game_parent_line_put(entry, &out);
     unsigned int from = first->at;
     int reads = 1;
     for (unsigned int at = entry->first; reads && (at <= entry->last); at += 1u)
@@ -4241,10 +3333,10 @@ static void parent_built(const EachTextLengthCfg *args)
         edit.value[GAME_TOOL_X] = (double)(placement->x - entry->x) / 65536.0;
         edit.value[GAME_TOOL_Y] = (double)(placement->y - entry->y) / 65536.0;
         mmgr_line_put_n(&out, args->text + from, placement->at - from);
-        // the length is REDDO2D_FILE_BYTES at most, as parent_fits tested
+        // the length is REDDO2D_FILE_BYTES at most, as game_parent_fits tested
         reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = game, .text = args->text,
                            .length = (unsigned int)args->length, .index = at, .edit = &edit, .out = &out);
-        from = parent_end(entry, args, at);
+        from = game_parent_end(entry, args, at);
     }
     const unsigned long long bytes = mmgr_line_finish(&out);
     entry->replace = (GameReplace){.put = entry->put,
@@ -4263,7 +3355,7 @@ static int game_create_parent_written(const GameCreateParentCfg *args)
     {
         return 0;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = parent_measured,
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_parent_measured,
                      .context = &entry);
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
     if (entry.put == NULL)
@@ -4296,140 +3388,6 @@ static int game_create_parent_written(const GameCreateParentCfg *args)
 // The text between those lines stays. The first read of the text gives the size of the cell. The second read fills it,
 // as the write of a parent does (game_editor.c)
 
-// The write of the lines. First the call, the first and the last instance whose line changes, and the count of those
-// lines. Then the cell of the text that goes in, its size, and the replace
-typedef struct
-{
-    const GameFamilyCfg *args;
-    unsigned int first;
-    unsigned int last;
-    unsigned int lines;
-    char *put;
-    size_t room;
-    GameReplace replace;
-} GameFamilyEntry;
-
-// 1 for each instance whose line changes
-static int family_has(const GameFamilyCfg *args, unsigned int at)
-{
-    return (args->marks != NULL) ? (args->marks[at] != 0u)
-                                 : ((at == args->index) || (args->game->placements[at].parent == args->index));
-}
-
-// the end of the line that begins at `from`
-static unsigned int family_end(const EachTextLengthCfg *args, unsigned int from)
-{
-    // the length is REDDO2D_FILE_BYTES at most, as family_fits tested
-    return EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = (unsigned int)args->length,
-                      .at = from);
-}
-
-// the start of the line `lines` lines after the one that begins at `from`, or the end of the text
-static unsigned int family_start(const EachTextLengthCfg *args, unsigned int from, unsigned int lines)
-{
-    unsigned int at = from;
-    for (unsigned int line = 0u; (line < lines) && (at < args->length); line += 1u)
-    {
-        const unsigned int end = family_end(args, at);
-        at = (end < args->length) ? (end + 1u) : end;
-    }
-    return at;
-}
-
-// 1 where the text has the place of the first line
-static int family_fits(const GameFamilyEntry *entry, const EachTextLengthCfg *args)
-{
-    return (args->length <= REDDO2D_FILE_BYTES) && (entry->args->game->placements[entry->first].at < args->length);
-}
-
-// The room of the lines, inside the call that reads the text
-static void family_measured(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the lines
-    GameFamilyEntry *const entry = (GameFamilyEntry *)args->context;
-    if (family_fits(entry, args))
-    {
-        const Reddo2dPlacement *const placements = entry->args->game->placements;
-        const unsigned int from = placements[entry->first].at;
-        const unsigned int lines = placements[entry->last].line - placements[entry->first].line;
-        entry->room = (size_t)(family_end(args, family_start(args, from, lines)) - from) +
-                      ((size_t)entry->lines * (size_t)GAME_NEST_LINE_ADDED) + 1u;
-    }
-}
-
-// The lines built into the cell, inside the call that reads the text
-static void family_built(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the lines
-    GameFamilyEntry *const entry = (GameFamilyEntry *)args->context;
-    const GameFamilyCfg *const cfg = entry->args;
-    const Reddo2dPlacement *const first = &cfg->game->placements[entry->first];
-    const Reddo2dPlacement *const last = &cfg->game->placements[entry->last];
-    if (!family_fits(entry, args))
-    {
-        return;
-    }
-    VerbaLinea out = mmgr_line_over(entry->put, entry->room);
-    unsigned int from = first->at;
-    // the start and the number of the line that the walk is at
-    unsigned int start = first->at;
-    unsigned int number = first->line;
-    int reads = 1;
-    for (unsigned int at = entry->first; reads && (at <= entry->last); at += 1u)
-    {
-        if (family_has(cfg, at))
-        {
-            GameNestEdit edit = {0};
-            start = family_start(args, start, cfg->game->placements[at].line - number);
-            number = cfg->game->placements[at].line;
-            mmgr_line_put_n(&out, args->text + from, start - from);
-            // the length is REDDO2D_FILE_BYTES at most, as family_fits tested
-            reads = cfg->edited(cfg->context, at, &edit) &&
-                    EMBED_CALL(game_nest_line_put, GameNestLineCfg, .text = args->text,
-                               .length = (unsigned int)args->length, .at = start, .edit = &edit, .out = &out);
-            from = family_end(args, start);
-        }
-    }
-    const unsigned long long bytes = mmgr_line_finish(&out);
-    // the same text is no change, and it makes no step of the undo
-    const int same = (bytes == (unsigned long long)(from - first->at)) &&
-                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->text + first->at, .other = entry->put,
-                                 .bytes = (embed_word)bytes) == 0);
-    entry->replace = (GameReplace){.put = entry->put,
-                                   .length = bytes,
-                                   .from_line = (unsigned long long)first->line - 1ULL,
-                                   .to_line = (unsigned long long)last->line - 1ULL,
-                                   .to_column = game_inspector_units(args->text + start, from - start),
-                                   .ready = reads && (bytes != 0ULL) && !same};
-}
-
-static unsigned int game_family_written(const GameFamilyCfg *args)
-{
-    GameFamilyEntry entry = {.args = args};
-    for (unsigned int at = 0u; at < args->game->count.placements; at += 1u)
-    {
-        const int has = family_has(args, at);
-        entry.first = (has && (entry.lines == 0u)) ? at : entry.first;
-        entry.last = has ? at : entry.last;
-        entry.lines += has ? 1u : 0u;
-    }
-    if (entry.lines == 0u)
-    {
-        return REDDO2D_UNKNOWN;
-    }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = family_measured,
-                     .context = &entry);
-    entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
-    if (entry.put == NULL)
-    {
-        return REDDO2D_NO_CELL;
-    }
-    const int sent = game_replace_sent(&(GameReplaceCfg){
-        .key = args->key, .each = family_built, .context = &entry, .replace = &entry.replace, .drag = args->drag});
-    g_platform_guard->buf_release(entry.put, g_game_editor_owner);
-    return sent ? REDDO2D_READ : REDDO2D_UNKNOWN;
-}
-
 // The frame of the room in the game editor (game_editor.h). The draw copies the show of the game
 // compositor (game_compositor/game_frame.c) at the scale of the view. The cell of the frame is on the persistent tier.
 // The frame lives as long as the game of the editor, as the view of the runner does.
@@ -4438,97 +3396,17 @@ static unsigned int game_family_written(const GameFamilyCfg *args)
 // their cells at the room that the runner has. Thus a panel that grows by a few pixels takes no new cell. A game with
 // an upscale shows its picture in place of its view, and the frame then takes the pixels of that picture
 
-// the four channels of a pixel, each in 16 bits of a word
-#define FRAME_CHANNELS 0x00ff00ffu
-
-// A raster of the frame, and the pixels that its cell has the room for
-typedef struct
-{
-    Raster raster;
-    unsigned long long room;
-} GameFrameCell;
-
 // The frame with the texts of the game over it. Then its mean, with no pixels while one pixel of the frame is one pixel
 // of the window
 static GameFrameCell s_frame;
 static GameFrameCell s_mean;
 
-// the cell of `cell` given back, with no raster left
-static void frame_released(GameFrameCell *cell)
-{
-    if (cell->raster.pixels != NULL)
-    {
-        g_platform_guard->buf_release(cell->raster.pixels, g_game_editor_owner);
-    }
-    *cell = (GameFrameCell){.room = 0ULL};
-}
-
 static void game_frame_cleared(const GameFrameCfg *args)
 {
     (void)args;
     // the last cell taken goes first
-    frame_released(&s_mean);
-    frame_released(&s_frame);
-}
-
-// The raster of `cell` at `width` by `height`, in a cell with the room for `room` pixels at least. 1, or 0 where the
-// pool has no cell
-static int frame_sized(GameFrameCell *cell, unsigned int width, unsigned int height, unsigned long long room)
-{
-    if ((unsigned long long)width * height > cell->room)
-    {
-        frame_released(cell);
-        // The raster lasts from frame to frame, past this call: the persistent tier
-        cell->raster.pixels =
-            (Color *)g_platform_guard->persistent_buf_alloc(room * sizeof(Color), g_game_editor_owner);
-        if (cell->raster.pixels == NULL)
-        {
-            return 0;
-        }
-        cell->room = room;
-    }
-    cell->raster.width = width;
-    cell->raster.height = height;
-    return 1;
-}
-
-// Each pixel of the mean that the box `box` of the frame covers. It is the mean of the `shrink` by `shrink` pixels of
-// its square, each channel rounded to the nearest
-static void frame_averaged(CompositorRect box, unsigned int shrink)
-{
-    const embed_u32 area = shrink * shrink;
-    // the box lies inside the frame, and its sides are above 0
-    const unsigned int left = (unsigned int)box.x / shrink;
-    const unsigned int top = (unsigned int)box.y / shrink;
-    const unsigned int right = ((unsigned int)(box.x + box.width) + shrink - 1u) / shrink;
-    const unsigned int bottom = ((unsigned int)(box.y + box.height) + shrink - 1u) / shrink;
-    const unsigned int wide = s_frame.raster.width;
-    for (unsigned int row = top; row < bottom; row += 1u)
-    {
-        Color *const out = s_mean.raster.pixels + ((unsigned long long)row * s_mean.raster.width);
-        for (unsigned int column = left; column < right; column += 1u)
-        {
-            const Color *from = s_frame.raster.pixels + ((unsigned long long)row * shrink * wide) +
-                                ((unsigned long long)column * shrink);
-            // a square has 64 pixels at most, and thus each sum of a channel stays inside its 16 bits
-            embed_u32 even = 0u;
-            embed_u32 odd = 0u;
-            for (unsigned int line = 0u; line < shrink; line += 1u)
-            {
-                for (unsigned int at = 0u; at < shrink; at += 1u)
-                {
-                    even += from[at] & FRAME_CHANNELS;
-                    odd += (from[at] >> 8u) & FRAME_CHANNELS;
-                }
-                from += wide;
-            }
-            const embed_u32 blue = ((even & 0xffffu) + (area / 2u)) / area;
-            const embed_u32 red = ((even >> 16u) + (area / 2u)) / area;
-            const embed_u32 green = ((odd & 0xffffu) + (area / 2u)) / area;
-            const embed_u32 alpha = ((odd >> 16u) + (area / 2u)) / area;
-            out[column] = (alpha << 24u) | (red << 16u) | (green << 8u) | blue;
-        }
-    }
+    game_frame_released(&s_mean);
+    game_frame_released(&s_frame);
 }
 
 static int game_frame_drawn(const GameFrameCfg *args)
@@ -4545,11 +3423,11 @@ static int game_frame_drawn(const GameFrameCfg *args)
                         ((shrink > 1u) && (s_mean.raster.width != view->width / shrink));
     if (shrink == 1u)
     {
-        frame_released(&s_mean);
+        game_frame_released(&s_mean);
     }
-    if (!frame_sized(&s_frame, view->width, view->height, room) ||
-        ((shrink > 1u) && !frame_sized(&s_mean, view->width / shrink, view->height / shrink,
-                                       room / ((unsigned long long)shrink * shrink) + 1ULL)))
+    if (!game_frame_sized(&s_frame, view->width, view->height, room) ||
+        ((shrink > 1u) && !game_frame_sized(&s_mean, view->width / shrink, view->height / shrink,
+                                            room / ((unsigned long long)shrink * shrink) + 1ULL)))
     {
         return 0;
     }
@@ -4577,7 +3455,7 @@ static int game_frame_drawn(const GameFrameCfg *args)
                      .compositor = &runner->compositor, .raster = &s_frame.raster, .clip = made);
     if (shrink > 1u)
     {
-        frame_averaged(made, shrink);
+        game_frame_averaged(&s_frame.raster, s_mean.raster.pixels, s_mean.raster.width, made, shrink);
     }
     return 1;
 }
@@ -4684,17 +3562,8 @@ typedef struct
     const Reddo2dGame *game;
 } GameInspector;
 
-// the bytes that follow the first byte of a character in UTF-8, 0x80 to 0xBF
-static const char s_follows[] = "\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8A\x8B\x8C\x8D\x8E\x8F"
-                                "\x90\x91\x92\x93\x94\x95\x96\x97\x98\x99\x9A\x9B\x9C\x9D\x9E\x9F"
-                                "\xA0\xA1\xA2\xA3\xA4\xA5\xA6\xA7\xA8\xA9\xAA\xAB\xAC\xAD\xAE\xAF"
-                                "\xB0\xB1\xB2\xB3\xB4\xB5\xB6\xB7\xB8\xB9\xBA\xBB\xBC\xBD\xBE\xBF";
-
 // the text of a value that differs between the selected instances
 static const char s_mixed[] = "\xE2\x80\x94";
-
-// the bytes that part the words of a line, and those that end it
-static const char s_inspector_gaps[] = " \t\r\n";
 
 _Static_assert(REDDO2D_STYLES == 4u, "the words of the head rows name four blend styles");
 _Static_assert(R2D_GAME_EDITOR_ROWS >= ((REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS) + 1u),
@@ -4709,27 +3578,6 @@ static const char *const s_head_words[REDDO2D_HEAD_GAME] = {
 static GameInspector s_inspector = {.editing = R2D_GAME_EDITOR_NONE, .instance = REDDO2D_NONE};
 static Reddo2dGameKey s_inspector_keys[REDDO2D_GAME_KEYS];
 
-// The UTF-16 units of the `bytes` bytes of UTF-8 at `text`. Each first byte of a character is one unit. A character of
-// four bytes takes two units, and the three bytes that follow its first byte mark it
-static unsigned long long game_inspector_units(const char *text, unsigned long long bytes)
-{
-    unsigned long long units = 0ULL;
-    unsigned long long at = 0ULL;
-    while (at < bytes)
-    {
-        const unsigned long long firsts =
-            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = bytes - at, .other = s_follows,
-                       .other_cap = sizeof(s_follows) - 1u);
-        units += firsts;
-        at += firsts;
-        const unsigned long long follows = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at, .cap = bytes - at,
-                                                      .other = s_follows, .other_cap = sizeof(s_follows) - 1u);
-        units += (follows == 3ULL) ? 1ULL : 0ULL;
-        at += follows;
-    }
-    return units;
-}
-
 // the edit ended, and the field emptied
 static void inspector_edit_ended(void)
 {
@@ -4739,25 +3587,6 @@ static void inspector_edit_ended(void)
     s_inspector.refused = REDDO2D_READ;
     s_inspector.alone = 0u;
     s_inspector.blank = 0u;
-}
-
-// The bytes of the head of the section of the line that begins at `at` of the `length` bytes at `text`. They are the
-// first word of the line, and its second word too where `named` is not 0. The gaps between the words stay
-static unsigned int inspector_head_bytes(const char *text, unsigned long long length, unsigned int at, int named)
-{
-    const char *const line = text + at;
-    const unsigned long long room = length - at;
-    unsigned long long bytes = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line, .cap = room,
-                                          .other = s_inspector_gaps, .other_cap = sizeof(s_inspector_gaps) - 1u);
-    if (named)
-    {
-        bytes += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + bytes, .cap = room - bytes,
-                            .other = s_inspector_gaps, .other_cap = 2u);
-        bytes += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line + bytes, .cap = room - bytes,
-                            .other = s_inspector_gaps, .other_cap = sizeof(s_inspector_gaps) - 1u);
-    }
-    // a line is inside the text of a game, whose length is an unsigned int
-    return (unsigned int)bytes;
 }
 
 // The rows of the statement on the line `line` that begins at `at` of the `length` bytes at `text`, as a section of the
@@ -4805,7 +3634,7 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
     // name
     const int named = (kind < (R2D_GAME_SECTION_HEAD + REDDO2D_HEAD_HDR)) || (kind >= R2D_GAME_SECTION_LAYER);
     EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = kind, .row = first, .text = text + at,
-               .length = inspector_head_bytes(text, length, at, named));
+               .length = game_inspector_head_bytes(text, length, at, named));
     s_inspector.count = first + count;
 }
 
@@ -5305,9 +4134,6 @@ static int game_inspector_toggled(const GameInspectorCfg *args)
 // the kinds of a line that instances can share
 #define GROUP_KINDS 3u
 
-// the words of an `instance` line before its keys: the object, x and y
-#define GROUP_PLACES 3u
-
 // the mark of a selected instance, as r2d_game_picks.marked gives it
 #define GROUP_CHOSEN 1u
 
@@ -5355,19 +4181,13 @@ static void group_line_added(unsigned int owner, unsigned int at, unsigned int n
     s_inspector_group.lines += 1u;
 }
 
-// the light of the object of the instance `at`, REDDO2D_NONE for none
-static unsigned int group_lamp(const Reddo2dGame *game, unsigned int at)
-{
-    return game->objects[game->placements[at].object].lamp;
-}
-
 // 1 where a selected instance has the object or the light `owner` of the kind `kind`
 static int group_owned(const Reddo2dGame *game, unsigned int kind, unsigned int owner)
 {
     unsigned int at = 0u;
     while ((at < s_inspector_group.instances) &&
            ((s_inspector_group.marks[at] == 0u) ||
-            (((kind == R2D_GAME_SECTION_OBJECT) ? game->placements[at].object : group_lamp(game, at)) != owner)))
+            (((kind == R2D_GAME_SECTION_OBJECT) ? game->placements[at].object : game_group_lamp(game, at)) != owner)))
     {
         at += 1u;
     }
@@ -5401,41 +4221,19 @@ static void group_listed(const Reddo2dGame *game, unsigned int kind)
     }
 }
 
-// The keys of the line at `at` of the `length` bytes at `text` into `keys`. The answer is the count of them, 0 where
-// the line does not read
-static unsigned int group_keyed(const char *text, unsigned long long length, unsigned int at, Reddo2dGameKey *keys)
-{
-    unsigned int count = 0u;
-    // the read of the game took the text, which is at most REDDO2D_FILE_BYTES
-    const int reads = (at < length) && (length <= REDDO2D_FILE_BYTES) &&
-                      (EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = text, .length = (unsigned int)length,
-                                  .at = at, .keys_out = keys, .keys_count_out = &count) == REDDO2D_READ);
-    return reads ? count : 0u;
-}
-
-// 1 where two keys of the text `text` have one value: both lines give the same bytes, or neither of them gives one
-static int group_alike(const char *text, const Reddo2dGameKey *one, const Reddo2dGameKey *other)
-{
-    const int given = one->at != REDDO2D_NONE;
-    return (given == (other->at != REDDO2D_NONE)) &&
-           (!given || ((one->length == other->length) &&
-                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + one->at, .other = text + other->at,
-                                   .bytes = (embed_word)one->length) == 0)));
-}
-
 // the keys of the kind `kind` whose value differs between the lines that the selection has
 static void group_compared(const GameInspectorGroupCfg *args, unsigned int kind)
 {
     group_listed(args->game, kind);
     const unsigned int count = (s_inspector_group.lines != 0u)
-                                   ? group_keyed(args->text, args->length, s_inspector_group.at[0], s_group_keys)
+                                   ? game_group_keyed(args->text, args->length, s_inspector_group.at[0], s_group_keys)
                                    : 0u;
     for (unsigned int line = 1u; line < s_inspector_group.lines; line += 1u)
     {
-        const unsigned int others = group_keyed(args->text, args->length, s_inspector_group.at[line], s_others);
+        const unsigned int others = game_group_keyed(args->text, args->length, s_inspector_group.at[line], s_others);
         for (unsigned int word = 0u; word < count; word += 1u)
         {
-            const int alike = (word < others) && group_alike(args->text, &s_group_keys[word], &s_others[word]);
+            const int alike = (word < others) && game_group_alike(args->text, &s_group_keys[word], &s_others[word]);
             s_inspector_group.mixed[kind][word] = alike ? s_inspector_group.mixed[kind][word] : 1u;
         }
     }
@@ -5494,24 +4292,6 @@ static int group_placement(const Reddo2dGame *game, unsigned int index, Reddo2dP
     return 1;
 }
 
-// 1 where the value `word` of the instances `one` and `other` differs
-static int group_differs(const Reddo2dPlacement *one, const Reddo2dPlacement *other, unsigned int word)
-{
-    if (word < GROUP_PLACES)
-    {
-        const int apart[GROUP_PLACES] = {one->object != other->object, one->x != other->x, one->y != other->y};
-        return apart[word];
-    }
-    const unsigned int key = word - GROUP_PLACES;
-    if (key < REDDO2D_PLACEMENT_VALUES)
-    {
-        return one->value[key] != other->value[key];
-    }
-    // two instances have one name only where neither has a name
-    return (key == REDDO2D_PLACEMENT_NAME) ? ((one->name[0] != '\0') || (other->name[0] != '\0'))
-                                           : (one->parent != other->parent);
-}
-
 static int game_inspector_group_mixed(const GameInspectorGroupCfg *args)
 {
     if (!game_inspector_group_several(args) || (args->kind >= GROUP_KINDS))
@@ -5529,17 +4309,9 @@ static int game_inspector_group_mixed(const GameInspectorGroupCfg *args)
     {
         Reddo2dPlacement other;
         mixed = (s_inspector_group.marks[at] != 0u) && (at != args->index) && group_placement(args->game, at, &other) &&
-                group_differs(&own, &other, args->word);
+                game_group_differs(&own, &other, args->word);
     }
     return mixed;
-}
-
-// the end of the line that begins at `at`
-static unsigned int group_end(const EachTextLengthCfg *args, unsigned int at)
-{
-    // the length is REDDO2D_FILE_BYTES at most, as inspector_group_fits tested
-    return EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = (unsigned int)args->length,
-                      .at = at);
 }
 
 // 1 where the text has the place of each line
@@ -5555,9 +4327,9 @@ static void group_measured(const EachTextLengthCfg *args)
     GameInspectorGroupEntry *const entry = (GameInspectorGroupEntry *)args->context;
     if (inspector_group_fits(args))
     {
-        entry->room =
-            (size_t)(group_end(args, s_inspector_group.at[s_inspector_group.lines - 1u]) - s_inspector_group.at[0]) +
-            ((size_t)s_inspector_group.lines * (size_t)GAME_INSPECTOR_ENTRY_BYTES) + 1u;
+        entry->room = (size_t)(game_group_end(args, s_inspector_group.at[s_inspector_group.lines - 1u]) -
+                               s_inspector_group.at[0]) +
+                      ((size_t)s_inspector_group.lines * (size_t)GAME_INSPECTOR_ENTRY_BYTES) + 1u;
     }
 }
 
@@ -5567,8 +4339,8 @@ static unsigned int group_line_put(const EachTextLengthCfg *args, const GameInsp
                                    VerbaLinea *out)
 {
     const unsigned int at = s_inspector_group.at[line];
-    const unsigned int count = group_keyed(args->text, args->length, at, s_group_keys);
-    const unsigned int end = group_end(args, at);
+    const unsigned int count = game_group_keyed(args->text, args->length, at, s_group_keys);
+    const unsigned int end = game_group_end(args, at);
     if (cfg->word >= count)
     {
         mmgr_line_put_n(out, args->text + at, end - at);
@@ -5622,7 +4394,7 @@ static void group_built(const EachTextLengthCfg *args)
         mmgr_line_put_n(&out, args->text + from, s_inspector_group.at[line] - from);
         const unsigned int answer = group_line_put(args, entry->args, line, &out);
         entry->answer = (answer == REDDO2D_UNKNOWN) ? entry->answer : answer;
-        from = group_end(args, s_inspector_group.at[line]);
+        from = game_group_end(args, s_inspector_group.at[line]);
     }
     const unsigned long long bytes = mmgr_line_finish(&out);
     // the same text is no change, and it makes no step of the undo
@@ -5662,135 +4434,6 @@ static unsigned int game_inspector_group_entered(const GameInspectorGroupCfg *ar
 // line in UTF-16 units. Then it sends one replace, and the view takes it as one step of the undo (game_editor.h). The
 // module takes no memory
 
-// the bytes that part the words of a line, and those that end it
-static const char s_write_gaps[] = " \t\r\n";
-
-// The write of an edit, laid against its line inside the call that reads the text. First the call, then the text that
-// goes in. Last the answer of the span, and the replace
-typedef struct
-{
-    const GameInspectorWriteCfg *args;
-    char put[GAME_INSPECTOR_ENTRY_BYTES];
-    unsigned int answer;
-    GameReplace replace;
-} GameInspectorEntry;
-
-static unsigned int game_inspector_last(const GameInspectorWriteCfg *args)
-{
-    unsigned int end = args->at;
-    for (unsigned int key = 0u; key < args->count; key += 1u)
-    {
-        const int given = args->keys[key].at != REDDO2D_NONE;
-        const StatementWord word = {args->text + (given ? args->keys[key].at : 0u), args->keys[key].length};
-        // each end of a word is inside the text, whose length is an unsigned int
-        const unsigned int past =
-            given ? (unsigned int)(statement_word_end(args->text + args->length, word) - args->text) : 0u;
-        end = (past > end) ? past : end;
-    }
-    return end;
-}
-
-static void game_inspector_placed(const GameInspectorWriteCfg *args)
-{
-    const Reddo2dGameKey *const key = &args->keys[args->word];
-    const int given = key->at != REDDO2D_NONE;
-    const StatementWord word = {args->text + (given ? key->at : 0u), key->length};
-    // each end of a word is inside the text, whose length is an unsigned int
-    *args->row_out = (GameInspectorRow){
-        .shown = {.key = key->key, .given = given ? 1u : 0u, .keyed = key->keyed, .spaced = key->spaced},
-        .line_at = args->at,
-        .at = given ? (unsigned int)(statement_word_from(args->text, word) - args->text) : REDDO2D_NONE,
-        .past = given ? (unsigned int)(statement_word_end(args->text + args->length, word) - args->text) : 0u,
-        .from = key->from,
-        .end = args->end,
-        .word = args->word};
-}
-
-static unsigned int game_inspector_span(const GameInspectorWriteCfg *args)
-{
-    const GameInspectorRow *const row = args->row;
-    const int empty = args->field_length == 0u;
-    if (empty && ((row->shown.given == 0u) || (row->from == REDDO2D_NONE)))
-    {
-        return (row->shown.given == 0u) ? REDDO2D_UNKNOWN : REDDO2D_WORD_COUNT;
-    }
-    if (empty)
-    {
-        // Explicit cast reads the byte before the key as the unsigned byte that chr seeks
-        const int gap = (row->from > row->line_at) &&
-                        (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_write_gaps, .cap = 2u,
-                                    .byte = (uint8_t)args->line[row->from - row->line_at - 1u]) != NULL);
-        *args->from_out = (unsigned long long)(row->from - row->line_at) - (gap ? 1ULL : 0ULL);
-        *args->to_out = (unsigned long long)(row->past - row->line_at);
-        return REDDO2D_READ;
-    }
-    const int given = row->shown.given != 0u;
-    *args->from_out = (unsigned long long)((given ? row->at : row->end) - row->line_at);
-    *args->to_out = (unsigned long long)((given ? row->past : row->end) - row->line_at);
-    if (!given)
-    {
-        mmgr_line_ch(args->put, (row->added != 0u) ? '\n' : ' ');
-    }
-    if (!given && (row->shown.keyed != 0u))
-    {
-        mmgr_line_put(args->put, row->shown.key);
-        mmgr_line_ch(args->put, ' ');
-    }
-    // a word with a gap goes in quotes
-    const int parted = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->field, .cap = args->field_length,
-                                  .other = s_write_gaps, .other_cap = sizeof(s_write_gaps) - 1u) != args->field_length;
-    mmgr_line_put(args->put, parted ? "\"" : "");
-    mmgr_line_put_n(args->put, args->field, args->field_length);
-    mmgr_line_put(args->put, parted ? "\"" : "");
-    return REDDO2D_READ;
-}
-
-// The write of the edit laid against the line of its row, inside the call that reads the text
-static void inspector_entry_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the edit
-    GameInspectorEntry *const entry = (GameInspectorEntry *)args->context;
-    const GameInspectorRow *const row = entry->args->row;
-    if (row->end > args->length)
-    {
-        return;
-    }
-    const char *const line = args->text + row->line_at;
-    unsigned long long from = 0ULL;
-    unsigned long long to = 0ULL;
-    VerbaLinea put = mmgr_line_over(entry->put, sizeof(entry->put));
-    GameInspectorWriteCfg span = *entry->args;
-    span.line = line;
-    span.put = &put;
-    span.from_out = &from;
-    span.to_out = &to;
-    entry->answer = game_inspector_span(&span);
-    if (entry->answer != REDDO2D_READ)
-    {
-        return;
-    }
-    const unsigned long long number = (unsigned long long)row->shown.line - 1ULL;
-    const unsigned long long column = game_inspector_units(line, from);
-    entry->replace = (GameReplace){.put = entry->put,
-                                   .length = mmgr_line_finish(&put),
-                                   .from_line = number,
-                                   .from_column = column,
-                                   .to_line = number,
-                                   .to_column = column + game_inspector_units(line + from, to - from),
-                                   .ready = 1};
-}
-
-static unsigned int game_inspector_entered(const GameInspectorWriteCfg *args)
-{
-    GameInspectorEntry entry = {.args = args, .answer = REDDO2D_UNKNOWN};
-    const int sent = game_replace_sent(&(GameReplaceCfg){.key = args->key,
-                                                         .each = inspector_entry_read,
-                                                         .context = &entry,
-                                                         .replace = &entry.replace,
-                                                         .drag = VIEW_DRAG_NONE});
-    return (entry.answer != REDDO2D_READ) ? entry.answer : (sent ? REDDO2D_READ : REDDO2D_UNKNOWN);
-}
-
 // The rows of the layers of the map of the room (game_editor.h). The places of the keys and of
 // the layers come from the keys of the map (map_keys.c), in bytes of its text. The rows are a static table at
 // GAME_LAYER_ROWS_EACH for each of REDDO2D_MAP_LAYERS layers: the order of the layer, then its keys.
@@ -5805,12 +4448,6 @@ static unsigned int game_inspector_entered(const GameInspectorWriteCfg *args)
 
 // the rows of the layers of the map
 #define GAME_LAYER_ROWS_ROWS (REDDO2D_MAP_LAYERS * GAME_LAYER_ROWS_EACH)
-
-// a key and its value as a write puts them, with quotes or an equals sign, and the 0 at the end
-#define GAME_LAYER_ROWS_PUT_BYTES (R2D_GAME_EDITOR_VALUE_BYTES + 64u)
-
-// the most digits of an order, which is below REDDO2D_MAP_LAYERS
-#define GAME_LAYER_ROWS_ORDER_DIGITS 2u
 
 _Static_assert(REDDO2D_MAP_LAYERS <= 100u, "an order of a layer fits GAME_LAYER_ROWS_ORDER_DIGITS digits");
 
@@ -5827,95 +4464,7 @@ typedef struct
     char path[REDDO2D_MAP_PATH_BYTES];
 } GameLayerRows;
 
-// The write of a key, laid against the text of the view of the map inside the call that reads it. First the key and
-// the value that the row shows. Then the field, the text that goes in and its bytes. Then the line and the unit of
-// each end of the span that the text replaces. Last, whether a write is ready
-typedef struct
-{
-    const Reddo2dMapKey *key;
-    const R2dGameEditorRow *shown;
-    const char *field;
-    unsigned int field_length;
-    char put[GAME_LAYER_ROWS_PUT_BYTES];
-    unsigned long long length;
-    Position from;
-    Position to;
-    int ready;
-} GameLayerRowsEntry;
-
-// The move of a layer, laid against the text of the view of the map inside the call that reads it. First the layer
-// that moves, its sibling beside it toward the target, and the target. Then whether it moves to a later place. Then
-// the cell of the text of the span and its bytes, and the line and the unit of each end of the span
-typedef struct
-{
-    const Reddo2dMapLayerPlace *moved;
-    const Reddo2dMapLayerPlace *beside;
-    const Reddo2dMapLayerPlace *target;
-    int later;
-    char *put;
-    unsigned int length;
-    Position from;
-    Position to;
-} GameLayerRowsMove;
-
 static GameLayerRows s_layer_rows;
-
-// the bytes that begin the text of a layer: an element of TMX or an object of TMJ
-static const char s_layer_heads[] = "<{";
-
-// the digits of an order
-static const char s_digits[] = "0123456789";
-
-// The line of the byte `byte` of `text`, from 0, and its UTF-16 unit in that line. The walk jumps from each line end
-// to the next with chr
-static Position layers_place(const char *text, unsigned int byte)
-{
-    unsigned int start = 0u;
-    unsigned long long line = 0ULL;
-    const char *end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = byte, .byte = '\n');
-    while (end != NULL)
-    {
-        line += 1ULL;
-        // a place inside the text of a map, whose length is an unsigned int
-        start = (unsigned int)(end - text) + 1u;
-        end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text + start, .cap = byte - start, .byte = '\n');
-    }
-    return (Position){line, game_inspector_units(text + start, byte - start)};
-}
-
-// The row `row` of the key `key` of a layer, read from the text of the map at `text`. A value past its bound refuses
-// the row, and its value holds the reason
-static void layers_row_read(R2dGameEditorRow *row, const Reddo2dMapKey *key, const char *text)
-{
-    const int fits = key->length < R2D_GAME_EDITOR_VALUE_BYTES;
-    const char *const reason =
-        EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_TEXT_LONG, .game = 1u);
-    const char *const value = fits ? text + key->at : reason;
-    // a reason of reddo2d is far below the bound of a value
-    const unsigned int bytes = fits ? (key->given ? key->length : 0u)
-                                    : (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reason,
-                                                               .cap = R2D_GAME_EDITOR_VALUE_BYTES - 1u);
-    // the place of a key is inside the text of the map, whose line count is far inside an unsigned int
-    const unsigned int line = (unsigned int)layers_place(text, key->given ? key->at : key->from).line + 1u;
-    *row =
-        (R2dGameEditorRow){.key = key->key, .line = line, .given = key->given, .keyed = 1u, .refused = fits ? 0u : 1u};
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = row->value, .src = value, .bytes = bytes);
-    row->value[bytes] = '\0';
-    row->length = bytes;
-}
-
-// The row `row` of the order of the layer at `place`, read from the text of the map at `text`. Its value
-// is the place of the layer among its siblings
-static void layers_order_read(R2dGameEditorRow *row, const Reddo2dMapLayerPlace *place, const char *text)
-{
-    // the place of a layer is inside the text of the map, whose line count is far inside an unsigned int
-    const unsigned int line = (unsigned int)layers_place(text, place->from).line + 1u;
-    *row = (R2dGameEditorRow){.key = "order", .line = line, .given = 1u, .keyed = 1u};
-    VerbaLinea value = mmgr_line_over(row->value, sizeof(row->value));
-    mmgr_line_decimal(&value, place->place, 1u);
-    // the digits of a place below REDDO2D_MAP_LAYERS
-    row->length = (unsigned int)mmgr_line_finish(&value);
-}
 
 static void game_layer_rows_read(const GameLayerRowsCfg *args)
 {
@@ -5943,10 +4492,10 @@ static void game_layer_rows_read(const GameLayerRowsCfg *args)
     for (unsigned int layer = 0u; layer < shown; layer += 1u)
     {
         R2dGameEditorRow *const rows = &s_layer_rows.rows[layer * GAME_LAYER_ROWS_EACH];
-        layers_order_read(&rows[0], &s_layer_rows.places[layer], text);
+        game_layers_order_read(&rows[0], &s_layer_rows.places[layer], text);
         for (unsigned int key = 0u; key < REDDO2D_MAP_KEYS; key += 1u)
         {
-            layers_row_read(&rows[1u + key], &s_layer_rows.keys[(layer * REDDO2D_MAP_KEYS) + key], text);
+            game_layers_row_read(&rows[1u + key], &s_layer_rows.keys[(layer * REDDO2D_MAP_KEYS) + key], text);
         }
         s_layer_rows.after[layer] = REDDO2D_NONE;
         const unsigned int before = s_layer_rows.places[layer].before;
@@ -5993,148 +4542,13 @@ static int game_layer_rows_row(const GameLayerRowsCfg *args)
     return 1;
 }
 
-// The span of the write and the text that goes there, in bytes of the text of the map. A value that the file gives
-// takes the field, and an empty field takes out the key. A value that the file does not give goes in as an attribute
-// of TMX or a member of TMJ. A color of TMJ goes in between the quotes of a string
-static void layers_span(GameLayerRowsEntry *entry, unsigned int *from, unsigned int *to)
-{
-    const Reddo2dMapKey *const key = entry->key;
-    const int empty = entry->field_length == 0u;
-    VerbaLinea put = mmgr_line_over(entry->put, sizeof(entry->put));
-    *from = (key->given && !empty) ? key->at : key->from;
-    *to = key->given ? (empty ? key->to : (key->at + key->length)) : key->from;
-    if (!key->given)
-    {
-        mmgr_line_put(&put, key->json ? "\"" : " ");
-        mmgr_line_put(&put, key->key);
-        mmgr_line_put(&put, key->json ? "\":" : "=\"");
-    }
-    if (!empty)
-    {
-        mmgr_line_put(&put, key->quoted ? "\"" : "");
-        mmgr_line_put(&put, entry->field);
-        mmgr_line_put(&put, key->quoted ? "\"" : "");
-    }
-    if (!key->given)
-    {
-        mmgr_line_put(&put, key->json ? "," : "\"");
-    }
-    entry->length = mmgr_line_finish(&put);
-}
-
-// The write of a key laid against the text of the view of the map. The text must still hold the value of the row at
-// its place, else no write follows
-static void layers_entry_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the row
-    GameLayerRowsEntry *const entry = (GameLayerRowsEntry *)args->context;
-    const Reddo2dMapKey *const key = entry->key;
-    const unsigned int end = key->given ? key->to : key->from;
-    if ((end > args->length) || (key->given && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->text + key->at,
-                                                           .other = entry->shown->value, .bytes = key->length) != 0)))
-    {
-        return;
-    }
-    unsigned int from = 0u;
-    unsigned int to = 0u;
-    layers_span(entry, &from, &to);
-    entry->from = layers_place(args->text, from);
-    entry->to = layers_place(args->text, to);
-    entry->ready = 1;
-}
-
-// whether the bytes from `from` to the byte before `to` of the `length` bytes at `text` hold the text of a layer
-static int layers_held(const char *text, unsigned long long length, unsigned int from, unsigned int to)
-{
-    // Explicit cast reads the first byte of the layer as the unsigned byte that chr seeks
-    return (to <= length) && (from < to) &&
-           (EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = s_layer_heads, .cap = sizeof(s_layer_heads) - 1u,
-                       .byte = (uint8_t)text[from]) != NULL);
-}
-
-// The bytes from `from` to the byte before `to` of `text` put at `at` of the cell `put`. The answer is the place after
-static unsigned int layers_copied(char *put, unsigned int at, const char *text, unsigned int from, unsigned int to)
-{
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = put + at, .src = text + from, .bytes = to - from);
-    return at + (to - from);
-}
-
-// The move of a layer laid against the text of the view of the map. A move to a later place puts the run of siblings
-// after the layer first, then the text between, then the layer. A move to an earlier place puts the layer first, then
-// the text between, then the run of siblings before it. The span keeps its bytes
-static void layers_move_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the move of the layer
-    GameLayerRowsMove *const move = (GameLayerRowsMove *)args->context;
-    const Reddo2dMapLayerPlace *const moved = move->moved;
-    const Reddo2dMapLayerPlace *const beside = move->beside;
-    const Reddo2dMapLayerPlace *const target = move->target;
-    const unsigned int from = move->later ? moved->from : target->from;
-    const unsigned int to = move->later ? target->to : moved->to;
-    if (!layers_held(args->text, args->length, moved->from, moved->to) ||
-        !layers_held(args->text, args->length, target->from, target->to))
-    {
-        return;
-    }
-    move->put = g_platform_guard->temporary_buf_alloc(to - from, g_game_editor_owner);
-    if (move->put == NULL)
-    {
-        return;
-    }
-    unsigned int at = 0u;
-    if (move->later)
-    {
-        at = layers_copied(move->put, at, args->text, beside->from, target->to);
-        at = layers_copied(move->put, at, args->text, moved->to, beside->from);
-        at = layers_copied(move->put, at, args->text, moved->from, moved->to);
-    }
-    else
-    {
-        at = layers_copied(move->put, at, args->text, moved->from, moved->to);
-        at = layers_copied(move->put, at, args->text, beside->to, moved->from);
-        at = layers_copied(move->put, at, args->text, target->from, beside->to);
-    }
-    move->length = at;
-    move->from = layers_place(args->text, from);
-    move->to = layers_place(args->text, to);
-}
-
-// The `field_length` bytes at `field` read as an order into `order`. 1, or 0 for an empty field, a byte that is no
-// digit, or more digits than an order has
-static int layers_order_of(const char *field, unsigned int field_length, unsigned int *order)
-{
-    const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field, .cap = field_length, .other = s_digits,
-                                     .other_cap = sizeof(s_digits) - 1u);
-    if ((field_length == 0u) || (field_length > GAME_LAYER_ROWS_ORDER_DIGITS) || (digits != field_length))
-    {
-        return 0;
-    }
-    *order = 0u;
-    for (unsigned int at = 0u; at < field_length; at += 1u)
-    {
-        // a digit of the field, which the span holds to 0 to 9
-        *order = (*order * 10u) + (unsigned int)(field[at] - '0');
-    }
-    return 1;
-}
-
-// The replace of the view `key` with the `length` bytes at `text` from `from` to `to`. 1 where the view takes it
-static int layers_replaced(const char *key, const char *text, unsigned long long length, Position from, Position to)
-{
-    const ViewInput replaced = {
-        .type = VIEW_REPLACE, .text = text, .length = length, .from = from, .to = to, .drag = VIEW_DRAG_NONE};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
-}
-
 // The layer `layer` moved to the place that the field gives among its siblings, in the view `key`. A place past the
 // last sibling, or the place where the layer is, writes nothing
 static int layers_moved(const char *key, unsigned int layer, const char *field, unsigned int field_length)
 {
     unsigned int order = 0u;
     const unsigned int place = s_layer_rows.places[layer].place;
-    if (!layers_order_of(field, field_length, &order) || (order == place))
+    if (!game_layers_order_of(field, field_length, &order) || (order == place))
     {
         return 0;
     }
@@ -6154,12 +4568,13 @@ static int layers_moved(const char *key, unsigned int layer, const char *field, 
                               .beside = &s_layer_rows.places[beside],
                               .target = &s_layer_rows.places[target],
                               .later = later};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = layers_move_read, .context = &move);
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = game_layers_move_read,
+                     .context = &move);
     if (move.put == NULL)
     {
         return 0;
     }
-    const int written = layers_replaced(key, move.put, move.length, move.from, move.to);
+    const int written = game_layers_replaced(key, move.put, move.length, move.from, move.to);
     g_platform_guard->buf_release(move.put, g_game_editor_owner);
     return written;
 }
@@ -6180,7 +4595,7 @@ static int game_layer_rows_entered(const GameLayerRowsCfg *args)
         return 0;
     }
     char key[GAME_TEXTS_KEY_BYTES];
-    if (!game_texts_opened(&(GameTextsCfg){.path = s_layer_rows.path, .key_out = key}))
+    if (!game_texts_opened(&(GameTextsCfg){.path = s_layer_rows.path, .root = texts_root(), .key_out = key}))
     {
         return 0;
     }
@@ -6190,8 +4605,9 @@ static int game_layer_rows_entered(const GameLayerRowsCfg *args)
     }
     GameLayerRowsEntry entry = {
         .key = found, .shown = &s_layer_rows.rows[row], .field = args->field, .field_length = args->field_length};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = layers_entry_read, .context = &entry);
-    return entry.ready ? layers_replaced(key, entry.put, entry.length, entry.from, entry.to) : 0;
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = game_layers_entry_read,
+                     .context = &entry);
+    return entry.ready ? game_layers_replaced(key, entry.put, entry.length, entry.from, entry.to) : 0;
 }
 
 // The instances of a game that plays (game_editor.h). The world moves its rows as an instance leaves it. A
@@ -6374,8 +4790,6 @@ int game_live_written(const GameLiveCfg *args)
 // the order of the words of the `instance` line (game_keys.c): the object, the place, then each key. A table gives the
 // variable of each row, and the words of a value go through the grammar of the statements of a game
 
-// the rows before the keys: the object, x and y
-#define LIVE_PLACES 3u
 #define LIVE_ROWS (LIVE_PLACES + REDDO2D_PLACEMENT_VALUES)
 
 // The variable of each row past that of the object. A place, a scale and a turn are those inside the parent, as on the
@@ -6391,12 +4805,6 @@ static const unsigned int s_row_variables[LIVE_ROWS] = {
     [LIVE_PLACES + REDDO2D_PLACEMENT_IMAGE_ANGLE] = REDDO2D_VARIABLE_LOCAL_ANGLE,
     [LIVE_PLACES + REDDO2D_PLACEMENT_IMAGE_ALPHA] = REDDO2D_VARIABLE_IMAGE_ALPHA,
     [LIVE_PLACES + REDDO2D_PLACEMENT_ACTIVE] = REDDO2D_VARIABLE_ACTIVE};
-
-// whether the row `row` takes a truth
-static int live_truth(unsigned int row)
-{
-    return (row == (LIVE_PLACES + REDDO2D_PLACEMENT_VISIBLE)) || (row == (LIVE_PLACES + REDDO2D_PLACEMENT_ACTIVE));
-}
 
 static int game_live_rows_lives(const GameLiveRowsCfg *args)
 {
@@ -6417,7 +4825,7 @@ static void game_live_rows_shown(const GameLiveRowsCfg *args)
         return;
     }
     VerbaLinea put = mmgr_line_over(row->value, sizeof(row->value));
-    if (live_truth(args->row))
+    if (game_live_truth(args->row))
     {
         mmgr_line_put(&put, (live.value[args->row - LIVE_PLACES] != 0) ? "true" : "false");
     }
@@ -6441,7 +4849,8 @@ static unsigned int game_live_rows_entered(const GameLiveRowsCfg *args)
     }
     const StatementWord word = {.text = args->field, .length = args->field_length};
     double value = 0.0;
-    const unsigned int answer = live_truth(args->row) ? statement_truth(word, &value) : statement_number(word, &value);
+    const unsigned int answer =
+        game_live_truth(args->row) ? statement_truth(word, &value) : statement_number(word, &value);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -6460,33 +4869,9 @@ static unsigned int game_live_rows_entered(const GameLiveRowsCfg *args)
 
 // the commands, in the order of the menu
 #define GAME_NEST_CLEAR 0u
-#define GAME_NEST_FIRST 1u
-#define GAME_NEST_LAST 2u
 // the commands of the default parent, which write no text
 #define GAME_NEST_ADOPTS 3u
 #define GAME_NEST_ADOPTS_NONE 4u
-// the active instance made the parent of each other selected one
-#define GAME_NEST_HEADS 5u
-#define GAME_NEST_COMMANDS 6u
-
-static const char *const s_nest_commands[GAME_NEST_COMMANDS] = {"clear-parent",         "set-as-first-sibling",
-                                                                "set-as-last-sibling",  "set-as-default-parent",
-                                                                "clear-default-parent", "make-parent"};
-
-// The write of a place, with its order. `name` is the name of the new parent, and `named` is 1 where its line gets that
-// name. Then come the span of the text, and its cell with the bytes of it
-typedef struct
-{
-    const GameNestCfg *args;
-    const GameNestOrder *order;
-    char name[REDDO2D_CHAIN_BYTES];
-    unsigned int named;
-    unsigned int from;
-    unsigned int to;
-    char *put;
-    size_t room;
-    GameReplace replace;
-} GameNestEntry;
 
 // the order of the write `args`, or NULL where the write has no use
 static const GameNestOrder *nest_order(const GameNestCfg *args)
@@ -6528,43 +4913,6 @@ static void nest_edited(const GameNestEntry *entry, unsigned int at, GameNestEdi
     EMBED_CALL(game_nest_line_moved, GameNestLineCfg, .now = &inside, .before = &before, .edit_out = edit);
 }
 
-// The span of the text at `text` that changes, and the room of the text that goes in for it. Inside the call that reads
-// the text
-static void nest_measured(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write of the place
-    GameNestEntry *const entry = (GameNestEntry *)args->context;
-    const Reddo2dGame *const game = entry->args->game;
-    const GameNestOrder *const order = entry->order;
-    const Reddo2dPlacement *const last = &game->placements[game->count.placements - 1u];
-    // two more for the first line end and the end of the text
-    size_t added = GAME_NEST_LINE_ADDED + 2u;
-    if ((args->length > REDDO2D_FILE_BYTES) || (last->at >= args->length))
-    {
-        return;
-    }
-    entry->from = REDDO2D_NONE;
-    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
-    {
-        const int target = (order->before[at] != REDDO2D_NONE) || (order->after[at] != REDDO2D_NONE);
-        const int named = (entry->named != 0u) && (at == entry->args->parent);
-        added += (order->top[at] != 0u) ? (size_t)GAME_NEST_LINE_ADDED : 0u;
-        if ((order->moves[at] != 0u) || target || named)
-        {
-            const unsigned int begin = game->placements[at].at;
-            // the length is REDDO2D_FILE_BYTES at most, as tested
-            const unsigned int end = EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text,
-                                                .length = (unsigned int)args->length, .at = begin);
-            entry->from = (entry->from == REDDO2D_NONE) ? begin : entry->from;
-            entry->to = end;
-        }
-    }
-    // a block of the last line starts at the line end before it
-    entry->from -= 1u;
-    // the lines keep their bytes, and those of the tops and of the new parent get more
-    entry->room = (size_t)(entry->to - entry->from) + added;
-}
-
 // The lines of the list `first` onto `out`, each after a line end where `led` is 1, and else before one. Each top has
 // its changes. 1, or 0 where the text has another line at the place of one
 static int nest_block_put(const GameNestEntry *entry, const EachTextLengthCfg *args, unsigned int first, int led,
@@ -6577,19 +4925,11 @@ static int nest_block_put(const GameNestEntry *entry, const EachTextLengthCfg *a
         nest_edited(entry, at, &edit);
         mmgr_line_put(out, led ? "\n" : "");
         reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .game = entry->args->game, .text = args->text,
-                           // the length is REDDO2D_FILE_BYTES at most, as nest_measured tested
+                           // the length is REDDO2D_FILE_BYTES at most, as game_nest_measured tested
                            .length = (unsigned int)args->length, .index = at, .edit = &edit, .out = out);
         mmgr_line_put(out, led ? "" : "\n");
     }
     return reads;
-}
-
-// the place `at` of the text as a line and a column of the view, from the line of the instance `near`
-static Position nest_position(const Reddo2dGame *game, const char *text, unsigned int near, unsigned int at)
-{
-    const Reddo2dPlacement *const placement = &game->placements[near];
-    return (Position){(unsigned long long)placement->line - 1ULL,
-                      game_inspector_units(text + placement->at, at - placement->at)};
 }
 
 // The text of the span built into the cell of the write, inside the call that reads the text
@@ -6599,7 +4939,7 @@ static void nest_built(const EachTextLengthCfg *args)
     GameNestEntry *const entry = (GameNestEntry *)args->context;
     const Reddo2dGame *const game = entry->args->game;
     const GameNestOrder *const order = entry->order;
-    // the length is REDDO2D_FILE_BYTES at most, as nest_measured tested
+    // the length is REDDO2D_FILE_BYTES at most, as game_nest_measured tested
     const unsigned int length = (unsigned int)args->length;
     VerbaLinea out = mmgr_line_over(entry->put, entry->room);
     unsigned int at = entry->from;
@@ -6651,8 +4991,8 @@ static void nest_built(const EachTextLengthCfg *args)
         return;
     }
     // the span begins at the line end before its first line, and the text that goes in begins with that line end
-    const Position from = nest_position(game, args->text, first, entry->from + 1u);
-    const Position to = nest_position(game, args->text, last, entry->to);
+    const Position from = game_nest_position(game, args->text, first, entry->from + 1u);
+    const Position to = game_nest_position(game, args->text, last, entry->to);
     entry->replace = (GameReplace){.put = entry->put + 1,
                                    .length = bytes - 1ULL,
                                    .from_line = from.line,
@@ -6681,7 +5021,7 @@ static int game_nest_written(const GameNestCfg *args)
             return 0;
         }
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = nest_measured,
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = game_nest_measured,
                      .context = &entry);
     entry.put = (entry.room != 0u) ? g_platform_guard->temporary_buf_alloc(entry.room, g_game_editor_owner) : NULL;
     if (entry.put == NULL)
@@ -6699,57 +5039,25 @@ static int game_nest_written(const GameNestCfg *args)
     return taken;
 }
 
-// the place of the command `name` among the commands, GAME_NEST_COMMANDS where it is none of them
-static unsigned int nest_command(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < GAME_NEST_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_nest_commands[at],
-                                                    .other = name, .cap = REDDO2D_CHAIN_BYTES))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-// The places that the command of `args` gives. Make Parent takes each other selected instance, and each other command
-// takes the tops with a parent
-static GameNestCfg nest_commanded(const GameNestCfg *args)
-{
-    GameNestCfg place = *args;
-    const unsigned int command = nest_command(args->name);
-    place.heads = (command == GAME_NEST_HEADS) ? 1u : 0u;
-    place.nested = 1u - place.heads;
-    place.parent = (place.heads != 0u) ? args->index : REDDO2D_NONE;
-    place.before = REDDO2D_NONE;
-    place.own = (command == GAME_NEST_FIRST) ? GAME_NEST_OWN_FIRST
-                                             : ((command == GAME_NEST_LAST) ? GAME_NEST_OWN_LAST : GAME_NEST_OWN_NONE);
-    return place;
-}
-
-static int game_nest_named(const GameNestCfg *args)
-{
-    return nest_command(args->name) < GAME_NEST_COMMANDS;
-}
-
 static int game_nest_offered(const GameNestCfg *args)
 {
     if ((args->game == NULL) || (args->index >= args->game->count.placements))
     {
         return 0;
     }
-    const unsigned int command = nest_command(args->name);
+    const unsigned int command = game_nest_command(args->name);
     if ((command == GAME_NEST_ADOPTS) || (command == GAME_NEST_ADOPTS_NONE))
     {
         const int adopts = EMBED_CALL(r2d_game_tree.adopter, R2dGameTreeCfg, .index = args->index) == args->index;
         return adopts == (command == GAME_NEST_ADOPTS_NONE);
     }
-    const GameNestCfg place = nest_commanded(args);
+    const GameNestCfg place = game_nest_command_run(args);
     return (place.heads != 0u) ? game_nest_placeable(&place) : (game_nest_marked(&place) != 0u);
 }
 
 static int game_nest_adopted(const GameNestCfg *args)
 {
-    const unsigned int command = nest_command(args->name);
+    const unsigned int command = game_nest_command(args->name);
     const int adopts = (command == GAME_NEST_ADOPTS) || (command == GAME_NEST_ADOPTS_NONE);
     if (!adopts || !game_nest_offered(args))
     {
@@ -6766,7 +5074,7 @@ static int game_nest_commanded(const GameNestCfg *args)
     {
         return 0;
     }
-    const GameNestCfg place = nest_commanded(args);
+    const GameNestCfg place = game_nest_command_run(args);
     return game_nest_written(&place);
 }
 
@@ -6831,241 +5139,11 @@ static int game_nest_rowed(GameNestCfg *nest, const R2dGameNestCfg *drag)
 // place of each word of the line. The put copies the line up to each word that changes, as a drag of a tool does
 // (game_editor.c). The keys that the line does not have go after its last word
 
-// the rows of the words by their place: the object, x and y. The keys come after them
-#define NEST_PLACES 3u
-#define NEST_PARENT (NEST_PLACES + REDDO2D_PLACEMENT_PARENT)
-#define NEST_NAME (NEST_PLACES + REDDO2D_PLACEMENT_NAME)
-
-// the changes of a line: its values, then its parent and its name
-#define NEST_CHANGE_PARENT GAME_TOOL_VALUES
-#define NEST_CHANGE_NAME (GAME_TOOL_VALUES + 1u)
-#define NEST_CHANGES (GAME_TOOL_VALUES + 2u)
-
-// the least change of a value that the write of a number shows
-#define NEST_LEAST 0.0005
-
-// the row of each value of GAME_TOOL_* among the words of the line, then those of the parent and the name
-static const unsigned int s_rows[NEST_CHANGES] = {1u,
-                                                  2u,
-                                                  NEST_PLACES + REDDO2D_PLACEMENT_IMAGE_XSCALE,
-                                                  NEST_PLACES + REDDO2D_PLACEMENT_IMAGE_YSCALE,
-                                                  NEST_PLACES + REDDO2D_PLACEMENT_IMAGE_ANGLE,
-                                                  NEST_PARENT,
-                                                  NEST_NAME};
-
-// a change of a word that the line has: its place among the changes, and the span of the text that it replaces
-typedef struct
-{
-    unsigned int change;
-    unsigned int from;
-    unsigned int to;
-} NestSpan;
-
-// 1 where `edit` has the change `change`
-static int nest_changes(const GameNestEdit *edit, unsigned int change)
-{
-    const int named = (change == NEST_CHANGE_NAME) ? (edit->name != NULL) : (edit->parented != 0u);
-    return (change < GAME_TOOL_VALUES) ? (int)((edit->written >> change) & 1u) : named;
-}
-
-// The span of the word of the key `key` for the change `change`. A parent that goes out of the line takes its key with
-// it, from the blank before the key
-static NestSpan nest_span(const GameNestLineCfg *args, const Reddo2dGameKey *key, unsigned int change)
-{
-    const StatementWord word = {args->text + key->at, key->length};
-    // each place is inside the text, whose length is an unsigned int
-    NestSpan span = {.change = change,
-                     .from = (unsigned int)(statement_word_from(args->text, word) - args->text),
-                     .to = (unsigned int)(statement_word_end(args->text + args->length, word) - args->text)};
-    // the key stands after other words of the line, and a blank is before it
-    const int out = (change == NEST_CHANGE_PARENT) && (args->edit->parent == NULL);
-    span.from = out ? (key->from - 1u) : span.from;
-    return span;
-}
-
-// the value, the parent or the name of the change `change` onto the line
-static void nest_value_put(const GameNestLineCfg *args, unsigned int change)
-{
-    if (change < GAME_TOOL_VALUES)
-    {
-        statement_value_put(args->out, args->edit->value[change]);
-    }
-    else if (change == NEST_CHANGE_NAME)
-    {
-        statement_name_put(args->out, args->edit->name);
-    }
-    else if (args->edit->parent != NULL)
-    {
-        statement_name_put(args->out, args->edit->parent);
-    }
-}
-
-// The spans of the changes whose words the line has into `spans`, in the order of the text. The answer is their count
-static unsigned int nest_spans(const GameNestLineCfg *args, const Reddo2dGameKey *keys, NestSpan *spans)
-{
-    unsigned int count = 0u;
-    unsigned int past = 0u;
-    for (unsigned int turn = 0u; turn < NEST_CHANGES; turn += 1u)
-    {
-        unsigned int next = NEST_CHANGES;
-        for (unsigned int change = 0u; change < NEST_CHANGES; change += 1u)
-        {
-            const Reddo2dGameKey *const key = &keys[s_rows[change]];
-            const int goes = nest_changes(args->edit, change) && (key->at != REDDO2D_NONE) && (key->at > past);
-            next = (goes && ((next == NEST_CHANGES) || (key->at < keys[s_rows[next]].at))) ? change : next;
-        }
-        if (next != NEST_CHANGES)
-        {
-            spans[count] = nest_span(args, &keys[s_rows[next]], next);
-            count += 1u;
-            past = keys[s_rows[next]].at;
-        }
-    }
-    return count;
-}
-
-// the place past the last word of the line whose words are the `count` keys at `keys`
-static unsigned int nest_last(const GameNestLineCfg *args, const Reddo2dGameKey *keys, unsigned int count)
-{
-    unsigned int last = 0u;
-    for (unsigned int row = 0u; row < count; row += 1u)
-    {
-        const int given = keys[row].at != REDDO2D_NONE;
-        const StatementWord word = {args->text + (given ? keys[row].at : 0u), keys[row].length};
-        // the end of a word is inside the text, whose length is an unsigned int
-        const unsigned int past =
-            given ? (unsigned int)(statement_word_end(args->text + args->length, word) - args->text) : 0u;
-        last = (past > last) ? past : last;
-    }
-    return last;
-}
-
-// the key `key` with the blanks round it onto `out`
-static void nest_key_put(VerbaLinea *out, const char *key)
-{
-    mmgr_line_ch(out, ' ');
-    mmgr_line_put(out, key);
-    mmgr_line_ch(out, ' ');
-}
-
-static unsigned int game_nest_line_end(const GameNestLineCfg *args)
-{
-    const char *const start = args->text + args->at;
-    const char *const end =
-        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = start, .cap = args->length - args->at, .byte = '\n');
-    // the end is inside the text, whose length is an unsigned int
-    return (end != NULL) ? (unsigned int)(end - args->text) : args->length;
-}
-
-static int game_nest_line_put(const GameNestLineCfg *args)
-{
-    const unsigned int begin = (args->game != NULL) ? args->game->placements[args->index].at : args->at;
-    Reddo2dGameKey keys[REDDO2D_GAME_KEYS];
-    unsigned int count = 0u;
-    const int reads = (begin < args->length) &&
-                      (EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = args->text, .length = args->length,
-                                  .at = begin, .keys_out = keys, .keys_count_out = &count) == REDDO2D_READ);
-    // a line of another statement stands there after an edit that the editor did not read yet
-    if (!reads || (count != (NEST_PLACES + REDDO2D_PLACEMENT_KEYS)) || (keys[s_rows[GAME_TOOL_Y]].at == REDDO2D_NONE))
-    {
-        return 0;
-    }
-    NestSpan spans[NEST_CHANGES];
-    const unsigned int spans_count = nest_spans(args, keys, spans);
-    unsigned int at = begin;
-    for (unsigned int span = 0u; span < spans_count; span += 1u)
-    {
-        mmgr_line_put_n(args->out, args->text + at, spans[span].from - at);
-        nest_value_put(args, spans[span].change);
-        at = spans[span].to;
-    }
-    const unsigned int last = nest_last(args, keys, count);
-    mmgr_line_put_n(args->out, args->text + at, last - at);
-    if ((args->edit->name != NULL) && (keys[NEST_NAME].at == REDDO2D_NONE))
-    {
-        nest_key_put(args->out, keys[NEST_NAME].key);
-        statement_name_put(args->out, args->edit->name);
-    }
-    if ((args->edit->parented != 0u) && (args->edit->parent != NULL) && (keys[NEST_PARENT].at == REDDO2D_NONE))
-    {
-        nest_key_put(args->out, keys[NEST_PARENT].key);
-        statement_name_put(args->out, args->edit->parent);
-    }
-    // the place across and the place down are words of each line
-    for (unsigned int value = GAME_TOOL_XSCALE; value < GAME_TOOL_VALUES; value += 1u)
-    {
-        if (nest_changes(args->edit, value) && (keys[s_rows[value]].at == REDDO2D_NONE))
-        {
-            nest_key_put(args->out, keys[s_rows[value]].key);
-            nest_value_put(args, value);
-        }
-    }
-    const unsigned int end =
-        EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = args->length, .at = begin);
-    mmgr_line_put_n(args->out, args->text + last, end - last);
-    return 1;
-}
-
-static void game_nest_line_moved(const GameNestLineCfg *args)
-{
-    const Reddo2dTransform *const now = args->now;
-    const Reddo2dTransform *const before = args->before;
-    const embed_i32 values[GAME_TOOL_VALUES] = {now->x, now->y, now->xscale, now->yscale, now->angle};
-    const embed_i32 old[GAME_TOOL_VALUES] = {before->x, before->y, before->xscale, before->yscale, before->angle};
-    for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
-    {
-        args->edit_out->value[value] = (double)values[value] / 65536.0;
-        const double change = args->edit_out->value[value] - ((double)old[value] / 65536.0);
-        args->edit_out->written |= (arith_abs(change) >= NEST_LEAST) ? (1u << value) : 0u;
-    }
-}
-
-static int game_nest_line_named(const GameNestLineCfg *args)
-{
-    const Reddo2dGame *const game = args->game;
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->base, .cap = REDDO2D_CHAIN_BYTES);
-    const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->base, .cap = length, .byte = '.');
-    const char *const link = (dot != NULL) ? (dot + 1) : args->base;
-    const size_t letters = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = link, .cap = REDDO2D_CHAIN_BYTES);
-    // The greatest number after the link and a `_` among the names of the instances, and whether one has the link
-    // alone. A number past the count of the instances cannot be in the way of a number up to that count
-    unsigned long long greatest = 0ULL;
-    int free = 1;
-    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
-    {
-        const char *const name = game->placements[at].name;
-        const int begins =
-            EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = link, .bytes = (embed_word)letters) == 0;
-        free = free && !(begins && (name[letters] == '\0'));
-        if (begins && (name[letters] == '_'))
-        {
-            unsigned long long end = 0ULL;
-            const unsigned long long size =
-                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
-            const unsigned long long number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = name,
-                                                         .at = letters + 1u, .size = size, .end = &end);
-            const int counts = (end == size) && (number <= game->count.placements);
-            greatest = (counts && (number > greatest)) ? number : greatest;
-        }
-    }
-    VerbaLinea line = mmgr_line_over(args->name_out, REDDO2D_CHAIN_BYTES);
-    mmgr_line_put(&line, link);
-    if (!free)
-    {
-        mmgr_line_ch(&line, '_');
-        mmgr_line_decimal(&line, greatest + 1ULL, 1u);
-    }
-    return mmgr_line_finish(&line) != 0u;
-}
-
 // The lines that a write of a place moves (game_editor.h). Each top goes to a group, and a group
 // is the children of one parent. A drag has one group, and the places among the siblings have one for each parent.
 //
 // A group whose children keep their order moves no line. A parent stands before its children in the text, and thus each
 // walk goes over the instances one time
-
-// The group of the instances with no parent. Each other group has the place of its parent
-#define ORDER_ROOM REDDO2D_INSTANCES
 
 // A group. `before` is the child that the tops go before, and REDDO2D_NONE puts them after `last`, the last line of the
 // other children or that of the parent. `seen` is 1 after a top of the group in the walk, and `passed` after `before`.
@@ -7084,12 +5162,6 @@ static OrderGroup s_groups[REDDO2D_INSTANCES + 1u];
 
 // the group that each line which moves goes to
 static unsigned int s_goes[REDDO2D_INSTANCES];
-
-// the group of the parent `parent`
-static unsigned int order_group(unsigned int parent)
-{
-    return (parent != REDDO2D_NONE) ? parent : ORDER_ROOM;
-}
 
 static unsigned int game_nest_marked(const GameNestCfg *args)
 {
@@ -7134,7 +5206,7 @@ static void order_grouped(const GameNestCfg *args)
     s_groups[ORDER_ROOM] = (OrderGroup){.before = REDDO2D_NONE, .last = REDDO2D_NONE};
     if (args->own == GAME_NEST_OWN_NONE)
     {
-        s_groups[order_group(args->parent)].before = args->before;
+        s_groups[game_order_group(args->parent)].before = args->before;
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -7142,7 +5214,7 @@ static void order_grouped(const GameNestCfg *args)
         {
             continue;
         }
-        OrderGroup *const group = &s_groups[order_group(game->placements[at].parent)];
+        OrderGroup *const group = &s_groups[game_order_group(game->placements[at].parent)];
         const int first = (args->own == GAME_NEST_OWN_FIRST) && (group->before == REDDO2D_NONE);
         group->before = first ? at : group->before;
         group->last = at;
@@ -7162,14 +5234,14 @@ static void order_changed(const GameNestCfg *args)
         if (s_order.top[at] != 0u)
         {
             const int stays = (args->own != GAME_NEST_OWN_NONE) || (up == args->parent);
-            s_goes[at] = order_group(stays ? up : args->parent);
+            s_goes[at] = game_order_group(stays ? up : args->parent);
             OrderGroup *const group = &s_groups[s_goes[at]];
             group->changes = (!stays || (group->passed != 0u)) ? 1u : group->changes;
             group->seen = stays ? 1u : group->seen;
         }
         else if (s_order.below[at] == 0u)
         {
-            OrderGroup *const group = &s_groups[order_group(up)];
+            OrderGroup *const group = &s_groups[game_order_group(up)];
             group->passed = (at == group->before) ? 1u : group->passed;
             group->changes = ((group->passed == 0u) && (group->seen != 0u)) ? 1u : group->changes;
         }
@@ -7372,10 +5444,6 @@ static void game_options_switched(const R2dSceneOptionsCfg *args)
 #define PICKS_NONE 1u
 #define PICKS_CHILDREN 2u
 #define PICKS_INVERTED 3u
-#define PICKS_COMMANDS 4u
-
-static const char *const s_picks_commands[PICKS_COMMANDS] = {"select-all", "deselect-all", "select-children",
-                                                             "invert-selection"};
 
 // 1 where the row `row` of all rows is an instance
 static int picks_instance(unsigned int row)
@@ -7467,17 +5535,6 @@ int r2d_game_picks_joined(const R2dGamePicksCfg *args)
     return picks_joined(game_tree_shown(args->at), args->how);
 }
 
-// 1 where the row `read` is in the selection, as `chosen` gives it, with no selected row over it. `top` is the depth of
-// the last such row, and a depth past each row for none. The rows below it come next, each of them deeper. Thus a walk
-// over the rows needs no memory
-static int picks_top(const R2dGameTreeRow *read, int chosen, unsigned int *top)
-{
-    *top = (read->depth <= *top) ? REDDO2D_NONE : *top;
-    const int is = chosen && (*top == REDDO2D_NONE);
-    *top = is ? read->depth : *top;
-    return is;
-}
-
 // the row of the instance `index` among all rows, or REDDO2D_NONE
 static unsigned int picks_row(unsigned int index)
 {
@@ -7503,7 +5560,7 @@ void r2d_game_picks_marked(const R2dGamePicksCfg *args)
     for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
     {
         const R2dGameTreeRow *const read = game_tree_at(at);
-        const int below = !picks_top(read, read->chosen != 0u, &top) && (top != REDDO2D_NONE);
+        const int below = !game_picks_top(read, read->chosen != 0u, &top) && (top != REDDO2D_NONE);
         if (picks_instance(at) && (read->index < args->count))
         {
             args->tops_out[read->index] = (read->chosen != 0u) ? 1u : (below ? 2u : 0u);
@@ -7535,7 +5592,7 @@ unsigned int r2d_game_picks_count(const R2dGamePicksCfg *args)
     for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
     {
         const R2dGameTreeRow *const read = game_tree_at(at);
-        const int is = picks_top(read, read->chosen != 0u, &top);
+        const int is = game_picks_top(read, read->chosen != 0u, &top);
         count += (args->tops ? is : (read->chosen != 0u)) ? 1u : 0u;
     }
     return count;
@@ -7563,7 +5620,7 @@ void r2d_game_picks_tops(const R2dGamePicksCfg *args)
     {
         const R2dGameTreeRow *const read = game_tree_at(at);
         const int chosen = (read->chosen != 0u) && !(args->heads && (read->index == args->index));
-        if (picks_top(read, chosen, &top) && (read->index < args->count))
+        if (game_picks_top(read, chosen, &top) && (read->index < args->count))
         {
             args->tops_out[read->index] = 1u;
         }
@@ -7581,26 +5638,9 @@ int r2d_game_picks_activated(const R2dGamePicksCfg *args)
     return 1;
 }
 
-// the place of the command `name` among the commands, PICKS_COMMANDS where it is none of them
-static unsigned int picks_command(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < PICKS_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_picks_commands[at], .other = name,
-                                                .cap = REDDO2D_CHAIN_BYTES))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-int r2d_game_picks_named(const R2dGamePicksCfg *args)
-{
-    return picks_command(args->name) < PICKS_COMMANDS;
-}
-
 int r2d_game_picks_offered(const R2dGamePicksCfg *args)
 {
-    const unsigned int command = picks_command(args->name);
+    const unsigned int command = game_picks_command(args->name);
     if (command == PICKS_NONE)
     {
         return (game_tree_at(0u) != NULL) && (game_tree_active() != 0u);
@@ -7623,13 +5663,13 @@ int r2d_game_picks_commanded(const R2dGamePicksCfg *args)
     {
         return 0;
     }
-    const unsigned int command = picks_command(args->name);
+    const unsigned int command = game_picks_command(args->name);
     unsigned int top = REDDO2D_NONE;
     for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
     {
         R2dGameTreeRow *const row = game_tree_at(at);
         const int before = row->chosen != 0u;
-        const int below = !picks_top(row, before, &top) && (top != REDDO2D_NONE);
+        const int below = !game_picks_top(row, before, &top) && (top != REDDO2D_NONE);
         const int left = (command == PICKS_CHILDREN) ? (before || below) : ((command == PICKS_INVERTED) && !before);
         row->chosen = (picks_instance(at) && ((command == PICKS_ALL) || left)) ? 1u : 0u;
     }
@@ -7643,57 +5683,6 @@ int r2d_game_picks_commanded(const R2dGamePicksCfg *args)
 
 // The scale and the turn of an instance in the game editor (game_editor.h). The matrix is the matrix of
 // the scene (scene_internal.h). It works in doubles, and each answer rounds to its nearest whole number
-
-// the radians of a degree
-#define PLACE_RADIANS (ARITH_PI / 180.0)
-
-// The most of a place in 16.16 and of a way in pixels. A frame shows far less, and the sum of some of them fits
-#define PLACE_MOST 1.0e15
-#define PLACE_PIXELS_MOST 1.0e9
-
-// a value of the game in 16.16 as a double
-static double place_value(embed_i32 value)
-{
-    return (double)value / 65536.0;
-}
-
-static void game_place_of(const GamePlaceCfg *args)
-{
-    const Reddo2dTransform *const frame = args->frame;
-    const double across = place_value(frame->xscale);
-    const double down = place_value(frame->yscale);
-    const double turn = place_value(frame->angle) * PLACE_RADIANS;
-    // the way down has the skew too
-    const double rise = turn + (place_value(frame->shear) * PLACE_RADIANS);
-    *args->place_out = (GamePlace){
-        {across * arith_cos(turn), down * arith_sin(rise), -across * arith_sin(turn), down * arith_cos(rise)}};
-}
-
-static void game_place_out(const GamePlaceCfg *args)
-{
-    const double *const way = args->place->way;
-    const double x = (way[0] * args->own_x) + (way[1] * args->own_y);
-    const double y = (way[2] * args->own_x) + (way[3] * args->own_y);
-    args->way_out[0] = arith_round_whole(arith_clamp(x, -PLACE_MOST, PLACE_MOST));
-    args->way_out[1] = arith_round_whole(arith_clamp(y, -PLACE_MOST, PLACE_MOST));
-}
-
-static void game_place_back(const GamePlaceCfg *args)
-{
-    const double *const way = args->place->way;
-    const double area = (way[0] * way[3]) - (way[1] * way[2]);
-    args->pixels_out[0] = 0;
-    args->pixels_out[1] = 0;
-    if (!((area > 0.0) || (area < 0.0)))
-    {
-        return;
-    }
-    const double x = ((way[3] * args->x) - (way[1] * args->y)) / area;
-    const double y = ((way[0] * args->y) - (way[2] * args->x)) / area;
-    // the clamp keeps each way inside an int
-    args->pixels_out[0] = (int)arith_round_whole(arith_clamp(x, -PLACE_PIXELS_MOST, PLACE_PIXELS_MOST));
-    args->pixels_out[1] = (int)arith_round_whole(arith_clamp(y, -PLACE_PIXELS_MOST, PLACE_PIXELS_MOST));
-}
 
 // The play of the game editor (game_editor.h), with the calls of the editor that turn it (game_editor.h).
 // Its state is one static record, as that of the 2D profiler is (game_editor.c)
@@ -7825,64 +5814,6 @@ static int game_play_again(const GamePlayCfg *args)
 // The pose of an instance in the room, and the ways along its axes (game_editor.h). The module takes no
 // memory
 
-// the least area of two axes of the length 1 that go along two ways
-#define POSE_AREA_LEAST 1.0e-9
-
-// a value of the game in 16.16 as a double
-static double pose_value(long long value)
-{
-    return (double)value / 65536.0;
-}
-
-static void game_pose_turning(GamePose *pose)
-{
-    pose->cosine = arith_cos(pose->angle / GAME_POSE_DEGREES);
-    pose->sine = arith_sin(pose->angle / GAME_POSE_DEGREES);
-    pose->rise_cosine = arith_cos((pose->angle + pose->shear) / GAME_POSE_DEGREES);
-    pose->rise_sine = arith_sin((pose->angle + pose->shear) / GAME_POSE_DEGREES);
-}
-
-static void game_pose_turned(const GamePose *pose, double x, double y, double out[2])
-{
-    out[0] = (x * pose->cosine) + (y * pose->sine);
-    out[1] = (y * pose->cosine) - (x * pose->sine);
-}
-
-static void game_pose_back(const GamePose *pose, double x, double y, double out[2])
-{
-    out[0] = (x * pose->cosine) - (y * pose->sine);
-    out[1] = (y * pose->cosine) + (x * pose->sine);
-}
-
-static void game_pose_skewed(const GamePose *pose, double x, double y, double out[2])
-{
-    out[0] = (x * pose->cosine) + (y * pose->rise_sine);
-    out[1] = (y * pose->rise_cosine) - (x * pose->sine);
-}
-
-static void game_pose_out(const GamePose *pose, double x, double y, double out[2])
-{
-    game_pose_skewed(pose, x * pose->scale[0], y * pose->scale[1], out);
-}
-
-static void game_pose_in(const GamePose *pose, double x, double y, double out[2])
-{
-    const double area = (pose->cosine * pose->rise_cosine) + (pose->sine * pose->rise_sine);
-    const int flat = arith_abs(area) < POSE_AREA_LEAST;
-    out[0] = flat ? 0.0 : (((x * pose->rise_cosine) - (y * pose->rise_sine)) / area);
-    out[1] = flat ? 0.0 : (((y * pose->cosine) + (x * pose->sine)) / area);
-}
-
-static void game_pose_corner(const GamePose *pose, unsigned int corner, double out[2])
-{
-    const int right = (corner == 1u) || (corner == 2u);
-    const int low = corner >= 2u;
-    double way[2];
-    game_pose_out(pose, pose->box[right ? 2 : 0], pose->box[low ? 3 : 1], way);
-    out[0] = pose->place[0] + way[0];
-    out[1] = pose->place[1] + way[1];
-}
-
 static int game_pose_lives(const GamePoseCfg *args)
 {
     Reddo2dTransform frame;
@@ -7904,10 +5835,10 @@ static int game_pose_read(const GamePoseCfg *args)
                                  : REDDO2D_NONE;
     const unsigned int sprite = (row != REDDO2D_NONE) ? world->sprite[row] : world->object_sprite[placement->object];
     GamePose *const pose = args->pose_out;
-    *pose = (GamePose){.place = {pose_value(frame.x), pose_value(frame.y)},
-                       .scale = {pose_value(frame.xscale), pose_value(frame.yscale)},
-                       .angle = pose_value(frame.angle),
-                       .shear = pose_value(frame.shear)};
+    *pose = (GamePose){.place = {game_pose_value(frame.x), game_pose_value(frame.y)},
+                       .scale = {game_pose_value(frame.xscale), game_pose_value(frame.yscale)},
+                       .angle = game_pose_value(frame.angle),
+                       .shear = game_pose_value(frame.shear)};
     game_pose_turning(pose);
     pose->middle[0] = pose->place[0];
     pose->middle[1] = pose->place[1];
@@ -7917,10 +5848,10 @@ static int game_pose_read(const GamePoseCfg *args)
     }
     const Reddo2dSprite *const drawn = &world->sprites[sprite];
     pose->boxed = (drawn->right > drawn->left) && (drawn->bottom > drawn->top);
-    pose->box[0] = pose_value(drawn->left);
-    pose->box[1] = pose_value(drawn->top);
-    pose->box[2] = pose_value(drawn->right);
-    pose->box[3] = pose_value(drawn->bottom);
+    pose->box[0] = game_pose_value(drawn->left);
+    pose->box[1] = game_pose_value(drawn->top);
+    pose->box[2] = game_pose_value(drawn->right);
+    pose->box[3] = game_pose_value(drawn->bottom);
     if (pose->boxed && args->center)
     {
         double way[2];
@@ -7939,13 +5870,6 @@ static int game_pose_read(const GamePoseCfg *args)
 
 // the rows: each time of a profile, then each count
 #define GAME_PROFILE_ROWS (REDDO2D_PROFILE_TIMES + REDDO2D_PROFILE_COUNTS)
-
-// the nanoseconds of the last digit of a time, a hundredth of a millisecond, and the count of them in a millisecond
-#define GAME_PROFILE_DIGIT_NS 10000ULL
-#define GAME_PROFILE_DIGITS 100ULL
-
-// the bytes of a time or a count as text: 20 digits at most, the point, two more digits and the 0 at the end
-#define GAME_PROFILE_NUMBER_BYTES 24u
 
 // The profiler. First whether it is open, and whether the Stats of the Game are on. Then the ring of the frames, the
 // place of the next frame and the count of the frames in the ring. Then the frame that the steps and the draw fill.
@@ -8059,24 +5983,6 @@ static unsigned int profile_charted(void)
     return (s_profiler.selected != R2D_GAME_EDITOR_NONE) ? s_profiler.selected : REDDO2D_PROFILE_FRAME;
 }
 
-// `value` of the row `row` as text into the GAME_PROFILE_NUMBER_BYTES of `text`: a time in milliseconds, or a count
-static void profile_number(unsigned int row, unsigned long long value, char *text)
-{
-    VerbaLinea line = mmgr_line_over(text, GAME_PROFILE_NUMBER_BYTES);
-    if (row < REDDO2D_PROFILE_TIMES)
-    {
-        const unsigned long long digits = value / GAME_PROFILE_DIGIT_NS;
-        mmgr_line_decimal(&line, digits / GAME_PROFILE_DIGITS, 1u);
-        mmgr_line_ch(&line, '.');
-        mmgr_line_decimal(&line, digits % GAME_PROFILE_DIGITS, 2u);
-    }
-    else
-    {
-        mmgr_line_decimal(&line, value, 1u);
-    }
-    (void)mmgr_line_finish(&line);
-}
-
 static int game_profile_row(const GameProfileCfg *args)
 {
     if (args->index >= GAME_PROFILE_ROWS)
@@ -8085,9 +5991,9 @@ static int game_profile_row(const GameProfileCfg *args)
     }
     char last[GAME_PROFILE_NUMBER_BYTES];
     char most[GAME_PROFILE_NUMBER_BYTES];
-    profile_number(args->index, (s_profiler.count != 0u) ? profile_value(args->index, s_profiler.count - 1u) : 0ULL,
-                   last);
-    profile_number(args->index, profile_most(args->index), most);
+    game_profile_number(args->index,
+                        (s_profiler.count != 0u) ? profile_value(args->index, s_profiler.count - 1u) : 0ULL, last);
+    game_profile_number(args->index, profile_most(args->index), most);
     R2dGameEditorRow *const out = args->row_out;
     *out = (R2dGameEditorRow){.key = command_line_message(s_profile_names[args->index]),
                               .kind = R2D_GAME_EDITOR_ROW_PROFILE};
@@ -8216,38 +6122,6 @@ int r2d_game_region_boxed(const R2dGameRegionCfg *args)
     return 1;
 }
 
-// 1 where a line across the way `x`, `y` parts the four points of `one` from the four points of `other`
-static int region_parted(int one[4][2], int other[4][2], long long x, long long y)
-{
-    long long least[2] = {0LL, 0LL};
-    long long most[2] = {0LL, 0LL};
-    for (unsigned int at = 0u; at < 4u; at += 1u)
-    {
-        const long long reach[2] = {(one[at][0] * x) + (one[at][1] * y), (other[at][0] * x) + (other[at][1] * y)};
-        for (unsigned int side = 0u; side < 2u; side += 1u)
-        {
-            least[side] = ((at == 0u) || (reach[side] < least[side])) ? reach[side] : least[side];
-            most[side] = ((at == 0u) || (reach[side] > most[side])) ? reach[side] : most[side];
-        }
-    }
-    return (most[0] < least[1]) || (most[1] < least[0]);
-}
-
-// 1 where the box of four corners `corner` touches the rectangle `box`. Two shapes with no dent are apart only where a
-// line along a side of one of them parts them
-static int region_touches(int corner[4][2], const int box[4])
-{
-    int square[4][2] = {{box[0], box[1]}, {box[2], box[1]}, {box[2], box[3]}, {box[0], box[3]}};
-    int parted = region_parted(corner, square, 1LL, 0LL) || region_parted(corner, square, 0LL, 1LL);
-    for (unsigned int side = 0u; side < 2u; side += 1u)
-    {
-        const long long across = (long long)corner[side + 1u][0] - corner[side][0];
-        const long long down = (long long)corner[side + 1u][1] - corner[side][1];
-        parted = parted || region_parted(corner, square, -down, across);
-    }
-    return !parted;
-}
-
 // 1 where the instance `index` shows in the Scene. The place of its handle goes into `handle`, and its box into `gizmo`
 static int region_shows(const R2dGameRegionCfg *args, unsigned int index, R2dGameEditorHandle *handle,
                         R2dSceneGizmo *gizmo)
@@ -8267,7 +6141,7 @@ static int region_has(const R2dGameRegionCfg *args, unsigned int index, const in
     {
         return 0;
     }
-    return gizmo.boxed ? region_touches(gizmo.corner, box)
+    return gizmo.boxed ? game_region_touches(gizmo.corner, box)
                        : ((handle.x >= box[0]) && (handle.x <= box[2]) && (handle.y >= box[1]) && (handle.y <= box[3]));
 }
 
@@ -8377,22 +6251,6 @@ static int rename_edited(const void *context, unsigned int at, GameNestEdit *edi
     return (!named || rename_named(args, at, s_rename.own)) && (!parented || rename_named(args, up, s_rename.parent));
 }
 
-// The number after the new name and a `_` in the name `own`, 0 where it has none. `letters` is the length of the new
-// name. A number past `most` does not count
-static unsigned long long rename_number(const char *own, const char *name, size_t letters, unsigned int most)
-{
-    if ((EMBED_CALL(memor.cmp, MemoriaCfg, .src = own, .other = name, .bytes = (embed_word)letters) != 0) ||
-        (own[letters] != '_'))
-    {
-        return 0ULL;
-    }
-    unsigned long long end = 0ULL;
-    const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = own, .cap = REDDO2D_CHAIN_BYTES);
-    const unsigned long long number =
-        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = own, .at = letters + 1u, .size = size, .end = &end);
-    return ((end == size) && (number <= most)) ? number : 0ULL;
-}
-
 // The instances that get a name, and the number after each of their names. The numbers begin past those that the other
 // names have. The answer is REDDO2D_READ, or REDDO2D_TWICE where another instance has the name
 static unsigned int rename_numbered(const GameRenameCfg *args)
@@ -8410,7 +6268,7 @@ static unsigned int rename_numbered(const GameRenameCfg *args)
         const char *const own = game->placements[at].name;
         twice = twice || (!takes && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = args->name,
                                                .cap = REDDO2D_CHAIN_BYTES));
-        const unsigned long long number = takes ? 0ULL : rename_number(own, args->name, letters, count);
+        const unsigned long long number = takes ? 0ULL : game_rename_number(own, args->name, letters, count);
         greatest = (number > greatest) ? number : greatest;
     }
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -8460,39 +6318,9 @@ static unsigned int game_rename_written(const GameRenameCfg *args)
 
 // One replace of a span of the text of a game (game_editor.h)
 
-static int game_replace_sent(const GameReplaceCfg *args)
-{
-    const GameReplace *const replace = args->replace;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = args->each,
-                     .context = args->context);
-    if (!replace->ready)
-    {
-        return 0;
-    }
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = replace->put,
-                                .length = replace->length,
-                                .from = {replace->from_line, replace->from_column},
-                                .to = {replace->to_line, replace->to_column},
-                                .drag = args->drag};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
-                      .err_msg = &err_msg) != 0;
-}
-
 // The sections of the inspector of the game editor (game_editor.h). The sections are a static table
 // at a bound that the build proves, as the rows of the inspector are (game_editor.c). Each kind has one section at
 // most, thus the count of the kinds bounds the table. A row that stands alone is a head statement with no line
-
-// a section: its kind, the place of its first row, and the text of its head with its bytes
-typedef struct
-{
-    unsigned int kind;
-    unsigned int first;
-    char text[R2D_GAME_SECTION_BYTES];
-    unsigned int length;
-} GameSection;
 
 // The sections and their count, then the count of the rows of the inspector. Last, 1 for each kind whose section
 // hides its rows
@@ -8506,16 +6334,10 @@ typedef struct
 
 static GameSections s_sections;
 
-// 1 where the section has a head, else 0
-static unsigned int sections_headed(const GameSection *section)
-{
-    return (section->kind != R2D_GAME_SECTION_NONE) ? 1u : 0u;
-}
-
 // 1 where the section has a head and hides its rows, else 0
 static unsigned int sections_closed(const GameSection *section)
 {
-    return (sections_headed(section) != 0u) ? s_sections.closed[section->kind] : 0u;
+    return (game_sections_headed(section) != 0u) ? s_sections.closed[section->kind] : 0u;
 }
 
 // the count of the rows of the section at the place `index`, on show or not
@@ -8530,7 +6352,7 @@ static unsigned int sections_rows(unsigned int index)
 static unsigned int sections_shown(unsigned int index)
 {
     const GameSection *const section = &s_sections.sections[index];
-    return sections_headed(section) + ((sections_closed(section) != 0u) ? 0u : sections_rows(index));
+    return game_sections_headed(section) + ((sections_closed(section) != 0u) ? 0u : sections_rows(index));
 }
 
 void r2d_game_sections_cleared(const R2dGameSectionsCfg *args)
@@ -8588,7 +6410,7 @@ int r2d_game_sections_line(const R2dGameSectionsCfg *args)
         return 0;
     }
     const GameSection *const section = &s_sections.sections[index];
-    const unsigned int headed = sections_headed(section);
+    const unsigned int headed = game_sections_headed(section);
     const int head = (headed != 0u) && (left == 0u);
     *args->line_out = (R2dGameSectionLine){.head = head ? 1u : 0u,
                                            .index = head ? index : (section->first + left - headed),
@@ -8601,7 +6423,7 @@ int r2d_game_sections_line(const R2dGameSectionsCfg *args)
 
 void r2d_game_sections_turned(const R2dGameSectionsCfg *args)
 {
-    if ((args->index >= s_sections.count) || (sections_headed(&s_sections.sections[args->index]) == 0u))
+    if ((args->index >= s_sections.count) || (game_sections_headed(&s_sections.sections[args->index]) == 0u))
     {
         return;
     }
@@ -8609,7 +6431,7 @@ void r2d_game_sections_turned(const R2dGameSectionsCfg *args)
     s_sections.closed[s_sections.sections[args->index].kind] = closed;
     for (unsigned int index = 0u; args->every && (index < s_sections.count); index += 1u)
     {
-        if (sections_headed(&s_sections.sections[index]) != 0u)
+        if (game_sections_headed(&s_sections.sections[index]) != 0u)
         {
             s_sections.closed[s_sections.sections[index].kind] = closed;
         }
@@ -8630,41 +6452,6 @@ int r2d_game_sections_shows(const R2dGameSectionsCfg *args)
 // The shapes of the game editor (game_editor.h). The points of a shape come from the read of the game,
 // each with the place of its line. The place of a point copies the place of the scene (scene_light.c). The drag copies
 // the drag of an instance, and the changes of the text go through game_editor.c
-
-// The shapes of the selection. First the first point and the count of the points of its light, and whether the light
-// is a mesh. Then the first point and the count of the points of its caster. Then the place of its light and of its
-// instance in 16.16 of the room. Last, the scale and the turn of the instance
-typedef struct
-{
-    unsigned int lamp_first;
-    unsigned int lamp_count;
-    unsigned int mesh;
-    unsigned int caster_first;
-    unsigned int caster_count;
-    long long light_x;
-    long long light_y;
-    long long place_x;
-    long long place_y;
-    GamePlace way;
-} GameShapes;
-
-// A point of the shapes. First its own place and its place in the room, each in 16.16. Then its line and the place of
-// its line in the text. Then the point at the other end of its edge, and whether the point is of a mesh. Then the
-// count of the points of its shape. Last, its origin in the room: the place of its light or of its instance
-typedef struct
-{
-    embed_i32 own_x;
-    embed_i32 own_y;
-    long long room_x;
-    long long room_y;
-    unsigned int line;
-    unsigned int at;
-    unsigned int next;
-    unsigned int mesh;
-    unsigned int count;
-    long long origin_x;
-    long long origin_y;
-} GameShapePoint;
 
 // The selected point, R2D_GAME_EDITOR_NONE for none. Then whether a press holds it, and whether its drag wrote the
 // text. Last, the place of the press on the frame, and the own place of the point at the press in 16.16
@@ -8726,73 +6513,11 @@ static unsigned int shapes_of(const GameShapeCfg *args, GameShapes *shapes)
     return shapes->lamp_count + shapes->caster_count;
 }
 
-// The point `index` of `shapes` of `game` into `point`. 1, or 0 where there is no such point. The edge of a mesh point
-// goes round its triangle. The edge of each other point goes to the next point of its shape, the last to the first
-static int shape_point(const Reddo2dGame *game, const GameShapes *shapes, unsigned int index, GameShapePoint *point)
-{
-    long long way[2];
-    if (index < shapes->lamp_count)
-    {
-        const Reddo2dLightPoint *const from = &game->light_points[shapes->lamp_first + index];
-        game_place_out(&(GamePlaceCfg){.place = &shapes->way, .own_x = from->x, .own_y = from->y, .way_out = way});
-        const unsigned int corner = index % 3u;
-        const unsigned int next = (shapes->mesh != 0u) ? ((index - corner) + ((corner + 1u) % 3u))
-                                                       : (((index + 1u) < shapes->lamp_count) ? (index + 1u) : 0u);
-        *point = (GameShapePoint){.own_x = from->x,
-                                  .own_y = from->y,
-                                  .room_x = shapes->light_x + way[0],
-                                  .room_y = shapes->light_y + way[1],
-                                  .line = from->line,
-                                  .at = from->at,
-                                  .next = next,
-                                  .mesh = shapes->mesh,
-                                  .count = shapes->lamp_count,
-                                  .origin_x = shapes->light_x,
-                                  .origin_y = shapes->light_y};
-        return 1;
-    }
-    const unsigned int at = index - shapes->lamp_count;
-    if (at >= shapes->caster_count)
-    {
-        return 0;
-    }
-    const Reddo2dCasterPoint *const from = &game->caster_points[shapes->caster_first + at];
-    game_place_out(&(GamePlaceCfg){.place = &shapes->way, .own_x = from->x, .own_y = from->y, .way_out = way});
-    *point = (GameShapePoint){.own_x = from->x,
-                              .own_y = from->y,
-                              .room_x = shapes->place_x + way[0],
-                              .room_y = shapes->place_y + way[1],
-                              .line = from->line,
-                              .at = from->at,
-                              .next = ((at + 1u) < shapes->caster_count) ? (index + 1u) : shapes->lamp_count,
-                              .count = shapes->caster_count,
-                              .origin_x = shapes->place_x,
-                              .origin_y = shapes->place_y};
-    return 1;
-}
-
-// the point `index` of the shapes of the selection on the frame into `framed`. 1, or 0 where there is no such point
-static int shape_framed(const GameShapeCfg *args, const GameShapes *shapes, unsigned int index,
-                        R2dGameEditorPoint *framed)
-{
-    GameShapePoint point;
-    if (!shape_point(args->game, shapes, index, &point))
-    {
-        return 0;
-    }
-    *framed = (R2dGameEditorPoint){.x = game_lens_across(&args->lens, point.room_x),
-                                   .y = game_lens_down(&args->lens, point.room_y),
-                                   .line = point.line,
-                                   .next = point.next,
-                                   .mesh = point.mesh};
-    return 1;
-}
-
 // the selected point of the shapes of the selection into `point`. 1, or 0 where the selection has no selected point
 static int shape_selected(const GameShapeCfg *args, GameShapes *shapes, GameShapePoint *point)
 {
     return (s_shape.selected != R2D_GAME_EDITOR_NONE) && (shapes_of(args, shapes) != 0u) &&
-           shape_point(args->game, shapes, s_shape.selected, point);
+           game_shape_point_at(args->game, shapes, s_shape.selected, point);
 }
 
 static void game_shape_cleared(const GameShapeCfg *args)
@@ -8813,108 +6538,34 @@ static void game_shape_read(const GameShapeCfg *args)
 static int game_shape_point(const GameShapeCfg *args)
 {
     GameShapes shapes;
-    return (shapes_of(args, &shapes) != 0u) && shape_framed(args, &shapes, args->index, args->point_out);
-}
-
-// the square of the distance from `x`, `y` to the edge from `from` to `to`, in the pixels of the window
-static long long shape_edge_distance(int x, int y, const R2dGameEditorPoint *from, const R2dGameEditorPoint *to)
-{
-    const long long across = (long long)to->x - from->x;
-    const long long down = (long long)to->y - from->y;
-    const long long length = (across * across) + (down * down);
-    const long long along = (((long long)x - from->x) * across) + (((long long)y - from->y) * down);
-    const long long kept = (along < 0LL) ? 0LL : ((along > length) ? length : along);
-    const long long near_x = from->x + ((length != 0LL) ? ((across * kept) / length) : 0LL);
-    const long long near_y = from->y + ((length != 0LL) ? ((down * kept) / length) : 0LL);
-    return ((x - near_x) * (x - near_x)) + ((y - near_y) * (y - near_y));
-}
-
-// the nearest of the `count` points of `shapes` to the press inside the grip, R2D_GAME_EDITOR_NONE for none
-static unsigned int shape_nearest(const GameShapeCfg *args, const GameShapes *shapes, unsigned int count)
-{
-    unsigned int nearest = R2D_GAME_EDITOR_NONE;
-    long long least = (long long)R2D_GAME_EDITOR_GRIP * R2D_GAME_EDITOR_GRIP;
-    for (unsigned int index = 0u; index < count; index += 1u)
-    {
-        R2dGameEditorPoint point;
-        (void)shape_framed(args, shapes, index, &point);
-        const long long across = (long long)point.x - args->x;
-        const long long down = (long long)point.y - args->y;
-        const long long distance = (across * across) + (down * down);
-        nearest = (distance <= least) ? index : nearest;
-        least = (distance <= least) ? distance : least;
-    }
-    return nearest;
-}
-
-// The first point of the `count` points of `shapes` outside a mesh whose edge lies inside half the grip of the press.
-// R2D_GAME_EDITOR_NONE for none
-static unsigned int shape_edge(const GameShapeCfg *args, const GameShapes *shapes, unsigned int count)
-{
-    const long long reach = (long long)(R2D_GAME_EDITOR_GRIP / 2) * (R2D_GAME_EDITOR_GRIP / 2);
-    for (unsigned int index = 0u; index < count; index += 1u)
-    {
-        R2dGameEditorPoint from;
-        R2dGameEditorPoint to;
-        (void)shape_framed(args, shapes, index, &from);
-        const int edged = (from.mesh == 0u) && shape_framed(args, shapes, from.next, &to);
-        if (edged && (shape_edge_distance(args->x, args->y, &from, &to) <= reach))
-        {
-            return index;
-        }
-    }
-    return R2D_GAME_EDITOR_NONE;
-}
-
-// The point of the press `args` added after the point `edge` of `shapes`. Its own place is the press from the origin
-// of that point, back through the scale and the turn of the instance. 1 where the view took it
-static int shape_added(const GameShapeCfg *args, const GameShapes *shapes, unsigned int edge)
-{
-    GameShapePoint point;
-    if (!shape_point(args->game, shapes, edge, &point))
-    {
-        return 0;
-    }
-    GameShapeCfg added = *args;
-    added.at = point.at;
-    added.line = point.line;
-    added.place_x = 0LL;
-    added.place_y = 0LL;
-    int back[2];
-    game_place_back(&(GamePlaceCfg){.place = &shapes->way,
-                                    .x = args->x - game_lens_across(&args->lens, point.origin_x),
-                                    .y = args->y - game_lens_down(&args->lens, point.origin_y),
-                                    .pixels_out = back});
-    added.x = back[0];
-    added.y = back[1];
-    return game_shape_added(&added);
+    return (shapes_of(args, &shapes) != 0u) && game_shape_framed(args, &shapes, args->index, args->point_out);
 }
 
 static int game_shape_near(const GameShapeCfg *args)
 {
     GameShapes shapes;
     const unsigned int count = shapes_of(args, &shapes);
-    return shape_nearest(args, &shapes, count) != R2D_GAME_EDITOR_NONE;
+    return game_shape_nearest(args, &shapes, count) != R2D_GAME_EDITOR_NONE;
 }
 
 static int game_shape_pressed(const GameShapeCfg *args)
 {
     GameShapes shapes;
     const unsigned int count = shapes_of(args, &shapes);
-    const unsigned int nearest = shape_nearest(args, &shapes, count);
+    const unsigned int nearest = game_shape_nearest(args, &shapes, count);
     GameShapePoint point;
-    if ((nearest != R2D_GAME_EDITOR_NONE) && shape_point(args->game, &shapes, nearest, &point))
+    if ((nearest != R2D_GAME_EDITOR_NONE) && game_shape_point_at(args->game, &shapes, nearest, &point))
     {
         s_shape = (GameShape){nearest, 1u, 0u, args->x, args->y, point.own_x, point.own_y};
         return 1;
     }
     game_shape_cleared(args);
-    const unsigned int edge = shape_edge(args, &shapes, count);
+    const unsigned int edge = game_shape_edge(args, &shapes, count);
     if (edge == R2D_GAME_EDITOR_NONE)
     {
         return 0;
     }
-    s_shape.selected = shape_added(args, &shapes, edge) ? (edge + 1u) : R2D_GAME_EDITOR_NONE;
+    s_shape.selected = game_shape_point_added(args, &shapes, edge) ? (edge + 1u) : R2D_GAME_EDITOR_NONE;
     return 1;
 }
 
@@ -8996,181 +6647,8 @@ static void game_shape_shown(const GameShapeCfg *args)
 // the call that reads the text, then goes to the view as one replace. The replace copies the write of the inspector
 // (game_editor.c)
 
-// the bytes of a new line of a point: its statement and its owner, its place, and the gaps
-#define GAME_SHAPE_LINE_BYTES ((2u * REDDO2D_CHAIN_BYTES) + R2D_GAME_EDITOR_LINE_BYTES)
-
-// A change of the text, laid against a line inside the call that reads the text. First the place of the line, and the
-// place of a point in whole pixels of the game. Then the text that goes in, and the span that it replaces
-typedef struct
-{
-    unsigned int at;
-    long long x;
-    long long y;
-    char put[GAME_SHAPE_LINE_BYTES];
-    GameReplace replace;
-} GameShapeEntry;
-
-// the bytes that part the words of a line
-static const char s_shape_gaps[] = " \t\r";
-
-// the bytes of the run of gaps at the start of the `bytes` bytes at `text`
-static size_t shape_gap(const char *text, size_t bytes)
-{
-    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_shape_gaps,
-                      .other_cap = sizeof(s_shape_gaps) - 1u);
-}
-
-// the bytes of the word at the start of the `bytes` bytes at `text`
-static size_t shape_word(const char *text, size_t bytes)
-{
-    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_shape_gaps,
-                      .other_cap = sizeof(s_shape_gaps) - 1u);
-}
-
-// the bytes of the line at the start of the `bytes` bytes at `text`, without its end
-static size_t shape_line_bytes(const char *text, size_t bytes)
-{
-    const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = bytes, .byte = '\n');
-    // the end of a line is inside the text, after its start
-    return (end != NULL) ? (size_t)(end - text) : bytes;
-}
-
-// The change of `args` laid against its line: the place of the line in the text, and its new place in whole pixels
-static GameShapeEntry shape_entry(const GameShapeCfg *args)
-{
-    return (GameShapeEntry){.at = args->at,
-                            .x = args->place_x + game_lens_whole(&args->lens, args->x),
-                            .y = args->place_y + game_lens_whole(&args->lens, args->y),
-                            .replace = {.from_line = (unsigned long long)args->line - 1ULL,
-                                        .to_line = (unsigned long long)args->line - 1ULL}};
-}
-
-// the change `entry` read against the text of the view `key` by `each`, then sent as one replace with the drag `drag`
-static int shape_sent(const char *key, GameShapeEntry *entry, void (*each)(const EachTextLengthCfg *args),
-                      unsigned int drag)
-{
-    entry->replace.put = entry->put;
-    return game_replace_sent(
-        &(GameReplaceCfg){.key = key, .each = each, .context = entry, .replace = &entry->replace, .drag = drag});
-}
-
-// The new place of a point laid against its line, inside the call that reads the text. The line holds
-// its statement and its owner, then x and y. The span from x to y takes the new place
-static void shape_place_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the change of the drag
-    GameShapeEntry *const entry = (GameShapeEntry *)args->context;
-    if (entry->at >= args->length)
-    {
-        return;
-    }
-    const char *const line = args->text + entry->at;
-    const size_t bytes = shape_line_bytes(line, (size_t)(args->length - entry->at));
-    size_t at = shape_word(line, bytes);
-    at += shape_gap(line + at, bytes - at);
-    at += shape_word(line + at, bytes - at);
-    at += shape_gap(line + at, bytes - at);
-    const size_t from = at;
-    at += shape_word(line + at, bytes - at);
-    at += shape_gap(line + at, bytes - at);
-    at += shape_word(line + at, bytes - at);
-    VerbaLinea put = mmgr_line_over(entry->put, GAME_SHAPE_LINE_BYTES);
-    mmgr_line_decimal_signed(&put, entry->x);
-    mmgr_line_ch(&put, ' ');
-    mmgr_line_decimal_signed(&put, entry->y);
-    entry->replace.length = mmgr_line_finish(&put);
-    entry->replace.from_column = game_inspector_units(line, from);
-    entry->replace.to_column = game_inspector_units(line, at);
-    entry->replace.ready = ((at - from) != entry->replace.length) ||
-                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + from, .other = entry->put,
-                                       .bytes = (embed_word)entry->replace.length) != 0);
-}
-
-// The new line of a point after the line of the change, inside the call that reads the text. It takes the statement and
-// the owner of that line, then the place of the change. It goes at the end of that line
-static void shape_add_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the change of the press
-    GameShapeEntry *const entry = (GameShapeEntry *)args->context;
-    if (entry->at >= args->length)
-    {
-        return;
-    }
-    const char *const line = args->text + entry->at;
-    const size_t bytes = shape_line_bytes(line, (size_t)(args->length - entry->at));
-    size_t names = shape_word(line, bytes);
-    names += shape_gap(line + names, bytes - names);
-    names += shape_word(line + names, bytes - names);
-    VerbaLinea put = mmgr_line_over(entry->put, GAME_SHAPE_LINE_BYTES);
-    mmgr_line_ch(&put, '\n');
-    mmgr_line_put_n(&put, line, names);
-    mmgr_line_ch(&put, ' ');
-    mmgr_line_decimal_signed(&put, entry->x);
-    mmgr_line_ch(&put, ' ');
-    mmgr_line_decimal_signed(&put, entry->y);
-    entry->replace.length = mmgr_line_finish(&put);
-    entry->replace.from_column = game_inspector_units(line, bytes);
-    entry->replace.to_column = entry->replace.from_column;
-    entry->replace.ready = 1;
-}
-
-// The line of a point taken out, inside the call that reads the text. A line with an end takes its end with it. The
-// last line of a text with no end takes the end of the line before it
-static void shape_cut_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the change of the key
-    GameShapeEntry *const entry = (GameShapeEntry *)args->context;
-    if ((entry->at >= args->length) || (entry->at == 0u))
-    {
-        return;
-    }
-    const char *const line = args->text + entry->at;
-    const size_t rest = (size_t)(args->length - entry->at);
-    const size_t bytes = shape_line_bytes(line, rest);
-    entry->replace.length = 0ULL;
-    entry->replace.from_column = 0ULL;
-    entry->replace.to_column = 0ULL;
-    entry->replace.ready = 1;
-    if (bytes < rest)
-    {
-        entry->replace.to_line = entry->replace.from_line + 1ULL;
-        return;
-    }
-    const char *const before =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = args->text, .cap = entry->at - 1u, .byte = '\n');
-    // the end of the line before lies inside the text, before the line
-    const size_t start = (before != NULL) ? ((size_t)(before - args->text) + 1u) : 0u;
-    entry->replace.from_line -= 1ULL;
-    entry->replace.from_column = game_inspector_units(args->text + start, (entry->at - 1u) - start);
-    entry->replace.to_column = game_inspector_units(line, bytes);
-}
-
-static int game_shape_placed(const GameShapeCfg *args)
-{
-    GameShapeEntry entry = shape_entry(args);
-    return (args->line != 0u) && shape_sent(args->key, &entry, shape_place_read, args->drag);
-}
-
-static int game_shape_added(const GameShapeCfg *args)
-{
-    GameShapeEntry entry = shape_entry(args);
-    return (args->line != 0u) && shape_sent(args->key, &entry, shape_add_read, VIEW_DRAG_NONE);
-}
-
-static int game_shape_cut(const GameShapeCfg *args)
-{
-    GameShapeEntry entry = shape_entry(args);
-    return (args->line != 0u) && shape_sent(args->key, &entry, shape_cut_read, VIEW_DRAG_NONE);
-}
-
 // The model of the grid and the snaps (game_editor.h). The state is one static record, as that of the tools
 // (game_editor.c). A turn goes counterclockwise and y goes down, as there
-
-// the degrees of a radian
-#define SNAP_DEGREES (180.0 / ARITH_PI)
-
-// the bytes of the name of a command, with the 0 at the end
-#define SNAP_NAME_BYTES 48u
 
 // the bounds of a value of the grid
 typedef struct
@@ -9183,20 +6661,6 @@ typedef struct
 static const SnapBound s_bounds[R2D_SNAP_VALUES] = {
     {0.125, 32767.0}, {0.125, 32767.0}, {0.125, 32767.0},    {0.125, 32767.0},    {0.01, 360.0},
     {0.0001, 1000.0}, {0.0, 1.0},       {-32767.0, 32767.0}, {-32767.0, 32767.0}, {-360.0, 360.0}};
-
-// the commands, in the order of game_editor.h
-static const char *const s_snap_commands[R2D_SNAP_COMMANDS] = {"grid-and-snap-settings",
-                                                               "toggle-snapping",
-                                                               "push-to-grid",
-                                                               "align-to-grid",
-                                                               "increase-grid-size",
-                                                               "decrease-grid-size",
-                                                               "move-grid-to-handle-position",
-                                                               "move-grid-to-active-object-position",
-                                                               "align-grid-to-handle-rotation",
-                                                               "align-grid-to-active-object-rotation",
-                                                               "reset-grid-to-world",
-                                                               "apply-last-custom-grid"};
 
 // the state: the switches and the values, the last custom place and turn, and whether the grid has the size of the game
 typedef struct
@@ -9277,126 +6741,6 @@ static void game_snap_begun(const GameSnapCfg *args)
     s_snap.snap.value[R2D_SNAP_STEP_Y] = s_snap.snap.value[R2D_SNAP_GRID_Y] / 2.0;
 }
 
-static unsigned int game_snap_command(const GameSnapCfg *args)
-{
-    unsigned int at = 0u;
-    while ((at < R2D_SNAP_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->name,
-                                                   .other = s_snap_commands[at], .cap = SNAP_NAME_BYTES))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
-// `value` on the nearest multiple of `size`, which is above 0
-static double snap_nearest(double value, double size)
-{
-    return arith_round(value / size) * size;
-}
-
-// the two axes of the grid as ways of one pixel into `axes`, the axis across first
-static void snap_axes(double axes[2][2])
-{
-    const double turn = s_snap.snap.value[R2D_SNAP_TURN] / SNAP_DEGREES;
-    axes[0][0] = arith_cos(turn);
-    axes[0][1] = -arith_sin(turn);
-    axes[1][0] = -axes[0][1];
-    axes[1][1] = axes[0][0];
-}
-
-// the place `x`, `y` of the room along the axis `axis` of the grid, from the place of the grid
-static double snap_along(const double axis[2], double x, double y)
-{
-    return ((x - s_snap.snap.value[R2D_SNAP_PLACE_X]) * axis[0]) +
-           ((y - s_snap.snap.value[R2D_SNAP_PLACE_Y]) * axis[1]);
-}
-
-static void game_snap_pushed(const GameSnapCfg *args)
-{
-    double axes[2][2];
-    snap_axes(axes);
-    args->way[0] = 0.0;
-    args->way[1] = 0.0;
-    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
-    {
-        const double along = snap_along(axes[axis], args->from[0], args->from[1]);
-        const double moved = (((args->parts >> axis) & 1u) != 0u)
-                                 ? (snap_nearest(along, s_snap.snap.value[R2D_SNAP_GRID_X + axis]) - along)
-                                 : 0.0;
-        args->way[0] += moved * axes[axis][0];
-        args->way[1] += moved * axes[axis][1];
-    }
-}
-
-// The way of a drag along one axis, `direction`, put on the lines of the grid that the axis crosses the most straight.
-// The gizmo thus stays on its axis
-static void snap_gridded(const GameSnapCfg *args, const double direction[2])
-{
-    double axes[2][2];
-    snap_axes(axes);
-    const double across = (direction[0] * axes[0][0]) + (direction[1] * axes[0][1]);
-    const double down = (direction[0] * axes[1][0]) + (direction[1] * axes[1][1]);
-    const unsigned int axis = (arith_abs(across) >= arith_abs(down)) ? 0u : 1u;
-    const double along = snap_along(axes[axis], args->from[0] + args->way[0], args->from[1] + args->way[1]);
-    const double rest = snap_nearest(along, s_snap.snap.value[R2D_SNAP_GRID_X + axis]) - along;
-    // the greater of the two shares of a way of one pixel is 0.7 or more, and thus never 0
-    const double length = rest / ((axis == 0u) ? across : down);
-    args->way[0] += length * direction[0];
-    args->way[1] += length * direction[1];
-}
-
-static int game_snap_moved(const GameSnapCfg *args)
-{
-    const int gridded = s_snap.snap.on[R2D_SNAP_GRIDDED] && args->aligned && !args->stepped;
-    const int stepped = args->stepped || s_snap.snap.on[R2D_SNAP_STEPPED] || s_snap.snap.on[R2D_SNAP_GRIDDED];
-    const double axes[2][2] = {{args->axis[0], args->axis[1]}, {-args->axis[1], args->axis[0]}};
-    if (gridded && (args->parts == 3u))
-    {
-        const double place[2] = {args->from[0] + args->way[0], args->from[1] + args->way[1]};
-        double rest[2];
-        GameSnapCfg pushed = *args;
-        pushed.from = place;
-        pushed.way = rest;
-        game_snap_pushed(&pushed);
-        args->way[0] += rest[0];
-        args->way[1] += rest[1];
-        return 1;
-    }
-    if (gridded)
-    {
-        snap_gridded(args, axes[((args->parts & 1u) != 0u) ? 0u : 1u]);
-        return 1;
-    }
-    if (!stepped)
-    {
-        return 0;
-    }
-    double way[2] = {0.0, 0.0};
-    for (unsigned int axis = 0u; axis < 2u; axis += 1u)
-    {
-        const double along = (args->way[0] * axes[axis][0]) + (args->way[1] * axes[axis][1]);
-        const double length =
-            (((args->parts >> axis) & 1u) != 0u) ? snap_nearest(along, s_snap.snap.value[R2D_SNAP_STEP_X + axis]) : 0.0;
-        way[0] += length * axes[axis][0];
-        way[1] += length * axes[axis][1];
-    }
-    args->way[0] = way[0];
-    args->way[1] = way[1];
-    return 1;
-}
-
-static double game_snap_turn(const GameSnapCfg *args)
-{
-    const int on = args->stepped || s_snap.snap.on[R2D_SNAP_TURNED];
-    return on ? snap_nearest(args->amount, s_snap.snap.value[R2D_SNAP_ANGLE]) : args->amount;
-}
-
-static double game_snap_scale(const GameSnapCfg *args)
-{
-    const int on = args->stepped || s_snap.snap.on[R2D_SNAP_SCALED];
-    return on ? snap_nearest(args->amount, s_snap.snap.value[R2D_SNAP_SCALE]) : args->amount;
-}
-
 static void game_snap_carried(const GameSnapCfg *args)
 {
     if (args->parts != 0u)
@@ -9437,58 +6781,17 @@ static void game_snap_custom(const GameSnapCfg *args)
 // the first words of the lines
 #define STATE_TOOL "tool"
 #define STATE_CAMERA "camera"
-#define STATE_SNAP "snap"
 #define STATE_OPTIONS "options"
 #define STATE_EYES "eyes"
 #define STATE_ROW "row"
-
-// the bytes of a line of a row: its word, its states and its identity, each with a blank or a line end after it
-#define STATE_ROW_BYTES 32ULL
-
-// the bytes of the other lines together, whose numbers are 35 at most
-#define STATE_HEAD_BYTES 2048ULL
-
-// the hex digits of an identity of 64 bits at most
-#define STATE_DIGITS 16u
-
-static unsigned long long game_state_room(const R2dSceneStateCfg *args)
-{
-    (void)args;
-    return STATE_HEAD_BYTES +
-           ((unsigned long long)EMBED_CALL(r2d_game_tree.states, R2dGameTreeCfg, .at = 0u) * STATE_ROW_BYTES);
-}
-
-// a blank and the number `value` onto `out`
-static void state_put(VerbaLinea *out, double value)
-{
-    mmgr_line_put(out, " ");
-    statement_value_put(out, value);
-}
-
-// the line of Grid and Snap onto `out`: its switches but that of the panel, and its values
-static void state_snap_put(VerbaLinea *out)
-{
-    R2dSceneSnap snap;
-    EMBED_CALL(r2d_scene_snap.read, R2dSceneSnapCfg, .snap_out = &snap);
-    mmgr_line_put(out, STATE_SNAP);
-    for (unsigned int at = 0u; at < R2D_SNAP_OPEN; at += 1u)
-    {
-        state_put(out, (double)snap.on[at]);
-    }
-    for (unsigned int at = 0u; at < R2D_SNAP_VALUES; at += 1u)
-    {
-        state_put(out, snap.value[at]);
-    }
-    mmgr_line_put(out, "\n");
-}
 
 static void game_state_written(const R2dSceneStateCfg *args)
 {
     VerbaLinea *const out = args->out;
     mmgr_line_put(out, STATE_TOOL);
-    state_put(out, (double)EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u));
-    state_put(out, (double)EMBED_CALL(r2d_scene_tool.centered, R2dSceneToolCfg, .tool = 0u));
-    state_put(out, (double)EMBED_CALL(r2d_scene_tool.global, R2dSceneToolCfg, .tool = 0u));
+    game_state_put(out, (double)EMBED_CALL(r2d_scene_tool.picked, R2dSceneToolCfg, .tool = 0u));
+    game_state_put(out, (double)EMBED_CALL(r2d_scene_tool.centered, R2dSceneToolCfg, .tool = 0u));
+    game_state_put(out, (double)EMBED_CALL(r2d_scene_tool.global, R2dSceneToolCfg, .tool = 0u));
     mmgr_line_put(out, "\n");
     long long x = 0LL;
     long long y = 0LL;
@@ -9497,22 +6800,22 @@ static void game_state_written(const R2dSceneStateCfg *args)
     {
         // a place of a room in 16.16 has 32 bits, which a double holds
         mmgr_line_put(out, STATE_CAMERA);
-        state_put(out, (double)x);
-        state_put(out, (double)y);
-        state_put(out, (double)zoom);
+        game_state_put(out, (double)x);
+        game_state_put(out, (double)y);
+        game_state_put(out, (double)zoom);
         mmgr_line_put(out, "\n");
     }
-    state_snap_put(out);
+    game_state_snap_put(out);
     mmgr_line_put(out, STATE_OPTIONS);
     for (unsigned int at = 0u; at < R2D_OPTIONS; at += 1u)
     {
-        state_put(out, (double)EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = at));
+        game_state_put(out, (double)EMBED_CALL(r2d_scene_options.on, R2dSceneOptionsCfg, .at = at));
     }
     mmgr_line_put(out, "\n");
     R2dGameTreeEyes eyes;
     EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
     mmgr_line_put(out, STATE_EYES);
-    state_put(out, (double)eyes.opened);
+    game_state_put(out, (double)eyes.opened);
     mmgr_line_put(out, "\n");
     R2dGameTreeState state;
     for (unsigned int row = 0u; EMBED_CALL(r2d_game_tree.state, R2dGameTreeCfg, .at = row, .state_out = &state) != 0;
@@ -9529,54 +6832,6 @@ static void game_state_written(const R2dSceneStateCfg *args)
     }
 }
 
-// The `count` numbers after the first word of `words` into `value`. 1, or 0 where the line has another count or a word
-// that is no number
-static int state_numbers(const StatementWord *words, unsigned int words_count, double *value, unsigned int count)
-{
-    int reads = words_count == (count + 1u);
-    for (unsigned int at = 0u; reads && (at < count); at += 1u)
-    {
-        reads = statement_number(words[at + 1u], &value[at]) == REDDO2D_READ;
-    }
-    return reads;
-}
-
-// the switches and the values of Grid and Snap put back
-static void state_snap_read(const double *value)
-{
-    R2dSceneSnap snap;
-    EMBED_CALL(r2d_scene_snap.read, R2dSceneSnapCfg, .snap_out = &snap);
-    for (unsigned int at = 0u; at < R2D_SNAP_OPEN; at += 1u)
-    {
-        if ((value[at] > 0.0) != (snap.on[at] != 0))
-        {
-            EMBED_CALL(r2d_scene_snap.switched, R2dSceneSnapCfg, .at = at);
-        }
-    }
-    for (unsigned int at = 0u; at < R2D_SNAP_VALUES; at += 1u)
-    {
-        EMBED_CALL(r2d_scene_snap.valued, R2dSceneSnapCfg, .at = at, .value = value[R2D_SNAP_OPEN + at]);
-    }
-}
-
-// the tool, and Center and Global, put back
-static void state_tool_read(const double *value)
-{
-    if ((value[0] >= 0.0) && (value[0] < (double)R2D_SCENE_TOOLS))
-    {
-        // the number is one of the six tools, as tested
-        EMBED_CALL(r2d_scene_tool.used, R2dSceneToolCfg, .tool = (unsigned int)value[0]);
-    }
-    if ((value[1] > 0.0) != (EMBED_CALL(r2d_scene_tool.centered, R2dSceneToolCfg, .tool = 0u) != 0))
-    {
-        EMBED_CALL(r2d_scene_tool.centering, R2dSceneToolCfg, .tool = 0u);
-    }
-    if ((value[2] > 0.0) != (EMBED_CALL(r2d_scene_tool.global, R2dSceneToolCfg, .tool = 0u) != 0))
-    {
-        EMBED_CALL(r2d_scene_tool.globalizing, R2dSceneToolCfg, .tool = 0u);
-    }
-}
-
 // A line of the state that is no row, put back. A line of another word or of other numbers changes nothing
 static void state_line_read(StatementLine line)
 {
@@ -9587,21 +6842,21 @@ static void state_line_read(StatementLine line)
     {
         return;
     }
-    if (statement_word_is(words[0], STATE_TOOL) && state_numbers(words, count, value, 3u))
+    if (statement_word_is(words[0], STATE_TOOL) && game_state_numbers(words, count, value, 3u))
     {
-        state_tool_read(value);
+        game_state_tool_read(value);
     }
-    else if (statement_word_is(words[0], STATE_CAMERA) && state_numbers(words, count, value, 3u))
+    else if (statement_word_is(words[0], STATE_CAMERA) && game_state_numbers(words, count, value, 3u))
     {
         game_camera_placed(&(GameCameraCfg){.place = value});
     }
     else if (statement_word_is(words[0], STATE_SNAP) &&
-             state_numbers(words, count, value, R2D_SNAP_OPEN + R2D_SNAP_VALUES))
+             game_state_numbers(words, count, value, R2D_SNAP_OPEN + R2D_SNAP_VALUES))
     {
-        state_snap_read(value);
+        game_state_snap_read(value);
     }
     else if (statement_word_is(words[0], STATE_OPTIONS) && (count <= (R2D_OPTIONS + 1u)) &&
-             state_numbers(words, count, value, count - 1u))
+             game_state_numbers(words, count, value, count - 1u))
     {
         // a line with fewer numbers leaves each switch past them as it is
         for (unsigned int at = 0u; at < (count - 1u); at += 1u)
@@ -9612,7 +6867,7 @@ static void state_line_read(StatementLine line)
             }
         }
     }
-    else if (statement_word_is(words[0], STATE_EYES) && state_numbers(words, count, value, 1u))
+    else if (statement_word_is(words[0], STATE_EYES) && game_state_numbers(words, count, value, 1u))
     {
         R2dGameTreeEyes eyes;
         EMBED_CALL(r2d_game_tree.eyes, R2dGameTreeCfg, .eyes_out = &eyes);
@@ -9621,26 +6876,6 @@ static void state_line_read(StatementLine line)
             EMBED_CALL(r2d_game_tree.opened, R2dGameTreeCfg, .at = 0u);
         }
     }
-}
-
-// The line of a row into `state`. 1, or 0 where its states or its identity do not read
-static int state_row_read(StatementLine line, R2dGameTreeState *state)
-{
-    StatementWord words[REDDO2D_WORDS];
-    unsigned int count = 0u;
-    double bits = 0.0;
-    if ((statement_words_split(line.text, line.length, words, &count) != REDDO2D_READ) || (count != 3u) ||
-        (statement_number(words[1], &bits) != REDDO2D_READ) || (bits < 0.0) ||
-        (bits > (double)R2D_GAME_TREE_STATE_BITS) || (words[2].length > STATE_DIGITS))
-    {
-        return 0;
-    }
-    unsigned long long end = 0ULL;
-    // the number of the states is a few bits, as tested
-    *state = (R2dGameTreeState){.id = EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = words[2].text, .at = 0ULL,
-                                                 .size = words[2].length, .end = &end),
-                                .bits = (unsigned int)bits};
-    return end == words[2].length;
 }
 
 static void game_state_read(const R2dSceneStateCfg *args)
@@ -9672,7 +6907,7 @@ static void game_state_read(const R2dSceneStateCfg *args)
     {
         const StatementLine line = statement_line(args->text, args->length, at);
         at = line.next;
-        count += (statement_begins(line, STATE_ROW) && state_row_read(line, &states[count])) ? 1u : 0u;
+        count += (statement_begins(line, STATE_ROW) && game_state_row_read(line, &states[count])) ? 1u : 0u;
     }
     EMBED_CALL(r2d_game_tree.stated, R2dGameTreeCfg, .states = states, .count = count);
     g_platform_guard->buf_release(states, g_game_editor_owner);
@@ -9684,16 +6919,6 @@ static void game_state_read(const R2dSceneStateCfg *args)
 //
 // The serials have the shape of the tables of the play. There is one for each atlas, one for each map, and one for
 // each tileset of each map. A view that is not open gives the serial 0
-
-// The serial of the view of each text file of a play. These are each atlas, each map, each tileset of each map, and
-// the file of a refusal
-typedef struct
-{
-    unsigned long long atlases[REDDO2D_MAPS];
-    unsigned long long maps[REDDO2D_MAPS];
-    unsigned long long tilesets[REDDO2D_MAPS][REDDO2D_MAP_TILESETS];
-    unsigned long long refused;
-} GameTextsSerials;
 
 // The texts of the editor: the top of the tree and whether the editor found it. Then the serials of the last read, and
 // the path of its refusal, empty where the play runs
@@ -9744,105 +6969,17 @@ static void game_texts_begun(const GameTextsCfg *args)
                                                                                                                   : 0u;
 }
 
-static int game_texts_key(const GameTextsCfg *args)
+// the top of the tree of the texts, or NULL where the editor did not find it
+static const char *texts_root(void)
 {
-    char full[PATH_MAX_LEN];
-    if ((s_texts.rooted == 0u) || !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
-                                              .path = args->path, .full = full, .capacity = sizeof(full)))
-    {
-        return 0;
-    }
-    char relative[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .path = full, .root = s_texts.root, .relative_out = relative);
-    VerbaLinea key = mmgr_line_over(args->key_out, GAME_TEXTS_KEY_BYTES);
-    mmgr_line_put(&key, VIEW_KEY_HEAD);
-    mmgr_line_put(&key, relative);
-    return mmgr_line_finish(&key) != 0u;
-}
-
-static int game_texts_opened(const GameTextsCfg *args)
-{
-    DocumentMarks marks;
-    if (!EMBED_CALL(game_texts_key, GameTextsCfg, .path = args->path, .key_out = args->key_out))
-    {
-        return 0;
-    }
-    if (document_marks(args->key_out, &marks))
-    {
-        return 1;
-    }
-    const size_t head = sizeof(VIEW_KEY_HEAD) - 1u;
-    const int shown = editor_view_displayed();
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const int opened = view_file_open(s_texts.root, args->key_out + head, GAME_TEXTS_VIEW_ROWS, GAME_TEXTS_VIEW_COLUMNS,
-                                      NULL, &err_msg);
-    if (shown >= 0)
-    {
-        // the place of a view on display is not negative, as checked
-        view_show(&(ViewAtCfg){.at = (unsigned int)shown});
-    }
-    return opened >= 0;
+    return (s_texts.rooted != 0u) ? s_texts.root : NULL;
 }
 
 static int game_texts_each(const char *path, void (*each)(const EachTextLengthCfg *args), void *context)
 {
     char key[GAME_TEXTS_KEY_BYTES];
-    return EMBED_CALL(game_texts_key, GameTextsCfg, .path = path, .key_out = key) &&
+    return EMBED_CALL(game_texts_key, GameTextsCfg, .path = path, .root = texts_root(), .key_out = key) &&
            EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = each, .context = context);
-}
-
-// the serial of the view of the file at the whole path `path`, 0 where no view of it is open
-static unsigned long long texts_serial(const char *path)
-{
-    char key[GAME_TEXTS_KEY_BYTES];
-    DocumentMarks marks;
-    return (EMBED_CALL(game_texts_key, GameTextsCfg, .path = path, .key_out = key) && document_marks(key, &marks))
-               ? marks.serial
-               : 0ULL;
-}
-
-// the serial of the view of the file `name` beside the file at the whole path `path`, 0 where no view of it is open
-static unsigned long long texts_beside(const char *path, const char *name)
-{
-    char beside[REDDO2D_MAP_PATH_BYTES];
-    return (EMBED_CALL(reddo2d_play.beside, Reddo2dPlayCfg, .path = path, .name = name, .path_out = beside) ==
-            REDDO2D_READ)
-               ? texts_serial(beside)
-               : 0ULL;
-}
-
-// The serials of the views of the files of `play` into `serials`, in the order that the play reads them. A kept
-// refusal gives the serial of the file of the refusal alone
-static void texts_serials(const Reddo2dPlay *play, GameTextsSerials *serials)
-{
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = serials, .val = 0, .bytes = sizeof(*serials));
-    if (s_texts.refused[0] != '\0')
-    {
-        serials->refused = texts_serial(s_texts.refused);
-        return;
-    }
-    const Reddo2dGame *const game = &play->game;
-    for (unsigned int file = 0u; file < game->count.atlases; file += 1u)
-    {
-        serials->atlases[file] = texts_beside(play->game_path, game->atlases[file].path);
-    }
-    for (unsigned int file = 0u; file < game->count.maps; file += 1u)
-    {
-        char map[REDDO2D_MAP_PATH_BYTES];
-        if (EMBED_CALL(reddo2d_play.beside, Reddo2dPlayCfg, .path = play->game_path, .name = game->maps[file].path,
-                       .path_out = map) != REDDO2D_READ)
-        {
-            continue;
-        }
-        serials->maps[file] = texts_serial(map);
-        const Reddo2dMap *const read = &play->maps[file];
-        for (unsigned int at = 0u; at < read->tilesets_count; at += 1u)
-        {
-            serials->tilesets[file][at] =
-                (read->tilesets[at].source[0] != '\0') ? texts_beside(map, read->tilesets[at].source) : 0ULL;
-        }
-    }
 }
 
 static void game_texts_kept(const GameTextsCfg *args)
@@ -9852,13 +6989,15 @@ static void game_texts_kept(const GameTextsCfg *args)
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_texts.refused, .src = args->path, .cap = PATH_MAX_LEN);
     }
-    texts_serials(args->play_read, &s_texts.kept);
+    game_texts_serials(&(GameTextsCfg){.root = texts_root(), .refused = s_texts.refused, .play_read = args->play_read},
+                       &s_texts.kept);
 }
 
 static int game_texts_changed(const GameTextsCfg *args)
 {
     GameTextsSerials now;
-    texts_serials(args->play_read, &now);
+    game_texts_serials(&(GameTextsCfg){.root = texts_root(), .refused = s_texts.refused, .play_read = args->play_read},
+                       &now);
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = &now, .other = &s_texts.kept, .bytes = sizeof(now)) != 0;
 }
 
@@ -9875,9 +7014,6 @@ static int game_tool_group_moved(const GameToolGroupCfg *args);
 
 // the part of the size of a gizmo that a drag of the middle of Scale adds to the scale at each pixel
 #define TOOL_SCALE_PIXEL 0.8
-
-// the reach outside a corner of the box where a drag turns the instance, in reaches of a press
-#define TOOL_CORNER 3
 
 // The tools: the tool of the Scene, and whether Center and Global are on. Then the drag: its part, whether it wrote,
 // and whether it moves a group. Then the place of the press, and the pose at the press. Then the place of the gizmo and
@@ -9974,39 +7110,6 @@ static int game_tool_placed(const GameToolCfg *args)
     return 1;
 }
 
-// the place `x`, `y` of the room on the frame into `out`
-static void tool_framed(const GameToolCfg *args, double x, double y, int out[2])
-{
-    // a place of the room is far inside a long long in 16.16, as the pose of the instance holds it
-    out[0] = game_lens_across(&args->lens, arith_round_whole(x * 65536.0));
-    out[1] = game_lens_down(&args->lens, arith_round_whole(y * 65536.0));
-}
-
-// The end of an axis of `length` pixels along the turn of `pose` into `out`. The axis goes across, or up where `up`
-// is 1. With `global` it goes along the room
-static void tool_axis(const R2dSceneGizmo *gizmo, const GamePose *pose, int length, int up, int global, int out[2])
-{
-    double way[2] = {up ? 0.0 : 1.0, up ? -1.0 : 0.0};
-    if (!global)
-    {
-        game_pose_turned(pose, way[0], way[1], way);
-    }
-    // an axis is a few hundred pixels long, far inside an int
-    out[0] = gizmo->x + (int)arith_round_whole(way[0] * (double)length);
-    out[1] = gizmo->y + (int)arith_round_whole(way[1] * (double)length);
-}
-
-// the corners of the box of `pose` on the frame into `gizmo`, where it has a box
-static void tool_cornered(const GameToolCfg *args, const GamePose *pose, R2dSceneGizmo *gizmo)
-{
-    for (unsigned int corner = 0u; (gizmo->boxed != 0) && (corner < 4u); corner += 1u)
-    {
-        double place[2];
-        game_pose_corner(pose, corner, place);
-        tool_framed(args, place[0], place[1], gizmo->corner[corner]);
-    }
-}
-
 static int game_tool_box(const GameToolCfg *args)
 {
     *args->gizmo_out = (R2dSceneGizmo){.tool = s_tool.tool};
@@ -10016,7 +7119,7 @@ static int game_tool_box(const GameToolCfg *args)
         return 0;
     }
     args->gizmo_out->boxed = pose.boxed;
-    tool_cornered(args, &pose, args->gizmo_out);
+    game_tool_cornered(args, &pose, args->gizmo_out);
     return 1;
 }
 
@@ -10030,7 +7133,7 @@ static int game_tool_gizmo(const GameToolCfg *args)
         return 0;
     }
     int middle[2];
-    tool_framed(args, pose.middle[0], pose.middle[1], middle);
+    game_tool_framed(args, pose.middle[0], pose.middle[1], middle);
     gizmo->x = middle[0];
     gizmo->y = middle[1];
     const int whole = s_tool.tool == R2D_SCENE_TOOL_TRANSFORM;
@@ -10039,60 +7142,14 @@ static int game_tool_gizmo(const GameToolCfg *args)
     const int scales = (whole && !s_tool.global) || (s_tool.tool == R2D_SCENE_TOOL_SCALE);
     // the parts of Transform stand past each other: its ring, then its axes, then the squares of its scale
     const int scaled = whole ? (args->size + (args->size / 4)) : args->size;
-    tool_axis(gizmo, &pose, moves ? args->size : 0, 0, s_tool.global, gizmo->across);
-    tool_axis(gizmo, &pose, moves ? args->size : 0, 1, s_tool.global, gizmo->up);
-    tool_axis(gizmo, &pose, scales ? scaled : 0, 0, 0, gizmo->wider);
-    tool_axis(gizmo, &pose, scales ? scaled : 0, 1, 0, gizmo->taller);
+    game_tool_axis(gizmo, &pose, moves ? args->size : 0, 0, s_tool.global, gizmo->across);
+    game_tool_axis(gizmo, &pose, moves ? args->size : 0, 1, s_tool.global, gizmo->up);
+    game_tool_axis(gizmo, &pose, scales ? scaled : 0, 0, 0, gizmo->wider);
+    game_tool_axis(gizmo, &pose, scales ? scaled : 0, 1, 0, gizmo->taller);
     gizmo->ring = turns ? (whole ? (args->size / 2) : args->size) : 0;
     gizmo->boxed = pose.boxed && (s_tool.tool == R2D_SCENE_TOOL_RECT);
-    tool_cornered(args, &pose, gizmo);
+    game_tool_cornered(args, &pose, gizmo);
     return 1;
-}
-
-// the distance from `x`, `y` to the line from `from` to `to`
-static double tool_distance(int x, int y, const int from[2], const int to[2])
-{
-    const double across = (double)to[0] - from[0];
-    const double down = (double)to[1] - from[1];
-    const double length = (across * across) + (down * down);
-    const double along = (((double)x - from[0]) * across) + (((double)y - from[1]) * down);
-    const double kept = (length > 0.0) ? arith_clamp(along / length, 0.0, 1.0) : 0.0;
-    return arith_hypot((double)x - (from[0] + (across * kept)), (double)y - (from[1] + (down * kept)));
-}
-
-// The part of the box of `gizmo` at `x`, `y`. A corner comes before an edge, and an edge before the inside. A place
-// just outside a corner turns the instance
-static unsigned int tool_box_grip(const R2dSceneGizmo *gizmo, int x, int y)
-{
-    static const unsigned int s_corners[4] = {0u, 2u, 8u, 6u};
-    static const unsigned int s_edges[4] = {1u, 5u, 7u, 3u};
-    int near = 0;
-    for (unsigned int corner = 0u; corner < 4u; corner += 1u)
-    {
-        const double away = tool_distance(x, y, gizmo->corner[corner], gizmo->corner[corner]);
-        if (away <= R2D_GAME_EDITOR_GRIP)
-        {
-            return R2D_SCENE_GRIP_BOX + s_corners[corner];
-        }
-        near = near || (away <= (R2D_GAME_EDITOR_GRIP * TOOL_CORNER));
-    }
-    int left = 0;
-    int right = 0;
-    for (unsigned int edge = 0u; edge < 4u; edge += 1u)
-    {
-        const int *const from = gizmo->corner[edge];
-        const int *const to = gizmo->corner[(edge + 1u) % 4u];
-        if (tool_distance(x, y, from, to) <= (R2D_GAME_EDITOR_GRIP / 2))
-        {
-            return R2D_SCENE_GRIP_BOX + s_edges[edge];
-        }
-        // the places of the frame stay inside R2D_GAME_EDITOR_FAR, and a product of two fits a long long
-        const long long side = (((long long)to[0] - from[0]) * ((long long)y - from[1])) -
-                               (((long long)to[1] - from[1]) * ((long long)x - from[0]));
-        left = left || (side < 0LL);
-        right = right || (side > 0LL);
-    }
-    return !(left && right) ? R2D_SCENE_GRIP_MIDDLE : (near ? R2D_SCENE_GRIP_TURN : R2D_SCENE_GRIP_NONE);
 }
 
 static unsigned int game_tool_grip(const GameToolCfg *args)
@@ -10106,10 +7163,10 @@ static unsigned int game_tool_grip(const GameToolCfg *args)
     }
     if (gizmo.boxed != 0)
     {
-        return tool_box_grip(&gizmo, args->x, args->y);
+        return game_tool_box_grip(&gizmo, args->x, args->y);
     }
     const int middle[2] = {gizmo.x, gizmo.y};
-    const double away = tool_distance(args->x, args->y, middle, middle);
+    const double away = game_tool_distance(args->x, args->y, middle, middle);
     if ((away <= R2D_GAME_EDITOR_GRIP) && (s_tool.tool != R2D_SCENE_TOOL_ROTATE))
     {
         return (s_tool.tool == R2D_SCENE_TOOL_SCALE) ? R2D_SCENE_GRIP_SCALE : R2D_SCENE_GRIP_PLANE;
@@ -10135,7 +7192,7 @@ static unsigned int game_tool_grip(const GameToolCfg *args)
     {
         const int drawn = (parts[part].to[0] != middle[0]) || (parts[part].to[1] != middle[1]) ||
                           (parts[part].from[0] != middle[0]) || (parts[part].from[1] != middle[1]);
-        if (drawn && (tool_distance(args->x, args->y, parts[part].from, parts[part].to) <= parts[part].reach))
+        if (drawn && (game_tool_distance(args->x, args->y, parts[part].from, parts[part].to) <= parts[part].reach))
         {
             return parts[part].grip;
         }
@@ -10173,19 +7230,6 @@ static void game_tool_taken(const GameToolCfg *args)
     s_tool.turned = 0.0;
 }
 
-// `angle` in degrees inside a half turn on each side
-static double tool_angle(double angle)
-{
-    return angle - (2.0 * GAME_POSE_HALF * arith_ceil((angle - GAME_POSE_HALF) / (2.0 * GAME_POSE_HALF)));
-}
-
-// the pixels `pixels` of the frame as a way of the room, with its part of a pixel
-static double tool_way(const GameToolCfg *args, double pixels)
-{
-    // a drag is a few thousand pixels, far inside a long long
-    return (double)game_lens_way(&args->lens, arith_round_whole(pixels)) / 65536.0;
-}
-
 // The instance moved by the drag to `value`: along one axis by whole pixels, or freely by whole pixels across and down.
 // A snap takes the way with its parts of a pixel, and puts it on the grid or on the increments
 static unsigned int tool_moved(const GameToolCfg *args, double value[GAME_TOOL_VALUES])
@@ -10196,7 +7240,7 @@ static unsigned int tool_moved(const GameToolCfg *args, double value[GAME_TOOL_V
     const int axis = (s_tool.grip == R2D_SCENE_GRIP_ACROSS) || (s_tool.grip == R2D_SCENE_GRIP_UP);
     // a drag is a few thousand pixels of the room, and a double holds each of them whole
     double way[2] = {(double)game_lens_whole(&args->lens, x), (double)game_lens_whole(&args->lens, y)};
-    double snapped[2] = {tool_way(args, x), tool_way(args, y)};
+    double snapped[2] = {game_tool_way(args, x), game_tool_way(args, y)};
     if (axis)
     {
         const int up = s_tool.grip == R2D_SCENE_GRIP_UP;
@@ -10210,12 +7254,13 @@ static unsigned int tool_moved(const GameToolCfg *args, double value[GAME_TOOL_V
         const double whole = (double)game_lens_whole(&args->lens, arith_round_whole(pixels));
         way[0] = along[0] * whole;
         way[1] = along[1] * whole;
-        snapped[0] = along[0] * tool_way(args, pixels);
-        snapped[1] = along[1] * tool_way(args, pixels);
+        snapped[0] = along[0] * game_tool_way(args, pixels);
+        snapped[1] = along[1] * game_tool_way(args, pixels);
     }
     const double across[2] = {s_tool.global ? 1.0 : start->cosine, s_tool.global ? 0.0 : -start->sine};
     const int turned = arith_abs(start->angle) > 0.0;
-    if (game_snap_moved(&(GameSnapCfg){.from = start->middle,
+    if (game_snap_moved(&(GameSnapCfg){.snap = &s_snap.snap,
+                                       .from = start->middle,
                                        .axis = across,
                                        .way = snapped,
                                        .parts = axis ? ((s_tool.grip == R2D_SCENE_GRIP_UP) ? 2u : 1u) : 3u,
@@ -10235,10 +7280,11 @@ static unsigned int tool_spun(const GameToolCfg *args, double value[GAME_TOOL_VA
 {
     const GamePose *const start = &s_tool.start;
     const double pointer = tool_pointer(args->x, args->y);
-    s_tool.turned += tool_angle(pointer - s_tool.pointer);
+    s_tool.turned += game_tool_angle(pointer - s_tool.pointer);
     s_tool.pointer = pointer;
-    const double turned_by = game_snap_turn(&(GameSnapCfg){.amount = s_tool.turned, .stepped = args->stepped});
-    const double angle = arith_round(tool_angle(start->angle + turned_by) * 100.0) / 100.0;
+    const double turned_by =
+        game_snap_turn(&(GameSnapCfg){.snap = &s_snap.snap, .amount = s_tool.turned, .stepped = args->stepped});
+    const double angle = arith_round(game_tool_angle(start->angle + turned_by) * 100.0) / 100.0;
     value[GAME_TOOL_ANGLE] = angle;
     const double turn = (angle - start->angle) / GAME_POSE_DEGREES;
     const GamePose turned = {.cosine = arith_cos(turn), .sine = arith_sin(turn)};
@@ -10269,7 +7315,7 @@ static unsigned int tool_scaled(double wide, double tall, double value[GAME_TOOL
 // the factor `factor` of a drag of Scale on its increments, where they are on
 static double tool_factor(const GameToolCfg *args, double factor)
 {
-    return game_snap_scale(&(GameSnapCfg){.amount = factor, .stepped = args->stepped});
+    return game_snap_scale(&(GameSnapCfg){.snap = &s_snap.snap, .amount = factor, .stepped = args->stepped});
 }
 
 // The scales by the drag of a part of Scale. A drag of an axis by its length doubles the scale
@@ -10298,10 +7344,14 @@ static unsigned int tool_boxed(const GameToolCfg *args, double value[GAME_TOOL_V
     const unsigned int side[2] = {part % 3u, part / 3u};
     double way[2];
     game_pose_in(start, (double)args->x - s_tool.pressed[0], (double)args->y - s_tool.pressed[1], way);
-    double steps[2] = {tool_way(args, way[0]), tool_way(args, way[1])};
+    double steps[2] = {game_tool_way(args, way[0]), game_tool_way(args, way[1])};
     // the box snaps to no line of the grid, and thus its axes count as those of a turned instance
-    const int snapped = game_snap_moved(&(GameSnapCfg){
-        .from = start->place, .axis = (const double[]){1.0, 0.0}, .way = steps, .parts = 3u, .stepped = args->stepped});
+    const int snapped = game_snap_moved(&(GameSnapCfg){.snap = &s_snap.snap,
+                                                       .from = start->place,
+                                                       .axis = (const double[]){1.0, 0.0},
+                                                       .way = steps,
+                                                       .parts = 3u,
+                                                       .stepped = args->stepped});
     double times[2] = {1.0, 1.0};
     double fixed[2] = {0.0, 0.0};
     for (unsigned int axis = 0u; axis < 2u; axis += 1u)
@@ -10329,17 +7379,6 @@ static unsigned int tool_boxed(const GameToolCfg *args, double value[GAME_TOOL_V
     value[GAME_TOOL_YSCALE] = start->scale[1] * times[1];
     return (1u << GAME_TOOL_X) | (1u << GAME_TOOL_Y) | ((side[0] != 1u) ? (1u << GAME_TOOL_XSCALE) : 0u) |
            ((side[1] != 1u) ? (1u << GAME_TOOL_YSCALE) : 0u);
-}
-
-// 1 where each value fits 16.16, which the read of the line holds a number to
-static int tool_fits(const double value[GAME_TOOL_VALUES])
-{
-    int fits = 1;
-    for (unsigned int at = 0u; at < GAME_TOOL_VALUES; at += 1u)
-    {
-        fits = fits && (arith_abs(value[at]) < GAME_TOOL_MOST);
-    }
-    return fits;
 }
 
 static int game_tool_moved(const GameToolCfg *args)
@@ -10371,7 +7410,7 @@ static int game_tool_moved(const GameToolCfg *args)
         written = tool_boxed(args, value);
         break;
     }
-    if (!tool_fits(value))
+    if (!game_tool_fits(value))
     {
         return 0;
     }
@@ -10455,15 +7494,6 @@ static unsigned int group_marked(const GameToolCfg *args, unsigned char *marks)
     return ((tops == 1u) && (marks[args->index] != 0u)) ? 0u : tops;
 }
 
-// The box `box` made wide enough for the place `x`, `y`. It has its left, its top, its right and its bottom
-static void group_bounded(double box[4], double x, double y)
-{
-    box[0] = arith_min(box[0], x);
-    box[1] = arith_min(box[1], y);
-    box[2] = arith_max(box[2], x);
-    box[3] = arith_max(box[3], y);
-}
-
 static int game_tool_group_pose(const GameToolGroupCfg *args)
 {
     const GameToolCfg *const tool = args->tool;
@@ -10498,9 +7528,9 @@ static int game_tool_group_pose(const GameToolGroupCfg *args)
                 game_pose_corner(&top, corner, place);
             }
             double way[2] = {place[0] - pose->place[0], place[1] - pose->place[1]};
-            group_bounded(room, way[0], way[1]);
+            game_group_bounded(room, way[0], way[1]);
             game_pose_in(pose, way[0], way[1], way);
-            group_bounded(own, way[0], way[1]);
+            game_group_bounded(own, way[0], way[1]);
         }
     }
     double middle[2] = {0.0, 0.0};
@@ -10541,21 +7571,6 @@ static int game_tool_group_taken(const GameToolGroupCfg *args)
     return 1;
 }
 
-// `angle` in degrees inside a half turn on each side
-static double group_angle(double angle)
-{
-    return angle - (2.0 * GAME_POSE_HALF * arith_ceil((angle - GAME_POSE_HALF) / (2.0 * GAME_POSE_HALF)));
-}
-
-// The part of the factors `along` and `over` that an axis takes. The axis is `angle` degrees from the way of `along`,
-// and `over` goes at a right angle to that way
-static double group_factor(double along, double over, double angle)
-{
-    const double cosine = arith_cos(angle / GAME_POSE_DEGREES);
-    const double part = cosine * cosine;
-    return (along * part) + (over * (1.0 - part));
-}
-
 // the values that the drag gives the top at `value`, from those at the press
 static void group_dragged(double value[GAME_TOOL_VALUES])
 {
@@ -10568,14 +7583,14 @@ static void group_dragged(double value[GAME_TOOL_VALUES])
     {
         game_pose_back(from, way[0], way[1], way);
         game_pose_turned(to, way[0] * times[0], way[1] * times[1], way);
-        times[0] = group_factor(s_tool_group.times[0], s_tool_group.times[1], angle);
-        times[1] = group_factor(s_tool_group.times[1], s_tool_group.times[0], angle);
+        times[0] = game_group_factor(s_tool_group.times[0], s_tool_group.times[1], angle);
+        times[1] = game_group_factor(s_tool_group.times[1], s_tool_group.times[0], angle);
     }
     value[GAME_TOOL_X] = to->place[0] + way[0];
     value[GAME_TOOL_Y] = to->place[1] + way[1];
     value[GAME_TOOL_XSCALE] *= times[0];
     value[GAME_TOOL_YSCALE] *= times[1];
-    value[GAME_TOOL_ANGLE] = group_angle(value[GAME_TOOL_ANGLE] + s_tool_group.turn);
+    value[GAME_TOOL_ANGLE] = game_group_angle(value[GAME_TOOL_ANGLE] + s_tool_group.turn);
 }
 
 // The values of the room that the top `at` gets, into `value`. The answer has the bit of each value that goes in: one
@@ -10596,7 +7611,7 @@ static unsigned int group_valued(unsigned int at, double value[GAME_TOOL_VALUES]
     else if (s_tool_group.kind == GROUP_PUSH)
     {
         double way[2] = {0.0, 0.0};
-        game_snap_pushed(&(GameSnapCfg){.from = value, .way = way, .parts = s_tool_group.parts});
+        game_snap_pushed(&(GameSnapCfg){.snap = &s_snap.snap, .from = value, .way = way, .parts = s_tool_group.parts});
         value[GAME_TOOL_X] += way[0];
         value[GAME_TOOL_Y] += way[1];
     }
@@ -10765,7 +7780,7 @@ static int tool_gridded(const GameToolCfg *args, const GameToolPlace *place, int
     double way[2] = {0.0, 0.0};
     if (push)
     {
-        game_snap_pushed(&(GameSnapCfg){.from = place->place, .way = way, .parts = args->parts});
+        game_snap_pushed(&(GameSnapCfg){.snap = &s_snap.snap, .from = place->place, .way = way, .parts = args->parts});
     }
     R2dSceneSnap snap;
     EMBED_CALL(r2d_scene_snap.read, R2dSceneSnapCfg, .snap_out = &snap);
@@ -10818,67 +7833,6 @@ static int game_tool_snapped(const GameToolCfg *args)
 // reddo2d (game_keys.c) gives the words of the line. The write goes from the first word that changes to the last word
 // of the line, and it copies each other word. The replace is that of the shapes (game_editor.c)
 
-// the bytes of the tail of an `instance` line at most, from its place across to its end. A longer line takes no drag
-#define TOOL_LINE_BYTES 1024u
-// the bytes that the new values and the new keys add at most
-#define TOOL_ADDED_BYTES 256u
-
-// the least change of a value that the write of a number shows
-#define TOOL_LEAST 0.0005
-
-// The write of a line. First the instance, its object, and its new values with the bits of those that go in. Then the
-// text that goes in, and the span that it replaces
-typedef struct
-{
-    const Reddo2dPlacement *placement;
-    const Reddo2dObject *object;
-    const double *value;
-    unsigned int written;
-    char put[TOOL_LINE_BYTES + TOOL_ADDED_BYTES];
-    GameReplace replace;
-} GameToolEntry;
-
-// a value of a drag: its row among the keys of an `instance` line, and the value of the object that it stands for
-typedef struct
-{
-    unsigned int row;
-    unsigned int object;
-} GameToolValue;
-
-// the rows of the words by their place: the object, x and y
-#define TOOL_PLACES 3u
-
-static const GameToolValue s_values[GAME_TOOL_VALUES] = {
-    {1u, REDDO2D_OBJECT_VALUES},
-    {2u, REDDO2D_OBJECT_VALUES},
-    {TOOL_PLACES + REDDO2D_PLACEMENT_IMAGE_XSCALE, REDDO2D_OBJECT_IMAGE_XSCALE},
-    {TOOL_PLACES + REDDO2D_PLACEMENT_IMAGE_YSCALE, REDDO2D_OBJECT_IMAGE_YSCALE},
-    {TOOL_PLACES + REDDO2D_PLACEMENT_IMAGE_ANGLE, REDDO2D_OBJECT_IMAGE_ANGLE}};
-
-// the value of `entry` whose word is the first at `at` or after it, GAME_TOOL_VALUES for none
-static unsigned int tool_next(const GameToolEntry *entry, const Reddo2dGameKey *keys, unsigned int at)
-{
-    unsigned int next = GAME_TOOL_VALUES;
-    for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
-    {
-        const Reddo2dGameKey *const key = &keys[s_values[value].row];
-        const int goes = (((entry->written >> value) & 1u) != 0u) && (key->at != REDDO2D_NONE) && (key->at >= at);
-        next = (goes && ((next == GAME_TOOL_VALUES) || (key->at < keys[s_values[next].row].at))) ? value : next;
-    }
-    return next;
-}
-
-// 1 where the line has no key for the value `value` and needs one, as the object has another value
-static int tool_needed(const GameToolEntry *entry, const Reddo2dGameKey *keys, unsigned int value)
-{
-    if ((((entry->written >> value) & 1u) == 0u) || (keys[s_values[value].row].at != REDDO2D_NONE))
-    {
-        return 0;
-    }
-    const double from = (double)entry->object->value[s_values[value].object] / 65536.0;
-    return arith_abs(entry->value[value] - from) >= TOOL_LEAST;
-}
-
 // The new values laid against the line of the instance, inside the call that reads the text
 static void tool_line_read(const EachTextLengthCfg *args)
 {
@@ -10914,8 +7868,8 @@ static void tool_line_read(const EachTextLengthCfg *args)
     }
     VerbaLinea put = mmgr_line_over(entry->put, sizeof(entry->put));
     unsigned int at = first;
-    for (unsigned int value = tool_next(entry, s_keys, at); value != GAME_TOOL_VALUES;
-         value = tool_next(entry, s_keys, at))
+    for (unsigned int value = game_tool_next(entry, s_keys, at); value != GAME_TOOL_VALUES;
+         value = game_tool_next(entry, s_keys, at))
     {
         const Reddo2dGameKey *const key = &s_keys[s_values[value].row];
         mmgr_line_put_n(&put, args->text + at, key->at - at);
@@ -10925,7 +7879,7 @@ static void tool_line_read(const EachTextLengthCfg *args)
     mmgr_line_put_n(&put, args->text + at, end - at);
     for (unsigned int value = 0u; value < GAME_TOOL_VALUES; value += 1u)
     {
-        if (tool_needed(entry, s_keys, value))
+        if (game_tool_needed(entry, s_keys, value))
         {
             mmgr_line_ch(&put, ' ');
             mmgr_line_put(&put, s_keys[s_values[value].row].key);
@@ -11042,7 +7996,6 @@ static int game_tool_written(const GameToolCfg *args)
 #define GAME_TREE_ADOPTS 4u
 #define GAME_TREE_CHOSEN 5u
 #define GAME_TREE_FOLLOWED 6u
-#define GAME_TREE_STATES 7u
 
 // the selection: its row, its kind and its identity, then its place among the rows of its kind and their count
 typedef struct
@@ -11082,13 +8035,6 @@ typedef struct
     unsigned int opened;
 } GameTree;
 
-// the sorted identities of the rows in one state, in one temporary cell, with their count
-typedef struct
-{
-    unsigned long long *ids;
-    unsigned int count;
-} GameTreeFolds;
-
 static GameTree s_tree;
 
 // The states of the instances by their places in the new text, and the count of those places. They last from a write of
@@ -11105,23 +8051,6 @@ static unsigned long long s_named_before[REDDO2D_INSTANCES];
 // The digest of the name of each instance's object, by the place of the instance in the last text
 static unsigned long long s_objects[REDDO2D_INSTANCES];
 
-// 0 or less where the identity `left` comes at or before `right`
-static int tree_order(const void *left, const void *right)
-{
-    // Explicit casts read the elements of the sort as the identities that they are
-    const unsigned long long one = *(const unsigned long long *)left;
-    const unsigned long long other = *(const unsigned long long *)right;
-    return (one > other) ? 1 : ((one < other) ? -1 : 0);
-}
-
-// 1 where `row` is in the state `state`, else 0
-static unsigned int tree_stated(const R2dGameTreeRow *row, unsigned int state)
-{
-    const unsigned int states[GAME_TREE_STATES] = {row->closed, row->off,    row->hidden,  row->before,
-                                                   row->adopts, row->chosen, row->followed};
-    return states[state];
-}
-
 // The identities of the rows in the state `state`, sorted. With no such row or no cell, the count is 0
 static GameTreeFolds tree_folds_taken(unsigned int state)
 {
@@ -11129,7 +8058,7 @@ static GameTreeFolds tree_folds_taken(unsigned int state)
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
-        count += tree_stated(&s_tree.rows[at], state);
+        count += game_tree_stated(&s_tree.rows[at], state);
     }
     // the second half of the cell is the room of the sort
     folds.ids = (count != 0u) ? g_platform_guard->temporary_buf_alloc(2u * (size_t)count * sizeof(*folds.ids),
@@ -11141,30 +8070,15 @@ static GameTreeFolds tree_folds_taken(unsigned int state)
     }
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
-        if (tree_stated(&s_tree.rows[at], state) != 0u)
+        if (game_tree_stated(&s_tree.rows[at], state) != 0u)
         {
             folds.ids[folds.count] = s_tree.rows[at].id;
             folds.count += 1u;
         }
     }
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = folds.ids, .bytes = sizeof(*folds.ids),
-                     .scratch = folds.ids + count, .count = (size_t)count, .order = tree_order);
+                     .scratch = folds.ids + count, .count = (size_t)count, .order = game_tree_order);
     return folds;
-}
-
-// 1 where the sorted identities `folds` hold `id`, else 0
-static unsigned int tree_fold_held(const GameTreeFolds *folds, unsigned long long id)
-{
-    unsigned int low = 0u;
-    unsigned int high = folds->count;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const int before = folds->ids[middle] < id;
-        low = before ? (middle + 1u) : low;
-        high = before ? high : middle;
-    }
-    return ((low < folds->count) && (folds->ids[low] == id)) ? 1u : 0u;
 }
 
 // the states of the row `at` as bits, and 0 where the tree has no such row
@@ -11173,7 +8087,7 @@ static unsigned int tree_bits(unsigned int at)
     unsigned int bits = 0u;
     for (unsigned int state = 0u; (at < s_tree.count) && (state < GAME_TREE_STATES); state += 1u)
     {
-        bits |= tree_stated(&s_tree.rows[at], state) << state;
+        bits |= game_tree_stated(&s_tree.rows[at], state) << state;
     }
     return bits;
 }
@@ -11264,12 +8178,13 @@ static int tree_names_stay(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ids, .src = s_named_before, .bytes = count * sizeof(*ids));
     // the second half of the cell is the room of the sort
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = ids, .bytes = sizeof(*ids), .scratch = ids + count, .count = count,
-                     .order = tree_order);
+                     .order = game_tree_order);
     const GameTreeFolds names = {ids, s_tree.instances};
     int stay = 1;
     for (unsigned int at = 0u; stay && (at < s_tree.instances); at += 1u)
     {
-        stay = (s_named[at] == 0ULL) || (s_named[at] == s_named_before[at]) || !tree_fold_held(&names, s_named[at]);
+        stay =
+            (s_named[at] == 0ULL) || (s_named[at] == s_named_before[at]) || !game_tree_fold_held(&names, s_named[at]);
     }
     g_platform_guard->buf_release(ids, g_game_editor_owner);
     return stay;
@@ -11318,13 +8233,13 @@ static int tree_folds_put(const GameTreeFolds *folds, int written)
             s_named[row->index] = named ? row->id : 0ULL;
         }
         row->parent = (((at + 1u) < s_tree.count) && (s_tree.rows[at + 1u].depth > row->depth)) ? 1u : 0u;
-        row->closed = row->parent & tree_fold_held(&folds[GAME_TREE_CLOSED], row->id);
-        row->off = tree_fold_held(&folds[GAME_TREE_OFF], row->id);
-        row->hidden = tree_fold_held(&folds[GAME_TREE_HIDDEN], row->id);
-        row->before = tree_fold_held(&folds[GAME_TREE_BEFORE], row->id);
-        row->adopts = tree_fold_held(&folds[GAME_TREE_ADOPTS], row->id);
-        row->chosen = tree_fold_held(&folds[GAME_TREE_CHOSEN], row->id);
-        row->followed = tree_fold_held(&folds[GAME_TREE_FOLLOWED], row->id);
+        row->closed = row->parent & game_tree_fold_held(&folds[GAME_TREE_CLOSED], row->id);
+        row->off = game_tree_fold_held(&folds[GAME_TREE_OFF], row->id);
+        row->hidden = game_tree_fold_held(&folds[GAME_TREE_HIDDEN], row->id);
+        row->before = game_tree_fold_held(&folds[GAME_TREE_BEFORE], row->id);
+        row->adopts = game_tree_fold_held(&folds[GAME_TREE_ADOPTS], row->id);
+        row->chosen = game_tree_fold_held(&folds[GAME_TREE_CHOSEN], row->id);
+        row->followed = game_tree_fold_held(&folds[GAME_TREE_FOLLOWED], row->id);
     }
     const int moved = (s_moved_count != 0u) && (s_moved_count == s_tree.instances) && (written || tree_names_stay());
     if (moved)
@@ -11411,39 +8326,6 @@ static void tree_added(R2dGameTreeRow row, const char *name)
     s_tree.count += 1u;
 }
 
-// 1 where an object of `game` carries the light at `light`, else 0
-static int tree_carried(const Reddo2dGame *game, unsigned int light)
-{
-    unsigned int object = 0u;
-    while ((object < game->count.objects) && (game->objects[object].lamp != light))
-    {
-        object += 1u;
-    }
-    return object < game->count.objects;
-}
-
-// The children of each instance of `game` put into `links`, in the order of their lines. The first numbers have the
-// first child of each instance, at the place of the instance. As many numbers after them have its next sibling. The
-// answer is the first instance with no parent, and its siblings are the others with none
-static unsigned int tree_linked(const Reddo2dGame *game, unsigned int *links)
-{
-    const unsigned int count = game->count.placements;
-    unsigned int *const next = links + count;
-    // each byte of REDDO2D_NONE is 0xff
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = links, .val = 0xff, .bytes = 2u * (size_t)count * sizeof(*links));
-    unsigned int first = REDDO2D_NONE;
-    // the last instance goes first, and thus each one stands before its later siblings
-    for (unsigned int left = count; left > 0u; left -= 1u)
-    {
-        const unsigned int at = left - 1u;
-        const unsigned int up = game->placements[at].parent;
-        unsigned int *const head = (up == REDDO2D_NONE) ? &first : &links[up];
-        next[at] = *head;
-        *head = at;
-    }
-    return first;
-}
-
 // The row of the instance `at` of `game` put after the last row, then that of the light which its object carries. An
 // instance with no name shows the name of its object, and `turns` counts such instances of each object
 static void tree_instance_added(const Reddo2dGame *game, unsigned int at, unsigned int *turns)
@@ -11482,7 +8364,7 @@ static void tree_instances_filled(const Reddo2dGame *game, unsigned int *links)
     const unsigned int count = game->count.placements;
     unsigned int *const turns = links + (2u * (size_t)count);
     const unsigned int *const next = links + count;
-    unsigned int at = tree_linked(game, links);
+    unsigned int at = game_tree_linked(game, links);
     s_tree.instances = count;
     while (at != REDDO2D_NONE)
     {
@@ -11513,7 +8395,7 @@ static void tree_filled(const Reddo2dPlay *play, unsigned int room, unsigned int
     }
     for (unsigned int at = 0u; at < game->count.lights; at += 1u)
     {
-        if (!tree_carried(game, at))
+        if (!game_tree_carried(game, at))
         {
             tree_added(
                 (R2dGameTreeRow){.kind = R2D_GAME_TREE_LIGHT, .index = at, .line = game->lights[at].line, .depth = 1u},
@@ -11671,9 +8553,9 @@ unsigned int r2d_game_tree_seen(const R2dGameTreeCfg *args)
 static unsigned int tree_mixed(unsigned int row, unsigned int state)
 {
     const unsigned int depth = s_tree.rows[row].depth;
-    const unsigned int own = tree_stated(&s_tree.rows[row], state);
+    const unsigned int own = game_tree_stated(&s_tree.rows[row], state);
     unsigned int at = row + 1u;
-    while ((at < s_tree.count) && (s_tree.rows[at].depth > depth) && (tree_stated(&s_tree.rows[at], state) == own))
+    while ((at < s_tree.count) && (s_tree.rows[at].depth > depth) && (game_tree_stated(&s_tree.rows[at], state) == own))
     {
         at += 1u;
     }
@@ -11746,7 +8628,7 @@ static void tree_state_turned(const R2dGameTreeCfg *args, unsigned int state)
     {
         return;
     }
-    const unsigned int on = (tree_stated(&s_tree.rows[first], state) == 0u) ? 1u : 0u;
+    const unsigned int on = (game_tree_stated(&s_tree.rows[first], state) == 0u) ? 1u : 0u;
     unsigned int top = REDDO2D_NONE;
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
@@ -11830,34 +8712,10 @@ int r2d_game_tree_state(const R2dGameTreeCfg *args)
     return 1;
 }
 
-// the order of the states by their identities
-static int tree_state_order(const void *left, const void *right)
-{
-    // Explicit casts read the elements of the sort as the states that they are
-    const unsigned long long one = ((const R2dGameTreeState *)left)->id;
-    const unsigned long long other = ((const R2dGameTreeState *)right)->id;
-    return (one > other) ? 1 : ((one < other) ? -1 : 0);
-}
-
-// the bits of the identity `id` among the `count` sorted `states`, 0 where none has it
-static unsigned int tree_state_bits(const R2dGameTreeState *states, unsigned int count, unsigned long long id)
-{
-    unsigned int low = 0u;
-    unsigned int high = count;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) / 2u);
-        const int before = states[middle].id < id;
-        low = before ? (middle + 1u) : low;
-        high = before ? high : middle;
-    }
-    return ((low < count) && (states[low].id == id)) ? states[low].bits : 0u;
-}
-
 void r2d_game_tree_stated(const R2dGameTreeCfg *args)
 {
-    if (statement_sorted(args->states, args->count, sizeof(R2dGameTreeState), tree_state_order, g_game_editor_owner) ==
-        REDDO2D_NONE)
+    if (statement_sorted(args->states, args->count, sizeof(R2dGameTreeState), game_tree_state_order,
+                         g_game_editor_owner) == REDDO2D_NONE)
     {
         return;
     }
@@ -11867,7 +8725,7 @@ void r2d_game_tree_stated(const R2dGameTreeCfg *args)
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
         R2dGameTreeRow *const row = &s_tree.rows[at];
-        const unsigned int bits = tree_state_bits(args->states, args->count, row->id);
+        const unsigned int bits = game_tree_state_bits(args->states, args->count, row->id);
         row->closed = ((row->parent != 0u) && ((bits & R2D_GAME_TREE_STATE_CLOSED) != 0u)) ? 1u : 0u;
         row->off = ((bits & R2D_GAME_TREE_STATE_OFF) != 0u) ? 1u : 0u;
         row->hidden = ((bits & R2D_GAME_TREE_STATE_HIDDEN) != 0u) ? 1u : 0u;

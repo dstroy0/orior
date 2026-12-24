@@ -1,0 +1,148 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// game_copy.c: the calls of game_copy.h, with the steps that only they take
+#include "game_copy.h"
+#include "../../../includes/arith/arith.h"
+#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/command_line/command_line_base_calls.h"
+#include "../../../includes/command_line/commands.h"
+#include "../../../includes/compositor/compositor.h"
+#include "../../../includes/compositor/compositor_internal.h"
+#include "../../../includes/editor/document.h"
+#include "../../../includes/editor/view.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/reddo/reddo2d/answer.h"
+#include "../../../includes/reddo/reddo2d/game.h"
+#include "../../../includes/reddo/reddo2d/play.h"
+#include "../../../includes/reddo/reddo2d/runner.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
+#include "../../../includes/reddo/reddo2d/transform.h"
+#include "../../../includes/reddo/reddo2d/world.h"
+#include "../../../includes/system_calls/query_internal.h"
+#include "../../../includes/text/text.h"
+#include "../../../includes/window/image.h"
+#include "../../../includes/window/input_event.h"
+#include "../console.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_dispatch_layout.h"
+#include "embed_types.h"
+#include "game_inspector.h"
+#include "game_nest_line.h"
+#include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
+#include "verba_scribo/verba_scribo.h"
+
+static const char *const s_copy_commands[GAME_COPY_COMMANDS] = {
+    "cut", "copy", "paste", "paste-as-child-world", "paste-as-child-local", "duplicate", "delete"};
+
+static int copy_object_found(const Reddo2dGame *game, const char *name);
+
+// the place of the command `name` among the commands, GAME_COPY_COMMANDS where it is none of them
+unsigned int game_copy_command(const char *name)
+{
+    unsigned int at = 0u;
+    while ((at < GAME_COPY_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_copy_commands[at],
+                                                    .other = name, .cap = REDDO2D_CHAIN_BYTES))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+int game_copy_named(const GameCopyCfg *args)
+{
+    return game_copy_command(args->name) < GAME_COPY_COMMANDS;
+}
+
+// 1 where `game` has the object `name`
+static int copy_object_found(const Reddo2dGame *game, const char *name)
+{
+    unsigned int at = 0u;
+    while ((at < game->count.objects) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = game->objects[at].name,
+                                                     .other = name, .cap = REDDO2D_CHAIN_BYTES))
+    {
+        at += 1u;
+    }
+    return at < game->count.objects;
+}
+
+// 1 where `game` has the object of each line of `block`. A block can come from another game
+int game_copy_objects_found(const Reddo2dGame *game, const GameCopyBlock *block)
+{
+    int found = 1;
+    for (unsigned int line = 0u; found && (line < block->count); line += 1u)
+    {
+        Reddo2dGameKey keys[REDDO2D_GAME_KEYS];
+        unsigned int count = 0u;
+        const int reads =
+            EMBED_CALL(reddo2d_game.keys, Reddo2dGameCfg, .text = block->text, .length = block->length,
+                       .at = block->lines[line].at, .keys_out = keys, .keys_count_out = &count) == REDDO2D_READ;
+        if (!reads || (count == 0u) || (keys[0].at == REDDO2D_NONE))
+        {
+            return 0;
+        }
+        char object[REDDO2D_CHAIN_BYTES];
+        VerbaLinea name = mmgr_line_over(object, sizeof(object));
+        mmgr_line_put_n(&name, block->text + keys[0].at, keys[0].length);
+        found = (mmgr_line_finish(&name) != 0ULL) && copy_object_found(game, object);
+    }
+    return found;
+}
+
+// the bytes of the line of the new parent put onto the room, inside the call that reads the text
+void game_copy_measured(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the write of the command
+    GameCopyEntry *const entry = (GameCopyEntry *)args->context;
+    const unsigned int at = entry->args->game->placements[entry->parent].at;
+    if ((args->length <= REDDO2D_FILE_BYTES) && (at < args->length))
+    {
+        // the length is REDDO2D_FILE_BYTES at most, as tested
+        const unsigned int end = EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text,
+                                            .length = (unsigned int)args->length, .at = at);
+        entry->room += end - at;
+    }
+}
+
+// the line of the new parent with its name built into the cell, inside the call that reads the text
+void game_copy_parent_built(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the write of the command
+    GameCopyEntry *const entry = (GameCopyEntry *)args->context;
+    const Reddo2dPlacement *const parent = &entry->args->game->placements[entry->parent];
+    if ((args->length > REDDO2D_FILE_BYTES) || (parent->at >= args->length))
+    {
+        return;
+    }
+    // the length is REDDO2D_FILE_BYTES at most, as tested
+    const unsigned int length = (unsigned int)args->length;
+    const unsigned int end =
+        EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = length, .at = parent->at);
+    const GameNestEdit edit = {.name = entry->over};
+    VerbaLinea out = mmgr_line_over(entry->put, entry->room);
+    const int reads = EMBED_CALL(game_nest_line_put, GameNestLineCfg, .text = args->text, .length = length,
+                                 .at = parent->at, .edit = &edit, .out = &out);
+    const unsigned long long bytes = mmgr_line_finish(&out);
+    const unsigned long long line = (unsigned long long)parent->line - 1ULL;
+    entry->replace = (GameReplace){.put = entry->put,
+                                   .length = bytes,
+                                   .from_line = line,
+                                   .to_line = line,
+                                   .to_column = game_inspector_units(args->text + parent->at, end - parent->at),
+                                   .ready = reads && (bytes != 0ULL)};
+}
+
+// The name of the new parent into the write. 0 where a new name for it passes its bound
+int game_copy_parent_named(GameCopyEntry *entry)
+{
+    const Reddo2dGame *const game = entry->args->game;
+    if (entry->parent == REDDO2D_NONE)
+    {
+        return 1;
+    }
+    const Reddo2dPlacement *const parent = &game->placements[entry->parent];
+    entry->named = (parent->name[0] == '\0') ? 1u : 0u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->over, .src = parent->name, .bytes = sizeof(entry->over));
+    return (entry->named == 0u) || EMBED_CALL(game_nest_line_named, GameNestLineCfg, .game = game,
+                                              .base = game->objects[parent->object].name, .name_out = entry->over);
+}

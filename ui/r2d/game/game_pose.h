@@ -1,0 +1,36 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// game_pose.h: where an instance is in the room, in doubles, for the gizmos and the drags of the Scene (game_tool.h). A
+// turn goes counterclockwise, and y goes down (game_pose.c). Each call here keeps no state, and the state machine is in
+// game_editor.c.
+#ifndef R2D_GAME_POSE_H
+#define R2D_GAME_POSE_H
+#include "game_editor.h"
+
+// a value of the game in 16.16 as a double
+double game_pose_value(long long value);
+
+// the cosines and the sines of `pose` worked out from its turn and its skew
+void game_pose_turning(GamePose *pose);
+
+// the way `x`, `y` turned by the cosine and the sine of `pose` into `out`
+void game_pose_turned(const GamePose *pose, double x, double y, double out[2]);
+
+// the way `x`, `y` turned back into `out`
+void game_pose_back(const GamePose *pose, double x, double y, double out[2]);
+
+// The way `x`, `y` along the own axes of `pose` as a way of the room into `out`. The way down has the skew of the
+// instance
+void game_pose_skewed(const GamePose *pose, double x, double y, double out[2]);
+
+// the own place `x`, `y` of the sprite of `pose` as the way from its place in the room into `out`
+void game_pose_out(const GamePose *pose, double x, double y, double out[2]);
+
+// The way `x`, `y` of the room into `out`, as a way along each own axis of `pose`. An instance whose two axes go along
+// one line has no such way, and `out` is then 0, 0
+void game_pose_in(const GamePose *pose, double x, double y, double out[2]);
+
+// the corner `corner` of the box of `pose` in pixels of the room into `out`, round from the top left
+void game_pose_corner(const GamePose *pose, unsigned int corner, double out[2]);
+
+#endif

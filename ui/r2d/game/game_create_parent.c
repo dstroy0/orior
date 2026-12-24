@@ -1,0 +1,83 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// game_create_parent.c: the calls of game_create_parent.h, with the steps that only they take
+#include "game_create_parent.h"
+#include "../../../includes/arith/arith.h"
+#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/command_line/command_line_base_calls.h"
+#include "../../../includes/command_line/commands.h"
+#include "../../../includes/compositor/compositor.h"
+#include "../../../includes/compositor/compositor_internal.h"
+#include "../../../includes/editor/document.h"
+#include "../../../includes/editor/view.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/reddo/reddo2d/answer.h"
+#include "../../../includes/reddo/reddo2d/game.h"
+#include "../../../includes/reddo/reddo2d/play.h"
+#include "../../../includes/reddo/reddo2d/runner.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
+#include "../../../includes/reddo/reddo2d/transform.h"
+#include "../../../includes/reddo/reddo2d/world.h"
+#include "../../../includes/system_calls/query_internal.h"
+#include "../../../includes/text/text.h"
+#include "../../../includes/window/image.h"
+#include "../../../includes/window/input_event.h"
+#include "../console.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_dispatch_layout.h"
+#include "embed_types.h"
+#include "game_nest_line.h"
+#include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
+#include "verba_scribo/verba_scribo.h"
+
+// the end of the line of the instance `at`
+unsigned int game_parent_end(const GameCreateParentEntry *entry, const EachTextLengthCfg *args, unsigned int at)
+{
+    // the length is REDDO2D_FILE_BYTES at most, as game_parent_fits tested
+    return EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text, .length = (unsigned int)args->length,
+                      .at = entry->args->game->placements[at].at);
+}
+
+// 1 where the text has the place of each line
+int game_parent_fits(const GameCreateParentEntry *entry, const EachTextLengthCfg *args)
+{
+    return (args->length <= REDDO2D_FILE_BYTES) && (entry->args->game->placements[entry->last].at < args->length);
+}
+
+// The room of the lines, inside the call that reads the text
+void game_parent_measured(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the write of the parent
+    GameCreateParentEntry *const entry = (GameCreateParentEntry *)args->context;
+    if (game_parent_fits(entry, args))
+    {
+        const unsigned int from = entry->args->game->placements[entry->first].at;
+        // the two lines of the parent have the object twice, and a line of a top gets one more name
+        entry->room = (size_t)(game_parent_end(entry, args, entry->last) - from) +
+                      (((size_t)entry->tops + 2u) * (size_t)GAME_NEST_LINE_ADDED) + 1u;
+    }
+}
+
+// the line of the new object and that of its instance onto `out`
+void game_parent_line_put(const GameCreateParentEntry *entry, VerbaLinea *out)
+{
+    const Reddo2dGame *const game = entry->args->game;
+    const unsigned int up = game->placements[entry->first].parent;
+    mmgr_line_put(out, "object ");
+    mmgr_line_put(out, entry->args->object);
+    mmgr_line_put(out, "\ninstance ");
+    mmgr_line_put(out, entry->args->object);
+    mmgr_line_ch(out, ' ');
+    statement_value_put(out, (double)entry->x / 65536.0);
+    mmgr_line_ch(out, ' ');
+    statement_value_put(out, (double)entry->y / 65536.0);
+    if (up != REDDO2D_NONE)
+    {
+        mmgr_line_put(out, " parent ");
+        statement_name_put(out, game->placements[up].name);
+    }
+    mmgr_line_put(out, " name ");
+    mmgr_line_put(out, entry->name);
+    mmgr_line_ch(out, '\n');
+}

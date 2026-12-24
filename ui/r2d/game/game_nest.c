@@ -1,0 +1,123 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// game_nest.c: the calls of game_nest.h, with the steps that only they take
+#include "game_nest.h"
+#include "../../../includes/arith/arith.h"
+#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/command_line/command_line_base_calls.h"
+#include "../../../includes/command_line/commands.h"
+#include "../../../includes/compositor/compositor.h"
+#include "../../../includes/compositor/compositor_internal.h"
+#include "../../../includes/editor/document.h"
+#include "../../../includes/editor/view.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/reddo/reddo2d/answer.h"
+#include "../../../includes/reddo/reddo2d/game.h"
+#include "../../../includes/reddo/reddo2d/play.h"
+#include "../../../includes/reddo/reddo2d/runner.h"
+#include "../../../includes/reddo/reddo2d/statement.h"
+#include "../../../includes/reddo/reddo2d/transform.h"
+#include "../../../includes/reddo/reddo2d/world.h"
+#include "../../../includes/system_calls/query_internal.h"
+#include "../../../includes/text/text.h"
+#include "../../../includes/window/image.h"
+#include "../../../includes/window/input_event.h"
+#include "../console.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_dispatch_layout.h"
+#include "embed_types.h"
+#include "game_inspector.h"
+#include "game_nest_line.h"
+#include "memoria_operor/memoria_operor.h"
+#include "verba_scribo/verba_linea.h"
+#include "verba_scribo/verba_scribo.h"
+
+#define GAME_NEST_FIRST 1u
+
+#define GAME_NEST_LAST 2u
+
+// the active instance made the parent of each other selected one
+#define GAME_NEST_HEADS 5u
+
+#define GAME_NEST_COMMANDS 6u
+
+static const char *const s_nest_commands[GAME_NEST_COMMANDS] = {"clear-parent",         "set-as-first-sibling",
+                                                                "set-as-last-sibling",  "set-as-default-parent",
+                                                                "clear-default-parent", "make-parent"};
+
+// The span of the text at `text` that changes, and the room of the text that goes in for it. Inside the call that reads
+// the text
+void game_nest_measured(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the write of the place
+    GameNestEntry *const entry = (GameNestEntry *)args->context;
+    const Reddo2dGame *const game = entry->args->game;
+    const GameNestOrder *const order = entry->order;
+    const Reddo2dPlacement *const last = &game->placements[game->count.placements - 1u];
+    // two more for the first line end and the end of the text
+    size_t added = GAME_NEST_LINE_ADDED + 2u;
+    if ((args->length > REDDO2D_FILE_BYTES) || (last->at >= args->length))
+    {
+        return;
+    }
+    entry->from = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
+    {
+        const int target = (order->before[at] != REDDO2D_NONE) || (order->after[at] != REDDO2D_NONE);
+        const int named = (entry->named != 0u) && (at == entry->args->parent);
+        added += (order->top[at] != 0u) ? (size_t)GAME_NEST_LINE_ADDED : 0u;
+        if ((order->moves[at] != 0u) || target || named)
+        {
+            const unsigned int begin = game->placements[at].at;
+            // the length is REDDO2D_FILE_BYTES at most, as tested
+            const unsigned int end = EMBED_CALL(game_nest_line_end, GameNestLineCfg, .text = args->text,
+                                                .length = (unsigned int)args->length, .at = begin);
+            entry->from = (entry->from == REDDO2D_NONE) ? begin : entry->from;
+            entry->to = end;
+        }
+    }
+    // a block of the last line starts at the line end before it
+    entry->from -= 1u;
+    // the lines keep their bytes, and those of the tops and of the new parent get more
+    entry->room = (size_t)(entry->to - entry->from) + added;
+}
+
+// the place `at` of the text as a line and a column of the view, from the line of the instance `near`
+Position game_nest_position(const Reddo2dGame *game, const char *text, unsigned int near, unsigned int at)
+{
+    const Reddo2dPlacement *const placement = &game->placements[near];
+    return (Position){(unsigned long long)placement->line - 1ULL,
+                      game_inspector_units(text + placement->at, at - placement->at)};
+}
+
+// the place of the command `name` among the commands, GAME_NEST_COMMANDS where it is none of them
+unsigned int game_nest_command(const char *name)
+{
+    unsigned int at = 0u;
+    while ((at < GAME_NEST_COMMANDS) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_nest_commands[at],
+                                                    .other = name, .cap = REDDO2D_CHAIN_BYTES))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+// The places that the command of `args` gives. Make Parent takes each other selected instance, and each other command
+// takes the tops with a parent
+GameNestCfg game_nest_command_run(const GameNestCfg *args)
+{
+    GameNestCfg place = *args;
+    const unsigned int command = game_nest_command(args->name);
+    place.heads = (command == GAME_NEST_HEADS) ? 1u : 0u;
+    place.nested = 1u - place.heads;
+    place.parent = (place.heads != 0u) ? args->index : REDDO2D_NONE;
+    place.before = REDDO2D_NONE;
+    place.own = (command == GAME_NEST_FIRST) ? GAME_NEST_OWN_FIRST
+                                             : ((command == GAME_NEST_LAST) ? GAME_NEST_OWN_LAST : GAME_NEST_OWN_NONE);
+    return place;
+}
+
+int game_nest_named(const GameNestCfg *args)
+{
+    return game_nest_command(args->name) < GAME_NEST_COMMANDS;
+}
