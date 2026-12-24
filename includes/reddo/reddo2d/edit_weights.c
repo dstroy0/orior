@@ -89,8 +89,9 @@ void edit_weights_filled(Reddo2dEditWeights *weights, const Reddo2dPose *pose, u
     float least = -1.0f;
     for (unsigned int bone = 0u; bone < weights->bones; bone += 1u)
     {
-        const float far =
-            edit_weights_bone_far(weights->place[vertex][bone], pose->bones[weights->bone[bone]].local.length);
+        // Prune can come with no pose, and each bone is then its origin alone
+        const float length = (pose != NULL) ? pose->bones[weights->bone[bone]].local.length : 0.0f;
+        const float far = edit_weights_bone_far(weights->place[vertex][bone], length);
         const int near = weights_has(open, bone) && ((least < 0.0f) || (far < least));
         nearest = near ? bone : nearest;
         least = near ? far : least;
@@ -147,10 +148,13 @@ static int weights_turns(const Reddo2dPoseBone *bone)
     return (scale > EDIT_MESH_SMALL) || (scale < -EDIT_MESH_SMALL);
 }
 
-// the matrix of `bone` in its pose into the six numbers at `bind`
-static void weights_bind_put(const Reddo2dPoseBone *bone, float *bind)
+// The matrix of the bone `bone` in `pose` into the six numbers at `bind`. The place is in the skeleton, and thus the
+// place of the pose is not in it
+static void weights_bind_put(const Reddo2dPose *pose, unsigned int bone, float *bind)
 {
-    const float matrix[REDDO2D_BIND_NUMBERS] = {bone->a, bone->b, bone->c, bone->d, bone->world_x, bone->world_y};
+    const Reddo2dPoseBone *const own = &pose->bones[bone];
+    const float matrix[REDDO2D_BIND_NUMBERS] = {
+        own->a, own->b, own->c, own->d, own->world_x - pose->x, own->world_y - pose->y};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bind, .src = matrix, .bytes = sizeof(matrix));
 }
 
@@ -174,7 +178,7 @@ static unsigned int weights_bone_put(const Reddo2dWeightsCfg *args, unsigned int
     }
     weights->bone[at] = bone;
     weights->bones += 1u;
-    weights_bind_put(&args->pose_read->bones[bone], weights->bind[at]);
+    weights_bind_put(args->pose_read, bone, weights->bind[at]);
     return at;
 }
 
@@ -638,7 +642,7 @@ void reddo2d_weights_updated(const Reddo2dWeightsCfg *args)
         {
             continue;
         }
-        weights_bind_put(own, weights->bind[bone]);
+        weights_bind_put(args->pose_read, weights->bone[bone], weights->bind[bone]);
         for (unsigned int vertex = 0u; vertex < weights->vertices; vertex += 1u)
         {
             weights_placed(own, &weights->world[2u * vertex], weights->place[vertex][bone]);

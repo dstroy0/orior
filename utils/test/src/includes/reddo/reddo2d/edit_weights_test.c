@@ -62,6 +62,9 @@ static const char s_square[] = "skeleton square\n"
                                "end\n"
                                "end\n";
 
+// the place of the pose, x and y
+static float s_place;
+
 // The text of `length` bytes read and posed. The vertices of its one attachment go into the mesh of the check, and its
 // weights into the table. 1 where each goes
 static int begun(const char *text, unsigned int length, int mesh)
@@ -80,7 +83,8 @@ static int begun(const char *text, unsigned int length, int mesh)
     {
         return 0;
     }
-    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u,
+               .x = s_place, .y = s_place);
     EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
     const int taken = mesh ? EMBED_CALL(reddo2d_edit_mesh.taken, Reddo2dEditCfg, .pose_read = &s_pose, .attachment = 0u,
                                         .image_width = 20.0f, .image_height = 4.0f, .mesh_out = &s_mesh)
@@ -452,5 +456,9 @@ int program_main(int word_count, char **words)
     paste_checked();
     binding_checked();
     text_checked();
+    // the place of the pose changes nothing in the text
+    s_place = 8.0f;
+    text_checked();
+    s_place = 0.0f;
     return cli_on_check();
 }

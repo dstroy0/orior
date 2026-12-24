@@ -2049,8 +2049,8 @@ static void r2d_toolbar_drawn(const R2dCfg *args)
 //
 // For a skeleton, Setup and Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph
 // set the view at the foot, and the tool of that view is lit. Play starts and stops the play, and its tool is lit while
-// the animation plays. Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the
-// strip, opens and closes the window of Preferences. The tool of each is lit while it is open.
+// the animation plays. Preview and Weights open and close the two floating panes of the editor. Preferences, at the
+// foot of the strip, opens and closes the window of Preferences. The tool of each is lit while it is open.
 //
 // For a game, one tool opens and closes the light batches of the frame, and one the 2D profiler. Preferences is at the
 // foot of the strip there too. Each is lit while its own is open
@@ -2064,6 +2064,7 @@ static const Tool s_skeleton_tools[R2D_TOOLS] = {
     {"r2d.graph", "profile", "menu.window.r2d-graph", "r2d-graph", TOOL_TOP, 0, 0},
     {"r2d.play", "play", "menu.edit.r2d-play", "r2d-play", TOOL_TOP, 0, 0},
     {"r2d.preview", "view", "menu.window.r2d-preview", "r2d-preview", TOOL_TOP, 0, 0},
+    {"r2d.weights", "transform", "menu.window.r2d-weights", "r2d-weights", TOOL_TOP, 0, 0},
     {"r2d.preferences", "gear", "menu.edit.r2d-preferences", R2D_COMMAND_PREFERENCES, TOOL_FOOTER, 0, 0},
 };
 static const Tool s_game_tools[R2D_GAME_TOOLS] = {
@@ -2123,6 +2124,10 @@ static void tools_skeleton_used(unsigned int at)
     {
         EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
     }
+    else if (at == R2D_TOOL_WEIGHTS)
+    {
+        EMBED_CALL(r2d_skeleton_weights.turned, R2dSkeletonEditorCfg, .key = NULL);
+    }
 }
 
 static void r2d_tool_used(const R2dCfg *args)
@@ -2168,8 +2173,9 @@ static void r2d_tools_lit(const R2dCfg *args)
                          : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
                                                                       : (int)R2D_TOOL_DOPESHEET;
     strip->panes->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
-    strip->window_lit =
-        ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) | (preferring ? (1u << R2D_TOOL_PREFERENCES) : 0u);
+    strip->window_lit = ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
+                        ((shown->weights.open != 0) ? (1u << R2D_TOOL_WEIGHTS) : 0u) |
+                        (preferring ? (1u << R2D_TOOL_PREFERENCES) : 0u);
 }
 
 // The commands of the Help menu of r2d. Keyboard Shortcuts opens Preferences at its shortcuts. Report Issue

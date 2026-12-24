@@ -83,6 +83,7 @@
     "menu.window.r2d-game": "Game",
     "menu.window.r2d-graph": "Graph",
     "menu.window.r2d-preview": "Preview",
+    "menu.window.r2d-weights": "Weights",
     "menu.window.r2d-profiler": "2D Profiler",
     "menu.window.r2d-project": "Project",
     "menu.window.r2d-scene": "Scene",

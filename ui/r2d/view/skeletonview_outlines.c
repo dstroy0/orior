@@ -312,6 +312,11 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     {
         return chosen;
     }
+    if ((shown->weights.mode != R2D_SKELETON_WEIGHTS_IDLE) && (row < shown->rows))
+    {
+        return EMBED_CALL(skeletonview_weights_line_press, SkeletonviewCtx, .work = args->work, .shown = shown,
+                          .line = (unsigned long long)shown->tree[row].line);
+    }
     if (shown->parenting != 0u)
     {
         const unsigned int moved =

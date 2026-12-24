@@ -19,6 +19,15 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
         (void)EMBED_CALL(r2d_skeleton_editor.skin_added, R2dSkeletonEditorCfg, .key = shown.key);
         return WORK_TAKEN;
     }
+    if (shown.weights.mode != R2D_SKELETON_WEIGHTS_IDLE)
+    {
+        // the end of Bind binds the bones that it holds
+        const int binds = shown.weights.mode != R2D_SKELETON_WEIGHTS_WELDING;
+        return EMBED_CALL(r2d_skeleton_weights.acted, R2dSkeletonEditorCfg, .key = shown.key,
+                          .at = binds ? R2D_SKELETON_WEIGHTS_BIND : R2D_SKELETON_WEIGHTS_ACTIONS)
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
+    }
     if (shown.choosing != R2D_SKELETON_CHOOSE_NONE)
     {
         EMBED_CALL(r2d_skeleton_choose.ended, R2dSkeletonEditorCfg, .key = NULL);

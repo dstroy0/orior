@@ -71,15 +71,16 @@
 #define R2D_BAKER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
 
 // The tools of the strip at their places. First come the two modes and the two views at the foot of animate mode.
-// Then come the play, the floating Preview and the window of Preferences
+// Then come the play, the floating Preview, the floating Weights and the window of Preferences
 #define R2D_TOOL_SETUP 0u
 #define R2D_TOOL_ANIMATE 1u
 #define R2D_TOOL_DOPESHEET 2u
 #define R2D_TOOL_GRAPH 3u
 #define R2D_TOOL_PLAY 4u
 #define R2D_TOOL_PREVIEW 5u
-#define R2D_TOOL_PREFERENCES 6u
-#define R2D_TOOLS 7u
+#define R2D_TOOL_WEIGHTS 6u
+#define R2D_TOOL_PREFERENCES 7u
+#define R2D_TOOLS 8u
 
 // The tools of the strip where the file is a .game, at their places. They are the light batches, the 2D profiler and
 // the window of Preferences

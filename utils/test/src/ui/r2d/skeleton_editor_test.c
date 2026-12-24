@@ -6143,6 +6143,169 @@ static void drawing_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     cli_check(slot_picks() == 1ULL, "a press on inline shapes with no size selects their attachment");
 }
 
+// a press on the part `part` of the Weights pane with the keys `mods`, and the release
+static unsigned int weights_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int part,
+                                    unsigned int mods)
+{
+    int x = 0;
+    int y = 0;
+    (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + part, &x, &y);
+    // the answer of a press is one of WORK_*, not negative
+    const unsigned int answer =
+        (unsigned int)key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + part, x, y, mods, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    return answer;
+}
+
+// a press on the row of the tree with the name `name` and the kind `kind`, and the release
+static unsigned int weights_row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind,
+                                        const char *name, unsigned int mods)
+{
+    const unsigned int index = R2D_SKELETONVIEW_ROWS + tree_row_found(kind, name);
+    // the answer of a press is one of WORK_*, not negative
+    const unsigned int answer = (unsigned int)key_pressed(work, frame, glyphs, index, 0, 0, mods, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    return answer;
+}
+
+// the bones list with one bone for each word of the text: the names in their order, each with a space after it
+static int weights_list_is(const char *names)
+{
+    char text[128];
+    const R2dSkeletonWeightsShown weights = shown_read().weights;
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    for (unsigned int row = 0u; row < weights.rows; row += 1u)
+    {
+        mmgr_line_put(&line, weights.row[row].name);
+        mmgr_line_put(&line, " ");
+    }
+    (void)mmgr_line_finish(&line);
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = names, .cap = sizeof(text)) != EMBED_FALSE;
+}
+
+// The actions of the Weights pane on a mesh with two bones: the lock, the picks, Swap, the order, Remove and Prune. One
+// undo takes back each
+static void weights_actions_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    static const char s_bound[] = "bind root.upper 1 0 0 1 -6 0\nbind root.upper.lower 1 0 0 1 0 0\n";
+    static const char s_turned[] = "bind root.upper.lower 1 0 0 1 0 0\nbind root.upper 1 0 0 1 -6 0\n";
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_COLOR, 0u);
+    const int locked = shown_read().weights.row[0].locked != 0u;
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_COLOR, 0u);
+    cli_check(locked && (shown_read().weights.row[0].locked == 0u), "a press on the color of a bone turns its lock");
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_LIST, 0u);
+    cli_check(weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_SWAP, 0u) ==
+                  WORK_TAKEN,
+              "Swap with one bone changes nothing");
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_LIST + 1u, MOD_CONTROL);
+    cli_check((shown_read().weights.row[0].picked != 0u) && (shown_read().weights.row[1].picked != 0u) &&
+                  (weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_SWAP,
+                                   0u) == WORK_EDITED),
+              "Ctrl picks a second bone, and Swap takes the two");
+    arm_undone(work, frame, glyphs, key);
+    int from[2] = {0, 0};
+    int to[2] = {0, 0};
+    (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + R2D_SKELETONVIEW_WEIGHTS_LIST, &from[0], &from[1]);
+    (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + R2D_SKELETONVIEW_WEIGHTS_LIST + 1u, &to[0],
+                     &to[1]);
+    (void)key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS + R2D_SKELETONVIEW_WEIGHTS_LIST, from[0], from[1],
+                      0u, 1u);
+    (void)moved_to(work, frame, glyphs, to[0], to[1], 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(view_holds(key, s_turned) && weights_list_is("lower upper "),
+              "a drag of a bone in the list changes the order of the bones");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_bound) && weights_list_is("upper lower "), "one undo takes back the order");
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_LIST + 1u, 0u);
+    cli_check((weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_REMOVE,
+                               0u) == WORK_EDITED) &&
+                  weights_list_is("upper "),
+              "Remove takes the picked bone out of the list");
+    arm_undone(work, frame, glyphs, key);
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_PRUNE, 0u);
+    EMBED_CALL(r2d_skeleton_weights.slid, R2dSkeletonEditorCfg, .at = 0u, .place = 0.0f);
+    cli_check((shown_read().weights.options == R2D_SKELETON_WEIGHTS_PRUNE) && (shown_read().weights.pruned != 0u) &&
+                  view_holds(key, s_bound),
+              "Prune shows the count of the weights that go, and the text stays");
+    cli_check((weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_OPTION, 0u) == WORK_EDITED) &&
+                  (shown_read().weights.options == R2D_SKELETON_WEIGHTS_NONE),
+              "OK prunes the weights and closes the options");
+    arm_undone(work, frame, glyphs, key);
+}
+
+// The Weights view of Spine. Bind with a mesh as the selection takes a press on each bone, and Escape binds them. Bind
+// with bones as the selection takes a press on a clip. Weld takes a press on the mesh that gives its weights
+static void weights_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_net[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"12\" height=\"2\"><g id=\"net\">"
+                                "<rect width=\"12\" height=\"2\" fill=\"#0000ff\"/></g></svg>";
+    static const char s_limb[] = "skeleton sleeve\n"
+                                 "x -8\ny -8\nsize 16 16\nfps 2\nimages sleeve.svg\n"
+                                 "bone root\n"
+                                 "bone root.upper x -6 length 6\n"
+                                 "bone root.upper.lower x 6 length 6\n"
+                                 "slot root.skin attachment skin\n"
+                                 "slot root.cut attachment cut\n"
+                                 "skin default\n"
+                                 "attachment root.skin.skin mesh path net hull 6 width 12 height 2\n"
+                                 "uvs 0 0 0.5 0 1 0 1 1 0.5 1 0 1\n"
+                                 "triangles 0 1 5 1 4 5 1 2 4 2 3 4\n"
+                                 "vertices -6 -1 0 -1 6 -1 6 1 0 1 -6 1\n"
+                                 "end\n"
+                                 "attachment root.cut.cut clipping\n"
+                                 "vertices -6 -1 6 -1 6 1 -6 1\n"
+                                 "end\n"
+                                 "end\n";
+    file_written("skel/sleeve.svg", s_net);
+    file_written("skel/sleeve.skeleton", s_limb);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/sleeve.skeleton", key_text);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/sleeve.skeleton", .joined = path);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_limb, 1ULL);
+    (void)editor_stepped(key, path);
+    EMBED_CALL(r2d_skeleton_weights.turned, R2dSkeletonEditorCfg, .key = NULL);
+    (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "skin", 0u);
+    cli_check(shown_read().weights.open && shown_read().weights.ready && (shown_read().weights.bones == 0u),
+              "the Weights pane opens on a mesh with no bones");
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_BIND, 0u);
+    (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "upper", 0u);
+    (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "lower", 0u);
+    cli_check((shown_read().weights.mode == R2D_SKELETON_WEIGHTS_BONES) && (arm_picks() == 6ULL) &&
+                  view_holds(key, s_limb),
+              "Bind holds each bone of a press, and the text stays");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check((shown_read().weights.mode == R2D_SKELETON_WEIGHTS_IDLE) && weights_list_is("upper lower ") &&
+                  view_holds(key, "bind root.upper 1 0 0 1 -6 0\nbind root.upper.lower 1 0 0 1 0 0\n"),
+              "Escape ends Bind, and the mesh has the bones");
+    cli_check((shown_read().weights.row[0].has != 0u) && (shown_read().weights.row[1].has != 0u),
+              "the first bones take weights from Auto");
+    weights_actions_checked(work, frame, glyphs, key);
+    (void)key_typed(work, frame, glyphs, "Escape");
+    (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "upper", 0u);
+    (void)weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "lower", MOD_CONTROL);
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_BIND, 0u);
+    cli_check(shown_read().weights.mode == R2D_SKELETON_WEIGHTS_MESH, "Bind with bones waits for an attachment");
+    cli_check((weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "cut", 0u) == WORK_EDITED) &&
+                  weights_list_is("upper lower ") && (shown_read().weights.mode == R2D_SKELETON_WEIGHTS_IDLE),
+              "a press on the clip binds the bones to it");
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_LIST, 0u);
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_LIST + 1u, MOD_CONTROL);
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_SWAP, 0u);
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_WELD, 0u);
+    (void)weights_pressed(work, frame, glyphs, R2D_SKELETONVIEW_WEIGHTS_OPTION, 0u);
+    cli_check(shown_read().weights.mode == R2D_SKELETON_WEIGHTS_WELDING, "Weld with All waits for an attachment");
+    cli_check((weights_row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "skin", 0u) == WORK_EDITED) &&
+                  weights_list_is("upper lower ") && (shown_read().shape_type == REDDO2D_ATTACHMENT_CLIPPING),
+              "a press on the mesh gives its weights to the clip, which stays the selection");
+    EMBED_CALL(r2d_skeleton_weights.turned, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check(!shown_read().weights.open, "the pane closes");
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -8751,6 +8914,7 @@ int program_main(int word_count, char **words)
     bones_checked(&work, &frame, &glyphs);
     items_checked(&work, &frame, &glyphs);
     drawing_checked(&work, &frame, &glyphs);
+    weights_checked(&work, &frame, &glyphs);
     slotted_checked(&work, &frame, &glyphs);
     tree_edit_checked(&work, &frame, &glyphs);
     rows_checked(&work, &frame, &glyphs);

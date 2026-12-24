@@ -464,6 +464,71 @@ typedef struct
     const R2dSkeletonReplaceRow *row;
 } R2dSkeletonReplaceShown;
 
+// The actions of the Weights view of Spine, in the order of its buttons, and their count. The value NONE stands for no
+// open options
+#define R2D_SKELETON_WEIGHTS_BIND 0u
+#define R2D_SKELETON_WEIGHTS_REMOVE 1u
+#define R2D_SKELETON_WEIGHTS_AUTO 2u
+#define R2D_SKELETON_WEIGHTS_SMOOTH 3u
+#define R2D_SKELETON_WEIGHTS_PRUNE 4u
+#define R2D_SKELETON_WEIGHTS_WELD 5u
+#define R2D_SKELETON_WEIGHTS_SWAP 6u
+#define R2D_SKELETON_WEIGHTS_UPDATE 7u
+#define R2D_SKELETON_WEIGHTS_ACTIONS 8u
+#define R2D_SKELETON_WEIGHTS_NONE 0xffffffffu
+
+// What takes the next press in the viewport or the tree: nothing of the pane, a bone for Bind, or the attachment for
+// Bind. Weld takes the attachment that gives its weights
+#define R2D_SKELETON_WEIGHTS_IDLE 0u
+#define R2D_SKELETON_WEIGHTS_BONES 1u
+#define R2D_SKELETON_WEIGHTS_MESH 2u
+#define R2D_SKELETON_WEIGHTS_WELDING 3u
+
+// the rows of the bones list on show, and the sliders of Prune: Bones and Threshold
+#define R2D_SKELETON_WEIGHTS_ROWS 8u
+#define R2D_SKELETON_WEIGHTS_SLIDERS 2u
+
+// A bone of the bones list. First come its name and the line of its statement from 1. Then come 1 where the selection
+// of the list has it, and 1 where it has a lock. Then comes whether a vertex has a weight on it. Last come whether a
+// selected vertex gives a weight, that weight from 0 to 1, and 1 where the selected vertices differ
+typedef struct
+{
+    const char *name;
+    unsigned int line;
+    unsigned int picked;
+    unsigned int locked;
+    unsigned int has;
+    unsigned int weighs;
+    float weight;
+    unsigned int mixed;
+} R2dSkeletonWeightsRow;
+
+// The floating Weights pane as the view shows it. It holds whether it is open, its place and its drag, as the Preview
+// holds them. Then come what the next press does, and whether the selection can take weights. Then come the bones of
+// the list, the first row on show, and the rows with their count.
+//
+// Last come the open options, PRUNE, WELD or NONE, and the Weld on now, one of REDDO2D_WELD_*. Then come the values of
+// the sliders, the slider of the drag plus 1, and the count of the weights that Prune takes
+typedef struct
+{
+    int open;
+    int placed;
+    float place[2];
+    int held;
+    float grip[2];
+    unsigned int mode;
+    int ready;
+    unsigned int bones;
+    unsigned int first;
+    unsigned int rows;
+    const R2dSkeletonWeightsRow *row;
+    unsigned int options;
+    unsigned int weld;
+    float sliders[R2D_SKELETON_WEIGHTS_SLIDERS];
+    unsigned int slider;
+    unsigned int pruned;
+} R2dSkeletonWeightsShown;
+
 // The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
 // records whose dots each set where the Graph shows each bone
 #define R2D_SKELETON_GRAPH_ROWS 256u
@@ -1002,6 +1067,7 @@ typedef struct
     int search_filters;
     // the pane of Find and replace
     R2dSkeletonReplaceShown replace;
+    R2dSkeletonWeightsShown weights;
     // the image preview: its image, 0 by 0 while none shows, and the row of the tree that it belongs to
     R2dSheetFrame picture;
     unsigned int picture_row;
@@ -2712,6 +2778,60 @@ EMBED_TABLE_STORAGE R2dSkeletonReplaceNs r2d_skeleton_replace EMBED_UNUSED = {
     .scrolled = r2d_skeleton_replace_scrolled,
     .selected = r2d_skeleton_replace_selected,
     .put = r2d_skeleton_replace_put,
+};
+
+// The floating Weights pane opened or closed (skeleton_editor.c). The other calls of the pane are in that file too
+void r2d_skeleton_weights_turned(const R2dSkeletonEditorCfg *args);
+// a press on its title at `x`, `y` in the pane, and the pane moved to the place `x`, `y` of the view. The move answers
+// 1 while a press holds the pane
+void r2d_skeleton_weights_held(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_weights_placed(const R2dSkeletonEditorCfg *args);
+// The action `at` of R2D_SKELETON_WEIGHTS_* on the selection of the view `key`. Bind turns its mode, and Prune and Weld
+// show their options. The answer of this call and of the others that answer an int is 1 where the text changed
+int r2d_skeleton_weights_acted(const R2dSkeletonEditorCfg *args);
+// The option `at` of the open options. For Weld it is one of REDDO2D_WELD_*, and a press on an attachment then gives
+// the weights. For Prune, 0 prunes and 1 closes the options
+int r2d_skeleton_weights_opted(const R2dSkeletonEditorCfg *args);
+// the slider `at` of Prune put at the share `place`, from 0 to 1
+void r2d_skeleton_weights_slid(const R2dSkeletonEditorCfg *args);
+// the bone `at` of the list picked alone, or turned in the picks with `adds`, and its lock turned
+void r2d_skeleton_weights_picked(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_weights_locked(const R2dSkeletonEditorCfg *args);
+// the bone `at` of the list moved to the place `handle`
+int r2d_skeleton_weights_ordered(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_weights_scrolled(const R2dSkeletonEditorCfg *args);
+// The press of Bind or Weld on the statement at the line `line` from 1, a bone or an attachment on show
+int r2d_skeleton_weights_pressed(const R2dSkeletonEditorCfg *args);
+
+// the Weights pane
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*held)(const R2dSkeletonEditorCfg *args);
+    int (*placed)(const R2dSkeletonEditorCfg *args);
+    int (*acted)(const R2dSkeletonEditorCfg *args);
+    int (*opted)(const R2dSkeletonEditorCfg *args);
+    void (*slid)(const R2dSkeletonEditorCfg *args);
+    void (*picked)(const R2dSkeletonEditorCfg *args);
+    void (*locked)(const R2dSkeletonEditorCfg *args);
+    int (*ordered)(const R2dSkeletonEditorCfg *args);
+    void (*scrolled)(const R2dSkeletonEditorCfg *args);
+    int (*pressed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonWeightsNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonWeightsNs, turned, held, placed, acted, opted, slid, picked, locked, ordered, scrolled,
+                   pressed);
+EMBED_TABLE_STORAGE R2dSkeletonWeightsNs r2d_skeleton_weights EMBED_UNUSED = {
+    .turned = r2d_skeleton_weights_turned,
+    .held = r2d_skeleton_weights_held,
+    .placed = r2d_skeleton_weights_placed,
+    .acted = r2d_skeleton_weights_acted,
+    .opted = r2d_skeleton_weights_opted,
+    .slid = r2d_skeleton_weights_slid,
+    .picked = r2d_skeleton_weights_picked,
+    .locked = r2d_skeleton_weights_locked,
+    .ordered = r2d_skeleton_weights_ordered,
+    .scrolled = r2d_skeleton_weights_scrolled,
+    .pressed = r2d_skeleton_weights_pressed,
 };
 
 // A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two

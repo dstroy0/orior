@@ -163,6 +163,7 @@ typedef struct
     Rect tree_filters[R2D_SKELETONVIEW_TREE_FILTER_WORDS];
     Rect tree_search[R2D_SKELETONVIEW_TREE_SEARCH_PARTS];
     Rect replace_parts[R2D_SKELETONVIEW_REPLACE_PARTS];
+    Rect weights_parts[R2D_SKELETONVIEW_WEIGHTS_PARTS];
     Rect tree_edit_parts[R2D_SKELETONVIEW_TREE_EDIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -847,6 +848,19 @@ unsigned int skeletonview_replace_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_replace_key(const SkeletonviewCtx *args);
 int skeletonview_replace_wheel(const SkeletonviewCtx *args);
 void skeletonview_replace_draw(const SkeletonviewCtx *args);
+// The floating Weights pane laid out (skeletonview_weights.c). The other calls of the pane are in that file too. They
+// find its part under the pointer, take a press, a right press, the wheel, a move and the release, and draw it. The
+// move answers 1 where a drag of the pane has it
+void skeletonview_weights_laid(const SkeletonviewCtx *args);
+int skeletonview_weights_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_weights_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_weights_right_press(const SkeletonviewCtx *args);
+int skeletonview_weights_wheel(const SkeletonviewCtx *args);
+int skeletonview_weights_dragged(const SkeletonviewCtx *args);
+void skeletonview_weights_released(const SkeletonviewCtx *args);
+void skeletonview_weights_draw(const SkeletonviewCtx *args);
+// The press of Bind or of Weld on the statement at the line `line` from 1. WORK_PASSED while no such press is due
+unsigned int skeletonview_weights_line_press(const SkeletonviewCtx *args);
 // The search box over the tree laid out (skeletonview_search.c). The next two find its part under the pointer and take
 // a press. `key` takes the keys of the open box and F3, and `hotkey` opens the box at Enter. Last comes the draw
 void skeletonview_search_laid(const SkeletonviewCtx *args);

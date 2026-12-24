@@ -175,6 +175,29 @@ unsigned int skeletonview_viewport_twice(const SkeletonviewCtx *args)
     return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
 }
 
+// The press of Bind or of Weld at `place`: on a bone, or on an attachment by its vertices or its image
+static unsigned int bones_weights_press(const SkeletonviewCtx *args, SkeletonviewPlace place)
+{
+    const char *const key = args->shown->key;
+    unsigned long long line = 0ULL;
+    if (args->shown->weights.mode == R2D_SKELETON_WEIGHTS_BONES)
+    {
+        line =
+            EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
+    }
+    else
+    {
+        // with `adds`, the two find the attachment and change no selection
+        line = EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = key, .x = place.x, .y = place.y,
+                          .grip = place.grip, .adds = 1, .at = 1u);
+        line = (line != 0ULL) ? line
+                              : EMBED_CALL(r2d_skeleton_vertices.imaged, R2dSkeletonEditorCfg, .key = key, .x = place.x,
+                                           .y = place.y, .grip = place.grip, .adds = 1);
+    }
+    return EMBED_CALL(skeletonview_weights_line_press, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+                      .line = line);
+}
+
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -196,6 +219,10 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_line_picked, SkeletonviewCtx, .shown = shown, .line = added);
         return EMBED_CALL(r2d_skeleton_editor.skin_linked, R2dSkeletonEditorCfg, .key = shown->key) ? WORK_EDITED
                                                                                                     : WORK_TAKEN;
+    }
+    if (shown->weights.mode != R2D_SKELETON_WEIGHTS_IDLE)
+    {
+        return bones_weights_press(args, place);
     }
     const int adds = (work->mods & MOD_CONTROL) != 0u;
     if (!adds && (shown->tool == R2D_SKELETON_TOOL_CREATE))

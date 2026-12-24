@@ -119,6 +119,7 @@
         { "label": "menu.window.r2d-dopesheet", "command": "r2d-dopesheet" },
         { "label": "menu.window.r2d-graph", "command": "r2d-graph" },
         { "label": "menu.window.r2d-preview", "command": "r2d-preview" },
+        { "label": "menu.window.r2d-weights", "command": "r2d-weights" },
         "-",
         { "label": "menu.window.r2d-batching", "command": "r2d-batching" },
         { "label": "menu.window.r2d-profiler", "command": "r2d-profiler" },

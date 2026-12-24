@@ -1264,6 +1264,27 @@ statement. Speed and Alpha change the track at once. Mix, Repeat, Hold Previous 
 animation set on the track. Track 0 shows no Alpha, Hold Previous or Additive. An edit of the text plays at once, and
 each track keeps its animations by their names.
 
+Weights in the strip of r2d opens and closes the floating Weights pane. Its list has the bones that the selected
+attachment is bound to: a mesh, a path, a `boundingbox` or a clip. A linked mesh shows the weights of its parent. The
+name of a bone is bright where the bone has a weight. With vertices in the selection, each bone shows its weight on
+them, and `*` where they differ.
+
+A press on a name selects the bone in the list, and Ctrl or Shift adds one. A press on the color of a bone locks it,
+and its weights then stay. The text keeps no lock. A drag of a name changes the order of the bones. A right press on a
+name selects that bone in the tree and the viewport.
+
+Bind takes a press on each bone, in the viewport or the tree, and the bones stand lit. A second press on Bind, Space or
+Escape binds them all as one step. With bones as the selection, Bind takes a press on the attachment. The first bones of
+an attachment get their weights from Auto.
+
+- Remove takes the selected bones out. With no bone left, the attachment follows the bone of its `slot`.
+- Auto gives new weights by the distance to each bone. Smooth brings the weights of close vertices nearer to each other.
+  With vertices in the selection, the two change those alone.
+- Prune shows the sliders Bones and Threshold, and the count of the weights that go. The list shows the weights that
+  they give, and OK puts them in the text.
+- Weld with All or `Overlapping` takes a press on another attachment, and that one gives its weights.
+- Swap exchanges the weights of two selected bones. Update binds the bones again at their present pose.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
