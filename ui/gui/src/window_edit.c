@@ -240,37 +240,31 @@ EMBED_INLINE int window_problem_before(const WindowProblemPlace *one, const Wind
 // The displayed file's diagnostics go by their places. After its last comes the first of the next file in the
 // problems' order, and after the last file the first again. The walk goes past the rows of a closed file. 1, or 0
 // where the problems hold none
-int window_problem_go(const GuiWindowCtx *args)
+// The problem beside the place `from`, forward or back, with its row into `row`. `from` is the cursor in the file
+// `path` where that is not NULL, and a place that the walk gave before where it is NULL.
+//
+// Past the last problem the first comes, and before the first the last. The place found has `found` as 0 where no file
+// has a problem
+static WindowProblemPlace window_problem_beside(const WindowProblemPlace *from, const char *path, int forward,
+                                                ProblemRow *row)
 {
-    WindowWindow *const window = args->window;
-    const int forward = args->on;
-    char path[PATH_MAX_LEN];
-    unsigned long long line = 0ULL;
-    const int shown =
-        EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &line);
-    // the cursor's place, in the displayed file's number once the walk finds its row, else in none
-    WindowProblemPlace cursor = {0u, line, shown ? window->editor.frame->cursor.col : 0ULL, 0u, 1};
+    WindowProblemPlace start = *from;
     WindowProblemPlace near = {0u, 0ULL, 0ULL, 0u, 0};
     WindowProblemPlace wrapped = {0u, 0ULL, 0ULL, 0u, 0};
     unsigned int file = 0u;
-    ProblemRow row;
-    for (unsigned int at = 0u; servers_problems_row(&(ServersProblemsCfg){.at = at, .row = &row}); at += 1u)
+    for (unsigned int at = 0u; servers_problems_row(&(ServersProblemsCfg){.at = at, .row = row}); at += 1u)
     {
-        if (row.is_file)
+        if (row->is_file)
         {
             file += 1u;
-            cursor.file = (shown && (cursor.file == 0u) &&
-                           cellul.eq(&(CatenaFinitaCfg){.src = row.path, .other = path, .cap = PATH_MAX_LEN}))
-                              ? file
-                              : cursor.file;
+            // a file before the row of the displayed one stands before the cursor, whose file then has the last number
+            const int here = (path != NULL) && (start.file == 0xffffffffu) &&
+                             cellul.eq(&(CatenaFinitaCfg){.src = row->path, .other = path, .cap = PATH_MAX_LEN});
+            start.file = here ? file : start.file;
             continue;
         }
-        const WindowProblemPlace place = {file, row.line, row.col, at, 1};
-        // a place in a file before the displayed one's row stands before the cursor, and the cursor's file number is
-        // 0 until its row comes
-        const WindowProblemPlace from = {(cursor.file != 0u) ? cursor.file : (shown ? 0xffffffffu : 0u), cursor.line,
-                                         cursor.col, 0u, 1};
-        const int past = forward ? window_problem_before(&from, &place) : window_problem_before(&place, &from);
+        const WindowProblemPlace place = {file, row->line, row->col, at, 1};
+        const int past = forward ? window_problem_before(&start, &place) : window_problem_before(&place, &start);
         if (past &&
             (!near.found || (forward ? window_problem_before(&place, &near) : window_problem_before(&near, &place))))
         {
@@ -282,15 +276,45 @@ int window_problem_go(const GuiWindowCtx *args)
             wrapped = place;
         }
     }
-    const WindowProblemPlace *const chosen = near.found ? &near : (wrapped.found ? &wrapped : NULL);
-    if ((chosen == NULL) || !servers_problems_row(&(ServersProblemsCfg){.at = chosen->at, .row = &row}))
+    WindowProblemPlace chosen = near.found ? near : wrapped;
+    chosen.found = chosen.found && servers_problems_row(&(ServersProblemsCfg){.at = chosen.at, .row = row});
+    return chosen;
+}
+
+int window_problem_go(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    char path[PATH_MAX_LEN];
+    unsigned long long line = 0ULL;
+    const int shown =
+        EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &line);
+    WindowProblemPlace from = {shown ? 0xffffffffu : 0u, line, shown ? window->editor.frame->cursor.col : 0ULL, 0u, 1};
+    const unsigned int most = servers_problems_counts().items;
+    for (unsigned int tries = 0u; tries <= most; tries += 1u)
     {
-        notice_post(&(NoticesCfg){.text = command_line_message("problems.none"), .failed = 0});
-        return 0;
+        ProblemRow row;
+        from = window_problem_beside(&from, (shown && (tries == 0u)) ? path : NULL, args->on, &row);
+        if (!from.found)
+        {
+            notice_post(&(NoticesCfg){.text = command_line_message("problems.none"), .failed = 0});
+            return 0;
+        }
+        const Position place = {row.line, row.col};
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = row.path, .place = &place);
+        // A file that does not open leaves the cursor where it is, and the walk goes on from that file's problem. A far
+        // file opens as its text comes
+        char opened[PATH_MAX_LEN];
+        const int displayed = editor_view_displayed();
+        // the view on display is among the views where it is not negative
+        if (cellul.eq(&(CatenaFinitaCfg){.src = window->remote_opening, .other = row.path, .cap = PATH_MAX_LEN}) ||
+            ((displayed >= 0) &&
+             view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = opened}) &&
+             cellul.eq(&(CatenaFinitaCfg){.src = opened, .other = row.path, .cap = PATH_MAX_LEN})))
+        {
+            return 1;
+        }
     }
-    const Position place = {row.line, row.col};
-    EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = row.path, .place = &place);
-    return 1;
+    return 0;
 }
 
 // The keys bound to retained macros, each saved as `keys.macro.` and the macro's name. The window reads them at its
@@ -357,157 +381,6 @@ void window_macro_bindings_read(const GuiWindowCtx *args)
         (void)EMBED_CALL(window_macro_bind, GuiWindowCtx, .name = read + sizeof(GUI_WINDOW_MACRO_KEYS_KEY) - 1u,
                          .value = keys);
     }
-}
-
-// The status bar's items: their order from the right as names with a space between, and the names of those it hides
-#define GUI_WINDOW_STATUS_ORDER_KEY "status.order"
-#define GUI_WINDOW_STATUS_HIDDEN_KEY "status.hidden"
-
-// where the status bar's items go, as the reader sets them and the settings keep them
-GuiStatusLayout g_window_status_layout = GUI_STATUS_LAYOUT_FIRST;
-
-// the status bar's item named `name`: its number, or the count of the items where it is none of them
-EMBED_INLINE unsigned int window_status_item(const GuiWindowCtx *args)
-{
-    unsigned int item = 0u;
-    while ((item < g_gui_status_items_count) &&
-           !EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = g_gui_status_items[item].name))
-    {
-        item += 1u;
-    }
-    return item;
-}
-
-// the status bar's layout saved as its two settings, each taken out where it is as the bar starts
-EMBED_INLINE void window_status_saved(void)
-{
-    char order[GUI_STATUS_ITEMS * 16u];
-    char hidden[GUI_STATUS_ITEMS * 16u];
-    VerbaLinea order_line = {order, sizeof(order), 0ULL};
-    VerbaLinea hidden_line = {hidden, sizeof(hidden), 0ULL};
-    int first = 1;
-    for (unsigned int at = 0u; at < g_gui_status_items_count; at += 1u)
-    {
-        mmgr_line_put(&order_line, (at != 0u) ? " " : "");
-        mmgr_line_put(&order_line, g_gui_status_items[g_window_status_layout.order[at]].name);
-        first = first && (g_window_status_layout.order[at] == at);
-        if ((g_window_status_layout.hidden & (1u << at)) != 0u)
-        {
-            mmgr_line_put(&hidden_line, (hidden_line.at != 0ULL) ? " " : "");
-            mmgr_line_put(&hidden_line, g_gui_status_items[at].name);
-        }
-    }
-    (void)mmgr_line_finish(&order_line);
-    (void)mmgr_line_finish(&hidden_line);
-    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STATUS_ORDER_KEY, .value = first ? NULL : order);
-    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STATUS_HIDDEN_KEY,
-               .value = (hidden[0] != '\0') ? hidden : NULL);
-}
-
-// The status bar's layout read back from `entries`. An order that names items takes the place of the order as the bar
-// starts. Its items go first, each once, and the items that it does not name follow in the order of their numbers. Each
-// item that the hidden list names hides
-void window_status_layout_read(const GuiWindowCtx *args)
-{
-    char text[GUI_STATUS_ITEMS * 16u];
-    char copied[GUI_STATUS_ITEMS * 16u];
-    const char *words[GUI_WINDOW_WORDS];
-    const char *const order = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = GUI_WINDOW_STATUS_ORDER_KEY, .out = text, .capacity = sizeof(text)});
-    const unsigned int count = (order != NULL) ? EMBED_CALL(window_words_split, GuiWindowCtx, .name = order,
-                                                            .value_out = copied, .words_out = words, .byte = ' ')
-                                               : 0u;
-    GuiStatusLayout read = {{0u}, 0u};
-    unsigned int seen = 0u;
-    unsigned int placed = 0u;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        const unsigned int item = EMBED_CALL(window_status_item, GuiWindowCtx, .name = words[at]);
-        if ((item < g_gui_status_items_count) && ((seen & (1u << item)) == 0u))
-        {
-            // an item's number is below the count of the items, GUI_STATUS_ITEMS at most, which an unsigned char holds
-            read.order[placed] = (unsigned char)item;
-            placed += 1u;
-            seen |= 1u << item;
-        }
-    }
-    for (unsigned int item = 0u; (placed != 0u) && (item < g_gui_status_items_count); item += 1u)
-    {
-        if ((seen & (1u << item)) == 0u)
-        {
-            // an item's number is below the count of the items, GUI_STATUS_ITEMS at most, which an unsigned char holds
-            read.order[placed] = (unsigned char)item;
-            placed += 1u;
-        }
-    }
-    if (placed == g_gui_status_items_count)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = g_window_status_layout.order, .src = read.order, .bytes = sizeof(read.order)});
-    }
-    const char *const hidden = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = GUI_WINDOW_STATUS_HIDDEN_KEY, .out = text, .capacity = sizeof(text)});
-    const unsigned int hides = (hidden != NULL) ? EMBED_CALL(window_words_split, GuiWindowCtx, .name = hidden,
-                                                             .value_out = copied, .words_out = words, .byte = ' ')
-                                                : 0u;
-    g_window_status_layout.hidden = 0u;
-    for (unsigned int at = 0u; at < hides; at += 1u)
-    {
-        const unsigned int item = EMBED_CALL(window_status_item, GuiWindowCtx, .name = words[at]);
-        g_window_status_layout.hidden |= (item < g_gui_status_items_count) ? (1u << item) : 0u;
-    }
-}
-
-// Status bar's commands. One shows or hides an item, by its word or the other of what it is. One moves an item a place
-// to the left or the right. One sets the bar back as it starts. Each saves the layout. 1, or 0 with a notice where the
-// words name no item or no way
-int window_status_run(const GuiWindowCtx *args)
-{
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "status-reset"))
-    {
-        const GuiStatusLayout first = GUI_STATUS_LAYOUT_FIRST;
-        g_window_status_layout = first;
-        window_status_saved();
-        return 1;
-    }
-    const unsigned int item = (args->count != 0u) ? EMBED_CALL(window_status_item, GuiWindowCtx, .name = args->words[0])
-                                                  : g_gui_status_items_count;
-    if (item == g_gui_status_items_count)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("status.item-needed"), .failed = 1});
-        return 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "status-show"))
-    {
-        const int shown = (g_window_status_layout.hidden & (1u << item)) == 0u;
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words + 1, .count = args->count - 1u,
-                                  .on = shown);
-        g_window_status_layout.hidden =
-            on ? (g_window_status_layout.hidden & ~(1u << item)) : (g_window_status_layout.hidden | (1u << item));
-        window_status_saved();
-        return 1;
-    }
-    // a move to the left is a place further from the right end
-    const int left = (args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "left");
-    const int right = (args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "right");
-    unsigned int at = 0u;
-    while ((at < g_gui_status_items_count) && (g_window_status_layout.order[at] != item))
-    {
-        at += 1u;
-    }
-    const unsigned int to = left ? at + 1u : ((right && (at > 0u)) ? at - 1u : at);
-    if (!left && !right)
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("status.side-needed"), .failed = 1});
-        return 0;
-    }
-    if ((to < g_gui_status_items_count) && (to != at))
-    {
-        const unsigned char moved = g_window_status_layout.order[to];
-        g_window_status_layout.order[to] = g_window_status_layout.order[at];
-        g_window_status_layout.order[at] = moved;
-        window_status_saved();
-    }
-    return 1;
 }
 
 // the retained macro whose keys are the key `name`, NULL for none

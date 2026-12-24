@@ -15,6 +15,7 @@
 #include "../../../includes/window/tip.h"
 #include "../../../includes/window/top_menu.h"
 #include "../../../includes/window/window_calls.h"
+#include "../../cli/src/command_line/view_layout.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "chrome.h"
 #include "editor.h"
@@ -484,10 +485,6 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args);
 // wait. It is GUI_WINDOW_WAKES where none did
 #define GUI_WINDOW_WAKES 27u
 extern const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES];
-// The window's tools, the top group then the foot group, and how many. The window gives them to its side_menu as it
-// begins
-extern const Tool g_tools[];
-extern const unsigned int g_tools_count;
 // The bar's tools, left to right, and how many. Then the place of each among them. The window gives the count to its
 // frame and the list to the bar's draw
 #define TOP_MENU_TOOL_PREFERENCES 0u
@@ -496,8 +493,7 @@ extern const unsigned int g_tools_count;
 #define TOP_MENU_TOOL_DEFINITIONS 3u
 extern const TopMenuTool g_top_menu_tools[];
 extern const unsigned int g_top_menu_tools_count;
-// The status bar's items, each by its number, and how many. The window gives them to the status that the bar draws, and
-// status-show and status-move name them
+// the status bar's items, each by its number, and how many. The window gives them to the status that the bar draws
 extern const GuiStatusItem g_gui_status_items[];
 extern const unsigned int g_gui_status_items_count;
 unsigned int gui_window_timeout_source(void);

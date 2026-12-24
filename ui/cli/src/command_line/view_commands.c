@@ -5,6 +5,8 @@
 // and draws it
 #include "view_commands.h"
 
+#include "view_layout.h"
+
 #include "../code/diff_view.h"
 #include "../code/git.h"
 #include "../code/merge_view.h"
@@ -332,5 +334,5 @@ int cli_view_commands_command(const CliViewCommandsCfg *args)
             return 1;
         }
     }
-    return 0;
+    return cli_view_layout_command(args);
 }

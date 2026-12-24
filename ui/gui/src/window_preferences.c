@@ -66,6 +66,44 @@ int window_words_rest_ask(const GuiWindowCtx *args)
     return asked;
 }
 
+// The docks of the tools and the icons of the strip taken from the CLI. Where `on`, the view runs. Then the pane of a
+// tool whose dock changed leaves its old part and shows in the new one
+void window_layout_taken(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    int changed = window->frame.strip_hidden != cli_view_layout_hidden();
+    window->frame.strip_hidden = cli_view_layout_hidden();
+    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
+    {
+        const unsigned int dock = EMBED_CALL(cli_view_layout.dock, CliViewLayoutCfg, .at = at);
+        if (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = at) == dock)
+        {
+            continue;
+        }
+        changed = 1;
+        const int shown = args->on && EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = at);
+        if (shown)
+        {
+            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
+        }
+        // a pane collapsed at the left is no longer the side's tool. The tools are fewer than an int counts
+        if (args->on && (window->chrome.side_menu.displayed == (int)at))
+        {
+            window->chrome.side_menu.displayed = SIDE_MENU_NONE;
+            window->chrome.side_menu.collapsed = 0;
+            EMBED_CALL(window_side, GuiWindowCtx, .window = window);
+        }
+        EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &window->chrome.side_menu, .at = at,
+                   .dock = dock);
+        if (shown)
+        {
+            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
+        }
+    }
+    // a slide under way takes stages made from the frame as it is now
+    window->chrome.stages_stale = window->chrome.stages_stale || (args->on && changed);
+}
+
 // What a command of the CLI left for the window to show. That is its question, the setting that it saved, and the view
 // that it opened over the editor
 void window_view_result_shown(const GuiWindowCtx *args)
@@ -83,6 +121,7 @@ void window_view_result_shown(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = key, .value = value);
     }
+    EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 1);
     const unsigned int over = cli_view_commands_over_taken();
     if (over != CLI_VIEW_OVER_NONE)
     {
@@ -275,23 +314,10 @@ void window_setting_apply(const GuiWindowCtx *args)
             EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->value, .at = 0ULL, .size = size, .end = &end);
         view_fill_set(&(ViewAtCfg){.columns = ((size != 0ULL) && (end == size)) ? columns : 0ULL});
     }
-    else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_STRIP_ICON_KEY, .cap = 64ULL}))
+    else if (EMBED_CALL(cli_view_layout.setting, CliViewLayoutCfg, .key = args->key, .value = args->value))
     {
-        // a name that no tool has changes nothing
-        const unsigned int tool =
-            EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->key + sizeof(GUI_WINDOW_STRIP_ICON_KEY) - 1u);
-        const unsigned int bit = (tool < g_tools_count) ? (1u << tool) : 0u;
-        window->frame.strip_hidden = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)
-                                         ? (window->frame.strip_hidden & ~bit)
-                                         : (window->frame.strip_hidden | bit);
-    }
-    else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_TOOL_DOCK_KEY, .cap = 64ULL}))
-    {
-        // a name that no tool has, or a word that no dock has, changes nothing
-        EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &window->chrome.side_menu,
-                   .at = EMBED_CALL(window_tool_named, GuiWindowCtx,
-                                    .name = args->key + sizeof(GUI_WINDOW_TOOL_DOCK_KEY) - 1u),
-                   .dock = EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->value));
+        // the CLI read the dock or the icon of a tool
+        EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 0);
     }
 }
 
@@ -302,12 +328,8 @@ void window_settings_read(const GuiWindowCtx *args)
     window->scroll_smooth = 1;
     window->chrome.autohide_wanted = 1;
     window->chrome.strip_edge = 0;
-    window->frame.strip_hidden = 0u;
-    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
-    {
-        EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &window->chrome.side_menu, .at = at,
-                   .dock = TOOL_DOCK_OWN);
-    }
+    cli_view_layout_begin();
+    EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 0);
     window->scheme_chosen = SCHEME_DARK;
     window->scheme_follows = 0;
     window->type_hints = 0;

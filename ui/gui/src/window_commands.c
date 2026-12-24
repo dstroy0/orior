@@ -826,12 +826,6 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_place_go, GuiWindowCtx, .window = window,
                          .on = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "forward"));
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "status-show") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "status-move") ||
-             EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "status-reset"))
-    {
-        ran = EMBED_CALL(window_status_run, GuiWindowCtx, .name = name, .words = args->words, .count = args->count);
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-sql-file") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-statement"))
     {
@@ -866,95 +860,6 @@ int window_command_run(const GuiWindowCtx *args)
         else if (ran)
         {
             EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "strip-icon"))
-    {
-        // A tool's icon on the side_menu. The word after the tool's name shows it with `on` and hides it with `off`.
-        // Without that word, the icon changes from one to the other. Each tool's icon is a setting of its own
-        const unsigned int tool =
-            (args->count != 0u) ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0]) : g_tools_count;
-        if (args->count == 0u)
-        {
-            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        else if (tool < g_tools_count)
-        {
-            const unsigned int bit = 1u << tool;
-            const int shown = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words + 1,
-                                         .count = args->count - 1u, .on = (window->frame.strip_hidden & bit) == 0u);
-            window->frame.strip_hidden =
-                shown ? (window->frame.strip_hidden & ~bit) : (window->frame.strip_hidden | bit);
-            char key[NAME_MAX_LEN];
-            VerbaLinea line = {key, sizeof(key), 0ULL};
-            mmgr_line_put(&line, GUI_WINDOW_STRIP_ICON_KEY);
-            mmgr_line_put(&line, g_tools[tool].name);
-            // the start and a tool's name fit in a name
-            (void)mmgr_line_finish(&line);
-            EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = shown ? "true" : "false");
-            // a slide under way takes stages made from the frame as it is now
-            window->chrome.stages_stale = 1;
-            window->pending = 1;
-            ran = 1;
-        }
-        else
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("view.tool-window-needed"), .failed = 1});
-            ran = 0;
-        }
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tool-dock"))
-    {
-        // A tool's pane docked at the left, the right or the bottom, by the word after the tool's name. A pane on
-        // display leaves its old part and shows in the new one. Each tool's dock is a setting of its own
-        const unsigned int tool =
-            (args->count != 0u) ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0]) : g_tools_count;
-        const unsigned int dock =
-            (args->count > 1u) ? EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->words[1]) : TOOL_DOCK_OWN;
-        const int paned = (tool < g_tools_count) && !g_tools[tool].menu &&
-                          (EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[tool].name) != NULL);
-        if ((args->count != 0u) && !paned)
-        {
-            notice_post(&(NoticesCfg){.text = command_line_message("view.tool-window-needed"), .failed = 1});
-            ran = 0;
-        }
-        else if (dock > TOOL_DOCK_RIGHT)
-        {
-            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
-        }
-        else
-        {
-            const unsigned int before =
-                EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = tool);
-            const int shown = EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = tool);
-            if ((before != dock) && shown)
-            {
-                EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
-            }
-            // a pane collapsed at the left is no longer the side's tool; the tools are fewer than an int counts
-            if ((before != dock) && (window->chrome.side_menu.displayed == (int)tool))
-            {
-                window->chrome.side_menu.displayed = SIDE_MENU_NONE;
-                window->chrome.side_menu.collapsed = 0;
-                EMBED_CALL(window_side, GuiWindowCtx, .window = window);
-            }
-            EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &window->chrome.side_menu, .at = tool,
-                       .dock = dock);
-            char key[NAME_MAX_LEN];
-            VerbaLinea line = {key, sizeof(key), 0ULL};
-            mmgr_line_put(&line, GUI_WINDOW_TOOL_DOCK_KEY);
-            mmgr_line_put(&line, g_tools[tool].name);
-            // the start and a tool's name fit in a name
-            (void)mmgr_line_finish(&line);
-            EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = args->words[1]);
-            if ((before != dock) && shown)
-            {
-                EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
-            }
-            // a slide under way takes stages made from the frame as it is now
-            window->chrome.stages_stale = 1;
-            window->pending = 1;
-            ran = 1;
         }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "outline-pin"))

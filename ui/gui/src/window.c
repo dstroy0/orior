@@ -30,30 +30,6 @@ embed_atomic_u32 g_window_colored;
 Work g_window_work;
 // whether Column Selection Mode is on, as its switch and the settings set it
 int g_window_column_mode;
-// the tools, the top group then the foot group
-const Tool g_tools[] = {
-    {"explorer", "folder", "tool.explorer", "edit-view", TOOL_TOP, 0, 1},
-    {"search", "search", "tool.search", "search", TOOL_TOP, 0, 1},
-    {"references", "references", "tool.references", "", TOOL_TOP, 0, 1},
-    {"structure", "structure", "tool.structure", "", TOOL_TOP, 0, 1},
-    {"commit", "commit", "tool.commit", "commit-view", TOOL_TOP, 0, 1},
-    {"review", "review", "tool.review", "", TOOL_TOP, 0, 1},
-    {"more", "more", "tool.more-tool-windows", "", TOOL_TOP, 1, 0},
-    {"run", "run", "tool.run", "run-view", TOOL_FOOTER, 0, 0},
-    {"debug", "debug", "tool.debug", "debug-view", TOOL_FOOTER, 0, 0},
-    {"terminal", "terminal", "tool.terminal", "terminal-view", TOOL_FOOTER, 0, 0},
-    {"profile", "profile", "tool.profile", "profile-view", TOOL_FOOTER, 0, 0},
-    {"containers", "containers", "tool.containers", "containers-view", TOOL_FOOTER, 0, 0},
-    {"database", "database", "tool.database", "database-view", TOOL_FOOTER, 0, 0},
-    {"comms", "comms", "tool.comms", "comms-view", TOOL_FOOTER, 0, 0},
-    {"plugins", "plugins", "tool.plugins", "", TOOL_FOOTER, 0, 0},
-    {"problems", "problems", "tool.problems", "", TOOL_FOOTER, 0, 1},
-    {"tests", "tests", "tool.tests", "", TOOL_FOOTER, 0, 1},
-    {"git", "git", "tool.git", "", TOOL_FOOTER, 0, 1},
-    {"runs", "runs", "tool.runs", "", TOOL_FOOTER, 0, 1},
-};
-const unsigned int g_tools_count = sizeof(g_tools) / sizeof(g_tools[0]);
-_Static_assert(sizeof(g_tools) / sizeof(g_tools[0]) <= SIDE_MENU_TOOLS_MAX, "the side menu holds the window's tools");
 const TopMenuTool g_top_menu_tools[] = {
     {"preferences", "gear", "tool.preferences"},
     {"notifications", "bell", "tool.notifications"},
@@ -65,15 +41,17 @@ _Static_assert(sizeof(g_top_menu_tools) / sizeof(g_top_menu_tools[0]) <= TOP_MEN
                "the bar holds the window's tools");
 _Static_assert(TOP_MENU_TOOL_DEFINITIONS < sizeof(g_top_menu_tools) / sizeof(g_top_menu_tools[0]),
                "each place of a bar tool is among the window's bar tools");
+// the kinds of the status bar's items, by the numbers that the CLI names them with
 const GuiStatusItem g_gui_status_items[] = {
-    {"lock", GUI_STATUS_ITEM_LOCK},           {"indentation", GUI_STATUS_ITEM_INDENTATION},
-    {"encoding", GUI_STATUS_ITEM_ENCODING},   {"line-ends", GUI_STATUS_ITEM_LINE_ENDS},
-    {"selection", GUI_STATUS_ITEM_SELECTION}, {"cursor", GUI_STATUS_ITEM_CURSOR},
-    {"focus", GUI_STATUS_ITEM_FOCUS},         {"memory", GUI_STATUS_ITEM_MEMORY},
-    {"plugins", GUI_STATUS_ITEM_PLUGINS},
+    {NULL, GUI_STATUS_ITEM_LOCK},           {NULL, GUI_STATUS_ITEM_INDENTATION},
+    {NULL, GUI_STATUS_ITEM_ENCODING},   {NULL, GUI_STATUS_ITEM_LINE_ENDS},
+    {NULL, GUI_STATUS_ITEM_SELECTION}, {NULL, GUI_STATUS_ITEM_CURSOR},
+    {NULL, GUI_STATUS_ITEM_FOCUS},         {NULL, GUI_STATUS_ITEM_MEMORY},
+    {NULL, GUI_STATUS_ITEM_PLUGINS},
 };
 const unsigned int g_gui_status_items_count = sizeof(g_gui_status_items) / sizeof(g_gui_status_items[0]);
-_Static_assert(sizeof(g_gui_status_items) / sizeof(g_gui_status_items[0]) == GUI_STATUS_ITEMS,
+_Static_assert((sizeof(g_gui_status_items) / sizeof(g_gui_status_items[0]) == GUI_STATUS_ITEMS) &&
+                   (CLI_STATUS_ITEMS == GUI_STATUS_ITEMS),
                "the window's status items fill the layout as the bar starts");
 
 static int window_begin_called(const GuiWindowWokenCfg *args)

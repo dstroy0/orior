@@ -411,7 +411,7 @@ static void window_start_called(const GuiWindowCfg *args)
     }
     const StateEntries *const entries = &entries_read;
     EMBED_CALL(window_macro_bindings_read, GuiWindowCtx, .entries = entries);
-    EMBED_CALL(window_status_layout_read, GuiWindowCtx, .entries = entries);
+    EMBED_CALL(cli_view_layout.status_read, CliViewLayoutCfg, .entries = entries);
     window_workspace_mounted();
     EMBED_CALL(cli_tests_pane.begin, CliTestsPaneCfg, .woken = args->woken, .entries = entries);
     EMBED_CALL(cli_runs_pane.begin, CliRunsPaneCfg, .woken = args->woken);
@@ -887,6 +887,12 @@ GuiStatus window_status_read(const GuiWindowCtx *args)
     const Position none = {0ULL, 0ULL};
     const Position cursor = (displayed != NULL) ? displayed->cursor : none;
     const Position anchor = (displayed != NULL) ? displayed->anchor : none;
+    // the layout that the CLI holds, copied into the record that the bar draws from
+    static GuiStatusLayout s_status_layout;
+    const CliStatusLayout *const layout = cli_view_layout_status();
+    _Static_assert(sizeof(s_status_layout.order) == sizeof(layout->order), "the bar has the items of the CLI's layout");
+    memor.cpy(&(MemoriaCfg){.dst = s_status_layout.order, .src = layout->order, .bytes = sizeof(layout->order)});
+    s_status_layout.hidden = layout->hidden;
     return (GuiStatus){named ? s_status_path : "",
                        displayed != NULL,
                        cursor.line,
@@ -901,7 +907,7 @@ GuiStatus window_status_read(const GuiWindowCtx *args)
                        command_line_notice_failed(),
                        notices_focused(),
                        notices_waiting(),
-                       &g_window_status_layout,
+                       &s_status_layout,
                        args->window_read->plugin_badge,
                        g_gui_status_items,
                        g_gui_status_items_count,

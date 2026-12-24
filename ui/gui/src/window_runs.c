@@ -14,28 +14,7 @@
 // The place of the side_menu tool named `name`, the count where none is
 unsigned int window_tool_named(const GuiWindowCtx *args)
 {
-    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
-    {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = args->name, .cap = 32ULL}))
-        {
-            return at;
-        }
-    }
-    return g_tools_count;
-}
-
-unsigned int window_dock_named(const GuiWindowCtx *args)
-{
-    static const char *const s_docks[] = {"left", "bottom", "right"};
-    _Static_assert((TOOL_DOCK_LEFT == 0u) && (TOOL_DOCK_BOTTOM == 1u) && (TOOL_DOCK_RIGHT == 2u),
-                   "the docks' words are in the order of the docks");
-    unsigned int dock = 0u;
-    while ((dock < (sizeof(s_docks) / sizeof(s_docks[0]))) &&
-           !EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = s_docks[dock]))
-    {
-        dock += 1u;
-    }
-    return dock;
+    return EMBED_CALL(cli_view_layout.tool, CliViewLayoutCfg, .name = args->name);
 }
 
 // the switch's next state from its word and where it is `on`

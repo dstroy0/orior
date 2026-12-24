@@ -124,10 +124,6 @@
 #define GUI_WINDOW_SYSTEM_TITLE_KEY "system-title"
 // the View menu's switch of the tabs down the side, as a setting
 #define GUI_WINDOW_SIDE_TABS_KEY "side-tabs"
-// the start of the setting that shows or hides a tool's icon on the side_menu. The tool's name follows it
-#define GUI_WINDOW_STRIP_ICON_KEY "strip-icon."
-// the start of the setting that docks a tool's pane at the left, the right or the bottom. The tool's name follows it
-#define GUI_WINDOW_TOOL_DOCK_KEY "tool-dock."
 // The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
 // the setting that names the theme of each scheme
 #define GUI_WINDOW_SCHEME_KEY "toggle-light-dark-themes"
@@ -228,7 +224,6 @@ extern Work g_window_work;
 extern int g_window_column_mode;
 extern CliLineHistory *g_window_line_history;
 extern char g_window_line_history_key[NAME_MAX_LEN];
-extern GuiStatusLayout g_window_status_layout;
 extern char g_window_files_clipboard[PATH_MAX_LEN];
 extern int g_window_files_clipboard_moves;
 extern char g_window_files_compared[PATH_MAX_LEN];
@@ -324,9 +319,6 @@ int window_theme_run(const GuiWindowCtx *args);
 void window_theme_image_draw(const GuiWindowCtx *args);
 int window_setting_on(const GuiWindowCtx *args);
 unsigned int window_tool_named(const GuiWindowCtx *args);
-// the dock that the word `name` names, one of GUI_TOOL_DOCK_*: `left`, `bottom` or `right`. Past the docks for any
-// other word
-unsigned int window_dock_named(const GuiWindowCtx *args);
 int window_switch_next(const GuiWindowCtx *args);
 int window_view_is(const GuiWindowCtx *args);
 int window_view_run(const GuiWindowCtx *args);
@@ -404,8 +396,6 @@ const char *window_refactor_kind(const GuiWindowCtx *args);
 int window_actions_open(const GuiWindowCtx *args);
 int window_problem_go(const GuiWindowCtx *args);
 void window_macro_bindings_read(const GuiWindowCtx *args);
-void window_status_layout_read(const GuiWindowCtx *args);
-int window_status_run(const GuiWindowCtx *args);
 const char *window_macro_keyed(const GuiWindowCtx *args);
 int window_edit_is(const GuiWindowCtx *args);
 void window_macro_recorded(const GuiWindowCtx *args);
@@ -482,6 +472,7 @@ int window_editor_menu(const GuiWindowCtx *args);
 // types. 1 where the box opened
 int window_words_rest_ask(const GuiWindowCtx *args);
 void window_view_result_shown(const GuiWindowCtx *args);
+void window_layout_taken(const GuiWindowCtx *args);
 
 // The commands of the tabs' groups in window_groups.c run with `words`, `count` of them. These are tab-group,
 // tab-ungroup, group-fold, group-rename, group-ungroup and group-close. 1, or 0 where `name` is none of them
