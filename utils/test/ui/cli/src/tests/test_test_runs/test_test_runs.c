@@ -14,7 +14,7 @@
 #include "ui/cli/src/machine/cores.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/tests/test_runs_internal.h"
+#include "ui/cli/src/tests/test_runs.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliTestRun s_run;

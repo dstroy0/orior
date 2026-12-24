@@ -12,19 +12,336 @@
 // its mark, and the page's number sets under the text block.
 //
 // The text sets in the window's text and code faces, the faces that the reader chose. The math sets in the math face of
-// the tree. Each face's own advances measure its glyphs (latex_faces.c).
+// the tree. Each face's own advances measure its glyphs (preview_latex.c).
 //
 // The layout runs three times. The first pass reads the labels and their numbers, and sorts them once. The second
 // counts the items, the blocks and the text's bytes. The third writes them into cells taken at those counts, and once
 // into movable cells with the size of what they carry.
 //
-// Every place is in the layout's unit until an item takes it: a thousandth of a hundredth of a point. An item's places and
-// sizes are in hundredths of a point
-#include "latex_internal.h"
-#include "latex_pictures.h"
-
+// Every place is in the layout's unit until an item takes it: a thousandth of a hundredth of a point. An item's places
+// and sizes are in hundredths of a point
+#include "preview_latex.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
+#include "../../../../includes/utf8/utf8.h"
+#include "../print/font_families.h"
 #include "../text/sort.h"
+#include "latex_faces.h"
+#include "latex_metrics.h"
+#include "latex_pictures.h"
+#include "latex_symbols.h"
+#include "preview.h"
+
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+
+// the byte that the expansion writes before the newline that a comment ends. The layout counts the line and sets no
+// space for it
+#define LATEX_JOIN '\x1f'
+
+// An item's places and sizes are in hundredths of a TeX point, the unit of the page. The layout's places are in
+// thousandths of that unit. LATEX_BODY is ten points in that unit, the length that the layout reads a point, an inch or
+// a millimeter against
+#define LATEX_MILLI 1000
+#define LATEX_BODY 1000u
+
+// the bounds of the tables: the glyphs and rules placed on a line at once. Then the bytes of a name and of a label's
+// number. Then the labels, the macros, how deep an expansion or a formula goes, and the arguments of a macro
+#define LATEX_PLACED 8192u
+#define LATEX_NAME 48u
+#define LATEX_NUMBER 24u
+#define LATEX_LABELS 1024u
+#define LATEX_MACROS 512u
+#define LATEX_DEPTH 32u
+#define LATEX_ARGS 9u
+// the files that \input, \include and \InputIfFileExists read in one layout, and how deep one file reads another
+#define LATEX_INCLUDES 256u
+#define LATEX_INCLUDE_DEPTH 8u
+// the bytes of a needle of \begin{name} or \end{name}. A search reads its needle a word at a time. The array thus
+// holds eight bytes past the bytes it gives the search
+#define LATEX_NEEDLE (LATEX_NAME + 24u)
+// no place, and no character
+#define LATEX_NONE 0xffffffffu
+
+// the styles of math, as TeX names them: display, text, script and scriptscript
+#define LATEX_DISPLAY 0u
+#define LATEX_TEXT 1u
+#define LATEX_SCRIPT 2u
+#define LATEX_SCRIPTSCRIPT 3u
+
+// the alphabets, each its row of g_cli_latex_alphabets
+#define LATEX_UPRIGHT 0u
+#define LATEX_ITALIC 1u
+#define LATEX_BOLD 2u
+#define LATEX_BOLD_ITALIC 3u
+#define LATEX_SCRIPT_LETTERS 4u
+#define LATEX_BOLD_SCRIPT 5u
+#define LATEX_FRAKTUR 6u
+#define LATEX_BOLD_FRAKTUR 7u
+#define LATEX_DOUBLE_STRUCK 8u
+#define LATEX_SANS 9u
+#define LATEX_SANS_BOLD 10u
+#define LATEX_SANS_ITALIC 11u
+#define LATEX_SANS_BOLD_ITALIC 12u
+#define LATEX_MONOSPACE 13u
+// the alphabet that math takes for its letters by default: Latin and small Greek italic, capital Greek upright
+#define LATEX_MATH_DEFAULT 14u
+
+// One glyph or rule placed in a box: its character, 0 for a rule, and the glyph's em in pixels. Then its left, and
+// the baseline of a glyph or the foot of a rule, from the box's left and baseline, up positive. Then a glyph's advance
+// or a rule's width, a rule's height, its color role and the address of the link it is in. Last, the face of the
+// window that draws a glyph of the text, LATEX_FACE_SANS, LATEX_FACE_SERIF or LATEX_FACE_CODE, and its
+// CLI_PREVIEW_BOLD and CLI_PREVIEW_ITALIC flags. A glyph with face 0 is in the math face, and all places are in
+// thousandths of a pixel.
+//
+// A rule with the flags LATEX_PLACED_PICTURE is a graphic: its link is the path of its file, and its size the page
+// there. One with LATEX_PLACED_FRAME is a graphic whose file gives no size, and shows as an empty box
+#define LATEX_PLACED_PICTURE 1u
+#define LATEX_PLACED_FRAME 2u
+typedef struct
+{
+    unsigned int code;
+    unsigned int size;
+    int x;
+    int y;
+    int width;
+    int height;
+    unsigned int role;
+    unsigned int link;
+    unsigned int link_length;
+    unsigned int face;
+    unsigned int flags;
+} LatexPlaced;
+
+// the faces of the window that set the text: the interface's text faces, the code faces and the serif faces
+#define LATEX_FACE_MATH 0u
+#define LATEX_FACE_SANS 1u
+#define LATEX_FACE_CODE 2u
+#define LATEX_FACE_SERIF 3u
+// the symbol face of the system, for a character that neither the face of the text nor the math face holds
+#define LATEX_FACE_SYMBOL 4u
+
+// A box: its width, and how far it goes above and below its baseline, in thousandths of a pixel
+typedef struct
+{
+    int width;
+    int height;
+    int depth;
+} LatexBox;
+
+// One label: its key, and the number that a \ref of it sets
+typedef struct
+{
+    char key[LATEX_NAME];
+    char value[LATEX_NUMBER];
+} LatexLabel;
+
+// The lines that one command of the source adds where it reads a file. First the line of the joined text where the
+// file starts, and how many lines it adds. Then the source's line of the command. Then how many lines the commands
+// before it added
+typedef struct
+{
+    unsigned int first;
+    unsigned int count;
+    unsigned int source;
+    unsigned int before;
+} LatexSpan;
+
+// The run of one layout. It holds the expanded text and its bytes, and the folder of the text's file, NULL where it
+// has none. Then the id of the language plugin that gives the rules of LaTeX, NULL for none. Then the text size whose
+// script sizes the math face gives, as unicode-math declares them, 0 where none. Then the spans of the files that the
+// source reads, in the order of their lines. Then the lines that the plugin's kernel adds before the source's first
+typedef struct
+{
+    const char *text;
+    unsigned int length;
+    const char *folder;
+    const char *plugin;
+    unsigned int math_face_size;
+    LatexSpan span[LATEX_INCLUDES];
+    unsigned int spans;
+    unsigned int kernel_lines;
+    // the pass: whether it writes, and whether it reads the labels
+    int writing;
+    int recording;
+    // the glyphs and rules placed on the line now, and how many
+    LatexPlaced placed[LATEX_PLACED];
+    unsigned int placed_count;
+    // the labels and how many, sorted once the first pass ends
+    LatexLabel label[LATEX_LABELS];
+    unsigned int labels;
+    // the number that a \label takes now
+    char number[LATEX_NUMBER];
+} LatexRun;
+
+// The rules of LaTeX from the typeset section of the plugin s_cli_latex.plugin (preview_latex.c). A row of a table
+// holds LATEX_ROW_TEXTS texts at most. A string gives its characters and a number its digits. A text that the row lacks
+// is empty
+#define LATEX_ROW_TEXTS 5u
+typedef struct
+{
+    const char *text[LATEX_ROW_TEXTS];
+    unsigned int length[LATEX_ROW_TEXTS];
+} LatexRow;
+
+// The table `table` of the section. The call passes each row to `each` with `context`, and the row's texts last no
+// longer than the call to `each`
+typedef struct
+{
+    const char *table;
+    void (*each)(const LatexRow *row, void *context);
+    void *context;
+} LatexRowsCfg;
+
+// The text of the member named by `name_length` bytes of `name` in the object `table` of the section. A NULL name reads
+// the table itself. The lines of the text go into `out`, each with a newline after it, and the bytes they take into
+// `bytes_out`. A NULL `out` counts them alone, and a text past `capacity` writes nothing
+typedef struct
+{
+    const char *table;
+    const char *name;
+    unsigned int name_length;
+    char *out;
+    unsigned long long capacity;
+    unsigned long long *bytes_out;
+} LatexLinesCfg;
+
+// the rows of a table passed to their call: their count
+static unsigned int latex_rows_read(const LatexRowsCfg *args);
+// the text of a member read: 1, or 0 where the section has no such text
+static int latex_lines_read(const LatexLinesCfg *args);
+// the folder of the plugin of the text into `folder_out` of PATH_MAX_LEN: 1, or 0 and empty where the plugin comes
+// with orior
+static int latex_plugin_folder(char *folder_out);
+
+// The places where TeX hyphenates a word (preview_latex.c). A word holds LATEX_HYPHEN_LETTERS letters at most, as TeX
+// hyphenates no letter past them
+#define LATEX_HYPHEN_LETTERS 63u
+// the patterns and the exceptions read from the plugin
+static void latex_hyphens_loaded(void);
+// the exceptions that the text gave taken out, for a pass that reads them again
+static void latex_hyphens_begun(void);
+// the words of \hyphenation in `length` bytes of `text`, each with a - at each place for a hyphen, put to the
+// exceptions
+static void latex_hyphens_put(const char *text, unsigned int length);
+// The places of the `length` small letters `word` that take a hyphen, a bit for each count of letters before it. A
+// letter past ASCII comes as the byte LATEX_HYPHEN_OTHER, which no pattern holds
+#define LATEX_HYPHEN_OTHER '\x01'
+static unsigned long long latex_hyphens_of(const char *word, unsigned int length);
+
+// The reads that a command makes before the definitions read the text. The first is none. Then the read of a file by
+// \input, by \include and by \InputIfFileExists. Last, the read of the text of a package and of a class
+#define LATEX_READS_NONE 0u
+#define LATEX_READS_INPUT 1u
+#define LATEX_READS_INCLUDE 2u
+#define LATEX_READS_IF_EXISTS 3u
+#define LATEX_READS_PACKAGE 4u
+#define LATEX_READS_CLASS 5u
+// the read of the command named by `length` bytes of `name`, as the plugin's commands give it (preview_latex.c)
+static unsigned int latex_command_reads(const char *name, unsigned int length);
+// Whether the layout reads the command named by `length` bytes of `name` from its definition, so that a use of it
+// stays in the text. A size command is one: the layout reads its size from the text's definition (preview_latex.c)
+static int latex_command_kept(const char *name, unsigned int length);
+
+// The reads of the expanded text and the calls the files share (preview_latex.c):
+//   - the measures of the character `code`, NULL where the face has none. A search by halves finds it.
+//   - the advance of `code` at an em of `size` pixels, in thousandths of a pixel. A character the face lacks takes
+//     half an em.
+//   - the character of the ASCII letter or digit, or the Greek letter, `code` in the alphabet `alphabet`.
+//   - the place past a command's name that starts at `at`: past its letters, or past its one other byte. An @ starts a
+//     name where a letter or an @ follows it. An @ after a letter is a letter. \makeatletter makes @ a letter in a
+//     preamble, a class and a package.
+//   - the place of the brace that closes the group whose brace opens at `at`, `to` where none closes it.
+//   - the place of the bracket that closes the option whose bracket opens at `at`, `to` where none closes it.
+//   - the place past the spaces, tabs, joins and one newline from `at`.
+//   - the glyph or rule `placed` put after the placed ones: 1, or 0 where the table is full.
+//   - the label `key` of `length` bytes read with the number now, in the first pass alone.
+//   - the number of the label `key`, NULL where the first pass read none.
+//   - the character and the class of the symbol named `name` of `length` bytes, 0 where none is.
+//   - the length that the range from `from` to before `to` reads, in the layout's unit. 0 where none reads.
+static const CliLatexMetric *latex_metric(unsigned int code);
+static int latex_advance(unsigned int code, unsigned int size);
+static unsigned int latex_letter_code(unsigned int code, unsigned int alphabet);
+static unsigned int latex_name_end(unsigned int at, unsigned int to);
+static unsigned int latex_group_end(unsigned int at, unsigned int to);
+static unsigned int latex_bracket_end(unsigned int at, unsigned int to);
+static unsigned int latex_blank_end(unsigned int at, unsigned int to);
+static int latex_placed_put(const LatexPlaced *placed);
+static void latex_label_put(const char *key, unsigned int length);
+static const char *latex_label_value(const char *key, unsigned int length);
+static unsigned int latex_symbol(const char *name, unsigned int length, unsigned int *kind);
+static int latex_length_read(unsigned int from, unsigned int to);
+
+// The text of `length` bytes with each text that its commands read, as latex_command_reads names them. A file comes
+// from `folder` in the place of its command, and a NULL folder reads no file. The plugin's text of a package or a
+// class comes after its command, and the plugin's kernel before the text. Each read leaves the span of its lines. The
+// return is a temporary cell that the caller releases, with its bytes in `length_out`. It is NULL where nothing reads
+// or no cell fits, and then `length_out` is `length` (preview_latex.c)
+static char *latex_joined(const char *text, unsigned int length, const char *folder, unsigned int *length_out);
+// the source's line of the line `line` of the joined text (preview_latex.c)
+static unsigned int latex_line_source(unsigned int line);
+
+// The macros of `length` bytes of `text`, each \newcommand, \renewcommand, \providecommand, \def, \let,
+// \DeclareMathOperator and \newenvironment read once and sorted by name. Each \DeclareOption keeps the code of an
+// option of the marked file, and that code runs, with its definitions, at \ExecuteOptions and \ProcessOptions. Then
+// the text with each of those macros expanded into `out`, NULL to count alone, and its definitions taken out. A use
+// of a command that latex_command_kept names stays. \ifcase takes the branch of its number. Each newline of the text
+// stays where it was, and a comment ends in LATEX_JOIN and its newline. Returns the bytes of the expanded text
+// (preview_latex.c)
+static void latex_definitions_read(const char *text, unsigned int length);
+static unsigned long long latex_expanded(const char *text, unsigned int length, char *out);
+// The body of the macro named by `length` bytes of `name`, as the source text writes it, with its bytes into
+// `length_out`. NULL where the text defines no such macro (preview_latex.c)
+static const char *latex_macro_body(const char *name, unsigned int length, unsigned int *length_out);
+
+// how a display reads its formula: one formula, or rows split at \\ each centered. Or rows split at \\ with their
+// cells split at & and set in pairs, right then left
+#define LATEX_ROWS_NONE 0u
+#define LATEX_ROWS_GATHER 1u
+#define LATEX_ROWS_ALIGN 2u
+
+// A place where a line may break inside a formula, after a relation or a binary atom at its top level. It holds the
+// end of the atom, the start of the atom after it, and TeX's penalty for the break. Places are as the placed glyphs
+// hold them
+typedef struct
+{
+    int end;
+    int next;
+    int penalty;
+} LatexBreak;
+
+// The formula of the expanded text from `from` to before `to`, set in the style `style` at an em of `size` pixels. It
+// reads as `rows_kind` names. Its glyphs and rules go after the placed ones, from `x` on, in the role `role`, and its
+// box into `box_out`. For rows, the baseline of each row from the first's goes into `baselines_out`, at max
+// `baselines_capacity` of them, and how many into `rows_out`. For one formula, the places where a line may break go
+// into `breaks_out`, at max `breaks_capacity` of them, and how many into `breaks_count_out`. 1, or 0 where the placed
+// table fills (preview_latex.c)
+typedef struct
+{
+    unsigned int from;
+    unsigned int to;
+    unsigned int style;
+    unsigned int size;
+    int x;
+    unsigned int role;
+    unsigned int rows_kind;
+    LatexBox *box_out;
+    int *baselines_out;
+    unsigned int baselines_capacity;
+    unsigned int *rows_out;
+    LatexBreak *breaks_out;
+    unsigned int breaks_capacity;
+    unsigned int *breaks_count_out;
+} LatexMathCfg;
+static int latex_math_set(const LatexMathCfg *args);
+
+// The rows of the text from `from` to before `to` split at each \\ outside a group and an environment. Where `cells`
+// is 1, its cells split at each &. Each range goes into `ranges_out`, at max `capacity` of them. Returns how many
+// (preview_latex.c)
+static unsigned int latex_rows(unsigned int from, unsigned int to, unsigned int (*ranges_out)[2], unsigned int capacity,
+                               int cells);
+
+static LatexRun s_cli_latex;
 
 // The bounds of the tables. They hold the words of a paragraph, the footnotes and the theorem kinds. They also hold the
 // columns of a table, the rows of a display and the rules above one row of a table. Then the cells of a table that
@@ -338,8 +655,6 @@ static unsigned int s_skips[LAY_SIZES];
 // the margins of a list at each depth, in thousandths of an em
 static const int s_list_margins[4] = {2500, 2200, 1870, 1700};
 
-LatexRun g_cli_latex;
-
 // The type of the text: its family, its weight, its shape, its size in pixels, and its color role. Then the link it
 // is in, none where its length is 0, and its rise from the baseline in thousandths of a pixel. Last, the case of its
 // letters, and the space after each letter in thousandths of an em, as microtype's letter-spacing puts it
@@ -369,8 +684,8 @@ typedef struct
 //
 // The ragged skip is the stretch of each side skip that the commands of ragged2e set. A ragged skip of 0 gives
 // the infinite stretch of LaTeX's own commands. Last, whether a page keeps its natural height, as \raggedbottom
-// sets it, or stretches to the foot, as \flushbottom does. Then how many lists and quotes hold the text. Last, the place
-// of the size of Verbatim plus 1, 0 for the size of the text around it, and whether its long lines break
+// sets it, or stretches to the foot, as \flushbottom does. Then how many lists and quotes hold the text. Last, the
+// place of the size of Verbatim plus 1, 0 for the size of the text around it, and whether its long lines break
 typedef struct
 {
     LayFont font;
@@ -634,7 +949,8 @@ typedef struct
 } LayNoteBox;
 
 // A part of a footnote on a page: the footnote, its lines from `from` to before `to`, and the page. LATEX_NONE is the
-// page of a part that waits for the next page. Last, how far the page's floats at its foot and the room of a ragged page lift it
+// page of a part that waits for the next page. Last, how far the page's floats at its foot and the room of a ragged
+// page lift it
 typedef struct
 {
     unsigned int note;
@@ -1008,7 +1324,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth);
 
 // ---- the reads of the text and the tables that the files share ----
 
-const CliLatexMetric *latex_metric(unsigned int code)
+static const CliLatexMetric *latex_metric(unsigned int code)
 {
     unsigned int low = 0u;
     unsigned int high = CLI_LATEX_METRICS;
@@ -1032,7 +1348,7 @@ const CliLatexMetric *latex_metric(unsigned int code)
     return NULL;
 }
 
-int latex_advance(unsigned int code, unsigned int size)
+static int latex_advance(unsigned int code, unsigned int size)
 {
     const CliLatexMetric *const metric = latex_metric(code);
     int held = 0;
@@ -1045,7 +1361,7 @@ int latex_advance(unsigned int code, unsigned int size)
     return ((metric != NULL) ? metric->advance : 500) * (int)size;
 }
 
-unsigned int latex_letter_code(unsigned int code, unsigned int alphabet)
+static unsigned int latex_letter_code(unsigned int code, unsigned int alphabet)
 {
     if (alphabet >= CLI_LATEX_ALPHABETS)
     {
@@ -1109,27 +1425,27 @@ unsigned int latex_letter_code(unsigned int code, unsigned int alphabet)
     return mapped;
 }
 
-unsigned int latex_name_end(unsigned int at, unsigned int to)
+static unsigned int latex_name_end(unsigned int at, unsigned int to)
 {
     if (at >= to)
     {
         return to;
     }
     // an @ starts a name where a letter or another @ comes after it, as \@ptsize
-    const unsigned int first = ((g_cli_latex.text[at] == '@') && (at + 1u < to)) ? at + 1u : at;
-    const int named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)g_cli_latex.text[first]}) ||
-                      ((first != at) && (g_cli_latex.text[first] == '@'));
+    const unsigned int first = ((s_cli_latex.text[at] == '@') && (at + 1u < to)) ? at + 1u : at;
+    const int named = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)s_cli_latex.text[first]}) ||
+                      ((first != at) && (s_cli_latex.text[first] == '@'));
     if (!named)
     {
         return at + 1u;
     }
-    return (unsigned int)EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = g_cli_latex.text,
+    return (unsigned int)EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = s_cli_latex.text,
                                     .at = at, .size = to, .classes = TEXT_UPPER | TEXT_LOWER, .set = "@");
 }
 
-unsigned int latex_group_end(unsigned int at, unsigned int to)
+static unsigned int latex_group_end(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int depth = 0u;
     unsigned int walk_at = at;
     while (walk_at < to)
@@ -1163,9 +1479,9 @@ unsigned int latex_group_end(unsigned int at, unsigned int to)
     return to;
 }
 
-unsigned int latex_bracket_end(unsigned int at, unsigned int to)
+static unsigned int latex_bracket_end(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int depth = 0u;
     unsigned int walk_at = at + 1u;
     while (walk_at < to)
@@ -1199,9 +1515,9 @@ unsigned int latex_bracket_end(unsigned int at, unsigned int to)
     return to;
 }
 
-unsigned int latex_blank_end(unsigned int at, unsigned int to)
+static unsigned int latex_blank_end(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int past = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                                  .at = at, .size = to, .set = " \t\x1f");
     if ((past < to) && (text[past] == '\n'))
@@ -1214,29 +1530,29 @@ unsigned int latex_blank_end(unsigned int at, unsigned int to)
     return past;
 }
 
-int latex_placed_put(const LatexPlaced *placed)
+static int latex_placed_put(const LatexPlaced *placed)
 {
-    if (g_cli_latex.placed_count >= LATEX_PLACED)
+    if (s_cli_latex.placed_count >= LATEX_PLACED)
     {
         return 0;
     }
-    g_cli_latex.placed[g_cli_latex.placed_count] = *placed;
-    g_cli_latex.placed_count += 1u;
+    s_cli_latex.placed[s_cli_latex.placed_count] = *placed;
+    s_cli_latex.placed_count += 1u;
     return 1;
 }
 
-void latex_label_put(const char *key, unsigned int length)
+static void latex_label_put(const char *key, unsigned int length)
 {
-    if (!g_cli_latex.recording || (g_cli_latex.labels >= LATEX_LABELS) || (length + 1u >= LATEX_NAME) || (length == 0u))
+    if (!s_cli_latex.recording || (s_cli_latex.labels >= LATEX_LABELS) || (length + 1u >= LATEX_NAME) || (length == 0u))
     {
         return;
     }
-    LatexLabel *const label = &g_cli_latex.label[g_cli_latex.labels];
+    LatexLabel *const label = &s_cli_latex.label[s_cli_latex.labels];
     char keyed[LATEX_NAME] = {0};
     memor.cpy(&(MemoriaCfg){.dst = keyed, .src = key, .bytes = length});
     memor.cpy(&(MemoriaCfg){.dst = label->key, .src = keyed, .bytes = LATEX_NAME});
-    memor.cpy(&(MemoriaCfg){.dst = label->value, .src = g_cli_latex.number, .bytes = LATEX_NUMBER});
-    g_cli_latex.labels += 1u;
+    memor.cpy(&(MemoriaCfg){.dst = label->value, .src = s_cli_latex.number, .bytes = LATEX_NUMBER});
+    s_cli_latex.labels += 1u;
 }
 
 // the order of two labels by their keys
@@ -1248,24 +1564,24 @@ static int label_order(const void *one, const void *other)
     return (order > 0) - (order < 0);
 }
 
-const char *latex_label_value(const char *key, unsigned int length)
+static const char *latex_label_value(const char *key, unsigned int length)
 {
-    if (g_cli_latex.recording || (length + 1u >= LATEX_NAME))
+    if (s_cli_latex.recording || (length + 1u >= LATEX_NAME))
     {
         return NULL;
     }
     char wanted[LATEX_NAME] = {0};
     memor.cpy(&(MemoriaCfg){.dst = wanted, .src = key, .bytes = length});
     unsigned int low = 0u;
-    unsigned int high = g_cli_latex.labels;
+    unsigned int high = s_cli_latex.labels;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
         const embed_iword order =
-            memor.cmp(&(MemoriaCfg){.src = g_cli_latex.label[middle].key, .other = wanted, .bytes = LATEX_NAME});
+            memor.cmp(&(MemoriaCfg){.src = s_cli_latex.label[middle].key, .other = wanted, .bytes = LATEX_NAME});
         if (order == 0)
         {
-            return g_cli_latex.label[middle].value;
+            return s_cli_latex.label[middle].value;
         }
         if (order < 0)
         {
@@ -1279,7 +1595,7 @@ const char *latex_label_value(const char *key, unsigned int length)
     return NULL;
 }
 
-unsigned int latex_symbol(const char *name, unsigned int length, unsigned int *kind)
+static unsigned int latex_symbol(const char *name, unsigned int length, unsigned int *kind)
 {
     unsigned int low = 0u;
     unsigned int high = CLI_LATEX_SYMBOLS;
@@ -1394,9 +1710,9 @@ static unsigned int line_at(unsigned int at)
         s_lay.line_place = 0u;
         s_lay.line_count = 0u;
     }
-    const unsigned int to = (at < g_cli_latex.length) ? at : g_cli_latex.length;
+    const unsigned int to = (at < s_cli_latex.length) ? at : s_cli_latex.length;
     s_lay.line_count +=
-        (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = g_cli_latex.text + s_lay.line_place,
+        (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = s_cli_latex.text + s_lay.line_place,
                                  .size = to - s_lay.line_place, .byte = '\n');
     s_lay.line_place = to;
     return s_lay.first_line + latex_line_source(s_lay.line_count);
@@ -1447,9 +1763,9 @@ static unsigned int placed_face(const LatexPlaced *placed)
     int held = 0;
     const int math = latex_metric(placed->code) != NULL;
     if ((placed->code < 0x80u) ||
-        ((placed->face == LATEX_FACE_MATH) ? math
-                                           : latex_file_advance(latex_file_of(preview_face(placed->face), placed->flags),
-                                                                placed->code, 1u, &held)))
+        ((placed->face == LATEX_FACE_MATH)
+             ? math
+             : latex_file_advance(latex_file_of(preview_face(placed->face), placed->flags), placed->code, 1u, &held)))
     {
         return placed->face;
     }
@@ -1473,22 +1789,21 @@ static void glyphs_emit(unsigned int first, unsigned int count, int x, long long
     const unsigned int end = first + count;
     while (at < end)
     {
-        const LatexPlaced *const start = &g_cli_latex.placed[at];
+        const LatexPlaced *const start = &s_cli_latex.placed[at];
         if ((start->code == 0u) && (start->flags != 0u))
         {
             const int pictured = start->flags == LATEX_PLACED_PICTURE;
-            (void)item_put(
-                &(CliPreviewItem){.type = pictured ? CLI_PREVIEW_ITEM_PICTURE : CLI_PREVIEW_ITEM_BOX,
-                                  .x = px(x + start->x),
-                                  .y = px(baseline - (start->y + start->height)),
-                                  .width = px(start->width),
-                                  .height = px(start->height),
-                                  .text = start->link,
-                                  .length = start->link_length,
-                                  .role = pictured ? CLI_PREVIEW_ROLE_LINE : CLI_PREVIEW_ROLE_CODE_GROUND,
-                                  .stroke = pictured ? CLI_PREVIEW_ROLE_NONE : CLI_PREVIEW_ROLE_LINE,
-                                  .line = line,
-                                  .page = start->size});
+            (void)item_put(&(CliPreviewItem){.type = pictured ? CLI_PREVIEW_ITEM_PICTURE : CLI_PREVIEW_ITEM_BOX,
+                                             .x = px(x + start->x),
+                                             .y = px(baseline - (start->y + start->height)),
+                                             .width = px(start->width),
+                                             .height = px(start->height),
+                                             .text = start->link,
+                                             .length = start->link_length,
+                                             .role = pictured ? CLI_PREVIEW_ROLE_LINE : CLI_PREVIEW_ROLE_CODE_GROUND,
+                                             .stroke = pictured ? CLI_PREVIEW_ROLE_NONE : CLI_PREVIEW_ROLE_LINE,
+                                             .line = line,
+                                             .page = start->size});
             at += 1u;
             continue;
         }
@@ -1513,16 +1828,17 @@ static void glyphs_emit(unsigned int first, unsigned int count, int x, long long
         const unsigned int drawn = placed_face(start);
         int run_end = start->x + start->width;
         unsigned int next = at + 1u;
-        while ((next < end) && (drawn != LATEX_FACE_SYMBOL) && (g_cli_latex.placed[next].code != 0u) && (g_cli_latex.placed[next].x == run_end) &&
-               (g_cli_latex.placed[next].y == start->y) && (g_cli_latex.placed[next].size == start->size) &&
-               (g_cli_latex.placed[next].role == start->role) && (g_cli_latex.placed[next].link == start->link) &&
-               (g_cli_latex.placed[next].link_length == start->link_length) &&
-               (placed_face(&g_cli_latex.placed[next]) == drawn) && (g_cli_latex.placed[next].flags == start->flags))
+        while ((next < end) && (drawn != LATEX_FACE_SYMBOL) && (s_cli_latex.placed[next].code != 0u) &&
+               (s_cli_latex.placed[next].x == run_end) && (s_cli_latex.placed[next].y == start->y) &&
+               (s_cli_latex.placed[next].size == start->size) && (s_cli_latex.placed[next].role == start->role) &&
+               (s_cli_latex.placed[next].link == start->link) &&
+               (s_cli_latex.placed[next].link_length == start->link_length) &&
+               (placed_face(&s_cli_latex.placed[next]) == drawn) && (s_cli_latex.placed[next].flags == start->flags))
         {
-            const unsigned int more = utf8_written(g_cli_latex.placed[next].code, bytes);
+            const unsigned int more = utf8_written(s_cli_latex.placed[next].code, bytes);
             (void)text_put(bytes, more);
             length += more;
-            run_end += g_cli_latex.placed[next].width;
+            run_end += s_cli_latex.placed[next].width;
             next += 1u;
         }
         const int glyph_baseline = px(baseline - start->y);
@@ -2201,7 +2517,7 @@ static LayWord *word_open(unsigned int at)
         {
             return NULL;
         }
-        s_words[s_lay.words] = (LayWord){.first = g_cli_latex.placed_count};
+        s_words[s_lay.words] = (LayWord){.first = s_cli_latex.placed_count};
         s_lay.words += 1u;
         s_lay.word_open = 1;
         s_lay.tails = 0u;
@@ -2305,8 +2621,7 @@ static void glyph_face_put(unsigned int code, unsigned int size, int raise, unsi
         face = chosen;
     }
     // XeTeX applies the liga feature by default, but microtype's letter-spacing turns ligatures off
-    const int joins =
-        (face != LATEX_FACE_MATH) && (face != LATEX_FACE_SYMBOL) && (s_lay.scope.font.tracking == 0);
+    const int joins = (face != LATEX_FACE_MATH) && (face != LATEX_FACE_SYMBOL) && (s_lay.scope.font.tracking == 0);
     if (joins && ligature_put(word, code, size, raise, face, flags))
     {
         return;
@@ -2327,7 +2642,7 @@ static int glyph_placed(LayWord *word, unsigned int code, unsigned int size, int
     int kern = 0;
     if ((face != LATEX_FACE_MATH) && (word->count > 0u))
     {
-        const LatexPlaced *const before = &g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+        const LatexPlaced *const before = &s_cli_latex.placed[s_cli_latex.placed_count - 1u];
         if ((before->code != 0u) && (before->face == face) && (before->flags == flags) && (before->size == size) &&
             (before->y == raise))
         {
@@ -2349,7 +2664,7 @@ static int glyph_placed(LayWord *word, unsigned int code, unsigned int size, int
     {
         return kern;
     }
-    word->count = g_cli_latex.placed_count - word->first;
+    word->count = s_cli_latex.placed_count - word->first;
     word->width += advance;
     // a text face's ink comes from its own font, and the math face's from its metrics
     const CliLatexMetric *const metric = latex_metric(code);
@@ -2393,7 +2708,7 @@ static void tail_put(int joins, unsigned int code, int kern)
         }
     }
     s_lay.tail[s_lay.tails] = code;
-    s_lay.tail_glyph[s_lay.tails] = g_cli_latex.placed_count - 1u;
+    s_lay.tail_glyph[s_lay.tails] = s_cli_latex.placed_count - 1u;
     s_lay.tail_kern[s_lay.tails] = kern;
     s_lay.tails += 1u;
 }
@@ -2405,11 +2720,11 @@ static int ligature_put(LayWord *word, unsigned int code, unsigned int size, int
                         unsigned int flags)
 {
     const unsigned int tails = s_lay.tails;
-    if ((tails == 0u) || (word->count == 0u) || (s_lay.tail_glyph[tails - 1u] + 1u != g_cli_latex.placed_count))
+    if ((tails == 0u) || (word->count == 0u) || (s_lay.tail_glyph[tails - 1u] + 1u != s_cli_latex.placed_count))
     {
         return 0;
     }
-    const LatexPlaced *const last = &g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+    const LatexPlaced *const last = &s_cli_latex.placed[s_cli_latex.placed_count - 1u];
     if ((last->face != face) || (last->flags != flags) || (last->size != size) || (last->y != raise))
     {
         return 0;
@@ -2431,14 +2746,14 @@ static int ligature_put(LayWord *word, unsigned int code, unsigned int size, int
         {
             continue;
         }
-        word->width = g_cli_latex.placed[first].x - s_lay.tail_kern[start];
-        g_cli_latex.placed_count = first;
+        word->width = s_cli_latex.placed[first].x - s_lay.tail_kern[start];
+        s_cli_latex.placed_count = first;
         word->count = first - word->first;
         const int kern = glyph_placed(word, joined, size, raise, face, flags);
         for (unsigned int part = start; part <= tails; part += 1u)
         {
             s_lay.tail[part] = codes[part];
-            s_lay.tail_glyph[part] = g_cli_latex.placed_count - 1u;
+            s_lay.tail_glyph[part] = s_cli_latex.placed_count - 1u;
             s_lay.tail_kern[part] = kern;
         }
         s_lay.tails = tails + 1u;
@@ -2506,7 +2821,8 @@ static int space_factor(unsigned int code)
 
 // The character `code` of the text put in the window's face of the type now. An ASCII letter first takes the case of
 // the type. Small capitals come from the font's smcp feature. In a font that has none, a small letter goes as a capital
-// at four fifths of the size. A letterspaced type puts its space after the letter. Under `\frenchspacing` a mark that ends a sentence counts as any other character
+// at four fifths of the size. A letterspaced type puts its space after the letter. Under `\frenchspacing` a mark that
+// ends a sentence counts as any other character
 static void text_char(unsigned int code, unsigned int at)
 {
     const LayFont *const font = &s_lay.scope.font;
@@ -2660,14 +2976,14 @@ static void label_emit(long long baseline)
         return;
     }
     s_lay.label_pending = 0;
-    const unsigned int first = g_cli_latex.placed_count;
+    const unsigned int first = s_cli_latex.placed_count;
     for (unsigned int at = 0u; at < s_lay.label_count; at += 1u)
     {
         (void)latex_placed_put(&s_lay.label[at]);
     }
-    const unsigned int count = g_cli_latex.placed_count - first;
+    const unsigned int count = s_cli_latex.placed_count - first;
     glyphs_emit(first, count, s_lay.label_right - s_lay.label_width, baseline, s_lay.para_line);
-    g_cli_latex.placed_count = first;
+    s_cli_latex.placed_count = first;
 }
 
 static void row_emit(const LatexPlaced *glyphs, unsigned int count, int x, long long baseline);
@@ -2712,7 +3028,7 @@ static int word_hang(const LayWord *word, unsigned int side)
         return 0;
     }
     const unsigned int at = word->first + ((side == LAY_HANG_RIGHT) ? word->count - 1u : 0u);
-    return glyph_hang(&g_cli_latex.placed[at], side);
+    return glyph_hang(&s_cli_latex.placed[at], side);
 }
 
 // the words from `from` to before `to` set as one line of the open paragraph. The call justifies the line where
@@ -2809,30 +3125,30 @@ static void line_set(unsigned int from, unsigned int to, int first, int justify,
     s_lay.line_reach = (int)(x - s_lay.scope.left);
 }
 
-static int lines_pass(unsigned int count, int measure, int indent, long long threshold, long long background,
-                      int final, unsigned int ragged);
+static int lines_pass(unsigned int count, int measure, int indent, long long threshold, long long background, int final,
+                      unsigned int ragged);
 
-// The glyphs of the word `whole` from the place `from` to the place `to` put as the word `made`, with a hyphen after them
-// where `hyphen`. A glyph keeps its distance from the glyph before it. A ligature that a place cuts sets again from its
-// characters on the side of the piece
+// The glyphs of the word `whole` from the place `from` to the place `to` put as the word `made`, with a hyphen after
+// them where `hyphen`. A glyph keeps its distance from the glyph before it. A ligature that a place cuts sets again
+// from its characters on the side of the piece
 static void piece_put(LayWord *made, const LayWord *whole, const LayPiece *piece, int hyphen)
 {
-    *made = (LayWord){.first = g_cli_latex.placed_count, .height = whole->height, .depth = whole->depth};
+    *made = (LayWord){.first = s_cli_latex.placed_count, .height = whole->height, .depth = whole->depth};
     int copied = 0;
     int shift = 0;
     for (unsigned int at = piece->from.glyph;
          (at < piece->to.glyph) || ((at == piece->to.glyph) && (piece->to.part != 0u)); at += 1u)
     {
-        const LatexPlaced one = g_cli_latex.placed[whole->first + at];
+        const LatexPlaced one = s_cli_latex.placed[whole->first + at];
         const unsigned int low = (at == piece->from.glyph) ? piece->from.part : 0u;
         const unsigned int high = (at == piece->to.glyph) ? piece->to.part : 0u;
-        const unsigned int put = g_cli_latex.placed_count;
+        const unsigned int put = s_cli_latex.placed_count;
         if ((low == 0u) && (high == 0u))
         {
             if (!copied)
             {
                 const LatexPlaced *const before =
-                    (at > piece->from.glyph) ? &g_cli_latex.placed[whole->first + at - 1u] : NULL;
+                    (at > piece->from.glyph) ? &s_cli_latex.placed[whole->first + at - 1u] : NULL;
                 shift = made->width - ((before != NULL) ? before->x + before->width : one.x);
             }
             copied = 1;
@@ -2840,7 +3156,7 @@ static void piece_put(LayWord *made, const LayWord *whole, const LayPiece *piece
             moved.x += shift;
             (void)latex_placed_put(&moved);
             made->width = moved.x + moved.width;
-            made->count = g_cli_latex.placed_count - made->first;
+            made->count = s_cli_latex.placed_count - made->first;
             continue;
         }
         copied = 0;
@@ -2857,24 +3173,24 @@ static void piece_put(LayWord *made, const LayWord *whole, const LayPiece *piece
             }
         }
         s_lay.tails = 0u;
-        for (unsigned int glyph = put; glyph < g_cli_latex.placed_count; glyph += 1u)
+        for (unsigned int glyph = put; glyph < s_cli_latex.placed_count; glyph += 1u)
         {
-            g_cli_latex.placed[glyph].role = one.role;
-            g_cli_latex.placed[glyph].link = one.link;
-            g_cli_latex.placed[glyph].link_length = one.link_length;
+            s_cli_latex.placed[glyph].role = one.role;
+            s_cli_latex.placed[glyph].link = one.link;
+            s_cli_latex.placed[glyph].link_length = one.link_length;
         }
     }
     // the last glyph of a word can have space after it, as a letterspaced type puts it
     made->width = (copied && (piece->to.glyph == whole->count)) ? whole->width + shift : made->width;
-    if (hyphen && (g_cli_latex.placed_count > made->first))
+    if (hyphen && (s_cli_latex.placed_count > made->first))
     {
-        LatexPlaced last = g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+        LatexPlaced last = s_cli_latex.placed[s_cli_latex.placed_count - 1u];
         last.code = '-';
         last.x = made->width;
         last.width = text_advance('-', last.size, last.face, last.flags);
         (void)latex_placed_put(&last);
         made->width += last.width;
-        made->count = g_cli_latex.placed_count - made->first;
+        made->count = s_cli_latex.placed_count - made->first;
     }
 }
 
@@ -2909,7 +3225,7 @@ static char hyphen_letter(unsigned int code)
 // a dash. The result is the new count
 static unsigned int letters_cut(const LayWord *word, LayCut *cuts, unsigned int count)
 {
-    const LatexPlaced *const glyph = &g_cli_latex.placed[word->first];
+    const LatexPlaced *const glyph = &s_cli_latex.placed[word->first];
     char letters[LATEX_HYPHEN_LETTERS];
     LayCut place[LATEX_HYPHEN_LETTERS];
     unsigned int held = 0u;
@@ -2921,8 +3237,9 @@ static unsigned int letters_cut(const LayWord *word, LayCut *cuts, unsigned int 
         {
             return count;
         }
-        const int other = (held > 0u) && ((glyph[at].face != glyph[font].face) || (glyph[at].flags != glyph[font].flags) ||
-                                          (glyph[at].size != glyph[font].size) || (glyph[at].y != glyph[font].y));
+        const int other =
+            (held > 0u) && ((glyph[at].face != glyph[font].face) || (glyph[at].flags != glyph[font].flags) ||
+                            (glyph[at].size != glyph[font].size) || (glyph[at].y != glyph[font].y));
         ended = ended || other;
         unsigned int codes[LATEX_LIGATURE_LONGEST] = {glyph[at].code};
         unsigned int parts = 0u;
@@ -2965,18 +3282,17 @@ static unsigned int letters_cut(const LayWord *word, LayCut *cuts, unsigned int 
 }
 
 // The places where a line can break inside the word `at` of those from `first` go into `cuts`. A line can break after
-// each hyphen and each dash that ends a run of them. Where `hyphens`, the places of a word that glue comes before follow, as TeX hyphenates
-// only such a word. The result is their count
+// each hyphen and each dash that ends a run of them. Where `hyphens`, the places of a word that glue comes before
+// follow, as TeX hyphenates only such a word. The result is their count
 static unsigned int word_cut(unsigned int first, unsigned int at, int hyphens, LayCut *cuts)
 {
     const LayWord *const word = &s_words[at];
     // the pieces of the word go after the glyphs while the call measures them
-    if ((word->count < 2u) ||
-        (g_cli_latex.placed_count + word->count + LATEX_LIGATURE_LONGEST + 1u > LATEX_PLACED))
+    if ((word->count < 2u) || (s_cli_latex.placed_count + word->count + LATEX_LIGATURE_LONGEST + 1u > LATEX_PLACED))
     {
         return 0u;
     }
-    const LatexPlaced *const glyph = &g_cli_latex.placed[word->first];
+    const LatexPlaced *const glyph = &s_cli_latex.placed[word->first];
     unsigned int count = 0u;
     for (unsigned int next = 1u; (next < word->count) && (count < LAY_CUTS); next += 1u)
     {
@@ -3017,12 +3333,12 @@ static unsigned int units_made(unsigned int first, unsigned int count, unsigned 
             unit->hang_right = word_hang(word, LAY_HANG_RIGHT);
             if (inside != 0u)
             {
-                const unsigned int placed = g_cli_latex.placed_count;
+                const unsigned int placed = s_cli_latex.placed_count;
                 LayWord made;
                 piece_put(&made, word, piece, 0);
-                LatexPlaced end = g_cli_latex.placed[g_cli_latex.placed_count - 1u];
+                LatexPlaced end = s_cli_latex.placed[s_cli_latex.placed_count - 1u];
                 const int hang_left = word_hang(&made, LAY_HANG_LEFT);
-                g_cli_latex.placed_count = placed;
+                s_cli_latex.placed_count = placed;
                 unit->width = made.width;
                 if (!last)
                 {
@@ -3067,7 +3383,7 @@ static int units_set(unsigned int first, unsigned int units)
     }
     const unsigned int words = s_lay.words;
     if ((broken != 0u) && ((s_piece[units - 1u].word + 1u != words) || (words + broken > LAY_WORDS) ||
-                           (g_cli_latex.placed_count + (2u * glyphs) > LATEX_PLACED)))
+                           (s_cli_latex.placed_count + (2u * glyphs) > LATEX_PLACED)))
     {
         return 0;
     }
@@ -3195,8 +3511,7 @@ static void lines_broken(unsigned int first, unsigned int count, int measure, in
         const int set =
             (units != 0u) &&
             (lines_pass(units, measure, indent, scope->tolerance[1], sides, emergency <= 0, way) ||
-             ((emergency > 0) &&
-              lines_pass(units, measure, indent, scope->tolerance[1], sides + emergency, 1, way)) ||
+             ((emergency > 0) && lines_pass(units, measure, indent, scope->tolerance[1], sides + emergency, 1, way)) ||
              lines_pass(units, measure, indent, LAY_NO_BREAK, sides + emergency, 1, way) || (mode == 0u));
         if ((set && units_set(first, units)) || (mode == 0u))
         {
@@ -3276,8 +3591,8 @@ static int lines_chosen(unsigned int first, unsigned int count)
 // A text that ragged2e sets out by `ragged` has spaces that neither stretch nor shrink. Under \RaggedRight
 // its last line ends in a fill, and under the others it ends with no fill. The breaks go into s_from. The result is 1
 // where the pass reaches the paragraph's end
-static int lines_pass(unsigned int count, int measure, int indent, long long threshold, long long background,
-                      int final, unsigned int ragged)
+static int lines_pass(unsigned int count, int measure, int indent, long long threshold, long long background, int final,
+                      unsigned int ragged)
 {
     const int rigid = ragged != LAY_JUSTIFY;
     const int last_fill = (ragged == LAY_JUSTIFY) || (ragged == LAY_LEFT);
@@ -3435,7 +3750,7 @@ static void para_end(void)
     {
         if (!s_lay.capturing)
         {
-            g_cli_latex.placed_count = 0u;
+            s_cli_latex.placed_count = 0u;
             s_lay.words = 0u;
         }
         return;
@@ -3495,7 +3810,7 @@ static void para_end(void)
     {
         item_height_put(s_lay.para_block, px(vertical_bottom()) - s_lay.para_top);
     }
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     s_lay.words = 0u;
     s_lay.para_heading = 0;
     s_lay.para_caption = 0;
@@ -3517,8 +3832,8 @@ static void para_end(void)
 }
 
 // A forced end of line after the last word. In a text with a ragged side it ends the paragraph, as \@centercr does.
-// The line thus takes the baselineskip of the type there, and the next one starts with no \parskip. A heading, a caption
-// and a cell keep their lines in one paragraph
+// The line thus takes the baselineskip of the type there, and the next one starts with no \parskip. A heading, a
+// caption and a cell keep their lines in one paragraph
 static void line_break(unsigned int at)
 {
     if (!s_lay.para_open || s_lay.quiet)
@@ -3546,7 +3861,7 @@ static void line_break(unsigned int at)
 // the argument at `at`, a group or one token: its range into `range_out`, and the place past it
 static unsigned int arg_read(unsigned int at, unsigned int to, unsigned int range_out[2])
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int open = latex_blank_end(at, to);
     if (open >= to)
     {
@@ -3579,7 +3894,7 @@ static unsigned int arg_read(unsigned int at, unsigned int to, unsigned int rang
 static unsigned int option_read(unsigned int at, unsigned int to, unsigned int range_out[2])
 {
     const unsigned int open = latex_blank_end(at, to);
-    if ((open >= to) || (g_cli_latex.text[open] != '['))
+    if ((open >= to) || (s_cli_latex.text[open] != '['))
     {
         range_out[0] = at;
         range_out[1] = at;
@@ -3755,7 +4070,7 @@ static int range_named(unsigned int from, unsigned int to, const char *name)
 {
     const unsigned int length = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_NAME});
     return ((to - from) == length) &&
-           (memor.cmp(&(MemoriaCfg){.src = g_cli_latex.text + from, .other = name, .bytes = length}) == 0);
+           (memor.cmp(&(MemoriaCfg){.src = s_cli_latex.text + from, .other = name, .bytes = length}) == 0);
 }
 
 // The row named by `length` bytes of `name` in a table of rows sorted by name. A row starts with a pointer to its name
@@ -3795,13 +4110,13 @@ static unsigned int named_in(const void *rows, unsigned int count, unsigned int 
 static unsigned int named_found(const void *rows, unsigned int count, unsigned int size, unsigned int from,
                                 unsigned int to)
 {
-    return named_in(rows, count, size, 0, g_cli_latex.text + from, to - from);
+    return named_in(rows, count, size, 0, s_cli_latex.text + from, to - from);
 }
 
 // the command named from `from` to before `to` of the text: its place, or s_command_count where the plugin gives none
 static unsigned int command_found(unsigned int from, unsigned int to)
 {
-    return named_in(s_commands, s_command_count, sizeof(s_commands[0]), 1, g_cli_latex.text + from, to - from);
+    return named_in(s_commands, s_command_count, sizeof(s_commands[0]), 1, s_cli_latex.text + from, to - from);
 }
 
 // The place of the `ending` that pairs with an `opening` before `from`, from `from` on. Each needle is a string of its
@@ -3810,7 +4125,7 @@ static unsigned int command_found(unsigned int from, unsigned int to)
 static unsigned int pair_end(const char *opening, unsigned int opening_length, const char *ending,
                              unsigned int ending_length, unsigned int from, unsigned int to, unsigned int *end_out)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     *end_out = to;
     unsigned int search = from;
     int open = 1;
@@ -3854,7 +4169,7 @@ static unsigned int pair_end(const char *opening, unsigned int opening_length, c
 static unsigned int env_end(unsigned int name, unsigned int name_end, unsigned int from, unsigned int to,
                             unsigned int *end_out)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int length = name_end - name;
     *end_out = to;
     if (length + 10u >= LATEX_NEEDLE - 8u)
@@ -3909,9 +4224,9 @@ static int length_expression(unsigned int from, unsigned int to);
 // A length read from the range from `from` to before `to`, in the layout's unit. It is a number and a unit, or a share
 // of a named length, or an expression of \dimexpr. The units are pt, bp, em, ex, cm, mm, in, pc, dd, cc and sp. The
 // call returns 0 where none reads
-int latex_length_read(unsigned int from, unsigned int to)
+static int latex_length_read(unsigned int from, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int at = latex_blank_end(from, to);
     if ((at < to) && (text[at] == '\\'))
     {
@@ -4031,7 +4346,7 @@ static int thousandths_of(const char *text, unsigned int from, unsigned int to)
 // a number of the text read from `from` to before `to`, in thousandths
 static int thousandths_read(unsigned int from, unsigned int to)
 {
-    return thousandths_of(g_cli_latex.text, from, to);
+    return thousandths_of(s_cli_latex.text, from, to);
 }
 
 // The colors that a name gives, sorted by the bytes of their names. They are the base colors of xcolor, and the colors
@@ -4064,7 +4379,7 @@ static unsigned int ink_mixed(unsigned int one, unsigned int other, unsigned int
 // the first name is none of s_colors
 static unsigned int color_read(unsigned int from, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int start = latex_blank_end(from, to);
     const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = text,
                                                       .at = to, .size = to, .set = " \t\r\n");
@@ -4094,7 +4409,7 @@ static unsigned int color_read(unsigned int from, unsigned int to)
 // Each term is a length, then numbers that multiply it with * or divide it with /. A \relax ends it
 static int length_expression(unsigned int from, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     long long total = 0;
     long long sign = 1;
     unsigned int at = latex_blank_end(from, to);
@@ -4137,7 +4452,7 @@ static int length_expression(unsigned int from, unsigned int to)
 // them. The call returns the place past the comma
 static unsigned int option_next(unsigned int at, unsigned int to, unsigned int key[2], unsigned int value[2])
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int start = latex_blank_end(at, to);
     unsigned int end = start;
     unsigned int equals = LATEX_NONE;
@@ -4304,7 +4619,7 @@ static int paper_named(unsigned int from, unsigned int to)
             (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = s_papers[at].name, .cap = LATEX_NAME});
         const int short_named =
             ((to - from) + 5u == length) &&
-            (memor.cmp(&(MemoriaCfg){.src = g_cli_latex.text + from, .other = s_papers[at].name, .bytes = to - from}) ==
+            (memor.cmp(&(MemoriaCfg){.src = s_cli_latex.text + from, .other = s_papers[at].name, .bytes = to - from}) ==
              0);
         if (range_named(from, to, s_papers[at].name) || short_named)
         {
@@ -4362,9 +4677,8 @@ static void class_read(unsigned int from, unsigned int to, unsigned int name_fro
     s_lay.twoside = sided;
     s_lay.openright = sided;
     s_lay.chapters_numbered = 1;
-    // A class of two sides runs heads on its pages. A class of chapters numbers and lists two levels of its headings, and
-    // an article numbers and lists
-    // three
+    // A class of two sides runs heads on its pages. A class of chapters numbers and lists two levels of its headings,
+    // and an article numbers and lists three
     s_lay.page_style = sided ? LAY_STYLE_HEADINGS : LAY_STYLE_PLAIN;
     s_lay.number_depth = s_lay.book ? 2u : 3u;
     s_lay.toc_depth = s_lay.book ? 2u : 3u;
@@ -4467,7 +4781,7 @@ static void length_set(unsigned int length, int value)
 // letters or a length's name. The infinite units fil, fill and filll take their added letters
 static unsigned int length_unit_end(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int place = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                                   .at = at, .size = to, .set = "+-.0123456789 \t");
     if ((place < to) && (text[place] == '\\'))
@@ -4501,7 +4815,7 @@ static unsigned int length_end(unsigned int at, unsigned int to)
 static int glue_part_read(unsigned int from, unsigned int to)
 {
     const char *const found = cellul.find(
-        &(CatenaFinitaCfg){.src = g_cli_latex.text + from, .cap = to - from, .other = "fil", .other_cap = 4u});
+        &(CatenaFinitaCfg){.src = s_cli_latex.text + from, .cap = to - from, .other = "fil", .other_cap = 4u});
     return (found != NULL) ? LAY_FILL : latex_length_read(from, to);
 }
 
@@ -4514,9 +4828,9 @@ static void glue_read(unsigned int from, unsigned int to, int glue_out[3])
     glue_out[0] = latex_length_read(start, place);
     glue_out[1] = 0;
     glue_out[2] = 0;
-    const int below = (start < to) && (g_cli_latex.text[start] == '-');
+    const int below = (start < to) && (s_cli_latex.text[start] == '-');
     const unsigned int name_at = latex_blank_end(start + (below ? 1u : 0u), to);
-    if ((name_at < to) && (g_cli_latex.text[name_at] == '\\'))
+    if ((name_at < to) && (s_cli_latex.text[name_at] == '\\'))
     {
         const unsigned int named = length_named(name_at + 1u, latex_name_end(name_at + 1u, to));
         const int sign = below ? -1 : 1;
@@ -4550,7 +4864,7 @@ static void glue_set(unsigned int length, const int glue[3])
 static unsigned int length_assigned(unsigned int length, unsigned int at, unsigned int to)
 {
     unsigned int start = latex_blank_end(at, to);
-    start = ((start < to) && (g_cli_latex.text[start] == '=')) ? latex_blank_end(start + 1u, to) : start;
+    start = ((start < to) && (s_cli_latex.text[start] == '=')) ? latex_blank_end(start + 1u, to) : start;
     const unsigned int end = length_end(start, to);
     int glue[3];
     glue_read(start, end, glue);
@@ -4563,7 +4877,7 @@ static unsigned int length_assigned(unsigned int length, unsigned int at, unsign
 // of the font's em. The call returns the place past the length
 static unsigned int fontdimen_assigned(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int start = latex_blank_end(at, to);
     unsigned long long number_end = start;
     const unsigned long long number =
@@ -4893,7 +5207,7 @@ static void number_set(const char *bytes)
     char kept[LATEX_NUMBER] = {0};
     const unsigned int length = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = bytes, .cap = LATEX_NUMBER - 1u});
     memor.cpy(&(MemoriaCfg){.dst = kept, .src = bytes, .bytes = length});
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_latex.number, .src = kept, .bytes = LATEX_NUMBER});
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_latex.number, .src = kept, .bytes = LATEX_NUMBER});
 }
 
 // the bytes `tail` put after the bytes of `head`, both ended, into `out`, cut to its bound
@@ -5018,7 +5332,7 @@ static int words_kept(unsigned int words, LatexPlaced *out, unsigned int capacit
         const LayWord *const word = &s_words[at];
         for (unsigned int glyph = 0u; (glyph < word->count) && (count < capacity); glyph += 1u)
         {
-            LatexPlaced copied = g_cli_latex.placed[word->first + glyph];
+            LatexPlaced copied = s_cli_latex.placed[word->first + glyph];
             copied.x += x;
             out[count] = copied;
             count += 1u;
@@ -5035,7 +5349,7 @@ static int words_kept(unsigned int words, LatexPlaced *out, unsigned int capacit
 static void row_captured(LayMark *row, const LayFont *font, const LayCased *cased, const char *number, int gap,
                          const LayTitle *title, unsigned int at)
 {
-    const unsigned int placed = g_cli_latex.placed_count;
+    const unsigned int placed = s_cli_latex.placed_count;
     const unsigned int words = s_lay.words;
     const int was_open = s_lay.para_open;
     const int was_word = s_lay.word_open;
@@ -5067,7 +5381,7 @@ static void row_captured(LayMark *row, const LayFont *font, const LayCased *case
         row->depth = (s_words[word].depth > row->depth) ? s_words[word].depth : row->depth;
     }
     row->had = 1;
-    g_cli_latex.placed_count = placed;
+    s_cli_latex.placed_count = placed;
     s_lay.words = words;
     s_lay.para_open = was_open;
     s_lay.word_open = was_word;
@@ -5119,7 +5433,7 @@ static void marks_set(int chapter, const char *number, const LayTitle *title, un
 // the first pass records it, with the page that it is on now
 static void content_put(unsigned int level, const char *number, const LayTitle *title)
 {
-    if (!g_cli_latex.recording || s_lay.quiet || (level > s_lay.toc_depth) || (s_content_count >= LAY_CONTENTS))
+    if (!s_cli_latex.recording || s_lay.quiet || (level > s_lay.toc_depth) || (s_content_count >= LAY_CONTENTS))
     {
         return;
     }
@@ -5281,7 +5595,7 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
     {
         vskip_shrinking(lay_len(LEN_PARSKIP), length_stretch(LEN_PARSKIP), length_shrink(LEN_PARSKIP));
     }
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     const unsigned int size = s_lay.scope.font.size;
     LatexBox box = {0, 0, 0};
     int baselines[LAY_ROWS];
@@ -5319,7 +5633,7 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
     {
         const unsigned int row_from = ranges[row][0];
         const unsigned int row_to = ranges[row][1];
-        const char *const text = g_cli_latex.text;
+        const char *const text = s_cli_latex.text;
         const int unnumbered =
             (cellul.find(&(CatenaFinitaCfg){
                  .src = text + row_from, .cap = row_to - row_from, .other = "\\nonumber", .other_cap = 9u}) != NULL) ||
@@ -5390,9 +5704,9 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
     const long long baseline = vertical_line(box.height, box.depth);
     const int top = px(baseline - box.height);
     const unsigned int block = block_put(line, top, 0);
-    glyphs_emit(0u, g_cli_latex.placed_count, x, baseline, line);
+    glyphs_emit(0u, s_cli_latex.placed_count, x, baseline, line);
     item_height_put(block, px(baseline + box.depth) - top);
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     vskip_shrinking(lay_len(below), length_stretch(below), length_shrink(below));
     text_goes_on();
     s_lay.continued = 1;
@@ -5426,7 +5740,7 @@ static void inline_math(unsigned int from, unsigned int to, unsigned int at)
                                          .breaks_out = s_breaks,
                                          .breaks_capacity = s_lay.scope.keep ? 0u : LAY_MATH_BREAKS,
                                          .breaks_count_out = &breaks});
-    const unsigned int end = g_cli_latex.placed_count;
+    const unsigned int end = s_cli_latex.placed_count;
     // The formula splits into a word at each place where a line may break. The space after the atom is the word's
     // glue, and a line that breaks there drops it. Each word after the first starts its glyphs at its own left
     LayWord *piece = word;
@@ -5435,7 +5749,7 @@ static void inline_math(unsigned int from, unsigned int to, unsigned int at)
     for (unsigned int at_break = 0u; (at_break < breaks) && (s_lay.words < LAY_WORDS); at_break += 1u)
     {
         const LatexBreak *const place = &s_breaks[at_break];
-        while ((glyph < end) && (g_cli_latex.placed[glyph].x < place->next - left))
+        while ((glyph < end) && (s_cli_latex.placed[glyph].x < place->next - left))
         {
             glyph += 1u;
         }
@@ -5456,7 +5770,7 @@ static void inline_math(unsigned int from, unsigned int to, unsigned int at)
         const int moved = place->next - left;
         for (unsigned int later = glyph; later < end; later += 1u)
         {
-            g_cli_latex.placed[later].x -= moved;
+            s_cli_latex.placed[later].x -= moved;
         }
         left = place->next;
     }
@@ -5471,7 +5785,7 @@ static void inline_math(unsigned int from, unsigned int to, unsigned int at)
 // the words that a walk of `from` to before `to` sets, taken out of the paragraph as a label's glyphs in a row
 static void label_captured(unsigned int from, unsigned int to)
 {
-    const unsigned int placed = g_cli_latex.placed_count;
+    const unsigned int placed = s_cli_latex.placed_count;
     const unsigned int words = s_lay.words;
     const int was_open = s_lay.para_open;
     const int was_word = s_lay.word_open;
@@ -5481,7 +5795,7 @@ static void label_captured(unsigned int from, unsigned int to)
     walk(from, to, 1u);
     s_lay.capturing = 0;
     s_lay.label_width = words_kept(words, s_lay.label, LAY_LABEL, &s_lay.label_count);
-    g_cli_latex.placed_count = placed;
+    s_cli_latex.placed_count = placed;
     s_lay.words = words;
     s_lay.para_open = was_open;
     s_lay.word_open = was_word;
@@ -5694,8 +6008,8 @@ static void list_closed(int vertical)
                      length_shrink(LEN_TOPSEP) + (vertical ? part_shrink : 0));
 }
 
-// A list of `kind` whose body runs from `from` to before `to`, at the left margin `margin`, or at its depth's where that
-// is 0
+// A list of `kind` whose body runs from `from` to before `to`, at the left margin `margin`, or at its depth's where
+// that is 0
 static void list_set(unsigned int kind, unsigned int from, unsigned int to, int margin)
 {
     const int vertical = !s_lay.para_open && !s_lay.continued;
@@ -5730,7 +6044,7 @@ static void size_put(unsigned int place);
 // command, and the key breaklines says whether a long line breaks. Any other key passes
 static void fancy_read(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     while (at < to)
     {
         unsigned int key[2];
@@ -5755,7 +6069,7 @@ static void fancy_read(unsigned int at, unsigned int to)
 // before the column `most`, at its last space, or at any glyph where it has no space
 static unsigned int code_part_end(unsigned int first, unsigned int count, int most, int cell)
 {
-    const LatexPlaced *const glyph = g_cli_latex.placed;
+    const LatexPlaced *const glyph = s_cli_latex.placed;
     unsigned int end = first + 1u;
     while ((end < count) && (glyph[end].x < (most * cell)))
     {
@@ -5775,23 +6089,24 @@ static unsigned int code_part_end(unsigned int first, unsigned int count, int mo
     return end;
 }
 
-// The parts of the placed line of code after its first one, which ends before the glyph `at`. Each goes on a line of its
-// own, four cells past the start of the text, as fvextra sets them. Its mark is an arrow that ends two cells before it
+// The parts of the placed line of code after its first one, which ends before the glyph `at`. Each goes on a line of
+// its own, four cells past the start of the text, as fvextra sets them. Its mark is an arrow that ends two cells before
+// it
 static void code_parts_set(unsigned int at, int measure, int cell, int height, int depth, unsigned int line)
 {
-    const unsigned int count = g_cli_latex.placed_count;
+    const unsigned int count = s_cli_latex.placed_count;
     const unsigned int tiny = s_sizes[0];
     const LatexPlaced mark = {.code = 0x21AAu,
                               .size = tiny,
                               .width = text_advance(0x21AAu, tiny, LATEX_FACE_MATH, 0u),
                               .role = s_lay.scope.font.role,
                               .face = LATEX_FACE_MATH};
-    const int start = g_cli_latex.placed[0].x + (4 * cell);
+    const int start = s_cli_latex.placed[0].x + (4 * cell);
     // a line takes one glyph at least, in a measure of any width
     const int most = (measure > start) ? (measure - start) / cell : 0;
     while (at < count)
     {
-        const int from = g_cli_latex.placed[at].x;
+        const int from = s_cli_latex.placed[at].x;
         const unsigned int end = code_part_end(at, count, (from / cell) + most, cell);
         const long long baseline = vertical_line(height, depth);
         glyphs_emit(at, end - at, (s_lay.scope.left + start) - from, baseline, line);
@@ -5809,7 +6124,7 @@ static void verbatim_set(unsigned int from, unsigned int to, unsigned int at, in
         return;
     }
     topsep_put();
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int size = s_lay.scope.font.size;
     const unsigned int code_size = family_size(LAY_MONO, size);
     const int cell = code_cell(code_size);
@@ -5832,7 +6147,7 @@ static void verbatim_set(unsigned int from, unsigned int to, unsigned int at, in
             break;
         }
         line_to = ((line_to > line_from) && (text[line_to - 1u] == '\r')) ? line_to - 1u : line_to;
-        g_cli_latex.placed_count = 0u;
+        s_cli_latex.placed_count = 0u;
         unsigned int column = 0u;
         unsigned int walk_at = line_from;
         while (walk_at < line_to)
@@ -5867,14 +6182,14 @@ static void verbatim_set(unsigned int from, unsigned int to, unsigned int at, in
         }
         // the lines of code that break are those of Verbatim, at the measure of the text
         const int measure = s_lay.scope.width;
-        const unsigned int part = (breaks && (g_cli_latex.placed_count > 0u))
-                                      ? code_part_end(0u, g_cli_latex.placed_count, measure / cell, cell)
-                                      : g_cli_latex.placed_count;
+        const unsigned int part = (breaks && (s_cli_latex.placed_count > 0u))
+                                      ? code_part_end(0u, s_cli_latex.placed_count, measure / cell, cell)
+                                      : s_cli_latex.placed_count;
         glyphs_emit(0u, part, s_lay.scope.left, baseline, line);
         code_parts_set(part, measure, cell, 700 * (int)size, 200 * (int)size, line);
         line_from = after;
     }
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     if (!first)
     {
         item_height_put(block, px(vertical_bottom()) - top);
@@ -5920,8 +6235,9 @@ typedef struct
 //
 // Then each column's width, the left and the right of its
 // cell, and the left and the right of its text. A part of a long table has its range, and whether the table has it.
-// Then the place where the body starts, the height of the foot, and whether the page now began in the table. Then the table's width and its left, and the thickness of a
-// bar. Then the struts of a row, the source's line, and whether the table is long. Last, the cells that span columns
+// Then the place where the body starts, the height of the foot, and whether the page now began in the table. Then the
+// table's width and its left, and the thickness of a bar. Then the struts of a row, the source's line, and whether the
+// table is long. Last, the cells that span columns
 typedef struct
 {
     unsigned int cols;
@@ -5955,7 +6271,7 @@ typedef struct
 static unsigned int number_read(unsigned int from, unsigned int to, unsigned int *end_out)
 {
     unsigned long long end = from;
-    const unsigned long long number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = g_cli_latex.text,
+    const unsigned long long number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = s_cli_latex.text,
                                                  .at = latex_blank_end(from, to), .size = to, .end = &end);
     // a place inside the text is far inside what a word holds, and a count of columns is small
     *end_out = (unsigned int)end;
@@ -5966,7 +6282,7 @@ static unsigned int number_read(unsigned int from, unsigned int to, unsigned int
 // repeats its columns n times, `depth` deep
 static void table_spec_read(LayTable *table, unsigned int from, unsigned int to, unsigned int depth)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int before[2] = {0u, 0u};
     unsigned int at = from;
     while ((at < to) && (table->cols < LAY_COLUMNS))
@@ -6052,7 +6368,7 @@ static int part_ended(unsigned int from, unsigned int to)
 // them
 static unsigned int column_rule_read(unsigned int at, unsigned int to, unsigned int option[2], unsigned int columns[2])
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int past = option_read(at, to, option);
     const unsigned int paren = latex_blank_end(past, to);
     past = ((paren < to) && (text[paren] == '('))
@@ -6076,7 +6392,7 @@ static int register_len(int length)
 static unsigned int table_rules(const LayTable *table, unsigned int from, unsigned int to, LayRule *rules,
                                 unsigned int *count_out)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int at = latex_blank_end(from, to);
     unsigned int count = 0u;
     int hlined = 0;
@@ -6227,7 +6543,7 @@ static void cell_measured(LayCell *made, int measure, int strut_height, int stru
 static unsigned int cell_captured(const LayTable *table, unsigned int from, unsigned int to, unsigned int column,
                                   LayCell *made)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int cell_from = from;
     unsigned int cell_to = to;
     unsigned int span = 1u;
@@ -6296,7 +6612,7 @@ static unsigned int cell_captured(const LayTable *table, unsigned int from, unsi
 static unsigned int table_row_read(const LayTable *table, unsigned int from, unsigned int to, LayRule *rules,
                                    unsigned int *rule_count, int *height_out, int *depth_out)
 {
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     s_lay.words = 0u;
     const unsigned int body = table_rules(table, from, to, rules, rule_count);
     *height_out = table->strut_height;
@@ -6347,7 +6663,7 @@ static int table_range_height(const LayTable *table, unsigned int from, unsigned
         total += rules_height(rules, rule_count) + ((cells > 0u) ? height + depth : 0);
         at = next;
     }
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     s_lay.words = 0u;
     return total;
 }
@@ -6407,7 +6723,7 @@ static void table_widths(LayTable *table, unsigned int from, unsigned int to)
         }
         at = next;
     }
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     s_lay.words = 0u;
     table_places(table);
     for (unsigned int at = 0u; at < table->span_count; at += 1u)
@@ -6542,7 +6858,7 @@ static void table_row_set(LayTable *table, unsigned int from, unsigned int to, i
             }
         }
     }
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     s_lay.words = 0u;
 }
 
@@ -6567,7 +6883,7 @@ static void table_part_set(LayTable *table, unsigned int part)
 // end of the part before it. The body starts after the last of them
 static void table_parts_found(LayTable *table, unsigned int from, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int ends[LAY_PARTS];
     for (unsigned int part = 0u; part < LAY_PARTS; part += 1u)
     {
@@ -6712,7 +7028,7 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
         vspace_shrinking(lay_len(LEN_LTPOST), length_stretch(LEN_LTPOST), length_shrink(LEN_LTPOST));
     }
     item_height_put(block, px(vertical_bottom()) - top);
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     s_lay.words = 0u;
 }
 
@@ -6771,9 +7087,8 @@ static int graphic_file_size(const char *path, unsigned int page, int *width_out
     if (latex_picture_jpeg(path, &jpeg))
     {
         // a pixel is 72.27 of a point over the dots to the inch, which are 2.54 times the dots to the centimeter
-        const int dense =
-            (jpeg.density_across != 0u) && (jpeg.density_down != 0u) &&
-            ((jpeg.density_unit == JPEG_DENSITY_INCH) || (jpeg.density_unit == JPEG_DENSITY_CENTIMETER));
+        const int dense = (jpeg.density_across != 0u) && (jpeg.density_down != 0u) &&
+                          ((jpeg.density_unit == JPEG_DENSITY_INCH) || (jpeg.density_unit == JPEG_DENSITY_CENTIMETER));
         const long long unit = (dense && (jpeg.density_unit == JPEG_DENSITY_CENTIMETER)) ? 254LL : 100LL;
         const long long across = dense ? (long long)jpeg.density_across : 72LL;
         const long long down = dense ? (long long)jpeg.density_down : 72LL;
@@ -6808,9 +7123,9 @@ static int graphic_natural(unsigned int from, unsigned int to, unsigned int page
                            int *width_out, int *height_out)
 {
     static const char *const s_endings[4] = {".pdf", ".png", ".jpg", ".jpeg"};
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int length = to - from;
-    if ((g_cli_latex.folder == NULL) || (length == 0u))
+    if ((s_cli_latex.folder == NULL) || (length == 0u))
     {
         return 0;
     }
@@ -6824,7 +7139,7 @@ static int graphic_natural(unsigned int from, unsigned int to, unsigned int page
         for (unsigned int ending = 0u; ending < (ended ? 1u : 4u); ending += 1u)
         {
             VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
-            mmgr_line_put(&line, g_cli_latex.folder);
+            mmgr_line_put(&line, s_cli_latex.folder);
             mmgr_line_ch(&line, '/');
             if (folder > 0u)
             {
@@ -6833,7 +7148,8 @@ static int graphic_natural(unsigned int from, unsigned int to, unsigned int page
             }
             (void)mmgr_line_put_n(&line, text + from, length);
             mmgr_line_put(&line, ended ? "" : s_endings[ending]);
-            const int kind = (mmgr_line_finish(&line) != 0ULL) ? graphic_file_size(path, page, width_out, height_out) : 0;
+            const int kind =
+                (mmgr_line_finish(&line) != 0ULL) ? graphic_file_size(path, page, width_out, height_out) : 0;
             if (kind != 0)
             {
                 return kind;
@@ -6853,7 +7169,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     {
         return;
     }
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     int width = s_lay.scope.width / 2;
     int height = 0;
     const char *const widthed = cellul.find(&(CatenaFinitaCfg){
@@ -6886,8 +7202,8 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     if (paged != NULL)
     {
         const unsigned long long number =
-            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = (unsigned long long)(paged - text) + 5ULL,
-                       .size = option_to, .end = NULL);
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
+                       .at = (unsigned long long)(paged - text) + 5ULL, .size = option_to, .end = NULL);
         // the option counts from 1, and a page past the last has no size
         page = ((number > 0ULL) && (number < 0x7fffffffULL)) ? (unsigned int)(number - 1ULL) : 0u;
     }
@@ -6946,7 +7262,7 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
                            .role = CLI_PREVIEW_ROLE_FAINT,
                            .face = LATEX_FACE_CODE});
     }
-    word->count = g_cli_latex.placed_count - word->first;
+    word->count = s_cli_latex.placed_count - word->first;
     word->width += width;
     word->height = (height > word->height) ? height : word->height;
     s_lay.sf = 1000;
@@ -6960,7 +7276,7 @@ static unsigned int theorem_found(unsigned int from, unsigned int to)
     {
         const char *const name = s_lay.theorem[at].name;
         if ((cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_NAME}) == length) &&
-            (memor.cmp(&(MemoriaCfg){.src = name, .other = g_cli_latex.text + from, .bytes = length}) == 0))
+            (memor.cmp(&(MemoriaCfg){.src = name, .other = s_cli_latex.text + from, .bytes = length}) == 0))
         {
             return at;
         }
@@ -6971,7 +7287,7 @@ static unsigned int theorem_found(unsigned int from, unsigned int to)
 // a \newtheorem read from the place after its name, its definition kept: the place past it
 static unsigned int theorem_defined(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const int starred = (at < to) && (text[at] == '*');
     unsigned int name[2];
     unsigned int shared[2];
@@ -7188,7 +7504,7 @@ static void notes_due(unsigned int from, unsigned int to)
 static void note_lines_kept(unsigned int note)
 {
     const unsigned int boxes = s_lay.note_boxes;
-    if (!g_cli_latex.recording || (boxes == 0u) || (boxes > LAY_NOTE_BOXES) ||
+    if (!s_cli_latex.recording || (boxes == 0u) || (boxes > LAY_NOTE_BOXES) ||
         (s_note_lines_kept + boxes > LAY_NOTE_LINES) || (s_note_lines[note] != 0u))
     {
         return;
@@ -7383,13 +7699,13 @@ static int ascii_row(const char *bytes, unsigned int size, unsigned int role, in
 // glyphs go after those that the open paragraph holds, and leave them as they were
 static void row_emit(const LatexPlaced *glyphs, unsigned int count, int x, long long baseline)
 {
-    const unsigned int first = g_cli_latex.placed_count;
+    const unsigned int first = s_cli_latex.placed_count;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         (void)latex_placed_put(&glyphs[at]);
     }
-    glyphs_emit(first, g_cli_latex.placed_count - first, x, baseline, s_lay.first_line);
-    g_cli_latex.placed_count = first;
+    glyphs_emit(first, s_cli_latex.placed_count - first, x, baseline, s_lay.first_line);
+    s_cli_latex.placed_count = first;
 }
 
 // The spaces of the page from the item `end` on carried to the next page, and their stretch and shrink. The space
@@ -8171,7 +8487,7 @@ static void floats_cleared(void)
 static void float_set(unsigned int kind, const unsigned int option[2], unsigned int body, unsigned int end,
                       unsigned int depth)
 {
-    unsigned int placement = float_placement(g_cli_latex.text, option[0], option[1]);
+    unsigned int placement = float_placement(s_cli_latex.text, option[0], option[1]);
     unsigned int fps_length = 0u;
     const char *const fps =
         latex_macro_body((kind == 1u) ? "fps@figure" : "fps@table", (kind == 1u) ? 10u : 9u, &fps_length);
@@ -8364,7 +8680,7 @@ static void versos_moved(void)
 // where `slot` had it, and leaves `held` as it was where not
 static unsigned int foot_slot(unsigned int from, unsigned int to, unsigned int slot, unsigned int held)
 {
-    const char *const text = g_cli_latex.text + from;
+    const char *const text = s_cli_latex.text + from;
     const int shows =
         (cellul.find(&(CatenaFinitaCfg){.src = text, .cap = to - from, .other = "\\pagemark", .other_cap = 9u}) !=
          NULL) ||
@@ -8525,7 +8841,6 @@ static void chapter_set(int numbered, int listed, int marked, const LayTitle *ti
     }
 }
 
-
 // The indent and the room for the number of an entry of each level of the contents, as tocloft sets them. Each is
 // in thousandths of an em. Then the length that goes above an entry of each level
 static const int s_entry_indent[4] = {0, 1500, 3800, 7000};
@@ -8593,7 +8908,7 @@ static void entry_set(const LayContent *entry, int first, unsigned int at)
         const int lead = lay_len(LEN_PNUMWIDTH) - box->width;
         for (unsigned int glyph = 0u; (lead > 0) && (glyph < box->count); glyph += 1u)
         {
-            g_cli_latex.placed[box->first + glyph].x += lead;
+            s_cli_latex.placed[box->first + glyph].x += lead;
         }
         box->width += (lead > 0) ? lead : 0;
     }
@@ -8719,7 +9034,7 @@ static unsigned int tikz_style_found(const LayTikz *tikz, unsigned int from, uns
         const unsigned int *const name = tikz->style[at].name;
         if ((name[1] - name[0] == to - from) &&
             (memor.cmp(&(MemoriaCfg){
-                 .src = g_cli_latex.text + from, .other = g_cli_latex.text + name[0], .bytes = to - from}) == 0))
+                 .src = s_cli_latex.text + from, .other = s_cli_latex.text + name[0], .bytes = to - from}) == 0))
         {
             return at;
         }
@@ -8735,7 +9050,7 @@ static unsigned int tikz_node_found(const LayTikz *tikz, unsigned int from, unsi
         const unsigned int *const name = tikz->node[at].name;
         if ((name[1] - name[0] == to - from) &&
             (memor.cmp(&(MemoriaCfg){
-                 .src = g_cli_latex.text + from, .other = g_cli_latex.text + name[0], .bytes = to - from}) == 0))
+                 .src = s_cli_latex.text + from, .other = s_cli_latex.text + name[0], .bytes = to - from}) == 0))
         {
             return at;
         }
@@ -8752,7 +9067,7 @@ static void tikz_place_read(const LayTikz *tikz, unsigned int place, unsigned in
     look->down = tikz->down;
     look->across = tikz->across;
     look->of[0] = look->of[1] = from;
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const char *const of =
         cellul.find(&(CatenaFinitaCfg){.src = text + from, .cap = to - from, .other = "of ", .other_cap = 3u});
     if (of == NULL)
@@ -8789,7 +9104,7 @@ static void tikz_look_read(const LayTikz *tikz, unsigned int from, unsigned int 
                      {"below", LAY_TIKZ_BELOW},           {"above", LAY_TIKZ_ABOVE},
                      {"below left", LAY_TIKZ_BELOW_LEFT}, {"below right", LAY_TIKZ_BELOW_RIGHT},
                      {"above right", LAY_TIKZ_ABOVE}};
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     for (unsigned int at = from; at < to;)
     {
         unsigned int key[2];
@@ -8861,7 +9176,7 @@ static void tikz_row_captured(const LayTikzLook *look, unsigned int from, unsign
 // around them
 static void tikz_node_measured(LayTikzNode *node, unsigned int from, unsigned int to, unsigned int at)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     node->lines = 0u;
     unsigned int start = from;
     int lift = 0;
@@ -9027,7 +9342,7 @@ static LayTikzLook tikz_look_begun(const LayTikz *tikz)
         const unsigned int *const name = tikz->style[at].name;
         if ((name[1] - name[0] == sizeof(s_every) - 1u) &&
             (memor.cmp(&(MemoriaCfg){
-                 .src = g_cli_latex.text + name[0], .other = s_every, .bytes = sizeof(s_every) - 1u}) == 0))
+                 .src = s_cli_latex.text + name[0], .other = s_every, .bytes = sizeof(s_every) - 1u}) == 0))
         {
             tikz_look_read(tikz, tikz->style[at].options[0], tikz->style[at].options[1], &look, 0u);
         }
@@ -9039,16 +9354,16 @@ static LayTikzLook tikz_look_begun(const LayTikz *tikz)
 static unsigned int tikz_name_read(unsigned int at, unsigned int to, unsigned int name[2])
 {
     const unsigned int open = latex_blank_end(at, to);
-    if ((open >= to) || (g_cli_latex.text[open] != '('))
+    if ((open >= to) || (s_cli_latex.text[open] != '('))
     {
         name[0] = name[1] = at;
         return at;
     }
     const unsigned int close =
-        (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = g_cli_latex.text,
+        (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = s_cli_latex.text,
                                  .at = open + 1u, .size = to, .set = ")");
     name[0] = latex_blank_end(open + 1u, close);
-    name[1] = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = g_cli_latex.text,
+    name[1] = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = s_cli_latex.text,
                                        .at = close, .size = to, .set = " \t\r\n");
     return (close < to) ? close + 1u : to;
 }
@@ -9056,7 +9371,7 @@ static unsigned int tikz_name_read(unsigned int at, unsigned int to, unsigned in
 // The options of a tikzpicture from `from` to before `to` read: its styles, its node distance and its scale
 static void tikz_options_read(LayTikz *tikz, unsigned int from, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     for (unsigned int at = from; at < to;)
     {
         unsigned int key[2];
@@ -9103,13 +9418,12 @@ typedef struct
 // picture's scale, and one with a unit is a length
 static int tikz_number(const LayTikz *tikz, unsigned int from, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int at = latex_blank_end(from, to);
     const int minus = (at < to) && (text[at] == '-');
     at += minus ? 1u : 0u;
-    const unsigned int unit =
-        (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
-                                 .size = to, .set = "0123456789. \t\r\n");
+    const unsigned int unit = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
+                                                       .at = at, .size = to, .set = "0123456789. \t\r\n");
     // a centimeter is 7227/254 points, and a coordinate is inside the page, far inside what a long long holds
     const long long cm = ((long long)thousandths_read(at, to) * LAY_PT * 7227LL) / 254000LL;
     const int size = (unit < to) ? latex_length_read(at, to) : (int)((cm * tikz->scale) / 1000LL);
@@ -9121,11 +9435,11 @@ static int tikz_number(const LayTikz *tikz, unsigned int from, unsigned int to)
 static unsigned int tikz_point_read(const LayTikz *tikz, unsigned int at, unsigned int to, const LayTikzPoint *now,
                                     LayTikzPoint *point)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     *point = (LayTikzPoint){.node = LAY_TIKZ_NODES};
     const unsigned int start = latex_blank_end(at, to);
-    const unsigned int open = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                                       .text = text, .at = start, .size = to, .set = "+");
+    const unsigned int open = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
+                                                       .at = start, .size = to, .set = "+");
     unsigned int name[2];
     const unsigned int past = tikz_name_read(open, to, name);
     if ((past == open) || (name[1] <= name[0]))
@@ -9392,7 +9706,7 @@ static void tikz_path(const LayTikz *tikz, const LayTikzLook *path, unsigned int
 static void tikz_statements(LayTikz *tikz, unsigned int from, unsigned int to, int drawn, int left, long long top,
                             int box[4], unsigned int at)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int place = from;
     unsigned int node_count = 0u;
     while (place < to)
@@ -9524,7 +9838,7 @@ static unsigned int accent_set(unsigned int accent, unsigned int at, unsigned in
                                         .width = advance,
                                         .role = s_lay.scope.font.role}))
     {
-        after->count = g_cli_latex.placed_count - after->first;
+        after->count = s_cli_latex.placed_count - after->first;
         const int top = ((metric != NULL) ? metric->top : 700) * (int)size + lift;
         after->height = (top > after->height) ? top : after->height;
     }
@@ -9535,7 +9849,7 @@ static unsigned int accent_set(unsigned int accent, unsigned int at, unsigned in
 // note from `note_from` to before `note_to` after them
 static void cite_set(unsigned int from, unsigned int to, unsigned int note_from, unsigned int note_to, unsigned int at)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     text_char('[', at);
     unsigned int key = from;
     int first = 1;
@@ -9601,7 +9915,7 @@ static void kept_set(unsigned int from, unsigned int to, int underlined, unsigne
                                         .height = LAY_RULE * size,
                                         .role = s_lay.scope.font.role}))
     {
-        after->count = g_cli_latex.placed_count - after->first;
+        after->count = s_cli_latex.placed_count - after->first;
         after->depth = (200 * size > after->depth) ? 200 * size : after->depth;
     }
 }
@@ -9617,13 +9931,13 @@ static void words_joined(unsigned int first)
         const int left = word->width + s_words[at - 1u].glue;
         for (unsigned int glyph = next->first; glyph < next->first + next->count; glyph += 1u)
         {
-            g_cli_latex.placed[glyph].x += left;
+            s_cli_latex.placed[glyph].x += left;
         }
         word->width = left + next->width;
         word->height = (next->height > word->height) ? next->height : word->height;
         word->depth = (next->depth > word->depth) ? next->depth : word->depth;
     }
-    word->count = g_cli_latex.placed_count - word->first;
+    word->count = s_cli_latex.placed_count - word->first;
     s_lay.words = first + 1u;
     s_lay.word_open = 1;
 }
@@ -9635,7 +9949,7 @@ static void words_joined(unsigned int first)
 static void framed_set(unsigned int from, unsigned int to, unsigned int frame, unsigned int ground, unsigned int at)
 {
     const char *const block = cellul.find(
-        &(CatenaFinitaCfg){.src = g_cli_latex.text + from, .cap = to - from, .other = "\\begin", .other_cap = 6u});
+        &(CatenaFinitaCfg){.src = s_cli_latex.text + from, .cap = to - from, .other = "\\begin", .other_cap = 6u});
     LayWord *const word = (s_lay.quiet || (block != NULL)) ? NULL : word_open(at);
     if (word == NULL)
     {
@@ -9649,7 +9963,7 @@ static void framed_set(unsigned int from, unsigned int to, unsigned int frame, u
     const int height_before = word->height;
     const int depth_before = word->depth;
     // the ground goes before the text, thus the text draws over it. Its size comes after the text
-    const unsigned int under = g_cli_latex.placed_count;
+    const unsigned int under = s_cli_latex.placed_count;
     if ((ground != CLI_PREVIEW_ROLE_NONE) && !latex_placed_put(&(LatexPlaced){.x = left, .role = ground}))
     {
         return;
@@ -9664,9 +9978,9 @@ static void framed_set(unsigned int from, unsigned int to, unsigned int frame, u
     const int depth = word->depth + room;
     if (ground != CLI_PREVIEW_ROLE_NONE)
     {
-        g_cli_latex.placed[under].y = -depth;
-        g_cli_latex.placed[under].width = width;
-        g_cli_latex.placed[under].height = height + depth;
+        s_cli_latex.placed[under].y = -depth;
+        s_cli_latex.placed[under].width = width;
+        s_cli_latex.placed[under].height = height + depth;
     }
     if (rule > 0)
     {
@@ -9681,7 +9995,7 @@ static void framed_set(unsigned int from, unsigned int to, unsigned int frame, u
             (void)latex_placed_put(&sides[side]);
         }
     }
-    word->count = g_cli_latex.placed_count - word->first;
+    word->count = s_cli_latex.placed_count - word->first;
     word->width = left + width;
     word->height = (height > height_before) ? height : height_before;
     word->depth = (depth > depth_before) ? depth : depth_before;
@@ -9702,7 +10016,7 @@ static void rule_put(int raise, int width, int height, unsigned int at)
     {
         return;
     }
-    word->count = g_cli_latex.placed_count - word->first;
+    word->count = s_cli_latex.placed_count - word->first;
     word->width += width;
     word->height = (raise + height > word->height) ? raise + height : word->height;
     word->depth = (-raise > word->depth) ? -raise : word->depth;
@@ -9743,7 +10057,7 @@ static void logo_set(int which, unsigned int at)
 // the control symbol whose backslash is at `at`, the byte after it `byte`: the place past it
 static unsigned int symbol_read(char byte, unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int past = at + 2u;
     switch (byte)
     {
@@ -9826,7 +10140,7 @@ static unsigned int letter_accent(unsigned int from, unsigned int to)
     {
         return 0u;
     }
-    switch (g_cli_latex.text[from])
+    switch (s_cli_latex.text[from])
     {
     case 'u':
         return 0x2D8u;
@@ -9844,7 +10158,7 @@ static unsigned int letter_accent(unsigned int from, unsigned int to)
 // the environment whose \begin starts at `at` set: the place past its \end
 static unsigned int environment_read(unsigned int at, unsigned int to, unsigned int depth)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int name[2];
     const unsigned int after_name = arg_read(latex_name_end(at + 1u, to), to, name);
     unsigned int end = to;
@@ -9905,8 +10219,7 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
     case E_LIST:
         list_set(environment->value, after_name, end, 0);
         break;
-    case E_QUOTE:
-    {
+    case E_QUOTE: {
         // a quotation indents each paragraph, and its \parsep is 0pt plus 1pt
         static const int s_parsep[3] = {0, LAY_PT, 0};
         const int indents = environment->value != 0u;
@@ -10184,9 +10497,10 @@ static short factor_read(unsigned int from, unsigned int to)
 {
     unsigned long long end = from;
     const unsigned int start = latex_blank_end(from, to);
-    const unsigned long long value = (start < to) ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = g_cli_latex.text,
-                                                               .at = start, .size = to, .end = &end)
-                                                  : 0ULL;
+    const unsigned long long value = (start < to)
+                                         ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = s_cli_latex.text,
+                                                      .at = start, .size = to, .end = &end)
+                                         : 0ULL;
     // a glyph hangs by its whole width at most
     return (short)((value < 1000ULL) ? value : 1000ULL);
 }
@@ -10195,7 +10509,7 @@ static short factor_read(unsigned int from, unsigned int to)
 // hang to the left and to the right. A backslash or a pair of braces can hold the character
 static void protrusion_read(unsigned int at, unsigned int to)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     while (at < to)
     {
         unsigned int key[2];
@@ -10209,9 +10523,8 @@ static void protrusion_read(unsigned int at, unsigned int to)
         unsigned long long bytes = 1ULL;
         const unsigned int code =
             EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .at = key[0], .size = key[1], .length = &bytes);
-        const unsigned int comma =
-            (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = value[0],
-                                     .size = value[1], .set = ",");
+        const unsigned int comma = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
+                                                            .text = text, .at = value[0], .size = value[1], .set = ",");
         if ((code < LAY_HANG_CODES) && (comma < value[1]))
         {
             s_lay.hang[code][LAY_HANG_LEFT] = factor_read(value[0], comma);
@@ -10290,7 +10603,7 @@ static void caption_read(unsigned int from, unsigned int to, unsigned int first,
         unsigned int key[2];
         unsigned int value[2];
         walk_at = option_next(walk_at, to, key, value);
-        const int added = (key[1] > key[0]) && (g_cli_latex.text[key[1] - 1u] == '+');
+        const int added = (key[1] > key[0]) && (s_cli_latex.text[key[1] - 1u] == '+');
         const unsigned int key_end = added ? key[1] - 1u : key[1];
         for (unsigned int kind = first; kind <= last; kind += 1u)
         {
@@ -10492,7 +10805,7 @@ static void caption_put(unsigned int kind, unsigned int where, int starred, cons
 // the command whose backslash is at `at` set: the place past it and its arguments
 static unsigned int command_read(unsigned int at, unsigned int to, unsigned int depth)
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     if (at + 1u >= to)
     {
         return to;
@@ -10816,8 +11129,8 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         s_lay.caption_package = (command->value == LAY_SWITCH_CAPTIONBOX) ? 1 : s_lay.caption_package;
         s_lay.thesis = (command->value == LAY_SWITCH_THESISHEADS) ? 1 : s_lay.thesis;
         // the script sizes of the normal size come from the math face
-        g_cli_latex.math_face_size =
-            (command->value == LAY_SWITCH_MATHFACESIZES) ? s_sizes[LAY_NORMAL] : g_cli_latex.math_face_size;
+        s_cli_latex.math_face_size =
+            (command->value == LAY_SWITCH_MATHFACESIZES) ? s_sizes[LAY_NORMAL] : s_cli_latex.math_face_size;
         return after;
     case T_PROTRUSION: {
         // the fonts that the rows are for come before them
@@ -11001,8 +11314,8 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         // each letter is a step of the option
         for (unsigned int letter = range[0]; letter < range[1]; letter += 1u)
         {
-            s_lay.top_left = (g_cli_latex.text[letter] == 't') ? 0u : s_lay.top_left;
-            s_lay.bottom_left = (g_cli_latex.text[letter] == 'b') ? 0u : s_lay.bottom_left;
+            s_lay.top_left = (s_cli_latex.text[letter] == 't') ? 0u : s_lay.top_left;
+            s_lay.bottom_left = (s_cli_latex.text[letter] == 'b') ? 0u : s_lay.bottom_left;
         }
         return past;
     }
@@ -11346,7 +11659,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
     {
         return;
     }
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     unsigned int at = from;
     while (at < to)
     {
@@ -11564,13 +11877,13 @@ static void sizes_read(void)
 // last page closes
 static void pass_run(void)
 {
-    const unsigned int length = g_cli_latex.length;
+    const unsigned int length = s_cli_latex.length;
     // the face's space at a size of a thousand, in thousandths of an em
     s_space = text_advance(' ', 1000u, LATEX_FACE_SERIF, 0u) / 1000;
     // LaTeX sets a pretolerance of 100 and a tolerance of 200
     latex_hyphens_begun();
-    s_lay.scope = (LayScope){.align = LAY_JUSTIFY, .stretch = 1000, .array_stretch = 1000, .tolerance = {100, 200},
-                             .ragged_bottom = 1};
+    s_lay.scope = (LayScope){
+        .align = LAY_JUSTIFY, .stretch = 1000, .array_stretch = 1000, .tolerance = {100, 200}, .ragged_bottom = 1};
     sizes_read();
     s_lay.scope.font = (LayFont){.family = LAY_ROMAN, .size = s_sizes[LAY_NORMAL], .role = CLI_PREVIEW_ROLE_TEXT};
     s_lay.scope.baseline_size = s_sizes[LAY_NORMAL];
@@ -11602,9 +11915,9 @@ static void pass_run(void)
     s_lay.penalties[LAY_BROKEN] = 100;
     s_lay.number_depth = 3u;
     s_lay.head_raise = lay_len(LEN_HEADSEP);
-    g_cli_latex.placed_count = 0u;
+    s_cli_latex.placed_count = 0u;
     const char *const begun = cellul.find(&(CatenaFinitaCfg){
-        .src = g_cli_latex.text,
+        .src = s_cli_latex.text,
         .cap = length,
         .other = "\\begin{document}",
         .other_cap = 16u,
@@ -11612,15 +11925,15 @@ static void pass_run(void)
     // A text with no document environment starts its document past the lines of the plugin's kernel. The kernel's
     // lines are the first lines of the expanded text
     unsigned int kernel_end = 0u;
-    for (unsigned int line = 0u; (line < g_cli_latex.kernel_lines) && (kernel_end < length); line += 1u)
+    for (unsigned int line = 0u; (line < s_cli_latex.kernel_lines) && (kernel_end < length); line += 1u)
     {
         const char *const newline = cellul.chr(
-            &(CatenaFinitaCfg){.src = g_cli_latex.text + kernel_end, .cap = length - kernel_end, .byte = '\n'});
+            &(CatenaFinitaCfg){.src = s_cli_latex.text + kernel_end, .cap = length - kernel_end, .byte = '\n'});
         // a place inside the text is far inside what a word holds
-        kernel_end = (newline != NULL) ? (unsigned int)(newline - g_cli_latex.text) + 1u : length;
+        kernel_end = (newline != NULL) ? (unsigned int)(newline - s_cli_latex.text) + 1u : length;
     }
     // a place inside the text is far inside what a word holds
-    const unsigned int start = (begun != NULL) ? (unsigned int)(begun - g_cli_latex.text) : kernel_end;
+    const unsigned int start = (begun != NULL) ? (unsigned int)(begun - s_cli_latex.text) : kernel_end;
     s_lay.quiet = 1;
     s_lay.no_pages = 1;
     walk(0u, start, 0u);
@@ -11678,10 +11991,10 @@ static void pass_begun(LayLaid *laid, int writing, unsigned int first_line)
     s_lay.bottom_number = 1u;
     s_lay.total_number = 3u;
     captions_cleared();
-    g_cli_latex.math_face_size = 0u;
+    s_cli_latex.math_face_size = 0u;
     s_lay.first_line = first_line;
-    g_cli_latex.writing = writing;
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_latex.number, .src = "", .bytes = 1u});
+    s_cli_latex.writing = writing;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_latex.number, .src = "", .bytes = 1u});
 }
 
 // A block in the order of the tops: its top, the row of its item, and its number before the order
@@ -11817,8 +12130,7 @@ static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned 
         {
             tops[block] = (LayTopOrder){laid->block[block].top, laid->block[block].item, block};
         }
-        EMBED_CALL(cli_sort, CliSortCfg, .base = tops, .count = count, .size = sizeof(LayTopOrder),
-                   .order = top_order);
+        EMBED_CALL(cli_sort, CliSortCfg, .base = tops, .count = count, .size = sizeof(LayTopOrder), .order = top_order);
         memor.cpy(&(MemoriaCfg){.dst = blocks, .src = laid->block, .bytes = block_bytes});
         for (unsigned int rank = 0u; rank < count; rank += 1u)
         {
@@ -12034,9 +12346,9 @@ static int row_value(unsigned int kind, const char *text, unsigned int length)
         // a value of a row is a count or a character, far inside an int
         return negative ? -(int)number : (int)number;
     }
-    static const LayNamedValue *const s_tables[] = {NULL,          s_way_names,     s_family_names,
-                                                    s_shape_names, s_penalty_names, s_slot_names,
-                                                    NULL,          s_rows_names,    s_list_names, s_switch_names};
+    static const LayNamedValue *const s_tables[] = {
+        NULL,         s_way_names, s_family_names, s_shape_names, s_penalty_names,
+        s_slot_names, NULL,        s_rows_names,   s_list_names,  s_switch_names};
     static const unsigned int s_counts[] = {0u,
                                             sizeof(s_way_names) / sizeof(s_way_names[0]),
                                             sizeof(s_family_names) / sizeof(s_family_names[0]),
@@ -12117,7 +12429,7 @@ static void rules_loaded(void)
                .size = sizeof(s_environments[0]), .order = row_name_order);
 }
 
-unsigned int latex_command_reads(const char *name, unsigned int length)
+static unsigned int latex_command_reads(const char *name, unsigned int length)
 {
     const unsigned int found = named_in(s_commands, s_command_count, sizeof(s_commands[0]), 1, name, length);
     if (found >= s_command_count)
@@ -12136,7 +12448,7 @@ unsigned int latex_command_reads(const char *name, unsigned int length)
                                            : ((command->handler == T_CLASS) ? LATEX_READS_CLASS : LATEX_READS_NONE);
 }
 
-int latex_command_kept(const char *name, unsigned int length)
+static int latex_command_kept(const char *name, unsigned int length)
 {
     const unsigned int found = named_in(s_commands, s_command_count, sizeof(s_commands[0]), 1, name, length);
     return (found < s_command_count) && (s_commands[found].handler == T_SIZE);
@@ -12148,7 +12460,7 @@ int latex_command_kept(const char *name, unsigned int length)
 static void face_name_written(char *out, const unsigned int pattern[2], const unsigned int name[2],
                               const unsigned int ending[2])
 {
-    const char *const text = g_cli_latex.text;
+    const char *const text = s_cli_latex.text;
     const unsigned int star = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                                        .at = pattern[0], .size = pattern[1], .set = "*");
     VerbaLinea line = {.out = out, .capacity = LATEX_FACE_NAME};
@@ -12196,7 +12508,7 @@ static void face_family_read(char files[4][LATEX_FACE_NAME], unsigned int at, un
     memor.set(&(MemoriaCfg){.dst = files, .val = 0, .bytes = 4u * LATEX_FACE_NAME});
     // a name with a slash is a path, and a text chooses none
     const unsigned int slash =
-        (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = g_cli_latex.text,
+        (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = s_cli_latex.text,
                                  .at = name[0], .size = name[1], .set = "/\\");
     if (!range_named(ending[0], ending[1], ".ttf") || (name[1] <= name[0]) || (slash < name[1]))
     {
@@ -12219,8 +12531,8 @@ static void face_names_read(LatexFaceNames *named)
 {
     // the kinds of the faces in the order of the families: the serif, the sans and the monospace
     static const unsigned int s_kinds[LATEX_FACE_KINDS] = {2u, 0u, 1u};
-    const char *const text = g_cli_latex.text;
-    const unsigned int length = g_cli_latex.length;
+    const char *const text = s_cli_latex.text;
+    const unsigned int length = s_cli_latex.length;
     for (unsigned int command = 0u; command < s_command_count; command += 1u)
     {
         const LayCommand *const row = &s_commands[command];
@@ -12228,8 +12540,7 @@ static void face_names_read(LatexFaceNames *named)
         {
             continue;
         }
-        const unsigned int bytes =
-            (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = LATEX_NAME});
+        const unsigned int bytes = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = LATEX_NAME});
         for (unsigned int at = 0u; at < length;)
         {
             const char *const found = cellul.find(&(CatenaFinitaCfg){
@@ -12264,7 +12575,7 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     // a text the preview sets out is far shorter than four gigabytes. Thus its places are words
     const unsigned int whole_length = (args->length < 0xfffffff0ULL) ? (unsigned int)args->length : 0xfffffff0u;
     // the rules of LaTeX come from the plugin before the join reads the commands that read files
-    g_cli_latex.plugin = args->plugin;
+    s_cli_latex.plugin = args->plugin;
     rules_loaded();
     latex_hyphens_loaded();
     latex_pictures_followed();
@@ -12283,16 +12594,16 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     }
     (void)latex_expanded(source, source_length, expanded);
     expanded[expanded_length] = '\0';
-    g_cli_latex.text = expanded;
+    s_cli_latex.text = expanded;
     // the expansion is no longer than the source's bytes and its macros' bodies, far inside a word
-    g_cli_latex.length = (unsigned int)expanded_length;
-    g_cli_latex.folder = args->folder;
+    s_cli_latex.length = (unsigned int)expanded_length;
+    s_cli_latex.folder = args->folder;
     LatexFaceNames named = {0};
     face_names_read(&named);
     latex_faces_chosen(&named);
     // the first pass reads the labels, then sorts them once, the first of two with one key kept
-    g_cli_latex.recording = 1;
-    g_cli_latex.labels = 0u;
+    s_cli_latex.recording = 1;
+    s_cli_latex.labels = 0u;
     s_content_count = 0u;
     // the pass that records measures each footnote's lines again
     s_note_lines_kept = 0u;
@@ -12303,19 +12614,19 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     LayLaid recorded = {NULL, items->items, NULL, items->blocks, NULL, items->text_bytes, items->height};
     pass_begun(&recorded, 0, args->first_line);
     pass_run();
-    g_cli_latex.recording = 0;
-    EMBED_CALL(cli_sort, CliSortCfg, .base = g_cli_latex.label, .count = g_cli_latex.labels,
-               .size = sizeof(g_cli_latex.label[0]), .order = label_order);
+    s_cli_latex.recording = 0;
+    EMBED_CALL(cli_sort, CliSortCfg, .base = s_cli_latex.label, .count = s_cli_latex.labels,
+               .size = sizeof(s_cli_latex.label[0]), .order = label_order);
     unsigned int kept = 0u;
-    for (unsigned int at = 0u; at < g_cli_latex.labels; at += 1u)
+    for (unsigned int at = 0u; at < s_cli_latex.labels; at += 1u)
     {
-        if ((kept == 0u) || (label_order(&g_cli_latex.label[kept - 1u], &g_cli_latex.label[at]) != 0))
+        if ((kept == 0u) || (label_order(&s_cli_latex.label[kept - 1u], &s_cli_latex.label[at]) != 0))
         {
-            g_cli_latex.label[kept] = g_cli_latex.label[at];
+            s_cli_latex.label[kept] = s_cli_latex.label[at];
             kept += 1u;
         }
     }
-    g_cli_latex.labels = kept;
+    s_cli_latex.labels = kept;
     // the count pass over the counts the items have, writing nothing
     LayLaid counted = {NULL, items->items, NULL, items->blocks, NULL, items->text_bytes, items->height};
     pass_begun(&counted, 0, args->first_line);
@@ -12385,8 +12696,8 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     const unsigned int pages = s_lay.page + 1u;
     const CliPreviewItems sheets = {
         .page_height = px(s_lay.paper_height), .page_gap = px(LAY_PAGE_GAP), .pages = pages};
-    const int ordered = layout_ordered(
-        &positioned, &sheets, (positioning != NULL) ? (unsigned int *)(void *)(positioning + order_at) : NULL);
+    const int ordered = layout_ordered(&positioned, &sheets,
+                                       (positioning != NULL) ? (unsigned int *)(void *)(positioning + order_at) : NULL);
     // the column of pages ends a gap under the last page
     const int foot = px(page_top_of(pages));
     positioned.height = (foot > positioned.height) ? foot : positioned.height;
@@ -12434,4 +12745,5988 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     g_platform_guard->buf_release(expanded, g_preview_owner);
     g_platform_guard->buf_release(joined, g_preview_owner);
     return stored;
+}
+
+// The rules of LaTeX as the typeset section of the text's language plugin gives them. Its tables
+// commands and environments hold rows: a name, the action of the engine that it takes, and the values that the action
+// reads. Its kernel is the text that LaTeX reads before a document. Its classes and packages hold the text that each
+// class and each package reads where the document loads it, in lines of TeX. Its fonts hold the families of the faces
+// that the text sets in (preview_latex.c).
+//
+// The plugins module keeps the plugin's tree. Each read here walks that tree, and keeps none of it
+
+// The read that one walk of a plugin makes. It names the table, and the member of it that the walk reads, NULL for the
+// table itself. Then the call for each row and its context, and the count of rows passed. Last, the text of the lines
+// read, its capacity, and the bytes that the lines take
+typedef struct
+{
+    const char *table;
+    const char *name;
+    unsigned int name_length;
+    void (*each)(const LatexRow *row, void *context);
+    void *context;
+    unsigned int rows;
+    char *out;
+    unsigned long long capacity;
+    unsigned long long bytes;
+} RulesRead;
+
+// the node of the typeset section of `json` that the table `table` is, JSON_NONE where the section has none
+static unsigned int rules_table(const Json *json, unsigned int root, const char *table)
+{
+    char key[LATEX_NAME];
+    VerbaLinea line = {key, sizeof(key), 0ULL};
+    mmgr_line_put(&line, "typeset.");
+    mmgr_line_put(&line, table);
+    if (mmgr_line_finish(&line) == 0ULL)
+    {
+        return JSON_NONE;
+    }
+    return EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = json, .node = root, .key = key);
+}
+
+// the text of the string or the number `node` into `text_out` and `length_out`, empty for any other node
+static void rules_text(const Json *json, unsigned int node, const char **text_out, unsigned int *length_out)
+{
+    *text_out = "";
+    *length_out = 0u;
+    if ((node == JSON_NONE) ||
+        ((json->node[node].type != CFG_JSON_STRING) && (json->node[node].type != CFG_JSON_NUMBER)))
+    {
+        return;
+    }
+    *text_out = json->text + json->node[node].text;
+    // a text of a plugin's rule is far shorter than four gigabytes
+    *length_out = (unsigned int)json->node[node].length;
+}
+
+// The member of the object `object` whose key is the name of the read, JSON_NONE where none is
+static unsigned int rules_member(const Json *json, unsigned int object, const RulesRead *read)
+{
+    if ((object == JSON_NONE) || (json->node[object].type != CFG_JSON_OBJECT))
+    {
+        return JSON_NONE;
+    }
+    for (unsigned int member = json->node[object].first; member != JSON_NONE; member = json->node[member].next)
+    {
+        const char *const key = json->text + json->node[member].key;
+        if ((cellul.len(&(CatenaFinitaCfg){.src = key, .cap = LATEX_NAME}) == read->name_length) &&
+            (memor.cmp(&(MemoriaCfg){.src = key, .other = read->name, .bytes = read->name_length}) == 0))
+        {
+            return member;
+        }
+    }
+    return JSON_NONE;
+}
+
+// each row of the table of the read passed to its call
+static void rules_rows_each(const EachPluginCfg *args)
+{
+    RulesRead *const read = (RulesRead *)args->context;
+    const Json *const json = args->plugin->json;
+    if (json == NULL)
+    {
+        return;
+    }
+    const unsigned int table = rules_table(json, args->plugin->root, read->table);
+    if ((table == JSON_NONE) || (json->node[table].type != CFG_JSON_ARRAY))
+    {
+        return;
+    }
+    for (unsigned int row = json->node[table].first; row != JSON_NONE; row = json->node[row].next)
+    {
+        if (json->node[row].type != CFG_JSON_ARRAY)
+        {
+            continue;
+        }
+        LatexRow made;
+        unsigned int cell = json->node[row].first;
+        for (unsigned int at = 0u; at < LATEX_ROW_TEXTS; at += 1u)
+        {
+            rules_text(json, cell, &made.text[at], &made.length[at]);
+            cell = (cell != JSON_NONE) ? json->node[cell].next : JSON_NONE;
+        }
+        read->each(&made, read->context);
+        read->rows += 1u;
+    }
+}
+
+// the lines of the text that the read names written after each other, each with a newline after it
+static void rules_lines_each(const EachPluginCfg *args)
+{
+    RulesRead *const read = (RulesRead *)args->context;
+    const Json *const json = args->plugin->json;
+    if (json == NULL)
+    {
+        return;
+    }
+    const unsigned int table = rules_table(json, args->plugin->root, read->table);
+    const unsigned int lines = (read->name == NULL) ? table : rules_member(json, table, read);
+    if ((lines == JSON_NONE) || (json->node[lines].type != CFG_JSON_ARRAY))
+    {
+        return;
+    }
+    // The bytes count from 0. The rows go to 1 where the text is there, so that an empty text is not a text that the
+    // plugin lacks
+    read->bytes = 0ULL;
+    for (unsigned int line = json->node[lines].first; line != JSON_NONE; line = json->node[line].next)
+    {
+        const char *text = NULL;
+        unsigned int length = 0u;
+        rules_text(json, line, &text, &length);
+        if ((read->out != NULL) && (read->bytes + length + 1ULL <= read->capacity))
+        {
+            memor.cpy(&(MemoriaCfg){.dst = read->out + read->bytes, .src = text, .bytes = length});
+            read->out[read->bytes + length] = '\n';
+        }
+        read->bytes += (unsigned long long)length + 1ULL;
+    }
+    read->rows = 1u;
+}
+
+static unsigned int latex_rows_read(const LatexRowsCfg *args)
+{
+    if (s_cli_latex.plugin == NULL)
+    {
+        return 0u;
+    }
+    RulesRead read = {.table = args->table, .each = args->each, .context = args->context};
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = s_cli_latex.plugin,
+                     .each = rules_rows_each, .context = &read);
+    return read.rows;
+}
+
+static int latex_lines_read(const LatexLinesCfg *args)
+{
+    *args->bytes_out = 0ULL;
+    if (s_cli_latex.plugin == NULL)
+    {
+        return 0;
+    }
+    RulesRead read = {.table = args->table,
+                      .name = args->name,
+                      .name_length = args->name_length,
+                      .out = args->out,
+                      .capacity = args->capacity};
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = s_cli_latex.plugin,
+                     .each = rules_lines_each, .context = &read);
+    *args->bytes_out = read.bytes;
+    return read.rows != 0u;
+}
+
+// the folder of the plugin passed, copied into the text of the context, where it has one that fits
+static void rules_folder_each(const EachPluginCfg *args)
+{
+    char *const folder = (char *)args->context;
+    folder[0] = '\0';
+    if (args->plugin->folder == NULL)
+    {
+        return;
+    }
+    VerbaLinea line = {folder, PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, args->plugin->folder);
+    if (mmgr_line_finish(&line) == 0ULL)
+    {
+        folder[0] = '\0';
+    }
+}
+
+static int latex_plugin_folder(char *folder_out)
+{
+    folder_out[0] = '\0';
+    if (s_cli_latex.plugin != NULL)
+    {
+        (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = s_cli_latex.plugin,
+                         .each = rules_folder_each, .context = folder_out);
+    }
+    return folder_out[0] != '\0';
+}
+
+// The LaTeX preview's font files, as the plugin of the text names them, each read whole once.
+// cli_raster.c gives the shape of the read. The file's bytes go in a cell of its size and the slack. The ranges of its
+// cmap go in a cell of their own. A file past FONT_BYTES goes unread.
+//
+// The stamp of the plugin's fonts gives the shape of the choice, as the stamp of a grammar gives it in
+// plugins_grammar.c. Each layout stamps the rows of the fonts and the folder of the plugin. A stamp that changed finds
+// the paths again and lets go of the files read
+
+// One file: whether the call looked for its path, the path, and its bytes and their count. Then the ranges of its
+// cmap, and the font read from them. Then the character of each glyph, 0 for a glyph that the cmap does not reach.
+// `has` is 1 where the read succeeded
+typedef struct
+{
+    int looked;
+    char path[PATH_MAX_LEN];
+    const unsigned char *data;
+    unsigned long long size;
+    unsigned int (*ranges)[3];
+    Font font;
+    unsigned int *characters;
+    int has;
+    int read;
+} LatexFile;
+
+static LatexFile s_faces_files[LATEX_FILES];
+
+// The kinds of face, each the table of the plugin's fonts that names its families. Their order is that of the files:
+// the sans, the monospace, the serif and the math face
+static const char *const s_kinds[4] = {"fonts.sans", "fonts.mono", "fonts.serif", "fonts.math"};
+
+// The choice: the stamp of the rows and the folder of its plugin, whether a layout made it, and how many times it
+// changed
+static unsigned long long s_stamp;
+static int s_chosen;
+static unsigned int s_changes;
+
+// One walk of the rows of a kind. It holds the folder of the plugin, the first file of the kind and its count of
+// styles. Then whether the walk found a family of the kind, and the stamp of the rows so far
+typedef struct
+{
+    const char *folder;
+    unsigned int first;
+    unsigned int styles;
+    int found;
+    unsigned long long stamp;
+} FacesWalk;
+
+// the stamp of `stamp` carried over `count` bytes of `text`, as plugins_grammar.c stamps a grammar
+static unsigned long long faces_stamped(unsigned long long stamp, const char *text, unsigned long long count)
+{
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        stamp = (stamp ^ (unsigned char)text[at]) * 0x100000001b3ULL;
+    }
+    return stamp;
+}
+
+// each name of the row carried into the stamp of the walk, a zero after each
+static void faces_row_stamped(const LatexRow *row, void *context)
+{
+    FacesWalk *const walk = (FacesWalk *)context;
+    for (unsigned int at = 0u; at < LATEX_ROW_TEXTS; at += 1u)
+    {
+        walk->stamp = faces_stamped(walk->stamp, row->text[at], row->length[at]);
+        walk->stamp = faces_stamped(walk->stamp, "", 1ULL);
+    }
+}
+
+// 1 where `path` names a file
+static int faces_file_is(const char *path)
+{
+    unsigned long long size = 0ULL;
+    return (path[0] != '\0') &&
+           EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size);
+}
+
+// `name` after `folder` and a slash into `path_out` of PATH_MAX_LEN: 1 where the file is there
+static int faces_under(const char *folder, const char *name, char *path_out)
+{
+    path_out[0] = '\0';
+    if ((folder == NULL) || (folder[0] == '\0'))
+    {
+        return 0;
+    }
+    VerbaLinea line = {path_out, PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    if ((mmgr_line_finish(&line) == 0ULL) || !faces_file_is(path_out))
+    {
+        path_out[0] = '\0';
+        return 0;
+    }
+    return 1;
+}
+
+// The path of the file that `length` bytes of `text` name into `path_out` of PATH_MAX_LEN: 1, or 0 and empty where
+// no file is there. A name with a slash is a path: whole where it starts at a root or a drive. Else it is from the
+// folder of the plugin, then from the tree's top. Any other name is a file in the folder of the plugin, or in the
+// system's font folders
+static int faces_named(const char *folder, const char *text, unsigned int length, char *path_out)
+{
+    path_out[0] = '\0';
+    char name[PATH_MAX_LEN];
+    if ((length == 0u) || (length >= sizeof(name)))
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = name, .src = text, .bytes = length});
+    name[length] = '\0';
+    // a name of fewer than PATH_MAX_LEN bytes. Its span is thus inside a word
+    const unsigned int slash =
+        (unsigned int)cellul.span_not(&(CatenaFinitaCfg){.src = name, .cap = length, .other = "/\\"});
+    if (slash >= length)
+    {
+        if (faces_under(folder, name, path_out))
+        {
+            return 1;
+        }
+        const char *const family[1][4] = {{name, "", "", ""}};
+        char paths[4][PATH_MAX_LEN];
+        EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = family, .count = 1u, .paths = paths);
+        memor.cpy(&(MemoriaCfg){.dst = path_out, .src = paths[0], .bytes = PATH_MAX_LEN});
+        return path_out[0] != '\0';
+    }
+    if ((slash == 0u) || ((length > 1u) && (name[1] == ':')))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = path_out, .src = name, .bytes = length + 1u});
+    }
+    else if (!faces_under(folder, name, path_out))
+    {
+        char tree[PATH_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        if (EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = tree))
+        {
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .err_msg = &err_msg, .relative = name,
+                       .joined = path_out);
+        }
+    }
+    if (!faces_file_is(path_out))
+    {
+        path_out[0] = '\0';
+        return 0;
+    }
+    return 1;
+}
+
+// The row's family taken for the kind of the walk, where no family before it was. Its regular file must be there. A
+// style whose file is not there keeps an empty path
+static void faces_row_found(const LatexRow *row, void *context)
+{
+    FacesWalk *const walk = (FacesWalk *)context;
+    if (walk->found || !faces_named(walk->folder, row->text[0], row->length[0], s_faces_files[walk->first].path))
+    {
+        return;
+    }
+    walk->found = 1;
+    for (unsigned int style = 1u; style < walk->styles; style += 1u)
+    {
+        (void)faces_named(walk->folder, row->text[style], row->length[style], s_faces_files[walk->first + style].path);
+    }
+}
+
+// The paths of each kind found, first among the plugin's families. A kind that the plugin names none of takes the
+// system's own. Those are the sans and the monospace that the window finds, and the math face of the tree. A serif
+// that no family gives falls back to the sans when a caller asks for the file. A family of `named` comes first. The
+// symbol face is the system's, and no plugin names it
+static void faces_paths_found(const char *folder, const LatexFaceNames *named)
+{
+    char symbol[4][PATH_MAX_LEN];
+    EMBED_CALL(cli_font_families.symbol, CliFontFamiliesCfg, .paths = symbol);
+    memor.cpy(
+        &(MemoriaCfg){.dst = s_faces_files[LATEX_FILE_SYMBOL].path, .src = symbol[0], .bytes = sizeof(symbol[0])});
+    s_faces_files[LATEX_FILE_SYMBOL].looked = 1;
+    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+    {
+        FacesWalk walk = {folder, kind * 4u, (kind == 3u) ? 1u : 4u, 0, 0ULL};
+        for (unsigned int style = 0u; style < walk.styles; style += 1u)
+        {
+            s_faces_files[walk.first + style].path[0] = '\0';
+            s_faces_files[walk.first + style].looked = 1;
+        }
+        for (unsigned int style = 0u; (named != NULL) && (kind < LATEX_FACE_KINDS) && (style < 4u); style += 1u)
+        {
+            const char *const name = named->name[kind][style];
+            const unsigned int length =
+                (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_FACE_NAME});
+            const int there = ((style == 0u) || walk.found) &&
+                              faces_named(folder, name, length, s_faces_files[walk.first + style].path);
+            walk.found = walk.found || there;
+        }
+        (void)latex_rows_read(&(LatexRowsCfg){.table = s_kinds[kind], .each = faces_row_found, .context = &walk});
+        if (walk.found || (kind == 2u))
+        {
+            continue;
+        }
+        char paths[4][PATH_MAX_LEN];
+        if (kind == 3u)
+        {
+            (void)faces_named(NULL, LATEX_MATH_FACE_PATH, sizeof(LATEX_MATH_FACE_PATH) - 1u, paths[0]);
+        }
+        else if (kind == 0u)
+        {
+            EMBED_CALL(cli_font_families.sans, CliFontFamiliesCfg, .paths = paths);
+        }
+        else
+        {
+            EMBED_CALL(cli_font_families.monospace, CliFontFamiliesCfg, .paths = paths);
+        }
+        for (unsigned int style = 0u; style < walk.styles; style += 1u)
+        {
+            memor.cpy(&(MemoriaCfg){
+                .dst = s_faces_files[walk.first + style].path, .src = paths[style], .bytes = sizeof(paths[0])});
+        }
+    }
+}
+
+// the paths of the files found, where no layout chose them yet: the system's own
+static void faces_paths(unsigned int file)
+{
+    if (!s_faces_files[file].looked)
+    {
+        faces_paths_found(NULL, NULL);
+    }
+}
+
+// each file read let go, its path and its read forgotten
+static void faces_released(void)
+{
+    for (unsigned int file = 0u; file < LATEX_FILES; file += 1u)
+    {
+        LatexFile *const one = &s_faces_files[file];
+        g_platform_guard->buf_release(one->characters, g_preview_owner);
+        g_platform_guard->buf_release(one->ranges, g_preview_owner);
+        g_platform_guard->buf_release((void *)one->data, g_preview_owner);
+        *one = (LatexFile){0};
+    }
+}
+
+void latex_faces_chosen(const LatexFaceNames *named)
+{
+    char folder[PATH_MAX_LEN];
+    (void)latex_plugin_folder(folder);
+    FacesWalk walk = {folder, 0u, 0u, 0, 0xcbf29ce484222325ULL};
+    walk.stamp =
+        faces_stamped(walk.stamp, folder, cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = sizeof(folder)}));
+    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+    {
+        walk.stamp = faces_stamped(walk.stamp, s_kinds[kind],
+                                   1ULL + cellul.len(&(CatenaFinitaCfg){.src = s_kinds[kind], .cap = LATEX_NAME}));
+        (void)latex_rows_read(&(LatexRowsCfg){.table = s_kinds[kind], .each = faces_row_stamped, .context = &walk});
+    }
+    for (unsigned int kind = 0u; kind < LATEX_FACE_KINDS; kind += 1u)
+    {
+        for (unsigned int style = 0u; style < 4u; style += 1u)
+        {
+            const char *const name = named->name[kind][style];
+            walk.stamp = faces_stamped(walk.stamp, name,
+                                       1ULL + cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_FACE_NAME - 1u}));
+        }
+    }
+    if (s_chosen && (walk.stamp == s_stamp))
+    {
+        return;
+    }
+    faces_released();
+    faces_paths_found(folder, named);
+    s_stamp = walk.stamp;
+    s_chosen = 1;
+    s_changes += 1u;
+}
+
+void latex_faces_of(const char *plugin)
+{
+    static const LatexFaceNames s_none;
+    // the plugin of the last text comes back after the choice
+    const char *const before = s_cli_latex.plugin;
+    s_cli_latex.plugin = plugin;
+    latex_faces_chosen(&s_none);
+    s_cli_latex.plugin = before;
+}
+
+unsigned int latex_faces_changes(void)
+{
+    return s_changes;
+}
+
+const char *latex_file_path(unsigned int file)
+{
+    if (file >= LATEX_FILES)
+    {
+        return "";
+    }
+    faces_paths(file);
+    return s_faces_files[file].path;
+}
+
+// The character of each glyph of the file `one`, from the ranges of its cmap, in a cell taken at its count of
+// glyphs. A glyph that two characters reach keeps the first. The program keeps it with the file. A ligature and an old
+// style figure come back from GSUB as glyphs, and the layout places characters
+static void faces_characters(LatexFile *one)
+{
+    const Font *const font = &one->font;
+    if (!one->has || (font->glyphs == 0u))
+    {
+        return;
+    }
+    unsigned int *const characters =
+        g_platform_guard->persistent_buf_alloc(font->glyphs * sizeof(unsigned int), g_preview_owner);
+    if (characters == NULL)
+    {
+        return;
+    }
+    memor.set(&(MemoriaCfg){.dst = characters, .val = 0, .bytes = font->glyphs * sizeof(unsigned int)});
+    for (unsigned int range = 0u; range < font->ranges; range += 1u)
+    {
+        const unsigned int first = font->range[range][0];
+        const unsigned int last = font->range[range][1];
+        for (unsigned int code = first; (code <= last) && (code >= first); code += 1u)
+        {
+            const unsigned int glyph = (font->range[range][2] + (code - first)) & 0xffffu;
+            if ((glyph < font->glyphs) && (characters[glyph] == 0u))
+            {
+                characters[glyph] = code;
+            }
+        }
+    }
+    one->characters = characters;
+}
+
+// The file `file` read whole, where the call did not read it before. The program keeps it on the persistent tier: each
+// layout and each PDF of the program reads from it, and no call holds its lifetime
+static void faces_read(unsigned int file)
+{
+    LatexFile *const one = &s_faces_files[file];
+    if (one->read)
+    {
+        return;
+    }
+    one->read = 1;
+    faces_paths(file);
+    unsigned long long size = 0ULL;
+    unsigned char *data =
+        ((one->path[0] != '\0') &&
+         EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = one->path, .size_pointer = &size) &&
+         (size <= FONT_BYTES))
+            ? g_platform_guard->persistent_buf_alloc(size + FILE_SLACK, g_preview_owner)
+            : NULL;
+    if ((data == NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = one->path, .from = 0ULL,
+                                      .bytes_bytes = data, .count_u64 = size, .got = &size))
+    {
+        g_platform_guard->buf_release(data, g_preview_owner);
+        return;
+    }
+    memor.set(&(MemoriaCfg){.dst = data + size, .val = 0, .bytes = FILE_SLACK});
+    unsigned int (*const ranges)[3] =
+        g_platform_guard->persistent_buf_alloc(FONT_RANGES * sizeof(unsigned int[3]), g_preview_owner);
+    if (ranges == NULL)
+    {
+        g_platform_guard->buf_release(data, g_preview_owner);
+        return;
+    }
+    one->data = data;
+    one->size = size;
+    one->ranges = ranges;
+    one->has =
+        EMBED_CALL(font_data.read, FontDataCfg, .font_out = &one->font, .data = data, .size = size, .ranges = ranges);
+    faces_characters(one);
+}
+
+// 1 where the file `file` holds a font
+static int faces_has(unsigned int file)
+{
+    if (file >= LATEX_FILES)
+    {
+        return 0;
+    }
+    faces_read(file);
+    return s_faces_files[file].has;
+}
+
+unsigned int latex_file_of(unsigned int face, unsigned int flags)
+{
+    if (face == CLI_PREVIEW_FACE_MATH)
+    {
+        return faces_has(LATEX_FILE_MATH) ? LATEX_FILE_MATH : LATEX_FILES;
+    }
+    if (face == CLI_PREVIEW_FACE_SYMBOL)
+    {
+        return faces_has(LATEX_FILE_SYMBOL) ? LATEX_FILE_SYMBOL : LATEX_FILES;
+    }
+    const unsigned int first = (face == CLI_PREVIEW_FACE_CODE)    ? LATEX_FILE_CODE
+                               : (face == CLI_PREVIEW_FACE_SERIF) ? LATEX_FILE_SERIF
+                                                                  : LATEX_FILE_SANS;
+    const unsigned int style =
+        (((flags & CLI_PREVIEW_BOLD) != 0u) ? 1u : 0u) + (((flags & CLI_PREVIEW_ITALIC) != 0u) ? 2u : 0u);
+    if (faces_has(first + style))
+    {
+        return first + style;
+    }
+    // the window's faces fall back so: bold italic to bold, and every style to the regular
+    if ((style == 3u) && faces_has(first + 1u))
+    {
+        return first + 1u;
+    }
+    if (faces_has(first))
+    {
+        return first;
+    }
+    // where the system holds no serif, the window draws the serif's runs in the sans, and the layout measures them so
+    return (face == CLI_PREVIEW_FACE_SERIF) ? latex_file_of(CLI_PREVIEW_FACE_SANS, flags) : LATEX_FILES;
+}
+
+const Font *latex_file_font(unsigned int file)
+{
+    return faces_has(file) ? &s_faces_files[file].font : NULL;
+}
+
+const unsigned char *latex_file_bytes(unsigned int file, unsigned long long *size_out)
+{
+    *size_out = faces_has(file) ? s_faces_files[file].size : 0ULL;
+    return faces_has(file) ? s_faces_files[file].data : NULL;
+}
+
+int latex_file_advance(unsigned int file, unsigned int code, unsigned int size, int *advance_out)
+{
+    const Font *const font = latex_file_font(file);
+    if (font == NULL)
+    {
+        return 0;
+    }
+    const unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = code);
+    if ((glyph == 0u) && (code != 0u))
+    {
+        return 0;
+    }
+    // an advance in font units is below 65536, and a size is a few hundred, far inside a long long
+    const float advance = EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = font, .glyph = glyph);
+    const long long units = (font->units > 0.0f) ? (long long)font->units : 1000LL;
+    const long long thousandths = ((long long)advance * 1000LL * (long long)size) + (units / 2LL);
+    // the advance of one glyph is far inside an int
+    *advance_out = (int)(thousandths / units);
+    return 1;
+}
+
+int latex_file_kern(unsigned int file, unsigned int left, unsigned int right, unsigned int size)
+{
+    const Font *const font = latex_file_font(file);
+    if ((font == NULL) || (font->kern.count == 0u))
+    {
+        return 0;
+    }
+    const unsigned int first = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = left);
+    const unsigned int second = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = right);
+    if ((first == 0u) || (second == 0u))
+    {
+        return 0;
+    }
+    const int kern = EMBED_CALL(font_pair.kern, FontPairCfg, .font = font, .left = first, .right = second);
+    const long long units = (font->units > 0.0f) ? (long long)font->units : 1000LL;
+    // a kern in font units is a 16 bit number, and a size is a few hundred, far inside a long long
+    const long long thousandths = (long long)kern * 1000LL * (long long)size;
+    const long long half = (thousandths < 0LL) ? -(units / 2LL) : (units / 2LL);
+    // the kern of one pair is far inside an int
+    return (int)((thousandths + half) / units);
+}
+
+unsigned int latex_file_ligature(unsigned int file, const unsigned int *codes, unsigned int count)
+{
+    const Font *const font = latex_file_font(file);
+    if ((font == NULL) || (font->ligature.count == 0u) || (s_faces_files[file].characters == NULL) ||
+        (count > LATEX_LIGATURE_LONGEST))
+    {
+        return 0u;
+    }
+    unsigned int glyphs[LATEX_LIGATURE_LONGEST];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        glyphs[at] = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = codes[at]);
+        if (glyphs[at] == 0u)
+        {
+            return 0u;
+        }
+    }
+    const unsigned int joined =
+        EMBED_CALL(font_join.ligature, FontLigatureCfg, .font = font, .glyphs = glyphs, .count = count);
+    return ((joined != 0u) && (joined < font->glyphs)) ? s_faces_files[file].characters[joined] : 0u;
+}
+
+unsigned int latex_file_ligature_parts(unsigned int file, unsigned int code, unsigned int *codes_out)
+{
+    const Font *const font = latex_file_font(file);
+    if ((font == NULL) || (font->ligature.count == 0u) || (s_faces_files[file].characters == NULL))
+    {
+        return 0u;
+    }
+    const unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = code);
+    unsigned int parts[LATEX_LIGATURE_LONGEST];
+    const unsigned int count = (glyph != 0u) ? EMBED_CALL(font_join.parts, FontPartsCfg, .font = font, .glyph = glyph,
+                                                          .parts_out = parts, .capacity = LATEX_LIGATURE_LONGEST)
+                                             : 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        codes_out[at] = (parts[at] < font->glyphs) ? s_faces_files[file].characters[parts[at]] : 0u;
+        if (codes_out[at] == 0u)
+        {
+            return 0u;
+        }
+    }
+    return count;
+}
+
+// The character of the glyph `changed` that a feature gives for the glyph `glyph` of the character `code` in the file
+// `file`. Where the feature changes nothing, or where no character reaches the glyph, `code` stays
+static unsigned int file_changed(unsigned int file, unsigned int code, unsigned int glyph, unsigned int changed)
+{
+    const unsigned int shown = (changed < latex_file_font(file)->glyphs) ? s_faces_files[file].characters[changed] : 0u;
+    return ((glyph != 0u) && (changed != glyph) && (shown != 0u)) ? shown : code;
+}
+
+unsigned int latex_file_oldstyle(unsigned int file, unsigned int code)
+{
+    const Font *const font = latex_file_font(file);
+    if ((font == NULL) || (font->oldstyle.count == 0u) || (s_faces_files[file].characters == NULL))
+    {
+        return code;
+    }
+    const unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = code);
+    return file_changed(file, code, glyph,
+                        EMBED_CALL(font_figure.oldstyle, FontGlyphCfg, .font = font, .glyph = glyph));
+}
+
+unsigned int latex_file_smallcap(unsigned int file, unsigned int code)
+{
+    const Font *const font = latex_file_font(file);
+    if ((font == NULL) || (font->smallcaps.count == 0u) || (s_faces_files[file].characters == NULL))
+    {
+        return code;
+    }
+    const unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = code);
+    return file_changed(file, code, glyph,
+                        EMBED_CALL(font_figure.smallcap, FontGlyphCfg, .font = font, .glyph = glyph));
+}
+
+unsigned int latex_file_plain(unsigned int file, unsigned int code)
+{
+    // the features change characters below U+0250, the end of the Latin letters, into characters of private use
+    if ((code < 0xe000u) || (code > 0xf8ffu))
+    {
+        return code;
+    }
+    for (unsigned int plain = 0x21u; plain < 0x250u; plain += 1u)
+    {
+        if ((latex_file_oldstyle(file, plain) == code) || (latex_file_smallcap(file, plain) == code))
+        {
+            return plain;
+        }
+    }
+    return code;
+}
+
+void latex_file_ink(unsigned int file, unsigned int code, unsigned int size, int *top_out, int *foot_out)
+{
+    *top_out = 0;
+    *foot_out = 0;
+    const Font *const font = latex_file_font(file);
+    if (font == NULL)
+    {
+        return;
+    }
+    const unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = code);
+    unsigned long long from = 0ULL;
+    unsigned long long to = 0ULL;
+    if (!EMBED_CALL(font_glyph_table.glyph_range, FontGlyphCfg, .font = font, .glyph = glyph, .from = &from,
+                    .to = &to) ||
+        (to <= from + 10ULL))
+    {
+        return;
+    }
+    // a glyph's header holds its contours, then its least x and y, then its most x and y
+    const int least_y = EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = from + 4ULL);
+    const int most_y = EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = from + 8ULL);
+    const long long units = (font->units > 0.0f) ? (long long)font->units : 1000LL;
+    // a coordinate in font units is a 16 bit number, and a size is a few hundred, far inside a long long
+    *top_out = (int)(((long long)most_y * 1000LL * (long long)size) / units);
+    *foot_out = (int)(((long long)least_y * 1000LL * (long long)size) / units);
+}
+
+// The places where TeX hyphenates a word, by the method of F. M. Liang. The language plugin gives the
+// patterns and the exceptions in the table hyphenation of its typeset section.
+//
+// A pattern is a run of letters with a level at each place between them. A period stands for an end of the word. Each
+// pattern that a word holds gives its levels to the word's places, and the highest level at a place stays. An odd level
+// lets a hyphen go there, and an even one forbids it. A word of the exceptions takes its own hyphens instead
+
+// The bounds of the tables: the patterns, the letters of one with its periods, and the exceptions. A pattern past them
+// does not go in
+#define HYPHEN_PATTERNS 5120u
+#define HYPHEN_PATTERN_LETTERS 16u
+#define HYPHEN_EXCEPTIONS 512u
+
+// The fewest letters before a hyphen and after it, as \lefthyphenmin and \righthyphenmin set them for English
+#define HYPHEN_LEFT 2u
+#define HYPHEN_RIGHT 3u
+
+// one pattern: its letters with zeros after them, and the level before each letter and after the last
+typedef struct
+{
+    char letters[HYPHEN_PATTERN_LETTERS];
+    unsigned char level[HYPHEN_PATTERN_LETTERS + 1u];
+} HyphenPattern;
+
+// one word of the exceptions: its letters with zeros after them, and a bit for each count of letters before a hyphen
+typedef struct
+{
+    char letters[LATEX_HYPHEN_LETTERS + 1u];
+    unsigned long long hyphens;
+} HyphenException;
+
+// The patterns in the order of their letters. Then the exceptions, how many of them come from the plugin, and whether
+// they are in the order of their letters
+static HyphenPattern s_patterns[HYPHEN_PATTERNS];
+static unsigned int s_pattern_count;
+static HyphenException s_exceptions[HYPHEN_EXCEPTIONS];
+static unsigned int s_exception_count;
+static unsigned int s_exceptions_loaded;
+static int s_exceptions_sorted;
+
+// two patterns in the order of the bytes of their letters
+static int pattern_order(const void *one, const void *other)
+{
+    const embed_iword order = memor.cmp(&(MemoriaCfg){.src = one, .other = other, .bytes = HYPHEN_PATTERN_LETTERS});
+    return (order > 0) - (order < 0);
+}
+
+// two exceptions in the order of the bytes of their letters
+static int exception_order(const void *one, const void *other)
+{
+    const embed_iword order = memor.cmp(&(MemoriaCfg){.src = one, .other = other, .bytes = LATEX_HYPHEN_LETTERS + 1u});
+    return (order > 0) - (order < 0);
+}
+
+// the pattern in the `length` bytes `text` put after the patterns, a digit the level of the place before its next
+// letter
+static void pattern_put(const char *text, unsigned int length)
+{
+    HyphenPattern made = {{0}, {0u}};
+    unsigned int letters = 0u;
+    for (unsigned int at = 0u; at < length; at += 1u)
+    {
+        if ((text[at] >= '0') && (text[at] <= '9'))
+        {
+            // a level is one digit
+            made.level[letters] = (unsigned char)(text[at] - '0');
+            continue;
+        }
+        if (letters >= HYPHEN_PATTERN_LETTERS)
+        {
+            return;
+        }
+        made.letters[letters] = text[at];
+        letters += 1u;
+    }
+    if ((letters == 0u) || (s_pattern_count >= HYPHEN_PATTERNS))
+    {
+        return;
+    }
+    s_patterns[s_pattern_count] = made;
+    s_pattern_count += 1u;
+}
+
+// the word in the `length` bytes `text` put after the exceptions, each - in it a place for a hyphen
+static void exception_put(const char *text, unsigned int length)
+{
+    HyphenException made = {{0}, 0ULL};
+    unsigned int letters = 0u;
+    for (unsigned int at = 0u; at < length; at += 1u)
+    {
+        if (text[at] == '-')
+        {
+            made.hyphens |= 1ULL << letters;
+            continue;
+        }
+        if (letters >= LATEX_HYPHEN_LETTERS)
+        {
+            return;
+        }
+        const int capital = (text[at] >= 'A') && (text[at] <= 'Z');
+        // the small letter is 32 past the capital, inside a byte
+        made.letters[letters] = capital ? (char)(text[at] + 32) : text[at];
+        letters += 1u;
+    }
+    if ((letters == 0u) || (s_exception_count >= HYPHEN_EXCEPTIONS))
+    {
+        return;
+    }
+    s_exceptions[s_exception_count] = made;
+    s_exception_count += 1u;
+    s_exceptions_sorted = 0;
+}
+
+// each run of `length` bytes of `text` between blanks given to `put`
+static void words_put(const char *text, unsigned long long length, void (*put)(const char *text, unsigned int length))
+{
+    static const char s_blanks[] = " \t\n";
+    for (unsigned long long at = 0ULL; at < length;)
+    {
+        const unsigned long long start =
+            at + cellul.span(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .other = s_blanks});
+        const unsigned long long end =
+            start + cellul.span_not(&(CatenaFinitaCfg){.src = text + start, .cap = length - start, .other = s_blanks});
+        if (end > start)
+        {
+            // a run of the text is far inside a word
+            put(text + start, (unsigned int)(end - start));
+        }
+        at = end;
+    }
+}
+
+// the member `name` of the plugin's table hyphenation, each run between its blanks given to `put`
+static void member_loaded(const char *name, unsigned int name_length,
+                          void (*put)(const char *text, unsigned int length))
+{
+    unsigned long long bytes = 0ULL;
+    LatexLinesCfg read = {
+        .table = "hyphenation", .name = name, .name_length = name_length, .out = NULL, .bytes_out = &bytes};
+    if (!latex_lines_read(&read) || (bytes == 0ULL))
+    {
+        return;
+    }
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_preview_owner);
+    if (text == NULL)
+    {
+        return;
+    }
+    read.out = text;
+    read.capacity = bytes;
+    if (latex_lines_read(&read))
+    {
+        words_put(text, bytes, put);
+    }
+    g_platform_guard->buf_release(text, g_preview_owner);
+}
+
+static void latex_hyphens_loaded(void)
+{
+    s_pattern_count = 0u;
+    s_exception_count = 0u;
+    member_loaded("patterns", 8u, pattern_put);
+    member_loaded("exceptions", 10u, exception_put);
+    s_exceptions_loaded = s_exception_count;
+    s_exceptions_sorted = 0;
+    int sorted = 1;
+    for (unsigned int at = 1u; sorted && (at < s_pattern_count); at += 1u)
+    {
+        sorted = pattern_order(&s_patterns[at - 1u], &s_patterns[at]) <= 0;
+    }
+    if (!sorted)
+    {
+        EMBED_CALL(cli_sort, CliSortCfg, .base = s_patterns, .count = s_pattern_count, .size = sizeof(s_patterns[0]),
+                   .order = pattern_order);
+    }
+}
+
+static void latex_hyphens_begun(void)
+{
+    // the exceptions of the text go. Where a search sorted them among the plugin's, the plugin gives its own again
+    if (s_exception_count == s_exceptions_loaded)
+    {
+        return;
+    }
+    s_exception_count = 0u;
+    member_loaded("exceptions", 10u, exception_put);
+    s_exceptions_loaded = s_exception_count;
+    s_exceptions_sorted = 0;
+}
+
+static void latex_hyphens_put(const char *text, unsigned int length)
+{
+    words_put(text, length, exception_put);
+}
+
+// The first pattern from `low` to before `high` whose letter `place` is `letter` or past it. The patterns there share
+// the letters before that place, and are in the order of the letter there
+static unsigned int pattern_from(unsigned int low, unsigned int high, unsigned int place, unsigned int letter)
+{
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if ((unsigned char)s_patterns[middle].letters[place] < letter)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+// the exception of the `length` letters `word`, or NULL
+static const HyphenException *exception_of(const char *word, unsigned int length)
+{
+    if (!s_exceptions_sorted)
+    {
+        EMBED_CALL(cli_sort, CliSortCfg, .base = s_exceptions, .count = s_exception_count,
+                   .size = sizeof(s_exceptions[0]), .order = exception_order);
+        s_exceptions_sorted = 1;
+    }
+    HyphenException asked = {{0}, 0ULL};
+    memor.cpy(&(MemoriaCfg){.dst = asked.letters, .src = word, .bytes = length});
+    unsigned int low = 0u;
+    unsigned int high = s_exception_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int order = exception_order(&s_exceptions[middle], &asked);
+        if (order == 0)
+        {
+            return &s_exceptions[middle];
+        }
+        low = (order < 0) ? middle + 1u : low;
+        high = (order < 0) ? high : middle;
+    }
+    return NULL;
+}
+
+static unsigned long long latex_hyphens_of(const char *word, unsigned int length)
+{
+    if ((length < HYPHEN_LEFT + HYPHEN_RIGHT) || (length > LATEX_HYPHEN_LETTERS))
+    {
+        return 0ULL;
+    }
+    // the places with HYPHEN_LEFT letters before them and HYPHEN_RIGHT after them
+    const unsigned long long inside = ((1ULL << (length - HYPHEN_RIGHT + 1u)) - 1ULL) & ~((1ULL << HYPHEN_LEFT) - 1ULL);
+    const HyphenException *const exception = exception_of(word, length);
+    if (exception != NULL)
+    {
+        return exception->hyphens & inside;
+    }
+    // the word between two periods, and the level before each byte of it
+    char dotted[LATEX_HYPHEN_LETTERS + 2u];
+    unsigned char level[LATEX_HYPHEN_LETTERS + 3u] = {0u};
+    dotted[0] = '.';
+    memor.cpy(&(MemoriaCfg){.dst = dotted + 1u, .src = word, .bytes = length});
+    dotted[length + 1u] = '.';
+    const unsigned int whole = length + 2u;
+    for (unsigned int start = 0u; start < whole; start += 1u)
+    {
+        // each letter narrows the patterns to those that hold it. The shortest of them comes first
+        unsigned int low = 0u;
+        unsigned int high = s_pattern_count;
+        for (unsigned int place = 0u; (place < HYPHEN_PATTERN_LETTERS) && (start + place < whole); place += 1u)
+        {
+            const unsigned int letter = (unsigned char)dotted[start + place];
+            low = pattern_from(low, high, place, letter);
+            high = pattern_from(low, high, place, letter + 1u);
+            if (low == high)
+            {
+                break;
+            }
+            const HyphenPattern *const held = &s_patterns[low];
+            if ((place + 1u < HYPHEN_PATTERN_LETTERS) && (held->letters[place + 1u] != '\0'))
+            {
+                continue;
+            }
+            for (unsigned int at = 0u; at <= place + 1u; at += 1u)
+            {
+                level[start + at] = (held->level[at] > level[start + at]) ? held->level[at] : level[start + at];
+            }
+        }
+    }
+    unsigned long long hyphens = 0ULL;
+    for (unsigned int letters = HYPHEN_LEFT; letters + HYPHEN_RIGHT <= length; letters += 1u)
+    {
+        // the period moves each place of the word one past its count of letters
+        hyphens |= ((level[letters + 1u] & 1u) != 0u) ? (1ULL << letters) : 0ULL;
+    }
+    return hyphens & inside;
+}
+
+// A LaTeX text with its own macros expanded, before the layout reads it. A first walk reads each
+// definition of the text into a table, sorted once by name. The later of two definitions of a name wins. A second walk
+// writes the text with each use of a macro in its place, its arguments in the places of its parameters.
+//
+// The options of a class and of a package work as LaTeX's do. The join marks the text of each class and package with
+// its name and the options of its command. `\DeclareOption` keeps the code of an option of the file that the walk is
+// in. `\ExecuteOptions` runs the code of each option that it names. `\ProcessOptions` runs the code of each option that
+// the file declares and takes, in the order of the declarations. A file takes its own options, the options of the
+// class, and the options that `\PassOptionsToPackage` and `\PassOptionsToClass` pass to it.
+//
+// `\@curroptions` in the text of a file writes the options passed to that file, then its own.
+// `\@ifclassloaded` runs its second argument where the text loads the class of its first, else its third.
+//
+// In the first walk the definitions in that code count where it runs. In the second walk the code goes out in the
+// place of the command.
+//
+// The expansion keeps each newline of the text. A use of a macro whose arguments run over lines writes its newlines
+// after its expansion. A newline inside a macro's body is a space. Thus a line of the expanded text is the line of the
+// source. A comment goes, and its newline stays after LATEX_JOIN. The bodies of verbatim environments and of \verb stay
+// as they are, and a comment environment keeps its newlines alone
+
+// the kinds of macro: a body that takes arguments, an operator's name, and an operator's name with limits. Then an
+// environment with the code of its start and of its end, and the code of an option of a class or a package
+#define EXPAND_BODY 0u
+#define EXPAND_OPERATOR 1u
+#define EXPAND_OPERATOR_LIMITS 2u
+#define EXPAND_ENVIRONMENT 3u
+#define EXPAND_OPTION 4u
+
+// The name of an option is a bracket, the name of its file, a slash and its own name, as [article/11pt. No command's
+// name holds a bracket. The most options that one \ProcessOptions runs
+#define EXPAND_OPTIONS 64u
+// the most option lists that \PassOptionsToPackage and \PassOptionsToClass keep for the files that load later
+#define EXPAND_PASSED 32u
+
+// One file whose text the walk is in, as the join marks it: the range of its name and of its options
+typedef struct
+{
+    unsigned int name[2];
+    unsigned int options[2];
+} ExpandFile;
+
+// The options of one walk. They are the files that it is in, how deep, and the options of the class. Then the names of
+// the classes that the text loads, and their count. Then the option lists passed to files that load later, and their
+// count. Each range is of the text of the walk
+static ExpandFile s_expand_files[LATEX_INCLUDE_DEPTH];
+static unsigned int s_file_depth;
+static unsigned int s_class_options[2];
+static unsigned int s_classes[LATEX_INCLUDE_DEPTH][2];
+static unsigned int s_class_count;
+static ExpandFile s_passed[EXPAND_PASSED];
+static unsigned int s_passed_count;
+// whether the sort put the table of macros in order, so that a search goes by halves. Then how many option codes deep
+// the first walk is
+static int s_sorted;
+static unsigned int s_walk_depth;
+
+// One macro of the text: its name, and its bytes. An environment's name starts with a brace, which no command's name
+// holds. Then its kind, its arguments, whether the first is optional, and the text of that one's default. Then its
+// body, an environment's end code, and its place among the definitions. Each range is of the source's bytes
+typedef struct
+{
+    char name[LATEX_NAME];
+    unsigned int length;
+    unsigned int kind;
+    unsigned int args;
+    int optional;
+    unsigned int default_from;
+    unsigned int default_to;
+    unsigned int body_from;
+    unsigned int body_to;
+    unsigned int end_from;
+    unsigned int end_to;
+    unsigned int place;
+} ExpandMacro;
+
+static ExpandMacro s_macros[LATEX_MACROS];
+static unsigned int s_macro_count;
+// the source text that the first walk reads the definitions from, which the caller holds for the whole layout
+static const char *s_source;
+
+// The arguments of one use of a macro: each one's bytes, and how many. Also the arguments in force where the walk
+// reads them, which the parameters in them name
+typedef struct ExpandArgs ExpandArgs;
+struct ExpandArgs
+{
+    unsigned int from[LATEX_ARGS];
+    unsigned int to[LATEX_ARGS];
+    unsigned int count;
+    const ExpandArgs *outer;
+};
+
+// the environments whose bodies the expansion keeps as they are, and the one whose body goes
+static const char *const s_verbatims[6] = {"verbatim", "verbatim*", "lstlisting", "minted", "Verbatim", "comment"};
+
+typedef struct
+{
+    char *out;
+    unsigned long long *at;
+    unsigned int from;
+    unsigned int to;
+    unsigned int name;
+    unsigned int name_end;
+    const ExpandArgs *outer;
+    unsigned int depth;
+    const char *bytes;
+    unsigned long long length;
+    int record;
+    const ExpandMacro *macro;
+    unsigned int *named_out;
+} ExpandCtx;
+
+// `length` bytes of `bytes` put after the expanded text, counted alone where `out` is NULL
+EMBED_INLINE void expand_put(const ExpandCtx *args)
+{
+    if ((args->out != NULL) && (args->length != 0ULL))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = args->out + *args->at, .src = args->bytes, .bytes = (embed_word)args->length});
+    }
+    *args->at += args->length;
+}
+
+// the newlines of the source from `from` to before `to` put after the expanded text, at the top level alone
+EMBED_INLINE void expand_newlines(const ExpandCtx *args)
+{
+    if (args->depth != 0u)
+    {
+        return;
+    }
+    const unsigned long long count =
+        EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = s_cli_latex.text + args->from,
+                   .size = args->to - args->from, .byte = '\n');
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = "\n", .length = 1ULL);
+    }
+}
+
+// whether the name from `name` to before `name_end` is `bytes`
+EMBED_INLINE int expand_named(const ExpandCtx *args)
+{
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->bytes, .cap = LATEX_NAME});
+    return ((args->name_end - args->name) == length) &&
+           (memor.cmp(&(MemoriaCfg){
+                .src = s_cli_latex.text + args->name, .other = args->bytes, .bytes = (embed_word)length}) == 0);
+}
+
+// the order of two macros: by name, then by place
+static int expand_macro_order(const void *one, const void *other)
+{
+    const ExpandMacro *const left = (const ExpandMacro *)one;
+    const ExpandMacro *const right = (const ExpandMacro *)other;
+    const unsigned int shorter = (left->length < right->length) ? left->length : right->length;
+    const embed_iword bytes = memor.cmp(&(MemoriaCfg){.src = left->name, .other = right->name, .bytes = shorter});
+    if (bytes != 0)
+    {
+        return (bytes > 0) ? 1 : -1;
+    }
+    if (left->length != right->length)
+    {
+        return (left->length < right->length) ? -1 : 1;
+    }
+    return (left->place < right->place) ? -1 : ((left->place > right->place) ? 1 : 0);
+}
+
+// the macro named by `bytes` of `length` bytes, NULL where the text defines none. A search by halves finds it
+EMBED_INLINE const ExpandMacro *expand_macro_found(const ExpandCtx *args)
+{
+    unsigned int low = 0u;
+    unsigned int high = s_macro_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const ExpandMacro *const macro = &s_macros[middle];
+        const unsigned int shorter = (macro->length < args->length) ? macro->length : (unsigned int)args->length;
+        embed_iword order = memor.cmp(&(MemoriaCfg){.src = macro->name, .other = args->bytes, .bytes = shorter});
+        order = (order != 0) ? order : ((macro->length < args->length) ? -1 : ((macro->length > args->length) ? 1 : 0));
+        if (order == 0)
+        {
+            return macro;
+        }
+        if (order < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return NULL;
+}
+
+// the macro `macro` kept where the walk records and the table has room. Its name is `length` bytes of `bytes`, behind
+// `name_end` bytes of a prefix of a brace for an environment
+EMBED_INLINE void expand_recorded(const ExpandCtx *args)
+{
+    if (!args->record || (s_macro_count >= LATEX_MACROS) || (args->length + 1ULL >= LATEX_NAME))
+    {
+        return;
+    }
+    ExpandMacro *const kept = &s_macros[s_macro_count];
+    *kept = *args->macro;
+    const unsigned int prefix = (args->macro->kind == EXPAND_ENVIRONMENT) ? 1u : 0u;
+    kept->name[0] = '{';
+    memor.cpy(&(MemoriaCfg){.dst = kept->name + prefix, .src = args->bytes, .bytes = (embed_word)args->length});
+    kept->length = prefix + (unsigned int)args->length;
+    kept->place = s_macro_count;
+    s_macro_count += 1u;
+}
+
+// the argument of one token or one group at `from`, its range into `range_out`: the place past it
+static unsigned int expand_token(unsigned int from, unsigned int to, unsigned int range_out[2])
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int at = latex_blank_end(from, to);
+    if (at >= to)
+    {
+        range_out[0] = to;
+        range_out[1] = to;
+        return to;
+    }
+    if (text[at] == '{')
+    {
+        const unsigned int close = latex_group_end(at, to);
+        range_out[0] = at + 1u;
+        range_out[1] = close;
+        return (close < to) ? close + 1u : to;
+    }
+    if (text[at] == '\\')
+    {
+        const unsigned int end = latex_name_end(at + 1u, to);
+        range_out[0] = at;
+        range_out[1] = end;
+        return end;
+    }
+    unsigned long long bytes = 1ULL;
+    (void)EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .at = at, .size = to, .length = &bytes);
+    range_out[0] = at;
+    // a character is at max four bytes
+    range_out[1] = at + (unsigned int)bytes;
+    return range_out[1];
+}
+
+// the macro named by `length` bytes of `bytes`, NULL where none is. Before the sort, the search finds the later of
+// two definitions of the name
+static const ExpandMacro *expand_macro_any(const char *bytes, unsigned int length)
+{
+    if (s_sorted)
+    {
+        return EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = bytes, .length = length);
+    }
+    for (unsigned int at = s_macro_count; at != 0u; at -= 1u)
+    {
+        const ExpandMacro *const macro = &s_macros[at - 1u];
+        if ((macro->length == length) &&
+            (memor.cmp(&(MemoriaCfg){.src = macro->name, .other = bytes, .bytes = length}) == 0))
+        {
+            return macro;
+        }
+    }
+    return NULL;
+}
+
+// The next name of the list from `at` to before `to` of the text, split at its commas. Its range without the blanks
+// about it goes into `item_out`. The return is the place past its comma
+static unsigned int expand_list_next(unsigned int at, unsigned int to, unsigned int item_out[2])
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int start = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
+                                                        .text = text, .at = at, .size = to, .set = " \t\n");
+    const unsigned int comma = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                        .at = start, .size = to, .set = ", \t\n");
+    item_out[0] = start;
+    item_out[1] = comma;
+    const unsigned int after = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                        .at = comma, .size = to, .set = ",");
+    return (after < to) ? after + 1u : to;
+}
+
+// whether the list `list` of the text names `length` bytes of `bytes`
+static int expand_listed(const unsigned int list[2], const char *bytes, unsigned int length)
+{
+    for (unsigned int at = list[0]; at < list[1];)
+    {
+        unsigned int item[2];
+        at = expand_list_next(at, list[1], item);
+        if (((item[1] - item[0]) == length) &&
+            (memor.cmp(&(MemoriaCfg){.src = s_cli_latex.text + item[0], .other = bytes, .bytes = length}) == 0))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The name of the option named by `length` bytes of `bytes` of the file that the walk is in, into `key_out` of
+// LATEX_NAME. The result is its length, 0 where it passes the bound of a name
+static unsigned int expand_option_key(const char *bytes, unsigned int length, char *key_out)
+{
+    const ExpandFile *const file = (s_file_depth != 0u) ? &s_expand_files[s_file_depth - 1u] : NULL;
+    const unsigned int file_length = (file != NULL) ? file->name[1] - file->name[0] : 0u;
+    if (2u + file_length + length >= LATEX_NAME)
+    {
+        return 0u;
+    }
+    key_out[0] = '[';
+    if (file != NULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = key_out + 1, .src = s_cli_latex.text + file->name[0], .bytes = file_length});
+    }
+    key_out[1u + file_length] = '/';
+    memor.cpy(&(MemoriaCfg){.dst = key_out + 2u + file_length, .src = bytes, .bytes = length});
+    return 2u + file_length + length;
+}
+
+// The group or the bracket at `from` read into `range_out`, where the byte there is `open`. The return is the place
+// past it, or `from` with an empty range where none is there
+static unsigned int expand_delimited(unsigned int from, unsigned int to, char open, unsigned int range_out[2])
+{
+    const unsigned int at = latex_blank_end(from, to);
+    range_out[0] = from;
+    range_out[1] = from;
+    if ((at >= to) || (s_cli_latex.text[at] != open))
+    {
+        return from;
+    }
+    const unsigned int close = (open == '[') ? latex_bracket_end(at, to) : latex_group_end(at, to);
+    range_out[0] = at + 1u;
+    range_out[1] = close;
+    return (close < to) ? close + 1u : to;
+}
+
+// The call reads the command from `name` to before `name_end` as a mark of the join, where it is one. The mark
+// \@pushfilename[options]{name} starts the text of a file, and \@popfilename ends it. The return is the place past
+// it, LATEX_NONE where the command is no mark
+static unsigned int expand_mark(unsigned int name, unsigned int name_end, unsigned int to)
+{
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@popfilename"))
+    {
+        s_file_depth -= (s_file_depth != 0u) ? 1u : 0u;
+        return name_end;
+    }
+    if (!EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@pushfilename"))
+    {
+        return LATEX_NONE;
+    }
+    ExpandFile file;
+    unsigned int at = expand_delimited(name_end, to, '[', file.options);
+    at = expand_delimited(at, to, '{', file.name);
+    if (s_file_depth < LATEX_INCLUDE_DEPTH)
+    {
+        s_expand_files[s_file_depth] = file;
+        s_file_depth += 1u;
+    }
+    return at;
+}
+
+// The options that the command from `name` to before `name_end` passes on or takes, read, where it does. A class
+// that the text loads keeps its options for every file. \PassOptionsToPackage and \PassOptionsToClass keep theirs
+// for each file that they name. The return is the place past a command that passes, `name_end` for a class, and
+// LATEX_NONE for any other
+static unsigned int expand_options_kept(unsigned int name, unsigned int name_end, unsigned int to)
+{
+    if (latex_command_reads(s_cli_latex.text + name, name_end - name) == LATEX_READS_CLASS)
+    {
+        unsigned int class_name[2];
+        (void)expand_delimited(expand_delimited(name_end, to, '[', s_class_options), to, '{', class_name);
+        if (s_class_count < LATEX_INCLUDE_DEPTH)
+        {
+            s_classes[s_class_count][0] = class_name[0];
+            s_classes[s_class_count][1] = class_name[1];
+            s_class_count += 1u;
+        }
+        return name_end;
+    }
+    if (!EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "PassOptionsToPackage") &&
+        !EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "PassOptionsToClass"))
+    {
+        return LATEX_NONE;
+    }
+    unsigned int options[2];
+    unsigned int names[2];
+    const unsigned int past = expand_delimited(expand_delimited(name_end, to, '{', options), to, '{', names);
+    for (unsigned int at = names[0]; (at < names[1]) && (s_passed_count < EXPAND_PASSED);)
+    {
+        unsigned int item[2];
+        at = expand_list_next(at, names[1], item);
+        if (item[1] > item[0])
+        {
+            s_passed[s_passed_count] = (ExpandFile){.name = {item[0], item[1]}, .options = {options[0], options[1]}};
+            s_passed_count += 1u;
+        }
+    }
+    return past;
+}
+
+// whether the two ranges `one` and `other` of the text of the walk hold the same bytes
+static int expand_ranges_same(const unsigned int one[2], const unsigned int other[2])
+{
+    const unsigned int length = one[1] - one[0];
+    return ((other[1] - other[0]) == length) &&
+           (memor.cmp(&(MemoriaCfg){
+                .src = s_cli_latex.text + one[0], .other = s_cli_latex.text + other[0], .bytes = length}) == 0);
+}
+
+// whether the file that the walk is in takes the option named by `length` bytes of `bytes`. It takes its own options,
+// the options passed to it and the options of the class
+static int expand_option_taken(const char *bytes, unsigned int length)
+{
+    const ExpandFile *const file = (s_file_depth != 0u) ? &s_expand_files[s_file_depth - 1u] : NULL;
+    int taken = expand_listed(s_class_options, bytes, length) ||
+                ((file != NULL) && expand_listed(file->options, bytes, length));
+    for (unsigned int at = 0u; !taken && (file != NULL) && (at < s_passed_count); at += 1u)
+    {
+        taken = expand_ranges_same(s_passed[at].name, file->name) && expand_listed(s_passed[at].options, bytes, length);
+    }
+    return taken;
+}
+
+// the order of two options by their places among the definitions
+static int expand_option_order(const void *one, const void *other)
+{
+    const ExpandMacro *const left = *(const ExpandMacro *const *)one;
+    const ExpandMacro *const right = *(const ExpandMacro *const *)other;
+    return (left->place < right->place) ? -1 : ((left->place > right->place) ? 1 : 0);
+}
+
+// is the place past it, LATEX_NONE where the command defines nothing. The name that it defines goes into `named_out`
+// where that is not NULL
+static unsigned int expand_definition(const ExpandCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int to = args->to;
+    unsigned int at = args->name_end;
+    ExpandMacro macro = {.kind = EXPAND_BODY};
+    unsigned int named[2] = {0u, 0u};
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end, .bytes = "newcommand") ||
+        EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end, .bytes = "renewcommand") ||
+        EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end,
+                   .bytes = "providecommand") ||
+        EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end,
+                   .bytes = "DeclareRobustCommand"))
+    {
+        at = ((at < to) && (text[at] == '*')) ? at + 1u : at;
+        unsigned int token[2] = {0u, 0u};
+        at = expand_token(at, to, token);
+        const unsigned int name_at = (text[token[0]] == '\\') ? token[0] : latex_blank_end(token[0], to);
+        if ((name_at >= to) || (text[name_at] != '\\'))
+        {
+            return LATEX_NONE;
+        }
+        named[0] = name_at + 1u;
+        named[1] = latex_name_end(named[0], to);
+        unsigned int after = latex_blank_end(at, to);
+        if ((after < to) && (text[after] == '['))
+        {
+            const unsigned int close = latex_bracket_end(after, to);
+            const unsigned long long count = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
+                                                        .at = latex_blank_end(after + 1u, close), .size = close);
+            macro.args = (count < LATEX_ARGS) ? (unsigned int)count : LATEX_ARGS;
+            at = (close < to) ? close + 1u : to;
+            after = latex_blank_end(at, to);
+            if ((after < to) && (text[after] == '['))
+            {
+                const unsigned int last = latex_bracket_end(after, to);
+                macro.optional = 1;
+                macro.default_from = after + 1u;
+                macro.default_to = last;
+                at = (last < to) ? last + 1u : to;
+            }
+        }
+        unsigned int body[2] = {0u, 0u};
+        at = expand_token(at, to, body);
+        macro.body_from = body[0];
+        macro.body_to = body[1];
+    }
+    else if (EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end, .bytes = "def") ||
+             EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end, .bytes = "gdef") ||
+             EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end, .bytes = "edef"))
+    {
+        at = latex_blank_end(at, to);
+        if ((at >= to) || (text[at] != '\\'))
+        {
+            return LATEX_NONE;
+        }
+        named[0] = at + 1u;
+        named[1] = latex_name_end(named[0], to);
+        const unsigned int brace = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
+                                                            .text = text, .at = named[1], .size = to, .set = "{");
+        const unsigned long long count = EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = text + named[1],
+                                                    .size = brace - named[1], .byte = '#');
+        macro.args = (count < LATEX_ARGS) ? (unsigned int)count : LATEX_ARGS;
+        const unsigned int close = latex_group_end(brace, to);
+        macro.body_from = (brace < to) ? brace + 1u : to;
+        macro.body_to = close;
+        at = (close < to) ? close + 1u : to;
+    }
+    else if (EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end, .bytes = "let"))
+    {
+        at = latex_blank_end(at, to);
+        if ((at >= to) || (text[at] != '\\'))
+        {
+            return LATEX_NONE;
+        }
+        named[0] = at + 1u;
+        named[1] = latex_name_end(named[0], to);
+        at = latex_blank_end(named[1], to);
+        at = ((at < to) && (text[at] == '=')) ? at + 1u : at;
+        unsigned int body[2] = {0u, 0u};
+        at = expand_token(at, to, body);
+        macro.body_from = body[0];
+        macro.body_to = body[1];
+    }
+    else if (EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end,
+                        .bytes = "DeclareMathOperator"))
+    {
+        macro.kind = ((at < to) && (text[at] == '*')) ? EXPAND_OPERATOR_LIMITS : EXPAND_OPERATOR;
+        at = (macro.kind == EXPAND_OPERATOR_LIMITS) ? at + 1u : at;
+        unsigned int token[2] = {0u, 0u};
+        at = expand_token(at, to, token);
+        const unsigned int name_at = (text[token[0]] == '\\') ? token[0] : latex_blank_end(token[0], to);
+        if ((name_at >= to) || (text[name_at] != '\\'))
+        {
+            return LATEX_NONE;
+        }
+        named[0] = name_at + 1u;
+        named[1] = latex_name_end(named[0], to);
+        unsigned int body[2] = {0u, 0u};
+        at = expand_token(at, to, body);
+        macro.body_from = body[0];
+        macro.body_to = body[1];
+    }
+    else if (EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end,
+                        .bytes = "newenvironment") ||
+             EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end,
+                        .bytes = "renewenvironment"))
+    {
+        macro.kind = EXPAND_ENVIRONMENT;
+        at = ((at < to) && (text[at] == '*')) ? at + 1u : at;
+        at = expand_token(at, to, named);
+        unsigned int after = latex_blank_end(at, to);
+        if ((after < to) && (text[after] == '['))
+        {
+            const unsigned int close = latex_bracket_end(after, to);
+            const unsigned long long count = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
+                                                        .at = latex_blank_end(after + 1u, close), .size = close);
+            macro.args = (count < LATEX_ARGS) ? (unsigned int)count : LATEX_ARGS;
+            at = (close < to) ? close + 1u : to;
+            after = latex_blank_end(at, to);
+            if ((after < to) && (text[after] == '['))
+            {
+                const unsigned int last = latex_bracket_end(after, to);
+                macro.optional = 1;
+                macro.default_from = after + 1u;
+                macro.default_to = last;
+                at = (last < to) ? last + 1u : to;
+            }
+        }
+        unsigned int body[2] = {0u, 0u};
+        at = expand_token(at, to, body);
+        macro.body_from = body[0];
+        macro.body_to = body[1];
+        unsigned int end[2] = {0u, 0u};
+        at = expand_token(at, to, end);
+        macro.end_from = end[0];
+        macro.end_to = end[1];
+    }
+    else if (EMBED_CALL(expand_named, ExpandCtx, .name = args->name, .name_end = args->name_end,
+                        .bytes = "DeclareOption"))
+    {
+        // the option of the file that the walk is in, or with a star the code of each option that it does not declare
+        macro.kind = EXPAND_OPTION;
+        unsigned int option[2] = {at, at};
+        if ((at < to) && (text[at] == '*'))
+        {
+            option[1] = at + 1u;
+            at += 1u;
+        }
+        else
+        {
+            at = expand_token(at, to, option);
+        }
+        unsigned int body[2] = {0u, 0u};
+        at = expand_token(at, to, body);
+        macro.body_from = body[0];
+        macro.body_to = body[1];
+        char key[LATEX_NAME];
+        const unsigned int key_length = expand_option_key(text + option[0], option[1] - option[0], key);
+        if (key_length != 0u)
+        {
+            EMBED_CALL(expand_recorded, ExpandCtx, .record = args->record, .macro = &macro, .bytes = key,
+                       .length = key_length);
+        }
+        if (args->named_out != NULL)
+        {
+            args->named_out[0] = option[0];
+            args->named_out[1] = option[0];
+        }
+        return at;
+    }
+    else
+    {
+        return LATEX_NONE;
+    }
+    EMBED_CALL(expand_recorded, ExpandCtx, .record = args->record, .macro = &macro, .bytes = text + named[0],
+               .length = named[1] - named[0]);
+    if (args->named_out != NULL)
+    {
+        args->named_out[0] = named[0];
+        args->named_out[1] = named[1];
+    }
+    return at;
+}
+
+// the place past the verbatim environment `bytes` whose \begin starts at `from`. Its body goes out where `length` is 1,
+// or its newlines alone where it is 0. LATEX_NONE where the environment is no verbatim one
+static unsigned int expand_verbatim(const ExpandCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    unsigned int at = latex_blank_end(args->name_end, args->to);
+    if ((at >= args->to) || (text[at] != '{'))
+    {
+        return LATEX_NONE;
+    }
+    const unsigned int close = latex_group_end(at, args->to);
+    const unsigned int env = at + 1u;
+    for (unsigned int kind = 0u; kind < sizeof(s_verbatims) / sizeof(s_verbatims[0]); kind += 1u)
+    {
+        if (!EMBED_CALL(expand_named, ExpandCtx, .name = env, .name_end = close, .bytes = s_verbatims[kind]))
+        {
+            continue;
+        }
+        char ending[LATEX_NEEDLE];
+        const unsigned int length = close - env;
+        memor.cpy(&(MemoriaCfg){.dst = ending, .src = "\\end{", .bytes = 5u});
+        memor.cpy(&(MemoriaCfg){.dst = ending + 5u, .src = text + env, .bytes = length});
+        ending[5u + length] = '}';
+        ending[6u + length] = '\0';
+        const char *const found = cellul.find(&(CatenaFinitaCfg){.src = text + close,
+                                                                 .cap = args->to - close,
+                                                                 .other = ending,
+                                                                 .other_cap = LATEX_NEEDLE - 8u,
+                                                                 .other_len = 6u + length});
+        // a place inside the text is far inside what a word holds
+        const unsigned int end = (found != NULL) ? (unsigned int)(found - text) + length + 6u : args->to;
+        if (kind == 5u)
+        {
+            EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = end,
+                       .depth = args->depth);
+        }
+        else
+        {
+            EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
+                       .length = end - args->from);
+        }
+        return end;
+    }
+    return LATEX_NONE;
+}
+
+static void expand_range(const ExpandCtx *args);
+
+// the arguments of a use of `macro` read from `from`, into `margs_out`: the place past them
+static unsigned int expand_arguments(const ExpandCtx *args, ExpandArgs *margs_out)
+{
+    const char *const text = s_cli_latex.text;
+    const ExpandMacro *const macro = args->macro;
+    unsigned int at = args->from;
+    unsigned int arg = 0u;
+    margs_out->count = macro->args;
+    margs_out->outer = args->outer;
+    if (macro->optional && (macro->args != 0u))
+    {
+        const unsigned int after = latex_blank_end(at, args->to);
+        if ((after < args->to) && (text[after] == '['))
+        {
+            const unsigned int close = latex_bracket_end(after, args->to);
+            margs_out->from[0] = after + 1u;
+            margs_out->to[0] = close;
+            at = (close < args->to) ? close + 1u : args->to;
+        }
+        else
+        {
+            margs_out->from[0] = macro->default_from;
+            margs_out->to[0] = macro->default_to;
+        }
+        arg = 1u;
+    }
+    for (; arg < macro->args; arg += 1u)
+    {
+        unsigned int range[2] = {0u, 0u};
+        at = expand_token(at, args->to, range);
+        margs_out->from[arg] = range[0];
+        margs_out->to[arg] = range[1];
+    }
+    return at;
+}
+
+static void definitions_walked(unsigned int from, unsigned int to);
+
+// The code from `from` to before `to` run. The first walk reads its definitions, and the second writes it out
+static void expand_code_run(const ExpandCtx *args, unsigned int from, unsigned int to)
+{
+    if (args->record)
+    {
+        definitions_walked(from, to);
+        return;
+    }
+    if (args->depth < LATEX_DEPTH)
+    {
+        expand_range(&(ExpandCtx){
+            .out = args->out, .at = args->at, .from = from, .to = to, .outer = NULL, .depth = args->depth + 1u});
+    }
+}
+
+// The code of the option `option` run
+static void expand_option_run(const ExpandCtx *args, const ExpandMacro *option)
+{
+    expand_code_run(args, option->body_from, option->body_to);
+}
+
+// The options of the file that the walk is in written out, with a comma between two lists. The options passed to the
+// file go first, and its own go last, as the later of two options wins
+static void expand_options_written(const ExpandCtx *args)
+{
+    if (args->record || (s_file_depth == 0u))
+    {
+        return;
+    }
+    const ExpandFile *const file = &s_expand_files[s_file_depth - 1u];
+    for (unsigned int at = 0u; at < s_passed_count; at += 1u)
+    {
+        if (expand_ranges_same(s_passed[at].name, file->name))
+        {
+            expand_code_run(args, s_passed[at].options[0], s_passed[at].options[1]);
+            EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = ",", .length = 1ULL);
+        }
+    }
+    expand_code_run(args, file->options[0], file->options[1]);
+}
+
+// \@ifclassloaded from `name_end`, with the name of a class and two codes. The first code runs where the text loads
+// that class, and the second runs where it does not. The return is the place past them
+static unsigned int expand_ifclassloaded(const ExpandCtx *args, unsigned int name_end)
+{
+    unsigned int class_name[2];
+    unsigned int code[2][2];
+    unsigned int past = expand_delimited(name_end, args->to, '{', class_name);
+    past = expand_delimited(past, args->to, '{', code[0]);
+    past = expand_delimited(past, args->to, '{', code[1]);
+    int loaded = 0;
+    for (unsigned int at = 0u; !loaded && (at < s_class_count); at += 1u)
+    {
+        loaded = expand_ranges_same(s_classes[at], class_name);
+    }
+    const unsigned int *const run = loaded ? code[0] : code[1];
+    expand_code_run(args, run[0], run[1]);
+    return past;
+}
+
+// The code of each option of the list `list` of the file that the walk is in run, in the order of the list. The name
+// of a macro in the list stands for the list that its body holds, where `macros` is 1
+static void expand_list_run(const ExpandCtx *args, const unsigned int list[2], int macros)
+{
+    const char *const text = s_cli_latex.text;
+    for (unsigned int at = list[0]; at < list[1];)
+    {
+        unsigned int item[2];
+        at = expand_list_next(at, list[1], item);
+        if (item[1] <= item[0])
+        {
+            continue;
+        }
+        if (text[item[0]] == '\\')
+        {
+            const ExpandMacro *const macro =
+                macros ? expand_macro_any(text + item[0] + 1u, item[1] - item[0] - 1u) : NULL;
+            if ((macro != NULL) && (macro->kind == EXPAND_BODY))
+            {
+                const unsigned int body[2] = {macro->body_from, macro->body_to};
+                expand_list_run(args, body, 0);
+            }
+            continue;
+        }
+        char key[LATEX_NAME];
+        const unsigned int key_length = expand_option_key(text + item[0], item[1] - item[0], key);
+        const ExpandMacro *const option = (key_length != 0u) ? expand_macro_any(key, key_length) : NULL;
+        if ((option != NULL) && (option->kind == EXPAND_OPTION))
+        {
+            expand_option_run(args, option);
+        }
+    }
+}
+
+// whether the name of the macro `macro` starts with the `length` bytes of `prefix`
+static int expand_prefixed(const ExpandMacro *macro, const char *prefix, unsigned int length)
+{
+    return (macro->length >= length) &&
+           (memor.cmp(&(MemoriaCfg){.src = macro->name, .other = prefix, .bytes = length}) == 0);
+}
+
+// \ProcessOptions, or \ProcessOptions* with a star, from `name_end`. The code of each option that the file that the
+// walk is in declares and takes runs, in the order of the declarations. A \relax after the command goes with it. The
+// return is the place past it
+static unsigned int expand_process(const ExpandCtx *args, unsigned int name_end)
+{
+    const char *const text = s_cli_latex.text;
+    unsigned int past = ((name_end < args->to) && (text[name_end] == '*')) ? name_end + 1u : name_end;
+    const unsigned int relax = latex_blank_end(past, args->to);
+    if ((relax < args->to) && (text[relax] == '\\') &&
+        EMBED_CALL(expand_named, ExpandCtx, .name = relax + 1u, .name_end = latex_name_end(relax + 1u, args->to),
+                   .bytes = "relax"))
+    {
+        past = latex_name_end(relax + 1u, args->to);
+    }
+    char prefix[LATEX_NAME];
+    const unsigned int prefix_length = expand_option_key("", 0u, prefix);
+    if (prefix_length == 0u)
+    {
+        return past;
+    }
+    // The declared options of the file. In the sorted table they follow each other from the first name not below the
+    // prefix. A search by halves finds that name
+    const ExpandMacro *found[EXPAND_OPTIONS];
+    unsigned int count = 0u;
+    unsigned int at = 0u;
+    if (s_sorted)
+    {
+        unsigned int high = s_macro_count;
+        while (at < high)
+        {
+            const unsigned int middle = at + ((high - at) / 2u);
+            const ExpandMacro *const macro = &s_macros[middle];
+            const unsigned int shorter = (macro->length < prefix_length) ? macro->length : prefix_length;
+            const embed_iword order = memor.cmp(&(MemoriaCfg){.src = macro->name, .other = prefix, .bytes = shorter});
+            if ((order < 0) || ((order == 0) && (macro->length < prefix_length)))
+            {
+                at = middle + 1u;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+    }
+    for (; (at < s_macro_count) && (count < EXPAND_OPTIONS); at += 1u)
+    {
+        const int prefixed = expand_prefixed(&s_macros[at], prefix, prefix_length);
+        if (s_sorted && !prefixed)
+        {
+            break;
+        }
+        if (prefixed && (s_macros[at].kind == EXPAND_OPTION))
+        {
+            found[count] = &s_macros[at];
+            count += 1u;
+        }
+    }
+    EMBED_CALL(cli_sort, CliSortCfg, .base = found, .count = count, .size = sizeof(found[0]),
+               .order = expand_option_order);
+    for (unsigned int option = 0u; option < count; option += 1u)
+    {
+        const char *const name = found[option]->name + prefix_length;
+        const unsigned int length = found[option]->length - prefix_length;
+        if (((length != 1u) || (name[0] != '*')) && expand_option_taken(name, length))
+        {
+            expand_option_run(args, found[option]);
+        }
+    }
+    return past;
+}
+
+// \ifcase from `name_end`, with its number, its branches split by \or, an \else and the \fi that ends it. A macro
+// stands for the number that its body holds, and a \relax after the number goes. The branch of the number goes out,
+// else the branch after \else, and the rest gives its newlines alone. Each \if inside a branch ends at its own \fi.
+// The return is the place past the \fi
+static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int to = args->to;
+    unsigned int at = latex_blank_end(name_end, to);
+    unsigned int number_at = at;
+    if ((at < to) && (text[at] == '\\'))
+    {
+        const unsigned int macro_end = latex_name_end(at + 1u, to);
+        const ExpandMacro *const macro = expand_macro_any(text + at + 1u, macro_end - at - 1u);
+        number_at = (macro != NULL) ? latex_blank_end(macro->body_from, macro->body_to) : at;
+        at = macro_end;
+    }
+    else
+    {
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                      .size = to, .set = "0123456789");
+    }
+    const unsigned int relax = latex_blank_end(at, to);
+    if ((relax < to) && (text[relax] == '\\') &&
+        EMBED_CALL(expand_named, ExpandCtx, .name = relax + 1u, .name_end = latex_name_end(relax + 1u, to),
+                   .bytes = "relax"))
+    {
+        at = latex_name_end(relax + 1u, to);
+    }
+    const unsigned long long number =
+        (number_at < to) && (text[number_at] >= '0') && (text[number_at] <= '9')
+            ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = number_at, .size = to)
+            : 0ULL;
+    unsigned int chosen[2] = {at, at};
+    int selected = 0;
+    int otherwise = 0;
+    unsigned long long branch = 0ULL;
+    unsigned int start = at;
+    unsigned int depth = 0u;
+    unsigned int past = to;
+    unsigned int walk = at;
+    while (walk < to)
+    {
+        walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = walk,
+                                        .size = to, .set = "\\");
+        if (walk >= to)
+        {
+            break;
+        }
+        const unsigned int name = walk + 1u;
+        const unsigned int end = latex_name_end(name, to);
+        const int fi = EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = end, .bytes = "fi");
+        const int other = EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = end, .bytes = "else");
+        const int split =
+            (depth == 0u) &&
+            (fi || other || EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = end, .bytes = "or"));
+        if (split)
+        {
+            // the branch that ends here is that of the number, or the branch after \else where none was
+            if (!selected && (otherwise || (branch == number)))
+            {
+                chosen[0] = start;
+                chosen[1] = walk;
+                selected = 1;
+            }
+            otherwise = other;
+            branch += 1ULL;
+            start = end;
+            if (fi)
+            {
+                past = end;
+                break;
+            }
+        }
+        else if (fi)
+        {
+            depth -= 1u;
+        }
+        else if ((end >= name + 2u) && (text[name] == 'i') && (text[name + 1u] == 'f'))
+        {
+            depth += 1u;
+        }
+        walk = end;
+    }
+    EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = chosen[0],
+               .depth = args->depth);
+    expand_range(&(ExpandCtx){.out = args->out,
+                              .at = args->at,
+                              .from = chosen[0],
+                              .to = chosen[1],
+                              .outer = args->outer,
+                              .depth = args->depth});
+    EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = chosen[1], .to = past,
+               .depth = args->depth);
+    return past;
+}
+
+// The commands of the options read, where the command from `name` to before `name_end` is one. Those are the marks of
+// the join, and the commands that pass options or load a class. \ExecuteOptions, \ProcessOptions, \@curroptions and
+// \@ifclassloaded are the others. The first walk reads the definitions of each option that runs, and the second writes
+// its code out. The return is the place past the command. It is LATEX_NONE where the command is none of them or where
+// it loads a class
+static unsigned int expand_options_read(const ExpandCtx *args, unsigned int name, unsigned int name_end)
+{
+    const unsigned int marked = expand_mark(name, name_end, args->to);
+    if (marked != LATEX_NONE)
+    {
+        return marked;
+    }
+    const unsigned int kept = expand_options_kept(name, name_end, args->to);
+    if ((kept != LATEX_NONE) && (kept != name_end))
+    {
+        return kept;
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "ExecuteOptions"))
+    {
+        unsigned int list[2];
+        const unsigned int past = expand_delimited(name_end, args->to, '{', list);
+        expand_list_run(args, list, 1);
+        return past;
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "ProcessOptions"))
+    {
+        return expand_process(args, name_end);
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@curroptions"))
+    {
+        expand_options_written(args);
+        return name_end;
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "@ifclassloaded"))
+    {
+        return expand_ifclassloaded(args, name_end);
+    }
+    return LATEX_NONE;
+}
+
+// the command whose backslash is at `from` written out: a macro expanded, a definition taken out, a verbatim body
+// kept. The place past it
+static unsigned int expand_command(const ExpandCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int name = args->from + 1u;
+    const unsigned int name_end = latex_name_end(name, args->to);
+    // a name of letters, or of an @ and letters, is a word. One other byte is a symbol
+    const int word =
+        (name_end > name + 1u) ||
+        ((name_end > name) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)text[name]}));
+    if (!word)
+    {
+        EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
+                   .length = name_end - args->from);
+        return name_end;
+    }
+    const int begin = EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "begin");
+    const int end = EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "end");
+    if (begin)
+    {
+        const unsigned int verbatim = expand_verbatim(&(ExpandCtx){.out = args->out,
+                                                                   .at = args->at,
+                                                                   .from = args->from,
+                                                                   .to = args->to,
+                                                                   .name_end = name_end,
+                                                                   .depth = args->depth});
+        if (verbatim != LATEX_NONE)
+        {
+            return verbatim;
+        }
+    }
+    if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "verb"))
+    {
+        const unsigned int open = ((name_end < args->to) && (text[name_end] == '*')) ? name_end + 1u : name_end;
+        if (open < args->to)
+        {
+            const char delimiter[2] = {text[open], '\0'};
+            const unsigned int close =
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                         .at = open + 1u, .size = args->to, .set = delimiter);
+            const unsigned int past = (close < args->to) ? close + 1u : args->to;
+            EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
+                       .length = past - args->from);
+            return past;
+        }
+    }
+    const unsigned int optioned = expand_options_read(args, name, name_end);
+    const unsigned int conditioned = (optioned == LATEX_NONE) && EMBED_CALL(expand_named, ExpandCtx, .name = name,
+                                                                            .name_end = name_end, .bytes = "ifcase")
+                                         ? expand_ifcase(args, name_end)
+                                         : LATEX_NONE;
+    if ((optioned != LATEX_NONE) || (conditioned != LATEX_NONE))
+    {
+        const unsigned int past = (optioned != LATEX_NONE) ? optioned : conditioned;
+        if (optioned != LATEX_NONE)
+        {
+            EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = past,
+                       .depth = args->depth);
+        }
+        return past;
+    }
+    unsigned int named[2] = {0u, 0u};
+    const unsigned int defined = expand_definition(
+        &(ExpandCtx){.to = args->to, .name = name, .name_end = name_end, .record = 0, .named_out = named});
+    if (defined != LATEX_NONE)
+    {
+        // A definition of \arraystretch stays in the text. The layout reads it where it stands, and the end of its
+        // group takes it back. Every other definition leaves its newlines alone
+        if (EMBED_CALL(expand_named, ExpandCtx, .name = named[0], .name_end = named[1], .bytes = "arraystretch"))
+        {
+            EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
+                       .length = defined - args->from);
+        }
+        else
+        {
+            EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = defined,
+                       .depth = args->depth);
+        }
+        return defined;
+    }
+    // an environment of the text's own: its name read from its braces, the macro found under the brace's prefix
+    char key[LATEX_NAME];
+    if ((begin || end) && (args->depth < LATEX_DEPTH))
+    {
+        unsigned int env[2] = {0u, 0u};
+        const unsigned int past = expand_token(name_end, args->to, env);
+        if ((env[1] > env[0]) && ((env[1] - env[0]) + 1u < LATEX_NAME))
+        {
+            key[0] = '{';
+            memor.cpy(&(MemoriaCfg){.dst = key + 1, .src = text + env[0], .bytes = env[1] - env[0]});
+            const unsigned int key_length = (env[1] - env[0]) + 1u;
+            const ExpandMacro *const macro =
+                EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = key, .length = key_length);
+            if (macro != NULL)
+            {
+                ExpandArgs margs = {.count = 0u};
+                const unsigned int after =
+                    begin
+                        ? expand_arguments(
+                              &(ExpandCtx){.from = past, .to = args->to, .macro = macro, .outer = args->outer}, &margs)
+                        : past;
+                expand_range(&(ExpandCtx){.out = args->out,
+                                          .at = args->at,
+                                          .from = begin ? macro->body_from : macro->end_from,
+                                          .to = begin ? macro->body_to : macro->end_to,
+                                          .outer = &margs,
+                                          .depth = args->depth + 1u});
+                EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from,
+                           .to = after, .depth = args->depth);
+                return after;
+            }
+        }
+    }
+    const ExpandMacro *const macro =
+        (args->depth < LATEX_DEPTH)
+            ? EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = text + name, .length = name_end - name)
+            : NULL;
+    if ((macro == NULL) || (macro->kind == EXPAND_ENVIRONMENT) || (macro->kind == EXPAND_OPTION) ||
+        latex_command_kept(text + name, name_end - name))
+    {
+        EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
+                   .length = name_end - args->from);
+        return name_end;
+    }
+    ExpandArgs margs = {.count = 0u};
+    unsigned int after =
+        expand_arguments(&(ExpandCtx){.from = name_end, .to = args->to, .macro = macro, .outer = args->outer}, &margs);
+    if (macro->kind == EXPAND_BODY)
+    {
+        expand_range(&(ExpandCtx){.out = args->out,
+                                  .at = args->at,
+                                  .from = macro->body_from,
+                                  .to = macro->body_to,
+                                  .outer = &margs,
+                                  .depth = args->depth + 1u});
+    }
+    else
+    {
+        const char *const opened = (macro->kind == EXPAND_OPERATOR_LIMITS) ? "\\operatorname*{" : "\\operatorname{";
+        EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = opened,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = opened, .cap = LATEX_NAME}));
+        EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + macro->body_from,
+                   .length = macro->body_to - macro->body_from);
+        EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = "}", .length = 1ULL);
+    }
+    // a control word eats the spaces after it, where it takes no argument
+    if (macro->args == 0u)
+    {
+        after = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = after,
+                                         .size = args->to, .set = " \t");
+    }
+    EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = after,
+               .depth = args->depth);
+    return after;
+}
+
+// the text from `from` to before `to` written out, `depth` macros deep, with the arguments `outer` in the places of
+// its parameters
+static void expand_range(const ExpandCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    const char *const set = (args->depth == 0u) ? "\\%" : "\\%#\n";
+    unsigned int at = args->from;
+    while (at < args->to)
+    {
+        const unsigned int next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
+                                                           .text = text, .at = at, .size = args->to, .set = set);
+        EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + at, .length = next - at);
+        if (next >= args->to)
+        {
+            return;
+        }
+        const char byte = text[next];
+        if (byte == '%')
+        {
+            const unsigned int line_end =
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = next,
+                                         .size = args->to, .set = "\n");
+            if ((line_end < args->to) && (args->depth == 0u))
+            {
+                EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = "\x1f\n", .length = 2ULL);
+            }
+            at = (line_end < args->to) ? line_end + 1u : args->to;
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                          .size = args->to, .set = " \t");
+        }
+        else if (byte == '\n')
+        {
+            const unsigned int after =
+                (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
+                                         .at = next + 1u, .size = args->to, .set = " \t");
+            const int blank = (after < args->to) && (text[after] == '\n');
+            EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = blank ? " \\par " : " ",
+                       .length = blank ? 6ULL : 1ULL);
+            at = blank ? (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
+                                                  .at = after, .size = args->to, .set = " \t\n")
+                       : next + 1u;
+        }
+        else if (byte == '#')
+        {
+            const char digit = (next + 1u < args->to) ? text[next + 1u] : '\0';
+            const ExpandArgs *const outer = args->outer;
+            if ((outer != NULL) && (digit >= '1') && (digit <= '9') && ((unsigned int)(digit - '1') < outer->count))
+            {
+                // a digit's value is below nine
+                const unsigned int index = (unsigned int)(digit - '1');
+                expand_range(&(ExpandCtx){.out = args->out,
+                                          .at = args->at,
+                                          .from = outer->from[index],
+                                          .to = outer->to[index],
+                                          .outer = outer->outer,
+                                          .depth = args->depth + 1u});
+                at = next + 2u;
+            }
+            else
+            {
+                EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = "#", .length = 1ULL);
+                at = (digit == '#') ? next + 2u : next + 1u;
+            }
+        }
+        else
+        {
+            at = expand_command(&(ExpandCtx){.out = args->out,
+                                             .at = args->at,
+                                             .from = next,
+                                             .to = args->to,
+                                             .outer = args->outer,
+                                             .depth = args->depth});
+        }
+    }
+}
+
+// The definitions of the text from `from` to before `to` read into the table, in the order of the text. The walk reads
+// the code of each option that runs in its turn. A walk goes no deeper than LATEX_DEPTH options
+static void definitions_walked(unsigned int from, unsigned int to)
+{
+    if (s_walk_depth >= LATEX_DEPTH)
+    {
+        return;
+    }
+    s_walk_depth += 1u;
+    const char *const text = s_cli_latex.text;
+    unsigned int at = from;
+    while (at < to)
+    {
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                      .size = to, .set = "\\%");
+        if (at >= to)
+        {
+            break;
+        }
+        if (text[at] == '%')
+        {
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                          .size = to, .set = "\n");
+            continue;
+        }
+        const unsigned int name = at + 1u;
+        const unsigned int name_end = latex_name_end(name, to);
+        if (EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = name_end, .bytes = "begin"))
+        {
+            unsigned long long skipped = 0ULL;
+            const unsigned int verbatim =
+                expand_verbatim(&(ExpandCtx){.at = &skipped, .from = at, .to = to, .name_end = name_end, .depth = 1u});
+            if (verbatim != LATEX_NONE)
+            {
+                at = verbatim;
+                continue;
+            }
+        }
+        const unsigned int optioned =
+            expand_options_read(&(ExpandCtx){.to = to, .depth = 1u, .record = 1}, name, name_end);
+        if (optioned != LATEX_NONE)
+        {
+            at = optioned;
+            continue;
+        }
+        const unsigned int defined =
+            expand_definition(&(ExpandCtx){.to = to, .name = name, .name_end = name_end, .record = 1});
+        at = (defined != LATEX_NONE) ? defined : name_end;
+    }
+    s_walk_depth -= 1u;
+}
+
+// the options of a walk cleared before it begins
+static void expand_options_cleared(void)
+{
+    s_file_depth = 0u;
+    s_class_options[0] = 0u;
+    s_class_options[1] = 0u;
+    s_class_count = 0u;
+    s_passed_count = 0u;
+}
+
+static void latex_definitions_read(const char *text, unsigned int length)
+{
+    s_cli_latex.text = text;
+    s_cli_latex.length = length;
+    s_macro_count = 0u;
+    s_sorted = 0;
+    expand_options_cleared();
+    definitions_walked(0u, length);
+    EMBED_CALL(cli_sort, CliSortCfg, .base = s_macros, .count = s_macro_count, .size = sizeof(s_macros[0]),
+               .order = expand_macro_order);
+    s_sorted = 1;
+    // of two definitions of a name, the later stays
+    unsigned int kept = 0u;
+    for (unsigned int place = 0u; place < s_macro_count; place += 1u)
+    {
+        const int later = (place + 1u < s_macro_count) && (s_macros[place].length == s_macros[place + 1u].length) &&
+                          (memor.cmp(&(MemoriaCfg){.src = s_macros[place].name,
+                                                   .other = s_macros[place + 1u].name,
+                                                   .bytes = s_macros[place].length}) == 0);
+        if (!later)
+        {
+            s_macros[kept] = s_macros[place];
+            kept += 1u;
+        }
+    }
+    s_macro_count = kept;
+    s_source = text;
+}
+
+static const char *latex_macro_body(const char *name, unsigned int length, unsigned int *length_out)
+{
+    const ExpandMacro *const macro = EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = name, .length = length);
+    if ((macro == NULL) || (s_source == NULL) || (macro->body_to < macro->body_from))
+    {
+        *length_out = 0u;
+        return NULL;
+    }
+    *length_out = macro->body_to - macro->body_from;
+    return s_source + macro->body_from;
+}
+
+static unsigned long long latex_expanded(const char *text, unsigned int length, char *out)
+{
+    s_cli_latex.text = text;
+    s_cli_latex.length = length;
+    expand_options_cleared();
+    unsigned long long at = 0ULL;
+    expand_range(&(ExpandCtx){.out = out, .at = &at, .from = 0u, .to = length, .outer = NULL, .depth = 0u});
+    return at;
+}
+
+// A LaTeX text with the texts that it reads put in the places of the commands that read them. This
+// comes before the definitions and the expansion read it. The plugin's commands name the commands that read, as
+// latex_command_reads gives them.
+//
+// A command that reads a file, as \input, \include and \InputIfFileExists, gives way to the file. A name with no file
+// of its own takes the ending .tex first, as TeX takes it. Each name reads from the folder of the text's own file. A
+// name that the folder does not hold reads the plugin's file of that name, as size10.clo.
+//
+// A command that loads a package or a class stays. The plugin's text for each package or class that it names comes
+// after it. LaTeX reads a .sty or a .cls file there. A package that loads once does not load again. Marks of the join
+// go about each such text, with the name and the options of its command. The plugin's kernel comes before the text, as
+// LaTeX reads its kernel before a document.
+//
+// A first walk reads each text once into a temporary cell at its size, in the order of the commands. The texts that a
+// text reads come in their turn after it. A second walk counts the joined text. Then the call takes one temporary cell
+// at that count, and a third walk fills it. The texts go once the joined text holds them.
+//
+// The lines that a text brings in are lines of the joined text and of no line of the source. Each command that reads a
+// text leaves a span, and the kernel leaves one before the first line. The span holds its first line of the joined text
+// that the text adds, and how many it adds. Then the source's line of the command. The layout reads a line of the
+// joined text back to the source's line through the spans
+
+// One text that a command reads: its bytes in a temporary cell and their count. NULL bytes where no text is there
+typedef struct
+{
+    char *bytes;
+    unsigned int length;
+} IncludeFile;
+
+static IncludeFile s_include_files[LATEX_INCLUDES];
+static unsigned int s_file_count;
+// the plugin's kernel, NULL bytes where the plugin has none
+static IncludeFile s_kernel;
+// the names of the packages and the classes that the first walk loaded, and how many
+static char s_loaded[LATEX_INCLUDES][LATEX_NAME];
+static unsigned int s_loaded_count;
+
+// One command that reads: its kind, and the range of the name that it reads, or of the names of the packages that it
+// loads. Then the range of the options of a package or a class. For \InputIfFileExists, the ranges of the text that it
+// sets where the file is there and where it is not. Then the place past the command
+typedef struct
+{
+    unsigned int kind;
+    unsigned int name[2];
+    unsigned int options[2];
+    unsigned int then[2];
+    unsigned int other[2];
+    unsigned int past;
+} IncludeCommand;
+
+typedef struct
+{
+    const char *text;
+    unsigned int length;
+    unsigned int depth;
+    const char *folder;
+    char *out;
+    unsigned long long *at;
+    unsigned int *lines;
+    unsigned int *next;
+    unsigned int *added;
+    const char *bytes;
+    unsigned long long count;
+    const IncludeCommand *command;
+} IncludeCtx;
+
+// `count` bytes of `bytes` put after the joined text, counted alone where `out` is NULL. Their newlines go into `lines`
+EMBED_INLINE void include_put(const IncludeCtx *args)
+{
+    if (args->count == 0ULL)
+    {
+        return;
+    }
+    if (args->out != NULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = args->out + *args->at, .src = args->bytes, .bytes = (embed_word)args->count});
+    }
+    *args->at += args->count;
+    // a text that the preview sets out is far shorter than four gigabytes, and so is its count of lines
+    *args->lines += (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->bytes,
+                                             .size = args->count, .byte = '\n');
+}
+
+// The argument of one group at `from` of the text now, or for \input a name that runs to a blank. Its range goes into
+// `range_out`. The return is the place past it
+static unsigned int include_argument(unsigned int from, unsigned int to, int bare, unsigned int range_out[2])
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int at = latex_blank_end(from, to);
+    if ((at < to) && (text[at] == '{'))
+    {
+        const unsigned int close = latex_group_end(at, to);
+        range_out[0] = at + 1u;
+        range_out[1] = close;
+        return (close < to) ? close + 1u : to;
+    }
+    if (!bare || (at >= to) || (text[at] == '\\'))
+    {
+        range_out[0] = at;
+        range_out[1] = at;
+        return at;
+    }
+    const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                      .at = at, .size = to, .set = " \t\n%{}\\");
+    range_out[0] = at;
+    range_out[1] = end;
+    return end;
+}
+
+// the command whose backslash is at `at` of the text now read into `command_out`, its kind LATEX_READS_NONE where it
+// reads nothing. The return is the place past its name, or past the whole command where it reads
+static unsigned int include_command(unsigned int at, unsigned int to, IncludeCommand *command_out)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int name = at + 1u;
+    const unsigned int name_end = latex_name_end(name, to);
+    *command_out = (IncludeCommand){.kind = LATEX_READS_NONE, .past = name_end};
+    const unsigned int kind = latex_command_reads(text + name, name_end - name);
+    if (kind == LATEX_READS_NONE)
+    {
+        return name_end;
+    }
+    unsigned int from = name_end;
+    if ((kind == LATEX_READS_PACKAGE) || (kind == LATEX_READS_CLASS))
+    {
+        // the options of a package or a class go to its text through the mark of the join
+        const unsigned int open = latex_blank_end(from, to);
+        if ((open < to) && (text[open] == '['))
+        {
+            const unsigned int close = latex_bracket_end(open, to);
+            command_out->options[0] = open + 1u;
+            command_out->options[1] = close;
+            from = (close < to) ? close + 1u : to;
+        }
+    }
+    unsigned int past = include_argument(from, to, kind == LATEX_READS_INPUT, command_out->name);
+    if (command_out->name[1] <= command_out->name[0])
+    {
+        return name_end;
+    }
+    if (kind == LATEX_READS_IF_EXISTS)
+    {
+        past = include_argument(past, to, 0, command_out->then);
+        past = include_argument(past, to, 0, command_out->other);
+    }
+    command_out->kind = kind;
+    command_out->past = past;
+    return past;
+}
+
+// The next name of a list of names split at its commas, from `at` to before `to` of the text now. The name's range
+// without the blanks about it goes into `name_out`. The return is the place past its comma
+static unsigned int include_list_next(unsigned int at, unsigned int to, unsigned int name_out[2])
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int start = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
+                                                        .text = text, .at = at, .size = to, .set = " \t\n");
+    const unsigned int comma = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                        .at = start, .size = to, .set = ", \t\n");
+    name_out[0] = start;
+    name_out[1] = comma;
+    const unsigned int after = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                        .at = comma, .size = to, .set = ",");
+    return (after < to) ? after + 1u : to;
+}
+
+// The text of `length` bytes that the plugin holds under `name` of `table` read into a temporary cell at its size. A
+// name of NULL reads the table itself. NULL bytes where the plugin has no such text
+static IncludeFile include_lines_read(const char *table, const char *name, unsigned int length)
+{
+    unsigned long long size = 0ULL;
+    if (!latex_lines_read(&(LatexLinesCfg){.table = table, .name = name, .name_length = length, .bytes_out = &size}) ||
+        (size == 0ULL) || (size >= 0x10000000ULL))
+    {
+        return (IncludeFile){NULL, 0u};
+    }
+    char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
+    unsigned long long got = 0ULL;
+    if ((bytes == NULL) ||
+        !latex_lines_read(&(LatexLinesCfg){.table = table,
+                                           .name = name,
+                                           .name_length = length,
+                                           .out = bytes,
+                                           .capacity = size + 1ULL,
+                                           .bytes_out = &got}) ||
+        (got != size))
+    {
+        g_platform_guard->buf_release(bytes, g_preview_owner);
+        return (IncludeFile){NULL, 0u};
+    }
+    // the size is under the bound above, inside a word
+    return (IncludeFile){bytes, (unsigned int)size};
+}
+
+static void include_folder_read(const IncludeCtx *args, IncludeFile *file);
+
+// The file that the name of `command` names, read from the folder into a temporary cell at its size and kept after the
+// files read. It takes the ending .tex first, then the name as it stands. The plugin's file of the name comes where
+// the folder holds none, as TeX finds the files of its distribution. A file that neither holds keeps NULL bytes
+static void include_file_read(const IncludeCtx *args)
+{
+    IncludeFile *const file = &s_include_files[s_file_count];
+    s_file_count += 1u;
+    *file = (IncludeFile){NULL, 0u};
+    const unsigned int name_length = args->command->name[1] - args->command->name[0];
+    include_folder_read(args, file);
+    if (file->bytes == NULL)
+    {
+        *file = include_lines_read("files", s_cli_latex.text + args->command->name[0], name_length);
+    }
+}
+
+// The file that the name of `command` names, read from the folder into `file`, where the folder holds it
+static void include_folder_read(const IncludeCtx *args, IncludeFile *file)
+{
+    const unsigned int name_length = args->command->name[1] - args->command->name[0];
+    if ((args->folder == NULL) || (name_length + 6u >= PATH_MAX_LEN))
+    {
+        return;
+    }
+    char path[PATH_MAX_LEN];
+    for (unsigned int ending = 0u; (ending < 2u) && (file->bytes == NULL); ending += 1u)
+    {
+        VerbaLinea line = {path, sizeof(path), 0ULL};
+        mmgr_line_put(&line, args->folder);
+        mmgr_line_ch(&line, '/');
+        (void)mmgr_line_put_n(&line, s_cli_latex.text + args->command->name[0], name_length);
+        mmgr_line_put(&line, (ending == 0u) ? ".tex" : "");
+        unsigned long long size = 0ULL;
+        if ((mmgr_line_finish(&line) == 0ULL) || !platform_file_size(path, &size) || (size >= 0x10000000ULL))
+        {
+            continue;
+        }
+        char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
+        unsigned long long got = 0ULL;
+        if ((bytes != NULL) && platform_file_read(path, bytes, size + 1ULL, &got))
+        {
+            // the size is under the bound above, inside a word
+            *file = (IncludeFile){bytes, (unsigned int)got};
+        }
+        else
+        {
+            g_platform_guard->buf_release(bytes, g_preview_owner);
+        }
+    }
+}
+
+// Whether the package or class named from `from` to before `to` of the text now loaded before. Where it did not, the
+// call keeps the name as loaded. A name past the bound of a name, or past the bound of the table, counts as loaded
+static int include_loaded(unsigned int from, unsigned int to)
+{
+    const unsigned int length = to - from;
+    if ((length + 1u >= LATEX_NAME) || (s_loaded_count >= LATEX_INCLUDES))
+    {
+        return 1;
+    }
+    for (unsigned int at = 0u; at < s_loaded_count; at += 1u)
+    {
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_loaded[at], .cap = LATEX_NAME}) == length) &&
+            (memor.cmp(&(MemoriaCfg){.src = s_loaded[at], .other = s_cli_latex.text + from, .bytes = length}) == 0))
+        {
+            return 1;
+        }
+    }
+    memor.cpy(&(MemoriaCfg){.dst = s_loaded[s_loaded_count], .src = s_cli_latex.text + from, .bytes = length});
+    s_loaded[s_loaded_count][length] = '\0';
+    s_loaded_count += 1u;
+    return 0;
+}
+
+static void include_read(const IncludeCtx *args);
+
+// The text that the slot `read` holds walked in its turn, where it is there and the walk is not too deep. The text now
+// is `args`'s own again after it
+static void include_slot_walked(const IncludeCtx *args, unsigned int read)
+{
+    if ((s_include_files[read].bytes != NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH))
+    {
+        include_read(&(IncludeCtx){.text = s_include_files[read].bytes,
+                                   .length = s_include_files[read].length,
+                                   .depth = args->depth + 1u,
+                                   .folder = args->folder});
+    }
+}
+
+// The texts of the packages or the class that `command` names read into the table, each in its slot, and each walked
+// in its turn. A package that loaded before takes a slot with no text
+static void include_packages_read(const IncludeCtx *args, const IncludeCommand *command)
+{
+    const char *const table = (command->kind == LATEX_READS_CLASS) ? "classes" : "packages";
+    for (unsigned int at = command->name[0]; (at < command->name[1]) && (s_file_count < LATEX_INCLUDES);)
+    {
+        unsigned int name[2];
+        at = include_list_next(at, command->name[1], name);
+        if (name[1] <= name[0])
+        {
+            continue;
+        }
+        const unsigned int read = s_file_count;
+        s_include_files[read] = include_loaded(name[0], name[1])
+                                    ? (IncludeFile){NULL, 0u}
+                                    : include_lines_read(table, args->text + name[0], name[1] - name[0]);
+        s_file_count += 1u;
+        include_slot_walked(args, read);
+        s_cli_latex.text = args->text;
+        s_cli_latex.length = args->length;
+    }
+}
+
+// The text of `args` walked once: each command that reads reads its texts into the table and walks each in its turn. A
+// comment reads nothing. The walk stops where the table fills, and goes no deeper than LATEX_INCLUDE_DEPTH texts
+static void include_read(const IncludeCtx *args)
+{
+    const char *const text = args->text;
+    unsigned int at = 0u;
+    while (at < args->length)
+    {
+        s_cli_latex.text = text;
+        s_cli_latex.length = args->length;
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                      .size = args->length, .set = "\\%");
+        if (at >= args->length)
+        {
+            return;
+        }
+        if (text[at] == '%')
+        {
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                          .size = args->length, .set = "\n");
+            continue;
+        }
+        IncludeCommand command;
+        at = include_command(at, args->length, &command);
+        if ((command.kind == LATEX_READS_NONE) || (s_file_count >= LATEX_INCLUDES))
+        {
+            continue;
+        }
+        if ((command.kind == LATEX_READS_PACKAGE) || (command.kind == LATEX_READS_CLASS))
+        {
+            include_packages_read(args, &command);
+            continue;
+        }
+        const unsigned int read = s_file_count;
+        include_file_read(&(IncludeCtx){.folder = args->folder, .command = &command});
+        include_slot_walked(args, read);
+    }
+}
+
+static void include_join(const IncludeCtx *args);
+static void include_slot_joined(const IncludeCtx *args);
+
+// The text of the slot `*args->next` for the package or the class named from `name[0]` to before `name[1]` written
+// out, and the slot passed. Marks of the join go about a text that is there:
+// \@pushfilename[options]{name} before it and \@popfilename after it. The expansion reads the options of the
+// command that loads it from them. No mark holds a newline, and so the lines stay as they are
+static void include_marked_joined(const IncludeCtx *args, const unsigned int name[2])
+{
+    const IncludeFile *const file = &s_include_files[*args->next];
+    const int marked = (file->bytes != NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH);
+    const char *const text = args->text;
+    const unsigned int *const options = args->command->options;
+    if (marked)
+    {
+        EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                   .bytes = "\\@pushfilename[", .count = 15ULL);
+        EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                   .bytes = text + options[0], .count = options[1] - options[0]);
+        EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines, .bytes = "]{",
+                   .count = 2ULL);
+        EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                   .bytes = text + name[0], .count = name[1] - name[0]);
+        EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines, .bytes = "}",
+                   .count = 1ULL);
+    }
+    include_slot_joined(args);
+    if (marked)
+    {
+        EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                   .bytes = "\\@popfilename ", .count = 14ULL);
+    }
+}
+
+// The text of the slot `*args->next` written out where it is there and the walk is not too deep, and the slot passed.
+// The text now is `args`'s own again after it
+static void include_slot_joined(const IncludeCtx *args)
+{
+    const IncludeFile *const file = &s_include_files[*args->next];
+    *args->next += 1u;
+    if ((file->bytes != NULL) && (args->depth + 1u < LATEX_INCLUDE_DEPTH))
+    {
+        include_join(&(IncludeCtx){.text = file->bytes,
+                                   .length = file->length,
+                                   .depth = args->depth + 1u,
+                                   .out = args->out,
+                                   .at = args->at,
+                                   .lines = args->lines,
+                                   .next = args->next,
+                                   .added = args->added});
+        s_cli_latex.text = args->text;
+        s_cli_latex.length = args->length;
+    }
+}
+
+// The text of `args` written out with each text that a command reads in its place, in the order of the first walk. A
+// command that loads packages stays, and their texts come after it. A command at the top level leaves a span of the
+// lines that its texts add
+static void include_join(const IncludeCtx *args)
+{
+    const char *const text = args->text;
+    unsigned int at = 0u;
+    while (at < args->length)
+    {
+        s_cli_latex.text = text;
+        s_cli_latex.length = args->length;
+        unsigned int next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                     .at = at, .size = args->length, .set = "\\%");
+        if ((next < args->length) && (text[next] == '%'))
+        {
+            next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = next,
+                                            .size = args->length, .set = "\n");
+            EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                       .bytes = text + at, .count = next - at);
+            at = next;
+            continue;
+        }
+        EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines, .bytes = text + at,
+                   .count = next - at);
+        if (next >= args->length)
+        {
+            return;
+        }
+        IncludeCommand command;
+        const unsigned int past = include_command(next, args->length, &command);
+        if ((command.kind == LATEX_READS_NONE) || (*args->next >= s_file_count))
+        {
+            EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                       .bytes = text + next, .count = past - next);
+            at = past;
+            continue;
+        }
+        const int loads = (command.kind == LATEX_READS_PACKAGE) || (command.kind == LATEX_READS_CLASS);
+        if (loads)
+        {
+            EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                       .bytes = text + next, .count = past - next);
+        }
+        const unsigned int line = *args->lines;
+        if (loads)
+        {
+            IncludeCtx marking = *args;
+            marking.command = &command;
+            for (unsigned int name_at = command.name[0]; (name_at < command.name[1]) && (*args->next < s_file_count);)
+            {
+                unsigned int name[2];
+                name_at = include_list_next(name_at, command.name[1], name);
+                if (name[1] > name[0])
+                {
+                    include_marked_joined(&marking, name);
+                }
+            }
+        }
+        else
+        {
+            const IncludeFile *const file = &s_include_files[*args->next];
+            if (command.kind == LATEX_READS_IF_EXISTS)
+            {
+                const unsigned int *const kept = (file->bytes != NULL) ? command.then : command.other;
+                EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
+                           .bytes = text + kept[0], .count = kept[1] - kept[0]);
+            }
+            // \include starts its file on a page of its own, and ends that page after it
+            const char *const clear = (command.kind == LATEX_READS_INCLUDE) ? "\\clearpage " : "";
+            const unsigned long long clear_bytes = (command.kind == LATEX_READS_INCLUDE) ? 11ULL : 0ULL;
+            EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines, .bytes = clear,
+                       .count = clear_bytes);
+            include_slot_joined(args);
+            EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines, .bytes = clear,
+                       .count = clear_bytes);
+        }
+        if ((args->depth == 0u) && (args->out != NULL) && (*args->lines != line) &&
+            (s_cli_latex.spans < LATEX_INCLUDES))
+        {
+            s_cli_latex.span[s_cli_latex.spans] = (LatexSpan){.first = line + 1u,
+                                                              .count = *args->lines - line,
+                                                              .source = line - *args->added,
+                                                              .before = *args->added};
+            s_cli_latex.spans += 1u;
+        }
+        *args->added += (args->depth == 0u) ? (*args->lines - line) : 0u;
+        at = command.past;
+    }
+}
+
+// the texts read released, newest first, and the kernel after them
+static void include_files_released(void)
+{
+    while (s_file_count != 0u)
+    {
+        s_file_count -= 1u;
+        g_platform_guard->buf_release(s_include_files[s_file_count].bytes, g_preview_owner);
+        s_include_files[s_file_count] = (IncludeFile){NULL, 0u};
+    }
+    g_platform_guard->buf_release(s_kernel.bytes, g_preview_owner);
+    s_kernel = (IncludeFile){NULL, 0u};
+}
+
+// The kernel and the text joined into `out`, NULL to count alone, at `at_out` bytes and `lines_out` lines. The kernel
+// walks one deep, so that its commands leave no span of their own, and leaves one span of its lines
+static void include_whole_joined(const char *text, unsigned int length, char *out, unsigned long long *at_out)
+{
+    unsigned int lines = 0u;
+    unsigned int next = 0u;
+    unsigned int added = 0u;
+    if (s_kernel.bytes != NULL)
+    {
+        include_join(&(IncludeCtx){.text = s_kernel.bytes,
+                                   .length = s_kernel.length,
+                                   .depth = 1u,
+                                   .out = out,
+                                   .at = at_out,
+                                   .lines = &lines,
+                                   .next = &next,
+                                   .added = &added});
+        if ((out != NULL) && (lines != 0u))
+        {
+            s_cli_latex.span[0] = (LatexSpan){.first = 1u, .count = lines, .source = 0u, .before = 0u};
+            s_cli_latex.spans = 1u;
+        }
+        added = lines;
+        s_cli_latex.kernel_lines = lines;
+    }
+    include_join(&(IncludeCtx){
+        .text = text, .length = length, .out = out, .at = at_out, .lines = &lines, .next = &next, .added = &added});
+}
+
+static char *latex_joined(const char *text, unsigned int length, const char *folder, unsigned int *length_out)
+{
+    *length_out = length;
+    s_cli_latex.spans = 0u;
+    s_cli_latex.kernel_lines = 0u;
+    s_file_count = 0u;
+    s_loaded_count = 0u;
+    s_kernel = include_lines_read("kernel", NULL, 0u);
+    if (s_kernel.bytes != NULL)
+    {
+        include_read(&(IncludeCtx){.text = s_kernel.bytes, .length = s_kernel.length, .depth = 1u, .folder = folder});
+    }
+    include_read(&(IncludeCtx){.text = text, .length = length, .depth = 0u, .folder = folder});
+    if ((s_file_count == 0u) && (s_kernel.bytes == NULL))
+    {
+        return NULL;
+    }
+    unsigned long long counted = 0ULL;
+    include_whole_joined(text, length, NULL, &counted);
+    char *const joined =
+        (counted < 0xfffffff0ULL) ? g_platform_guard->temporary_buf_alloc(counted + 1ULL, g_preview_owner) : NULL;
+    if (joined == NULL)
+    {
+        include_files_released();
+        return NULL;
+    }
+    unsigned long long written = 0ULL;
+    s_cli_latex.spans = 0u;
+    include_whole_joined(text, length, joined, &written);
+    joined[written] = '\0';
+    include_files_released();
+    // the count is under the bound above, inside a word
+    *length_out = (unsigned int)written;
+    return joined;
+}
+
+static unsigned int latex_line_source(unsigned int line)
+{
+    unsigned int low = 0u;
+    unsigned int high = s_cli_latex.spans;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (s_cli_latex.span[middle].first <= line)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    if (low == 0u)
+    {
+        return line;
+    }
+    const LatexSpan *const span = &s_cli_latex.span[low - 1u];
+    return (line < span->first + span->count) ? span->source : line - (span->before + span->count);
+}
+
+// A formula set as TeX sets math. The call reads the formula into a tree of nodes, then measures each
+// node by the rules of the TeXbook's Appendix G in its style. Those are the space between two atoms by their classes,
+// the scripts and the limits, and the fraction and the radical. Then the delimiters sized to what they hold. Last, it
+// places each glyph and rule of the tree.
+//
+// The nodes are a static table at a bound. A formula that passes it keeps what it read up to there. The node at 0
+// holds nothing, and the call gives it where the table is full, and drops what goes into it
+
+// the bounds of the tables: the nodes of one formula, its arrays, and the columns of an array
+#define MATH_NODES 8192u
+#define MATH_ARRAYS 128u
+#define MATH_COLUMNS 32u
+#define MATH_ROWS 256u
+
+// the kinds of node: a list, a glyph, a rule, a space, a fraction, a radical, and a pair of delimiters about a list.
+// Then an accent, an array, a change of style, a line over or under a list, and a list set over or under another
+#define MATH_LIST 0u
+#define MATH_GLYPH 1u
+#define MATH_RULE 2u
+#define MATH_SPACE 3u
+#define MATH_FRAC 4u
+#define MATH_SQRT 5u
+#define MATH_FENCE 6u
+#define MATH_ACCENT 7u
+#define MATH_ARRAY 8u
+#define MATH_STYLE 9u
+#define MATH_OVERLINE 10u
+#define MATH_UNDERLINE 11u
+#define MATH_STACK 12u
+
+// the class of an inner atom, which a pair of delimiters makes, after the seven of latex_symbols.h
+#define MATH_INNER 7u
+
+// the flags of a node: limits over and under it in display style, no limits, a delimiter sized with its pair, and a
+// large operator. Then a wide accent, a stack over its base, a style that the node forces, and a name the call does
+// not know. Then a node that takes its room but draws nothing. Then limits over and under it in every style, a symbol
+// that grows across to cover its base, and an accent under its base
+#define MATH_LIMITS 1u
+#define MATH_NOLIMITS 2u
+#define MATH_SCALED 4u
+#define MATH_LARGE 8u
+#define MATH_WIDE 16u
+#define MATH_OVER 32u
+#define MATH_FORCED 64u
+#define MATH_UNKNOWN 128u
+#define MATH_HIDDEN 256u
+#define MATH_ALWAYS 512u
+#define MATH_STRETCH 1024u
+#define MATH_UNDER 2048u
+
+// The measures of math come from the MATH table of the math face (latex_metrics.h), in its units. LaTeX keeps three
+// of TeX's own. The first is the space of a null delimiter, in thousandths of the style's em. The others are the
+// factor and the shortfall that TeX sizes a delimiter by
+#define MATH_NULL_DELIMITER 120
+#define MATH_DELIMITER_FACTOR 901
+#define MATH_DELIMITER_SHORT 500
+// A fraction's value is the thickness of its rule in thousandths of a pixel, 0 where it has none. MATH_RULE_FACE
+// gives it the face's thickness
+#define MATH_RULE_FACE (-1)
+// The size of the delimiters of a fraction in text style and in display style, in thousandths of the style's em. They
+// are TeX's \delim2 and \delim1 of the ten point face
+#define MATH_FRACTION_DELIMITER 1010
+#define MATH_FRACTION_DELIMITER_DISPLAY 2390
+// how a symbol grows: to its first size that covers the need, else of its pieces. Or to its first size that covers the
+// need, else its largest. Or to its largest size within the need, at least its own
+#define MATH_GROW_COVER 0u
+#define MATH_GROW_SIZES 1u
+#define MATH_GROW_WITHIN 2u
+// the most pieces that one built symbol takes
+#define MATH_PIECES 64u
+// a row of an array: its strut above and below the baseline, and the gap between two columns and between two pairs.
+// Then the added gap between two rows of an alignment
+#define MATH_STRUT_HEIGHT 840
+#define MATH_STRUT_DEPTH 360
+#define MATH_COLUMN_GAP 1000
+#define MATH_PAIR_GAP 2000
+#define MATH_JOT 300
+
+// One node: its kind, its glyph's character, and the character that draws it. That is a size of the glyph that grew,
+// 0 for the glyph's own, or LATEX_NONE where its pieces are its children. Then its class, its flags, its glyph's em in
+// pixels and its style. Then its children, the first and the last, and the next of its siblings.
+//
+// Then the two parts that its kind names, and its scripts. Then the characters of its delimiters, 0 for none, and a
+// value its kind reads. Then its box, its place in its parent, and the shift of its own content inside its box. Places
+// are in thousandths of a pixel
+typedef struct
+{
+    unsigned int kind;
+    unsigned int code;
+    unsigned int drawn;
+    unsigned int kind_class;
+    unsigned int flags;
+    unsigned int size;
+    unsigned int style;
+    unsigned int first;
+    unsigned int last;
+    unsigned int next;
+    unsigned int part_a;
+    unsigned int part_b;
+    unsigned int sub;
+    unsigned int sup;
+    unsigned int left;
+    unsigned int right;
+    int value;
+    int width;
+    int height;
+    int depth;
+    int dx;
+    int dy;
+    int ox;
+    int oy;
+} MathNode;
+
+// One array: its rows and columns, the alignment of each column, and the style of its cells. Then the gap between its
+// columns and between its pairs of columns. Also whether its first row's baseline is the array's
+typedef struct
+{
+    unsigned int rows;
+    unsigned int cols;
+    char align[MATH_COLUMNS];
+    unsigned int cell_style;
+    int gap;
+    int pairs;
+    int top;
+} MathArray;
+
+static MathNode s_nodes[MATH_NODES];
+static unsigned int s_node_count;
+static MathArray s_arrays[MATH_ARRAYS];
+static unsigned int s_array_count;
+
+// the space between two atoms by their classes, as TeX sets it: 0 none, 1 thin, 2 medium and 3 thick. A value past 4
+// is that space less 4, in display and text style alone
+static const unsigned char s_spacing[8][8] = {{0u, 1u, 6u, 7u, 0u, 0u, 0u, 5u}, {1u, 1u, 0u, 7u, 0u, 0u, 0u, 5u},
+                                              {6u, 6u, 0u, 0u, 6u, 0u, 0u, 6u}, {7u, 7u, 0u, 0u, 7u, 0u, 0u, 7u},
+                                              {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}, {0u, 1u, 6u, 7u, 0u, 0u, 0u, 5u},
+                                              {5u, 5u, 0u, 5u, 5u, 5u, 5u, 5u}, {5u, 1u, 6u, 7u, 5u, 0u, 5u, 5u}};
+
+// the handlers of the commands of math, by name
+#define MATH_DO_FRAC 1u
+#define MATH_DO_BINOM 2u
+#define MATH_DO_SQRT 3u
+#define MATH_DO_LEFT 4u
+#define MATH_DO_RIGHT 5u
+#define MATH_DO_MIDDLE 6u
+#define MATH_DO_BIG 7u
+#define MATH_DO_ALPHABET 8u
+#define MATH_DO_TEXT 9u
+#define MATH_DO_OPERATOR 10u
+#define MATH_DO_FUNCTION 11u
+#define MATH_DO_ACCENT 12u
+#define MATH_DO_OVERLINE 13u
+#define MATH_DO_UNDERLINE 14u
+#define MATH_DO_STACK 15u
+#define MATH_DO_SPACE 16u
+#define MATH_DO_LIMITS 17u
+#define MATH_DO_STYLE 18u
+#define MATH_DO_SKIP 19u
+#define MATH_DO_NOTHING 20u
+#define MATH_DO_PHANTOM 21u
+#define MATH_DO_NOT 22u
+#define MATH_DO_BEGIN 23u
+#define MATH_DO_GLYPH 24u
+#define MATH_DO_HSPACE 25u
+#define MATH_DO_REF 26u
+#define MATH_DO_COLOR 27u
+#define MATH_DO_SPACED 28u
+#define MATH_DO_COLON 29u
+#define MATH_DO_CLASS 30u
+#define MATH_DO_MOD 31u
+#define MATH_DO_XARROW 32u
+#define MATH_DO_INFIX 33u
+#define MATH_DO_GENFRAC 34u
+
+// One command of math: its name, its handler, and a value the handler reads, and a class
+typedef struct
+{
+    const char *name;
+    unsigned int handler;
+    int value;
+    unsigned int kind_class;
+} MathCommand;
+
+// the commands of math in the order of their names, for a search by halves
+static const MathCommand s_math_commands[] = {
+    {"Big", MATH_DO_BIG, 1800, CLI_LATEX_ORD},
+    {"Bigg", MATH_DO_BIG, 3000, CLI_LATEX_ORD},
+    {"Biggl", MATH_DO_BIG, 3000, CLI_LATEX_OPEN},
+    {"Biggm", MATH_DO_BIG, 3000, CLI_LATEX_REL},
+    {"Biggr", MATH_DO_BIG, 3000, CLI_LATEX_CLOSE},
+    {"Bigl", MATH_DO_BIG, 1800, CLI_LATEX_OPEN},
+    {"Bigm", MATH_DO_BIG, 1800, CLI_LATEX_REL},
+    {"Bigr", MATH_DO_BIG, 1800, CLI_LATEX_CLOSE},
+    {"Pr", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"Vert", MATH_DO_GLYPH, 0x2016, CLI_LATEX_ORD},
+    {"above", MATH_DO_INFIX, 1, 0u},
+    {"abovewithdelims", MATH_DO_INFIX, 1, 1u},
+    {"acute", MATH_DO_ACCENT, 0xB4, 0u},
+    {"arccos", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"arcsin", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"arctan", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"arg", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"atop", MATH_DO_INFIX, 0, 0u},
+    {"atopwithdelims", MATH_DO_INFIX, 0, 1u},
+    {"bar", MATH_DO_ACCENT, 0xAF, 0u},
+    {"begin", MATH_DO_BEGIN, 0, 0u},
+    {"big", MATH_DO_BIG, 1200, CLI_LATEX_ORD},
+    {"bigg", MATH_DO_BIG, 2400, CLI_LATEX_ORD},
+    {"biggl", MATH_DO_BIG, 2400, CLI_LATEX_OPEN},
+    {"biggm", MATH_DO_BIG, 2400, CLI_LATEX_REL},
+    {"biggr", MATH_DO_BIG, 2400, CLI_LATEX_CLOSE},
+    {"bigl", MATH_DO_BIG, 1200, CLI_LATEX_OPEN},
+    {"bigm", MATH_DO_BIG, 1200, CLI_LATEX_REL},
+    {"bigr", MATH_DO_BIG, 1200, CLI_LATEX_CLOSE},
+    {"binom", MATH_DO_BINOM, -1, 0u},
+    {"bm", MATH_DO_ALPHABET, LATEX_BOLD_ITALIC, 0u},
+    {"bmod", MATH_DO_MOD, 0, CLI_LATEX_BIN},
+    {"boldsymbol", MATH_DO_ALPHABET, LATEX_BOLD_ITALIC, 0u},
+    {"brace", MATH_DO_INFIX, 0, 4u},
+    {"brack", MATH_DO_INFIX, 0, 3u},
+    {"breve", MATH_DO_ACCENT, 0x2D8, 0u},
+    {"cfrac", MATH_DO_FRAC, LATEX_DISPLAY, 0u},
+    {"check", MATH_DO_ACCENT, 0x2C7, 0u},
+    {"choose", MATH_DO_INFIX, 0, 2u},
+    {"colon", MATH_DO_COLON, ':', CLI_LATEX_ORD},
+    {"color", MATH_DO_SKIP, 0, 0u},
+    {"cos", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"cosh", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"cot", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"coth", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"csc", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"dbinom", MATH_DO_BINOM, LATEX_DISPLAY, 0u},
+    {"ddot", MATH_DO_ACCENT, 0xA8, 0u},
+    {"deg", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"det", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"dfrac", MATH_DO_FRAC, LATEX_DISPLAY, 0u},
+    {"dim", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"displaystyle", MATH_DO_STYLE, LATEX_DISPLAY, 0u},
+    {"dot", MATH_DO_ACCENT, 0x2D9, 0u},
+    {"dots", MATH_DO_GLYPH, 0x2026, MATH_INNER},
+    {"enspace", MATH_DO_SPACE, 9000, 0u},
+    {"eqref", MATH_DO_REF, 1, 0u},
+    {"exp", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"frac", MATH_DO_FRAC, -1, 0u},
+    {"gcd", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"genfrac", MATH_DO_GENFRAC, 0, 0u},
+    {"grave", MATH_DO_ACCENT, 0x2CB, 0u},
+    {"hat", MATH_DO_ACCENT, 0x2C6, 0u},
+    {"hbox", MATH_DO_TEXT, LATEX_UPRIGHT, 0u},
+    {"hom", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"hphantom", MATH_DO_PHANTOM, 0, 0u},
+    {"hspace", MATH_DO_HSPACE, 0, 0u},
+    {"iff", MATH_DO_SPACED, 0x27FA, CLI_LATEX_REL},
+    {"impliedby", MATH_DO_SPACED, 0x27F8, CLI_LATEX_REL},
+    {"implies", MATH_DO_SPACED, 0x27F9, CLI_LATEX_REL},
+    {"inf", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"ker", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"lVert", MATH_DO_GLYPH, 0x2016, CLI_LATEX_OPEN},
+    {"label", MATH_DO_SKIP, 0, 0u},
+    {"left", MATH_DO_LEFT, 0, 0u},
+    {"lg", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"lim", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"liminf", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"limits", MATH_DO_LIMITS, MATH_ALWAYS, 0u},
+    {"limsup", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"ln", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"log", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"lvert", MATH_DO_GLYPH, '|', CLI_LATEX_OPEN},
+    {"mathbb", MATH_DO_ALPHABET, LATEX_DOUBLE_STRUCK, 0u},
+    {"mathbf", MATH_DO_ALPHABET, LATEX_BOLD, 0u},
+    {"mathbin", MATH_DO_CLASS, 0, CLI_LATEX_BIN},
+    {"mathcal", MATH_DO_ALPHABET, LATEX_SCRIPT_LETTERS, 0u},
+    {"mathclose", MATH_DO_CLASS, 0, CLI_LATEX_CLOSE},
+    {"mathfrak", MATH_DO_ALPHABET, LATEX_FRAKTUR, 0u},
+    {"mathit", MATH_DO_ALPHABET, LATEX_ITALIC, 0u},
+    {"mathnormal", MATH_DO_ALPHABET, LATEX_MATH_DEFAULT, 0u},
+    {"mathop", MATH_DO_CLASS, 0, CLI_LATEX_OP},
+    {"mathopen", MATH_DO_CLASS, 0, CLI_LATEX_OPEN},
+    {"mathord", MATH_DO_CLASS, 0, CLI_LATEX_ORD},
+    {"mathpunct", MATH_DO_CLASS, 0, CLI_LATEX_PUNCT},
+    {"mathrel", MATH_DO_CLASS, 0, CLI_LATEX_REL},
+    {"mathrm", MATH_DO_ALPHABET, LATEX_UPRIGHT, 0u},
+    {"mathscr", MATH_DO_ALPHABET, LATEX_SCRIPT_LETTERS, 0u},
+    {"mathsf", MATH_DO_ALPHABET, LATEX_SANS, 0u},
+    {"mathtt", MATH_DO_ALPHABET, LATEX_MONOSPACE, 0u},
+    {"max", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"mbox", MATH_DO_TEXT, LATEX_UPRIGHT, 0u},
+    {"medspace", MATH_DO_SPACE, 4000, 0u},
+    {"middle", MATH_DO_MIDDLE, 0, 0u},
+    {"min", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"negthinspace", MATH_DO_SPACE, -3000, 0u},
+    {"nolimits", MATH_DO_LIMITS, MATH_NOLIMITS, 0u},
+    {"nonumber", MATH_DO_NOTHING, 0, 0u},
+    {"not", MATH_DO_NOT, 0, 0u},
+    {"notag", MATH_DO_NOTHING, 0, 0u},
+    {"operatorname", MATH_DO_OPERATOR, 0, CLI_LATEX_OP},
+    {"over", MATH_DO_INFIX, MATH_RULE_FACE, 0u},
+    {"overbrace", MATH_DO_OVERLINE, 0x23DE, 0u},
+    {"overleftarrow", MATH_DO_ACCENT, 0x2190, 2u},
+    {"overleftrightarrow", MATH_DO_ACCENT, 0x2194, 2u},
+    {"overline", MATH_DO_OVERLINE, 0, 0u},
+    {"overrightarrow", MATH_DO_ACCENT, 0x2192, 2u},
+    {"overset", MATH_DO_STACK, MATH_OVER, CLI_LATEX_ORD},
+    {"overwithdelims", MATH_DO_INFIX, MATH_RULE_FACE, 1u},
+    {"phantom", MATH_DO_PHANTOM, 0, 0u},
+    {"pmb", MATH_DO_ALPHABET, LATEX_BOLD_ITALIC, 0u},
+    {"pmod", MATH_DO_MOD, 1, CLI_LATEX_ORD},
+    {"qquad", MATH_DO_SPACE, 36000, 0u},
+    {"quad", MATH_DO_SPACE, 18000, 0u},
+    {"rVert", MATH_DO_GLYPH, 0x2016, CLI_LATEX_CLOSE},
+    {"ref", MATH_DO_REF, 0, 0u},
+    {"right", MATH_DO_RIGHT, 0, 0u},
+    {"rvert", MATH_DO_GLYPH, '|', CLI_LATEX_CLOSE},
+    {"scriptscriptstyle", MATH_DO_STYLE, LATEX_SCRIPTSCRIPT, 0u},
+    {"scriptstyle", MATH_DO_STYLE, LATEX_SCRIPT, 0u},
+    {"sec", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"sin", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"sinh", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"smash", MATH_DO_NOTHING, 0, 0u},
+    {"sqrt", MATH_DO_SQRT, 0, 0u},
+    {"stackrel", MATH_DO_STACK, MATH_OVER, CLI_LATEX_REL},
+    {"sup", MATH_DO_FUNCTION, 1, CLI_LATEX_OP},
+    {"tag", MATH_DO_SKIP, 0, 0u},
+    {"tan", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"tanh", MATH_DO_FUNCTION, 0, CLI_LATEX_OP},
+    {"tbinom", MATH_DO_BINOM, LATEX_TEXT, 0u},
+    {"text", MATH_DO_TEXT, LATEX_UPRIGHT, 0u},
+    {"textbf", MATH_DO_TEXT, LATEX_BOLD, 0u},
+    {"textcolor", MATH_DO_COLOR, 0, 0u},
+    {"textit", MATH_DO_TEXT, LATEX_ITALIC, 0u},
+    {"textnormal", MATH_DO_TEXT, LATEX_UPRIGHT, 0u},
+    {"textrm", MATH_DO_TEXT, LATEX_UPRIGHT, 0u},
+    {"textsf", MATH_DO_TEXT, LATEX_SANS, 0u},
+    {"textstyle", MATH_DO_STYLE, LATEX_TEXT, 0u},
+    {"texttt", MATH_DO_TEXT, LATEX_MONOSPACE, 0u},
+    {"textup", MATH_DO_TEXT, LATEX_UPRIGHT, 0u},
+    {"tfrac", MATH_DO_FRAC, LATEX_TEXT, 0u},
+    {"thickspace", MATH_DO_SPACE, 5000, 0u},
+    {"thinspace", MATH_DO_SPACE, 3000, 0u},
+    {"tilde", MATH_DO_ACCENT, 0x2DC, 0u},
+    {"underbrace", MATH_DO_UNDERLINE, 0x23DF, 0u},
+    {"underleftarrow", MATH_DO_ACCENT, 0x2190, 3u},
+    {"underleftrightarrow", MATH_DO_ACCENT, 0x2194, 3u},
+    {"underline", MATH_DO_UNDERLINE, 0, 0u},
+    {"underrightarrow", MATH_DO_ACCENT, 0x2192, 3u},
+    {"underset", MATH_DO_STACK, 0, CLI_LATEX_ORD},
+    {"vec", MATH_DO_ACCENT, 0x20D7, 0u},
+    {"vert", MATH_DO_GLYPH, '|', CLI_LATEX_ORD},
+    {"vphantom", MATH_DO_PHANTOM, 0, 0u},
+    {"widehat", MATH_DO_ACCENT, 0x2C6, 1u},
+    {"widetilde", MATH_DO_ACCENT, 0x2DC, 1u},
+    {"xLeftarrow", MATH_DO_XARROW, 0x21D0, CLI_LATEX_REL},
+    {"xLeftrightarrow", MATH_DO_XARROW, 0x21D4, CLI_LATEX_REL},
+    {"xRightarrow", MATH_DO_XARROW, 0x21D2, CLI_LATEX_REL},
+    {"xleftarrow", MATH_DO_XARROW, 0x2190, CLI_LATEX_REL},
+    {"xleftrightarrow", MATH_DO_XARROW, 0x2194, CLI_LATEX_REL},
+    {"xrightarrow", MATH_DO_XARROW, 0x2192, CLI_LATEX_REL},
+};
+#define MATH_COMMANDS (sizeof(s_math_commands) / sizeof(s_math_commands[0]))
+
+// The arguments of the calls of this file. Where a call reads `cramped`, 1 sets its node in the cramped form of its
+// style. TeX sets a denominator, a subscript, a radicand and the base of an accent in that form
+typedef struct
+{
+    unsigned int from;
+    unsigned int to;
+    unsigned int alphabet;
+    unsigned int depth;
+    unsigned int list;
+    unsigned int node;
+    unsigned int style;
+    unsigned int cramped;
+    unsigned int size;
+    int x;
+    int y;
+    unsigned int role;
+    unsigned int code;
+    unsigned int kind_class;
+    const char *name;
+    unsigned int length;
+} MathCtx;
+
+// a new node of the kind `kind`, empty, its parts none: its place, 0 where the table is full
+EMBED_INLINE unsigned int math_node(const MathCtx *args)
+{
+    if (s_node_count >= MATH_NODES)
+    {
+        return 0u;
+    }
+    const unsigned int at = s_node_count;
+    s_node_count += 1u;
+    s_nodes[at] = (MathNode){.kind = args->node,
+                             .kind_class = CLI_LATEX_ORD,
+                             .first = LATEX_NONE,
+                             .last = LATEX_NONE,
+                             .next = LATEX_NONE,
+                             .part_a = LATEX_NONE,
+                             .part_b = LATEX_NONE,
+                             .sub = LATEX_NONE,
+                             .sup = LATEX_NONE};
+    return at;
+}
+
+// the node `node` put after the children of `list`, dropped where either is the node at 0
+EMBED_INLINE void math_append(const MathCtx *args)
+{
+    if ((args->list == 0u) || (args->node == 0u) || (args->list == LATEX_NONE) || (args->node == LATEX_NONE))
+    {
+        return;
+    }
+    MathNode *const list = &s_nodes[args->list];
+    if (list->first == LATEX_NONE)
+    {
+        list->first = args->node;
+    }
+    else
+    {
+        s_nodes[list->last].next = args->node;
+    }
+    list->last = args->node;
+}
+
+// a glyph node of `code` in the class `kind_class`
+EMBED_INLINE unsigned int math_glyph(const MathCtx *args)
+{
+    const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_GLYPH);
+    s_nodes[node].code = args->code;
+    s_nodes[node].kind_class = args->kind_class;
+    return node;
+}
+
+// whether `code` is a Greek letter, small or capital, or one of the symbols of the small letters
+EMBED_INLINE int math_greek_small(const MathCtx *args)
+{
+    const unsigned int code = args->code;
+    return ((code >= 0x3B1u) && (code <= 0x3C9u)) || (code == 0x3D1u) || (code == 0x3D5u) || (code == 0x3D6u) ||
+           (code == 0x3F0u) || (code == 0x3F1u) || (code == 0x3F5u);
+}
+
+// the node of the character `code` in the alphabet `alphabet`, with its class as TeX gives a typed character
+EMBED_INLINE unsigned int math_character(const MathCtx *args)
+{
+    unsigned int code = args->code;
+    unsigned int kind_class = CLI_LATEX_ORD;
+    const int letter = ((code >= 'A') && (code <= 'Z')) || ((code >= 'a') && (code <= 'z'));
+    const int digit = (code >= '0') && (code <= '9');
+    const int capital_greek = (code >= 0x391u) && (code <= 0x3A9u);
+    const int small_greek = EMBED_CALL(math_greek_small, MathCtx, .code = code);
+    if (letter || small_greek)
+    {
+        code = latex_letter_code(code, (args->alphabet == LATEX_MATH_DEFAULT) ? LATEX_ITALIC : args->alphabet);
+    }
+    else if (digit || capital_greek)
+    {
+        code = latex_letter_code(code, (args->alphabet == LATEX_MATH_DEFAULT) ? LATEX_UPRIGHT : args->alphabet);
+    }
+    else
+    {
+        switch (code)
+        {
+        case '+':
+            kind_class = CLI_LATEX_BIN;
+            break;
+        case '-':
+            code = 0x2212u;
+            kind_class = CLI_LATEX_BIN;
+            break;
+        case '*':
+            code = 0x2217u;
+            kind_class = CLI_LATEX_BIN;
+            break;
+        case '=':
+        case '<':
+        case '>':
+        case ':':
+            kind_class = CLI_LATEX_REL;
+            break;
+        case ',':
+        case ';':
+            kind_class = CLI_LATEX_PUNCT;
+            break;
+        case '(':
+        case '[':
+            kind_class = CLI_LATEX_OPEN;
+            break;
+        case ')':
+        case ']':
+        case '!':
+        case '?':
+            kind_class = CLI_LATEX_CLOSE;
+            break;
+        default:
+            break;
+        }
+    }
+    return EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = kind_class);
+}
+
+// the command of math named by `name` of `length` bytes, NULL where none is. A search by halves finds it
+EMBED_INLINE const MathCommand *math_command(const MathCtx *args)
+{
+    unsigned int low = 0u;
+    unsigned int high = MATH_COMMANDS;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const char *const name = s_math_commands[middle].name;
+        const unsigned int length = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_NAME});
+        const unsigned int shorter = (length < args->length) ? length : args->length;
+        embed_iword order = memor.cmp(&(MemoriaCfg){.src = name, .other = args->name, .bytes = shorter});
+        order = (order != 0) ? order : ((length < args->length) ? -1 : ((length > args->length) ? 1 : 0));
+        if (order == 0)
+        {
+            return &s_math_commands[middle];
+        }
+        if (order < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return NULL;
+}
+
+static unsigned int latex_rows(unsigned int from, unsigned int to, unsigned int (*ranges_out)[2], unsigned int capacity,
+                               int cells)
+{
+    const char *const text = s_cli_latex.text;
+    unsigned int count = 0u;
+    unsigned int start = from;
+    unsigned int at = from;
+    int braces = 0;
+    int environments = 0;
+    while ((at < to) && (count + 1u < capacity))
+    {
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                      .size = to, .set = cells ? "{}\\&" : "{}\\");
+        if (at >= to)
+        {
+            break;
+        }
+        const char byte = text[at];
+        if (byte == '{')
+        {
+            braces += 1;
+            at += 1u;
+            continue;
+        }
+        if (byte == '}')
+        {
+            braces -= 1;
+            at += 1u;
+            continue;
+        }
+        if (byte == '&')
+        {
+            if ((braces == 0) && (environments == 0))
+            {
+                ranges_out[count][0] = start;
+                ranges_out[count][1] = at;
+                count += 1u;
+                start = at + 1u;
+            }
+            at += 1u;
+            continue;
+        }
+        const unsigned int name_end = latex_name_end(at + 1u, to);
+        const unsigned int length = name_end - (at + 1u);
+        if ((length == 5u) && (memor.cmp(&(MemoriaCfg){.src = text + at + 1u, .other = "begin", .bytes = 5u}) == 0))
+        {
+            environments += 1;
+        }
+        else if ((length == 3u) && (memor.cmp(&(MemoriaCfg){.src = text + at + 1u, .other = "end", .bytes = 3u}) == 0))
+        {
+            environments -= 1;
+        }
+        else if (!cells && (length == 1u) && (text[at + 1u] == '\\') && (braces == 0) && (environments == 0))
+        {
+            ranges_out[count][0] = start;
+            ranges_out[count][1] = at;
+            count += 1u;
+            unsigned int after = latex_blank_end(name_end, to);
+            after = ((after < to) && (text[after] == '[')) ? latex_bracket_end(after, to) + 1u : name_end;
+            start = (after < to) ? after : to;
+        }
+        at = name_end;
+    }
+    // the last row, where it holds more than blanks
+    const unsigned int rest = latex_blank_end(start, to);
+    if ((rest < to) || (count == 0u) || cells)
+    {
+        ranges_out[count][0] = start;
+        ranges_out[count][1] = to;
+        count += 1u;
+    }
+    return count;
+}
+
+static unsigned int math_list(const MathCtx *args);
+
+// the argument from `from`, a group or one token, read as a list in `alphabet`. The list goes into `node`'s place of
+// `*list_out`. Gives the place past the argument
+static unsigned int math_argument(const MathCtx *args, unsigned int *list_out)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int at = latex_blank_end(args->from, args->to);
+    unsigned int range[2] = {at, at};
+    unsigned int past = at;
+    if (at >= args->to)
+    {
+        range[1] = at;
+    }
+    else if (text[at] == '{')
+    {
+        const unsigned int close = latex_group_end(at, args->to);
+        range[0] = at + 1u;
+        range[1] = close;
+        past = (close < args->to) ? close + 1u : args->to;
+    }
+    else if (text[at] == '\\')
+    {
+        range[1] = latex_name_end(at + 1u, args->to);
+        past = range[1];
+    }
+    else
+    {
+        unsigned long long bytes = 1ULL;
+        (void)EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .at = at, .size = args->to, .length = &bytes);
+        // a character is at max four bytes
+        range[1] = at + (unsigned int)bytes;
+        past = range[1];
+    }
+    *list_out =
+        math_list(&(MathCtx){.from = range[0], .to = range[1], .alphabet = args->alphabet, .depth = args->depth + 1u});
+    return past;
+}
+
+// the option in brackets at `from` read as a list, into `*list_out`, LATEX_NONE where none is: the place past it
+static unsigned int math_option(const MathCtx *args, unsigned int *list_out)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int at = latex_blank_end(args->from, args->to);
+    *list_out = LATEX_NONE;
+    if ((at >= args->to) || (text[at] != '['))
+    {
+        return args->from;
+    }
+    const unsigned int close = latex_bracket_end(at, args->to);
+    *list_out =
+        math_list(&(MathCtx){.from = at + 1u, .to = close, .alphabet = args->alphabet, .depth = args->depth + 1u});
+    return (close < args->to) ? close + 1u : args->to;
+}
+
+// the delimiter after \left, \right, \middle or \big at `from`: its character into `*code_out`, 0 for the null one.
+// The place past it
+static unsigned int math_delimiter(const MathCtx *args, unsigned int *code_out)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int at = latex_blank_end(args->from, args->to);
+    *code_out = 0u;
+    if (at >= args->to)
+    {
+        return at;
+    }
+    if (text[at] != '\\')
+    {
+        *code_out = (text[at] == '.') ? 0u : (unsigned char)text[at];
+        return at + 1u;
+    }
+    const unsigned int name = at + 1u;
+    const unsigned int name_end = latex_name_end(name, args->to);
+    const unsigned int length = name_end - name;
+    if (length == 1u)
+    {
+        const char byte = text[name];
+        *code_out = (byte == '|') ? 0x2016u : (unsigned char)byte;
+        return name_end;
+    }
+    const MathCommand *const command = EMBED_CALL(math_command, MathCtx, .name = text + name, .length = length);
+    if ((command != NULL) && (command->handler == MATH_DO_GLYPH))
+    {
+        *code_out = (unsigned int)command->value;
+        return name_end;
+    }
+    unsigned int kind = 0u;
+    *code_out = latex_symbol(text + name, length, &kind);
+    return name_end;
+}
+
+// the text of a \text from `from` to before `to` as a list of glyphs in `alphabet`, a space a space's width. A
+// formula inside it reads as math
+static unsigned int math_text(const MathCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int list = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+    unsigned int at = args->from;
+    while (at < args->to)
+    {
+        const char byte = text[at];
+        if ((byte == ' ') || (byte == '\n') || (byte == '\t') || (byte == '~'))
+        {
+            const unsigned int space = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+            s_nodes[space].value = 6000;
+            EMBED_CALL(math_append, MathCtx, .list = list, .node = space);
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                          .size = args->to, .set = " \n\t~\x1f");
+            continue;
+        }
+        if (byte == '$')
+        {
+            const unsigned int close =
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at + 1u,
+                                         .size = args->to, .set = "$");
+            EMBED_CALL(math_append, MathCtx, .list = list,
+                       .node = math_list(&(MathCtx){
+                           .from = at + 1u, .to = close, .alphabet = LATEX_MATH_DEFAULT, .depth = args->depth + 1u}));
+            at = (close < args->to) ? close + 1u : args->to;
+            continue;
+        }
+        if ((byte == '{') || (byte == '}') || (byte == '\x1f'))
+        {
+            at += 1u;
+            continue;
+        }
+        if ((byte == '\\') && (at + 1u < args->to))
+        {
+            const unsigned int name_end = latex_name_end(at + 1u, args->to);
+            if (name_end == at + 2u)
+            {
+                EMBED_CALL(math_append, MathCtx, .list = list,
+                           .node = EMBED_CALL(math_glyph, MathCtx, .code = (unsigned char)text[at + 1u],
+                                              .kind_class = CLI_LATEX_ORD));
+            }
+            at = name_end;
+            continue;
+        }
+        unsigned long long bytes = 1ULL;
+        const unsigned int code =
+            EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .at = at, .size = args->to, .length = &bytes);
+        EMBED_CALL(math_append, MathCtx, .list = list,
+                   .node = EMBED_CALL(math_glyph, MathCtx, .code = latex_letter_code(code, args->alphabet),
+                                      .kind_class = CLI_LATEX_ORD));
+        // a character is at max four bytes
+        at += (unsigned int)bytes;
+    }
+    return list;
+}
+
+// the name of an operator from `from` to before `to` as a list of upright glyphs in the class of an operator
+static unsigned int math_operator(const MathCtx *args)
+{
+    const unsigned int list =
+        math_text(&(MathCtx){.from = args->from, .to = args->to, .alphabet = LATEX_UPRIGHT, .depth = args->depth});
+    s_nodes[list].kind_class = CLI_LATEX_OP;
+    return list;
+}
+
+// the environment of math whose \begin's name runs to `from`: its rows and cells with its delimiters.
+// The place past its \end
+static unsigned int math_environment(const MathCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    unsigned int env[2] = {0u, 0u};
+    unsigned int at = latex_blank_end(args->from, args->to);
+    if ((at >= args->to) || (text[at] != '{'))
+    {
+        return at;
+    }
+    const unsigned int close = latex_group_end(at, args->to);
+    env[0] = at + 1u;
+    env[1] = close;
+    at = (close < args->to) ? close + 1u : args->to;
+    const unsigned int length = env[1] - env[0];
+    char ending[LATEX_NEEDLE];
+    if (length + 10u >= LATEX_NEEDLE - 8u)
+    {
+        return at;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = ending, .src = "\\end{", .bytes = 5u});
+    memor.cpy(&(MemoriaCfg){.dst = ending + 5u, .src = text + env[0], .bytes = length});
+    ending[5u + length] = '}';
+    ending[6u + length] = '\0';
+    // the \end of this environment, past each one of the same name inside it
+    char opening[LATEX_NEEDLE];
+    memor.cpy(&(MemoriaCfg){.dst = opening, .src = "\\begin{", .bytes = 7u});
+    memor.cpy(&(MemoriaCfg){.dst = opening + 7u, .src = text + env[0], .bytes = length});
+    opening[7u + length] = '}';
+    opening[8u + length] = '\0';
+    unsigned int search = at;
+    unsigned int end = args->to;
+    int open = 1;
+    while (open > 0)
+    {
+        const char *const ended = cellul.find(&(CatenaFinitaCfg){.src = text + search,
+                                                                 .cap = args->to - search,
+                                                                 .other = ending,
+                                                                 .other_cap = LATEX_NEEDLE - 8u,
+                                                                 .other_len = 6u + length});
+        if (ended == NULL)
+        {
+            end = args->to;
+            break;
+        }
+        const char *const begun = cellul.find(&(CatenaFinitaCfg){.src = text + search,
+                                                                 .cap = (unsigned int)(ended - text) - search,
+                                                                 .other = opening,
+                                                                 .other_cap = LATEX_NEEDLE - 8u,
+                                                                 .other_len = 8u + length});
+        if (begun != NULL)
+        {
+            open += 1;
+            // a place inside the text is far inside what a word holds
+            search = (unsigned int)(begun - text) + 8u + length;
+            continue;
+        }
+        open -= 1;
+        end = (unsigned int)(ended - text);
+        search = end + 6u + length;
+    }
+    const unsigned int body = at;
+    const unsigned int past = (end < args->to) ? end + 6u + length : args->to;
+    if (s_array_count >= MATH_ARRAYS)
+    {
+        return past;
+    }
+    MathArray *const array = &s_arrays[s_array_count];
+    *array = (MathArray){.cell_style = LATEX_TEXT, .gap = MATH_COLUMN_GAP};
+    const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_ARRAY);
+    s_nodes[node].value = (int)s_array_count;
+    s_array_count += 1u;
+    const char *const name = text + env[0];
+    char fill = 'c';
+    unsigned int cell_from = body;
+    if ((length == 5u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "cases", .bytes = 5u}) == 0))
+    {
+        s_nodes[node].left = '{';
+        fill = 'l';
+    }
+    else if ((length == 6u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "dcases", .bytes = 6u}) == 0))
+    {
+        s_nodes[node].left = '{';
+        array->cell_style = LATEX_DISPLAY;
+        fill = 'l';
+    }
+    else if ((length == 7u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "pmatrix", .bytes = 7u}) == 0))
+    {
+        s_nodes[node].left = '(';
+        s_nodes[node].right = ')';
+    }
+    else if ((length == 7u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "bmatrix", .bytes = 7u}) == 0))
+    {
+        s_nodes[node].left = '[';
+        s_nodes[node].right = ']';
+    }
+    else if ((length == 7u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "Bmatrix", .bytes = 7u}) == 0))
+    {
+        s_nodes[node].left = '{';
+        s_nodes[node].right = '}';
+    }
+    else if ((length == 7u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "vmatrix", .bytes = 7u}) == 0))
+    {
+        s_nodes[node].left = '|';
+        s_nodes[node].right = '|';
+    }
+    else if ((length == 7u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "Vmatrix", .bytes = 7u}) == 0))
+    {
+        s_nodes[node].left = 0x2016u;
+        s_nodes[node].right = 0x2016u;
+    }
+    else if ((length == 11u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "smallmatrix", .bytes = 11u}) == 0))
+    {
+        array->cell_style = LATEX_SCRIPT;
+        array->gap = MATH_COLUMN_GAP / 2;
+    }
+    else if (((length == 7u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "aligned", .bytes = 7u}) == 0)) ||
+             ((length == 5u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "split", .bytes = 5u}) == 0)) ||
+             ((length == 9u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "alignedat", .bytes = 9u}) == 0)))
+    {
+        array->cell_style = LATEX_DISPLAY;
+        array->pairs = 1;
+        array->gap = 0;
+        if (length == 9u)
+        {
+            unsigned int skipped[2] = {0u, 0u};
+            const unsigned int arg = latex_blank_end(cell_from, end);
+            if ((arg < end) && (text[arg] == '{'))
+            {
+                skipped[1] = latex_group_end(arg, end);
+                cell_from = (skipped[1] < end) ? skipped[1] + 1u : end;
+            }
+        }
+    }
+    else if ((length == 8u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "gathered", .bytes = 8u}) == 0))
+    {
+        array->cell_style = LATEX_DISPLAY;
+    }
+    else if ((length == 5u) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "array", .bytes = 5u}) == 0))
+    {
+        // the column specification: l, c and r, and every other byte passed over
+        const unsigned int spec = latex_blank_end(cell_from, end);
+        if ((spec < end) && (text[spec] == '{'))
+        {
+            const unsigned int spec_end = latex_group_end(spec, end);
+            unsigned int column = 0u;
+            unsigned int walk = spec + 1u;
+            while ((walk < spec_end) && (column < MATH_COLUMNS))
+            {
+                walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                .at = walk, .size = spec_end, .set = "lcr");
+                if (walk < spec_end)
+                {
+                    array->align[column] = text[walk];
+                    column += 1u;
+                    walk += 1u;
+                }
+            }
+            cell_from = (spec_end < end) ? spec_end + 1u : end;
+        }
+    }
+    unsigned int rows[MATH_ROWS][2];
+    const unsigned int row_count = latex_rows(cell_from, end, rows, MATH_ROWS, 0);
+    unsigned int cols = 0u;
+    for (unsigned int row = 0u; row < row_count; row += 1u)
+    {
+        unsigned int cells[MATH_COLUMNS][2];
+        const unsigned int cell_count = latex_rows(rows[row][0], rows[row][1], cells, MATH_COLUMNS, 1);
+        cols = (cell_count > cols) ? cell_count : cols;
+    }
+    array->rows = row_count;
+    array->cols = cols;
+    for (unsigned int column = 0u; column < cols; column += 1u)
+    {
+        if (array->align[column] == '\0')
+        {
+            array->align[column] = array->pairs ? (((column % 2u) == 0u) ? 'r' : 'l') : fill;
+        }
+    }
+    for (unsigned int row = 0u; row < row_count; row += 1u)
+    {
+        unsigned int cells[MATH_COLUMNS][2];
+        const unsigned int cell_count = latex_rows(rows[row][0], rows[row][1], cells, MATH_COLUMNS, 1);
+        for (unsigned int column = 0u; column < cols; column += 1u)
+        {
+            const unsigned int cell = (column < cell_count) ? math_list(&(MathCtx){.from = cells[column][0],
+                                                                                   .to = cells[column][1],
+                                                                                   .alphabet = LATEX_MATH_DEFAULT,
+                                                                                   .depth = args->depth + 1u})
+                                                            : EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+            // the left of the second column of a pair starts a relation, as an empty atom before it sets
+            if (array->pairs && ((column % 2u) == 1u))
+            {
+                const unsigned int empty = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+                const unsigned int wrapped = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+                EMBED_CALL(math_append, MathCtx, .list = wrapped, .node = empty);
+                s_nodes[cell].kind_class = CLI_LATEX_ORD;
+                EMBED_CALL(math_append, MathCtx, .list = wrapped, .node = cell);
+                EMBED_CALL(math_append, MathCtx, .list = node, .node = wrapped);
+                continue;
+            }
+            EMBED_CALL(math_append, MathCtx, .list = node, .node = cell);
+        }
+    }
+    EMBED_CALL(math_append, MathCtx, .list = args->list, .node = node);
+    return past;
+}
+
+// the command whose backslash is at `from` read into the list `list`: the place past it and its arguments
+static unsigned int math_command_read(const MathCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int name = args->from + 1u;
+    const unsigned int name_end = latex_name_end(name, args->to);
+    const unsigned int length = name_end - name;
+    const unsigned int list = args->list;
+    if (length == 0u)
+    {
+        return name_end;
+    }
+    if (!ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)text[name]}))
+    {
+        const char byte = text[name];
+        int space = 0;
+        unsigned int code = (unsigned char)byte;
+        unsigned int kind_class = CLI_LATEX_ORD;
+        switch (byte)
+        {
+        case ',':
+            space = 3000;
+            break;
+        case ':':
+        case '>':
+            space = 4000;
+            break;
+        case ';':
+            space = 5000;
+            break;
+        case '!':
+            space = -3000;
+            break;
+        case ' ':
+            space = 6000;
+            break;
+        case '{':
+            kind_class = CLI_LATEX_OPEN;
+            break;
+        case '}':
+            kind_class = CLI_LATEX_CLOSE;
+            break;
+        case '|':
+            code = 0x2016u;
+            break;
+        case '\\':
+            return name_end;
+        default:
+            break;
+        }
+        const unsigned int node = (space != 0)
+                                      ? EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE)
+                                      : EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = kind_class);
+        s_nodes[node].value = space;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return name_end;
+    }
+    const MathCommand *const command = EMBED_CALL(math_command, MathCtx, .name = text + name, .length = length);
+    const int starred = (name_end < args->to) && (text[name_end] == '*');
+    unsigned int at = starred ? name_end + 1u : name_end;
+    const MathCtx reading = {.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth};
+    if (command == NULL)
+    {
+        unsigned int kind = CLI_LATEX_ORD;
+        unsigned int code = latex_symbol(text + name, length, &kind);
+        if (code == 0u)
+        {
+            // a name that the call does not know shows as its text, with a mark
+            const unsigned int shown = math_text(
+                &(MathCtx){.from = args->from, .to = name_end, .alphabet = LATEX_UPRIGHT, .depth = args->depth});
+            s_nodes[shown].flags |= MATH_UNKNOWN;
+            EMBED_CALL(math_append, MathCtx, .list = list, .node = shown);
+            return name_end;
+        }
+        if (EMBED_CALL(math_greek_small, MathCtx, .code = code) || ((code >= 0x391u) && (code <= 0x3A9u)) ||
+            (code == 0x2202u))
+        {
+            code = latex_letter_code(code, (args->alphabet == LATEX_MATH_DEFAULT)
+                                               ? (((code >= 0x391u) && (code <= 0x3A9u)) ? LATEX_UPRIGHT : LATEX_ITALIC)
+                                               : args->alphabet);
+        }
+        const unsigned int node = EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = kind);
+        if (kind == CLI_LATEX_OP)
+        {
+            // the integrals take their scripts beside them, and every other large operator over and under
+            const int integral = (code >= 0x222Bu) && (code <= 0x2233u);
+            s_nodes[node].flags |= MATH_LARGE | (integral ? MATH_NOLIMITS : MATH_LIMITS);
+        }
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return name_end;
+    }
+    unsigned int first = LATEX_NONE;
+    unsigned int second = LATEX_NONE;
+    switch (command->handler)
+    {
+    case MATH_DO_FRAC:
+    case MATH_DO_BINOM: {
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_FRAC);
+        at = math_argument(&reading, &first);
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &second);
+        s_nodes[node].part_a = first;
+        s_nodes[node].part_b = second;
+        s_nodes[node].value = (command->handler == MATH_DO_FRAC) ? MATH_RULE_FACE : 0;
+        if (command->handler == MATH_DO_BINOM)
+        {
+            s_nodes[node].left = '(';
+            s_nodes[node].right = ')';
+        }
+        if (command->value >= 0)
+        {
+            s_nodes[node].flags |= MATH_FORCED;
+            // a style is one of four
+            s_nodes[node].style = (unsigned int)command->value;
+        }
+        s_nodes[node].kind_class = (command->handler == MATH_DO_BINOM) ? MATH_INNER : CLI_LATEX_ORD;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_INFIX: {
+        // TeX's generalized fraction. The list read so far is its numerator, and the rest of the group is its
+        // denominator. Its value gives its rule: none, the face's, or 1 for a length that follows. Its class gives its
+        // delimiters: none, two that follow, or the pair of \choose, \brack or \brace
+        static const unsigned int s_pairs[5][2] = {{0u, 0u}, {0u, 0u}, {'(', ')'}, {'[', ']'}, {'{', '}'}};
+        unsigned int left = s_pairs[command->kind_class % 5u][0];
+        unsigned int right = s_pairs[command->kind_class % 5u][1];
+        if (command->kind_class == 1u)
+        {
+            at = math_delimiter(&reading, &left);
+            at = math_delimiter(
+                &(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth}, &right);
+        }
+        int rule = command->value;
+        if (rule == 1)
+        {
+            // a length is a number, then a unit of two letters or a named length
+            const unsigned int start = latex_blank_end(at, args->to);
+            const unsigned int digits =
+                (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = start,
+                                         .size = args->to, .set = "+-0123456789.,");
+            const unsigned int unit = latex_blank_end(digits, args->to);
+            const unsigned int unit_end = ((unit < args->to) && (text[unit] == '\\'))
+                                              ? latex_name_end(unit + 1u, args->to)
+                                              : (((unit + 2u) <= args->to) ? unit + 2u : args->to);
+            rule = latex_length_read(start, unit_end);
+            rule = (rule > 0) ? rule : 0;
+            at = unit_end;
+        }
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_FRAC);
+        const unsigned int numerator = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+        if ((node == 0u) || (numerator == 0u))
+        {
+            return args->to;
+        }
+        s_nodes[numerator].first = s_nodes[list].first;
+        s_nodes[numerator].last = s_nodes[list].last;
+        s_nodes[list].first = LATEX_NONE;
+        s_nodes[list].last = LATEX_NONE;
+        s_nodes[node].part_a = numerator;
+        s_nodes[node].part_b =
+            math_list(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth + 1u});
+        s_nodes[node].value = rule;
+        s_nodes[node].left = left;
+        s_nodes[node].right = right;
+        s_nodes[node].kind_class = ((left != 0u) || (right != 0u)) ? MATH_INNER : CLI_LATEX_ORD;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return args->to;
+    }
+    case MATH_DO_GENFRAC: {
+        // amsmath's \genfrac: its two delimiters, its rule's thickness, its style, then its two parts. An empty
+        // thickness takes the face's, and an empty style keeps the style of the place
+        unsigned int groups[4][2] = {{0u, 0u}, {0u, 0u}, {0u, 0u}, {0u, 0u}};
+        for (unsigned int group = 0u; group < 4u; group += 1u)
+        {
+            const unsigned int open = latex_blank_end(at, args->to);
+            if ((open >= args->to) || (text[open] != '{'))
+            {
+                break;
+            }
+            const unsigned int close = latex_group_end(open, args->to);
+            groups[group][0] = latex_blank_end(open + 1u, close);
+            groups[group][1] = close;
+            at = (close < args->to) ? close + 1u : args->to;
+        }
+        unsigned int left = 0u;
+        unsigned int right = 0u;
+        (void)math_delimiter(&(MathCtx){.from = groups[0][0], .to = groups[0][1]}, &left);
+        (void)math_delimiter(&(MathCtx){.from = groups[1][0], .to = groups[1][1]}, &right);
+        int rule = MATH_RULE_FACE;
+        if (groups[2][0] < groups[2][1])
+        {
+            rule = latex_length_read(groups[2][0], groups[2][1]);
+            rule = (rule > 0) ? rule : 0;
+        }
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_FRAC);
+        if (groups[3][0] < groups[3][1])
+        {
+            unsigned long long end = groups[3][0];
+            const unsigned long long style = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
+                                                        .at = groups[3][0], .size = groups[3][1], .end = &end);
+            s_nodes[node].flags |= MATH_FORCED;
+            // a style is one of four
+            s_nodes[node].style = (style <= LATEX_SCRIPTSCRIPT) ? (unsigned int)style : LATEX_SCRIPTSCRIPT;
+        }
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &first);
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &second);
+        s_nodes[node].part_a = first;
+        s_nodes[node].part_b = second;
+        s_nodes[node].value = rule;
+        s_nodes[node].left = left;
+        s_nodes[node].right = right;
+        s_nodes[node].kind_class = ((left != 0u) || (right != 0u)) ? MATH_INNER : CLI_LATEX_ORD;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_SQRT: {
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_SQRT);
+        at = math_option(&reading, &second);
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &first);
+        s_nodes[node].part_a = first;
+        s_nodes[node].part_b = second;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_LEFT: {
+        unsigned int left = 0u;
+        at = math_delimiter(&reading, &left);
+        // the body runs to the \right that pairs with this \left
+        unsigned int depth = 1u;
+        unsigned int walk = at;
+        unsigned int body_end = args->to;
+        // the walk ends at the end of the text, or where the depth comes to 0
+        while ((walk < args->to) && (depth != 0u))
+        {
+            walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = walk,
+                                            .size = args->to, .set = "\\");
+            if (walk >= args->to)
+            {
+                break;
+            }
+            const unsigned int word_end = latex_name_end(walk + 1u, args->to);
+            const unsigned int word = word_end - (walk + 1u);
+            if ((word == 4u) && (memor.cmp(&(MemoriaCfg){.src = text + walk + 1u, .other = "left", .bytes = 4u}) == 0))
+            {
+                depth += 1u;
+            }
+            else if ((word == 5u) &&
+                     (memor.cmp(&(MemoriaCfg){.src = text + walk + 1u, .other = "right", .bytes = 5u}) == 0))
+            {
+                depth -= 1u;
+                body_end = (depth == 0u) ? walk : body_end;
+            }
+            walk = word_end;
+        }
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_FENCE);
+        s_nodes[node].part_a =
+            math_list(&(MathCtx){.from = at, .to = body_end, .alphabet = args->alphabet, .depth = args->depth + 1u});
+        s_nodes[node].left = left;
+        s_nodes[node].kind_class = MATH_INNER;
+        unsigned int right = 0u;
+        at = (body_end < args->to)
+                 ? math_delimiter(&(MathCtx){.from = latex_name_end(body_end + 1u, args->to), .to = args->to}, &right)
+                 : args->to;
+        s_nodes[node].right = right;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_RIGHT: {
+        unsigned int skipped = 0u;
+        return math_delimiter(&reading, &skipped);
+    }
+    case MATH_DO_MIDDLE: {
+        unsigned int code = 0u;
+        at = math_delimiter(&reading, &code);
+        const unsigned int node = EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = CLI_LATEX_REL);
+        s_nodes[node].flags |= MATH_SCALED;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_BIG: {
+        unsigned int code = 0u;
+        at = math_delimiter(&reading, &code);
+        const unsigned int node = EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = command->kind_class);
+        s_nodes[node].flags |= MATH_SCALED;
+        s_nodes[node].value = command->value;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_ALPHABET:
+        // an alphabet is one of fifteen
+        at = math_argument(
+            &(MathCtx){.from = at, .to = args->to, .alphabet = (unsigned int)command->value, .depth = args->depth},
+            &first);
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        return at;
+    case MATH_DO_TEXT:
+    case MATH_DO_OPERATOR: {
+        unsigned int range[2] = {at, at};
+        const unsigned int open = latex_blank_end(at, args->to);
+        if ((open < args->to) && (text[open] == '{'))
+        {
+            range[0] = open + 1u;
+            range[1] = latex_group_end(open, args->to);
+            at = (range[1] < args->to) ? range[1] + 1u : args->to;
+        }
+        const unsigned int node =
+            (command->handler == MATH_DO_TEXT)
+                ? math_text(&(MathCtx){
+                      .from = range[0], .to = range[1], .alphabet = (unsigned int)command->value, .depth = args->depth})
+                : math_operator(&(MathCtx){.from = range[0], .to = range[1], .depth = args->depth});
+        if ((command->handler == MATH_DO_OPERATOR) && starred)
+        {
+            s_nodes[node].flags |= MATH_LIMITS;
+        }
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_FUNCTION: {
+        const unsigned int node = math_operator(&(MathCtx){.from = name, .to = name_end, .depth = args->depth});
+        s_nodes[node].flags |= (command->value != 0) ? MATH_LIMITS : 0u;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return name_end;
+    }
+    case MATH_DO_ACCENT: {
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_ACCENT);
+        at = math_argument(&reading, &first);
+        s_nodes[node].part_a = first;
+        // An accent's character is a code point. The class of its command is 1 for a wide accent. It is 2 for an
+        // arrow that grows across over its base, and 3 for one under its base
+        s_nodes[node].code = (unsigned int)command->value;
+        static const unsigned int s_accent_flags[4] = {0u, MATH_WIDE, MATH_STRETCH, MATH_STRETCH | MATH_UNDER};
+        s_nodes[node].flags |= s_accent_flags[command->kind_class & 3u];
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_OVERLINE:
+    case MATH_DO_UNDERLINE: {
+        const unsigned int node = EMBED_CALL(
+            math_node, MathCtx, .node = (command->handler == MATH_DO_OVERLINE) ? MATH_OVERLINE : MATH_UNDERLINE);
+        at = math_argument(&reading, &first);
+        s_nodes[node].part_a = first;
+        // A brace over or under its base is a large operator. Its scripts go over or under it in every style, as
+        // \overbrace and \underbrace set them
+        if (command->value != 0)
+        {
+            // a brace's character is a code point
+            s_nodes[node].code = (unsigned int)command->value;
+            s_nodes[node].kind_class = CLI_LATEX_OP;
+            s_nodes[node].flags |= MATH_ALWAYS;
+        }
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_XARROW: {
+        // An arrow of amsmath that grows across to hold its text over it and its optional text under it. It is a
+        // relation, and its texts go over and under it in every style
+        at = math_option(&reading, &second);
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &first);
+        const unsigned int node =
+            EMBED_CALL(math_glyph, MathCtx, .code = (unsigned int)command->value, .kind_class = command->kind_class);
+        s_nodes[node].flags |= MATH_STRETCH | MATH_ALWAYS;
+        s_nodes[node].sup = ((first != LATEX_NONE) && (s_nodes[first].first != LATEX_NONE)) ? first : LATEX_NONE;
+        s_nodes[node].sub = ((second != LATEX_NONE) && (s_nodes[second].first != LATEX_NONE)) ? second : LATEX_NONE;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_STACK: {
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_STACK);
+        at = math_argument(&reading, &first);
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &second);
+        s_nodes[node].part_a = first;
+        s_nodes[node].part_b = second;
+        // the flags of a stack are one bit
+        s_nodes[node].flags |= (unsigned int)command->value;
+        s_nodes[node].kind_class = command->kind_class;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_SPACE: {
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+        s_nodes[node].value = command->value;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return name_end;
+    }
+    case MATH_DO_HSPACE: {
+        unsigned int range[2] = {at, at};
+        const unsigned int open = latex_blank_end(at, args->to);
+        if ((open < args->to) && (text[open] == '{'))
+        {
+            range[0] = open + 1u;
+            range[1] = latex_group_end(open, args->to);
+            at = (range[1] < args->to) ? range[1] + 1u : args->to;
+        }
+        unsigned long long end = range[0];
+        const unsigned long long whole =
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = range[0], .size = range[1], .end = &end);
+        // a space's measure is a few ems, in eighteenths
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+        s_nodes[node].value = (int)(whole * 18000ULL);
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    case MATH_DO_LIMITS:
+        if (s_nodes[list].last != LATEX_NONE)
+        {
+            MathNode *const last = &s_nodes[s_nodes[list].last];
+            last->flags = (last->flags & ~(MATH_LIMITS | MATH_NOLIMITS | MATH_ALWAYS)) | (unsigned int)command->value;
+        }
+        return name_end;
+    case MATH_DO_STYLE: {
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_STYLE);
+        // a style is one of four
+        s_nodes[node].style = (unsigned int)command->value;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return name_end;
+    }
+    case MATH_DO_SKIP: {
+        unsigned int skipped = LATEX_NONE;
+        const unsigned int open = latex_blank_end(at, args->to);
+        if ((open < args->to) && (text[open] == '{'))
+        {
+            const unsigned int close = latex_group_end(open, args->to);
+            return (close < args->to) ? close + 1u : args->to;
+        }
+        (void)skipped;
+        return at;
+    }
+    case MATH_DO_COLOR: {
+        const unsigned int open = latex_blank_end(at, args->to);
+        if ((open < args->to) && (text[open] == '{'))
+        {
+            const unsigned int close = latex_group_end(open, args->to);
+            at = (close < args->to) ? close + 1u : args->to;
+        }
+        at = math_argument(&(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth},
+                           &first);
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        return at;
+    }
+    case MATH_DO_CLASS:
+        // \mathbin, \mathrel and the others set their argument as one atom of their class
+        at = math_argument(&reading, &first);
+        s_nodes[first].kind_class = command->kind_class;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        return at;
+    case MATH_DO_MOD: {
+        // The word mod is the name less its first letter. The command \bmod sets it as a binary operator. The command
+        // \pmod sets a quad, then the word and its argument in parentheses
+        const unsigned int word = math_operator(&(MathCtx){.from = name + 1u, .to = name_end, .depth = args->depth});
+        if (command->value == 0)
+        {
+            s_nodes[word].kind_class = CLI_LATEX_BIN;
+            EMBED_CALL(math_append, MathCtx, .list = list, .node = word);
+            return name_end;
+        }
+        at = math_argument(&reading, &first);
+        const unsigned int quad = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+        s_nodes[quad].value = 18000;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = quad);
+        EMBED_CALL(math_append, MathCtx, .list = list,
+                   .node = EMBED_CALL(math_glyph, MathCtx, .code = '(', .kind_class = CLI_LATEX_OPEN));
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = word);
+        const unsigned int gap = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+        s_nodes[gap].value = 6000;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = gap);
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        EMBED_CALL(math_append, MathCtx, .list = list,
+                   .node = EMBED_CALL(math_glyph, MathCtx, .code = ')', .kind_class = CLI_LATEX_CLOSE));
+        return at;
+    }
+    case MATH_DO_PHANTOM:
+        at = math_argument(&reading, &first);
+        s_nodes[first].flags |= MATH_HIDDEN;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = first);
+        return at;
+    case MATH_DO_NOT: {
+        const unsigned int slash = EMBED_CALL(math_glyph, MathCtx, .code = '/', .kind_class = CLI_LATEX_REL);
+        s_nodes[slash].flags |= MATH_SCALED;
+        s_nodes[slash].value = -1;
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = slash);
+        return name_end;
+    }
+    case MATH_DO_BEGIN:
+        return math_environment(&(MathCtx){.from = at, .to = args->to, .list = list, .depth = args->depth});
+    case MATH_DO_GLYPH:
+        // a glyph's character is a code point
+        EMBED_CALL(math_append, MathCtx, .list = list,
+                   .node = EMBED_CALL(math_glyph, MathCtx, .code = (unsigned int)command->value,
+                                      .kind_class = command->kind_class));
+        return name_end;
+    case MATH_DO_SPACED:
+    case MATH_DO_COLON: {
+        // amsmath sets an arrow of \implies between two thick spaces, as \; X \;. It sets \colon as an ordinary
+        // colon with 2mu before it and 6mu after it
+        const int colon = command->handler == MATH_DO_COLON;
+        const int spaces[3] = {colon ? 2000 : 5000, 0, colon ? 6000 : 5000};
+        for (unsigned int part = 0u; part < 3u; part += 1u)
+        {
+            const unsigned int node = (part == 1u)
+                                          ? EMBED_CALL(math_glyph, MathCtx, .code = (unsigned int)command->value,
+                                                       .kind_class = command->kind_class)
+                                          : EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+            if ((part != 1u) && (node != 0u))
+            {
+                s_nodes[node].value = spaces[part];
+            }
+            EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        }
+        return name_end;
+    }
+    case MATH_DO_REF: {
+        unsigned int range[2] = {at, at};
+        const unsigned int open = latex_blank_end(at, args->to);
+        if ((open < args->to) && (text[open] == '{'))
+        {
+            range[0] = open + 1u;
+            range[1] = latex_group_end(open, args->to);
+            at = (range[1] < args->to) ? range[1] + 1u : args->to;
+        }
+        const char *const value = latex_label_value(text + range[0], range[1] - range[0]);
+        const char *const shown = (value != NULL) ? value : "??";
+        const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+        if (command->value != 0)
+        {
+            EMBED_CALL(math_append, MathCtx, .list = node,
+                       .node = EMBED_CALL(math_glyph, MathCtx, .code = '(', .kind_class = CLI_LATEX_ORD));
+        }
+        for (unsigned int walk = 0u; (walk < LATEX_NUMBER) && (shown[walk] != '\0'); walk += 1u)
+        {
+            EMBED_CALL(math_append, MathCtx, .list = node,
+                       .node = EMBED_CALL(math_glyph, MathCtx, .code = (unsigned char)shown[walk],
+                                          .kind_class = CLI_LATEX_ORD));
+        }
+        if (command->value != 0)
+        {
+            EMBED_CALL(math_append, MathCtx, .list = node,
+                       .node = EMBED_CALL(math_glyph, MathCtx, .code = ')', .kind_class = CLI_LATEX_ORD));
+        }
+        EMBED_CALL(math_append, MathCtx, .list = list, .node = node);
+        return at;
+    }
+    default:
+        return name_end;
+    }
+}
+
+// the scripts of the last node of `list` read from `from`, a superscript where `code` is '^': the place past it
+static unsigned int math_script(const MathCtx *args)
+{
+    const MathNode *const list = &s_nodes[args->list];
+    unsigned int target = list->last;
+    if ((target == LATEX_NONE) || (s_nodes[target].kind == MATH_STYLE) || (s_nodes[target].kind == MATH_SPACE))
+    {
+        target = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+        EMBED_CALL(math_append, MathCtx, .list = args->list, .node = target);
+    }
+    unsigned int script = LATEX_NONE;
+    const unsigned int at = math_argument(
+        &(MathCtx){.from = args->from, .to = args->to, .alphabet = args->alphabet, .depth = args->depth}, &script);
+    if (target == 0u)
+    {
+        return at;
+    }
+    if (args->code == '^')
+    {
+        if (s_nodes[target].sup == LATEX_NONE)
+        {
+            s_nodes[target].sup = script;
+        }
+        else
+        {
+            EMBED_CALL(math_append, MathCtx, .list = s_nodes[target].sup, .node = script);
+        }
+    }
+    else if (s_nodes[target].sub == LATEX_NONE)
+    {
+        s_nodes[target].sub = script;
+    }
+    return at;
+}
+
+// the formula from `from` to before `to` read as a list in `alphabet`, `depth` lists deep: the list
+static unsigned int math_list(const MathCtx *args)
+{
+    const char *const text = s_cli_latex.text;
+    const unsigned int list = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+    if (args->depth >= LATEX_DEPTH)
+    {
+        return list;
+    }
+    unsigned int at = args->from;
+    while (at < args->to)
+    {
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                      .size = args->to, .set = " \t\n\x1f");
+        if (at >= args->to)
+        {
+            break;
+        }
+        const char byte = text[at];
+        if (byte == '{')
+        {
+            const unsigned int close = latex_group_end(at, args->to);
+            EMBED_CALL(math_append, MathCtx, .list = list,
+                       .node = math_list(&(MathCtx){
+                           .from = at + 1u, .to = close, .alphabet = args->alphabet, .depth = args->depth + 1u}));
+            at = (close < args->to) ? close + 1u : args->to;
+        }
+        else if ((byte == '}') || (byte == '&') || (byte == '$'))
+        {
+            at += 1u;
+        }
+        else if ((byte == '^') || (byte == '_'))
+        {
+            at = math_script(&(MathCtx){.from = at + 1u,
+                                        .to = args->to,
+                                        .alphabet = args->alphabet,
+                                        .depth = args->depth,
+                                        .list = list,
+                                        .code = (unsigned char)byte});
+        }
+        else if (byte == '\'')
+        {
+            const unsigned int run = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
+                                                              .text = text, .at = at, .size = args->to, .set = "'");
+            unsigned int target = s_nodes[list].last;
+            if (target == LATEX_NONE)
+            {
+                target = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+                EMBED_CALL(math_append, MathCtx, .list = list, .node = target);
+            }
+            if ((target != 0u) && (s_nodes[target].sup == LATEX_NONE))
+            {
+                s_nodes[target].sup = EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+            }
+            for (unsigned int prime = at; prime < run; prime += 1u)
+            {
+                EMBED_CALL(math_append, MathCtx, .list = (target != 0u) ? s_nodes[target].sup : 0u,
+                           .node = EMBED_CALL(math_glyph, MathCtx, .code = 0x2032u, .kind_class = CLI_LATEX_ORD));
+            }
+            at = run;
+        }
+        else if (byte == '~')
+        {
+            const unsigned int space = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
+            s_nodes[space].value = 6000;
+            EMBED_CALL(math_append, MathCtx, .list = list, .node = space);
+            at += 1u;
+        }
+        else if (byte == '\\')
+        {
+            at = math_command_read(
+                &(MathCtx){.from = at, .to = args->to, .alphabet = args->alphabet, .depth = args->depth, .list = list});
+        }
+        else
+        {
+            unsigned long long bytes = 1ULL;
+            const unsigned int code =
+                EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .at = at, .size = args->to, .length = &bytes);
+            EMBED_CALL(math_append, MathCtx, .list = list,
+                       .node = EMBED_CALL(math_character, MathCtx, .code = code, .alphabet = args->alphabet));
+            // a character is at max four bytes
+            at += (unsigned int)bytes;
+        }
+    }
+    return list;
+}
+
+// LaTeX's math sizes, as \DeclareMathSizes gives them for the sizes of the classes, in hundredths of a point. A row
+// holds a text size, then its script size and its scriptscript size. The rows go in the order of their text sizes
+static const unsigned int s_math_sizes[12][3] = {{500u, 500u, 500u},    {600u, 500u, 500u},    {700u, 500u, 500u},
+                                                 {800u, 600u, 500u},    {900u, 600u, 500u},    {1000u, 700u, 500u},
+                                                 {1095u, 800u, 600u},   {1200u, 800u, 600u},   {1440u, 1000u, 700u},
+                                                 {1728u, 1200u, 1000u}, {2074u, 1440u, 1200u}, {2488u, 2074u, 1440u}};
+
+// The em of `style` in pixels for a body of `size`. It is the body's in display and text style. Under unicode-math the
+// math face gives the script sizes of the size that it declared. Else LaTeX's table gives them. A size that the table
+// does not hold takes seven tenths of it and half of it, as \defaultscriptratio and \defaultscriptscriptratio give them
+EMBED_INLINE unsigned int math_size(const MathCtx *args)
+{
+    if (args->style <= LATEX_TEXT)
+    {
+        return args->size;
+    }
+    const int script = args->style == LATEX_SCRIPT;
+    if ((s_cli_latex.math_face_size != 0u) && (args->size == s_cli_latex.math_face_size))
+    {
+        const unsigned int percent =
+            (unsigned int)(script ? CLI_LATEX_SCRIPT_PERCENT_SCALE_DOWN : CLI_LATEX_SCRIPT_SCRIPT_PERCENT_SCALE_DOWN);
+        const unsigned int scaled = ((args->size * percent) + 50u) / 100u;
+        return (scaled > 0u) ? scaled : 1u;
+    }
+    unsigned int low = 0u;
+    unsigned int high = 12u;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (s_math_sizes[middle][0] == args->size)
+        {
+            return s_math_sizes[middle][script ? 1u : 2u];
+        }
+        low = (s_math_sizes[middle][0] < args->size) ? middle + 1u : low;
+        high = (s_math_sizes[middle][0] > args->size) ? middle : high;
+    }
+    const unsigned int scaled = script ? (args->size * 7u + 5u) / 10u : (args->size + 1u) / 2u;
+    return (scaled > 0u) ? scaled : 1u;
+}
+
+// `thousandths` of the em of a size of `size` pixels, in thousandths of a pixel
+EMBED_INLINE int math_em(const MathCtx *args)
+{
+    return (int)((long long)args->x * (long long)args->size);
+}
+
+// the style of the scripts of a node in `style`, and of a fraction's parts
+EMBED_INLINE unsigned int math_script_style(const MathCtx *args)
+{
+    return (args->style <= LATEX_TEXT) ? LATEX_SCRIPT : LATEX_SCRIPTSCRIPT;
+}
+
+EMBED_INLINE unsigned int math_fraction_style(const MathCtx *args)
+{
+    return (args->style == LATEX_DISPLAY) ? LATEX_TEXT
+                                          : ((args->style == LATEX_TEXT) ? LATEX_SCRIPT : LATEX_SCRIPTSCRIPT);
+}
+
+static void math_measure(const MathCtx *args);
+
+// The kerns of the character `code`, NULL where it has none. A search by halves finds them
+static const CliLatexKern *math_kern_row(unsigned int code)
+{
+    unsigned int low = 0u;
+    unsigned int high = CLI_LATEX_KERNS;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const unsigned int found = g_cli_latex_kerns[middle].code;
+        if (found == code)
+        {
+            return &g_cli_latex_kerns[middle];
+        }
+        if (found < code)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return NULL;
+}
+
+// The construction of the character `code` that grows up where `vertical` is 1, and across where it is 0. NULL where
+// it has none. A search by halves finds it
+static const CliLatexConstruction *math_construction(unsigned int code, unsigned int vertical)
+{
+    unsigned int low = 0u;
+    unsigned int high = CLI_LATEX_CONSTRUCTIONS;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const unsigned int found = g_cli_latex_constructions[middle].code;
+        if (found == code)
+        {
+            const CliLatexConstruction *const row = &g_cli_latex_constructions[middle];
+            return (row->vertical == vertical) ? row : NULL;
+        }
+        if (found < code)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return NULL;
+}
+
+// The kern of the character `code` at its corner `corner`, at an em of `size` pixels. A script's edge `height`
+// thousandths of a pixel above the glyph's baseline takes the kern of its band. A character with no kerns takes 0
+static int math_kern(unsigned int code, unsigned int corner, int height, unsigned int size)
+{
+    const CliLatexKern *const row = math_kern_row(code);
+    if (row == NULL)
+    {
+        return 0;
+    }
+    const int *const heights = row->height[corner];
+    const unsigned int band = (height < heights[0] * (int)size) ? 0u : ((height < heights[1] * (int)size) ? 1u : 2u);
+    return row->kern[corner][band] * (int)size;
+}
+
+// the character that draws the glyph node `node`: the size that it grew to, its own, or 0 where its pieces draw it
+static unsigned int math_drawn(const MathNode *node)
+{
+    if (node->drawn == LATEX_NONE)
+    {
+        return 0u;
+    }
+    return (node->drawn != 0u) ? node->drawn : node->code;
+}
+
+// the italic correction of the glyph node `node` in thousandths of a pixel, 0 where its pieces draw it
+static int math_italic(const MathNode *node)
+{
+    const CliLatexMetric *const metric = latex_metric(math_drawn(node));
+    return (metric != NULL) ? metric->italic * (int)node->size : 0;
+}
+
+// The glyph of the script `node` where the script is only one glyph, at its em in `size_out`. 0 where it is
+// not
+static unsigned int math_script_glyph(const MathNode *node, unsigned int *size_out)
+{
+    const MathNode *one = node;
+    if ((node->kind == MATH_LIST) && (node->first != LATEX_NONE) && (s_nodes[node->first].next == LATEX_NONE))
+    {
+        one = &s_nodes[node->first];
+    }
+    if ((one->kind != MATH_GLYPH) || (one->sub != LATEX_NONE) || (one->sup != LATEX_NONE))
+    {
+        return 0u;
+    }
+    *size_out = one->size;
+    return math_drawn(one);
+}
+
+// The height of a delimiter that covers `half` thousandths of a pixel above and below the axis. Its em is `size`
+// pixels. TeX's \delimiterfactor and \delimitershortfall ask it
+static int math_delimiter_need(int half, unsigned int size)
+{
+    const int by_factor = (int)(((long long)2 * half * MATH_DELIMITER_FACTOR) / 1000LL);
+    const int by_short = (2 * half) - EMBED_CALL(math_em, MathCtx, .x = MATH_DELIMITER_SHORT, .size = size);
+    return (by_factor > by_short) ? by_factor : by_short;
+}
+
+// The glyph node `node` built of the pieces of `row` to cover `need` thousandths of a pixel, at an em of `size`
+// pixels. Each extender repeats as few times as the need asks. Two pieces overlap by the same length: at least the
+// face's least overlap, and at most the shorter of the two connectors. The pieces go from 0 up, or from 0 across, as
+// the node's children
+static void math_assembled(unsigned int node_at, const CliLatexConstruction *row, unsigned int size, int need,
+                           unsigned int vertical)
+{
+    const CliLatexPart *const parts = &g_cli_latex_parts[row->part];
+    const int least = CLI_LATEX_MIN_CONNECTOR_OVERLAP * (int)size;
+    long long fixed_length = 0LL;
+    long long extender_length = 0LL;
+    unsigned int fixed = 0u;
+    unsigned int extenders = 0u;
+    for (unsigned int at = 0u; at < row->parts; at += 1u)
+    {
+        const long long full = (long long)parts[at].full * (long long)size;
+        fixed_length += (parts[at].extender != 0u) ? 0LL : full;
+        extender_length += (parts[at].extender != 0u) ? full : 0LL;
+        fixed += (parts[at].extender != 0u) ? 0u : 1u;
+        extenders += (parts[at].extender != 0u) ? 1u : 0u;
+    }
+    // the fewest repeats of each extender whose pieces at the least overlap cover the need
+    unsigned int repeats = (fixed == 0u) ? 1u : 0u;
+    while ((extenders != 0u) && (fixed + (extenders * (repeats + 1u)) <= MATH_PIECES))
+    {
+        const unsigned int count = fixed + (extenders * repeats);
+        const long long length =
+            fixed_length + (extender_length * repeats) - ((long long)least * (long long)(count - 1u));
+        if (length >= need)
+        {
+            break;
+        }
+        repeats += 1u;
+    }
+    const unsigned int count = fixed + (extenders * repeats);
+    // the most that a joint overlaps is the shortest connector at any joint
+    long long most = 0x7fffffffLL;
+    int last_end = -1;
+    for (unsigned int at = 0u; at < row->parts; at += 1u)
+    {
+        const unsigned int times = (parts[at].extender != 0u) ? repeats : 1u;
+        for (unsigned int time = 0u; time < times; time += 1u)
+        {
+            if (last_end >= 0)
+            {
+                const int joint = (last_end < parts[at].start) ? last_end : parts[at].start;
+                most = ((long long)joint * (long long)size < most) ? (long long)joint * (long long)size : most;
+            }
+            last_end = parts[at].end;
+        }
+    }
+    const long long whole = fixed_length + (extender_length * repeats);
+    long long overlap = (count > 1u) ? (whole - need) / (long long)(count - 1u) : 0LL;
+    overlap = (overlap > most) ? most : overlap;
+    overlap = (overlap < least) ? least : overlap;
+    MathNode *const node = &s_nodes[node_at];
+    node->drawn = LATEX_NONE;
+    long long place = 0LL;
+    int across = 0;
+    int top = 0;
+    int foot = 0;
+    for (unsigned int at = 0u; at < row->parts; at += 1u)
+    {
+        const unsigned int times = (parts[at].extender != 0u) ? repeats : 1u;
+        const CliLatexMetric *const metric = latex_metric(parts[at].code);
+        const int piece_top = (metric != NULL) ? metric->top : 0;
+        const int piece_foot = (metric != NULL) ? metric->foot : 0;
+        for (unsigned int time = 0u; time < times; time += 1u)
+        {
+            const unsigned int piece =
+                EMBED_CALL(math_glyph, MathCtx, .code = parts[at].code, .kind_class = CLI_LATEX_ORD);
+            if (piece == 0u)
+            {
+                break;
+            }
+            MathNode *const made = &s_nodes[piece];
+            made->size = size;
+            made->width = latex_advance(parts[at].code, size);
+            // a place along the symbol is below its need, a few thousand pixels at most
+            made->dx = (vertical != 0u) ? 0 : (int)place;
+            made->dy = (vertical != 0u) ? (int)place - (piece_foot * (int)size) : 0;
+            across = (made->width > across) ? made->width : across;
+            top = (piece_top > top) ? piece_top : top;
+            foot = (piece_foot < foot) ? piece_foot : foot;
+            EMBED_CALL(math_append, MathCtx, .list = node_at, .node = piece);
+            place += ((long long)parts[at].full * (long long)size) - overlap;
+        }
+    }
+    // the length of the pieces is the place past the last, with its overlap given back
+    const int length = (int)(place + overlap);
+    node->width = (vertical != 0u) ? across : length;
+    node->height = (vertical != 0u) ? length : top * (int)size;
+    node->depth = (vertical != 0u) ? 0 : -foot * (int)size;
+}
+
+// The glyph node `node` grown to cover `need` thousandths of a pixel at an em of `size` pixels, as `grow` names. It
+// grows up where `vertical` is 1 and across where it is 0. A symbol with no construction keeps its own glyph. The
+// node's box is that of the glyph that draws it, or that of its pieces
+static void math_grow(unsigned int node_at, unsigned int size, int need, unsigned int vertical, unsigned int grow)
+{
+    // node 0 is the root list, and a full table gives it in place of a new node
+    if (node_at == 0u)
+    {
+        return;
+    }
+    MathNode *const node = &s_nodes[node_at];
+    node->size = size;
+    node->first = LATEX_NONE;
+    node->last = LATEX_NONE;
+    node->ox = 0;
+    node->oy = 0;
+    const CliLatexConstruction *const row = math_construction(node->code, vertical);
+    unsigned int chosen = node->code;
+    if (row != NULL)
+    {
+        const CliLatexVariant *const sizes = &g_cli_latex_variants[row->variant];
+        unsigned int at = 0u;
+        if (grow == MATH_GROW_WITHIN)
+        {
+            // the sizes go from the smallest. Thus the last within the need is the largest
+            while ((at + 1u < row->variants) && (sizes[at + 1u].measure * (int)size <= need))
+            {
+                at += 1u;
+            }
+        }
+        else
+        {
+            while ((at + 1u < row->variants) && (sizes[at].measure * (int)size < need))
+            {
+                at += 1u;
+            }
+        }
+        if ((grow == MATH_GROW_COVER) && (row->parts != 0u) && (sizes[at].measure * (int)size < need))
+        {
+            math_assembled(node_at, row, size, need, vertical);
+            return;
+        }
+        chosen = sizes[at].code;
+    }
+    const CliLatexMetric *const metric = latex_metric(chosen);
+    node->drawn = chosen;
+    node->width = latex_advance(chosen, size);
+    node->height = ((metric != NULL) ? metric->top : 700) * (int)size;
+    node->depth = -((metric != NULL) ? metric->foot : 0) * (int)size;
+}
+
+// The glyph node `node` moved up or down so that its box centers on the axis, at an em of `size` pixels
+static void math_centered(MathNode *node, unsigned int size)
+{
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
+    const int shift = axis - ((node->height - node->depth) / 2);
+    node->oy += shift;
+    node->height += shift;
+    node->depth -= shift;
+}
+
+// The glyph node `node` sized: its em, its advance, and its ink above and below its baseline. A large operator takes
+// its first size as tall as the face's DisplayOperatorMinHeight in display style. A delimiter of \big and its kin
+// covers `value` thousandths of an em, as TeX's delimiter rule asks. One that \middle sets covers what its pair holds,
+// and the slash of \not takes no room. A large operator and a sized delimiter center on the axis
+static void math_glyph_measure(const MathCtx *args)
+{
+    MathNode *const node = &s_nodes[args->node];
+    const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = args->style, .size = args->size);
+    const int large = (node->flags & MATH_LARGE) != 0u;
+    const int scaled = (node->flags & MATH_SCALED) != 0u;
+    if (large && (args->style == LATEX_DISPLAY))
+    {
+        math_grow(args->node, size, CLI_LATEX_DISPLAY_OPERATOR_MIN_HEIGHT * (int)size, 1u, MATH_GROW_SIZES);
+    }
+    else if (scaled && (node->value > 0))
+    {
+        // a delimiter's height is a few ems, in thousandths
+        const int asked = node->value * (int)size;
+        math_grow(args->node, size, math_delimiter_need(asked / 2, size), 1u, MATH_GROW_COVER);
+    }
+    else
+    {
+        math_grow(args->node, size, 0, 1u, MATH_GROW_SIZES);
+    }
+    node->width = (scaled && (node->value < 0)) ? 0 : node->width;
+    if ((large || scaled) && (node->value >= 0))
+    {
+        math_centered(node, size);
+    }
+}
+
+// the scripts of `node` in `style` put beside it, or over and under it where it takes limits
+static void math_scripts(const MathCtx *args)
+{
+    MathNode *const node = &s_nodes[args->node];
+    if ((node->sub == LATEX_NONE) && (node->sup == LATEX_NONE))
+    {
+        return;
+    }
+    const unsigned int style = args->style;
+    const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = style, .size = args->size);
+    const unsigned int script_style = EMBED_CALL(math_script_style, MathCtx, .style = style);
+    const unsigned int script_size = EMBED_CALL(math_size, MathCtx, .style = script_style, .size = args->size);
+    MathNode *const sub = (node->sub != LATEX_NONE) ? &s_nodes[node->sub] : NULL;
+    MathNode *const sup = (node->sup != LATEX_NONE) ? &s_nodes[node->sup] : NULL;
+    if (sub != NULL)
+    {
+        math_measure(&(MathCtx){.node = node->sub, .style = script_style, .cramped = 1u, .size = args->size});
+    }
+    if (sup != NULL)
+    {
+        math_measure(
+            &(MathCtx){.node = node->sup, .style = script_style, .cramped = args->cramped, .size = args->size});
+    }
+    const int glyph = node->kind == MATH_GLYPH;
+    const int italic = glyph ? math_italic(node) : 0;
+    const int limits =
+        ((node->flags & MATH_ALWAYS) != 0u) ||
+        (((node->flags & MATH_LIMITS) != 0u) && ((node->flags & MATH_NOLIMITS) == 0u) && (style == LATEX_DISPLAY));
+    if (limits)
+    {
+        // An arrow of amsmath grows across to hold its widest text and 14mu of the script style, and its texts take
+        // 3mu after them
+        const int mu = (int)((script_size * 1000u) / 18u);
+        const int arrow = glyph && ((node->flags & MATH_STRETCH) != 0u);
+        const int padding = arrow ? 3 * mu : 0;
+        if (arrow)
+        {
+            int widest = (sup != NULL) ? sup->width : 0;
+            widest = ((sub != NULL) && (sub->width > widest)) ? sub->width : widest;
+            math_grow(args->node, size, widest + (14 * mu), 0u, MATH_GROW_COVER);
+        }
+        int width = node->width;
+        width = ((sup != NULL) && (sup->width + padding > width)) ? sup->width + padding : width;
+        width = ((sub != NULL) && (sub->width + padding > width)) ? sub->width + padding : width;
+        const int shift = (width - node->width) / 2;
+        node->ox += shift;
+        // A large operator sets its limits by the face's limit gaps from its ink. Half its italic correction moves
+        // the upper limit right and the lower limit left. A brace over or under its base and an arrow of amsmath set
+        // their texts as stretched stacks. Such a text clears the ink by the face's stack gap. Its baseline is at
+        // least the face's stack shift from the baseline of the node
+        const int stack = arrow || (node->kind == MATH_OVERLINE) || (node->kind == MATH_UNDERLINE);
+        int height = node->height;
+        int depth = node->depth;
+        if (sup != NULL)
+        {
+            const int gap =
+                EMBED_CALL(math_em, MathCtx,
+                           .x = stack ? CLI_LATEX_STRETCH_STACK_GAP_ABOVE_MIN : CLI_LATEX_UPPER_LIMIT_GAP_MIN,
+                           .size = size) +
+                sup->depth;
+            const int rise =
+                stack ? EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_TOP_SHIFT_UP, .size = size)
+                      : node->height +
+                            EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_UPPER_LIMIT_BASELINE_RISE_MIN, .size = size);
+            sup->dx = ((width - (sup->width + padding)) / 2) + (italic / 2);
+            sup->dy = (node->height + gap > rise) ? node->height + gap : rise;
+            height = sup->dy + sup->height;
+        }
+        if (sub != NULL)
+        {
+            const int gap =
+                EMBED_CALL(math_em, MathCtx,
+                           .x = stack ? CLI_LATEX_STRETCH_STACK_GAP_BELOW_MIN : CLI_LATEX_LOWER_LIMIT_GAP_MIN,
+                           .size = size) +
+                sub->height;
+            const int drop =
+                stack ? EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_BOTTOM_SHIFT_DOWN, .size = size)
+                      : node->depth +
+                            EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_LOWER_LIMIT_BASELINE_DROP_MIN, .size = size);
+            sub->dx = ((width - (sub->width + padding)) / 2) - (italic / 2);
+            sub->dy = -((node->depth + gap > drop) ? node->depth + gap : drop);
+            depth = -sub->dy + sub->depth;
+        }
+        node->width = width;
+        node->height = height;
+        node->depth = depth;
+        return;
+    }
+    // A box that is not one glyph drops its scripts from its top and its foot. A cramped style lowers a superscript
+    const int sup_drop =
+        glyph ? 0
+              : node->height - EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUPERSCRIPT_BASELINE_DROP_MAX, .size = size);
+    const int sub_drop =
+        glyph ? 0
+              : node->depth + EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_BASELINE_DROP_MIN, .size = size);
+    int up = 0;
+    int down = 0;
+    if (sup != NULL)
+    {
+        const int least = EMBED_CALL(math_em, MathCtx,
+                                     .x = (args->cramped != 0u) ? CLI_LATEX_SUPERSCRIPT_SHIFT_UP_CRAMPED
+                                                                : CLI_LATEX_SUPERSCRIPT_SHIFT_UP,
+                                     .size = size);
+        const int bottom =
+            sup->depth + EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUPERSCRIPT_BOTTOM_MIN, .size = size);
+        up = (sup_drop > least) ? sup_drop : least;
+        up = (bottom > up) ? bottom : up;
+    }
+    if (sub != NULL)
+    {
+        const int least = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_SHIFT_DOWN, .size = size);
+        down = (sub_drop > least) ? sub_drop : least;
+    }
+    if ((sub != NULL) && (sup == NULL))
+    {
+        const int top = sub->height - EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUBSCRIPT_TOP_MAX, .size = size);
+        down = (top > down) ? top : down;
+    }
+    if ((sub != NULL) && (sup != NULL))
+    {
+        // the two scripts part by the face's least gap, and the superscript's foot rises to its height
+        const int least = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUB_SUPERSCRIPT_GAP_MIN, .size = size);
+        const int gap = (up - sup->depth) - (sub->height - down);
+        if (gap < least)
+        {
+            down += least - gap;
+            const int lift =
+                EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SUPERSCRIPT_BOTTOM_MAX_WITH_SUBSCRIPT, .size = size) -
+                (up - sup->depth);
+            if (lift > 0)
+            {
+                up += lift;
+                down -= lift;
+            }
+        }
+    }
+    // A superscript goes past the italic correction of a glyph. A script beside one glyph moves in by two kerns:
+    // that of the glyph's corner and that of its own corner. Each kern is at the height of the other's edge
+    const unsigned int base = glyph ? math_drawn(node) : 0u;
+    int width = node->width;
+    const int space = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_SPACE_AFTER_SCRIPT, .size = args->size);
+    if (sup != NULL)
+    {
+        unsigned int script_em = 0u;
+        const unsigned int script = math_script_glyph(sup, &script_em);
+        const int kern =
+            (base != 0u)
+                ? math_kern(base, CLI_LATEX_TOP_RIGHT, up - sup->depth - node->oy, node->size) +
+                      ((script != 0u) ? math_kern(script, CLI_LATEX_BOTTOM_LEFT, node->height - up, script_em) : 0)
+                : 0;
+        sup->dx = node->width + italic + kern;
+        sup->dy = up;
+        width = (sup->dx + sup->width + space > width) ? sup->dx + sup->width + space : width;
+        node->height = (up + sup->height > node->height) ? up + sup->height : node->height;
+    }
+    if (sub != NULL)
+    {
+        unsigned int script_em = 0u;
+        const unsigned int script = math_script_glyph(sub, &script_em);
+        const int kern =
+            (base != 0u)
+                ? math_kern(base, CLI_LATEX_BOTTOM_RIGHT, sub->height - down - node->oy, node->size) +
+                      ((script != 0u) ? math_kern(script, CLI_LATEX_TOP_LEFT, down - node->depth, script_em) : 0)
+                : 0;
+        sub->dx = node->width + kern;
+        sub->dy = -down;
+        width = (sub->dx + sub->width + space > width) ? sub->dx + sub->width + space : width;
+        node->depth = (down + sub->depth > node->depth) ? down + sub->depth : node->depth;
+    }
+    node->width = width;
+}
+
+// A glyph node of the delimiter `code`, put after the children of `node` at `x`. It takes the first size of the
+// delimiter that covers `need` thousandths of a pixel, else its pieces make it. It centers on the axis of
+// `style`. Gives its width
+static int math_delimiter_put(const MathCtx *args, unsigned int code, int need, int x)
+{
+    const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = args->style, .size = args->size);
+    if (code == 0u)
+    {
+        return EMBED_CALL(math_em, MathCtx, .x = MATH_NULL_DELIMITER, .size = size);
+    }
+    const unsigned int glyph = EMBED_CALL(math_glyph, MathCtx, .code = code, .kind_class = CLI_LATEX_ORD);
+    math_grow(glyph, size, need, 1u, MATH_GROW_COVER);
+    MathNode *const made = &s_nodes[glyph];
+    math_centered(made, size);
+    made->dx = x;
+    made->dy = 0;
+    EMBED_CALL(math_append, MathCtx, .list = args->node, .node = glyph);
+    return made->width;
+}
+
+// A glyph node of the delimiter `code`, put after the children of `node` at `x`. TeX's rule asks it to cover `height`
+// above and `depth` below the axis of `style`. Gives its width
+static int math_fence_glyph(const MathCtx *args, unsigned int code, int height, int depth, int x)
+{
+    const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = args->style, .size = args->size);
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
+    const int above = height - axis;
+    const int below = depth + axis;
+    const int half = (above > below) ? above : below;
+    return math_delimiter_put(args, code, math_delimiter_need(half, size), x);
+}
+
+// a rule node `width` wide from `foot` up `height`, put after the children of `node` at `x`
+EMBED_INLINE void math_rule(const MathCtx *args)
+{
+    const unsigned int rule = EMBED_CALL(math_node, MathCtx, .node = MATH_RULE);
+    s_nodes[rule].width = args->x;
+    s_nodes[rule].height = (int)args->size;
+    s_nodes[rule].dx = (int)args->code;
+    s_nodes[rule].dy = args->y;
+    EMBED_CALL(math_append, MathCtx, .list = args->node, .node = rule);
+}
+
+// the children of the list `node` set in a row in `style`, each class's space between two of them
+static void math_list_measure(const MathCtx *args)
+{
+    MathNode *const node = &s_nodes[args->node];
+    unsigned int style = args->style;
+    unsigned int cramped = args->cramped;
+    // the classes as TeX reads them: a binary atom with no operand before or after it is ordinary
+    unsigned int before = LATEX_NONE;
+    for (unsigned int child = node->first; child != LATEX_NONE; child = s_nodes[child].next)
+    {
+        MathNode *const one = &s_nodes[child];
+        if ((one->kind == MATH_STYLE) || (one->kind == MATH_SPACE))
+        {
+            continue;
+        }
+        const unsigned int last = (before != LATEX_NONE) ? s_nodes[before].kind_class : LATEX_NONE;
+        if ((one->kind_class == CLI_LATEX_BIN) &&
+            ((last == LATEX_NONE) || (last == CLI_LATEX_BIN) || (last == CLI_LATEX_OP) || (last == CLI_LATEX_REL) ||
+             (last == CLI_LATEX_OPEN) || (last == CLI_LATEX_PUNCT)))
+        {
+            one->kind_class = CLI_LATEX_ORD;
+        }
+        if ((last == CLI_LATEX_BIN) && ((one->kind_class == CLI_LATEX_REL) || (one->kind_class == CLI_LATEX_CLOSE) ||
+                                        (one->kind_class == CLI_LATEX_PUNCT)))
+        {
+            s_nodes[before].kind_class = CLI_LATEX_ORD;
+        }
+        before = child;
+    }
+    if ((before != LATEX_NONE) && (s_nodes[before].kind_class == CLI_LATEX_BIN))
+    {
+        s_nodes[before].kind_class = CLI_LATEX_ORD;
+    }
+    int x = 0;
+    int height = 0;
+    int depth = 0;
+    unsigned int previous = LATEX_NONE;
+    for (unsigned int child = node->first; child != LATEX_NONE; child = s_nodes[child].next)
+    {
+        MathNode *const one = &s_nodes[child];
+        if (one->kind == MATH_STYLE)
+        {
+            style = one->style;
+            cramped = 0u;
+            continue;
+        }
+        const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = style, .size = args->size);
+        if (one->kind == MATH_SPACE)
+        {
+            one->width = (int)(((long long)one->value * (long long)size) / 18LL);
+            one->dx = x;
+            x += one->width;
+            continue;
+        }
+        math_measure(&(MathCtx){.node = child, .style = style, .cramped = cramped, .size = args->size});
+        if (previous != LATEX_NONE)
+        {
+            const unsigned int left = s_nodes[previous].kind_class;
+            const unsigned int right = one->kind_class;
+            const unsigned int space = ((left < 8u) && (right < 8u)) ? s_spacing[left][right] : 0u;
+            const unsigned int kind = (space >= 4u) ? space - 4u : space;
+            const int counted = (space < 4u) || (style <= LATEX_TEXT);
+            static const int s_mu[4] = {0, 3, 4, 5};
+            x += counted ? (int)(((long long)s_mu[kind] * 1000LL * (long long)size) / 18LL) : 0;
+        }
+        one->dx = x;
+        one->dy = 0;
+        x += one->width;
+        height = (one->height > height) ? one->height : height;
+        depth = (one->depth > depth) ? one->depth : depth;
+        previous = child;
+    }
+    node->width = x;
+    node->height = height;
+    node->depth = depth;
+    node->kind_class =
+        ((node->kind_class == CLI_LATEX_OP) || (node->first == LATEX_NONE) || (s_nodes[node->first].next != LATEX_NONE))
+            ? node->kind_class
+            : s_nodes[node->first].kind_class;
+}
+
+// the array `node` measured: its cells in their style, and each column as wide as its widest cell. Each row is as tall
+// as its tallest cell and its strut. It centers on the axis, or its first row's baseline is its own. Its delimiters go
+// about it
+static void math_array_measure(const MathCtx *args)
+{
+    MathNode *const node = &s_nodes[args->node];
+    // an array's place is below MATH_ARRAYS
+    const MathArray *const array = &s_arrays[(unsigned int)node->value];
+    const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = args->style, .size = args->size);
+    const unsigned int cell_style = (args->style >= LATEX_SCRIPT) ? args->style : array->cell_style;
+    int column_width[MATH_COLUMNS] = {0};
+    int row_height[MATH_ROWS] = {0};
+    int row_depth[MATH_ROWS] = {0};
+    const int strut_height = EMBED_CALL(math_em, MathCtx, .x = MATH_STRUT_HEIGHT, .size = size);
+    const int strut_depth = EMBED_CALL(math_em, MathCtx, .x = MATH_STRUT_DEPTH, .size = size);
+    unsigned int cell = node->first;
+    for (unsigned int row = 0u; (row < array->rows) && (row < MATH_ROWS); row += 1u)
+    {
+        row_height[row] = strut_height;
+        row_depth[row] = strut_depth;
+        for (unsigned int column = 0u; (column < array->cols) && (cell != LATEX_NONE); column += 1u)
+        {
+            math_measure(&(MathCtx){.node = cell, .style = cell_style, .size = args->size});
+            const MathNode *const one = &s_nodes[cell];
+            column_width[column] = (one->width > column_width[column]) ? one->width : column_width[column];
+            row_height[row] = (one->height > row_height[row]) ? one->height : row_height[row];
+            row_depth[row] = (one->depth > row_depth[row]) ? one->depth : row_depth[row];
+            cell = one->next;
+        }
+    }
+    const int gap = EMBED_CALL(math_em, MathCtx, .x = array->gap, .size = size);
+    const int pair_gap = EMBED_CALL(math_em, MathCtx, .x = MATH_PAIR_GAP, .size = size);
+    const int jot = array->pairs || (array->cell_style == LATEX_DISPLAY)
+                        ? EMBED_CALL(math_em, MathCtx, .x = MATH_JOT, .size = size)
+                        : 0;
+    int column_x[MATH_COLUMNS] = {0};
+    int x = 0;
+    for (unsigned int column = 0u; column < array->cols; column += 1u)
+    {
+        column_x[column] = x;
+        x += column_width[column];
+        if (column + 1u < array->cols)
+        {
+            x += array->pairs ? (((column % 2u) == 1u) ? pair_gap : 0) : gap;
+        }
+    }
+    int total = 0;
+    for (unsigned int row = 0u; (row < array->rows) && (row < MATH_ROWS); row += 1u)
+    {
+        total += row_height[row] + row_depth[row] + ((row + 1u < array->rows) ? jot : 0);
+    }
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
+    int baseline = (array->top) ? 0 : (total / 2) + axis - row_height[0];
+    const int left_width =
+        (node->left != 0u) ? math_fence_glyph(&(MathCtx){.node = args->node, .style = args->style, .size = args->size},
+                                              node->left, (total / 2) + axis, (total / 2) - axis, 0)
+                           : 0;
+    cell = node->first;
+    for (unsigned int row = 0u; (row < array->rows) && (row < MATH_ROWS); row += 1u)
+    {
+        for (unsigned int column = 0u; (column < array->cols) && (cell != LATEX_NONE); column += 1u)
+        {
+            MathNode *const one = &s_nodes[cell];
+            const char align = array->align[column];
+            const int spare = column_width[column] - one->width;
+            one->dx = left_width + column_x[column] + ((align == 'r') ? spare : ((align == 'c') ? spare / 2 : 0));
+            one->dy = baseline;
+            cell = one->next;
+        }
+        if (row + 1u < array->rows)
+        {
+            baseline -= row_depth[row] + jot + row_height[row + 1u];
+        }
+    }
+    const int top = (array->top) ? row_height[0] : (total / 2) + axis;
+    const int bottom = (array->top) ? total - row_height[0] : (total / 2) - axis;
+    int width = left_width + x;
+    if (node->right != 0u)
+    {
+        width += math_fence_glyph(&(MathCtx){.node = args->node, .style = args->style, .size = args->size}, node->right,
+                                  top, bottom, width);
+    }
+    node->width = width;
+    node->height = top;
+    node->depth = bottom;
+    node->kind_class = (node->left != 0u) ? MATH_INNER : CLI_LATEX_ORD;
+}
+
+// the node `node` measured in `style` for a body of `size` pixels: its box, the places of its parts, and its scripts
+static void math_measure(const MathCtx *args)
+{
+    MathNode *const node = &s_nodes[args->node];
+    const unsigned int style = args->style;
+    const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = style, .size = args->size);
+    node->style = ((node->flags & MATH_FORCED) != 0u) ? node->style : style;
+    const unsigned int own = node->style;
+    // \displaystyle and its kin force a style with no cramp
+    const unsigned int cramped = ((node->flags & MATH_FORCED) != 0u) ? 0u : args->cramped;
+    const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
+    node->ox = 0;
+    node->oy = 0;
+    switch (node->kind)
+    {
+    case MATH_GLYPH:
+        math_glyph_measure(&(MathCtx){.node = args->node, .style = style, .size = args->size});
+        break;
+    case MATH_LIST:
+        math_list_measure(&(MathCtx){.node = args->node, .style = style, .cramped = cramped, .size = args->size});
+        break;
+    case MATH_FRAC: {
+        // The numerator keeps the cramp of the style, and the denominator takes the cramped style. A fraction
+        // with a rule clears the rule by the face's fraction gaps. One with no rule clears its two parts by the
+        // face's stack gap
+        const unsigned int part_style = EMBED_CALL(math_fraction_style, MathCtx, .style = own);
+        const unsigned int own_size = EMBED_CALL(math_size, MathCtx, .style = own, .size = args->size);
+        MathNode *const num = &s_nodes[node->part_a];
+        MathNode *const den = &s_nodes[node->part_b];
+        math_measure(&(MathCtx){.node = node->part_a, .style = part_style, .cramped = cramped, .size = args->size});
+        math_measure(&(MathCtx){.node = node->part_b, .style = part_style, .cramped = 1u, .size = args->size});
+        const int own_rule =
+            (node->value == MATH_RULE_FACE)
+                ? EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_FRACTION_RULE_THICKNESS, .size = own_size)
+                : node->value;
+        const int own_axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = own_size);
+        const int display = own == LATEX_DISPLAY;
+        int up = 0;
+        int down = 0;
+        if (own_rule != 0)
+        {
+            up = EMBED_CALL(math_em, MathCtx,
+                            .x = display ? CLI_LATEX_FRACTION_NUMERATOR_DISPLAY_STYLE_SHIFT_UP
+                                         : CLI_LATEX_FRACTION_NUMERATOR_SHIFT_UP,
+                            .size = own_size);
+            down = EMBED_CALL(math_em, MathCtx,
+                              .x = display ? CLI_LATEX_FRACTION_DENOMINATOR_DISPLAY_STYLE_SHIFT_DOWN
+                                           : CLI_LATEX_FRACTION_DENOMINATOR_SHIFT_DOWN,
+                              .size = own_size);
+            const int clear_num = EMBED_CALL(math_em, MathCtx,
+                                             .x = display ? CLI_LATEX_FRACTION_NUM_DISPLAY_STYLE_GAP_MIN
+                                                          : CLI_LATEX_FRACTION_NUMERATOR_GAP_MIN,
+                                             .size = own_size);
+            const int clear_den = EMBED_CALL(math_em, MathCtx,
+                                             .x = display ? CLI_LATEX_FRACTION_DENOM_DISPLAY_STYLE_GAP_MIN
+                                                          : CLI_LATEX_FRACTION_DENOMINATOR_GAP_MIN,
+                                             .size = own_size);
+            const int above = (up - num->depth) - (own_axis + (own_rule / 2));
+            up += (above < clear_num) ? clear_num - above : 0;
+            const int below = (own_axis - (own_rule / 2)) - (den->height - down);
+            down += (below < clear_den) ? clear_den - below : 0;
+        }
+        else
+        {
+            up = EMBED_CALL(math_em, MathCtx,
+                            .x = display ? CLI_LATEX_STACK_TOP_DISPLAY_STYLE_SHIFT_UP : CLI_LATEX_STACK_TOP_SHIFT_UP,
+                            .size = own_size);
+            down = EMBED_CALL(math_em, MathCtx,
+                              .x = display ? CLI_LATEX_STACK_BOTTOM_DISPLAY_STYLE_SHIFT_DOWN
+                                           : CLI_LATEX_STACK_BOTTOM_SHIFT_DOWN,
+                              .size = own_size);
+            const int clear = EMBED_CALL(math_em, MathCtx,
+                                         .x = display ? CLI_LATEX_STACK_DISPLAY_STYLE_GAP_MIN : CLI_LATEX_STACK_GAP_MIN,
+                                         .size = own_size);
+            const int gap = (up - num->depth) - (den->height - down);
+            if (gap < clear)
+            {
+                up += (clear - gap) / 2;
+                down += (clear - gap) / 2;
+            }
+        }
+        const int null = EMBED_CALL(math_em, MathCtx, .x = MATH_NULL_DELIMITER, .size = own_size);
+        const int inner = (num->width > den->width) ? num->width : den->width;
+        // the delimiters of a fraction take TeX's fixed size of its style, as \delim1 and \delim2 give it
+        const int delimited =
+            EMBED_CALL(math_em, MathCtx, .x = display ? MATH_FRACTION_DELIMITER_DISPLAY : MATH_FRACTION_DELIMITER,
+                       .size = own_size);
+        int left = null;
+        node->first = LATEX_NONE;
+        node->last = LATEX_NONE;
+        if (node->left != 0u)
+        {
+            left = math_delimiter_put(&(MathCtx){.node = args->node, .style = own, .size = args->size}, node->left,
+                                      delimited, 0);
+        }
+        num->dx = left + ((inner - num->width) / 2);
+        num->dy = up;
+        den->dx = left + ((inner - den->width) / 2);
+        den->dy = -down;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_b);
+        s_nodes[node->part_a].next = node->part_b;
+        s_nodes[node->part_b].next = LATEX_NONE;
+        node->last = node->part_b;
+        if (own_rule != 0)
+        {
+            EMBED_CALL(math_rule, MathCtx, .node = args->node, .x = inner, .size = (unsigned int)own_rule,
+                       .code = (unsigned int)left, .y = own_axis - (own_rule / 2));
+        }
+        int width = left + inner;
+        if (node->right != 0u)
+        {
+            width += math_delimiter_put(&(MathCtx){.node = args->node, .style = own, .size = args->size}, node->right,
+                                        delimited, width);
+        }
+        else
+        {
+            width += null;
+        }
+        node->width = width;
+        node->height = up + num->height;
+        node->depth = down + den->depth;
+        for (unsigned int child = node->first; child != LATEX_NONE; child = s_nodes[child].next)
+        {
+            node->height = (s_nodes[child].height > node->height) ? s_nodes[child].height : node->height;
+            node->depth = (s_nodes[child].depth > node->depth) ? s_nodes[child].depth : node->depth;
+        }
+        break;
+    }
+    case MATH_SQRT: {
+        // The radical grows to cover its cramped body, the face's gap and its rule. Where it grows past that, half of
+        // the excess goes into the gap. Its glyph's top meets the top of the rule, and the face's ascender goes above
+        // it. A degree takes scriptscript style, with the face's kerns before and after it. Its foot rises a
+        // percent of the radical's height above the foot of the radical
+        MathNode *const body = &s_nodes[node->part_a];
+        math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = 1u, .size = args->size});
+        const int rule = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_RULE_THICKNESS, .size = size);
+        int gap = EMBED_CALL(math_em, MathCtx,
+                             .x = (style == LATEX_DISPLAY) ? CLI_LATEX_RADICAL_DISPLAY_STYLE_VERTICAL_GAP
+                                                           : CLI_LATEX_RADICAL_VERTICAL_GAP,
+                             .size = size);
+        const int need = body->height + body->depth + gap + rule;
+        node->first = LATEX_NONE;
+        node->last = LATEX_NONE;
+        const unsigned int radical = EMBED_CALL(math_glyph, MathCtx, .code = 0x221Au, .kind_class = CLI_LATEX_ORD);
+        math_grow(radical, size, need, 1u, MATH_GROW_COVER);
+        MathNode *const sign = &s_nodes[radical];
+        const int tall = sign->height + sign->depth;
+        gap += (tall > need) ? (tall - need) / 2 : 0;
+        const int crown = body->height + gap + rule;
+        sign->dy = crown - sign->height;
+        int sign_x = 0;
+        if (node->part_b != LATEX_NONE)
+        {
+            MathNode *const degree = &s_nodes[node->part_b];
+            math_measure(&(MathCtx){.node = node->part_b, .style = LATEX_SCRIPTSCRIPT, .size = args->size});
+            const int before = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_KERN_BEFORE_DEGREE, .size = size);
+            const int after = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_KERN_AFTER_DEGREE, .size = size);
+            const int reach = before + degree->width + after;
+            sign_x = (reach > 0) ? reach : 0;
+            degree->dx = (reach > 0) ? before : before - reach;
+            const int sign_foot = sign->dy - sign->depth;
+            degree->dy = sign_foot + ((tall * CLI_LATEX_RADICAL_DEGREE_BOTTOM_RAISE_PERCENT) / 100) + degree->depth;
+            EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_b);
+        }
+        sign->dx = sign_x;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = radical);
+        const int body_x = sign_x + sign->width;
+        body->dx = body_x;
+        body->dy = 0;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
+        EMBED_CALL(math_rule, MathCtx, .node = args->node, .x = body->width, .size = (unsigned int)rule,
+                   .code = (unsigned int)body_x, .y = crown - rule);
+        node->width = body_x + body->width;
+        node->height = crown + EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_RADICAL_EXTRA_ASCENDER, .size = size);
+        const int sign_depth = sign->depth - sign->dy;
+        node->depth = (body->depth > sign_depth) ? body->depth : sign_depth;
+        if (node->part_b != LATEX_NONE)
+        {
+            const MathNode *const degree = &s_nodes[node->part_b];
+            node->height = (degree->dy + degree->height > node->height) ? degree->dy + degree->height : node->height;
+        }
+        break;
+    }
+    case MATH_FENCE: {
+        MathNode *const body = &s_nodes[node->part_a];
+        math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = cramped, .size = args->size});
+        // the delimiters in the middle take the pair's size, and the body sets again with them
+        const int half_above = body->height - axis;
+        const int half_below = body->depth + axis;
+        const int half = (half_above > half_below) ? half_above : half_below;
+        int scaled = 0;
+        for (unsigned int child = body->first; child != LATEX_NONE; child = s_nodes[child].next)
+        {
+            if (((s_nodes[child].flags & MATH_SCALED) != 0u) && (s_nodes[child].value == 0))
+            {
+                s_nodes[child].value = (int)((2000LL * half) / (long long)(size > 0u ? size : 1u));
+                scaled = 1;
+            }
+        }
+        if (scaled)
+        {
+            math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = cramped, .size = args->size});
+        }
+        node->first = LATEX_NONE;
+        node->last = LATEX_NONE;
+        const int left = math_fence_glyph(&(MathCtx){.node = args->node, .style = style, .size = args->size},
+                                          node->left, body->height, body->depth, 0);
+        body->dx = left;
+        body->dy = 0;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
+        s_nodes[node->part_a].next = LATEX_NONE; // NOSONAR
+        const int right = math_fence_glyph(&(MathCtx){.node = args->node, .style = style, .size = args->size},
+                                           node->right, body->height, body->depth, left + body->width);
+        node->width = left + body->width + right;
+        node->height = body->height;
+        node->depth = body->depth;
+        for (unsigned int child = node->first; child != LATEX_NONE; child = s_nodes[child].next)
+        {
+            node->height = (s_nodes[child].height > node->height) ? s_nodes[child].height : node->height;
+            node->depth = (s_nodes[child].depth > node->depth) ? s_nodes[child].depth : node->depth;
+        }
+        break;
+    }
+    case MATH_ACCENT: {
+        // The base takes the cramped style. A wide accent takes its largest size that fits the width of the base,
+        // and an arrow grows across to cover it. An accent sits above the face's accent base height of its base. Its
+        // attachment point meets the attachment point of a base of one glyph, or the middle of a wider base. An arrow
+        // clears the ink of its base by the face's stack gaps, above it or under it
+        MathNode *const base = &s_nodes[node->part_a];
+        math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = 1u, .size = args->size});
+        const unsigned int glyph = EMBED_CALL(math_glyph, MathCtx, .code = node->code, .kind_class = CLI_LATEX_ORD);
+        MathNode *const mark = &s_nodes[glyph];
+        const int stretch = (node->flags & MATH_STRETCH) != 0u;
+        const unsigned int grow =
+            stretch ? MATH_GROW_COVER : (((node->flags & MATH_WIDE) != 0u) ? MATH_GROW_WITHIN : MATH_GROW_SIZES);
+        math_grow(glyph, size, ((node->flags & (MATH_WIDE | MATH_STRETCH)) != 0u) ? base->width : 0, 0u, grow);
+        unsigned int base_em = 0u;
+        const unsigned int base_code = math_script_glyph(base, &base_em);
+        const CliLatexMetric *const base_metric = (base_code != 0u) ? latex_metric(base_code) : NULL;
+        const int base_attach = (base_metric != NULL) ? base_metric->accent * (int)base_em : base->width / 2;
+        const CliLatexMetric *const mark_metric = latex_metric(math_drawn(mark));
+        const int mark_attach = ((mark_metric != NULL) && !stretch) ? mark_metric->accent * (int)size : mark->width / 2;
+        mark->dx = base_attach - mark_attach;
+        if (stretch && ((node->flags & MATH_UNDER) != 0u))
+        {
+            const int clear = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_GAP_ABOVE_MIN, .size = size);
+            mark->dy = -(base->depth + clear + mark->height);
+        }
+        else if (stretch)
+        {
+            const int clear = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_STRETCH_STACK_GAP_BELOW_MIN, .size = size);
+            mark->dy = base->height + clear + mark->depth;
+        }
+        else
+        {
+            const int accent_base = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_ACCENT_BASE_HEIGHT, .size = size);
+            mark->dy = (base->height > accent_base) ? base->height - accent_base : 0;
+        }
+        node->first = LATEX_NONE;
+        node->last = LATEX_NONE;
+        const int left = (mark->dx < 0) ? -mark->dx : 0;
+        base->dx = left;
+        base->dy = 0;
+        mark->dx += left;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
+        s_nodes[node->part_a].next = LATEX_NONE;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = glyph);
+        node->width = (mark->dx + mark->width > left + base->width) ? mark->dx + mark->width : left + base->width;
+        node->height = (mark->dy + mark->height > base->height) ? mark->dy + mark->height : base->height;
+        node->depth = (mark->dy - mark->depth < -base->depth) ? mark->depth - mark->dy : base->depth;
+        node->kind_class = base->kind_class;
+        break;
+    }
+    case MATH_OVERLINE:
+    case MATH_UNDERLINE: {
+        // A bar clears its base by the face's bar gap, and the face's extra room goes past it. The base of an
+        // overline takes the cramped style. A brace grows across to cover its base, and it clears the ink of the
+        // base by the face's stack gaps
+        const int over = node->kind == MATH_OVERLINE;
+        MathNode *const base = &s_nodes[node->part_a];
+        math_measure(&(MathCtx){.node = node->part_a,
+                                .style = style,
+                                .cramped = (over && (node->code == 0u)) ? 1u : cramped,
+                                .size = args->size});
+        node->first = LATEX_NONE;
+        node->last = LATEX_NONE;
+        base->dx = 0;
+        base->dy = 0;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
+        s_nodes[node->part_a].next = LATEX_NONE;
+        if (node->code != 0u)
+        {
+            const unsigned int glyph = EMBED_CALL(math_glyph, MathCtx, .code = node->code, .kind_class = CLI_LATEX_ORD);
+            math_grow(glyph, size, base->width, 0u, MATH_GROW_COVER);
+            MathNode *const brace = &s_nodes[glyph];
+            const int width = (brace->width > base->width) ? brace->width : base->width;
+            base->dx = (width - base->width) / 2;
+            brace->dx = (width - brace->width) / 2;
+            const int clear =
+                EMBED_CALL(math_em, MathCtx,
+                           .x = over ? CLI_LATEX_STRETCH_STACK_GAP_BELOW_MIN : CLI_LATEX_STRETCH_STACK_GAP_ABOVE_MIN,
+                           .size = size);
+            brace->dy = over ? base->height + clear + brace->depth : -(base->depth + clear + brace->height);
+            EMBED_CALL(math_append, MathCtx, .list = args->node, .node = glyph);
+            node->width = width;
+            node->height = over ? brace->dy + brace->height : base->height;
+            node->depth = over ? base->depth : brace->depth - brace->dy;
+            break;
+        }
+        const int rule =
+            EMBED_CALL(math_em, MathCtx,
+                       .x = over ? CLI_LATEX_OVERBAR_RULE_THICKNESS : CLI_LATEX_UNDERBAR_RULE_THICKNESS, .size = size);
+        const int clear =
+            EMBED_CALL(math_em, MathCtx, .x = over ? CLI_LATEX_OVERBAR_VERTICAL_GAP : CLI_LATEX_UNDERBAR_VERTICAL_GAP,
+                       .size = size);
+        const int extra =
+            EMBED_CALL(math_em, MathCtx,
+                       .x = over ? CLI_LATEX_OVERBAR_EXTRA_ASCENDER : CLI_LATEX_UNDERBAR_EXTRA_DESCENDER, .size = size);
+        EMBED_CALL(math_rule, MathCtx, .node = args->node, .x = base->width, .size = (unsigned int)rule, .code = 0u,
+                   .y = over ? base->height + clear : -(base->depth + clear + rule));
+        node->width = base->width;
+        node->height = over ? base->height + clear + rule + extra : base->height;
+        node->depth = over ? base->depth : base->depth + clear + rule + extra;
+        break;
+    }
+    case MATH_STACK: {
+        // \overset, \underset and \stackrel set their small text as a limit of their base, by the face's limit gaps.
+        // A text under its base takes the cramped style
+        MathNode *const small = &s_nodes[node->part_a];
+        MathNode *const base = &s_nodes[node->part_b];
+        const int over = (node->flags & MATH_OVER) != 0u;
+        math_measure(&(MathCtx){.node = node->part_b, .style = style, .cramped = cramped, .size = args->size});
+        math_measure(&(MathCtx){.node = node->part_a,
+                                .style = EMBED_CALL(math_script_style, MathCtx, .style = style),
+                                .cramped = over ? cramped : 1u,
+                                .size = args->size});
+        const int width = (small->width > base->width) ? small->width : base->width;
+        node->first = LATEX_NONE;
+        node->last = LATEX_NONE;
+        base->dx = (width - base->width) / 2;
+        base->dy = 0;
+        small->dx = (width - small->width) / 2;
+        if (over)
+        {
+            const int gap =
+                EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_UPPER_LIMIT_GAP_MIN, .size = size) + small->depth;
+            const int rise = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_UPPER_LIMIT_BASELINE_RISE_MIN, .size = size);
+            small->dy = base->height + ((gap > rise) ? gap : rise);
+        }
+        else
+        {
+            const int gap =
+                EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_LOWER_LIMIT_GAP_MIN, .size = size) + small->height;
+            const int drop = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_LOWER_LIMIT_BASELINE_DROP_MIN, .size = size);
+            small->dy = -(base->depth + ((gap > drop) ? gap : drop));
+        }
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_b);
+        s_nodes[node->part_b].next = LATEX_NONE;
+        EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
+        s_nodes[node->part_a].next = LATEX_NONE;
+        node->width = width;
+        node->height = over ? small->dy + small->height : base->height;
+        node->depth = over ? base->depth : -small->dy + small->depth;
+        break;
+    }
+    case MATH_ARRAY:
+        math_array_measure(&(MathCtx){.node = args->node, .style = style, .size = args->size});
+        break;
+    case MATH_SPACE:
+        node->width = (int)(((long long)node->value * (long long)size) / 18LL);
+        node->height = 0;
+        node->depth = 0;
+        break;
+    default:
+        node->width = 0;
+        node->height = 0;
+        node->depth = 0;
+        break;
+    }
+    math_scripts(&(MathCtx){.node = args->node, .style = style, .cramped = cramped, .size = args->size});
+}
+
+// the node `node` placed with its box's left at `x` and its baseline at `y`. Each of its glyphs and rules goes after
+// the placed ones in `role`. Gives 1, or 0 where the table fills
+static int math_place(const MathCtx *args)
+{
+    const MathNode *const node = &s_nodes[args->node];
+    if ((node->flags & MATH_HIDDEN) != 0u)
+    {
+        return 1;
+    }
+    const unsigned int role = ((node->flags & MATH_UNKNOWN) != 0u) ? CLI_PREVIEW_ROLE_SIGNAL : args->role;
+    const int x = args->x + node->ox;
+    const int y = args->y + node->oy;
+    int kept = 1;
+    // a glyph that grew draws its size, and one built of pieces draws only its pieces
+    const unsigned int drawn = (node->kind == MATH_GLYPH) ? math_drawn(node) : 0u;
+    if (drawn != 0u)
+    {
+        kept = latex_placed_put(&(LatexPlaced){.code = drawn,
+                                               .size = node->size,
+                                               .x = x,
+                                               .y = y,
+                                               .width = latex_advance(drawn, node->size),
+                                               .role = role});
+    }
+    else if (node->kind == MATH_RULE)
+    {
+        // a rule's height is its thickness, kept in its size
+        kept = latex_placed_put(&(LatexPlaced){
+            .code = 0u, .x = args->x, .y = args->y, .width = node->width, .height = node->height, .role = role});
+    }
+    for (unsigned int child = node->first; kept && (child != LATEX_NONE); child = s_nodes[child].next)
+    {
+        if (s_nodes[child].kind == MATH_STYLE)
+        {
+            continue;
+        }
+        kept =
+            math_place(&(MathCtx){.node = child, .x = x + s_nodes[child].dx, .y = y + s_nodes[child].dy, .role = role});
+    }
+    if (kept && (node->sub != LATEX_NONE))
+    {
+        kept = math_place(&(MathCtx){.node = node->sub,
+                                     .x = args->x + s_nodes[node->sub].dx,
+                                     .y = args->y + s_nodes[node->sub].dy,
+                                     .role = role});
+    }
+    if (kept && (node->sup != LATEX_NONE))
+    {
+        kept = math_place(&(MathCtx){.node = node->sup,
+                                     .x = args->x + s_nodes[node->sup].dx,
+                                     .y = args->y + s_nodes[node->sup].dy,
+                                     .role = role});
+    }
+    return kept;
+}
+
+static int latex_math_set(const LatexMathCfg *args)
+{
+    s_node_count = 1u;
+    s_array_count = 0u;
+    s_nodes[0] = (MathNode){.kind = MATH_LIST,
+                            .first = LATEX_NONE,
+                            .last = LATEX_NONE,
+                            .next = LATEX_NONE,
+                            .part_a = LATEX_NONE,
+                            .part_b = LATEX_NONE,
+                            .sub = LATEX_NONE,
+                            .sup = LATEX_NONE};
+    unsigned int root = 0u;
+    if (args->rows_kind == LATEX_ROWS_NONE)
+    {
+        root = math_list(&(MathCtx){.from = args->from, .to = args->to, .alphabet = LATEX_MATH_DEFAULT, .depth = 0u});
+    }
+    else if (s_array_count < MATH_ARRAYS)
+    {
+        // the rows of a display environment: an array whose first row's baseline is its own
+        root = EMBED_CALL(math_node, MathCtx, .node = MATH_ARRAY);
+        MathArray *const array = &s_arrays[s_array_count];
+        *array = (MathArray){.cell_style = LATEX_DISPLAY, .top = 1};
+        s_nodes[root].value = (int)s_array_count;
+        s_array_count += 1u;
+        unsigned int rows[MATH_ROWS][2];
+        const unsigned int row_count = latex_rows(args->from, args->to, rows, MATH_ROWS, 0);
+        unsigned int cols = 1u;
+        if (args->rows_kind == LATEX_ROWS_ALIGN)
+        {
+            for (unsigned int row = 0u; row < row_count; row += 1u)
+            {
+                unsigned int cells[MATH_COLUMNS][2];
+                const unsigned int count = latex_rows(rows[row][0], rows[row][1], cells, MATH_COLUMNS, 1);
+                cols = (count > cols) ? count : cols;
+            }
+            array->pairs = 1;
+        }
+        array->rows = row_count;
+        array->cols = cols;
+        for (unsigned int column = 0u; column < cols; column += 1u)
+        {
+            array->align[column] = (args->rows_kind == LATEX_ROWS_ALIGN) ? (((column % 2u) == 0u) ? 'r' : 'l') : 'c';
+        }
+        for (unsigned int row = 0u; row < row_count; row += 1u)
+        {
+            unsigned int cells[MATH_COLUMNS][2];
+            const unsigned int count = (args->rows_kind == LATEX_ROWS_ALIGN)
+                                           ? latex_rows(rows[row][0], rows[row][1], cells, MATH_COLUMNS, 1)
+                                           : 1u;
+            if (args->rows_kind != LATEX_ROWS_ALIGN)
+            {
+                cells[0][0] = rows[row][0];
+                cells[0][1] = rows[row][1];
+            }
+            for (unsigned int column = 0u; column < cols; column += 1u)
+            {
+                unsigned int cell = (column < count) ? math_list(&(MathCtx){.from = cells[column][0],
+                                                                            .to = cells[column][1],
+                                                                            .alphabet = LATEX_MATH_DEFAULT,
+                                                                            .depth = 1u})
+                                                     : EMBED_CALL(math_node, MathCtx, .node = MATH_LIST);
+                // The right cell of a pair starts with an empty ordinary atom in its own list, as amsmath puts {}
+                // there. A relation at the start of the cell then takes its thick space on the left
+                const unsigned int empty = (array->pairs && ((column % 2u) == 1u) && (cell != 0u))
+                                               ? EMBED_CALL(math_node, MathCtx, .node = MATH_LIST)
+                                               : 0u;
+                if (empty != 0u)
+                {
+                    s_nodes[empty].next = s_nodes[cell].first;
+                    s_nodes[cell].first = empty;
+                    s_nodes[cell].last = (s_nodes[cell].last == LATEX_NONE) ? empty : s_nodes[cell].last;
+                }
+                EMBED_CALL(math_append, MathCtx, .list = root, .node = cell);
+            }
+        }
+    }
+    math_measure(&(MathCtx){.node = root, .style = args->style, .size = args->size});
+    const MathNode *const node = &s_nodes[root];
+    *args->box_out = (LatexBox){node->width, node->height, node->depth};
+    // A line may break after a relation or a binary atom at the formula's top level. TeX puts no break before a
+    // second relation, nor at the formula's end. A break takes the penalty TeX gives it: 500 after a relation, 700
+    // after a binary atom
+    if ((args->rows_kind == LATEX_ROWS_NONE) && (args->breaks_out != NULL) && (args->breaks_count_out != NULL))
+    {
+        unsigned int count = 0u;
+        for (unsigned int child = node->first; (child != LATEX_NONE) && (count < args->breaks_capacity);
+             child = s_nodes[child].next)
+        {
+            const MathNode *const one = &s_nodes[child];
+            const int atom = (one->kind != MATH_SPACE) && (one->kind != MATH_STYLE);
+            if (!atom || ((one->kind_class != CLI_LATEX_REL) && (one->kind_class != CLI_LATEX_BIN)))
+            {
+                continue;
+            }
+            unsigned int after = one->next;
+            while ((after != LATEX_NONE) &&
+                   ((s_nodes[after].kind == MATH_SPACE) || (s_nodes[after].kind == MATH_STYLE)))
+            {
+                after = s_nodes[after].next;
+            }
+            if ((after == LATEX_NONE) || (s_nodes[after].kind_class == CLI_LATEX_REL))
+            {
+                continue;
+            }
+            args->breaks_out[count] = (LatexBreak){.end = args->x + one->dx + one->width,
+                                                   .next = args->x + s_nodes[after].dx,
+                                                   .penalty = (one->kind_class == CLI_LATEX_REL) ? 500 : 700};
+            count += 1u;
+        }
+        *args->breaks_count_out = count;
+    }
+    // the baselines of the rows of a display environment, from the first's
+    if ((args->rows_kind != LATEX_ROWS_NONE) && (args->baselines_out != NULL) && (node->kind == MATH_ARRAY))
+    {
+        // an array's place is below MATH_ARRAYS
+        const MathArray *const array = &s_arrays[(unsigned int)node->value];
+        unsigned int cell = node->first;
+        unsigned int rows = 0u;
+        for (unsigned int row = 0u; (row < array->rows) && (row < args->baselines_capacity); row += 1u)
+        {
+            args->baselines_out[row] = (cell != LATEX_NONE) ? s_nodes[cell].dy : 0;
+            for (unsigned int column = 0u; (column < array->cols) && (cell != LATEX_NONE); column += 1u)
+            {
+                cell = s_nodes[cell].next;
+            }
+            rows += 1u;
+        }
+        *args->rows_out = rows;
+    }
+    return math_place(&(MathCtx){.node = root, .x = args->x, .y = 0, .role = args->role});
 }

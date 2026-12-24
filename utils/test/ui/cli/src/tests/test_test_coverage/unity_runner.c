@@ -4,7 +4,6 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/tests/test_runs_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -126,20 +125,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/tests/test_test_coverage/test_test_coverage.c");
-  run_test(test_a_files_lines_that_ran_and_that_it_missed_are_reported, "test_a_files_lines_that_ran_and_that_it_missed_are_reported", 116);
-  run_test(test_the_processes_of_a_run_put_one_files_lines_together, "test_the_processes_of_a_run_put_one_files_lines_together", 128);
-  run_test(test_a_line_that_ran_where_the_file_could_not_run_it_is_left_out, "test_a_line_that_ran_where_the_file_could_not_run_it_is_left_out", 138);
-  run_test(test_a_file_with_no_lines_it_could_run_reports_each_that_ran, "test_a_file_with_no_lines_it_could_run_reports_each_that_ran", 147);
-  run_test(test_the_files_go_in_the_order_of_their_names, "test_the_files_go_in_the_order_of_their_names", 156);
-  run_test(test_the_other_members_of_a_file_and_of_the_report_are_passed_over, "test_the_other_members_of_a_file_and_of_the_report_are_passed_over", 168);
-  run_test(test_a_list_marks_its_whole_numbers_and_passes_over_the_rest, "test_a_list_marks_its_whole_numbers_and_passes_over_the_rest", 180);
-  run_test(test_a_names_escapes_are_read_and_its_backslashes_turn_to_slashes, "test_a_names_escapes_are_read_and_its_backslashes_turn_to_slashes", 191);
-  run_test(test_spaces_anywhere_between_the_parts_are_passed_over, "test_spaces_anywhere_between_the_parts_are_passed_over", 201);
-  run_test(test_a_name_too_long_to_read_is_recorded_as_none, "test_a_name_too_long_to_read_is_recorded_as_none", 212);
-  run_test(test_a_cargo_process_or_one_with_no_file_reports_nothing, "test_a_cargo_process_or_one_with_no_file_reports_nothing", 230);
-  run_test(test_a_file_that_is_no_json_object_reports_nothing, "test_a_file_that_is_no_json_object_reports_nothing", 240);
-  run_test(test_no_cell_for_the_coverage_reports_nothing, "test_no_cell_for_the_coverage_reports_nothing", 250);
-  run_test(test_no_cell_for_the_report_reports_nothing, "test_no_cell_for_the_report_reports_nothing", 260);
+  run_test(test_a_files_lines_that_ran_and_that_it_missed_are_reported, "test_a_files_lines_that_ran_and_that_it_missed_are_reported", 119);
+  run_test(test_the_processes_of_a_run_put_one_files_lines_together, "test_the_processes_of_a_run_put_one_files_lines_together", 131);
+  run_test(test_a_line_that_ran_where_the_file_could_not_run_it_is_left_out, "test_a_line_that_ran_where_the_file_could_not_run_it_is_left_out", 141);
+  run_test(test_a_file_with_no_lines_it_could_run_reports_each_that_ran, "test_a_file_with_no_lines_it_could_run_reports_each_that_ran", 150);
+  run_test(test_the_files_go_in_the_order_of_their_names, "test_the_files_go_in_the_order_of_their_names", 159);
+  run_test(test_the_other_members_of_a_file_and_of_the_report_are_passed_over, "test_the_other_members_of_a_file_and_of_the_report_are_passed_over", 171);
+  run_test(test_a_list_marks_its_whole_numbers_and_passes_over_the_rest, "test_a_list_marks_its_whole_numbers_and_passes_over_the_rest", 183);
+  run_test(test_a_names_escapes_are_read_and_its_backslashes_turn_to_slashes, "test_a_names_escapes_are_read_and_its_backslashes_turn_to_slashes", 194);
+  run_test(test_spaces_anywhere_between_the_parts_are_passed_over, "test_spaces_anywhere_between_the_parts_are_passed_over", 204);
+  run_test(test_a_name_too_long_to_read_is_recorded_as_none, "test_a_name_too_long_to_read_is_recorded_as_none", 215);
+  run_test(test_a_cargo_process_or_one_with_no_file_reports_nothing, "test_a_cargo_process_or_one_with_no_file_reports_nothing", 233);
+  run_test(test_a_file_that_is_no_json_object_reports_nothing, "test_a_file_that_is_no_json_object_reports_nothing", 243);
+  run_test(test_no_cell_for_the_coverage_reports_nothing, "test_no_cell_for_the_coverage_reports_nothing", 253);
+  run_test(test_no_cell_for_the_report_reports_nothing, "test_no_cell_for_the_report_reports_nothing", 263);
 
   return UNITY_END();
 }

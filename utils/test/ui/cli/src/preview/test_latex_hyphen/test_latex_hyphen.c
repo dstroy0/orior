@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_latex_hyphen.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/preview/latex_hyphen.c
+// ui/cli/src/preview/preview_latex.c
 //
 // The patterns come from the tex plugin. The cases show words that TeX hyphenates, the words of the exceptions, and
 // the exceptions that a text gives and a new pass takes out
-#include "ui/cli/src/preview/latex_internal.h"
+#include "ui/cli/src/preview/preview_latex.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "verba_scribo/verba_linea.h"
 
 void setUp(void)
 {
     cli_unity_begun();
-    g_cli_latex.plugin = "tex";
+    s_cli_latex.plugin = "tex";
     latex_hyphens_loaded();
 }
 

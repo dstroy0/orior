@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_recording_serve.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/recording_serve.c
+// ui/cli/src/debug/recording_replay.c
 //
 // The run's process, its pipes, its threads, the Python that it takes and the messages to the client are stand-ins. A
 // thread never starts, and so each reader runs on the case's own thread. The recordings are files of the case, read
 // as the recorder writes them
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/recording_internal.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -43,11 +42,6 @@ static int message_itself_given(const DapMessageCfg *args)
     said("itself");
     sent(args->message, args->size);
     return 1;
-}
-
-static void stopped_send_given(const CliRecordingDapReasonCtx *args)
-{
-    said(args->reason);
 }
 
 static void dap_ref_given(const DapCfg *args)
@@ -193,7 +187,6 @@ static int test_python_given(const CliTestRunsCfg *args)
 }
 
 static const DapMessageNs s_test_message = {.send = message_send_given, .itself = message_itself_given};
-static const CliRecordingDapReasonNs s_test_reason = {.replay_stopped_send = stopped_send_given};
 static const DapNsTable s_test_dap = {.ref = dap_ref_given, .unref = dap_unref_given};
 static const WordsErrMsgNs s_test_words = {.spawn_feed = spawn_feed_given};
 static const PipeHandleNs s_test_pipe = {.spawn_write = spawn_write_given};
@@ -206,10 +199,14 @@ static const CliTestRunsNs s_test_runs = {.test_python = test_python_given};
 static const WakeNs s_test_wake = {
     .wake_all = wake_all_given, .wake_read = wake_read_given, .wake_wait_seen = wake_wait_seen_given};
 
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+typedef struct CliRecordingDapReasonCtx CliRecordingDapReasonCtx;
+static void(cli_replay_stopped_send)(const CliRecordingDapReasonCtx *args);
+
 #define platform_pool_pass_entered pass_entered_given
 #define wake_internal s_test_wake
 #define dap_message s_test_message
-#define cli_recording_dap_reason_internal s_test_reason
 #define debug_dap s_test_dap
 #define words_err_msg_internal s_test_words
 #define pipe_handle_internal s_test_pipe
@@ -218,11 +215,12 @@ static const WakeNs s_test_wake = {
 #define thread_internal s_test_thread
 #define capacity_pipe_handle_internal s_test_read
 #define cli_test_runs s_test_runs
-#include "ui/cli/src/debug/recording_serve.c"
+#define cli_replay_stopped_send(args_) cli_replay_stopped_send_source(args_)
+#include "ui/cli/src/debug/recording_replay.c"
+#undef cli_replay_stopped_send
 #undef platform_pool_pass_entered
 #undef wake_internal
 #undef dap_message
-#undef cli_recording_dap_reason_internal
 #undef debug_dap
 #undef words_err_msg_internal
 #undef pipe_handle_internal
@@ -231,6 +229,11 @@ static const WakeNs s_test_wake = {
 #undef thread_internal
 #undef capacity_pipe_handle_internal
 #undef cli_test_runs
+
+static void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args)
+{
+    said(args->reason);
+}
 
 // ---- the fixture ----
 
@@ -282,20 +285,19 @@ static void recorded(const char *lines, const char *code)
     cli_recording_on_record(&(CliRecordingDapJsonCtx){.dap = s_no_dap, .json = json, .message = root});
 }
 
-
 // the message `id` with its code and count, as the console line shows it
 static const char *message_of(const char *id, const char *code, unsigned long long count)
 {
     static char s_text[512];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = id,
-                                     .out = &line,
-                                     .names = (const char *const[]){"code"},
-                                     .values = (const char *const[]){code},
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){count},
-                                     .number_count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"code"},
+                                           .values = (const char *const[]){code},
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){count},
+                                           .number_count = 1u});
     (void)mmgr_line_finish(&line);
     return s_text;
 }
@@ -305,10 +307,10 @@ static void breakpoint_set(void)
 {
     char key[PATH_MAX_LEN];
     EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = "/tree/a.py", .key = key);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ULL});
-    g_cli_replay->break_lines[0][0] = 2u;
-    g_cli_replay->break_count[0] = 1u;
-    g_cli_replay->break_file_count = 1u;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ULL});
+    s_cli_replay->break_lines[0][0] = 2u;
+    s_cli_replay->break_count[0] = 1u;
+    s_cli_replay->break_file_count = 1u;
 }
 
 // the program of the replay run under the recorder: what the call answers, why into `why`
@@ -341,11 +343,11 @@ void setUp(void)
     char path[PATH_MAX_LEN];
     recording_written("r.jsonl", s_lines, path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->program, .src = "a.py", .bytes = 5u});
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->python, .src = "/usr/bin/python3", .bytes = 17u});
-    g_cli_replay->break_file_count = 0u;
-    g_cli_replay->on_raised = 0;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->root, .src = "/tree", .bytes = 6u});
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->program, .src = "a.py", .bytes = 5u});
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->python, .src = "/usr/bin/python3", .bytes = 17u});
+    s_cli_replay->break_file_count = 0u;
+    s_cli_replay->on_raised = 0;
 }
 
 void tearDown(void)
@@ -408,17 +410,17 @@ void test_a_run_that_does_not_take_the_shim_is_killed_and_says_so(void)
     char expected[256];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "recording-serve.cannot-give-shim",
-                                     .out = &line,
-                                     .names = (const char *const[]){"python"},
-                                     .values = (const char *const[]){"/usr/bin/python3"},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"python"},
+                                           .values = (const char *const[]){"/usr/bin/python3"},
+                                           .count = 1u});
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(expected, why);
 }
 
 void test_a_replay_with_no_python_takes_the_one_found_or_says_none_is(void)
 {
-    g_cli_replay->python[0] = '\0';
+    s_cli_replay->python[0] = '\0';
     char why[256];
     TEST_ASSERT_TRUE(run_started(why, sizeof(why)));
     s_python_found = 0;
@@ -490,7 +492,6 @@ void test_a_run_that_goes_on_is_killed_and_one_that_ended_is_not(void)
     TEST_ASSERT_EQUAL_STRING("|killed", s_sent);
 }
 
-
 // ---- cli_recording_on_record ----
 
 void test_a_recording_with_its_end_stops_at_its_start_and_says_its_code(void)
@@ -500,7 +501,7 @@ void test_a_recording_with_its_end_stops_at_its_start_and_says_its_code(void)
              "9");
     CLI_TEST_ASSERT_CONTAINS(message_of("recording-serve.recorded-exit-code", "4", 1ULL), s_sent);
     CLI_TEST_ASSERT_CONTAINS("|start", s_sent);
-    TEST_ASSERT_EQUAL_UINT(0u, g_cli_replay->at);
+    TEST_ASSERT_EQUAL_UINT(0u, s_cli_replay->at);
 }
 
 void test_a_recording_with_no_end_takes_the_code_of_the_message(void)
@@ -551,27 +552,27 @@ void test_a_recording_stops_at_its_first_breakpoint(void)
     breakpoint_set();
     recorded(s_lines, "0");
     CLI_TEST_ASSERT_CONTAINS("|breakpoint", s_sent);
-    TEST_ASSERT_EQUAL_UINT(2u, g_cli_replay->at);
+    TEST_ASSERT_EQUAL_UINT(2u, s_cli_replay->at);
 }
 
 void test_a_recording_stops_at_its_first_raise_where_raises_stop_it(void)
 {
-    g_cli_replay->on_raised = 1;
+    s_cli_replay->on_raised = 1;
     recorded(s_lines, "0");
     CLI_TEST_ASSERT_CONTAINS("|exception", s_sent);
-    TEST_ASSERT_EQUAL_UINT(6u, g_cli_replay->at);
+    TEST_ASSERT_EQUAL_UINT(6u, s_cli_replay->at);
 }
 
 void test_a_raise_on_a_breakpoints_line_stops_there_as_the_breakpoint(void)
 {
     breakpoint_set();
-    g_cli_replay->on_raised = 1;
+    s_cli_replay->on_raised = 1;
     recorded("[\"thread\",1,\"MainThread\"]\n[\"file\",0,\"a.py\"]\n[\"call\",1,0,0,\"<module>\",1]\n"
              "[\"line\",1,1,{},[]]\n[\"call\",2,1,0,\"grow\",1]\n[\"line\",2,2,{},[]]\n"
              "[\"raise\",2,2,\"ValueError\",\"too big\"]\n[\"return\",2,\"None\"]\n[\"line\",1,7,{},[]]\n",
              "0");
     CLI_TEST_ASSERT_CONTAINS("|breakpoint", s_sent);
-    TEST_ASSERT_EQUAL_UINT(1u, g_cli_replay->at);
+    TEST_ASSERT_EQUAL_UINT(1u, s_cli_replay->at);
 }
 
 void test_a_message_that_names_no_recording_says_nothing_ran(void)

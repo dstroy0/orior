@@ -10,13 +10,13 @@
 // its line, a name's history lists each line that changed it, steps go over, into, out and back, and continue and
 // reverse continue stop at breakpoints and raises
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/recording_internal.h"
+#include "ui/cli/src/debug/recording_replay.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // `how` from step `at` goes to `step` for the reason `reason`
 static void assert_goes(unsigned int step, const char *reason, unsigned int at, const char *how)
 {
-    g_cli_replay->at = at;
+    s_cli_replay->at = at;
     unsigned int went = 0u;
     const char *const why =
         EMBED_CALL(cli_recording_how_internal.replay_go, CliRecordingHowCtx, .how = how, .step_pointer = &went);
@@ -29,10 +29,10 @@ static void breakpoint_set(void)
 {
     char key[PATH_MAX_LEN];
     EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = "/tree/a.py", .key = key);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ULL});
-    g_cli_replay->break_lines[0][0] = 2u;
-    g_cli_replay->break_count[0] = 1u;
-    g_cli_replay->break_file_count = 1u;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ULL});
+    s_cli_replay->break_lines[0][0] = 2u;
+    s_cli_replay->break_count[0] = 1u;
+    s_cli_replay->break_file_count = 1u;
 }
 
 void setUp(void)
@@ -52,9 +52,9 @@ void setUp(void)
     cli_unity_file(dir, "r.jsonl", s_lines);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
-    g_cli_replay->break_file_count = 0u;
-    g_cli_replay->on_raised = 0;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->root, .src = "/tree", .bytes = 6u});
+    s_cli_replay->break_file_count = 0u;
+    s_cli_replay->on_raised = 0;
 }
 
 void tearDown(void)
@@ -64,8 +64,8 @@ void tearDown(void)
 
 void test_the_runs_exit_code_is_recorded(void)
 {
-    TEST_ASSERT_TRUE(g_cli_replay->recording.has_code);
-    TEST_ASSERT_EQUAL_INT64(0LL, g_cli_replay->recording.code);
+    TEST_ASSERT_TRUE(s_cli_replay->recording.has_code);
+    TEST_ASSERT_EQUAL_INT64(0LL, s_cli_replay->recording.code);
 }
 
 void test_next_steps_over_a_call(void)
@@ -114,6 +114,6 @@ void test_reverse_continue_stops_at_a_breakpoint(void)
 void test_continue_stops_at_a_raise_where_requested(void)
 {
     breakpoint_set();
-    g_cli_replay->on_raised = 1;
+    s_cli_replay->on_raised = 1;
     assert_goes(6u, "exception", 5u, "continue");
 }

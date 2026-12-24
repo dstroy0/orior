@@ -70,9 +70,9 @@ No code uses these types now.
 ### Two functions with one name
 
 - `ui/cli/src/command_line/command_line.c:60` defines `void command_line_cut(const CommandLineTextSizeCtx *args)`, which
-  `command_line_internal.h` declares for the whole program. `ui/cli/src/editor/pages_edit.c:81` defines
+  `command_line_internal.h` declares for the whole program. `ui/cli/src/editor/cli_pages.c:81` defines
   `EMBED_INLINE CliPagePiece command_line_cut(const PagesEditCtx *args)`, a different function with the same name. The build
-  compiles now, because `pages_edit.c` does not include `command_line_internal.h`. Where a file includes both
+  compiles now, because `cli_pages.c` does not include `command_line_internal.h`. Where a file includes both
   declarations, the build stops with a conflict of types. The library keeps one global namespace, and each name stands
   for one function.
 

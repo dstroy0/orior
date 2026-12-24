@@ -2,7 +2,6 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/preview/latex_internal.h"
 #include "verba_scribo/verba_linea.h"
 
 /*=======External Functions This Runner Calls=====*/

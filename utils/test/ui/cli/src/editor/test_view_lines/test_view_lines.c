@@ -2,19 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_view_lines.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/editor/view_lines.c
+// ui/cli/src/editor/view.c
 //
 // Each case opens a view of its own on a stored text and sends it keys, text and the pointer, as the window does. The
 // cursor and the selection show what the source did.
 //
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary cell a case names. A
 // case can fill the movable tier, and give it back
-#include "includes/pool/pool.h"
 #include "includes/editor/document.h"
-#include "ui/cli/src/editor/pages.h"
 #include "includes/editor/view.h"
-#include "ui/cli/src/editor/view_internal.h"
 #include "includes/plugins/plugins.h"
+#include "includes/pool/pool.h"
+#include "ui/cli/src/editor/pages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the temporary cell at count `s_refused` that the pool refuses, none where 0
@@ -30,7 +29,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 }
 
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/editor/view_lines.c"
+#include "ui/cli/src/editor/view.c"
 #undef g_platform_guard
 
 // the movable cells that fill the tier, and how many
@@ -156,10 +155,10 @@ static void fresh_named(const char *text, const char *path)
     VerbaLinea why = {s_error, sizeof(s_error), 0ULL};
     if (EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = id))
     {
-        TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar,
-                                    .err_msg = &why));
-        TEST_ASSERT_TRUE(EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key,
-                                    .grammar = grammar));
+        TEST_ASSERT_TRUE(
+            EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar, .err_msg = &why));
+        TEST_ASSERT_TRUE(
+            EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key, .grammar = grammar));
     }
     document_walk();
 }
@@ -590,13 +589,12 @@ void test_a_paged_text_is_searched_through_its_pages(void)
         input.name = s_keys[at];
         input.text = "line 150 ";
         input.length = 9ULL;
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_paged, .input = &input,
-                         .err_msg = &err_msg);
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_paged, .input = &input, .err_msg = &err_msg);
     }
     Position cursor;
     Position anchor;
-    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor,
-                                .anchor = &anchor));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor, .anchor = &anchor));
     EMBED_CALL(view_table.close, ViewCfg, .key = s_paged);
     EMBED_CALL(editor_document.release, DocumentCfg, .key = s_paged);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_paged);

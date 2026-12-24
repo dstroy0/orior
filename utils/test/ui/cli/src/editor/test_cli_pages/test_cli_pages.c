@@ -13,7 +13,7 @@
 #include "includes/pool/pool.h"
 #include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/editor/pages_internal.h"
+#include "ui/cli/src/editor/cli_pages.c"
 #include "includes/editor/view.h"
 #include "includes/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
@@ -361,7 +361,7 @@ void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = path, .out = &out, .err_msg = &err_msg));
-    const CliPaged *one = g_cli_paged;
+    const CliPaged *one = s_cli_paged;
     while ((one != NULL) &&
            !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = PATH_MAX_LEN}))
     {

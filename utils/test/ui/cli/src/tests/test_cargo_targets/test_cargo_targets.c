@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cargo_targets.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/tests/cargo_targets.c
-#include "ui/cli/src/tests/cargo_tests_internal.h"
+// ui/cli/src/tests/cargo_scan.c
+#include "ui/cli/src/tests/cargo_scan.c"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -9,7 +9,7 @@
 // reads and writes it. A press waits in a ring of CLI_SCRIPTS_PRESSES places, and one worker thread takes the presses
 // in the order that they came. The worker asks the plugin's command, as scripts_server.c asks a server's message.
 //
-// The reader types into a field row in the cell, as db_form.c types into a form's field. The ask of a press also gives
+// The reader types into a field row in the cell, as db_pane.c types into a form's field. The ask of a press also gives
 // the text of each field of its panel, as a JSON object by the fields' names
 #include <stddef.h>
 

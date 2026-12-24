@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cargo_run.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/tests/cargo_run.c
+// ui/cli/src/tests/test_runs.c
 //
 // Its first case comes from the first suite test_cargo_tests: the targets the tests given reach.
 //
@@ -10,12 +10,11 @@
 // writes the files of what each worker saw and of its errors, and the run's own counts and reports are the tree's own.
 // Its sink keeps each event that the run reports
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
 #include "includes/executables/executables.h"
-#include "ui/cli/src/tests/cargo_report.h"
-#include "ui/cli/src/tests/cargo_tests_internal.h"
-#include "ui/cli/src/tests/test_runs_internal.h"
+#include "includes/messages/messages.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/tests/cargo_report.h"
+#include "ui/cli/src/tests/cargo_scan.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -66,27 +65,6 @@ static int spawn_as_given(const WordsErrMsgCtx *args)
 // the lines that each worker's cargo prints, by the worker's place. The errors' reader does nothing here
 static const char *s_lines[SPAWN_MAX];
 
-static void lines_read_given(const CliTestRunsWorkerLineCtx *args)
-{
-    const char *const text = s_lines[args->worker->index];
-    const embed_word size = (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}) : 0u;
-    embed_word start = 0u;
-    for (embed_word at = 0u; at < size; at += 1u)
-    {
-        if (text[at] == '\n')
-        {
-            args->line_callback(
-                &(CliWorkerTextSizeCfg){.worker = args->worker, .text = text + start, .size = at - start});
-            start = at + 1u;
-        }
-    }
-}
-
-static void errors_given(const CliTestRunsWorkerLineCtx *args)
-{
-    (void)args;
-}
-
 // whether a worker's thread starts, running its work here as it does
 static int s_jobs_start;
 
@@ -125,23 +103,58 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 static const ExecutablesToolNs s_test_program = {.program = program_given};
 static WordsErrMsgNs s_test_spawn;
 static ThreadNs s_test_thread;
-static const CliTestRunsWorkerLineNs s_test_lines = {
-    .test_lines_read = lines_read_given, .test_errors_start = errors_given, .test_errors_wait = errors_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+typedef struct CliTestRunsWorkerLineCtx CliTestRunsWorkerLineCtx;
+static void(cli_test_lines_read)(const CliTestRunsWorkerLineCtx *args);
+static void(cli_test_errors_start)(const CliTestRunsWorkerLineCtx *args);
+static void(cli_test_errors_wait)(const CliTestRunsWorkerLineCtx *args);
 
 // the source compiled here, with the case's cargo, starts, lines, threads, pool and guard
 #define executables_tool s_test_program
 #define words_err_msg_internal s_test_spawn
 #define thread_internal s_test_thread
-#define cli_test_runs_worker_line_internal s_test_lines
 #define platform_pool_pass_entered pass_entered_given
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/tests/cargo_run.c"
+#define cli_test_lines_read(args_) cli_test_lines_read_source(args_)
+#define cli_test_errors_start(args_) cli_test_errors_start_source(args_)
+#define cli_test_errors_wait(args_) cli_test_errors_wait_source(args_)
+#include "ui/cli/src/tests/test_runs.c"
+#undef cli_test_lines_read
+#undef cli_test_errors_start
+#undef cli_test_errors_wait
 #undef executables_tool
 #undef words_err_msg_internal
 #undef thread_internal
-#undef cli_test_runs_worker_line_internal
 #undef platform_pool_pass_entered
 #undef g_platform_guard
+
+static void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
+{
+    const char *const text = s_lines[args->worker->index];
+    const embed_word size = (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}) : 0u;
+    embed_word start = 0u;
+    for (embed_word at = 0u; at < size; at += 1u)
+    {
+        if (text[at] == '\n')
+        {
+            args->line_callback(
+                &(CliWorkerTextSizeCfg){.worker = args->worker, .text = text + start, .size = at - start});
+            start = at + 1u;
+        }
+    }
+}
+
+static void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args)
+{
+    (void)args;
+}
+
+static void cli_test_errors_wait(const CliTestRunsWorkerLineCtx *args)
+{
+    (void)args;
+}
 
 // ---- the fixture ----
 
@@ -170,8 +183,8 @@ static void event_kept(const EachJsonSizeCfg *args)
 // whether `text` holds `needle`
 static int holds(const char *text, const char *needle)
 {
-    return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = POOL_BYTES, .other = needle, .other_cap = POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = needle, .other_cap = POOL_BYTES}) !=
+           NULL;
 }
 
 // the start whose words hold `needle`, or an empty text where none does
@@ -210,7 +223,7 @@ void setUp(void)
         s_lines[at] = NULL;
         s_spawns[at][0] = '\0';
     }
-    EMBED_ATOMIC_STORE(&g_cli_test_stopped, 0u);
+    EMBED_ATOMIC_STORE(&s_cli_test_stopped, 0u);
     s_events_at = 0ULL;
     s_events[0] = '\0';
     s_why = (VerbaLinea){s_message, sizeof(s_message), 0ULL};
@@ -466,9 +479,9 @@ void test_a_target_that_ran_no_test_fails_each_test_with_its_builds_first_error(
     // a run stopped reports no build that failed
     setUp();
     run_made(dir);
-    EMBED_ATOMIC_STORE(&g_cli_test_stopped, 1u);
+    EMBED_ATOMIC_STORE(&s_cli_test_stopped, 1u);
     TEST_ASSERT_TRUE(started(s_supplied, 2u));
-    EMBED_ATOMIC_STORE(&g_cli_test_stopped, 0u);
+    EMBED_ATOMIC_STORE(&s_cli_test_stopped, 0u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_events_at);
 }
 

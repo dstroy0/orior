@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_recording_request.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/recording_request.c
+// ui/cli/src/debug/recording_replay.c
 //
 // The client is the case's. It hands the replay each request, and the case keeps each message that the replay sends
-#include "includes/pool/pool.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/recording.h"
-#include "ui/cli/src/debug/recording_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/debug/recording.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -31,7 +30,7 @@ static const DapMessageNs s_test_message = {.send = message_send_given};
 
 // the source compiled here, with the case's client
 #define dap_message s_test_message
-#include "ui/cli/src/debug/recording_request.c"
+#include "ui/cli/src/debug/recording_replay.c"
 #undef dap_message
 
 // ---- the fixture ----
@@ -98,15 +97,15 @@ void test_a_launch_keeps_its_program_and_python_and_sends_initialized(void)
 {
     TEST_ASSERT_TRUE(served("{\"seq\":2,\"type\":\"request\",\"command\":\"launch\",\"arguments\":{\"program\":"
                             "\"main.py\",\"python\":\"/usr/bin/python3\"}}"));
-    TEST_ASSERT_EQUAL_STRING("main.py", g_cli_replay->program);
-    TEST_ASSERT_EQUAL_STRING("/usr/bin/python3", g_cli_replay->python);
+    TEST_ASSERT_EQUAL_STRING("main.py", s_cli_replay->program);
+    TEST_ASSERT_EQUAL_STRING("/usr/bin/python3", s_cli_replay->python);
     CLI_TEST_ASSERT_CONTAINS("\"command\":\"launch\",\"success\":true", s_sent);
     CLI_TEST_ASSERT_CONTAINS("\"event\":\"initialized\"", s_sent);
     // a launch with neither leaves both empty
     s_sent[0] = '\0';
     TEST_ASSERT_TRUE(served("{\"seq\":3,\"type\":\"request\",\"command\":\"launch\",\"arguments\":{}}"));
-    TEST_ASSERT_EQUAL_STRING("", g_cli_replay->program);
-    TEST_ASSERT_EQUAL_STRING("", g_cli_replay->python);
+    TEST_ASSERT_EQUAL_STRING("", s_cli_replay->program);
+    TEST_ASSERT_EQUAL_STRING("", s_cli_replay->python);
 }
 
 void test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_neither(void)
@@ -129,7 +128,7 @@ void test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_n
         CLI_TEST_ASSERT_CONTAINS("\"command\":\"launch\",\"success\":false", s_sent);
         CLI_TEST_ASSERT_CONTAINS(command_line_message("recording.launch-path-too-long"), s_sent);
         CLI_TEST_ASSERT_NOT_CONTAINS("initialized", s_sent);
-        TEST_ASSERT_EQUAL_STRING("", g_cli_replay->program);
-        TEST_ASSERT_EQUAL_STRING("", g_cli_replay->python);
+        TEST_ASSERT_EQUAL_STRING("", s_cli_replay->program);
+        TEST_ASSERT_EQUAL_STRING("", s_cli_replay->python);
     }
 }

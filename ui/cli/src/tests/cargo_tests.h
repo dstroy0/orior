@@ -17,8 +17,8 @@
 // The code reads the harness's own report, and does not set RUSTC_BOOTSTRAP for its report in JSON. Cargo builds every
 // crate again for it, and again for the next build without it. The code passes on each result as the harness prints it.
 // As the process ends, it passes on each failure's message and the line it failed at, from the panic that it reports. A
-// target whose build fails fails each of its tests with the compiler's first error (cargo_scan.c, cargo_targets.c,
-// cargo_found.c, cargo_run.c, cargo_binary.c)
+// target whose build fails fails each of its tests with the compiler's first error (cargo_scan.c, cargo_scan.c,
+// cargo_scan.c, test_runs.c, cargo_binary.c)
 #ifndef CARGO_TESTS_H
 #define CARGO_TESTS_H
 #include "embed_dispatch_layout.h"
@@ -80,12 +80,12 @@ typedef struct
     int full;
 } CliCargoTests;
 
-// whether `id`, a test's name or a file's path, is of Rust (cargo_found.c)
+// whether `id`, a test's name or a file's path, is of Rust (cargo_scan.c)
 int cli_cargo_is_rust(const CliCargoTestsIdCfg *args);
 // the Rust tests of the tree at `root` into `tests`, package by package in the order of their manifests' paths. The
 // code gives back those that `tests` contained before
 void cli_cargo_find(const CliCargoTestsCfg *args);
-// how many cargo tests a run of `supplied`, `count` tests by their names or files by their paths, starts (cargo_run.c)
+// how many cargo tests a run of `supplied`, `count` tests by their names or files by their paths, starts (test_runs.c)
 unsigned int cli_cargo_targets_free(const CliCargoTestsInputCfg *args);
 // the program that runs the test `id`, and the name that the harness gives it, built as cargo test builds it. Also the
 // package's folder for it to run in, for a debugger to start it. Each goes into a field sized for PATH_MAX_LEN: 1,

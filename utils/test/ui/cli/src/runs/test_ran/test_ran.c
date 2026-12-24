@@ -17,7 +17,7 @@
 #include "ui/cli/src/remote/remote_tree.h"
 #include "includes/runner/runner.h"
 #include "includes/text/text.h"
-#include "includes/tools/tools_internal.h"
+#include "includes/tools/tools.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void runner_set_up(void)

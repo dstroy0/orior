@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG, JPEG or PDF file. latex_faces.c gives the
+// latex_pictures.c: the pictures of the LaTeX preview, each read from its PNG, JPEG or PDF file. preview_latex.c gives the
 // shape of the table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in a cell of their
 // count, and the file's bytes in a temporary cell that the read gives back
 #include "latex_pictures.h"

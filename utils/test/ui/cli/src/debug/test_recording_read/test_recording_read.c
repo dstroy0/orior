@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_recording_read.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/recording_read.c
+// ui/cli/src/debug/recording_replay.c
 //
 // Its cases come from the first suite test_recording.
 //
@@ -10,7 +10,7 @@
 // its line, a name's history lists each line that changed it, steps go over, into, out and back, and continue and
 // reverse continue stop at breakpoints and raises
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/recording_internal.h"
+#include "ui/cli/src/debug/recording_replay.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)
@@ -30,9 +30,9 @@ void setUp(void)
     cli_unity_file(dir, "r.jsonl", s_lines);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
-    g_cli_replay->break_file_count = 0u;
-    g_cli_replay->on_raised = 0;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->root, .src = "/tree", .bytes = 6u});
+    s_cli_replay->break_file_count = 0u;
+    s_cli_replay->on_raised = 0;
 }
 
 void tearDown(void)
@@ -43,7 +43,7 @@ void tearDown(void)
 void test_each_line_is_recorded_with_its_frames_depth(void)
 {
     static const unsigned int s_depths[8] = {1u, 1u, 2u, 2u, 1u, 2u, 2u, 1u};
-    const CliRecording *const found = &g_cli_replay->recording;
+    const CliRecording *const found = &s_cli_replay->recording;
     TEST_ASSERT_EQUAL_UINT(8u, found->step_count);
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
@@ -53,6 +53,6 @@ void test_each_line_is_recorded_with_its_frames_depth(void)
 
 void test_a_raise_is_recorded_at_its_step(void)
 {
-    TEST_ASSERT_EQUAL_UINT(1u, g_cli_replay->recording.raised_count);
+    TEST_ASSERT_EQUAL_UINT(1u, s_cli_replay->recording.raised_count);
     TEST_ASSERT_EQUAL_UINT(6u, cli_recording_raise(&(CliRecordingIndexCtx){.index = 0u}).step);
 }

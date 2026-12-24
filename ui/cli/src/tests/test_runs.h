@@ -8,8 +8,7 @@
 //
 // A run that records its coverage runs pytest under orior's own shim. The shim marks each line of the tree's files that
 // runs, by `sys.monitoring` where Python has it and `sys.settrace` where it does not. It writes them with the lines
-// that each file could run, for the run to put together (test_runs.c, test_read.c, test_python.c, test_lines.c,
-// test_reports.c, test_coverage.c)
+// that each file could run, for the run to put together (test_runs.c)
 #ifndef TEST_RUNS_H
 #define TEST_RUNS_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_recording_values.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/recording_values.c
+// ui/cli/src/debug/recording_replay.c
 //
 // Its cases come from the first suite test_recording.
 //
@@ -10,7 +10,7 @@
 // its line, a name's history lists each line that changed it, steps go over, into, out and back, and continue and
 // reverse continue stop at breakpoints and raises
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/recording_internal.h"
+#include "ui/cli/src/debug/recording_replay.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_seen[512];
@@ -91,9 +91,9 @@ void setUp(void)
     cli_unity_file(dir, "r.jsonl", s_lines);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
-    g_cli_replay->break_file_count = 0u;
-    g_cli_replay->on_raised = 0;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->root, .src = "/tree", .bytes = 6u});
+    s_cli_replay->break_file_count = 0u;
+    s_cli_replay->on_raised = 0;
 }
 
 void tearDown(void)

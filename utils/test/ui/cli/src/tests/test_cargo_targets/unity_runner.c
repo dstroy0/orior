@@ -2,7 +2,6 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/tests/cargo_tests_internal.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

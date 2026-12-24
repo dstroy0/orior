@@ -56,7 +56,7 @@ void query_at(const QueryContextUnderCtx *args);
 int query_leaves_settle(const QueryContextErrMsgCtx *args);
 void query_leaf_show(const QueryPathTreeCtx *args);
 
-// the tools built (tools.c, tools_table.c)
+// the tools built (tools.c)
 int query_tool_build(const QueryNameCapacityCtx *args);
 int query_tool_built_into(const QueryNameCapacityCtx *args);
 void query_binary_name(const QueryNameCapacityCtx *args);

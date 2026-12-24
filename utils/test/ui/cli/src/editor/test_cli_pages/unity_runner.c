@@ -6,7 +6,6 @@
 #include "includes/pool/pool.h"
 #include "includes/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
-#include "ui/cli/src/editor/pages_internal.h"
 #include "includes/editor/view.h"
 #include "includes/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"

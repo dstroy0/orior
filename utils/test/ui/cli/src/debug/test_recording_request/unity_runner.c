@@ -2,12 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/pool/pool.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/recording.h"
-#include "ui/cli/src/debug/recording_internal.h"
 #include "includes/messages/messages.h"
+#include "includes/pool/pool.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/debug/recording.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -96,9 +95,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_recording_request/test_recording_request.c");
-  run_test(test_a_command_past_its_room_gets_an_answer_that_fails_and_says_why, "test_a_command_past_its_room_gets_an_answer_that_fails_and_says_why", 80);
-  run_test(test_a_launch_keeps_its_program_and_python_and_sends_initialized, "test_a_launch_keeps_its_program_and_python_and_sends_initialized", 97);
-  run_test(test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_neither, "test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_neither", 112);
+  run_test(test_a_command_past_its_room_gets_an_answer_that_fails_and_says_why, "test_a_command_past_its_room_gets_an_answer_that_fails_and_says_why", 79);
+  run_test(test_a_launch_keeps_its_program_and_python_and_sends_initialized, "test_a_launch_keeps_its_program_and_python_and_sends_initialized", 96);
+  run_test(test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_neither, "test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_neither", 111);
 
   return UNITY_END();
 }

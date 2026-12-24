@@ -6,7 +6,6 @@
 #include "includes/command_line/command_line_base.h"
 #include "includes/command_line/command_line_base_calls.h"
 #include "includes/runner/runner.h"
-#include "ui/cli/src/runs/runner_internal.h"
 #include "includes/platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -135,22 +134,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/runs/test_runner_lines/test_runner_lines.c");
-  run_test(test_a_line_is_stored_and_reported_and_the_first_marks_its_time, "test_a_line_is_stored_and_reported_and_the_first_marks_its_time", 232);
-  run_test(test_each_streams_lines_go_whole_as_they_end, "test_each_streams_lines_go_whole_as_they_end", 245);
-  run_test(test_the_errors_go_before_the_output_where_their_thread_does_not_start, "test_the_errors_go_before_the_output_where_their_thread_does_not_start", 254);
-  run_test(test_a_line_with_no_end_goes_in_pieces_of_its_max, "test_a_line_with_no_end_goes_in_pieces_of_its_max", 263);
-  run_test(test_a_stream_with_no_cell_goes_as_it_comes, "test_a_stream_with_no_cell_goes_as_it_comes", 274);
-  run_test(test_a_line_with_no_cell_to_print_in_is_lost, "test_a_line_with_no_cell_to_print_in_is_lost", 283);
-  run_test(test_a_byte_that_starts_no_character_becomes_the_replacement, "test_a_byte_that_starts_no_character_becomes_the_replacement", 292);
-  run_test(test_the_pages_of_the_view_folder_and_those_the_lines_name_are_found_in_order, "test_the_pages_of_the_view_folder_and_those_the_lines_name_are_found_in_order", 341);
-  run_test(test_a_page_outside_the_tree_is_not_found, "test_a_page_outside_the_tree_is_not_found", 367);
-  run_test(test_a_page_beside_the_tree_whose_name_starts_with_the_trees_is_not_found, "test_a_page_beside_the_tree_whose_name_starts_with_the_trees_is_not_found", 387);
-  run_test(test_a_page_outside_the_trees_folder_is_not_found, "test_a_page_outside_the_trees_folder_is_not_found", 410);
-  run_test(test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found, "test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found", 429);
-  run_test(test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_found, "test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_found", 483);
-  run_test(test_a_word_too_long_for_a_path_names_no_page, "test_a_word_too_long_for_a_path_names_no_page", 538);
-  run_test(test_no_cell_for_the_lines_finds_only_the_view_folders_pages, "test_no_cell_for_the_lines_finds_only_the_view_folders_pages", 550);
-  run_test(test_the_pages_stop_at_their_max, "test_the_pages_stop_at_their_max", 562);
+  run_test(test_a_line_is_stored_and_reported_and_the_first_marks_its_time, "test_a_line_is_stored_and_reported_and_the_first_marks_its_time", 235);
+  run_test(test_each_streams_lines_go_whole_as_they_end, "test_each_streams_lines_go_whole_as_they_end", 248);
+  run_test(test_the_errors_go_before_the_output_where_their_thread_does_not_start, "test_the_errors_go_before_the_output_where_their_thread_does_not_start", 257);
+  run_test(test_a_line_with_no_end_goes_in_pieces_of_its_max, "test_a_line_with_no_end_goes_in_pieces_of_its_max", 266);
+  run_test(test_a_stream_with_no_cell_goes_as_it_comes, "test_a_stream_with_no_cell_goes_as_it_comes", 277);
+  run_test(test_a_line_with_no_cell_to_print_in_is_lost, "test_a_line_with_no_cell_to_print_in_is_lost", 286);
+  run_test(test_a_byte_that_starts_no_character_becomes_the_replacement, "test_a_byte_that_starts_no_character_becomes_the_replacement", 295);
+  run_test(test_the_pages_of_the_view_folder_and_those_the_lines_name_are_found_in_order, "test_the_pages_of_the_view_folder_and_those_the_lines_name_are_found_in_order", 344);
+  run_test(test_a_page_outside_the_tree_is_not_found, "test_a_page_outside_the_tree_is_not_found", 370);
+  run_test(test_a_page_beside_the_tree_whose_name_starts_with_the_trees_is_not_found, "test_a_page_beside_the_tree_whose_name_starts_with_the_trees_is_not_found", 390);
+  run_test(test_a_page_outside_the_trees_folder_is_not_found, "test_a_page_outside_the_trees_folder_is_not_found", 413);
+  run_test(test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found, "test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found", 431);
+  run_test(test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_found, "test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_found", 485);
+  run_test(test_a_word_too_long_for_a_path_names_no_page, "test_a_word_too_long_for_a_path_names_no_page", 540);
+  run_test(test_no_cell_for_the_lines_finds_only_the_view_folders_pages, "test_no_cell_for_the_lines_finds_only_the_view_folders_pages", 552);
+  run_test(test_the_pages_stop_at_their_max, "test_the_pages_stop_at_their_max", 564);
 
   return UNITY_END();
 }

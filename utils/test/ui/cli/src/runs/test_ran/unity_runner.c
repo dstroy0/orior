@@ -11,7 +11,6 @@
 #include "ui/cli/src/remote/remote_tree.h"
 #include "includes/runner/runner.h"
 #include "includes/text/text.h"
-#include "includes/tools/tools_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

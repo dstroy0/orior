@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_latex.h: a LaTeX text arranged as the preview's items, as LaTeX sets an article on its pages. The text's own
-// macros expand first (latex_expand.c). The class, its size option, the paper, the geometry package and the text's own
+// macros expand first (preview_latex.c). The class, its size option, the paper, the geometry package and the text's own
 // lengths give the pages and the text block on them. Then its title, sections, paragraphs, lists, tables, theorems and
 // footnotes set out on the pages, each line justified, each footnote at its page's foot.
 //
-// The text's formulas set as TeX sets math (latex_math.c). The text's glyphs take the window's text faces, and the math
-// glyphs the math face of the tree. The advances of its own face measure each (latex_faces.c, latex_metrics.c).
+// The text's formulas set as TeX sets math (preview_latex.c). The text's glyphs take the window's text faces, and the math
+// glyphs the math face of the tree. The advances of its own face measure each (preview_latex.c, latex_metrics.c).
 //
 // The layout runs three times. The first pass reads the labels, the numbers and the sections. The second counts the
 // items, the blocks and the text's bytes with those labels known. The third writes them into cells taken at those

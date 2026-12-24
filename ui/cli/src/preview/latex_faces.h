@@ -3,10 +3,10 @@
 // latex_faces.h: the font files that the LaTeX preview measures its text with, and that its PDF embeds. The window
 // draws the preview with the same files. They are a sans, a monospace and a serif family, each in four styles, and a
 // math face. The plugin of the text names them. The call reads each file once, at its first use, and keeps it until
-// the plugin names others (latex_faces.c)
+// the plugin names others (preview_latex.c)
 #ifndef CLI_LATEX_FACES_H
 #define CLI_LATEX_FACES_H
-#include "../../../includes/font/font.h"
+#include "../../../../includes/font/font.h"
 
 // The files: the sans family's regular, bold, italic and bold italic, then the monospace family's four in that order.
 // Then the serif family's four, the math face, and the symbol face of the system. A style's file is its family's first plus 1 for bold and 2 for

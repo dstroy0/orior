@@ -5,7 +5,6 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/text/text.h"
-#include "includes/tools/tools_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

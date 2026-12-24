@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_commands_menus.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/command_line/commands_menus.c
+// includes/command_line/commands.c
 //
 // Its cases come from the first suite test_commands.
 //

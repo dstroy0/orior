@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_recording_answer.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/debug/recording_answer.c
+// ui/cli/src/debug/recording_replay.c
 //
 // The replay is the tree's own, over a recorded run of a module that calls grow twice, and the second call raises. The
 // messages to the client and the stops sent to it are the case's, which record them
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/recording_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -30,20 +29,24 @@ static int message_send_given(const DapMessageCfg *args)
     return 1;
 }
 
-static void stopped_send_given(const CliRecordingDapReasonCtx *args)
-{
-    sent(args->reason, CLI_UNITY_LENGTH(args->reason));
-}
-
 static const DapMessageNs s_test_message = {.send = message_send_given};
-static const CliRecordingDapReasonNs s_test_reason = {.replay_stopped_send = stopped_send_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+typedef struct CliRecordingDapReasonCtx CliRecordingDapReasonCtx;
+static void(cli_replay_stopped_send)(const CliRecordingDapReasonCtx *args);
 
 // the source compiled here, with the case's messages to the client
 #define dap_message s_test_message
-#define cli_recording_dap_reason_internal s_test_reason
-#include "ui/cli/src/debug/recording_answer.c"
+#define cli_replay_stopped_send(args_) cli_replay_stopped_send_source(args_)
+#include "ui/cli/src/debug/recording_replay.c"
+#undef cli_replay_stopped_send
 #undef dap_message
-#undef cli_recording_dap_reason_internal
+
+static void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args)
+{
+    sent(args->reason, CLI_UNITY_LENGTH(args->reason));
+}
 
 // ---- the fixture ----
 
@@ -69,10 +72,10 @@ void setUp(void)
     cli_unity_file(dir, "r.jsonl", s_lines);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
-    memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
-    g_cli_replay->break_file_count = 0u;
-    g_cli_replay->on_raised = 0;
-    g_cli_replay->at = 0u;
+    memor.cpy(&(MemoriaCfg){.dst = s_cli_replay->root, .src = "/tree", .bytes = 6u});
+    s_cli_replay->break_file_count = 0u;
+    s_cli_replay->on_raised = 0;
+    s_cli_replay->at = 0u;
     s_sent[0] = '\0';
 }
 
@@ -102,10 +105,10 @@ void test_the_threads_are_the_recorded_ones_and_the_main_thread_where_none_was_r
 {
     TEST_ASSERT_TRUE(answered("threads", "{}"));
     TEST_ASSERT_EQUAL_STRING("{\"threads\":[{\"id\":1,\"name\":\"MainThread\"}]}", s_body);
-    const unsigned int threads = g_cli_replay->recording.thread_count;
-    g_cli_replay->recording.thread_count = 0u;
+    const unsigned int threads = s_cli_replay->recording.thread_count;
+    s_cli_replay->recording.thread_count = 0u;
     TEST_ASSERT_TRUE(answered("threads", "{}"));
-    g_cli_replay->recording.thread_count = threads;
+    s_cli_replay->recording.thread_count = threads;
     TEST_ASSERT_EQUAL_STRING("{\"threads\":[{\"id\":1,\"name\":\"MainThread\"}]}", s_body);
     TEST_ASSERT_TRUE(answered("pause", "{}"));
     TEST_ASSERT_EQUAL_STRING("null", s_body);
@@ -113,10 +116,10 @@ void test_the_threads_are_the_recorded_ones_and_the_main_thread_where_none_was_r
 
 void test_a_run_still_recorded_answers_nothing_but_its_threads(void)
 {
-    const unsigned int steps = g_cli_replay->recording.step_count;
-    g_cli_replay->recording.step_count = 0u;
+    const unsigned int steps = s_cli_replay->recording.step_count;
+    s_cli_replay->recording.step_count = 0u;
     const int answer = answered("stackTrace", "{}");
-    g_cli_replay->recording.step_count = steps;
+    s_cli_replay->recording.step_count = steps;
     TEST_ASSERT_FALSE(answer);
     TEST_ASSERT_EQUAL_STRING(command_line_message("recording-answer.run-still-being-recorded"), s_why);
 }
@@ -125,7 +128,7 @@ void test_a_run_still_recorded_answers_nothing_but_its_threads(void)
 
 void test_a_stack_holds_each_frame_of_the_thread_at_its_own_step(void)
 {
-    g_cli_replay->at = 3u;
+    s_cli_replay->at = 3u;
     TEST_ASSERT_TRUE(answered("stackTrace", "{\"threadId\":1}"));
     CLI_TEST_ASSERT_CONTAINS("\"totalFrames\":2}", s_body);
     // no thread named is the replay's own, and a thread with no step stays at the replay's step
@@ -137,7 +140,7 @@ void test_a_stack_holds_each_frame_of_the_thread_at_its_own_step(void)
 
 void test_the_scopes_hold_the_frames_locals_and_its_names_come_with_their_values(void)
 {
-    g_cli_replay->at = 7u;
+    s_cli_replay->at = 7u;
     TEST_ASSERT_TRUE(answered("scopes", "{\"frameId\":1}"));
     CLI_TEST_ASSERT_CONTAINS("\"name\":\"Locals\"", s_body);
     TEST_ASSERT_TRUE(answered("variables", "{\"variablesReference\":1}"));
@@ -152,7 +155,7 @@ void test_the_scopes_hold_the_frames_locals_and_its_names_come_with_their_values
 
 void test_a_name_is_looked_up_in_its_frame_then_in_the_module_and_one_not_recorded_says_so(void)
 {
-    g_cli_replay->at = 6u;
+    s_cli_replay->at = 6u;
     TEST_ASSERT_TRUE(answered("evaluate", "{\"expression\":\" n \",\"frameId\":3}"));
     TEST_ASSERT_EQUAL_STRING("{\"result\":\"3\",\"type\":\"\",\"variablesReference\":0}", s_body);
     // a of the module, looked up from the frame of grow
@@ -162,7 +165,7 @@ void test_a_name_is_looked_up_in_its_frame_then_in_the_module_and_one_not_record
     CLI_TEST_ASSERT_CONTAINS("zz", s_why);
     TEST_ASSERT_FALSE(answered("evaluate", "{\"expression\":\"m\",\"frameId\":3}"));
     // a caller with no record holds no names to look in
-    g_cli_replay->at = 9u;
+    s_cli_replay->at = 9u;
     TEST_ASSERT_FALSE(answered("evaluate", "{\"expression\":\"m\",\"frameId\":4}"));
     // an expression that is no string looks up the empty name
     TEST_ASSERT_FALSE(answered("evaluate", "{\"expression\":7}"));
@@ -172,11 +175,11 @@ void test_a_name_is_looked_up_in_its_frame_then_in_the_module_and_one_not_record
 
 void test_the_exception_is_the_one_raised_at_the_step_and_another_step_has_none(void)
 {
-    g_cli_replay->at = 6u;
+    s_cli_replay->at = 6u;
     TEST_ASSERT_TRUE(answered("exceptionInfo", "{}"));
     TEST_ASSERT_EQUAL_STRING("{\"exceptionId\":\"ValueError\",\"description\":\"too big\",\"breakMode\":\"always\"}",
                              s_body);
-    g_cli_replay->at = 2u;
+    s_cli_replay->at = 2u;
     TEST_ASSERT_FALSE(answered("exceptionInfo", "{}"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("recording-answer.no-exception-raised-step"), s_why);
 }
@@ -196,13 +199,13 @@ void test_each_move_tells_the_client_the_run_went_on_and_then_where_it_stopped(v
 void test_a_names_history_lists_its_changes_before_and_after_the_step(void)
 {
     // the two values of n in the first grow, both before the step
-    g_cli_replay->at = 3u;
+    s_cli_replay->at = 3u;
     TEST_ASSERT_TRUE(answered("orior/history", "{\"name\":\"n\",\"frameId\":2}"));
     CLI_TEST_ASSERT_CONTAINS("\"value\":\"1\",\"before\":true}", s_body);
     CLI_TEST_ASSERT_CONTAINS("\"value\":\"2\",\"before\":true}", s_body);
     CLI_TEST_ASSERT_CONTAINS("],\"at\":3}", s_body);
     // a of the module, set before the step and deleted after it
-    g_cli_replay->at = 7u;
+    s_cli_replay->at = 7u;
     TEST_ASSERT_TRUE(answered("orior/history", "{\"name\":\"a\",\"frameId\":1}"));
     CLI_TEST_ASSERT_CONTAINS("\"value\":\"2\",\"before\":true}", s_body);
     CLI_TEST_ASSERT_CONTAINS("\"value\":null,\"before\":false}", s_body);
@@ -211,7 +214,7 @@ void test_a_names_history_lists_its_changes_before_and_after_the_step(void)
 void test_a_step_gone_to_stops_there_and_one_past_the_run_says_so(void)
 {
     TEST_ASSERT_TRUE(answered("orior/goto", "{\"step\":5}"));
-    TEST_ASSERT_EQUAL_UINT(5u, g_cli_replay->at);
+    TEST_ASSERT_EQUAL_UINT(5u, s_cli_replay->at);
     TEST_ASSERT_EQUAL_STRING("|goto", s_sent);
     TEST_ASSERT_FALSE(answered("orior/goto", "{\"step\":99}"));
     TEST_ASSERT_EQUAL_STRING(command_line_message("recording-answer.no-such-step"), s_why);

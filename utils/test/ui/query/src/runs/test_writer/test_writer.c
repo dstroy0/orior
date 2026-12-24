@@ -12,7 +12,7 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/messages/messages.h"
 #include "includes/system_calls/query_internal.h"
-#include "includes/tools/tools_internal.h"
+#include "includes/tools/tools.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

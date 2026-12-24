@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_test_coverage.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/tests/test_coverage.c
+// ui/cli/src/tests/test_runs.c
 //
 // A run of the case holds its processes. The reading of a process's coverage file is a stand-in, which gives the text
 // that a case names for the process. So are the pool's temporary cells, which refuse the one that a case names. The
 // run's sink records what the call reports
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/tests/test_runs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -18,19 +17,6 @@
 static const char *s_texts[4];
 static unsigned long long s_sizes[4];
 static unsigned int s_let_go;
-
-static const char *file_read_given(const CliTestRunsPathCtx *args)
-{
-    const unsigned int index = (unsigned int)(args->path[0] - '0');
-    *args->size_pointer = (s_texts[index] == NULL) ? 0ULL : s_sizes[index];
-    return s_texts[index];
-}
-
-static void let_go_given(const CliTestRunsTextWorkerCtx *args)
-{
-    (void)args;
-    s_let_go += 1u;
-}
 
 // the temporary cell at count `s_refused` refused, none where it is 0
 static unsigned int s_refused;
@@ -44,16 +30,33 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliTestRunsPathNs s_test_path = {.test_file_read = file_read_given};
-static const CliTestRunsTextWorkerNs s_test_let_go = {.test_file_let_go = let_go_given};
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+typedef struct CliTestRunsPathCtx CliTestRunsPathCtx;
+static const char *(cli_test_file_read)(const CliTestRunsPathCtx *args);
+typedef struct CliTestRunsTextWorkerCtx CliTestRunsTextWorkerCtx;
+static void(cli_test_file_let_go)(const CliTestRunsTextWorkerCtx *args);
 
-#define cli_test_runs_path_internal s_test_path
-#define cli_test_runs_text_worker_internal s_test_let_go
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/tests/test_coverage.c"
-#undef cli_test_runs_path_internal
-#undef cli_test_runs_text_worker_internal
+#define cli_test_file_read(args_) cli_test_file_read_source(args_)
+#define cli_test_file_let_go(args_) cli_test_file_let_go_source(args_)
+#include "ui/cli/src/tests/test_runs.c"
+#undef cli_test_file_read
+#undef cli_test_file_let_go
 #undef g_platform_guard
+
+static const char *cli_test_file_read(const CliTestRunsPathCtx *args)
+{
+    const unsigned int index = (unsigned int)(args->path[0] - '0');
+    *args->size_pointer = (s_texts[index] == NULL) ? 0ULL : s_sizes[index];
+    return s_texts[index];
+}
+
+static void cli_test_file_let_go(const CliTestRunsTextWorkerCtx *args)
+{
+    (void)args;
+    s_let_go += 1u;
+}
 
 // ---- the run ----
 

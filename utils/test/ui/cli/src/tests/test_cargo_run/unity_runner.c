@@ -3,12 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/messages/messages.h"
 #include "includes/executables/executables.h"
-#include "ui/cli/src/tests/cargo_report.h"
-#include "ui/cli/src/tests/cargo_tests_internal.h"
-#include "ui/cli/src/tests/test_runs_internal.h"
+#include "includes/messages/messages.h"
 #include "includes/text/text.h"
+#include "ui/cli/src/tests/cargo_report.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -115,15 +113,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/tests/test_cargo_run/test_cargo_run.c");
-  run_test(test_the_targets_the_tests_given_reach_are_counted_and_the_runs_take_given_back, "test_the_targets_the_tests_given_reach_are_counted_and_the_runs_take_given_back", 322);
-  run_test(test_each_target_runs_a_cargo_test_of_its_own_words_and_reports_each_result_it_prints, "test_each_target_runs_a_cargo_test_of_its_own_words_and_reports_each_result_it_prints", 343);
-  run_test(test_a_file_given_runs_its_tests_with_no_ignored_ones_and_a_whole_target_runs_with_no_names, "test_a_file_given_runs_its_tests_with_no_ignored_ones_and_a_whole_target_runs_with_no_names", 375);
-  run_test(test_a_failure_reports_its_message_at_the_place_that_it_panicked, "test_a_failure_reports_its_message_at_the_place_that_it_panicked", 399);
-  run_test(test_a_drive_with_no_separator_reads_as_of_the_workspace_and_a_line_of_0_as_the_first, "test_a_drive_with_no_separator_reads_as_of_the_workspace_and_a_line_of_0_as_the_first", 424);
-  run_test(test_a_target_that_ran_no_test_fails_each_test_with_its_builds_first_error, "test_a_target_that_ran_no_test_fails_each_test_with_its_builds_first_error", 442);
-  run_test(test_a_worker_on_a_thread_of_its_own_reports_and_one_whose_pool_closed_reports_nothing, "test_a_worker_on_a_thread_of_its_own_reports_and_one_whose_pool_closed_reports_nothing", 475);
-  run_test(test_a_run_with_no_cargo_no_room_or_no_start_starts_nothing_more, "test_a_run_with_no_cargo_no_room_or_no_start_starts_nothing_more", 492);
-  run_test(test_names_past_what_a_run_gives_the_harness_run_their_target_whole, "test_names_past_what_a_run_gives_the_harness_run_their_target_whole", 547);
+  run_test(test_the_targets_the_tests_given_reach_are_counted_and_the_runs_take_given_back, "test_the_targets_the_tests_given_reach_are_counted_and_the_runs_take_given_back", 335);
+  run_test(test_each_target_runs_a_cargo_test_of_its_own_words_and_reports_each_result_it_prints, "test_each_target_runs_a_cargo_test_of_its_own_words_and_reports_each_result_it_prints", 356);
+  run_test(test_a_file_given_runs_its_tests_with_no_ignored_ones_and_a_whole_target_runs_with_no_names, "test_a_file_given_runs_its_tests_with_no_ignored_ones_and_a_whole_target_runs_with_no_names", 388);
+  run_test(test_a_failure_reports_its_message_at_the_place_that_it_panicked, "test_a_failure_reports_its_message_at_the_place_that_it_panicked", 412);
+  run_test(test_a_drive_with_no_separator_reads_as_of_the_workspace_and_a_line_of_0_as_the_first, "test_a_drive_with_no_separator_reads_as_of_the_workspace_and_a_line_of_0_as_the_first", 437);
+  run_test(test_a_target_that_ran_no_test_fails_each_test_with_its_builds_first_error, "test_a_target_that_ran_no_test_fails_each_test_with_its_builds_first_error", 455);
+  run_test(test_a_worker_on_a_thread_of_its_own_reports_and_one_whose_pool_closed_reports_nothing, "test_a_worker_on_a_thread_of_its_own_reports_and_one_whose_pool_closed_reports_nothing", 488);
+  run_test(test_a_run_with_no_cargo_no_room_or_no_start_starts_nothing_more, "test_a_run_with_no_cargo_no_room_or_no_start_starts_nothing_more", 505);
+  run_test(test_names_past_what_a_run_gives_the_harness_run_their_target_whole, "test_names_past_what_a_run_gives_the_harness_run_their_target_whole", 560);
 
   return UNITY_END();
 }

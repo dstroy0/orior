@@ -10,7 +10,7 @@
 // and modules name each test, and the harness's report places each result and failure
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/tests/cargo_report.h"
-#include "ui/cli/src/tests/cargo_tests_internal.h"
+#include "ui/cli/src/tests/cargo_scan.c"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

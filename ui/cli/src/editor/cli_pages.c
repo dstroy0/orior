@@ -2,19 +2,209 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_pages.c: a file opened paged. The code reads its index behind the page, and its lines from the disk and from the
 // lines written over it. That is for the page and for the walk of its colors
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/file_paging/file_paging.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/pool/pool.h"
-#include "pages_internal.h"
+#include "../../../../includes/text/text.h"
+#include "files.h"
+#include "pages.h"
 
-CliPaged *g_cli_paged = NULL;
-Wake g_cli_index_wake = WAKE_INIT;
+#include "embed_dispatch_layout.h"
+
+typedef struct CliPagesLinesCtx CliPagesLinesCtx;
+typedef struct CliPagesLinesErrMsgCtx CliPagesLinesErrMsgCtx;
+typedef struct CliPagesErrMsgCtx CliPagesErrMsgCtx;
+typedef struct CliPagesPathCtx CliPagesPathCtx;
+typedef struct CliPagesOneCtx CliPagesOneCtx;
+typedef struct CliPagesAnswerCtx CliPagesAnswerCtx;
+
+// the max bytes of text that find searches at a time, with its units and its search each in cells of several times that
+#define CLI_PAGE_FIND_TEXT (1u << 22u)
+
+// the end of the shadow's name, after a dot and the file's name, beside the file
+#define CLI_PAGE_SHADOW ".~"
+
+// The numbers of a view's place (cli_pages_on_view). That is the lines about a moving view's rows that the code gives
+// it. Also one more for each SPREAD lines of the step that it moved. That reaches as far as its next step can differ
+// from the last, no more than the lines that a step reads.
+//
+// Also the lines about the rows of a view at rest and the minimap's that it saves. Also the bytes of whole lines that a
+// step toward those reads, 16 lines at the least, and the max lines that it saves. Also the milliseconds within which a
+// report follows the last, so that the view moves at the step between them
+#define CLI_PAGE_EDGE 8ULL
+#define CLI_PAGE_SPREAD 4ULL
+#define CLI_PAGE_ADJACENT 100ULL
+#define CLI_PAGE_REMAINDER_BYTES (128ULL * 1024ULL)
+#define CLI_PAGE_REMAINDER_MIN 16ULL
+#define CLI_PAGE_SAVED 2000ULL
+#define CLI_PAGE_STILL 100ULL
+
+// the max paged texts open at once
+#define CLI_PAGED_MAX 64u
+
+// A paged text in a fixed place of its own, taken when it opens. The code gives it back once the caller lets it go and
+// its index stopped. That is the next stored, its key, and its file open paged with the shadow beside it. Also the
+// thread that reads its index behind the view.
+//
+// Also the view that the page reported last: whether it reported one, the line at its top and the millisecond of the
+// report
+typedef struct CliPaged
+{
+    int reserved;
+    struct CliPaged *next;
+    char key[NAME_MAX_LEN];
+    FilePaged paged;
+    Thread reader;
+    int viewed;
+    unsigned long long view_top;
+    unsigned long long view_at;
+} CliPaged;
+
+// `run` with `context` run as one job of the pages (cli_pages.c)
+static void cli_pages_run(void (*run)(void *context), void *context);
+
+// the paged text stored under `key`, or NULL with why given. The callers of this and of the calls below run in a
+// job of the pages (cli_pages.c)
+static CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args);
+// the answer of a call of file_paging over `one`: 1 where it is FILE_PAGE_DONE, else 0 with why given. A line longer
+// than a read names `line`, and a write that failed names `path` (cli_pages.c)
+static int cli_page_answered(const CliPagesAnswerCtx *args);
+// the text's lines from `from` to before `to`, as far as it holds them, into `lines`. 1, or 0 with why given
+// (cli_pages.c)
+static int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args);
+// the lines of `one` from `from`, up to `*block_max` of them and none past `total`, read whole into `lines`
+// (file_paging_block_read). 1, or 0 with why given (cli_pages.c)
+static int cli_page_block_read(const CliPagesLinesCtx *args);
+// the text's shape, written (cli_pages.c)
+static void cli_page_shape_write(const CliPagesOneCtx *args);
+// the file at `path`, opened as the text `key`. Its index reads behind where `behind` asks for it, and is whole before
+// the call answers where not. 1, or 0 with why given (cli_pages.c)
+static int cli_page_open_read_state(const CliPagesErrMsgCtx *args);
+
+// the path beside `path` named a dot, its file's name and `ending` (cli_pages.c)
+static void cli_page_adjacent(const CliPagesPathCtx *args);
+
+struct CliPagesLinesCtx
+{
+    FilePageLines *lines;
+    VerbaLinea *err_msg;
+    CliPaged *one;
+    unsigned long long from;
+    unsigned long long total;
+    unsigned long long *block_max;
+    unsigned long long *to;
+};
+
+struct CliPagesLinesErrMsgCtx
+{
+    FilePageLines *lines;
+    VerbaLinea *err_msg;
+    CliPaged *one;
+    unsigned long long from;
+    unsigned long long to_value;
+};
+
+struct CliPagesErrMsgCtx
+{
+    VerbaLinea *err_msg;
+    const char *key;
+    VerbaLinea *out;
+    const char *path;
+    int behind;
+};
+
+struct CliPagesPathCtx
+{
+    const char *path;
+    const char *ending;
+    char *adjacent;
+};
+
+struct CliPagesOneCtx
+{
+    CliPaged *one;
+    VerbaLinea *out;
+};
+
+struct CliPagesAnswerCtx
+{
+    FilePageAnswer answer;
+    const CliPaged *one;
+    unsigned long long line;
+    const char *path;
+    VerbaLinea *err_msg;
+};
+
+typedef struct
+{
+    int (*page_block_read)(const CliPagesLinesCtx *args);
+} CliPagesLinesNsTable;
+EMBED_TABLE_LAYOUT(CliPagesLinesNsTable, page_block_read);
+EMBED_TABLE_STORAGE CliPagesLinesNsTable cli_pages_lines_internal EMBED_UNUSED = {
+    .page_block_read = cli_page_block_read,
+};
+
+typedef struct
+{
+    CliPaged *(*paged_get)(const CliPagesErrMsgCtx *args);
+    int (*page_open_read_state)(const CliPagesErrMsgCtx *args);
+} CliPagesErrMsgNs;
+EMBED_TABLE_LAYOUT(CliPagesErrMsgNs, paged_get, page_open_read_state);
+EMBED_TABLE_STORAGE CliPagesErrMsgNs cli_pages_err_msg_internal EMBED_UNUSED = {
+    .paged_get = cli_paged_get,
+    .page_open_read_state = cli_page_open_read_state,
+};
+
+typedef struct
+{
+    void (*page_shape_write)(const CliPagesOneCtx *args);
+} CliPagesOneNs;
+EMBED_TABLE_LAYOUT(CliPagesOneNs, page_shape_write);
+EMBED_TABLE_STORAGE CliPagesOneNs cli_pages_one_internal EMBED_UNUSED = {
+    .page_shape_write = cli_page_shape_write,
+};
+
+typedef struct
+{
+    int (*page_lines_get)(const CliPagesLinesErrMsgCtx *args);
+} CliPagesLinesErrMsgNs;
+EMBED_TABLE_LAYOUT(CliPagesLinesErrMsgNs, page_lines_get);
+EMBED_TABLE_STORAGE CliPagesLinesErrMsgNs cli_pages_lines_err_msg_internal EMBED_UNUSED = {
+    .page_lines_get = cli_page_lines_get,
+};
+
+typedef struct
+{
+    int (*page_answered)(const CliPagesAnswerCtx *args);
+} CliPagesAnswerNs;
+EMBED_TABLE_LAYOUT(CliPagesAnswerNs, page_answered);
+EMBED_TABLE_STORAGE CliPagesAnswerNs cli_pages_answer_internal EMBED_UNUSED = {
+    .page_answered = cli_page_answered,
+};
+
+typedef struct
+{
+    void (*page_adjacent)(const CliPagesPathCtx *args);
+} CliPagesPathNsTable;
+EMBED_TABLE_LAYOUT(CliPagesPathNsTable, page_adjacent);
+EMBED_TABLE_STORAGE CliPagesPathNsTable cli_pages_path_internal EMBED_UNUSED = {
+    .page_adjacent = cli_page_adjacent,
+};
+
+// the first of the paged texts stored, which only a job of the pages reads and writes (cli_pages.c)
+static CliPaged *s_cli_paged = NULL;
+
+// the wake of the indexes (cli_pages.c)
+static Wake s_cli_index_wake = WAKE_INIT;
 
 // The jobs of the pages, on a claim and job ring of their own
 static JobRing s_pages_jobs = JOB_RING_INIT(s_pages_jobs);
 
-void cli_pages_run(void (*run)(void *context), void *context)
+static void cli_pages_run(void (*run)(void *context), void *context)
 {
     job_ring_run(&s_pages_jobs, run, context);
 }
@@ -50,7 +240,7 @@ typedef struct
 // its reader writes into them. Then it closes the file, which removes its shadow, and gives its place back
 EMBED_INLINE void pages_let_go(const PagesCtx *args)
 {
-    CliPaged **link = &g_cli_paged;
+    CliPaged **link = &s_cli_paged;
     while ((*link != NULL) && (*link != args->one))
     {
         link = &(*link)->next;
@@ -61,19 +251,19 @@ EMBED_INLINE void pages_let_go(const PagesCtx *args)
     }
     FilePageIndex *const index = &args->one->paged.index;
     EMBED_ATOMIC_STORE(&index->cancel, 1u);
-    unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &g_cli_index_wake);
+    unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_cli_index_wake);
     while (EMBED_ATOMIC_LOAD(&index->read_state))
     {
-        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &g_cli_index_wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &g_cli_index_wake);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_cli_index_wake, .seen = wake_seen);
+        wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_cli_index_wake);
     }
     EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &args->one->paged);
     args->one->reserved = 0;
 }
 
-CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args)
+static CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args)
 {
-    for (CliPaged *one = g_cli_paged; one != NULL; one = one->next)
+    for (CliPaged *one = s_cli_paged; one != NULL; one = one->next)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES}))
         {
@@ -88,7 +278,7 @@ CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args)
     return NULL;
 }
 
-int cli_page_answered(const CliPagesAnswerCtx *args)
+static int cli_page_answered(const CliPagesAnswerCtx *args)
 {
     const CliPaged *const one = args->one;
     switch (args->answer)
@@ -153,10 +343,10 @@ static void cli_index_read(void *context)
 {
     // Explicit cast reads the context as the file whose index the reader writes
     EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = (FilePaged *)context);
-    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &g_cli_index_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_cli_index_wake);
 }
 
-void cli_page_shape_write(const CliPagesOneCtx *args)
+static void cli_page_shape_write(const CliPagesOneCtx *args)
 {
     if (args->out == NULL)
     {
@@ -172,7 +362,7 @@ void cli_page_shape_write(const CliPagesOneCtx *args)
     mmgr_line_ch(args->out, '}');
 }
 
-int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
+static int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
 {
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &size))
@@ -185,7 +375,7 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
         return 0;
     }
     // the code lets go a text stored under the key already first, and stops its index and removes its shadow
-    CliPaged *one = g_cli_paged;
+    CliPaged *one = s_cli_paged;
     while ((one != NULL) && (!cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES})))
     {
         one = one->next;
@@ -232,8 +422,8 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     VerbaLinea keyed = {one->key, sizeof(one->key), 0ULL};
     mmgr_line_put(&keyed, args->key);
     (void)mmgr_line_finish(&keyed);
-    one->next = g_cli_paged;
-    g_cli_paged = one;
+    one->next = s_cli_paged;
+    s_cli_paged = one;
     one->reader = (Thread){cli_index_read, &one->paged};
     if (!args->behind || !EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &one->reader))
     {
@@ -305,7 +495,7 @@ int cli_pages_shape(const CliPagesPathCfg *args)
     return call.result;
 }
 
-int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args)
+static int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args)
 {
     const FilePageAnswer answer = EMBED_CALL(file_paging_lines_get, FilePagingReadCfg, .paged = &args->one->paged,
                                              .from = args->from, .to = args->to_value, .lines = args->lines);
@@ -313,7 +503,7 @@ int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args)
                       .err_msg = args->err_msg);
 }
 
-int cli_page_block_read(const CliPagesLinesCtx *args)
+static int cli_page_block_read(const CliPagesLinesCtx *args)
 {
     unsigned long long line = 0ULL;
     const FilePageAnswer answer = EMBED_CALL(file_paging_block_read, FilePagingBlockCfg, .paged = &args->one->paged,
@@ -415,14 +605,14 @@ int cli_pages_whole(const CliPagesCfg *args)
     // the call reads the wake before the look. Thus an index that ends between the two ends the wait at once
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &g_cli_index_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_cli_index_wake);
         CliPagesJobPagesWhole look = {args->key, args->lines, 0, 0};
         cli_pages_run(cli_pages_whole_job, &look);
         if (!look.found || look.ended)
         {
             return look.found;
         }
-        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &g_cli_index_wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_cli_index_wake, .seen = seen);
     }
 }
 
@@ -801,7 +991,7 @@ int cli_pages_on_view(const CliPagesViewCfg *args)
 
 static void cli_pages_release_run(const CliPagesCfg *args)
 {
-    CliPaged *one = g_cli_paged;
+    CliPaged *one = s_cli_paged;
     while ((one != NULL) && (!cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES})))
     {
         one = one->next;
@@ -830,4 +1020,474 @@ void cli_pages_release(const CliPagesCfg *args)
 {
     CliPagesJobPagesRelease call = {args};
     cli_pages_run(cli_pages_release_job, &call);
+}
+
+// A paged text's edits written over its pieces, and its lines written since the code read the file. Also
+// its matches, and the text saved to its file
+
+// the max bytes of the matches that find writes
+#define CLI_PAGE_FOUND (1u << 24u)
+
+typedef struct
+{
+    const char *line;
+    unsigned long long length;
+    unsigned long long col;
+    const Edit *edit;
+    CliPaged *one;
+    FilePageLines *lines_out;
+    const FilePageLines *lines;
+    unsigned char *storage;
+    VerbaLinea *err_msg;
+} PagesEditCtx;
+
+// the byte a col counted in UTF-16 units falls at in `length` bytes of `line`, past its end for a col past it
+EMBED_INLINE unsigned long long cli_byte_at(const PagesEditCtx *args)
+{
+    unsigned long long length = args->length;
+    unsigned long long units = 0ULL;
+    for (unsigned long long at = 0ULL; at < length;)
+    {
+        if (units >= args->col)
+        {
+            return at;
+        }
+        unsigned int character = 0u;
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
+                         .text_bytes = (const unsigned char *)args->line, .length = length, .at = at,
+                         .character = &character);
+        units += (character > 0xffffu) ? 2ULL : 1ULL;
+    }
+    return length;
+}
+
+// one edit written over the text: 1, or 0 with why given. The code reads the lines that it reaches into `lines`. It
+// keeps the head of the first and the tail of the last about its text, in a cell of their size. Then it puts those
+// lines in their place (file_paging_put)
+EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
+{
+    CliPaged *one = args->one;
+    FilePageLines *lines = args->lines_out;
+    VerbaLinea *err_msg = args->err_msg;
+    const unsigned long long reach = args->edit->to.line + 1ULL;
+    if (!EMBED_CALL(cli_pages_lines_err_msg_internal.page_lines_get, CliPagesLinesErrMsgCtx, .one = one,
+                    .from = args->edit->from.line, .to_value = reach, .lines = lines, .err_msg = err_msg))
+    {
+        return 0;
+    }
+    if (lines->full)
+    {
+        mmgr_line_put(err_msg, command_line_message("pages-edit.lines-edit-reaches-more"));
+        return 0;
+    }
+    if ((lines->count == 0ULL) || (lines->count != (reach - args->edit->from.line)))
+    {
+        return EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = FILE_PAGE_PAST_TEXT,
+                          .one = one, .line = args->edit->to.line, .err_msg = err_msg);
+    }
+    const char *const first = lines->text + lines->start[0];
+    const unsigned long long first_length = lines->length[0];
+    const char *const last = lines->text + lines->start[lines->count - 1ULL];
+    const unsigned long long last_length = lines->length[lines->count - 1ULL];
+    const unsigned long long head =
+        EMBED_CALL(cli_byte_at, PagesEditCtx, .line = first, .length = first_length, .col = args->edit->from.col);
+    const unsigned long long tail =
+        EMBED_CALL(cli_byte_at, PagesEditCtx, .line = last, .length = last_length, .col = args->edit->to.col);
+    // the head, the edit's text, the tail, the newline that ends the last line, and the byte a line reserves back for
+    // its terminator
+    const unsigned long long size = head + args->edit->length + (last_length - tail) + 2ULL;
+    if (size > FILE_PAGE_PUT)
+    {
+        return EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = FILE_PAGE_PUT_LARGER,
+                          .one = one, .err_msg = err_msg);
+    }
+    char *const text = g_platform_guard->temporary_buf_alloc(size, g_editor_owner);
+    if (text == NULL)
+    {
+        mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
+        return 0;
+    }
+    VerbaLinea written = {text, size, 0ULL};
+    mmgr_line_put_n(&written, first, head);
+    mmgr_line_put_n(&written, args->edit->text, args->edit->length);
+    mmgr_line_put_n(&written, last + tail, last_length - tail);
+    mmgr_line_ch(&written, '\n');
+    if (!mmgr_line_ok(&written))
+    {
+        g_platform_guard->buf_release(text, g_editor_owner);
+        mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
+        return 0;
+    }
+    const FilePageAnswer put = EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &one->paged,
+                                          .from = args->edit->from.line, .to = reach, .text = text, .size = written.at);
+    g_platform_guard->buf_release(text, g_editor_owner);
+    return EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = put, .one = one,
+                      .err_msg = err_msg);
+}
+
+static int cli_pages_edit_run(const CliPagesOutErrMsgCfg *args)
+{
+    CliPaged *const one =
+        EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
+    FilePageLines lines = {.owner = g_editor_owner};
+    int written = one != NULL;
+    const int done = written;
+    for (unsigned int change = 0u; written && (change < args->count_u32); change += 1u)
+    {
+        unsigned int at = args->edits[change];
+        while (written && (at > 0u))
+        {
+            written = EMBED_CALL(cli_edit_write, PagesEditCtx, .one = one, .edit = &args->changes[change][at - 1u],
+                                 .lines_out = &lines, .err_msg = args->err_msg);
+            at -= 1u;
+        }
+    }
+    if (written)
+    {
+        EMBED_CALL(cli_pages_one_internal.page_shape_write, CliPagesOneCtx, .one = one, .out = args->out);
+    }
+    if (done)
+    {
+        EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+    }
+    return written;
+}
+
+// One call of cli_pages_edit as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesOutErrMsgCfg *args;
+    int result;
+} CliPagesJobPagesEdit;
+
+// the job of cli_pages_edit, run by the thread that holds the claim of the pages
+static void cli_pages_edit_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesEdit *const call = (CliPagesJobPagesEdit *)context;
+    call->result = cli_pages_edit_run(call->args);
+}
+
+int cli_pages_edit(const CliPagesOutErrMsgCfg *args)
+{
+    CliPagesJobPagesEdit call = {args, 0};
+    cli_pages_run(cli_pages_edit_job, &call);
+    return call.result;
+}
+
+static int cli_pages_change_run(const CliPagesPathCfg *args)
+{
+    CliPaged *const one =
+        EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
+    if (one != NULL)
+    {
+        const unsigned long long indexed = EMBED_CALL(file_paging_indexed, FilePagingCfg, .paged = &one->paged);
+        unsigned long long at = 0ULL;
+        unsigned int runs = 0u;
+        mmgr_line_ch(args->out, '[');
+        for (unsigned int index = 0u; index < one->paged.pieces; index += 1u)
+        {
+            FilePagePiece piece = {0};
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one->paged.piece,
+                                                                         .offset = (embed_word)index * sizeof(piece),
+                                                                         .dst = &piece,
+                                                                         .bytes = sizeof(piece)});
+            const unsigned long long count =
+                EMBED_CALL(file_paging_piece_lines, FilePagingPieceCfg, .piece = &piece, .indexed = indexed);
+            if (piece.written)
+            {
+                mmgr_line_put(args->out, (runs != 0u) ? ",[" : "[");
+                mmgr_line_decimal(args->out, at, 0u);
+                mmgr_line_ch(args->out, ',');
+                mmgr_line_decimal(args->out, at + count, 0u);
+                mmgr_line_ch(args->out, ']');
+                runs += 1u;
+            }
+            at += count;
+        }
+        mmgr_line_ch(args->out, ']');
+    }
+    return one != NULL;
+}
+
+// One call of cli_pages_change as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesPathCfg *args;
+    int result;
+} CliPagesJobPagesChange;
+
+// the job of cli_pages_change, run by the thread that holds the claim of the pages
+static void cli_pages_change_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesChange *const call = (CliPagesJobPagesChange *)context;
+    call->result = cli_pages_change_run(call->args);
+}
+
+int cli_pages_change(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesChange call = {args, 0};
+    cli_pages_run(cli_pages_change_job, &call);
+    return call.result;
+}
+
+// the bytes of a block's units, a unit for each byte of the lines read at max, rounded up to a whole word. The starts
+// and lengths after the units begin on that word
+EMBED_INLINE unsigned long long cli_block_unit_bytes(const PagesEditCtx *args)
+{
+    return ((args->lines->used * sizeof(unsigned short)) + 7ULL) & ~7ULL;
+}
+
+// the bytes that a block of UTF-16 lines for find takes over the lines read. That is a unit for each byte at max. A
+// character of one to three bytes is one unit, and one of four bytes is two. Also each line's start and length
+EMBED_INLINE unsigned long long cli_block_bytes(const PagesEditCtx *args)
+{
+    const unsigned long long count = (args->lines->count < FILE_PAGE_BLOCK) ? args->lines->count : FILE_PAGE_BLOCK;
+    return EMBED_CALL(cli_block_unit_bytes, PagesEditCtx, .lines = args->lines) +
+           (2ULL * count * sizeof(unsigned long long));
+}
+
+// the lines read made a block of UTF-16 lines for find, in `storage` of cli_block_bytes
+EMBED_INLINE Lines cli_block_get(const PagesEditCtx *args)
+{
+    const FilePageLines *lines = args->lines;
+    const unsigned long long count = (lines->count < FILE_PAGE_BLOCK) ? lines->count : FILE_PAGE_BLOCK;
+    unsigned long long *const start =
+        (unsigned long long *)(void *)(args->storage + EMBED_CALL(cli_block_unit_bytes, PagesEditCtx, .lines = lines));
+    Lines block = {
+        (unsigned short *)args->storage, lines->used, 0ULL, start, start + count, (unsigned int)count, 0u, 0};
+    for (unsigned long long line = 0ULL; line < count; line += 1ULL)
+    {
+        const char *const text = lines->text + lines->start[line];
+        const unsigned long long size = lines->length[line];
+        block.start[block.lines] = block.used;
+        for (unsigned long long at = 0ULL; at < size;)
+        {
+            unsigned int character = 0u;
+            at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
+                             .text_bytes = (const unsigned char *)text, .length = size, .at = at,
+                             .character = &character);
+            const unsigned long long need = (character > 0xffffu) ? 2ULL : 1ULL;
+            if ((block.used + need) > block.units_max)
+            {
+                block.full = 1;
+                break;
+            }
+            // each unit of a character is below 2^16
+            block.unit[block.used] =
+                (unsigned short)((character > 0xffffu) ? (0xd800u + ((character - 0x10000u) >> 10u)) : character);
+            if (need == 2ULL)
+            {
+                block.unit[block.used + 1ULL] = (unsigned short)(0xdc00u + ((character - 0x10000u) & 0x3ffu));
+            }
+            block.used += need;
+        }
+        block.length[block.lines] = block.used - block.start[block.lines];
+        block.lines += 1u;
+    }
+    return block;
+}
+
+// The matches found so far: where the code writes them, the first line of the block, and how many
+typedef struct
+{
+    VerbaLinea *out;
+    unsigned long long from;
+    unsigned long long found;
+} CliPageFound;
+
+static void cli_page_match(const Found3Cfg *args)
+{
+    CliPageFound *const found = (CliPageFound *)args->context;
+    mmgr_line_put(found->out, (found->found != 0ULL) ? ",[" : "[");
+    mmgr_line_decimal(found->out, found->from + args->line, 0u);
+    mmgr_line_ch(found->out, ',');
+    mmgr_line_decimal(found->out, args->from, 0u);
+    mmgr_line_ch(found->out, ',');
+    mmgr_line_decimal(found->out, args->to, 0u);
+    mmgr_line_ch(found->out, ']');
+    found->found += 1ULL;
+}
+
+static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
+{
+    const DocNeedle *needle = args->needle;
+    unsigned long long max = args->max;
+    VerbaLinea *err_msg = args->err_msg;
+    CliPaged *const one =
+        EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = err_msg);
+    char *const found_text =
+        (one != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_PAGE_FOUND, g_editor_owner) : NULL;
+    if ((one != NULL) && (found_text == NULL))
+    {
+        mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-find"));
+    }
+    FilePageLines lines = {.owner = g_editor_owner};
+    int read = found_text != NULL;
+    const int done = read;
+    int whole = 0;
+    const unsigned long long total =
+        read ? EMBED_CALL(file_paging_total, FilePagingCfg, .paged = &one->paged, .done = &whole) : 0ULL;
+    VerbaLinea written = {found_text, CLI_PAGE_FOUND, 0ULL};
+    CliPageFound found = {&written, 0ULL, 0ULL};
+    unsigned long long block_max = FILE_PAGE_BLOCK;
+    for (unsigned long long from = 0ULL; read && (from < total) && (found.found < max);)
+    {
+        unsigned long long to = from;
+        read = EMBED_CALL(cli_pages_lines_internal.page_block_read, CliPagesLinesCtx, .one = one, .from = from,
+                          .total = total, .block_max = &block_max, .to = &to, .lines = &lines, .err_msg = err_msg);
+        // the code reads a block of more than CLI_PAGE_FIND_TEXT bytes again as half as many lines
+        if (read && (lines.used > CLI_PAGE_FIND_TEXT) && (block_max > 1ULL))
+        {
+            block_max /= 2ULL;
+            continue;
+        }
+        // the block's units and lines, a cell sized to the lines read, given back as the code searches the block. The
+        // code reads a block whose units the cells cannot meet again as half as many lines
+        unsigned char *const storage =
+            read ? g_platform_guard->temporary_buf_alloc(EMBED_CALL(cli_block_bytes, PagesEditCtx, .lines = &lines),
+                                                         g_editor_owner)
+                 : NULL;
+        if (read && (storage == NULL))
+        {
+            if (block_max > 1ULL)
+            {
+                block_max /= 2ULL;
+                continue;
+            }
+            mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-find-2"));
+            read = 0;
+        }
+        if (read)
+        {
+            const Lines block = EMBED_CALL(cli_block_get, PagesEditCtx, .lines = &lines, .storage = storage);
+            found.from = from;
+            read = EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = &block, .needle = needle,
+                              .max = max - found.found, .each = cli_page_match, .context = &found, .err_msg = err_msg);
+        }
+        g_platform_guard->buf_release(storage, g_editor_owner);
+        from = to;
+    }
+    if (read)
+    {
+        mmgr_line_ch(args->out, '[');
+        mmgr_line_put_n(args->out, found_text, written.at);
+        mmgr_line_ch(args->out, ']');
+    }
+    if (done)
+    {
+        EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
+    }
+    g_platform_guard->buf_release(found_text, g_editor_owner);
+    return read;
+}
+
+// One call of cli_pages_find as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesOutErrMsgNeedleCfg *args;
+    int result;
+} CliPagesJobPagesFind;
+
+// the job of cli_pages_find, run by the thread that holds the claim of the pages
+static void cli_pages_find_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesFind *const call = (CliPagesJobPagesFind *)context;
+    call->result = cli_pages_find_run(call->args);
+}
+
+int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args)
+{
+    CliPagesJobPagesFind call = {args, 0};
+    cli_pages_run(cli_pages_find_job, &call);
+    return call.result;
+}
+
+static int cli_pages_save_run(const CliPagesPathCfg *args)
+{
+    VerbaLinea *err_msg = args->err_msg;
+    CliPaged *const one =
+        EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = err_msg);
+    if (one == NULL)
+    {
+        return 0;
+    }
+    if (!EMBED_ATOMIC_LOAD(&one->paged.index.done))
+    {
+        mmgr_line_put(err_msg, command_line_message("pages-edit.file-still-being-read"));
+        return 0;
+    }
+    // the text goes to the file as the tree writes every file: beside it, then moved over it once whole
+    char adjacent[PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_files_path_err_msg.saving_adjacent, FilesPathErrMsgCfg, .path = one->paged.path,
+                    .file = one->paged.path, .adjacent = adjacent, .err_msg = err_msg))
+    {
+        return 0;
+    }
+    const FilePageAnswer write =
+        EMBED_CALL(file_paging_write, FilePagingOpenCfg, .paged = &one->paged, .path = adjacent);
+    if (!EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = write, .one = one,
+                    .path = adjacent, .err_msg = err_msg))
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(cli_files_path.save, FilesPathCfg, .adjacent_read = adjacent, .path = one->paged.path,
+                    .file = one->paged.path, .err_msg = err_msg))
+    {
+        return 0;
+    }
+    char path[PATH_MAX_LEN];
+    memor.cpy(&(MemoriaCfg){
+        .dst = path,
+        .src = one->paged.path,
+        .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->paged.path, .cap = sizeof(one->paged.path)}) + 1u});
+    const int opened = EMBED_CALL(cli_pages_err_msg_internal.page_open_read_state, CliPagesErrMsgCtx, .key = args->key,
+                                  .path = path, .behind = 0, .out = args->out, .err_msg = err_msg);
+    return opened;
+}
+
+// One call of cli_pages_save as a job of the pages: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliPagesPathCfg *args;
+    int result;
+} CliPagesJobPagesSave;
+
+// the job of cli_pages_save, run by the thread that holds the claim of the pages
+static void cli_pages_save_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliPagesJobPagesSave *const call = (CliPagesJobPagesSave *)context;
+    call->result = cli_pages_save_run(call->args);
+}
+
+int cli_pages_save(const CliPagesPathCfg *args)
+{
+    CliPagesJobPagesSave call = {args, 0};
+    cli_pages_run(cli_pages_save_job, &call);
+    return call.result;
+}
+
+// The paths beside a paged text's file
+
+static void cli_page_adjacent(const CliPagesPathCtx *args)
+{
+    char parent[PATH_MAX_LEN];
+    const char *name = args->path;
+    const unsigned long long name_end =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
+    name = (name_end != 0ULL) ? (args->path + name_end) : name;
+    VerbaLinea line = {args->adjacent, PATH_MAX_LEN, 0ULL};
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = parent))
+    {
+        mmgr_line_put(&line, parent);
+        mmgr_line_ch(&line, '/');
+    }
+    mmgr_line_ch(&line, '.');
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, args->ending);
+    mmgr_line_finish(&line);
 }

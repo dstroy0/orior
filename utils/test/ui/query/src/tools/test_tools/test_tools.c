@@ -15,7 +15,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/text/text.h"
-#include "includes/tools/tools_internal.h"
+#include "includes/tools/tools.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define WRITER_TOOL "orior_qry_writer"
@@ -142,8 +142,8 @@ void test_no_two_sources_of_a_tool_share_an_object(void)
         EMBED_CALL(query_tools_root_tool_c_internal.every_source, QueryToolsRootToolCCtx, .root = s_root, .tool = tool,
                    .c = &c, .cxx = &cxx, .tools = &tools);
         unsigned int count = 0u;
-        char (*const lists[3])[QUERY_PATH_MAX_LEN] = {g_query_c_sources.path, g_query_cxx_sources.path,
-                                                      g_query_tool_sources.path};
+        char (*const lists[3])[QUERY_PATH_MAX_LEN] = {s_query_c_sources.path, s_query_cxx_sources.path,
+                                                      s_query_tool_sources.path};
         const unsigned int counts[3] = {c, cxx, tools};
         for (unsigned int list = 0u; list < 3u; list += 1u)
         {
@@ -163,14 +163,14 @@ void test_no_two_sources_of_a_tool_share_an_object(void)
                     !cellul.eq(&(CatenaFinitaCfg){.src = s_named[one], .other = s_named[other], .cap = POOL_BYTES});
             }
         }
-        g_platform_guard->buf_release(g_query_c_sources.path, g_query_owner);
-        *(&g_query_c_sources) = (QueryPaths){NULL, 0u, 0u};
-        g_platform_guard->buf_release(g_query_cxx_sources.path, g_query_owner);
-        *(&g_query_cxx_sources) = (QueryPaths){NULL, 0u, 0u};
-        g_platform_guard->buf_release(g_query_tool_sources.path, g_query_owner);
-        *(&g_query_tool_sources) = (QueryPaths){NULL, 0u, 0u};
-        g_platform_guard->buf_release(g_query_objects.path, g_query_owner);
-        *(&g_query_objects) = (QueryPaths){NULL, 0u, 0u};
+        g_platform_guard->buf_release(s_query_c_sources.path, g_query_owner);
+        *(&s_query_c_sources) = (QueryPaths){NULL, 0u, 0u};
+        g_platform_guard->buf_release(s_query_cxx_sources.path, g_query_owner);
+        *(&s_query_cxx_sources) = (QueryPaths){NULL, 0u, 0u};
+        g_platform_guard->buf_release(s_query_tool_sources.path, g_query_owner);
+        *(&s_query_tool_sources) = (QueryPaths){NULL, 0u, 0u};
+        g_platform_guard->buf_release(s_query_objects.path, g_query_owner);
+        *(&s_query_objects) = (QueryPaths){NULL, 0u, 0u};
         TEST_ASSERT_TRUE_MESSAGE(apart, tool->name);
     }
 }
@@ -335,8 +335,8 @@ void test_the_newest_header_of_a_tool_counts_a_header_beside_its_sources(void)
                .c = &c, .cxx = &cxx, .tools = &tools);
     const unsigned long long newest =
         EMBED_CALL(query_tools_root_tool_sources_internal.newest_header_get, QueryToolsRootToolSourcesCtx,
-                   .root = s_root, .tool = tool, .sources = g_query_c_sources.path, .count = c);
-    QueryPaths *const lists[3] = {&g_query_c_sources, &g_query_cxx_sources, &g_query_tool_sources};
+                   .root = s_root, .tool = tool, .sources = s_query_c_sources.path, .count = c);
+    QueryPaths *const lists[3] = {&s_query_c_sources, &s_query_cxx_sources, &s_query_tool_sources};
     for (unsigned int list = 0u; list < 3u; list += 1u)
     {
         g_platform_guard->buf_release(lists[list]->path, g_query_owner);
@@ -537,14 +537,14 @@ void test_a_built_tool_keeps_a_dependency_file_beside_each_object(void)
     {
         char object[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_tools_root_objects_internal.object_get, QueryToolsRootObjectsCtx, .root = s_root,
-                   .objects = objects, .source_text = g_query_c_sources.path[at], .object_capacity = object);
+                   .objects = objects, .source_text = s_query_c_sources.path[at], .object_capacity = object);
         unsigned long long newest = 0ULL;
         read += EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
                            .object = object, .newest = &newest)
                     ? 1u
                     : 0u;
     }
-    QueryPaths *const lists[3] = {&g_query_c_sources, &g_query_cxx_sources, &g_query_tool_sources};
+    QueryPaths *const lists[3] = {&s_query_c_sources, &s_query_cxx_sources, &s_query_tool_sources};
     for (unsigned int list = 0u; list < 3u; list += 1u)
     {
         g_platform_guard->buf_release(lists[list]->path, g_query_owner);

@@ -20,7 +20,7 @@
 //
 // The rows are in one cell. Each holds the two lines' numbers into the two texts' lines, which are in one cell of units
 // with their starts. The changes' first rows are in order, and a step is a binary search over them. This file writes
-// every sentence that the bar and the body show (diff_view.c, diff_view_open.c).
+// every sentence that the bar and the body show (diff_view.c).
 #ifndef DIFF_VIEW_H
 #define DIFF_VIEW_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"

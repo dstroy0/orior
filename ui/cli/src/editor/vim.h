@@ -22,8 +22,8 @@
 // Visual mode, from `v`, and visual line mode, from `V`, move the end of the selection by the motions. They take a text
 // object, swap the ends with `o`, and act on the selection with `d c y > < ~ J p`, `x` and `s`. Every edit is one of
 // the view's own steps. Thus undo and the save point stay the view's, and every search goes through the view's find.
-// The registers, the typed keys and every sentence are in one text cell (vim.c, vim_parse.c, vim_motions.c,
-// vim_objects.c, vim_commands.c, vim_visual.c; the view's steps in view.c).
+// The registers, the typed keys and every sentence are in one text cell (vim.c, vim.c, vim.c,
+// vim.c, vim.c, vim.c; the view's steps in view.c).
 #ifndef VIM_H
 #define VIM_H
 #include "../../../../includes/editor/document.h"

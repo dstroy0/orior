@@ -4,7 +4,6 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/recording_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -111,15 +110,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_recording_answer/test_recording_answer.c");
-  run_test(test_the_threads_are_the_recorded_ones_and_the_main_thread_where_none_was_recorded, "test_the_threads_are_the_recorded_ones_and_the_main_thread_where_none_was_recorded", 101);
-  run_test(test_a_run_still_recorded_answers_nothing_but_its_threads, "test_a_run_still_recorded_answers_nothing_but_its_threads", 114);
-  run_test(test_a_stack_holds_each_frame_of_the_thread_at_its_own_step, "test_a_stack_holds_each_frame_of_the_thread_at_its_own_step", 126);
-  run_test(test_the_scopes_hold_the_frames_locals_and_its_names_come_with_their_values, "test_the_scopes_hold_the_frames_locals_and_its_names_come_with_their_values", 138);
-  run_test(test_a_name_is_looked_up_in_its_frame_then_in_the_module_and_one_not_recorded_says_so, "test_a_name_is_looked_up_in_its_frame_then_in_the_module_and_one_not_recorded_says_so", 153);
-  run_test(test_the_exception_is_the_one_raised_at_the_step_and_another_step_has_none, "test_the_exception_is_the_one_raised_at_the_step_and_another_step_has_none", 173);
-  run_test(test_each_move_tells_the_client_the_run_went_on_and_then_where_it_stopped, "test_each_move_tells_the_client_the_run_went_on_and_then_where_it_stopped", 184);
-  run_test(test_a_names_history_lists_its_changes_before_and_after_the_step, "test_a_names_history_lists_its_changes_before_and_after_the_step", 196);
-  run_test(test_a_step_gone_to_stops_there_and_one_past_the_run_says_so, "test_a_step_gone_to_stops_there_and_one_past_the_run_says_so", 211);
+  run_test(test_the_threads_are_the_recorded_ones_and_the_main_thread_where_none_was_recorded, "test_the_threads_are_the_recorded_ones_and_the_main_thread_where_none_was_recorded", 104);
+  run_test(test_a_run_still_recorded_answers_nothing_but_its_threads, "test_a_run_still_recorded_answers_nothing_but_its_threads", 117);
+  run_test(test_a_stack_holds_each_frame_of_the_thread_at_its_own_step, "test_a_stack_holds_each_frame_of_the_thread_at_its_own_step", 129);
+  run_test(test_the_scopes_hold_the_frames_locals_and_its_names_come_with_their_values, "test_the_scopes_hold_the_frames_locals_and_its_names_come_with_their_values", 141);
+  run_test(test_a_name_is_looked_up_in_its_frame_then_in_the_module_and_one_not_recorded_says_so, "test_a_name_is_looked_up_in_its_frame_then_in_the_module_and_one_not_recorded_says_so", 156);
+  run_test(test_the_exception_is_the_one_raised_at_the_step_and_another_step_has_none, "test_the_exception_is_the_one_raised_at_the_step_and_another_step_has_none", 176);
+  run_test(test_each_move_tells_the_client_the_run_went_on_and_then_where_it_stopped, "test_each_move_tells_the_client_the_run_went_on_and_then_where_it_stopped", 187);
+  run_test(test_a_names_history_lists_its_changes_before_and_after_the_step, "test_a_names_history_lists_its_changes_before_and_after_the_step", 199);
+  run_test(test_a_step_gone_to_stops_there_and_one_past_the_run_says_so, "test_a_step_gone_to_stops_there_and_one_past_the_run_says_so", 214);
 
   return UNITY_END();
 }

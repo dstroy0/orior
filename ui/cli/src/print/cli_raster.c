@@ -7,7 +7,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/regexp/regexp.h"
-#include "../../../includes/font/font.h"
+#include "../../../../includes/font/font.h"
 #include "font_families.h"
 
 // the max bytes of a page's pixels, the max glyphs cached drawn, and the max coverage they cover

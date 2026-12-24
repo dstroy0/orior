@@ -13,7 +13,7 @@
 // step at a breakpoint, or at an exception raised where those stop it. Step Over, Into and Out go forward as a live
 // debugger's do. Step Back goes to the frame's line before, past the calls that it made. Two requests of orior's own
 // read a name's values through the run, each where it changed and the line that changed it. They also go to any step
-// (recording_read.c, recording_replay.c, recording_answer.c, recording_serve.c, recording_request.c, recording_shim.c)
+// (recording_replay.c)
 #ifndef RECORDING_H
 #define RECORDING_H
 #include "../../../../includes/debug/dap.h"
@@ -22,7 +22,7 @@
 typedef struct CliRecordingCfg CliRecordingCfg;
 
 // the adapter begun that records a Python program's run in the tree at `root` and steps through it. Its context, for
-// dap_within to hand `cli_recording_serve`, or NULL where no capacity for the replay remains (recording_request.c)
+// dap_within to hand `cli_recording_serve`, or NULL where no capacity for the replay remains (recording_replay.c)
 void *cli_recording_begin(const CliRecordingCfg *args);
 // a request served
 int cli_recording_serve(const DapServeCfg *args);

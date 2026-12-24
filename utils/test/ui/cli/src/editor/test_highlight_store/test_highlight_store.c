@@ -725,7 +725,7 @@ void test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_i
 
 void test_a_pattern_not_read_here_is_refused(void)
 {
-    static const char s_bad[] = "{\"tokenizer\": {\"root\": [[{\"pattern\": \"(?<=a)b\"}, \"x\"]]}}";
+    static const char s_bad[] = "{\"tokenizer\": {\"root\": [[{\"pattern\": \"(ab\"}, \"x\"]]}}";
     TEST_ASSERT_FALSE(grammar_stored("bad", s_bad, sizeof(s_bad) - 1u, NULL));
 }
 

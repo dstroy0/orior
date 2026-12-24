@@ -4,7 +4,6 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/debug/dap.h"
-#include "ui/cli/src/debug/recording_internal.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 
@@ -146,26 +145,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_recording_serve/test_recording_serve.c");
-  run_test(test_a_run_sends_its_output_a_line_at_a_time_then_its_recording_and_code, "test_a_run_sends_its_output_a_line_at_a_time_then_its_recording_and_code", 358);
-  run_test(test_a_run_that_a_signal_ended_has_no_code, "test_a_run_that_a_signal_ended_has_no_code", 374);
-  run_test(test_a_line_past_its_room_goes_in_pieces, "test_a_line_past_its_room_goes_in_pieces", 382);
-  run_test(test_a_run_whose_program_does_not_start_names_its_python, "test_a_run_whose_program_does_not_start_names_its_python", 393);
-  run_test(test_a_run_that_does_not_take_the_shim_is_killed_and_says_so, "test_a_run_that_does_not_take_the_shim_is_killed_and_says_so", 402);
-  run_test(test_a_replay_with_no_python_takes_the_one_found_or_says_none_is, "test_a_replay_with_no_python_takes_the_one_found_or_says_none_is", 419);
-  run_test(test_a_pass_the_pool_refuses_in_a_read_sends_no_line_and_ends_the_run, "test_a_pass_the_pool_refuses_in_a_read_sends_no_line_and_ends_the_run", 433);
-  run_test(test_a_pass_the_pool_refuses_as_a_read_ends_ends_the_run, "test_a_pass_the_pool_refuses_as_a_read_ends_ends_the_run", 447);
-  run_test(test_a_pass_the_pool_refuses_to_the_last_reader_ends_the_run_unwaited, "test_a_pass_the_pool_refuses_to_the_last_reader_ends_the_run_unwaited", 457);
-  run_test(test_the_end_of_a_run_on_its_threads_kills_it_and_waits_for_its_readers, "test_the_end_of_a_run_on_its_threads_kills_it_and_waits_for_its_readers", 468);
-  run_test(test_a_run_that_goes_on_is_killed_and_one_that_ended_is_not, "test_a_run_that_goes_on_is_killed_and_one_that_ended_is_not", 483);
-  run_test(test_a_recording_with_its_end_stops_at_its_start_and_says_its_code, "test_a_recording_with_its_end_stops_at_its_start_and_says_its_code", 496);
-  run_test(test_a_recording_with_no_end_takes_the_code_of_the_message, "test_a_recording_with_no_end_takes_the_code_of_the_message", 506);
-  run_test(test_a_code_that_is_not_a_whole_number_of_19_digits_or_fewer_is_unknown, "test_a_code_that_is_not_a_whole_number_of_19_digits_or_fewer_is_unknown", 515);
-  run_test(test_a_recording_cut_short_says_it_holds_the_first_lines, "test_a_recording_cut_short_says_it_holds_the_first_lines", 530);
-  run_test(test_an_empty_recording_says_nothing_ran_and_ends_the_session, "test_an_empty_recording_says_nothing_ran_and_ends_the_session", 541);
-  run_test(test_a_recording_stops_at_its_first_breakpoint, "test_a_recording_stops_at_its_first_breakpoint", 549);
-  run_test(test_a_recording_stops_at_its_first_raise_where_raises_stop_it, "test_a_recording_stops_at_its_first_raise_where_raises_stop_it", 557);
-  run_test(test_a_raise_on_a_breakpoints_line_stops_there_as_the_breakpoint, "test_a_raise_on_a_breakpoints_line_stops_there_as_the_breakpoint", 565);
-  run_test(test_a_message_that_names_no_recording_says_nothing_ran, "test_a_message_that_names_no_recording_says_nothing_ran", 577);
+  run_test(test_a_run_sends_its_output_a_line_at_a_time_then_its_recording_and_code, "test_a_run_sends_its_output_a_line_at_a_time_then_its_recording_and_code", 360);
+  run_test(test_a_run_that_a_signal_ended_has_no_code, "test_a_run_that_a_signal_ended_has_no_code", 376);
+  run_test(test_a_line_past_its_room_goes_in_pieces, "test_a_line_past_its_room_goes_in_pieces", 384);
+  run_test(test_a_run_whose_program_does_not_start_names_its_python, "test_a_run_whose_program_does_not_start_names_its_python", 395);
+  run_test(test_a_run_that_does_not_take_the_shim_is_killed_and_says_so, "test_a_run_that_does_not_take_the_shim_is_killed_and_says_so", 404);
+  run_test(test_a_replay_with_no_python_takes_the_one_found_or_says_none_is, "test_a_replay_with_no_python_takes_the_one_found_or_says_none_is", 421);
+  run_test(test_a_pass_the_pool_refuses_in_a_read_sends_no_line_and_ends_the_run, "test_a_pass_the_pool_refuses_in_a_read_sends_no_line_and_ends_the_run", 435);
+  run_test(test_a_pass_the_pool_refuses_as_a_read_ends_ends_the_run, "test_a_pass_the_pool_refuses_as_a_read_ends_ends_the_run", 449);
+  run_test(test_a_pass_the_pool_refuses_to_the_last_reader_ends_the_run_unwaited, "test_a_pass_the_pool_refuses_to_the_last_reader_ends_the_run_unwaited", 459);
+  run_test(test_the_end_of_a_run_on_its_threads_kills_it_and_waits_for_its_readers, "test_the_end_of_a_run_on_its_threads_kills_it_and_waits_for_its_readers", 470);
+  run_test(test_a_run_that_goes_on_is_killed_and_one_that_ended_is_not, "test_a_run_that_goes_on_is_killed_and_one_that_ended_is_not", 485);
+  run_test(test_a_recording_with_its_end_stops_at_its_start_and_says_its_code, "test_a_recording_with_its_end_stops_at_its_start_and_says_its_code", 497);
+  run_test(test_a_recording_with_no_end_takes_the_code_of_the_message, "test_a_recording_with_no_end_takes_the_code_of_the_message", 507);
+  run_test(test_a_code_that_is_not_a_whole_number_of_19_digits_or_fewer_is_unknown, "test_a_code_that_is_not_a_whole_number_of_19_digits_or_fewer_is_unknown", 516);
+  run_test(test_a_recording_cut_short_says_it_holds_the_first_lines, "test_a_recording_cut_short_says_it_holds_the_first_lines", 531);
+  run_test(test_an_empty_recording_says_nothing_ran_and_ends_the_session, "test_an_empty_recording_says_nothing_ran_and_ends_the_session", 542);
+  run_test(test_a_recording_stops_at_its_first_breakpoint, "test_a_recording_stops_at_its_first_breakpoint", 550);
+  run_test(test_a_recording_stops_at_its_first_raise_where_raises_stop_it, "test_a_recording_stops_at_its_first_raise_where_raises_stop_it", 558);
+  run_test(test_a_raise_on_a_breakpoints_line_stops_there_as_the_breakpoint, "test_a_raise_on_a_breakpoints_line_stops_there_as_the_breakpoint", 566);
+  run_test(test_a_message_that_names_no_recording_says_nothing_ran, "test_a_message_that_names_no_recording_says_nothing_ran", 578);
 
   return UNITY_END();
 }

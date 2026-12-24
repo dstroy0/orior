@@ -5,7 +5,6 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/tests/test_runs_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

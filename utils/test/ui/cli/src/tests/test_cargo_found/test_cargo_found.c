@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cargo_found.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/tests/cargo_found.c
+// ui/cli/src/tests/cargo_scan.c
 //
 // Its cases come from the first suite test_cargo_tests.
 //
@@ -10,7 +10,7 @@
 // and modules name each test, and the harness's report places each result and failure
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/tests/cargo_report.h"
-#include "ui/cli/src/tests/cargo_tests_internal.h"
+#include "ui/cli/src/tests/cargo_scan.c"
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

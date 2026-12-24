@@ -12,7 +12,7 @@
 // takes the lines it reaches out of their pieces, and puts its own in their place. The code reads the file on the disk,
 // and never writes it until a save. A save writes every piece in turn to a file beside the file, moves it over the
 // file, and reads the file again. The lines written since the read of the file are the changes that the gutter marks
-// (cli_pages.c, pages_edit.c)
+// (cli_pages.c)
 #ifndef PAGES_H
 #define PAGES_H
 #include "../../../../includes/editor/document.h"
@@ -92,16 +92,16 @@ char *cli_pages_lines_alloc(const CliPagesFromCfg *args);
 
 // the page's changes written, each as its document writes it, `edits[at]` edits of `changes[at]`, `count` changes.
 // Their edits go against the text as it was before any of them, written from the last to the first. The text's shape
-// comes after. 1, or 0 with the reason written (pages_edit.c)
+// comes after. 1, or 0 with the reason written (cli_pages.c)
 int cli_pages_edit(const CliPagesOutErrMsgCfg *args);
 // the lines written since the read of the file, each run written as `[from, to]`. 1, or 0 with the reason written
-// (pages_edit.c)
+// (cli_pages.c)
 int cli_pages_change(const CliPagesPathCfg *args);
 // the text's matches for `needle`, each `[line, from col, to col]`, read 16384 lines at a time until the code finds
-// `max`. 1, or 0 with the reason written (pages_edit.c)
+// `max`. 1, or 0 with the reason written (cli_pages.c)
 int cli_pages_find(const CliPagesOutErrMsgNeedleCfg *args);
 // the text saved to its file through a file beside it, and the file read again. Its index is whole before the save
-// answers, and the code writes its shape. 1, or 0 with the reason written (pages_edit.c)
+// answers, and the code writes its shape. 1, or 0 with the reason written (cli_pages.c)
 int cli_pages_save(const CliPagesPathCfg *args);
 
 struct CliPagesOutCfg

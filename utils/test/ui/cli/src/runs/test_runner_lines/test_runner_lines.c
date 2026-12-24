@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_runner_lines.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/runs/runner_lines.c
+// ui/cli/src/runs/runner_run.c
 //
 // The reads of a step's two pipes are stand-ins, which give the pieces that a case names. So are the run's store of
 // lines and the time since it began. The thread of the errors' stream waits until the call that carries the streams
@@ -12,7 +12,6 @@
 #include "includes/command_line/command_line_base.h"
 #include "includes/command_line/command_line_base_calls.h"
 #include "includes/runner/runner.h"
-#include "ui/cli/src/runs/runner_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #if !defined(_WIN32)
 #include "includes/platform/posix/posix_kernel.h"
@@ -116,12 +115,6 @@ static unsigned long long lines_read_given(const RunnerLinesIndexCfg *args)
     return CLI_UNITY_LENGTH(args->out);
 }
 
-static double run_since_given(const CliRunnerCtx *args)
-{
-    (void)args;
-    return 7.5;
-}
-
 // the temporary cell at count `s_refused` refused, none where it is 0
 static unsigned int s_refused;
 static unsigned int s_taken;
@@ -141,23 +134,33 @@ static const WakeNs s_test_wake = {
 static const RunnerLinesNs s_test_lines = {.lines_append = lines_append_given};
 static const RunnerLinesIndexNs s_test_index = {
     .lines_count = lines_count_given, .lines_longest = lines_longest_given, .lines_read = lines_read_given};
-static const CliRunnerNsTable s_test_runner = {.run_since = run_since_given};
+
+// A stand-in of a function of the source has the name of that function. The macro gives the function of the
+// source another name, and the table of the source then takes the stand-in
+typedef struct CliRunnerCtx CliRunnerCtx;
+static double(cli_run_since)(const CliRunnerCtx *args);
 
 #define capacity_pipe_handle_internal s_test_pipes
 #define thread_internal s_test_threads
 #define wake_internal s_test_wake
 #define runner_lines s_test_lines
 #define runner_lines_index s_test_index
-#define cli_runner_internal s_test_runner
 #define g_platform_guard s_test_guard
-#include "ui/cli/src/runs/runner_lines.c"
+#define cli_run_since(args_) cli_run_since_source(args_)
+#include "ui/cli/src/runs/runner_run.c"
+#undef cli_run_since
 #undef capacity_pipe_handle_internal
 #undef thread_internal
 #undef wake_internal
 #undef runner_lines
 #undef runner_lines_index
-#undef cli_runner_internal
 #undef g_platform_guard
+
+static double cli_run_since(const CliRunnerCtx *args)
+{
+    (void)args;
+    return 7.5;
+}
 
 // ---- the run ----
 
@@ -411,8 +414,7 @@ void test_a_page_outside_the_trees_folder_is_not_found(void)
 {
     tree_made();
     char parent[PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_root, .out = parent));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_root, .out = parent));
     cli_unity_file(parent, "zz_page.html", "<html></html>");
     static char s_named[PATH_MAX_LEN + 16u];
     VerbaLinea named = {s_named, sizeof(s_named), 0ULL};

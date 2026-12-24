@@ -2,12 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/pool/pool.h"
 #include "includes/editor/document.h"
-#include "ui/cli/src/editor/pages.h"
 #include "includes/editor/view.h"
-#include "ui/cli/src/editor/view_internal.h"
 #include "includes/plugins/plugins.h"
+#include "includes/pool/pool.h"
+#include "ui/cli/src/editor/pages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -150,27 +149,27 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/editor/test_view_lines/test_view_lines.c");
-  run_test(test_find_seeks_each_match_forward_and_back_around_the_ends, "test_find_seeks_each_match_forward_and_back_around_the_ends", 193);
-  run_test(test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices, "test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices", 216);
-  run_test(test_the_query_edits_by_its_own_cursor, "test_the_query_edits_by_its_own_cursor", 250);
-  run_test(test_next_match_with_no_query_opens_find_and_escape_closes_it, "test_next_match_with_no_query_opens_find_and_escape_closes_it", 280);
-  run_test(test_a_query_with_no_match_or_no_expression_finds_nothing, "test_a_query_with_no_match_or_no_expression_finds_nothing", 296);
-  run_test(test_a_fold_closes_hides_its_lines_and_opens_again, "test_a_fold_closes_hides_its_lines_and_opens_again", 314);
-  run_test(test_a_closed_fold_moves_with_an_edit_above_it_and_opens_on_one_inside, "test_a_closed_fold_moves_with_an_edit_above_it_and_opens_on_one_inside", 344);
-  run_test(test_two_folds_close_in_the_order_of_their_lines_and_one_opens_with_another_after_it, "test_two_folds_close_in_the_order_of_their_lines_and_one_opens_with_another_after_it", 366);
-  run_test(test_fold_all_closes_every_fold_and_unfold_all_opens_them, "test_fold_all_closes_every_fold_and_unfold_all_opens_them", 390);
-  run_test(test_fold_all_with_no_cell_to_keep_the_folds_closes_none, "test_fold_all_with_no_cell_to_keep_the_folds_closes_none", 419);
-  run_test(test_a_fold_that_reaches_the_last_line_keeps_the_cursor_above_it, "test_a_fold_that_reaches_the_last_line_keeps_the_cursor_above_it", 432);
-  run_test(test_a_word_move_at_a_lines_ends_goes_to_the_next_or_the_line_before, "test_a_word_move_at_a_lines_ends_goes_to_the_next_or_the_line_before", 446);
-  run_test(test_a_press_past_a_tab_counts_the_tab_to_its_stop, "test_a_press_past_a_tab_counts_the_tab_to_its_stop", 460);
-  run_test(test_a_step_back_takes_the_last_match_before_the_selection, "test_a_step_back_takes_the_last_match_before_the_selection", 474);
-  run_test(test_an_empty_query_or_one_past_its_room_seeks_nothing, "test_an_empty_query_or_one_past_its_room_seeks_nothing", 488);
-  run_test(test_a_search_with_no_cell_finds_nothing, "test_a_search_with_no_cell_finds_nothing", 509);
-  run_test(test_a_paged_text_is_searched_through_its_pages, "test_a_paged_text_is_searched_through_its_pages", 576);
-  run_test(test_a_fold_with_no_cell_to_keep_it_or_none_to_open_changes_nothing, "test_a_fold_with_no_cell_to_keep_it_or_none_to_open_changes_nothing", 609);
-  run_test(test_a_tables_field_counts_a_tab_to_its_stop_and_a_frame_with_no_cell_has_no_map, "test_a_tables_field_counts_a_tab_to_its_stop_and_a_frame_with_no_cell_has_no_map", 626);
-  run_test(test_a_fold_opens_among_others_closed_before_it, "test_a_fold_opens_among_others_closed_before_it", 643);
-  run_test(test_a_line_with_more_matches_than_the_view_keeps_keeps_the_first_of_them, "test_a_line_with_more_matches_than_the_view_keeps_keeps_the_first_of_them", 662);
+  run_test(test_find_seeks_each_match_forward_and_back_around_the_ends, "test_find_seeks_each_match_forward_and_back_around_the_ends", 192);
+  run_test(test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices, "test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices", 215);
+  run_test(test_the_query_edits_by_its_own_cursor, "test_the_query_edits_by_its_own_cursor", 249);
+  run_test(test_next_match_with_no_query_opens_find_and_escape_closes_it, "test_next_match_with_no_query_opens_find_and_escape_closes_it", 279);
+  run_test(test_a_query_with_no_match_or_no_expression_finds_nothing, "test_a_query_with_no_match_or_no_expression_finds_nothing", 295);
+  run_test(test_a_fold_closes_hides_its_lines_and_opens_again, "test_a_fold_closes_hides_its_lines_and_opens_again", 313);
+  run_test(test_a_closed_fold_moves_with_an_edit_above_it_and_opens_on_one_inside, "test_a_closed_fold_moves_with_an_edit_above_it_and_opens_on_one_inside", 343);
+  run_test(test_two_folds_close_in_the_order_of_their_lines_and_one_opens_with_another_after_it, "test_two_folds_close_in_the_order_of_their_lines_and_one_opens_with_another_after_it", 365);
+  run_test(test_fold_all_closes_every_fold_and_unfold_all_opens_them, "test_fold_all_closes_every_fold_and_unfold_all_opens_them", 389);
+  run_test(test_fold_all_with_no_cell_to_keep_the_folds_closes_none, "test_fold_all_with_no_cell_to_keep_the_folds_closes_none", 418);
+  run_test(test_a_fold_that_reaches_the_last_line_keeps_the_cursor_above_it, "test_a_fold_that_reaches_the_last_line_keeps_the_cursor_above_it", 431);
+  run_test(test_a_word_move_at_a_lines_ends_goes_to_the_next_or_the_line_before, "test_a_word_move_at_a_lines_ends_goes_to_the_next_or_the_line_before", 445);
+  run_test(test_a_press_past_a_tab_counts_the_tab_to_its_stop, "test_a_press_past_a_tab_counts_the_tab_to_its_stop", 459);
+  run_test(test_a_step_back_takes_the_last_match_before_the_selection, "test_a_step_back_takes_the_last_match_before_the_selection", 473);
+  run_test(test_an_empty_query_or_one_past_its_room_seeks_nothing, "test_an_empty_query_or_one_past_its_room_seeks_nothing", 487);
+  run_test(test_a_search_with_no_cell_finds_nothing, "test_a_search_with_no_cell_finds_nothing", 508);
+  run_test(test_a_paged_text_is_searched_through_its_pages, "test_a_paged_text_is_searched_through_its_pages", 575);
+  run_test(test_a_fold_with_no_cell_to_keep_it_or_none_to_open_changes_nothing, "test_a_fold_with_no_cell_to_keep_it_or_none_to_open_changes_nothing", 607);
+  run_test(test_a_tables_field_counts_a_tab_to_its_stop_and_a_frame_with_no_cell_has_no_map, "test_a_tables_field_counts_a_tab_to_its_stop_and_a_frame_with_no_cell_has_no_map", 624);
+  run_test(test_a_fold_opens_among_others_closed_before_it, "test_a_fold_opens_among_others_closed_before_it", 641);
+  run_test(test_a_line_with_more_matches_than_the_view_keeps_keeps_the_first_of_them, "test_a_line_with_more_matches_than_the_view_keeps_keeps_the_first_of_them", 660);
 
   return UNITY_END();
 }

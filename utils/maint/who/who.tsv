@@ -4196,3 +4196,8 @@ number	source
 0x1066	utils/test/src/ui/r2d/game_picks_check.h
 0x1067	utils/test/src/ui/r2d/game_picks_test.c
 0x1068	utils/test/src/ui/r2d/game_picks_write_test.c
+0x1069	includes/reddo/reddo2d/bake_sequence.c
+0x106a	utils/test/src/includes/reddo/reddo2d/sequence_test.c
+0x106b	utils/test/src/ui/gui/preview_pdf_test.c
+0x106c	utils/test/ui/cli/src/preview/test_latex_export/test_latex_export.c
+0x106d	utils/test/ui/cli/src/preview/test_latex_export/unity_runner.c

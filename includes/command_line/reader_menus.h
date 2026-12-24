@@ -7,7 +7,7 @@
 // An item names a command of orior's catalog, under the reader's label where it gives one. It can also be a line, or a
 // list of items under a label of its own. An item that names no command shows, and the reader cannot choose it. Each
 // command keeps its keys. The toolbar's items are the same, each with the icon that it names. The tables are the
-// process's own, at fixed bounds (reader_menus.c)
+// process's own, at fixed bounds (commands.c)
 #ifndef READER_MENUS_H
 #define READER_MENUS_H
 #include "command_line_base.h"
@@ -41,7 +41,7 @@ int reader_menus_file(const ReaderMenusCfg *args);
 unsigned int reader_toolbar_count(const ReaderMenusCfg *args);
 int reader_toolbar_item(const ReaderMenusCfg *args);
 
-// Inside a job of the catalog alone (commands_menus.c, commands.c):
+// Inside a job of the catalog alone (commands.c):
 //
 // - whether the reader's order of the bar holds: 1 with how many titles the bar shows into `count_out`. It is 0 where
 //   the file has no menus and no `hide`, and the catalog's own titles hold. Then the menu of the title `at`, the

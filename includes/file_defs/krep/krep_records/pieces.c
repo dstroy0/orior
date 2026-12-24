@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pieces.c: the order of the file as pieces of ids, as the pages of the command line keep a file (pages_edit.c). It
+// pieces.c: the order of the file as pieces of ids, as the pages of the command line keep a file (cli_pages.c). It
 // holds the place of a record by its id, the read of its words, and the piece that holds a place. It also holds the
 // pieces built again, the walk, and the put, the add, the drop and the set of a record
 #include "../../../parsers/who.h"
@@ -169,7 +169,7 @@ int krep_walk_read(const KrepFile *file, KrepWalk *walk, KrepRecord *record, uns
 }
 
 // The pieces built again, with the records from `from` to before `to` of the order left out and the piece `put` in
-// their place. This is the shape of on_replace (pages_edit.c). The pieces go into a cell of the temporary tier
+// their place. This is the shape of on_replace (cli_pages.c). The pieces go into a cell of the temporary tier
 // sized to the pieces and the two more that a cut adds. Then they go into a movable cell sized to them, and the old
 // cell goes back. The call keeps no empty piece. 1, or 0 where the pool cannot meet a cell, the pieces as they were
 static int krep_pieces_replaced(KrepFile *file, unsigned int from, unsigned int to, KrepPiece put)

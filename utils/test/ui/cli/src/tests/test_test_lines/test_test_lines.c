@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_test_lines.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/tests/test_lines.c
+// ui/cli/src/tests/test_runs.c
 //
 // Its cases come from the first suite test_test_runs.
 //
@@ -12,7 +12,7 @@
 #include "includes/callback_cfg/callback_cfg.h"
 #include "includes/job_ring/job_ring.h"
 #include "ui/cli/src/tests/test_runs.h"
-#include "ui/cli/src/tests/test_runs_internal.h"
+#include "ui/cli/src/tests/test_runs.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // whether a pytest verbose line reads as `id` with `outcome`, or, where `id` is NULL, as none

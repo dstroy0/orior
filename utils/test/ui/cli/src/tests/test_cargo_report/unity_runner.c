@@ -4,7 +4,6 @@
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/tests/cargo_report.h"
-#include "ui/cli/src/tests/cargo_tests_internal.h"
 #include "includes/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/

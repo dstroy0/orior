@@ -3,7 +3,6 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "ui/cli/src/debug/recording_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
