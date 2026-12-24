@@ -302,6 +302,92 @@ static void several_checked(void)
               "an animation takes layered with true or false, before or after its start");
 }
 
+// 1 where the text `before` at the fps `fps` is the text `after`
+static int rated_as(const char *before, double fps, const char *after)
+{
+    static char s_out[CHECK_TEXT];
+    s_length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = before, .cap = CHECK_TEXT);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = before, .cap = CHECK_TEXT);
+    VerbaLinea out = mmgr_line_over(s_out, sizeof(s_out));
+    unsigned int lines[2] = {0u, 0u};
+    const int made =
+        text_read() && EMBED_CALL(reddo2d_dopesheet_rate.rated, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                  .text = s_text, .length = s_length, .fps = fps, .out = &out, .lines_out = lines);
+    (void)mmgr_line_finish(&out);
+    return made && (lines[0] == 1u) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_out, .other = after, .cap = CHECK_TEXT);
+}
+
+// Timeline FPS: each key stays on its frame, and the handles of a bezier keep their places between the keys
+static void rate_checked(void)
+{
+    static const char s_tens[] = "skeleton c\n"
+                                 "fps 10\n"
+                                 "bone root\n"
+                                 "animation nod start 0.1\n"
+                                 "  time 0\n"
+                                 "root.rotate(deg 0) curve bezier 0.1 0 0.2 40 automatic\n"
+                                 "time 0.3 curve bezier 0.25 0 0.75 1\n"
+                                 "root.rotate(deg 40)\n"
+                                 "time 0.45\n"
+                                 "root.rotate(deg 0)\n"
+                                 "end\n";
+    static const char s_twenties[] = "skeleton c\n"
+                                     "fps 20\n"
+                                     "bone root\n"
+                                     "animation nod start 0.05\n"
+                                     "  time 0\n"
+                                     "root.rotate(deg 0) curve bezier 0.05 0 0.1 40 automatic\n"
+                                     "time 0.15 curve bezier 0.25 0 0.75 1\n"
+                                     "root.rotate(deg 40)\n"
+                                     "time 0.225\n"
+                                     "root.rotate(deg 0)\n"
+                                     "end\n";
+    cli_check(rated_as(s_tens, 20.0, s_twenties), "each time of the text goes with the fps, and each share stays");
+    cli_check(rated_as(s_twenties, 10.0, s_tens), "the fps before gives the text before");
+    cli_check(rated_as("skeleton c\nbone root\nanimation nod\ntime 0.1\nroot.rotate(deg 0)\nend\n", 15.0,
+                       "skeleton c\nfps 15\nbone root\nanimation nod\ntime 0.2\nroot.rotate(deg 0)\nend\n"),
+              "a text with no fps has 30, and takes the statement");
+    cli_check(rated_as("skeleton c\nfps 30\nbone root\nanimation nod\ntime 0.033\nroot.rotate(deg 0)\nend\n", 10.0,
+                       "skeleton c\nfps 10\nbone root\nanimation nod\ntime 0.1\nroot.rotate(deg 0)\nend\n"),
+              "a rounded time goes to its whole frame");
+    cli_check(!rated_as(s_tens, 0.0, s_tens), "an fps of 0 is a refusal");
+}
+
+// Stepped: a pose between two keys holds the first of them, with a curve of its own too
+static void stepped_checked(void)
+{
+    static const char s_nod[] = "skeleton c\n"
+                                "fps 10\n"
+                                "bone root\n"
+                                "animation nod\n"
+                                "time 0\n"
+                                "root.rotate(deg 10) curve bezier 0.1 10 0.2 40\n"
+                                "root.translate(px 4 0)\n"
+                                "time 0.4\n"
+                                "root.rotate(deg 40)\n"
+                                "root.translate(px 8 0)\n"
+                                "end\n";
+    s_length = (unsigned int)sizeof(s_nod) - 1u;
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_nod, .cap = CHECK_TEXT);
+    const int read = text_read();
+    float turns[3] = {0.0f, 0.0f, 0.0f};
+    float places[3] = {0.0f, 0.0f, 0.0f};
+    const double times[3] = {0.2, 0.2, 0.4};
+    for (unsigned int at = 0u; read && (at < 3u); at += 1u)
+    {
+        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose,
+                   .skin = REDDO2D_NONE);
+        EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = times[at],
+                   .stepped = (at > 0u) ? 1u : 0u);
+        turns[at] = s_pose.bones[0].local.rotation;
+        places[at] = s_pose.bones[0].local.x;
+    }
+    cli_check(read && (turns[0] > 10.0f) && (places[0] == 6.0f), "a pose between two keys takes a part of each");
+    cli_check((turns[1] == 10.0f) && (places[1] == 4.0f) && (turns[2] == 40.0f) && (places[2] == 8.0f),
+              "with `stepped` each key holds up to the next one");
+}
+
 int program_main(int count, char **words)
 {
     (void)count;
@@ -309,5 +395,7 @@ int program_main(int count, char **words)
     bones_checked();
     slots_checked();
     several_checked();
+    rate_checked();
+    stepped_checked();
     return cli_on_check();
 }

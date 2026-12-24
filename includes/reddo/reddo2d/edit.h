@@ -774,6 +774,19 @@ EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .inherited = reddo2d_edit_bone_inherited,
 };
 
+// The statements of the slots of `skeleton_read` whose bits are in `vertex_picks` onto `out`, each with a new value for
+// the key `key_word`, as `reddo2d_edit_bone_keyed` does it for bones (edit_bone.c)
+int reddo2d_edit_slots_keyed(const Reddo2dEditCfg *args);
+
+typedef struct
+{
+    int (*keyed)(const Reddo2dEditCfg *args);
+} Reddo2dEditSlotsNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditSlotsNs, keyed);
+EMBED_TABLE_STORAGE Reddo2dEditSlotsNs reddo2d_edit_slots EMBED_UNUSED = {
+    .keyed = reddo2d_edit_slots_keyed,
+};
+
 // the tools of the toolbar on a region
 typedef struct
 {

@@ -374,6 +374,7 @@ struct Reddo2dDopesheetCfg
     double number;
     unsigned int handle;
     double seconds;
+    double fps;
     unsigned int curve;
     unsigned int preset;
     Reddo2dDopesheetEntry *partner;
@@ -488,6 +489,21 @@ typedef struct
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetCleanNs, cleaned);
 EMBED_TABLE_STORAGE Reddo2dDopesheetCleanNs reddo2d_dopesheet_clean EMBED_UNUSED = {
     .cleaned = reddo2d_dopesheet_cleaned,
+};
+
+// Timeline FPS of Spine: the text of `skeleton_read`, the `length` bytes at `text`, put onto `out` with the fps `fps`.
+// Each key stays on its frame, and so its time changes. `lines_out` takes the lines of the text as `tinted` gives them.
+// The answer is 1, or 0 where an fps is not over 0, the text has no `skeleton` statement or `out` has no room
+// (dopesheet_rate.c)
+int reddo2d_dopesheet_rated(const Reddo2dDopesheetCfg *args);
+
+typedef struct
+{
+    int (*rated)(const Reddo2dDopesheetCfg *args);
+} Reddo2dDopesheetRateNs;
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetRateNs, rated);
+EMBED_TABLE_STORAGE Reddo2dDopesheetRateNs reddo2d_dopesheet_rate EMBED_UNUSED = {
+    .rated = reddo2d_dopesheet_rated,
 };
 
 // A sequence key of the attachment `attachment`, put among the keys of a take as the key of a constraint is.

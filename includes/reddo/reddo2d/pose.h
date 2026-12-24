@@ -118,16 +118,19 @@ typedef struct
     unsigned int loop;
 } Reddo2dTrackEntry;
 
-// A pose of `skeleton` in its skin `skin`, REDDO2D_NONE for the default skin alone. It holds the place of the root, its
-// bones and its `slot` records, and the draw order as the `slot` at each place. Then come the values of each
-// constraint, in the row of Reddo2dConstraint, which the keys of a mix change. The constraints follow in the order of
-// their `order`, which the setup sorts once.
+// A pose of `skeleton` in its skin `skin`, REDDO2D_NONE for the default skin alone. The skins of the pose follow, the
+// one whose attachments win first, and their count. It holds the place of the root, its bones and its `slot` records,
+// and the draw order as the `slot` at each place. Then come the values of each constraint, in the row of
+// Reddo2dConstraint, which the keys of a mix change. The constraints follow in the order of their `order`, which the
+// setup sorts once.
 //
 // Last come a bit for each bone and a bit for each constraint, 1 where it is active in the skin. The setup finds them
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
     unsigned int skin;
+    unsigned int skins[REDDO2D_SKINS];
+    unsigned int skins_count;
     float x;
     float y;
     Reddo2dPoseBone bones[REDDO2D_BONES];
@@ -145,14 +148,20 @@ _Static_assert((REDDO2D_BONES % 64u) == 0u, "pose.h: the bits of the bones fill 
 
 // The setup pose of `skeleton_read` in the skin `skin` put on `pose`, at the place `x`, `y`. A `slot` finds its
 // attachment in the skin first, then in the skin `default`. The skin chooses the active bones and constraints. With
-// `every_bone` each bone is active, as in Spine with Hide viewport skin bones off
+// `every_bone` each bone is active, as in Spine with Hide viewport skin bones off.
+//
+// The `pins` skins at `pins_read` are the pinned skins of Spine, the top one first. A `slot` finds its attachment in
+// the skin `skin` first where the pins do not have it, then in each pin from the top. The bones and the constraints of
+// each of these skins are active
 void reddo2d_pose_setup(const Reddo2dPoseCfg *args);
 // The bits of the bones and the constraints of `skeleton_read` that are active in the skin `skin`, as the setup pose
 // finds them. They go into `bones_out`, REDDO2D_POSE_BONE_WORDS words, and `constraints_out`,
-// REDDO2D_POSE_CONSTRAINT_WORDS words. `every_bone` makes each bone active (pose_skin.c)
+// REDDO2D_POSE_CONSTRAINT_WORDS words. `every_bone` makes each bone active, and `pins_read` has the pinned skins
+// (pose_skin.c)
 void reddo2d_pose_active(const Reddo2dPoseCfg *args);
 // The keys of the animation `animation` at the time `time` in seconds put on `pose`. A timeline before its first key
-// leaves the pose as it is. A time past the last key holds the last key
+// leaves the pose as it is. A time past the last key holds the last key. With `stepped`, each key holds up to the next
+// one, as Stepped of the Playback view of Spine shows an animation
 void reddo2d_pose_animated(const Reddo2dPoseCfg *args);
 // The matrix of each bone of `pose`, and then the constraints of its skeleton in their order. A physics constraint
 // takes its state from `physics`, by the mode `physics_mode` at the time `time` in seconds. With no `physics`, a
@@ -185,6 +194,8 @@ struct Reddo2dPoseCfg
     Reddo2dPose *pose;
     const Reddo2dPose *pose_read;
     unsigned int skin;
+    const unsigned int *pins_read;
+    unsigned int pins;
     float x;
     float y;
     unsigned int animation;
@@ -201,6 +212,7 @@ struct Reddo2dPoseCfg
     double start;
     unsigned int start_given;
     unsigned int loop;
+    unsigned int stepped;
     double stop;
     float from;
     float to;

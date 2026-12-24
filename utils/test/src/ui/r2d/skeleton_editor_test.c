@@ -6512,6 +6512,373 @@ static void weights_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     cli_check(!pane_shown(R2D_SKELETON_PANE_WEIGHTS), "the close mark closes the pane");
 }
 
+// a press and its release on the part `at` of the pane `pane`, with `clicks` presses in a row
+static int list_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int part, unsigned int clicks)
+{
+    const int answer = key_pressed(work, frame, glyphs, part, 0, 0, 0u, clicks);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    return answer;
+}
+
+// 1 where the entry `entry` of the list `list` is the row of the tree named `name`
+static int list_holds(unsigned int list, unsigned int entry, const char *name)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    const unsigned int row = shown.lists.rows[list][entry];
+    return (row < shown.rows) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.tree[row].name, .other = name,
+                                            .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// the attachment of the one outline on show, by its line in the text of the check, 0 for none
+static unsigned int list_outlined(void)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    return (shown.outline_count != 0u) && (shown.outlines[0].attachment != REDDO2D_NONE)
+               ? (shown.outlines[0].attachment + 1u)
+               : 0u;
+}
+
+// The Animations view and the Skins view of Spine. A press on a name makes it the active one, and a pin keeps a skin on
+// show. The top pin wins, and the active skin wins over each pin where it has none
+static void lists_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_pinned[] = "skeleton pinned\n"
+                                   "x -8\n"
+                                   "y -8\n"
+                                   "size 16 16\n"
+                                   "fps 2\n"
+                                   "bone root length 4\n"
+                                   "slot root.trim attachment rim\n"
+                                   "skin default\n"
+                                   "end\n"
+                                   "skin crown\n"
+                                   "attachment root.trim.rim boundingbox\n"
+                                   "vertices -6 -6 -2 -6 -2 -2\n"
+                                   "end\n"
+                                   "end\n"
+                                   "skin helm\n"
+                                   "attachment root.trim.rim boundingbox\n"
+                                   "vertices 2 2 6 2 6 6\n"
+                                   "end\n"
+                                   "end\n"
+                                   "animation nod\n"
+                                   "time 0\n"
+                                   "root.rotate(deg 0)\n"
+                                   "end\n"
+                                   "animation sway\n"
+                                   "time 0\n"
+                                   "root.rotate(deg 0)\n"
+                                   "time 1\n"
+                                   "root.rotate(deg 10)\n"
+                                   "end\n";
+    file_written("skel/pinned.skeleton", s_pinned);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/pinned.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/pinned.skeleton", s_pinned, 1ULL);
+    (void)editor_stepped(key, "skel/pinned.skeleton");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_SKINS);
+    const unsigned int skins = R2D_SKELETON_LIST_SKINS;
+    const unsigned int pins = R2D_SKELETON_LIST_PINS;
+    cli_check((shown_read().lists.count[skins] == 3u) && list_holds(skins, 0u, "default") &&
+                  list_holds(skins, 1u, "crown") && list_holds(skins, 2u, "helm") && (list_outlined() == 0u),
+              "the Skins view lists each skin, and with no active skin the `slot` shows nothing");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_NAME + 2u, 1u);
+    const unsigned int helm = list_outlined();
+    const unsigned int row = shown_read().lists.rows[skins][2];
+    cli_check((helm != 0u) && (shown_read().lists.active[1] == row) &&
+                  (shown_read().tree[row].dot == R2D_SKELETON_TREE_DOT_ON),
+              "a press on a name makes the skin the active one, as its visibility dot does");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_PIN + 1u, 1u);
+    cli_check((shown_read().lists.count[pins] == 1u) && list_holds(pins, 0u, "crown") &&
+                  (shown_read().lists.pinned == 2u) && (list_outlined() == helm),
+              "a press on a pin puts the skin into the pinned skins, and the active skin wins over it");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_NAME, 1u);
+    const unsigned int crown = list_outlined();
+    cli_check((crown != 0u) && (crown != helm) && (shown_read().lists.active[1] == REDDO2D_NONE),
+              "a press on `default` makes no skin active, and the pinned skin stays on show");
+    (void)arm_pressed(work, frame, glyphs, -6.0f, -6.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().shape_slot == REDDO2D_NONE,
+              "a press in the viewport takes no attachment of a skin that is not active");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_PIN + 2u, 1u);
+    cli_check(list_holds(pins, 0u, "helm") && list_holds(pins, 1u, "crown") && (list_outlined() == helm),
+              "a new pin goes on top, and the top pin wins");
+    int x = 0;
+    int y = 0;
+    int lower_x = 0;
+    int lower_y = 0;
+    const unsigned int first = R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_PINNED;
+    const int found = part_found(work, frame, glyphs, first, &x, &y) &&
+                      part_found(work, frame, glyphs, first + 1u, &lower_x, &lower_y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = first, .x = x,
+                     .y = y);
+    (void)moved_to(work, frame, glyphs, lower_x, lower_y, 0u);
+    const unsigned int held = shown_read().lists.held;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(found && (held == 2u) && (shown_read().lists.held == 0u) && list_holds(pins, 0u, "crown") &&
+                  list_holds(pins, 1u, "helm") && (list_outlined() == crown),
+              "a drag of a pinned skin changes the order, and the viewport follows");
+    const int made = list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_BUTTON, 1u);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check((made == (int)WORK_EDITED) && (shown_read().lists.count[skins] == 4u) && list_holds(pins, 0u, "crown") &&
+                  list_holds(pins, 1u, "helm"),
+              "New makes a skin, and the pins stay on their skins");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_UNPIN, 1u);
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_UNPIN, 1u);
+    cli_check((shown_read().lists.count[pins] == 0u) && (shown_read().lists.pinned == 0u) && (list_outlined() == 0u),
+              "a press on the pin of a pinned skin takes it off");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_NAME + 1u, 2u);
+    cli_check(loom_asks(R2D_SKELETON_TREE_RENAME, "crown"), "a double press on a name opens Rename");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_SKINS);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_ANIMATIONS);
+    const unsigned int animations = R2D_SKELETON_LIST_ANIMATIONS;
+    cli_check((shown_read().lists.count[animations] == 2u) && list_holds(animations, 0u, "nod") &&
+                  list_holds(animations, 1u, "sway"),
+              "the Animations view lists each animation");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ANIMATIONS + R2D_SKELETONVIEW_LIST_NAME + 1u, 1u);
+    cli_check((shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown_read().span->frames == 2u) &&
+                  (shown_read().lists.active[0] == shown_read().lists.rows[animations][1]),
+              "a press on a name makes the animation the active one in animate mode");
+    cli_check(
+        (right_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ANIMATIONS + R2D_SKELETONVIEW_LIST_NAME) == WORK_CURSOR) &&
+            (shown_read().lists.active[0] == shown_read().lists.rows[animations][1]),
+        "a right press on a name selects the animation in the tree, and the active one stays");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_ANIMATIONS);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// 1 where the field `field` of Slot Color shows `text`
+static int tint_reads(unsigned int field, const char *text)
+{
+    const char *const own = shown_read().tint.texts[field];
+    return (own != NULL) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = text, .cap = R2D_SKELETON_FIELD_BYTES);
+}
+
+// The part `part` of Slot Color pressed at its middle, a drag from there by `x` and `y` pixels, and the release
+static void tint_dragged(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int part, int x, int y)
+{
+    int middle_x = 0;
+    int middle_y = 0;
+    const unsigned int index = R2D_SKELETONVIEW_TINT + part;
+    (void)part_found(work, frame, glyphs, index, &middle_x, &middle_y);
+    (void)key_pressed(work, frame, glyphs, index, middle_x, middle_y, 0u, 1u);
+    if ((x != 0) || (y != 0))
+    {
+        (void)moved_to(work, frame, glyphs, middle_x + x, middle_y + y, 0u);
+    }
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// The Slot Color view of Spine. It takes the color of each selected `slot`, and of the `slot` of a selected attachment
+static void tint_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_tints[] = "skeleton tints\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root length 4\n"
+                                  "slot root.hat color ff000080 attachment brim\n"
+                                  "slot root.coat\n"
+                                  "slot root.belt color 00ff00ff\n"
+                                  "skin default\n"
+                                  "attachment root.hat.brim boundingbox\n"
+                                  "vertices -6 -6 -2 -6 -2 -2\n"
+                                  "end\n"
+                                  "end\n"
+                                  "animation nod\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 10)\n"
+                                  "end\n";
+    file_written("skel/tints.skeleton", s_tints);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/tints.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/tints.skeleton", s_tints, 1ULL);
+    (void)editor_stepped(key, "skel/tints.skeleton");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_SLOT_COLOR);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    cli_check(!shown_read().tint.offered, "with a bone as the selection, Slot Color has no `slot`");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "hat"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().tint.offered && tint_reads(R2D_SKELETON_TINT_HUE, "0") &&
+                  tint_reads(R2D_SKELETON_TINT_SATURATION, "100") && tint_reads(R2D_SKELETON_TINT_BRIGHTNESS, "100") &&
+                  tint_reads(R2D_SKELETON_TINT_RED, "255") && tint_reads(R2D_SKELETON_TINT_GREEN, "0") &&
+                  tint_reads(R2D_SKELETON_TINT_ALPHA, "128") && tint_reads(R2D_SKELETON_TINT_HEX, "ff000080"),
+              "Slot Color shows the numbers of the selected `slot`");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "brim"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().tint.offered && tint_reads(R2D_SKELETON_TINT_HEX, "ff000080"),
+              "with an attachment as the selection, Slot Color shows its `slot`");
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_ALPHA, 0, -4000);
+    cli_check(view_holds(key, "slot root.hat color ff0000ff attachment brim\n") &&
+                  view_holds(key, "slot root.belt color 00ff00ff\n"),
+              "a drag to the top of the alpha gives that `slot` its whole alpha");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "hat"));
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "coat"), .mods = MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_ALPHA, 0, 4000);
+    cli_check(view_holds(key, "slot root.hat color ff000000 attachment brim\nslot root.coat color ffffff00\n"
+                              "slot root.belt color 00ff00ff\n"),
+              "the alpha goes to each selected `slot`, and each keeps its color");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    cli_check(view_holds(key, "slot root.hat color ff0000ff attachment brim\nslot root.coat\n"),
+              "one undo takes back the drag from each `slot`");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "belt"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_BAR, 0, 4000);
+    cli_check(view_holds(key, "slot root.belt color 000000ff\n") && tint_reads(R2D_SKELETON_TINT_HUE, "120") &&
+                  tint_reads(R2D_SKELETON_TINT_SATURATION, "100"),
+              "the foot of the bar of the brightness is black, and the hue and the saturation stay");
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_BAR, 0, -4000);
+    cli_check(view_holds(key, "slot root.belt color 00ff00ff\n"), "the top of the bar gives the color again");
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_AREA, 0, -4000);
+    cli_check(shown_read().tint.color >= 0xff000000u, "red stands at the top of the wheel");
+    const unsigned int radio = R2D_SKELETONVIEW_TINT + R2D_SKELETONVIEW_TINT_RADIO;
+    (void)list_pressed(work, frame, glyphs, radio + R2D_SKELETON_TINT_RED, 1u);
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_BAR, 0, 4000);
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_AREA, 4000, 4000);
+    cli_check((shown_read().tint.channel == R2D_SKELETON_TINT_RED) &&
+                  view_holds(key, "slot root.belt color 0000ffff\n"),
+              "with R on, the bar has the red, and the area has the blue across and the green up");
+    (void)list_pressed(work, frame, glyphs, radio + R2D_SKELETON_TINT_BRIGHTNESS, 1u);
+    const unsigned int field = R2D_SKELETONVIEW_TINT + R2D_SKELETONVIEW_TINT_FIELD;
+    (void)list_pressed(work, frame, glyphs, field + R2D_SKELETON_TINT_GREEN, 1u);
+    (void)field_typed(work, frame, glyphs, "300");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "slot root.belt color 00ffffff\n"), "a typed number goes to the most of its field");
+    (void)list_pressed(work, frame, glyphs, field + R2D_SKELETON_TINT_HEX, 1u);
+    (void)field_typed(work, frame, glyphs, "10203040");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "slot root.belt color 10203040\n"), "the last field takes eight hex digits");
+    (void)list_pressed(work, frame, glyphs, field + R2D_SKELETON_TINT_HEX, 1u);
+    (void)field_typed(work, frame, glyphs, "ffffffff");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "slot root.belt\n"), "white with a whole alpha has no key");
+    const int wide = shown_read().tint.small;
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TINT + R2D_SKELETONVIEW_TINT_SIZE, 1u);
+    int x = 0;
+    int y = 0;
+    cli_check(!wide && shown_read().tint.small &&
+                  !part_found(work, frame, glyphs, field + R2D_SKELETON_TINT_HEX, &x, &y),
+              "the button of the title hides the numbers");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TINT + R2D_SKELETONVIEW_TINT_SIZE, 1u);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "belt"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    tint_dragged(work, frame, glyphs, R2D_SKELETONVIEW_TINT_BAR + R2D_SKELETON_TINT_HELD_BAR, 0, 4000);
+    cli_check(view_holds(key, "slot root.belt\n") && tint_reads(R2D_SKELETON_TINT_HEX, "000000ff"),
+              "in animate mode the color is a change that no key holds");
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "root.belt.rgba(000000ff)\n"), "K keys the color of the `slot`");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_SLOT_COLOR);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// the height of the tip of the root on show, which turns with the animation
+static float playback_tip(void)
+{
+    return shown_read().bones[0].y1;
+}
+
+// 1 where the tip of the root on show stands at `tip`
+static int playback_stands(float tip)
+{
+    const float off = playback_tip() - tip;
+    return (off < 0.001f) && (off > -0.001f);
+}
+
+// The Playback view of Spine. The play shows poses between the frames with Interpolated on, and at the speed of the
+// view. Timeline FPS leaves each key on its frame
+static void playback_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_played[] = "skeleton played\n"
+                                   "x -8\n"
+                                   "y -8\n"
+                                   "size 16 16\n"
+                                   "fps 2\n"
+                                   "bone root length 4\n"
+                                   "animation nod\n"
+                                   "time 0\n"
+                                   "root.rotate(deg 0)\n"
+                                   "time 1\n"
+                                   "root.rotate(deg 80)\n"
+                                   "end\n";
+    file_written("skel/played.skeleton", s_played);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/played.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/played.skeleton", s_played, 1ULL);
+    (void)editor_stepped(key, "skel/played.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PLAYBACK);
+    const unsigned int check = R2D_SKELETONVIEW_PLAYBACK + R2D_SKELETONVIEW_PLAYBACK_CHECK;
+    (void)list_pressed(work, frame, glyphs, check + R2D_SKELETON_PLAYBACK_INTERPOLATED, 1u);
+    const R2dSkeletonPlaybackShown first = shown_read().playback;
+    cli_check((first.sliders[R2D_SKELETON_PLAYBACK_FPS] == 2u) &&
+                  (first.sliders[R2D_SKELETON_PLAYBACK_SPEED] == 100u) &&
+                  (first.checks == (1u << R2D_SKELETON_PLAYBACK_INTERPOLATED)),
+              "Playback shows the fps of the text and the speed 100, and a press turns Interpolated on");
+    const float rest = playback_tip();
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
+                     .now_ms = 1000ULL);
+    const unsigned long long soon = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = 1250ULL);
+    const float between = playback_tip();
+    const unsigned int between_at = shown_read().at;
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = 1500ULL);
+    const float next = playback_tip();
+    // the tip goes one way from the first frame to the next one
+    cli_check((soon == 1016ULL) && (between_at == 0u) && (shown_read().at == 1u) &&
+                  (((between - rest) * (next - between)) > 0.0f),
+              "with Interpolated on, a play shows a pose between two frames");
+    (void)list_pressed(work, frame, glyphs, check + R2D_SKELETON_PLAYBACK_INTERPOLATED, 1u);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = 1750ULL);
+    cli_check(playback_stands(next), "with Interpolated off, a play shows the frames alone");
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST);
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_PLAYBACK + R2D_SKELETONVIEW_PLAYBACK_SPEED + 4u, 1u);
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
+                     .now_ms = 3000ULL);
+    cli_check((shown_read().playback.sliders[R2D_SKELETON_PLAYBACK_SPEED] == 200u) &&
+                  (EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL) == 3250ULL),
+              "the button 200% halves the time of a frame");
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST);
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_NEXT);
+    (void)list_pressed(work, frame, glyphs, check + R2D_SKELETON_PLAYBACK_STEPPED, 1u);
+    cli_check((shown_read().at == 1u) && playback_stands(rest),
+              "with Stepped on, a frame between two keys holds the first of them");
+    (void)list_pressed(work, frame, glyphs, check + R2D_SKELETON_PLAYBACK_STEPPED, 1u);
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_PLAYBACK + R2D_SKELETONVIEW_PLAYBACK_SPEED + 3u, 1u);
+    EMBED_CALL(r2d_skeleton_playback.slid, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PLAYBACK_FPS, .to = 4u);
+    cli_check((shown_read().playback.sliders[R2D_SKELETON_PLAYBACK_FPS] == 4u) && view_holds(key, s_played),
+              "a drag of Timeline FPS shows its number, and the text waits");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(view_holds(key, "fps 4\n") && view_holds(key, "time 0.5\nroot.rotate(deg 80)\n") &&
+                  (shown_read().playback.sliders[R2D_SKELETON_PLAYBACK_FPS] == 4u),
+              "the release gives the text the fps, and the key stays on its frame");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    cli_check(view_holds(key, s_played), "one undo takes back the fps and each time");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PLAYBACK);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -9048,6 +9415,9 @@ int program_main(int word_count, char **words)
     Work work;
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_skeletonview_table, .frame = &frame);
+    // the checks of a play step from frame to frame. The check of the Playback view plays between the frames
+    EMBED_CALL(r2d_skeleton_playback.checked, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PLAYBACK_INTERPOLATED);
+    cli_check(shown_read().playback.checks == 0u, "Interpolated is on at the start, and a press turns it off");
     cli_check(!editor_stepped(key, "skel/dot.skeleton"), "before the bake the step reads no sheet");
     drawn(&raster, &work, &frame, &glyphs, palette);
     panels_checked(&work, &frame, &glyphs);
@@ -9108,6 +9478,9 @@ int program_main(int word_count, char **words)
     skins_every_checked(&work, &frame, &glyphs);
     skins_keys_checked(&work, &frame, &glyphs);
     skin_names_checked(&raster, &work, &frame, &glyphs, palette);
+    lists_checked(&work, &frame, &glyphs);
+    playback_checked(&work, &frame, &glyphs);
+    tint_checked(&work, &frame, &glyphs);
     folds_checked(&raster, &work, &frame, &glyphs, palette);
     parent_checked(&work, &frame, &glyphs);
     duplicate_checked(&work, &frame, &glyphs);

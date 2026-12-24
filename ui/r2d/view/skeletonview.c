@@ -634,6 +634,12 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     {
         return WORK_TAKEN;
     }
+    const unsigned int tinted =
+        EMBED_CALL(skeletonview_tint_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (tinted != WORK_PASSED)
+    {
+        return tinted;
+    }
     const unsigned int colored =
         EMBED_CALL(skeletonview_bone_pane_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (colored != WORK_PASSED)
@@ -785,6 +791,7 @@ static void skeletonview_released(const WorkCfg *args)
     (void)skeletonview_drawn_released();
     EMBED_CALL(skeletonview_weights_released, SkeletonviewCtx, .work = args, .shown = &shown);
     EMBED_CALL(skeletonview_weights_clicked, SkeletonviewCtx, .work = args, .shown = &shown);
+    (void)EMBED_CALL(r2d_skeleton_playback.released, R2dSkeletonEditorCfg, .key = shown.key);
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 

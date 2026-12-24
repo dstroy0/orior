@@ -14,7 +14,7 @@ static Reddo2dSkeleton s_skeleton;
 static Reddo2dPose s_pose;
 
 // The skeleton of the check. The bones are root, hat, feather, arm and goal, in that order. The skin crown names the
-// feather and the goal, and the constraint reach
+// feather and the goal, and the constraint reach. The skins crown and glove each have a sleeve of their own
 static const char s_text[] = "skeleton dress\n"
                              "bone root\n"
                              "bone root.hat x 4 skin true\n"
@@ -31,6 +31,10 @@ static const char s_text[] = "skeleton dress\n"
                              "attachment root.arm.sleeve.sleeve point\n"
                              "end\n"
                              "skin crown bones root.hat.feather root.goal ik root.reach\n"
+                             "attachment root.arm.sleeve.sleeve point x 1\n"
+                             "end\n"
+                             "skin glove\n"
+                             "attachment root.arm.sleeve.sleeve point x 2\n"
                              "end\n";
 
 // the length of a terminated text of the check, a few thousand bytes at most
@@ -143,6 +147,31 @@ static void every_bone_checked(void)
     cli_check(same, "the active bits with no pose match those of the setup pose in each skin");
 }
 
+// the skin of the attachment that the arm shows, in the skin `skin` with the `pins` pinned skins at `pins_read`
+static unsigned int sleeve_skin(unsigned int skin, const unsigned int *pins_read, unsigned int pins)
+{
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = skin,
+               .pins_read = pins_read, .pins = pins);
+    const unsigned int shown = s_pose.slots[1].attachment;
+    return (shown < s_skeleton.count.attachments) ? s_skeleton.attachments[shown].skin : REDDO2D_NONE;
+}
+
+// The pinned skins of Spine. The active skin wins where it is not one of them, and then the top pin wins
+static void pins_checked(void)
+{
+    const unsigned int crowned[2] = {1u, 2u};
+    const unsigned int gloved[2] = {2u, 1u};
+    const unsigned int past[2] = {9u, 2u};
+    cli_check((sleeve_skin(REDDO2D_NONE, crowned, 2u) == 1u) && (sleeve_skin(REDDO2D_NONE, gloved, 2u) == 2u),
+              "the attachment of the top pinned skin wins");
+    cli_check((sleeve_skin(1u, gloved, 1u) == 1u) && (sleeve_skin(1u, gloved, 2u) == 2u),
+              "the active skin wins over the pins, but where it is one of them");
+    cli_check(bit_of(s_pose.bones_active, 2u) && bit_of(s_pose.constraints_active, 0u) &&
+                  (s_pose.slots[0].attachment != REDDO2D_NONE),
+              "the bones and the constraints of each pinned skin are active");
+    cli_check(sleeve_skin(REDDO2D_NONE, past, 2u) == 2u, "a pin past the table of the skins changes nothing");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -151,5 +180,6 @@ int program_main(int word_count, char **words)
     no_skin_checked();
     skin_checked();
     every_bone_checked();
+    pins_checked();
     return cli_on_check();
 }

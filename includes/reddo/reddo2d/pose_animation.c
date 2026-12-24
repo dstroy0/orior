@@ -57,13 +57,14 @@ typedef struct
 } PoseStep;
 
 // The value at the step from `from` at its key to `to` at the next key, through the curve `curve` of the key. A
-// bezier of its own goes through its handles, and each other curve goes by the share
+// bezier of its own goes through its handles, and each other curve goes by the share. At the key itself the value is
+// that of the key
 static float pose_stepped(const PoseStep *step, unsigned int curve, float from, float to)
 {
     const PoseTimeline *const timeline = step->timeline;
     const Reddo2dKey *const key = &timeline->keys[step->at];
     const int last = (step->at + 1u) >= timeline->end;
-    if (!last && (key->owned != 0u) && (key->own == REDDO2D_CURVE_BEZIER))
+    if (!last && (key->owned != 0u) && (key->own == REDDO2D_CURVE_BEZIER) && (step->time > key->time))
     {
         return EMBED_CALL(reddo2d_pose.bezier, Reddo2dPoseCfg, .start = key->time,
                           .stop = timeline->keys[step->at + 1u].time, .time = step->time, .from = from, .to = to,
@@ -314,8 +315,11 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args)
         }
         const PoseTimeline timeline = {.keys = keys, .first = at, .end = end};
         const unsigned int key = whole ? REDDO2D_NONE : pose_key_found(&timeline, args->time);
-        const float share = (key == REDDO2D_NONE) ? 0.0f : pose_share(&timeline, key, args->time);
-        const PoseStep step = {&timeline, key, share, args->time};
+        // a sequence shows its images in time, also with Stepped on
+        const int holds = (args->stepped != 0u) && (key != REDDO2D_NONE) && (line != REDDO2D_TIMELINE_SEQUENCE);
+        const double time = holds ? keys[key].time : args->time;
+        const float share = (key == REDDO2D_NONE) ? 0.0f : pose_share(&timeline, key, time);
+        const PoseStep step = {&timeline, key, share, time};
         const unsigned int kind = REDDO2D_SKELETON_KIND(keys[at].target);
         if (line == REDDO2D_TIMELINE_DRAWORDER)
         {

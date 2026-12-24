@@ -68,10 +68,14 @@ EMBED_INLINE PoseMatrix pose_parent(const Reddo2dPose *pose, unsigned int bone)
         .a = parent->a, .b = parent->b, .c = parent->c, .d = parent->d, .x = parent->world_x, .y = parent->world_y};
 }
 
-// The attachment of the `slot` `slot` named `name` in the skin of the pose, then in the skin `default`. The answer is
-// its place in the table of the skeleton, REDDO2D_NONE where neither skin has it or the name is empty
+// The attachment of the `slot` `slot` named `name` in the first skin of the pose that has it, then in the skin
+// `default`. The answer is its place in the table of the skeleton, REDDO2D_NONE where no skin has it or the name is
+// empty
 unsigned int pose_attachment_found(const Reddo2dPose *pose, unsigned int slot, const char *name);
-// The bones and the constraints of the pose that are active in its skin, into their bits. `every` makes each bone
+// The skin and the pins of `args` into `skins_out`, REDDO2D_SKINS at most, the one whose attachments win first. The
+// answer is their count (pose_skin.c)
+unsigned int pose_skins_put(const Reddo2dPoseCfg *args, unsigned int *skins_out);
+// The bones and the constraints of the pose that are active in its skins, into their bits. `every` makes each bone
 // active (pose_skin.c)
 void pose_skin_activated(Reddo2dPose *pose, int every);
 // the matrix of the bone `bone` of the pose and its place, from its applied values and its parent

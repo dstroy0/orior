@@ -29,10 +29,12 @@ unsigned int pose_attachment_found(const Reddo2dPose *pose, unsigned int slot, c
         return REDDO2D_NONE;
     }
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
-    unsigned int found = (pose->skin == REDDO2D_NONE)
-                             ? REDDO2D_NONE
-                             : EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
-                                          .skin = pose->skin, .slot = slot, .name = name);
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; (found == REDDO2D_NONE) && (at < pose->skins_count); at += 1u)
+    {
+        found = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                           .skin = pose->skins[at], .slot = slot, .name = name);
+    }
     const unsigned int place =
         EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
     if ((found == REDDO2D_NONE) && (place != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_SKIN))
@@ -49,6 +51,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
     Reddo2dPose *const pose = args->pose;
     pose->skeleton = skeleton;
     pose->skin = args->skin;
+    pose->skins_count = pose_skins_put(args, pose->skins);
     pose->x = args->x;
     pose->y = args->y;
     pose->physics = NULL;

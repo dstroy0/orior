@@ -162,7 +162,11 @@ typedef struct
 #define R2D_SKELETON_PANE_PREVIEW 0u
 #define R2D_SKELETON_PANE_WEIGHTS 1u
 #define R2D_SKELETON_PANE_MESH_TOOLS 2u
-#define R2D_SKELETON_PANES 3u
+#define R2D_SKELETON_PANE_ANIMATIONS 3u
+#define R2D_SKELETON_PANE_SKINS 4u
+#define R2D_SKELETON_PANE_PLAYBACK 5u
+#define R2D_SKELETON_PANE_SLOT_COLOR 6u
+#define R2D_SKELETON_PANES 7u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -181,6 +185,79 @@ typedef struct
     unsigned int held;
     float grip[2];
 } R2dSkeletonPanesShown;
+
+// The lists of the Animations view and of the Skins view of Spine, and the rows of each on show
+#define R2D_SKELETON_LIST_ANIMATIONS 0u
+#define R2D_SKELETON_LIST_SKINS 1u
+#define R2D_SKELETON_LIST_PINS 2u
+#define R2D_SKELETON_LISTS 3u
+#define R2D_SKELETON_LIST_ROWS 8u
+
+// The lists as the view shows them. First come the count of each list and its first entry on show. Then come the row of
+// the tree of each entry on show, REDDO2D_NONE for none. The row of the active animation and that of the active skin
+// follow, REDDO2D_NONE for none. Last come a bit for each skin on show that has a pin, and the pin that a drag holds
+// plus 1, 0 for none
+typedef struct
+{
+    unsigned int count[R2D_SKELETON_LISTS];
+    unsigned int first[R2D_SKELETON_LISTS];
+    unsigned int rows[R2D_SKELETON_LISTS][R2D_SKELETON_LIST_ROWS];
+    unsigned int active[2];
+    unsigned int pinned;
+    unsigned int held;
+} R2dSkeletonListsShown;
+
+// The Slot Color view of Spine. Its numbers are the hue, the saturation and the brightness, then red, green, blue and
+// the alpha. The first six have a radio button, and the bar shows the number of the one that is on. The area shows the
+// two others of its three. The last field has the hex digits
+#define R2D_SKELETON_TINT_HUE 0u
+#define R2D_SKELETON_TINT_SATURATION 1u
+#define R2D_SKELETON_TINT_BRIGHTNESS 2u
+#define R2D_SKELETON_TINT_RED 3u
+#define R2D_SKELETON_TINT_GREEN 4u
+#define R2D_SKELETON_TINT_BLUE 5u
+#define R2D_SKELETON_TINT_CHANNELS 6u
+#define R2D_SKELETON_TINT_ALPHA 6u
+#define R2D_SKELETON_TINT_HEX 7u
+#define R2D_SKELETON_TINT_FIELDS 8u
+// what a press of the view holds: the bar of the alpha, the area, or the bar of the channel
+#define R2D_SKELETON_TINT_HELD_ALPHA 0u
+#define R2D_SKELETON_TINT_HELD_AREA 1u
+#define R2D_SKELETON_TINT_HELD_BAR 2u
+
+// Slot Color as the view shows it: 1 where the selection has a `slot`, and 1 where the view hides its numbers. Then
+// come the channel of the bar and the color 0xRRGGBBAA. The place of the color in the area and on the bar follows, from
+// 0 to 1. Last come the digits of the fields
+typedef struct
+{
+    int offered;
+    int small;
+    unsigned int channel;
+    unsigned int color;
+    float mark[2];
+    float bar;
+    const char *texts[R2D_SKELETON_TINT_FIELDS];
+} R2dSkeletonTintShown;
+
+// The Playback view of Spine: its sliders Timeline FPS and Speed, the most of each, and its checks Stepped and
+// Interpolated. The least of a slider is 1. The speed is in percent
+#define R2D_SKELETON_PLAYBACK_FPS 0u
+#define R2D_SKELETON_PLAYBACK_SPEED 1u
+#define R2D_SKELETON_PLAYBACK_SLIDERS 2u
+#define R2D_SKELETON_PLAYBACK_FPS_MOST 60u
+#define R2D_SKELETON_PLAYBACK_SPEED_MOST 200u
+#define R2D_SKELETON_PLAYBACK_STEPPED 0u
+#define R2D_SKELETON_PLAYBACK_INTERPOLATED 1u
+#define R2D_SKELETON_PLAYBACK_CHECKS 2u
+
+// Playback as the view shows it: the number of each slider, the slider of the drag plus 1, 0 for none, and a bit for
+// each check
+typedef struct
+{
+    unsigned int sliders[R2D_SKELETON_PLAYBACK_SLIDERS];
+    unsigned int slider;
+    unsigned int checks;
+} R2dSkeletonPlaybackShown;
 
 // The Mesh Tools view of Spine: its checks Soft selection and Hull vertices, and its sliders Size and Feather
 #define R2D_SKELETON_SOFT_ON 0u
@@ -451,7 +528,8 @@ typedef struct
 #define R2D_SKELETON_FIELD_FIND (R2D_SKELETON_FIELD_SEARCH + 1u)
 #define R2D_SKELETON_FIELD_REPLACE (R2D_SKELETON_FIELD_FIND + 1u)
 // the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor.c)
-#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_REPLACE + 1u)
+#define R2D_SKELETON_FIELD_TINT (R2D_SKELETON_FIELD_REPLACE + 1u)
+#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_TINT + R2D_SKELETON_TINT_FIELDS)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
 #define R2D_SKELETON_FIELD_DIGITS 7u
@@ -1088,6 +1166,9 @@ typedef struct
     unsigned int sheet_box_count;
     R2dSkeletonPanesShown panes;
     R2dSkeletonSoftShown soft;
+    R2dSkeletonListsShown lists;
+    R2dSkeletonPlaybackShown playback;
+    R2dSkeletonTintShown tint;
     R2dSkeletonPreviewShown preview;
     // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none
     const unsigned long long *bone_picks;
@@ -2699,6 +2780,93 @@ EMBED_TABLE_LAYOUT(R2dSkeletonSoftNs, checked, slid);
 EMBED_TABLE_STORAGE R2dSkeletonSoftNs r2d_skeleton_soft EMBED_UNUSED = {
     .checked = r2d_skeleton_soft_checked,
     .slid = r2d_skeleton_soft_slid,
+};
+
+// The list `at` of R2D_SKELETON_LIST_* moved by `rows` rows, from its first entry to its last (skeleton_editor.c)
+void r2d_skeleton_lists_scrolled(const R2dSkeletonEditorCfg *args);
+// The skin of the row `at` of the tree made the active skin, or no skin active where it is the active one. The skin
+// `default` makes no skin active. 1, or 0 where the row is no skin (skeleton_editor.c)
+int r2d_skeleton_lists_skinned(const R2dSkeletonEditorCfg *args);
+// The pin of the skin of the row `at` of the tree put on over the other pins, or taken off. 1, or 0 where the row is no
+// skin or is the skin `default` (skeleton_editor.c)
+int r2d_skeleton_lists_pinned(const R2dSkeletonEditorCfg *args);
+// a drag of the pin `at` begun, the top pin 0 (skeleton_editor.c)
+void r2d_skeleton_lists_held(const R2dSkeletonEditorCfg *args);
+// the pin of the drag moved to the place `at` among the pins. 1 where a drag holds one (skeleton_editor.c)
+int r2d_skeleton_lists_moved(const R2dSkeletonEditorCfg *args);
+
+// the lists of the Animations view and of the Skins view
+typedef struct
+{
+    void (*scrolled)(const R2dSkeletonEditorCfg *args);
+    int (*skinned)(const R2dSkeletonEditorCfg *args);
+    int (*pinned)(const R2dSkeletonEditorCfg *args);
+    void (*held)(const R2dSkeletonEditorCfg *args);
+    int (*moved)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonListsNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonListsNs, scrolled, skinned, pinned, held, moved);
+EMBED_TABLE_STORAGE R2dSkeletonListsNs r2d_skeleton_lists EMBED_UNUSED = {
+    .scrolled = r2d_skeleton_lists_scrolled,
+    .skinned = r2d_skeleton_lists_skinned,
+    .pinned = r2d_skeleton_lists_pinned,
+    .held = r2d_skeleton_lists_held,
+    .moved = r2d_skeleton_lists_moved,
+};
+
+// The color 0xRRGGBB of the place `x`, `y` of the area of Slot Color, from 0 to 1 and from the top left. The channel
+// `at` has the number `place`, from 0 to 1. For the brightness the area is a wheel, with the hue round it and the
+// saturation from its middle (skeleton_editor.c)
+unsigned int r2d_skeleton_tint_made(const R2dSkeletonEditorCfg *args);
+// the channel `at` on the bar of Slot Color, and its numbers shown or hidden (skeleton_editor.c)
+void r2d_skeleton_tint_channeled(const R2dSkeletonEditorCfg *args);
+void r2d_skeleton_tint_sized(const R2dSkeletonEditorCfg *args);
+// A press on the part `at` of Slot Color, one of R2D_SKELETON_TINT_HELD_*. The next call takes its drag to the place
+// `x`, `y` of the part, from 0 to 1. The color goes to each selected `slot`, as one step of undo. 1 where the text
+// changed (skeleton_editor.c)
+void r2d_skeleton_tint_pressed(const R2dSkeletonEditorCfg *args);
+int r2d_skeleton_tint_dragged(const R2dSkeletonEditorCfg *args);
+// what the press holds, one of R2D_SKELETON_TINT_HELD_*, or REDDO2D_NONE (skeleton_editor.c)
+unsigned int r2d_skeleton_tint_held(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
+    void (*channeled)(const R2dSkeletonEditorCfg *args);
+    void (*sized)(const R2dSkeletonEditorCfg *args);
+    void (*pressed)(const R2dSkeletonEditorCfg *args);
+    int (*dragged)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*held)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonTintNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonTintNs, made, channeled, sized, pressed, dragged, held);
+EMBED_TABLE_STORAGE R2dSkeletonTintNs r2d_skeleton_tint EMBED_UNUSED = {
+    .made = r2d_skeleton_tint_made,
+    .channeled = r2d_skeleton_tint_channeled,
+    .sized = r2d_skeleton_tint_sized,
+    .pressed = r2d_skeleton_tint_pressed,
+    .dragged = r2d_skeleton_tint_dragged,
+    .held = r2d_skeleton_tint_held,
+};
+
+// The slider `at` of Playback put at the number `to` for a drag. Speed takes it at once, and the text takes Timeline
+// FPS at the end of the drag (skeleton_editor.c)
+void r2d_skeleton_playback_slid(const R2dSkeletonEditorCfg *args);
+// The end of the drag of a slider of Playback. The text of the view `key` takes the new Timeline FPS as one step of
+// undo, and each key stays on its frame. 1 where the text changed (skeleton_editor.c)
+int r2d_skeleton_playback_released(const R2dSkeletonEditorCfg *args);
+// the check `at` of Playback turned (skeleton_editor.c)
+void r2d_skeleton_playback_checked(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*slid)(const R2dSkeletonEditorCfg *args);
+    int (*released)(const R2dSkeletonEditorCfg *args);
+    void (*checked)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonPlaybackNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonPlaybackNs, slid, released, checked);
+EMBED_TABLE_STORAGE R2dSkeletonPlaybackNs r2d_skeleton_playback EMBED_UNUSED = {
+    .slid = r2d_skeleton_playback_slid,
+    .released = r2d_skeleton_playback_released,
+    .checked = r2d_skeleton_playback_checked,
 };
 
 // the track `at` made the active track of the Preview

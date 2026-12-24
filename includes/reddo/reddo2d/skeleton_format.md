@@ -1316,6 +1316,26 @@ its share of the change.
 Ctrl and Alt with a press take a vertex out of the soft selection, and the next such press gives it back. A box with
 Ctrl and Alt takes each vertex in it out. The next selection starts with none of them out.
 
+Animations and Skins in the menu Window open and close two floating panes with the names of the skeleton. The buttons
+of the title are New, Duplicate and Delete. A press on a name makes that animation or that skin the active one, and a
+double press opens Rename. A right press selects the name in the tree, and the active one stays.
+
+The pin beside a skin keeps the skin on show with the active skin. The pinned skins stand in a list at the foot of the
+Skins pane. Where two of them have an attachment for the same `slot` and name, the active skin wins, and then the top
+one of the list. A drag of a name changes the order.
+
+Playback in the menu Window opens and closes the floating Playback pane.
+
+- Timeline FPS is the `fps` of the text. Each key stays on its frame, and so each time in the text changes with it.
+- Speed is the speed of the play in percent, from 1 to 200. The text does not have it.
+- With Stepped on, each key holds up to the next one.
+- With Interpolated on, a play shows the poses between the frames. With it off, a play shows the frames alone.
+
+Slot Color in the menu Window opens and closes the floating Slot Color pane. It has the color of the selected slots, and
+a selected attachment stands for its `slot`. A change of the color leaves the alpha of each `slot` as it is, and a change
+of the alpha leaves its color. A radio button puts its number on the bar at the right. The area then shows the two other
+numbers, and for the brightness it is a wheel.
+
 A press on a floating pane puts it over the other panes, and a drag of its title moves it.
 
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.

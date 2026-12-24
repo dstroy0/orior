@@ -294,28 +294,33 @@ int reddo2d_edit_bone_written(const Reddo2dEditCfg *args)
     return written && begun && (mmgr_line_ok(args->out) != EMBED_FALSE);
 }
 
-int reddo2d_edit_bone_keyed(const Reddo2dEditCfg *args)
+// The statements of the picked bones, or of the picked slots with `slots` at 1, each with its new value for the key
+static int bone_statements_keyed(const Reddo2dEditCfg *args, int slots)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     EditWalk walk = {.line = 1u};
     int written = 1;
     int begun = 0;
-    // the bones stand in the order of the text
-    for (unsigned int at = 0u; written && (at < skeleton->count.bones); at += 1u)
+    const unsigned int count = slots ? skeleton->count.slots : skeleton->count.bones;
+    // the bones stand in the order of the text, and so do the slots
+    for (unsigned int at = 0u; written && (at < count); at += 1u)
     {
         if (!edit_bone_picked(args->vertex_picks, at))
         {
             continue;
         }
-        edit_walked(args, &walk, skeleton->bones[at].line, begun);
+        edit_walked(args, &walk, slots ? skeleton->slots[at].line : skeleton->bones[at].line, begun);
         args->places_out[0] = begun ? args->places_out[0] : walk.line;
         begun = 1;
         const unsigned int from = walk.at;
         edit_walked(args, &walk, walk.line + 1u, 0);
         const int ended = (walk.at > from) && (args->text[walk.at - 1u] == '\n');
-        written = EMBED_CALL(edit_bone_keyed, Reddo2dEditCfg, .text = args->text + from,
-                             .length = walk.at - from - (ended ? 1u : 0u), .key_word = args->key_word,
-                             .value_word = args->words_read[at], .out = args->out);
+        const Reddo2dEditCfg statement = {.text = args->text + from,
+                                          .length = walk.at - from - (ended ? 1u : 0u),
+                                          .key_word = args->key_word,
+                                          .value_word = args->words_read[at],
+                                          .out = args->out};
+        written = slots ? reddo2d_edit_keyed(&statement) : edit_bone_keyed(&statement);
         if (ended)
         {
             mmgr_line_ch(args->out, '\n');
@@ -323,6 +328,18 @@ int reddo2d_edit_bone_keyed(const Reddo2dEditCfg *args)
     }
     args->places_out[1] = (walk.at < args->length) ? walk.line : 0u;
     return written && begun && (mmgr_line_ok(args->out) != EMBED_FALSE);
+}
+
+int reddo2d_edit_bone_keyed(const Reddo2dEditCfg *args)
+{
+    return bone_statements_keyed(args, 0);
+}
+
+_Static_assert(REDDO2D_SLOTS <= REDDO2D_BONES, "edit_bone.c: the bits of the picked slots fit those of the bones");
+
+int reddo2d_edit_slots_keyed(const Reddo2dEditCfg *args)
+{
+    return bone_statements_keyed(args, 1);
 }
 
 unsigned int reddo2d_edit_bone_checks(const Reddo2dEditCfg *args)

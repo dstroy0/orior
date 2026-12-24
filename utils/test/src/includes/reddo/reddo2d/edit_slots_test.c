@@ -162,6 +162,43 @@ static int boned(const char *text, size_t length, const char *parent, const char
     return same && (made != REDDO2D_NONE) && (s_skeleton.bones[made].line == line);
 }
 
+// The key color of the slots sleeve and palm: one run of the text from the first of them to the last. The `slot` with
+// no word gives up its key
+static void keyed_checked(void)
+{
+    static const char s_colored[] = "slot root.arm.sleeve attachment sleeve\n"
+                                    "placeholder root.arm.sleeve.hair\n"
+                                    "slot root.cuff attachment cuff\n"
+                                    "slot root.arm.rope attachment rope\n"
+                                    "slot root.palm color 11223344\n";
+    static char s_out[CHECK_TEXT];
+    static const char *const s_words[4] = {NULL, NULL, NULL, "11223344"};
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    const unsigned int length = (unsigned int)sizeof(s_text) - 1u;
+    const int read = (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text, .length = length,
+                                 .counts_out = &counts) == REDDO2D_READ) &&
+                     (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) <= sizeof(s_cell));
+    if (read)
+    {
+        EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell,
+                   .skeleton = &s_skeleton);
+    }
+    const int filled =
+        read && (EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_text, .length = length,
+                            .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ);
+    const unsigned long long picks[REDDO2D_POSE_BONE_WORDS] = {(1ULL << 0u) | (1ULL << 3u)};
+    unsigned int places[2] = {0u, 0u};
+    VerbaLinea out = mmgr_line_over(s_out, sizeof(s_out));
+    const int made = filled && EMBED_CALL(reddo2d_edit_slots.keyed, Reddo2dEditCfg, .skeleton_read = &s_skeleton,
+                                          .text = s_text, .length = length, .vertex_picks = picks, .key_word = "color",
+                                          .words_read = s_words, .out = &out, .places_out = places);
+    (void)mmgr_line_finish(&out);
+    cli_check(made && (places[0] == 5u) && (places[1] == 10u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_out, .other = s_colored, .cap = CHECK_TEXT),
+              "a key goes on several slots as one run of the text");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -175,5 +212,6 @@ int program_main(int word_count, char **words)
               "a `slot` that stays keeps its own bone");
     cli_check(!boned(s_nested, sizeof(s_nested) - 1u, "root", "root.cuff", 2ULL, s_nested_moved, "root.cuff2"),
               "a first `slot` that is not among the slots is a refusal");
+    keyed_checked();
     return cli_on_check();
 }

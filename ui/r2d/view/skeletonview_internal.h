@@ -654,6 +654,32 @@ void skeletonview_soft_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_soft_press(const SkeletonviewCtx *args);
 int skeletonview_soft_dragged(const SkeletonviewCtx *args);
 void skeletonview_soft_draw(const SkeletonviewCtx *args);
+// The content of the open Animations pane laid out in `laid_out`. Then come the press and the right press on its part
+// `at`, the wheel over it, and its draw (skeletonview_lists.c)
+void skeletonview_animations_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_animations_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_animations_right_press(const SkeletonviewCtx *args);
+int skeletonview_animations_wheel(const SkeletonviewCtx *args);
+void skeletonview_animations_draw(const SkeletonviewCtx *args);
+// The same calls of the Skins pane, and the drag of a pinned skin among the pins (skeletonview_lists.c)
+void skeletonview_skins_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_skins_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_skins_right_press(const SkeletonviewCtx *args);
+int skeletonview_skins_wheel(const SkeletonviewCtx *args);
+int skeletonview_skins_dragged(const SkeletonviewCtx *args);
+void skeletonview_skins_draw(const SkeletonviewCtx *args);
+// The content of the open Playback pane laid out in `laid_out`. Then come the press on its part `at`, a drag of its
+// sliders, and its draw (skeletonview_playback.c)
+void skeletonview_playback_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_playback_press(const SkeletonviewCtx *args);
+int skeletonview_playback_dragged(const SkeletonviewCtx *args);
+void skeletonview_playback_draw(const SkeletonviewCtx *args);
+// The content of the open Slot Color pane laid out in `laid_out`. Then come the press on its part `at`, a drag of its
+// color and its draw. The press and the drag answer with WORK_* (skeletonview_tint.c)
+void skeletonview_tint_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_tint_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args);
+void skeletonview_tint_draw(const SkeletonviewCtx *args);
 // The rings of the size and of the feather in the viewport, while a drag holds a slider of Mesh Tools. Then comes the
 // color of the vertex `at` of the selection. Its share of the soft selection puts it between dark blue and cyan, and a
 // vertex with no share is gray. With the soft selection off the answer is `plain` (skeletonview_soft.c)

@@ -34,6 +34,14 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
      skeletonview_weights_draw},
     {"Mesh Tools", R2D_SKELETONVIEW_SOFT_PARTS, 0, skeletonview_soft_laid, skeletonview_soft_press, NULL, NULL,
      skeletonview_soft_dragged, skeletonview_soft_draw},
+    {"Animations", R2D_SKELETONVIEW_LIST_PIN, 0, skeletonview_animations_laid, skeletonview_animations_press,
+     skeletonview_animations_right_press, skeletonview_animations_wheel, NULL, skeletonview_animations_draw},
+    {"Skins", R2D_SKELETONVIEW_LIST_PARTS, 0, skeletonview_skins_laid, skeletonview_skins_press,
+     skeletonview_skins_right_press, skeletonview_skins_wheel, skeletonview_skins_dragged, skeletonview_skins_draw},
+    {"Playback", R2D_SKELETONVIEW_PLAYBACK_PARTS, 0, skeletonview_playback_laid, skeletonview_playback_press, NULL,
+     NULL, skeletonview_playback_dragged, skeletonview_playback_draw},
+    {"Slot Color", R2D_SKELETONVIEW_TINT_PARTS, 0, skeletonview_tint_laid, skeletonview_tint_press, NULL, NULL, NULL,
+     skeletonview_tint_draw},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS),

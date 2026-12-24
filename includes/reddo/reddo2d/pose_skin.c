@@ -7,7 +7,9 @@
 // A constraint is active where the bone of its target is active. A constraint with `skin true` must also be in the
 // skin of the pose. The world applies the active constraints alone, and a `slot` of a bone that is not active shows no
 // attachment. Where each bone is active, as in Spine with Hide viewport skin bones off, the skin chooses the
-// constraints alone
+// constraints alone.
+//
+// A pose can have more skins than one, as the pinned skins of Spine give it. What one of them names is active
 #include "pose_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -57,10 +59,34 @@ static void skin_named(const Reddo2dSkeleton *skeleton, const Reddo2dSkin *skin,
     }
 }
 
-// The bits of the bones and the constraints of `skeleton` that are active in the skin `skin` into `bones` and
-// `constraints`. `every` makes each bone active
-static void skin_bits_put(const Reddo2dSkeleton *skeleton, unsigned int skin, int every, unsigned long long *bones,
-                          unsigned long long *constraints)
+unsigned int pose_skins_put(const Reddo2dPoseCfg *args, unsigned int *skins_out)
+{
+    const unsigned int skins = args->skeleton_read->count.skins;
+    const unsigned int pins = (args->pins < REDDO2D_SKINS) ? args->pins : REDDO2D_SKINS;
+    int pinned = 0;
+    for (unsigned int at = 0u; at < pins; at += 1u)
+    {
+        pinned = pinned || (args->pins_read[at] == args->skin);
+    }
+    unsigned int count = 0u;
+    if (!pinned && (args->skin < skins))
+    {
+        skins_out[0] = args->skin;
+        count = 1u;
+    }
+    for (unsigned int at = 0u; (at < pins) && (count < REDDO2D_SKINS); at += 1u)
+    {
+        // a pin past the table of the skins goes under the next one
+        skins_out[count] = args->pins_read[at];
+        count += (args->pins_read[at] < skins) ? 1u : 0u;
+    }
+    return count;
+}
+
+// The bits of the bones and the constraints of `skeleton` that are active in the `count` skins at `skins` into `bones`
+// and `constraints`. `every` makes each bone active
+static void skin_bits_put(const Reddo2dSkeleton *skeleton, const unsigned int *skins, unsigned int count, int every,
+                          unsigned long long *bones, unsigned long long *constraints)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bones, .val = 0,
                .bytes = REDDO2D_POSE_BONE_WORDS * sizeof(unsigned long long));
@@ -73,9 +99,9 @@ static void skin_bits_put(const Reddo2dSkeleton *skeleton, unsigned int skin, in
         bones[at >> 6u] |= free << (at & 63u);
     }
     unsigned long long named[POSE_CONSTRAINT_WORDS] = {0ULL};
-    if (skin < skeleton->count.skins)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        skin_named(skeleton, &skeleton->skins[skin], bones, named);
+        skin_named(skeleton, &skeleton->skins[skins[at]], bones, named);
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
@@ -90,10 +116,12 @@ static void skin_bits_put(const Reddo2dSkeleton *skeleton, unsigned int skin, in
 
 void pose_skin_activated(Reddo2dPose *pose, int every)
 {
-    skin_bits_put(pose->skeleton, pose->skin, every, pose->bones_active, pose->constraints_active);
+    skin_bits_put(pose->skeleton, pose->skins, pose->skins_count, every, pose->bones_active, pose->constraints_active);
 }
 
 void reddo2d_pose_active(const Reddo2dPoseCfg *args)
 {
-    skin_bits_put(args->skeleton_read, args->skin, args->every_bone != 0u, args->bones_out, args->constraints_out);
+    unsigned int skins[REDDO2D_SKINS];
+    const unsigned int count = pose_skins_put(args, skins);
+    skin_bits_put(args->skeleton_read, skins, count, args->every_bone != 0u, args->bones_out, args->constraints_out);
 }
