@@ -265,6 +265,11 @@ static void(servers_reread_open)(const ServersServerCommandCtx *args);
 #define servers_root_size_internal s_test_tree
 #define servers_files_internal s_test_check
 #define servers_reread_open(args_) servers_reread_open_source(args_)
+#include "ui/cli/src/servers/servers_changed.c"
+#include "ui/cli/src/servers/servers_checkers.c"
+#include "ui/cli/src/servers/servers_launch.c"
+#include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_plugin_list.c"
 #include "ui/cli/src/servers/servers_start.c"
 #undef servers_reread_open
 #undef g_platform_guard

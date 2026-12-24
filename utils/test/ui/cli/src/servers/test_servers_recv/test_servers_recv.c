@@ -5,6 +5,11 @@
 // ui/cli/src/servers/servers_start.c
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
+#include "ui/cli/src/servers/servers_changed.c"
+#include "ui/cli/src/servers/servers_checkers.c"
+#include "ui/cli/src/servers/servers_launch.c"
+#include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_plugin_list.c"
 #include "ui/cli/src/servers/servers_start.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -115,14 +120,13 @@ void test_the_settings_on_by_default_stay_on(void)
         "workspace/configuration", "{\"items\":[{\"section\":\"python\"},{\"section\":\"python.analysis\"}]}"));
     const unsigned int analysis =
         EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                   .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                        .json_read = s_json, .array = python, .index = 0u),
+                   .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                        .array = python, .index = 0u),
                    .name = "analysis");
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                                      .object = analysis, .name = "useLibraryCodeForTypes"),
-                   .type = CFG_JSON_TRUE));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
+                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                                   .object = analysis, .name = "useLibraryCodeForTypes"),
+                                .type = CFG_JSON_TRUE));
 }
 
 void test_pythons_analysis_is_alike_either_way(void)
@@ -133,13 +137,13 @@ void test_pythons_analysis_is_alike_either_way(void)
         "workspace/configuration", "{\"items\":[{\"section\":\"python\"},{\"section\":\"python.analysis\"}]}"));
     const unsigned int analysis =
         EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
-                   .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                        .json_read = s_json, .array = python, .index = 0u),
+                   .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                        .array = python, .index = 0u),
                    .name = "analysis");
     VerbaLinea one = {first, sizeof(first), 0ULL};
     VerbaLinea two = {second, sizeof(second), 0ULL};
-    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json, .node = analysis,
-               .out = &one, .indent = 0u, .sorted = 1);
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json, .node = analysis, .out = &one,
+               .indent = 0u, .sorted = 1);
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json,
                .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
                                   .array = python, .index = 1u),
@@ -153,7 +157,6 @@ void test_an_edit_the_server_requests_is_applied_and_passed_on(void)
     TEST_ASSERT_EQUAL_STRING("{\"applied\":true}", server_requested("workspace/applyEdit",
                                                                     "{\"edit\":{\"changes\":{\"file:///t/a.c\":[]}}}"));
     TEST_ASSERT_EQUAL_UINT(1u, s_event_count);
-    TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_events[0], .other = "lsp-edits ", .cap = POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_events[0], .other = "lsp-edits ", .cap = POOL_BYTES}));
     TEST_ASSERT_EQUAL_UINT(1u, event_items(0u, NULL));
 }

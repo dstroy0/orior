@@ -11,7 +11,8 @@
 #include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// the temporary cell at count `s_cell_refused` that the pool refuses, none where 0, and whether it refuses each movable cell
+// the temporary cell at count `s_cell_refused` that the pool refuses, none where 0, and whether it refuses each movable
+// cell
 static unsigned int s_cell_refused;
 static unsigned int s_taken;
 static int s_movable_refused;
@@ -30,6 +31,11 @@ static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *own
 }
 
 #define g_platform_guard s_test_guard
+#include "ui/cli/src/servers/servers_changed.c"
+#include "ui/cli/src/servers/servers_checkers.c"
+#include "ui/cli/src/servers/servers_launch.c"
+#include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_plugin_list.c"
 #include "ui/cli/src/servers/servers_start.c"
 #undef g_platform_guard
 

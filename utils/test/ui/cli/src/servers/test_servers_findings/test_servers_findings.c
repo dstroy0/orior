@@ -54,6 +54,11 @@ static void(servers_emit_file)(const ServersSinkKeyCtx *args);
 #define json_tree_nodes_max s_test_reserve
 #define g_platform_guard s_test_guard
 #define servers_emit_file(args_) servers_emit_file_source(args_)
+#include "ui/cli/src/servers/servers_changed.c"
+#include "ui/cli/src/servers/servers_checkers.c"
+#include "ui/cli/src/servers/servers_launch.c"
+#include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_plugin_list.c"
 #include "ui/cli/src/servers/servers_start.c"
 #undef servers_emit_file
 #undef json_tree_nodes_max

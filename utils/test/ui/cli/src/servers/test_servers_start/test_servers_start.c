@@ -290,6 +290,11 @@ static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
 #define cli_overseer s_test_overseer
 #define toolchains_json_nodes_more s_test_manifest
 #define wake_internal s_test_wake
+#include "ui/cli/src/servers/servers_changed.c"
+#include "ui/cli/src/servers/servers_checkers.c"
+#include "ui/cli/src/servers/servers_launch.c"
+#include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_plugin_list.c"
 #include "ui/cli/src/servers/servers_start.c"
 #undef lsp_context
 #undef lsp_path_out

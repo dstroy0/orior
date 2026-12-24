@@ -161,6 +161,11 @@ static void(servers_findings_store)(const ServersSizeCtx *args);
 #define servers_run_count(args_) servers_run_count_source(args_)
 #define servers_run_last(args_) servers_run_last_source(args_)
 #define servers_findings_store(args_) servers_findings_store_source(args_)
+#include "ui/cli/src/servers/servers_changed.c"
+#include "ui/cli/src/servers/servers_checkers.c"
+#include "ui/cli/src/servers/servers_launch.c"
+#include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_plugin_list.c"
 #include "ui/cli/src/servers/servers_start.c"
 #undef servers_run_count
 #undef servers_run_last

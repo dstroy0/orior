@@ -209,6 +209,11 @@ static void(servers_findings_store)(const ServersSizeCtx *args);
 #define settings_key s_test_layer
 #define g_platform_guard s_test_guard
 #define servers_findings_store(args_) servers_findings_store_source(args_)
+#include "ui/cli/src/servers/servers_changed.c"
+#include "ui/cli/src/servers/servers_checkers.c"
+#include "ui/cli/src/servers/servers_launch.c"
+#include "ui/cli/src/servers/servers_messages.c"
+#include "ui/cli/src/servers/servers_plugin_list.c"
 #include "ui/cli/src/servers/servers_start.c"
 #undef servers_findings_store
 #undef cli_checkers_name
@@ -366,7 +371,7 @@ void test_each_run_of_a_checker_on_a_file_counts_and_only_the_last_is_the_last(v
 void test_a_count_stored_at_another_size_starts_over(void)
 {
     char joined[PATH_MAX_LEN + NAME_MAX_LEN + 2u];
-    EMBED_CALL(checkers_run_key, ServersCheckersCtx, .key = "/odd.py", .id = "ruff", .joined = joined,
+    EMBED_CALL(servers_checkers_run_key, ServersCheckersCtx, .key = "/odd.py", .id = "ruff", .joined = joined,
                .capacity = sizeof(joined));
     (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_runs, .key = joined,
                      .adjacent_value = "", .text = "abc", .size_value = 3ULL);
