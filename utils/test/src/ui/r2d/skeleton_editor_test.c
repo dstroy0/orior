@@ -7151,6 +7151,54 @@ static void several_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Reset All of the physics constraints: a key of each one at the frame on show
+static void reset_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_chime[] = "skeleton chime\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 10\n"
+                                  "bone root length 4\n"
+                                  "bone root.arm length 4\n"
+                                  "bone root.leg length 4\n"
+                                  "physics first bone root.arm rotate 1\n"
+                                  "transform copy bones root.arm target root.leg order 1\n"
+                                  "physics second bone root.leg rotate 1 order 2\n"
+                                  "animation go\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    file_written("skel/chime.skeleton", s_chime);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/chime.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/chime.skeleton", s_chime, 1ULL);
+    (void)editor_stepped(key, "skel/chime.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "go"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, "skel/chime.skeleton");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "first");
+    cli_check(
+        (constraint_pressed(work, frame, glyphs, "Reset", R2D_SKELETONVIEW_CONSTRAINT_KEYING) == (int)WORK_EDITED) &&
+            view_holds(key, "first.reset()\n") && !view_holds(key, "second.reset()") &&
+            (shown_read().constraint.row[constraint_row("Reset All")].state == R2D_SKELETON_EDITOR_KEY_NONE),
+        "Reset keys the picked constraint alone");
+    cli_check((constraint_pressed(work, frame, glyphs, "Reset All", R2D_SKELETONVIEW_CONSTRAINT_KEYING) ==
+               (int)WORK_EDITED) &&
+                  view_holds(key, "first.reset()\n") && view_holds(key, "second.reset()\n") &&
+                  !view_holds(key, "copy.reset()"),
+              "Reset All keys each physics constraint, and no other constraint");
+    cli_check(shown_read().constraint.row[constraint_row("Reset All")].state == R2D_SKELETON_EDITOR_KEY_KEYED,
+              "its key button is red where each one has a reset key");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, "second.reset()"), "one undo takes them back");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -7277,6 +7325,7 @@ int program_main(int word_count, char **words)
     position_checked(&raster, &work, &frame, &glyphs, palette);
     warnings_checked(&raster, &work, &frame, &glyphs, palette);
     several_checked(&work, &frame, &glyphs);
+    reset_checked(&work, &frame, &glyphs);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

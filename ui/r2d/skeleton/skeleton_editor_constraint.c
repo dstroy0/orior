@@ -38,6 +38,9 @@
 #define CONSTRAINT_NAMES 3u
 // the buttons of the rows
 #define CONSTRAINT_MATCH 0u
+// the key buttons of Reset, that of the picked constraint and that of each physics constraint
+#define CONSTRAINT_RESET_ONE 0u
+#define CONSTRAINT_RESET_ALL 1u
 // What is special to a row. It has the key button of its timeline. It shows for two bones alone, or for one bone alone.
 // Its key stays in the statement at its default. The value after it takes its value where the statement leaves it out.
 //
@@ -184,8 +187,10 @@ static const ConstraintRule s_physics_rows[] = {
     CONSTRAINT_NUMBER("Gravity", REDDO2D_PHYSICS_GRAVITY, "gravity", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0,
                       REDDO2D_TIMELINE_GRAVITY, CONSTRAINT_SPRUNG),
     CONSTRAINT_WEIGHT("Mix", REDDO2D_PHYSICS_MIX, "mix", 0.0, 100.0, 1.0, REDDO2D_TIMELINE_MIX, CONSTRAINT_SPRUNG),
-    {"Reset", R2D_SKELETON_CONSTRAINT_KEY, 0u, NULL, 1.0, 0.0, 0.0, 0.0, 0.0, REDDO2D_TIMELINE_RESET,
-     CONSTRAINT_BUTTON}};
+    {"Reset", R2D_SKELETON_CONSTRAINT_KEY, CONSTRAINT_RESET_ONE, NULL, 1.0, 0.0, 0.0, 0.0, 0.0, REDDO2D_TIMELINE_RESET,
+     CONSTRAINT_BUTTON},
+    {"Reset All", R2D_SKELETON_CONSTRAINT_KEY, CONSTRAINT_RESET_ALL, NULL, 1.0, 0.0, 0.0, 0.0, 0.0,
+     REDDO2D_TIMELINE_RESET, CONSTRAINT_BUTTON}};
 
 #define CONSTRAINT_COUNT(rows_) ((unsigned int)(sizeof(rows_) / sizeof((rows_)[0])))
 _Static_assert((sizeof(s_transform_rows) / sizeof(s_transform_rows[0])) <= R2D_SKELETON_CONSTRAINT_ROWS,
@@ -214,8 +219,11 @@ static const char *const s_position_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"f
 static const char *const s_rotate_words[R2D_SKELETON_CONSTRAINT_CHOICES] = {"tangent", "chain", "chainScale", NULL};
 
 // The read of the constraint of the place `constraint`: whether the text has it, its kind, its line and the count of
-// its bones. Then come its values, the timelines with a key at the frame on show, and its names. Last are the lines of
-// its bones and of its target, and the offsets that Match gives
+// its bones. Then come its values, the timelines with a key at the frame on show, and its names. The lines of its
+// bones and of its target follow, and the offsets that Match gives.
+//
+// Last is a bit for each physics constraint of the text. The bits after it are for the constraints with a reset key at
+// the frame on show
 typedef struct
 {
     unsigned int constraint;
@@ -229,6 +237,8 @@ typedef struct
     unsigned int bone_lines[REDDO2D_BONES];
     unsigned int target_line;
     double match[CONSTRAINT_AMOUNTS];
+    unsigned long long physics;
+    unsigned long long reset;
 } ConstraintRead;
 
 // The values of each constraint with a change, the timelines that changed, and those that the next put of keys keys.
@@ -443,6 +453,28 @@ static unsigned int constraint_marked(const Reddo2dSkeleton *skeleton, unsigned 
     return marked;
 }
 
+// the physics constraints of `skeleton`, and the constraints with a reset key at the frame on show, into `read`
+static void constraint_resets_read(const Reddo2dSkeleton *skeleton, ConstraintRead *read)
+{
+    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
+    {
+        const unsigned long long sprung = skeleton->constraints[at].kind == REDDO2D_CONSTRAINT_PHYSICS;
+        read->physics |= sprung << (at % 64u);
+    }
+    const unsigned int animation =
+        skeleton_editor_inherit_animates() ? skeleton_editor_animation_found(skeleton) : REDDO2D_NONE;
+    const unsigned int first = (animation != REDDO2D_NONE) ? skeleton->animations[animation].first_key : 0u;
+    const unsigned int keys = (animation != REDDO2D_NONE) ? skeleton->animations[animation].keys : 0u;
+    for (unsigned int at = first; at < (first + keys); at += 1u)
+    {
+        const Reddo2dKey *const key = &skeleton->keys[at];
+        // a time of an animation is a few minutes at most, and its frame is far inside an unsigned int
+        const unsigned long long own = (key->timeline == REDDO2D_TIMELINE_RESET) &&
+                                       ((unsigned int)((key->time * skeleton->fps) + 0.5) == g_skeleton_editor.at);
+        read->reset |= own << (REDDO2D_SKELETON_INDEX(key->target) % 64u);
+    }
+}
+
 // the picked constraint of `skeleton` into the read `context`, at the frame on show
 static void constraint_read(const Reddo2dSkeleton *skeleton, void *context)
 {
@@ -463,6 +495,7 @@ static void constraint_read(const Reddo2dSkeleton *skeleton, void *context)
     read->line = constraint->line;
     read->links = constraint->links;
     read->keyed = constraint_marked(skeleton, read->constraint);
+    constraint_resets_read(skeleton, read);
     constraint_named(skeleton, constraint, read);
     const unsigned int target = REDDO2D_SKELETON_INDEX(constraint->target);
     if (constraint->kind == REDDO2D_CONSTRAINT_PATH)
@@ -558,6 +591,10 @@ static unsigned int constraint_state(const ConstraintRule *rule)
         return R2D_SKELETON_EDITOR_KEY_OFF;
     }
     const ConstraintRead *const read = &s_constraint.read;
+    if ((rule->timeline == REDDO2D_TIMELINE_RESET) && (rule->value == CONSTRAINT_RESET_ALL))
+    {
+        return ((read->physics & ~read->reset) == 0ULL) ? R2D_SKELETON_EDITOR_KEY_KEYED : R2D_SKELETON_EDITOR_KEY_NONE;
+    }
     const unsigned int bit = CONSTRAINT_BIT(rule->timeline);
     const unsigned int held =
         ((read->keyed & bit) != 0u) ? R2D_SKELETON_EDITOR_KEY_KEYED : R2D_SKELETON_EDITOR_KEY_NONE;
@@ -896,7 +933,22 @@ int r2d_skeleton_constraint_keyed(const R2dSkeletonEditorCfg *args)
     {
         return 0;
     }
-    return constraint_changed(CONSTRAINT_BIT(s_constraint.rows[args->at]->timeline), 1);
+    const ConstraintRule *const rule = s_constraint.rows[args->at];
+    if ((rule->timeline == REDDO2D_TIMELINE_RESET) && (rule->value == CONSTRAINT_RESET_ALL))
+    {
+        // a reset has no value, and one put of keys takes the key of each constraint
+        const unsigned long long physics = s_constraint.read.physics;
+        for (unsigned int at = 0u; at < REDDO2D_CONSTRAINTS; at += 1u)
+        {
+            const unsigned int bit = (((physics >> (at % 64u)) & 1ULL) != 0ULL) ? CONSTRAINT_BIT(rule->timeline) : 0u;
+            s_constraint.changed[at] |= bit;
+            s_constraint.keying[at] |= bit;
+        }
+        g_skeleton_editor.change_at = g_skeleton_editor.at;
+        s_constraint.serial += 1ULL;
+        return skeleton_editor_visible_key(VIEW_DRAG_NONE);
+    }
+    return constraint_changed(CONSTRAINT_BIT(rule->timeline), 1);
 }
 
 int r2d_skeleton_constraint_copied(const R2dSkeletonEditorCfg *args)

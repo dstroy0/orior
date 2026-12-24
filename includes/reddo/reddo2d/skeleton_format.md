@@ -724,7 +724,8 @@ rotate mix. Global of a physics constraint takes the value from the skeleton.
 
 In setup mode a change writes the statement of the constraint, and a value at its default has no key there. In animate
 mode a value with a timeline takes a change that no key holds. Its key button, `K` and Auto Key key each value of the
-timeline. Reset of a physics constraint has a key button alone. The wheel moves the rows where the Inspector has no room
+timeline. Reset of a physics constraint has a key button alone, and so has Reset All, which keys
+each physics constraint. The wheel moves the rows where the Inspector has no room
 for them.
 
 New IK Constraint, New Transform Constraint, New Path Constraint and New Physics Constraint stand in the Inspector for
