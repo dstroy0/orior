@@ -494,7 +494,9 @@ static int game_inspector_keyed(const GameInspectorCfg *args);
 
 // The row `row` of all rows, those of a closed arrow among them, or NULL past the last one. It stays until the next
 // read of the tree
-static R2dGameTreeRow *game_tree_at(unsigned int row);
+static const R2dGameTreeRow *game_tree_at(unsigned int row);
+// The row `row` of all rows put into the selection where `chosen` is 1, or taken out of it where `chosen` is 0
+static void tree_chosen_put(unsigned int row, unsigned int chosen);
 // the place among all rows of the row `at` of those on show, or REDDO2D_NONE past them
 static unsigned int game_tree_shown(unsigned int at);
 // the place among all rows of the active row
@@ -774,9 +776,10 @@ static void editor_text_read(const EachTextLengthCfg *args)
     {
         s_editor.running = 1u;
         s_editor.owed = 1u;
-        game_live_begun(&(GameLiveCfg){.runner = &s_editor.runner});
         game_nested_read(&(GameNestedCfg){.game = &s_editor.runner.play.game});
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
+        // the hold sets the clock that the share of the table reads, and thus the table follows it
+        game_live_begun(&(GameLiveCfg){.runner = &s_editor.runner});
         if (EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL))
         {
             EMBED_CALL(reddo2d_runner.sounded, Reddo2dRunnerCfg, .runner = &s_editor.runner,
@@ -4611,42 +4614,27 @@ static int game_layer_rows_entered(const GameLayerRowsCfg *args)
 }
 
 // The instances of a game that plays (game_editor.h). The world moves its rows as an instance leaves it. A
-// table gives the row of each placement, and one pass over the world fills it at the first use after a step. The table
-// is static at the bound of the instances, as the table of the bodies is (game_editor.c)
+// table gives the row of each placement. One pass over the world fills it as the game begins, after each step and
+// before each draw. The table is static at the bound of the instances, as the table of the bodies is (game_editor.c)
 
-// The runner of the editor, NULL for none, and whether the table has its rows. Then the share of the way from the last
-// step to the next that the frame shows, and the row of each placement
+// The runner of the editor, NULL for none. Then the share of the way from the last step to the next that the frame
+// shows, and the row of each placement
 typedef struct
 {
     Reddo2dRunner *runner;
-    unsigned int read;
     embed_i32 share;
     unsigned int row[REDDO2D_INSTANCES];
 } GameLive;
 
 static GameLive s_live;
 
-static void game_live_begun(const GameLiveCfg *args)
-{
-    s_live.runner = args->runner;
-    s_live.read = 0u;
-}
-
-static void game_live_owed(const GameLiveCfg *args)
-{
-    (void)args;
-    s_live.read = 0u;
-}
-
-static int game_live_plays(const GameLiveCfg *args)
-{
-    (void)args;
-    return (s_live.runner != NULL) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
-}
-
-// the row of each placement of the world, and the share of the frame
+// the row of each placement of the world, and the share of the frame. No runner leaves the table as it is
 static void live_read(void)
 {
+    if (s_live.runner == NULL)
+    {
+        return;
+    }
     const Reddo2dWorld *const world = &s_live.runner->world;
     // each byte of REDDO2D_NONE is 0xff
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_live.row, .val = 0xff, .bytes = sizeof(s_live.row));
@@ -4659,7 +4647,24 @@ static void live_read(void)
         }
     }
     s_live.share = EMBED_CALL(reddo2d_runner.share, Reddo2dRunnerCfg, .runner_read = s_live.runner);
-    s_live.read = 1u;
+}
+
+static void game_live_begun(const GameLiveCfg *args)
+{
+    s_live.runner = args->runner;
+    live_read();
+}
+
+static void game_live_owed(const GameLiveCfg *args)
+{
+    (void)args;
+    live_read();
+}
+
+static int game_live_plays(const GameLiveCfg *args)
+{
+    (void)args;
+    return (s_live.runner != NULL) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
 }
 
 static unsigned int game_live_row(const GameLiveCfg *args)
@@ -4667,10 +4672,6 @@ static unsigned int game_live_row(const GameLiveCfg *args)
     if ((s_live.runner == NULL) || (args->index >= s_live.runner->play.game.count.placements))
     {
         return REDDO2D_NONE;
-    }
-    if (s_live.read == 0u)
-    {
-        live_read();
     }
     return s_live.row[args->index];
 }
@@ -4688,10 +4689,6 @@ static void game_live_lens(const GameLiveCfg *args)
     {
         *args->lens_out = (GameLens){.scale = 1u, .shrink = 1u};
         return;
-    }
-    if (s_live.read == 0u)
-    {
-        live_read();
     }
     const Reddo2dWorld *const world = &s_live.runner->world;
     const Reddo2dGame *const game = &s_live.runner->play.game;
@@ -5466,9 +5463,9 @@ static void picks_first_activated(void)
 // the row `row` of all rows put into the selection, or taken out of it
 static void picks_turned(unsigned int row)
 {
-    R2dGameTreeRow *const turned = game_tree_at(row);
-    turned->chosen = (turned->chosen == 0u) ? 1u : 0u;
-    if (turned->chosen != 0u)
+    const unsigned int chosen = (game_tree_at(row)->chosen == 0u) ? 1u : 0u;
+    tree_chosen_put(row, chosen);
+    if (chosen != 0u)
     {
         game_tree_activated(row);
     }
@@ -5486,15 +5483,15 @@ static void picks_through(unsigned int row)
     const unsigned int last = (active < row) ? row : active;
     for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
     {
-        game_tree_at(at)->chosen = 0u;
+        tree_chosen_put(at, 0u);
     }
     for (unsigned int shown = 0u; game_tree_shown(shown) != REDDO2D_NONE; shown += 1u)
     {
         const unsigned int at = game_tree_shown(shown);
-        game_tree_at(at)->chosen = ((at >= first) && (at <= last) && picks_instance(at)) ? 1u : 0u;
+        tree_chosen_put(at, ((at >= first) && (at <= last) && picks_instance(at)) ? 1u : 0u);
     }
     // the active row can stand under a closed arrow
-    game_tree_at(active)->chosen = 1u;
+    tree_chosen_put(active, 1u);
 }
 
 // The row `row` of all rows joined to the selection by `how`. 1, or 0 for a row of REDDO2D_NONE
@@ -5520,7 +5517,7 @@ static int picks_joined(unsigned int row, unsigned int how)
     }
     else if (how == R2D_GAME_PICK_ADDED)
     {
-        game_tree_at(row)->chosen = 1u;
+        tree_chosen_put(row, 1u);
         game_tree_activated(row);
     }
     else
@@ -5573,10 +5570,10 @@ int r2d_game_picks_given(const R2dGamePicksCfg *args)
     unsigned int changed = 0u;
     for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
     {
-        R2dGameTreeRow *const row = game_tree_at(at);
+        const R2dGameTreeRow *const row = game_tree_at(at);
         const int is = picks_instance(at) && (row->index < args->count) && (args->marks[row->index] != 0u);
         changed |= ((row->chosen != 0u) != is) ? 1u : 0u;
-        row->chosen = is ? 1u : 0u;
+        tree_chosen_put(at, is ? 1u : 0u);
     }
     if ((changed != 0u) && (game_tree_at(game_tree_active())->chosen == 0u))
     {
@@ -5667,11 +5664,11 @@ int r2d_game_picks_commanded(const R2dGamePicksCfg *args)
     unsigned int top = REDDO2D_NONE;
     for (unsigned int at = 0u; game_tree_at(at) != NULL; at += 1u)
     {
-        R2dGameTreeRow *const row = game_tree_at(at);
+        const R2dGameTreeRow *const row = game_tree_at(at);
         const int before = row->chosen != 0u;
         const int below = !game_picks_top(row, before, &top) && (top != REDDO2D_NONE);
         const int left = (command == PICKS_CHILDREN) ? (before || below) : ((command == PICKS_INVERTED) && !before);
-        row->chosen = (picks_instance(at) && ((command == PICKS_ALL) || left)) ? 1u : 0u;
+        tree_chosen_put(at, (picks_instance(at) && ((command == PICKS_ALL) || left)) ? 1u : 0u);
     }
     const R2dGameTreeRow *const active = game_tree_at(game_tree_active());
     if ((active == NULL) || (active->chosen == 0u))
@@ -8836,9 +8833,14 @@ void r2d_game_tree_picked(const R2dGameTreeCfg *args)
     *args->row_out = (s_tree.count != 0u) ? s_tree.rows[s_tree.pick.row] : (R2dGameTreeRow){.kind = R2D_GAME_TREE_ROOM};
 }
 
-static R2dGameTreeRow *game_tree_at(unsigned int row)
+static const R2dGameTreeRow *game_tree_at(unsigned int row)
 {
     return (row < s_tree.count) ? &s_tree.rows[row] : NULL;
+}
+
+static void tree_chosen_put(unsigned int row, unsigned int chosen)
+{
+    s_tree.rows[row].chosen = chosen;
 }
 
 static unsigned int game_tree_shown(unsigned int at)
