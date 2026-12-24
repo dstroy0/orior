@@ -200,6 +200,108 @@ static void skin_checked(void)
               "the deform key of a path of another skin names that skin, and the key of default stays");
 }
 
+// A `boundingbox`, a clip and a linked mesh with keys of its own take a deform key. The linked mesh has the numbers of
+// its parent, and its key names the linked mesh
+static void kinds_checked(void)
+{
+    static const char s_kinds[] = "skeleton p\n"
+                                  "fps 10\n"
+                                  "bone root\n"
+                                  "slot root.zone attachment zone\n"
+                                  "slot root.cut attachment cut\n"
+                                  "slot root.cloth attachment copy\n"
+                                  "skin default\n"
+                                  "attachment root.zone.zone boundingbox\n"
+                                  "vertices 0 0 4 0 4 4\n"
+                                  "end\n"
+                                  "attachment root.cut.cut clipping\n"
+                                  "vertices 0 0 4 0 4 4\n"
+                                  "end\n"
+                                  "attachment root.cloth.cloth mesh\n"
+                                  "uvs 0 0 1 0 1 1\n"
+                                  "triangles 0 1 2\n"
+                                  "vertices 0 0 4 0 4 4\n"
+                                  "end\n"
+                                  "attachment root.cloth.copy linkedmesh parent cloth timelines false\n"
+                                  "end\n"
+                                  "animation bend\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    static const char s_keyed[] = "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "root.zone.deform(zone offset 4)\n"
+                                  "vertices 1 1\n"
+                                  "root.cut.deform(cut offset 4)\n"
+                                  "vertices 1 1\n"
+                                  "root.cloth.deform(copy offset 4)\n"
+                                  "vertices 1 1\n";
+    const unsigned int size = (unsigned int)(sizeof(s_kinds) - 1u);
+    const float numbers[6] = {0.0f, 0.0f, 4.0f, 0.0f, 5.0f, 5.0f};
+    // the attachment of each `slot` that takes a key, in the order of the text
+    const unsigned int attachments[3] = {0u, 1u, 3u};
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    char text[512];
+    int keyed = text_read(s_kinds, size) &&
+                (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                            .text = s_kinds, .length = size, .body_out = &body, .entries_out = entries,
+                            .entries_room = 8u, .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_kinds + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    for (unsigned int slot = 0u; slot < 3u; slot += 1u)
+    {
+        keyed = keyed && EMBED_CALL(reddo2d_dopesheet.deformed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                    .animation = 0u, .slot = slot, .attachment = attachments[slot],
+                                    .numbers_read = numbers, .frame = 0u, .entries = entries, .entries_count = count,
+                                    .entries_room = 8u, .entries_count_out = &count, .text_out = text, .length = length,
+                                    .text_room = sizeof(text), .length_out = &length);
+    }
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    cli_check(keyed && (out.at == (sizeof(s_keyed) - 1u)) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = sizeof(s_keyed) - 1u) == 0),
+              "a boundingbox, a clip and a linked mesh with its own keys take a deform key");
+    char whole[1024];
+    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    (void)mmgr_line_put_n(&joined, s_kinds, body.from);
+    (void)mmgr_line_put(&joined, s_keyed);
+    (void)mmgr_line_put(&joined, "end\n");
+    // the text of the check is far inside an unsigned int
+    cli_check(text_read(whole, (unsigned int)joined.at) && (s_skeleton.animations[0].keys == 4u),
+              "the text of those keys reads whole");
+}
+
+// The numbers that an editor holds for a `slot` take the place of the numbers and of the deform key of its attachment.
+// The mark of a vertex off its setup pose is 1
+static void held_checked(void)
+{
+    const int read = text_read(s_text, (unsigned int)(sizeof(s_text) - 1u));
+    float held[12];
+    const unsigned int moved[1] = {4u};
+    numbers_made(held, moved, 1u, 3.0f);
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
+    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = 0.2);
+    s_pose.slots[0].numbers = held;
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+    const int taken = EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = 0u,
+                                 .vertices_out = &s_taken);
+    cli_check(read && taken && (arith_abs_f32(s_taken.number[4] - 4.0f) < 0.01f) &&
+                  (arith_abs_f32(s_taken.number[7]) < 0.01f) && (arith_abs_f32(s_taken.world[4] - 4.0f) < 0.01f) &&
+                  (arith_abs_f32(s_taken.world[7]) < 0.01f),
+              "the numbers that an editor holds take the place of the deform key");
+    unsigned long long marks[REDDO2D_EDIT_VERTEX_WORDS];
+    EMBED_CALL(reddo2d_edit_vertices.deformed, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .vertices_read = &s_taken,
+               .picks_out = marks);
+    cli_check((marks[0] == 4ULL) && (marks[REDDO2D_EDIT_VERTEX_WORDS - 1u] == 0ULL),
+              "the vertex off its setup pose alone has a mark");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -208,5 +310,7 @@ int program_main(int word_count, char **words)
     deform_checked();
     taken_checked();
     skin_checked();
+    kinds_checked();
+    held_checked();
     return cli_on_check();
 }

@@ -46,8 +46,7 @@ static const float *origin_vertices(unsigned int *count)
         const Reddo2dBakeOutline *const outline = &editor->outlines[at];
         if ((editor->shape == (outline->slot + 1u)) && (outline->attachment != REDDO2D_NONE))
         {
-            const float *const held = skeleton_editor_deform_places(outline->slot);
-            places = (held != NULL) ? held : &editor->outline_places[2u * outline->first];
+            places = &editor->outline_places[2u * outline->first];
             *count = (outline->count < REDDO2D_EDIT_VERTICES) ? outline->count : REDDO2D_EDIT_VERTICES;
         }
     }
@@ -62,10 +61,8 @@ const float *skeleton_editor_origin(void)
     // each of several selected things goes round its own origin, and no crosshair shows
     const int edits =
         (editor->path_editing && setup) || (skeleton_editor_mesh_editing() != 0u) || skeleton_editor_picks_several();
-    // animate mode deforms a path alone
     // a region goes round its middle, and shows no crosshair
-    const int takes = (editor->shape != 0u) && (editor->shape_type != REDDO2D_ATTACHMENT_REGION) &&
-                      (setup || (editor->shape_type == REDDO2D_ATTACHMENT_PATH));
+    const int takes = (editor->shape != 0u) && (editor->shape_type != REDDO2D_ATTACHMENT_REGION);
     unsigned int count = 0u;
     const float *const places = (tooled && takes && !edits) ? origin_vertices(&count) : NULL;
     if ((places == NULL) || (EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = places,

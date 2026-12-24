@@ -128,9 +128,11 @@ static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutl
     const int handle_half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 2);
     for (unsigned int vertex = 0u; (vertex < outline->count) && (vertex < REDDO2D_EDIT_VERTICES); vertex += 1u)
     {
-        const int lit = ((shown->vertex_picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
+        const int lit = R2D_SKELETONVIEW_VERTEX_BIT(shown->vertex_picks, vertex);
+        const int deformed = R2D_SKELETONVIEW_VERTEX_BIT(shown->vertex_deforms, vertex);
+        const Color plain = deformed ? R2D_SKELETONVIEW_DEFORMED : color;
         const int knot = !path || ((vertex % 3u) == 1u);
-        skeletonview_frame_mark(args, own, vertex, knot ? knot_half : handle_half, lit ? picked : color);
+        skeletonview_frame_mark(args, own, vertex, knot ? knot_half : handle_half, lit ? picked : plain);
     }
 }
 

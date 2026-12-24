@@ -6,6 +6,8 @@
 // The write takes changes of attachments too, as a tool on several selected things makes them. An attachment takes its
 // own change first, and then the opposite transform of its bone.
 //
+// In animate mode the vertices alone come back, and they make a deform.
+//
 // Two poses of one skeleton give the opposite transform, one with the old values of the bone and one with the new. The
 // place of a thing in the world comes from the first, and its values come back through the second. No constraint acts
 // in the two poses. A matrix of a region has no shear, and thus a scale of only one axis can move the image of a turned
@@ -218,16 +220,13 @@ static void compensate_vertices_changed(const Reddo2dEditCfg *args, const Reddo2
 }
 
 // The vertices of the attachment `at` into `vertices_out`, with the place of each on its bones carried from the first
-// pose to the second. With `carries` at 0, they keep their numbers. 1, or 0 for an attachment with none of its own
+// pose to the second. With `carries` at 0, they keep their numbers. A linked mesh gives the vertices of its parent,
+// with the change of the parent. 1, or 0 for an attachment with none
 static int compensate_vertices(const Reddo2dEditCfg *args, unsigned int at, int carries)
 {
     Reddo2dPose *const from = &args->poses[0];
     const Reddo2dPose *const to = &args->poses[1];
     const Reddo2dAttachment *const attachment = &from->skeleton->attachments[at];
-    if (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH)
-    {
-        return 0;
-    }
     // the take reads the attachment that the `slot` shows, and the pose is a copy for this write
     const unsigned int shown = from->slots[attachment->slot].attachment;
     const unsigned int own = from->skeleton->slots[attachment->slot].bone;
@@ -237,7 +236,8 @@ static int compensate_vertices(const Reddo2dEditCfg *args, unsigned int at, int 
     const int taken = EMBED_CALL(reddo2d_edit_vertices_taken, Reddo2dEditCfg, .pose_read = from,
                                  .slot = attachment->slot, .vertices_out = set);
     from->slots[attachment->slot].attachment = shown;
-    const Reddo2dEditItem *const item = compensate_item(args, at);
+    const Reddo2dEditItem *const item =
+        compensate_item(args, (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? attachment->parent : at);
     if (taken && (item != NULL))
     {
         compensate_vertices_changed(args, item, rode);
@@ -369,7 +369,9 @@ static int compensate_attachment(const Reddo2dEditCfg *args, EditWalk *walk, uns
                     : 0u;
         return edit_walk_statement(args, walk, &values, carried | ((item != NULL) ? item->changed : 0u));
     }
-    if (!compensate_vertices(args, at, carries))
+    // the vertices of a linked mesh stand in the block of its parent
+    if ((from->skeleton->attachments[at].type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
+        !compensate_vertices(args, at, carries))
     {
         edit_walked(args, walk, walk->line + 1u, 1);
         return 1;
@@ -401,6 +403,21 @@ static int compensate_attachment(const Reddo2dEditCfg *args, EditWalk *walk, uns
     edit_walked(args, walk, walk->line + lines, 0);
     compensate_ended(args, walk);
     return 1;
+}
+
+int reddo2d_edit_compensation_deformed(const Reddo2dEditCfg *args)
+{
+    const Reddo2dPose *const from = &args->poses[0];
+    const Reddo2dPose *const to = &args->poses[1];
+    const unsigned int at = args->attachment;
+    const Reddo2dAttachment *const attachment = &from->skeleton->attachments[at];
+    const unsigned int bone = from->skeleton->slots[attachment->slot].bone;
+    const int carries =
+        ((args->options & REDDO2D_COMPENSATE_IMAGES) != 0u) && edit_bone_picked(args->vertex_picks, bone) &&
+        compensate_whole(&from->bones[compensate_rode(args, attachment->slot)]) && compensate_whole(&to->bones[bone]);
+    const unsigned int source = (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? attachment->parent : at;
+    return (from->slots[attachment->slot].attachment == at) && (carries || (compensate_item(args, source) != NULL)) &&
+           compensate_vertices(args, at, carries);
 }
 
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)

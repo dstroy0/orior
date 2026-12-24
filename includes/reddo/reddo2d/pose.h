@@ -54,8 +54,11 @@ typedef struct
 
 // A `slot` of a pose: its tint in red, green, blue and alpha from 0 to 1, its dark color, and whether it has one. Then
 // its attachment in the table of the skeleton, REDDO2D_NONE for none. Then comes the deform key of its mesh in the
-// table of keys, REDDO2D_NONE for none. The share of the way to the next key follows. Last is the image of the
-// sequence of its attachment, REDDO2D_NONE for that of the setup pose
+// table of keys, REDDO2D_NONE for none. The share of the way to the next key follows.
+//
+// The numbers that an editor holds for its attachment come next, in the order of the attachment. They take the place
+// of its own numbers and of the deform key, and are NULL for none. Last is the image of the sequence of its
+// attachment, REDDO2D_NONE for that of the setup pose
 typedef struct
 {
     float color[4];
@@ -64,6 +67,7 @@ typedef struct
     unsigned int attachment;
     unsigned int deform_key;
     float deform_share;
+    const float *numbers;
     unsigned int sequence;
 } Reddo2dPoseSlot;
 

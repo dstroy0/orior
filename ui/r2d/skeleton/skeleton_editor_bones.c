@@ -70,7 +70,9 @@ unsigned int skeleton_editor_item_begun(const SkeletonEditorPress *press, unsign
 {
     const Reddo2dSkeleton *const skeleton = press->skeleton;
     const unsigned int shown = (slot < skeleton->count.slots) ? press->pose->slots[slot].attachment : REDDO2D_NONE;
-    if (shown == REDDO2D_NONE)
+    // Spine keys no transform of a region
+    if ((shown == REDDO2D_NONE) || ((g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE) &&
+                                    (skeleton->attachments[shown].type == REDDO2D_ATTACHMENT_REGION)))
     {
         return REDDO2D_NONE;
     }
@@ -159,7 +161,7 @@ void skeleton_editor_bones_begun(const SkeletonEditorPress *press)
                    .axes = press->axes, .x = press->x, .y = press->y, .drag = &s_bones.drags[s_bones.count]);
         s_bones.count += 1u;
     }
-    if (several && (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP) && (press->tool < REDDO2D_TOOL_SHEAR))
+    if (several && (press->tool < REDDO2D_TOOL_SHEAR))
     {
         bones_items_begun(press, carries);
     }

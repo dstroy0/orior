@@ -341,7 +341,7 @@ scale multiplies it. A timeline holds the setup pose before its first key.
 | a `slot` | `rgba`, `rgb`, `alpha` | a color, a color of 6 digits, or a number from 0 to 1 |
 | a `slot` | `rgba2`, `rgb2` | a color and a dark color |
 | a `slot` | `draworder` | the places that the `slot` moves in the draw order |
-| a `slot` | `deform` | the name of a mesh, `skin` with the skin of the mesh, and `offset` with the place of the first value that moves |
+| a `slot` | `deform` | the name of an attachment with vertices, `skin` with its skin, and `offset` with the place of the first value that moves |
 | a `slot` | `sequence` | the name of an attachment, `skin` with its skin, a mode, the place of an image, and the seconds of each image |
 | an `ik` | `mix` | mix, softness, bendPositive, compress and stretch |
 | a `transform` | `mix` | mixRotate, mixX, mixY, mixScaleX, mixScaleY and mixShearY |
@@ -350,7 +350,7 @@ scale multiplies it. A timeline holds the setup pose before its first key.
 | a `physics` | `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix` | one value |
 | a `physics` | `reset` | none |
 
-A key of `deform` moves the mesh or the path of one skin, as in Spine. `skin` is `default` where it is absent, and it
+A key of `deform` moves the mesh, the path, the `boundingbox` or the clip of one skin, as in Spine. `skin` is `default` where it is absent, and it
 comes before `offset`. A linked mesh with `timelines true` moves with the keys of its parent, and one with
 `timelines false` moves with keys of its own.
 
@@ -555,8 +555,10 @@ In animate mode Ctrl+C takes the transforms while the pointer is on the viewport
 
 Images and Bones under the axes are Compensation of Spine. With Images on, a change of a bone leaves its attachments in
 their place, and with Bones on it leaves its child bones there. Each takes the opposite transform in its statement or
-its block, and one undo takes back all of them. In animate mode Bones gives each child bone a change, and Images does
-not show. A word of the two is orange while a drag applies it.
+its block, and one undo takes back all of them. A word of the two is orange while a drag applies it.
+
+In animate mode Bones gives each child bone a change, and Images gives each attachment with vertices a deform. A region
+goes with its bone there, as Spine keys none. Between two keys the vertices can still move.
 
 A region has no shear, and thus a scale of one axis can move the image of a turned region. Compensation does nothing
 for a bone with a scale of 0.
@@ -694,16 +696,22 @@ near the vertex of a drag is then a gray line. Dim makes the image faint, and Is
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.
 
-In animate mode, a drag of the vertices of the selected path deforms it, as Spine deforms a path. The viewport shows
-the new path, and no key holds it yet. K keys the deform at the frame on show, with the changes of the bones. With
+In animate mode, a drag of the vertices of the selected mesh, path, `boundingbox` or clip deforms it, as in Spine. The
+tools work on it as in setup mode. The viewport shows its new vertices, and no key holds them yet. K keys the deform at the frame on show, with the changes of the bones.
+
+With
 Auto Key, each move of the drag keys it, and one undo takes back the drag. A change of the frame on show or of the mode
 loses a deform that no key holds. A key of `deform` gives the offsets from the setup pose, from the first offset that
 is not 0 to the last.
 
-In animate mode, the row of each path in the tree has a key button at its right, as Spine keys a deform. The button is
-green where the path has no deform key at the frame on show, and red where it has one. It is orange where a drag
-changed the path and no key holds the change. A press on the button keys the change, or else the vertices of the path
-as the frame shows them. The path must be the attachment that its `slot` shows at that frame.
+The vertices of the selection that stand off their setup pose at the frame on show are pink. Ctrl and a double press on
+one of them select each deformed vertex. On another vertex they select each vertex at its setup pose. A key keeps no
+rotation and no scale of a tool, and the vertices go from key to key in a straight line.
+
+In animate mode, the row of each such attachment in the tree has a key button at its right, as Spine keys a deform. The
+button is green where the attachment has no deform key at the frame on show, and red where it has one. It is orange
+where a change has no key. A press on the button keys the change, or else the vertices as the frame shows them. The
+`slot` must show the attachment at that frame. A linked mesh with Inherit timelines keys its parent.
 
 Each attachment in the tree has a paperclip icon, as in Spine. The icon of the attachment that its `slot` shows is bright.
 A press on the icon of another attachment shows that one, and a press on the bright icon hides the attachment. A `slot`
@@ -711,7 +719,7 @@ shows one attachment or none. In setup mode the press writes `attachment` of the
 
 In animate mode the press is a change that no key holds, and the viewport shows it. Auto Key keys it at once, and K keys
 it with the other changes. The row of each `slot` has a key button there. A press on it keys the attachment that the
-`slot` shows at the frame on show, and a key with empty brackets shows none. The colors of the button are those of a path.
+`slot` shows at the frame on show, and a key with empty brackets shows none. The colors of the button are those of a deform.
 
 Each bone and each `slot` in the tree has a visibility dot, as in Spine. A press on the dot hides the bone, or the
 attachments of the `slot`, in the viewport. A press of the right button on the dot of a bone takes each bone and each

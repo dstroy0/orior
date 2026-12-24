@@ -6,8 +6,11 @@
 // of each of its bones, by the weight of the bone.
 //
 // The deform key of the `slot` adds to x and y of each vertex or of each weight before the matrix. The value goes from
-// the key to the next key by the share that the animation put. A value that a key does not give is 0
+// the key to the next key by the share that the animation put. A value that a key does not give is 0. The numbers that
+// an editor holds for the `slot` take the place of both
 #include "pose.h"
+
+#include "memoria_operor/memoria_operor.h"
 
 // The deform of a `slot`: the key and the next key, and the share of the way between them. The key is NULL where the
 // `slot` has no deform
@@ -67,7 +70,7 @@ static PoseDeform pose_deform_made(const Reddo2dPose *pose, unsigned int slot)
 {
     const Reddo2dSkeleton *const skeleton = pose->skeleton;
     const Reddo2dPoseSlot *const held = &pose->slots[slot];
-    const int deformed = held->deform_key != REDDO2D_NONE;
+    const int deformed = (held->deform_key != REDDO2D_NONE) && (held->numbers == NULL);
     return (PoseDeform){
         .skeleton = skeleton,
         .key = deformed ? &skeleton->keys[held->deform_key] : NULL,
@@ -86,6 +89,12 @@ int reddo2d_pose_deformed(const Reddo2dPoseCfg *args)
     }
     const PoseDeform deform = pose_deform_made(pose, args->slot);
     float *const numbers = args->positions_out;
+    if (pose->slots[args->slot].numbers != NULL)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = numbers, .src = pose->slots[args->slot].numbers,
+                   .bytes = (size_t)mesh->numbers * sizeof(float));
+        return 1;
+    }
     if (mesh->weighted == 0u)
     {
         for (unsigned int at = 0u; at < (2u * mesh->vertices); at += 1u)
@@ -122,7 +131,8 @@ unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args)
         return 0u;
     }
     const PoseDeform deform = pose_deform_made(pose, args->slot);
-    const float *const numbers = &skeleton->numbers[mesh->first_number];
+    const float *const held = pose->slots[args->slot].numbers;
+    const float *const numbers = (held != NULL) ? held : &skeleton->numbers[mesh->first_number];
     float *const out = args->positions_out;
     if (mesh->weighted == 0u)
     {

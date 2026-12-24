@@ -137,9 +137,7 @@ static unsigned int sequence_images(const Reddo2dAttachment *attachment)
     return given ? (unsigned int)attachment->value[REDDO2D_ATTACHMENT_SEQUENCE_COUNT] : 0u;
 }
 
-// The attachment that the sequence keys of the attachment `at` name. It is the parent of a linked mesh with Timelines,
-// else the attachment itself
-static unsigned int sequence_keyer(const Reddo2dSkeleton *skeleton, unsigned int at)
+unsigned int skeleton_editor_keyer(const Reddo2dSkeleton *skeleton, unsigned int at)
 {
     const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
     const int linked =
@@ -155,7 +153,7 @@ void skeleton_editor_sequence_posed(Reddo2dPose *pose)
         const unsigned int at = pose->slots[slot].attachment;
         const unsigned int images =
             (at < skeleton->count.attachments) ? sequence_images(&skeleton->attachments[at]) : 0u;
-        const unsigned int keyer = (images != 0u) ? sequence_keyer(skeleton, at) : REDDO2D_NONE;
+        const unsigned int keyer = (images != 0u) ? skeleton_editor_keyer(skeleton, at) : REDDO2D_NONE;
         if (sequence_bit(s_sequence.changed, keyer))
         {
             pose->slots[slot].sequence =
@@ -265,7 +263,7 @@ static void sequence_read(const Reddo2dSkeleton *skeleton, void *context)
     read->sequence.start = (unsigned int)value[REDDO2D_ATTACHMENT_SEQUENCE_START];
     read->sequence.digits = (unsigned int)value[REDDO2D_ATTACHMENT_SEQUENCE_DIGITS];
     read->sequence.setup = (unsigned int)value[REDDO2D_ATTACHMENT_SEQUENCE_SETUP];
-    const unsigned int keyer = sequence_keyer(skeleton, at);
+    const unsigned int keyer = skeleton_editor_keyer(skeleton, at);
     if ((keyer < skeleton->count.attachments) && (sequence_images(&skeleton->attachments[keyer]) != 0u))
     {
         read->keyer = keyer;

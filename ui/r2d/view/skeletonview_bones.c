@@ -132,6 +132,23 @@ static int bones_tooled(const R2dSkeletonEditorShown *shown, SkeletonviewPlace p
     return lit != 0ULL;
 }
 
+unsigned int skeletonview_viewport_twice(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    if (((work->mods & MOD_CONTROL) != 0u) &&
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box))
+    {
+        const SkeletonviewPlace place =
+            EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = work, .laid = args->laid);
+        if (EMBED_CALL(r2d_skeleton_vertices.alike, R2dSkeletonEditorCfg, .x = place.x, .y = place.y,
+                       .grip = place.grip))
+        {
+            return WORK_TAKEN;
+        }
+    }
+    return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
+}
+
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;

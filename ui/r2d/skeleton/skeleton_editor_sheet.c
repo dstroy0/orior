@@ -116,17 +116,16 @@ int skeleton_editor_mark_held(unsigned long long mark)
     return (low < editor->mark_count) && (editor->marks[low] == mark);
 }
 
-// The mark of the path of `skeleton` that the deform key `key` at the frame `frame` keys, put at `marks` in the marks
-// of the editor. The key keys the path of its name in its skin. The answer is the count of marks after the put, at most
-// R2D_SKELETON_EDITOR_SHEET_KEYS
+// The mark of the attachment of `skeleton` that the deform key `key` at the frame `frame` keys, put at `marks` in the
+// marks of the editor. The key keys the attachment of its name in its skin. The answer is the count of marks after the
+// put, at most R2D_SKELETON_EDITOR_SHEET_KEYS
 static unsigned int sheet_deform_marked(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, unsigned int frame,
                                         unsigned int marks)
 {
     const unsigned int at =
         EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .skin = key->skin,
                    .slot = REDDO2D_SKELETON_INDEX(key->target), .name = key->name);
-    if ((at == REDDO2D_NONE) || (skeleton->attachments[at].type != REDDO2D_ATTACHMENT_PATH) ||
-        (marks >= R2D_SKELETON_EDITOR_SHEET_KEYS))
+    if ((at == REDDO2D_NONE) || (marks >= R2D_SKELETON_EDITOR_SHEET_KEYS))
     {
         return marks;
     }
@@ -157,8 +156,8 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
                                                                        SKELETON_EDITOR_AXIS(key->timeline))
                                                 : editor->marks[0];
         editor->names[at] = (SkeletonEditorKeyName){key->line, SHEET_NAME(key->target, key->timeline, frame)};
-        // A key of a bone adds its mark. A deform key adds the mark of the path that it keys, and a color key that of
-        // its `slot`
+        // A key of a bone adds its mark. A deform key adds the mark of the attachment that it keys, and a color key
+        // that of its `slot`
         marks += (unsigned int)(bone && room);
         const int deform =
             (key->timeline == REDDO2D_TIMELINE_DEFORM) && (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_SLOT);

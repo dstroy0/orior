@@ -245,6 +245,9 @@ void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args);
 // `count` vertices of an attachment of the type `options`, and the bits of `vertex_picks` name the selected ones. The
 // answer is the count of the vertices that the tool takes (edit_vertex_tool.c)
 unsigned int reddo2d_edit_vertices_centered(const Reddo2dEditCfg *args);
+// A bit into `picks_out` for each vertex of `vertices_read` that stands off its place in the setup pose of
+// `skeleton_read`, on one of its bones at least. The bits fill REDDO2D_EDIT_VERTEX_WORDS words (edit_vertex.c)
+void reddo2d_edit_vertices_deformed(const Reddo2dEditCfg *args);
 // A new knot on the path of `vertices_read` at the place on its curves nearest `x`, `y`, into `vertices_out`. The knot
 // splits its curve, and the curve keeps its shape. The new knot takes the bones and the weights of the nearer knot of
 // its curve. A polygon takes one new vertex on its nearest edge in the same way. 1, or 0 where no curve or edge is
@@ -351,6 +354,10 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
 // same for each value of the bones. Where `lines_out` is not NULL, it takes the line that the statement at `line` has
 // after the write. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args);
+// The vertices of the attachment `attachment` after that Compensation into `vertices_out`, for a deform in animate
+// mode. The other fields are those of the call before. A linked mesh takes the change that `items_read` has for its
+// parent. 1, or 0 where its `slot` does not show it, it has no vertices, or nothing changes it (edit_compensate.c)
+int reddo2d_edit_compensation_deformed(const Reddo2dEditCfg *args);
 
 // The statement of a new bone of the Create tool onto `out`, with its origin at the place `x`, `y` in `pose_read`. Its
 // parent is the bone `bone` of `skeleton_read`, or REDDO2D_NONE for the first bone of a skeleton. The statement goes
@@ -589,11 +596,13 @@ typedef struct
 {
     unsigned int (*posed)(const Reddo2dEditCfg *args);
     int (*written)(const Reddo2dEditCfg *args);
+    int (*deformed)(const Reddo2dEditCfg *args);
 } Reddo2dEditCompensationNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditCompensationNs, posed, written);
+EMBED_TABLE_LAYOUT(Reddo2dEditCompensationNs, posed, written, deformed);
 EMBED_TABLE_STORAGE Reddo2dEditCompensationNs reddo2d_edit_compensation EMBED_UNUSED = {
     .posed = reddo2d_edit_compensation_posed,
     .written = reddo2d_edit_compensation_written,
+    .deformed = reddo2d_edit_compensation_deformed,
 };
 
 // The statement of a new event onto `out`, as New Event of Spine. Its name is `event`, or `event` and the first number
@@ -725,11 +734,13 @@ typedef struct
 {
     void (*transformed)(const Reddo2dEditCfg *args);
     unsigned int (*centered)(const Reddo2dEditCfg *args);
+    void (*deformed)(const Reddo2dEditCfg *args);
 } Reddo2dEditVerticesNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed, centered);
+EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed, centered, deformed);
 EMBED_TABLE_STORAGE Reddo2dEditVerticesNs reddo2d_edit_vertices EMBED_UNUSED = {
     .transformed = reddo2d_edit_vertices_transformed,
     .centered = reddo2d_edit_vertices_centered,
+    .deformed = reddo2d_edit_vertices_deformed,
 };
 
 #endif

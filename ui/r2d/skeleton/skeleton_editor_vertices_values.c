@@ -40,11 +40,9 @@ int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Red
     {
         return 0;
     }
-    const int path = s_vertices_taken.type == REDDO2D_ATTACHMENT_PATH;
-    // animate mode deforms a path alone
-    if ((editor->mode != R2D_SKELETON_EDITOR_SETUP) && !path)
+    if (picks != NULL)
     {
-        return 0;
+        skeleton_editor_deform_marked(skeleton, &s_vertices_taken);
     }
     unsigned long long picked = 0ULL;
     for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
@@ -57,11 +55,11 @@ int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Red
     // the count of a hull is a small whole number, not negative
     const unsigned int hull = whole ? (unsigned int)value[REDDO2D_ATTACHMENT_HULL] : 0u;
     const unsigned int count = ((hull != 0u) && (hull < s_vertices_taken.vertices)) ? hull : s_vertices_taken.vertices;
-    const float *const deformed = skeleton_editor_deform_places(s_vertices_taken.slot);
+    // a deform key keeps no rotation and no scale, as in Spine
+    const int turned = whole && (editor->mode == R2D_SKELETON_EDITOR_SETUP);
     float center[2] = {0.0f, 0.0f};
-    (void)EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg,
-                     .places_read = (deformed != NULL) ? deformed : s_vertices_taken.world, .count = count,
-                     .options = s_vertices_taken.type, .vertex_picks = held, .transform_out = center);
+    (void)EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = s_vertices_taken.world,
+                     .count = count, .options = s_vertices_taken.type, .vertex_picks = held, .transform_out = center);
     const Reddo2dPoseBone *const bone = &pose->bones[skeleton->slots[s_vertices_taken.slot].bone];
     const float size = (bone->a * bone->d) - (bone->b * bone->c);
     if (arith_abs_f32(size) < VERTICES_SMALL)
@@ -73,9 +71,9 @@ int skeleton_editor_vertices_numbered(const Reddo2dSkeleton *skeleton, const Red
     // the keys of an attachment are far inside the range of a float
     const Reddo2dPoseValues local = {.x = ((bone->d * across) - (bone->b * down)) / size,
                                      .y = ((bone->a * down) - (bone->c * across)) / size,
-                                     .rotation = whole ? (float)value[REDDO2D_ATTACHMENT_ROTATION] : 0.0f,
-                                     .scale_x = whole ? (float)value[REDDO2D_ATTACHMENT_SCALE_X] : 1.0f,
-                                     .scale_y = whole ? (float)value[REDDO2D_ATTACHMENT_SCALE_Y] : 1.0f,
+                                     .rotation = turned ? (float)value[REDDO2D_ATTACHMENT_ROTATION] : 0.0f,
+                                     .scale_x = turned ? (float)value[REDDO2D_ATTACHMENT_SCALE_X] : 1.0f,
+                                     .scale_y = turned ? (float)value[REDDO2D_ATTACHMENT_SCALE_Y] : 1.0f,
                                      .inherit = REDDO2D_INHERIT_NORMAL};
     EMBED_CALL(reddo2d_edit_region.placed, Reddo2dEditCfg, .pose_read = pose,
                .bone = skeleton->slots[s_vertices_taken.slot].bone, .values_read = &local, .drag = drag);

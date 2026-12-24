@@ -301,8 +301,8 @@ _Static_assert((SKELETON_EDITOR_AXIS(REDDO2D_TIMELINE_TRANSLATE) == 0u) &&
 #define SKELETON_EDITOR_MARK(bone_, frame_, tool_, axis_)                                                              \
     (((unsigned long long)(bone_) << 40u) | ((unsigned long long)(frame_) << 4u) |                                     \
      ((unsigned long long)(axis_) << 2u) | (unsigned long long)(tool_))
-// The mark of a deform key of the path `attachment_` at the frame `frame_`. The top bit keeps it apart from the mark of
-// each key of a bone
+// The mark of a deform key of the attachment `attachment_` at the frame `frame_`. The top bit keeps it apart from the
+// mark of each key of a bone
 #define SKELETON_EDITOR_DEFORM_MARK(attachment_, frame_)                                                               \
     ((1ULL << 63u) | ((unsigned long long)(attachment_) << 40u) | ((unsigned long long)(frame_) << 2u))
 // The mark of a color key of the `slot` `slot_` at the frame `frame_`, of the timeline `timeline_`. The bit under the
@@ -815,16 +815,13 @@ int skeleton_editor_box_edge_moved(float place, int free);
 void skeleton_editor_box_edge_released(void);
 // The keys of the timelines whose bits `timelines` holds for each bone, at the frame on show, written into the body of
 // the active animation. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the timelines. The
-// values are those of the pose at that frame, with its changes. With `deform` at 1, the deform that the editor holds
-// takes a key too. `drag` is the step of undo of the replace. 1 where the text changed (skeleton_editor_pose.c)
-int skeleton_editor_keys_put(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count, int deform,
+// values are those of the pose at that frame, with its changes. `drag` is the step of undo of the replace. 1 where the
+// text changed (skeleton_editor_pose.c)
+int skeleton_editor_keys_put(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count,
                              unsigned int drag);
-// Auto Key of the deform that the editor holds, with the step of undo `drag`. 1 where the text changed
-// (skeleton_editor_pose.c)
+// The viewport posed again after a move of a deform. Auto Key keys each deform first, with the step of undo `drag`. 1
+// where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_deform_automatic(unsigned int drag);
-// the deform that the editor holds keyed at the frame on show, as one step of undo. 1 where the text changed
-// (skeleton_editor_pose.c)
-int skeleton_editor_deform_key(void);
 // Each attachment and each color of a `slot`, and each inherit of a bone, that waits for a key takes it. The key
 // goes at the frame on show, with the step of undo `drag`. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_visible_key(unsigned int drag);
@@ -1027,7 +1024,8 @@ unsigned int skeleton_editor_separate_tools(unsigned int bone);
 int skeleton_editor_separate_faded(unsigned int slot);
 // 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_sheet.c)
 int skeleton_editor_mark_held(unsigned long long mark);
-// the state of the key button of the deform of each row of the tree that is a path (skeleton_editor_deform.c)
+// The state of the key button of the deform of each row of the tree that is an attachment with vertices
+// (skeleton_editor_deform.c)
 void skeleton_editor_deform_states(void);
 // The skin that a pose of `skeleton` takes: the active skin, or REDDO2D_NONE where none is active or the skeleton has
 // no such skin (skeleton_editor_skin.c)
@@ -1173,27 +1171,34 @@ void skeleton_editor_link_picked(unsigned int at);
 void skeleton_editor_link_found(unsigned int at);
 // the visibility dot of each row of the tree that is a skin (skeleton_editor_skin.c)
 void skeleton_editor_skin_states(void);
-// The vertices `made` of a drag in animate mode kept as the deform of the selection, with no key
-// (skeleton_editor_deform.c)
-void skeleton_editor_deform_moved(const Reddo2dEditVertices *made);
-// the press of a drag that `drag` begins takes the deform that the editor holds for its attachment
-void skeleton_editor_deform_pressed(Reddo2dEditVertexDrag *drag);
-// 1 while the editor holds a deform that no key holds
+// The attachment that the deform keys and the sequence keys of the attachment `at` name. It is the parent of a linked
+// mesh with Timelines, else the attachment itself (skeleton_editor_sequence.c)
+unsigned int skeleton_editor_keyer(const Reddo2dSkeleton *skeleton, unsigned int at);
+// The vertices `made` of the attachment that their `slot` shows in `pose` kept as its deform, with no key. The next
+// calls up to the marks are in the same file (skeleton_editor_deform.c)
+void skeleton_editor_deform_moved(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose,
+                                  const Reddo2dEditVertices *made);
+// each deform that no key holds put into the slots of `pose`
+void skeleton_editor_deform_posed(Reddo2dPose *pose);
+// The deforms that no key holds kept as those of a press. The next call puts them into the slots of `pose`, in place
+// of those of each move since
+void skeleton_editor_deform_pressed(void);
+void skeleton_editor_deform_press_posed(Reddo2dPose *pose);
+// 1 while the editor holds a deform that no key holds, and each such deform lost
 int skeleton_editor_deform_held(void);
-// the deform that the editor holds keyed, and on show until the next bake
-void skeleton_editor_deform_keyed(void);
-// the deform that the editor holds lost
 void skeleton_editor_deform_cleared(void);
-// a new bake on show, which shows each key of a deform
-void skeleton_editor_deform_followed(void);
-// The key of the deform that the editor holds put into `take`, the take of the animation `animation` of `skeleton`, at
-// the frame on show. 1, or 0 where the take has no room
-int skeleton_editor_deform_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take);
-// The world places of the deform that the editor holds for the `slot` `slot` in animate mode, NULL where it holds
-// none
-const float *skeleton_editor_deform_places(unsigned int slot);
-// the deform that the editor holds for the selection put into `shown`
-void skeleton_editor_deform_shown(R2dSkeletonEditorShown *shown);
+// each deform that no key holds then takes a key at the next put of keys
+void skeleton_editor_deform_keying(void);
+// The keys of the deforms that wait for the put into the take `take`, and 1 into `any` where there is one. 1, or 0
+// where the take has no room
+int skeleton_editor_deform_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
+                               unsigned int *any);
+// the put of keys ended, with `written` at 1 where the text holds them
+void skeleton_editor_deform_keyed(int written);
+// The vertices `set` of the selection that stand off their setup pose marked. The second gives a bit for each, NULL
+// in setup mode and while the animation plays
+void skeleton_editor_deform_marked(const Reddo2dSkeleton *skeleton, const Reddo2dEditVertices *set);
+const unsigned long long *skeleton_editor_deform_marks(void);
 // Key shown of Spine, with the step of undo `drag`. Each tool of a bone whose timeline has a key on show at the foot
 // takes a key at the frame on show. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_key_shown(unsigned int drag);

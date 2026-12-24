@@ -567,7 +567,8 @@ typedef struct
 //
 // The places of the vertices in the frame follow, x and y of each. Their count and the count of the vertices of the
 // hull come with them. Then come the manual edges and the triangles, as
-// the places of their vertices, each with its count. The bits of the selected vertices follow. Then come the two ends
+// the places of their vertices, each with its count. The bits of the selected vertices follow, and those of the
+// deformed ones, NULL for none. Then come the two ends
 // of the edge that a drag makes, NULL for none. The sides of the image near a vertex of a drag follow, as the two ends
 // of each, and their count.
 //
@@ -589,6 +590,7 @@ typedef struct
     const unsigned int *triangle;
     unsigned int triangles;
     const unsigned long long *picks;
+    const unsigned long long *deforms;
     const float *line;
     const float *border;
     unsigned int borders;
@@ -852,6 +854,8 @@ typedef struct
     unsigned int tool_last;
     unsigned int path_editing;
     unsigned int path_tool;
+    // a bit for each vertex of the selection off its setup pose in animate mode, NULL for none
+    const unsigned long long *vertex_deforms;
     const float *shape_places;
     unsigned int shape_count;
     unsigned int shape_places_closed;
@@ -1230,9 +1234,9 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args);
 // show are those of the curves of the Graph, or of the rows of the Dopesheet. The keys are one step of undo. 1 where
 // the text changed
 int r2d_skeleton_key_shown(const R2dSkeletonEditorCfg *args);
-// The key button of the path of the row `at` of the tree used, as Spine keys a deform. The change of the path that no
-// key holds takes the key, else the vertices of the path at the frame on show. The path must be the attachment that
-// its `slot` shows there. 1 where the text changed
+// The key button of the mesh, the path, the `boundingbox` or the clip of the row `at` of the tree used, as Spine keys a
+// deform. Its change that no key holds takes the key, else its vertices at the frame on show. Its `slot` must show it
+// there. 1 where the text changed (skeleton_editor_deform.c)
 int r2d_skeleton_key_deformed(const R2dSkeletonEditorCfg *args);
 // The key button of the bone of the row `at` of the tree used. Each change of its transform that no key holds takes a
 // key. 1 where the text changed (skeleton_editor_pose.c)
@@ -2103,10 +2107,14 @@ EMBED_TABLE_STORAGE R2dSkeletonSelectNs r2d_skeleton_select EMBED_UNUSED = {
 
 // A press at `x`, `y` in the units of the pose on a vertex of an outline, inside `grip` of it. Where `at` is 0, only
 // the vertices of the selection count, and else those of each outline. The press selects the attachment and the
-// vertex, and with `adds` the vertex goes into the selection or out of it. In setup mode, a press without `adds`
+// vertex, and with `adds` the vertex goes into the selection or out of it. A press without `adds`
 // begins a drag of the selected vertices. The answer is the line of the statement of the attachment from 1, or 0 for
 // no vertex (skeleton_editor_vertices.c)
 unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *args);
+// A double press with Ctrl at `x`, `y` on a vertex of the selection in animate mode, inside `grip` of it. Each deformed
+// vertex becomes the selection where that vertex has a mark, else each vertex with none, as in Spine. 1, or 0 for no
+// vertex there (skeleton_editor_vertices.c)
+int r2d_skeleton_vertices_alike(const R2dSkeletonEditorCfg *args);
 // A drag of the tool of the toolbar on the selected attachment begun, from the press at `x`, `y` in empty space.
 // Rotate, Translate and Scale change the selected vertices, or each vertex where the selection has none. A release with
 // no move deselects the vertices. 1, or 0 with no attachment as the selection or a tool that takes none
@@ -2153,8 +2161,9 @@ typedef struct
     int (*tooled)(const R2dSkeletonEditorCfg *args);
     int (*emptied)(const R2dSkeletonEditorCfg *args);
     unsigned long long (*imaged)(const R2dSkeletonEditorCfg *args);
+    int (*alike)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonVerticesNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed, tooled, emptied, imaged);
+EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed, tooled, emptied, imaged, alike);
 EMBED_TABLE_STORAGE R2dSkeletonVerticesNs r2d_skeleton_vertices EMBED_UNUSED = {
     .pressed = r2d_skeleton_vertices_pressed,
     .shaped = r2d_skeleton_vertices_shaped,
@@ -2162,6 +2171,7 @@ EMBED_TABLE_STORAGE R2dSkeletonVerticesNs r2d_skeleton_vertices EMBED_UNUSED = {
     .tooled = r2d_skeleton_vertices_tooled,
     .emptied = r2d_skeleton_vertices_emptied,
     .imaged = r2d_skeleton_vertices_imaged,
+    .alike = r2d_skeleton_vertices_alike,
 };
 
 // A press at `x`, `y` on the crosshair of the origin of Rotate and Scale, inside `grip` of it. A drag then moves the

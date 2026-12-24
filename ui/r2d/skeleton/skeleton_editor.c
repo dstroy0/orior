@@ -383,7 +383,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_split_shown(&args->shown_out->split);
     args->shown_out->bone_look_count = skeleton_editor_bone_looks(&args->shown_out->bone_looks);
     skeleton_editor_preview_shown(&args->shown_out->preview);
-    skeleton_editor_deform_shown(args->shown_out);
+    args->shown_out->vertex_deforms = skeleton_editor_deform_marks();
     skeleton_editor_paths_new_shown(args->shown_out);
     skeleton_editor_mesh_shown(&args->shown_out->mesh);
     skeleton_editor_wires_shown(args->shown_out);

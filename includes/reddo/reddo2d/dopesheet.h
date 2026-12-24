@@ -201,10 +201,11 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args);
 // (dopesheet_separate.c)
 int reddo2d_dopesheet_separated(const Reddo2dDopesheetCfg *args);
 // The deform key of the attachment `attachment` of the `slot` `slot` of `skeleton_read`, at the frame `frame` of the
-// animation `animation`. The attachment is a path or a mesh, and `numbers_read` holds its new numbers in its own
-// order. The key goes among the `entries_count` keys at `entries` of a take of that animation, as a key of a bone goes.
-// Its offsets are the new numbers less those of the setup pose, from the first offset that is not 0 to the last. The
-// answer is 1, or 0 where the keys or the text have no room (dopesheet_deform.c)
+// animation `animation`. The attachment is a mesh, a linked mesh, a path, a `boundingbox` or a clip. `numbers_read`
+// holds its new numbers in its own order, or in that of the parent of a linked mesh. The key goes among the
+// `entries_count` keys at `entries` of a take of that animation, as a key of a bone goes. Its offsets are the new
+// numbers less those of the setup pose, from the first offset that is not 0 to the last. The answer is 1, or 0 where
+// the keys or the text have no room (dopesheet_deform.c)
 int reddo2d_dopesheet_deformed(const Reddo2dDopesheetCfg *args);
 // The attachment key of the `slot` `slot` of `skeleton_read`, at the frame `frame` of the animation `animation`. The
 // `slot` shows the attachment `attachment` from that key on, or none for REDDO2D_NONE. The key goes among the keys of a

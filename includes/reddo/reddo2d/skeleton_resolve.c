@@ -383,7 +383,8 @@ unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned
         }
         const unsigned int type = (found == REDDO2D_NONE) ? REDDO2D_NONE : skeleton->attachments[found].type;
         if ((type != REDDO2D_ATTACHMENT_MESH) && (type != REDDO2D_ATTACHMENT_LINKEDMESH) &&
-            (type != REDDO2D_ATTACHMENT_PATH))
+            (type != REDDO2D_ATTACHMENT_PATH) && (type != REDDO2D_ATTACHMENT_BOUNDINGBOX) &&
+            (type != REDDO2D_ATTACHMENT_CLIPPING))
         {
             return REDDO2D_NAME_UNKNOWN;
         }

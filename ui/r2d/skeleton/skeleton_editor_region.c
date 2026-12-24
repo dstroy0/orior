@@ -145,8 +145,7 @@ unsigned int skeleton_editor_image_found(const Reddo2dSkeleton *skeleton, const 
         // the count of a hull is a small whole number, not negative
         const unsigned int hull = mesh ? (unsigned int)source->value[REDDO2D_ATTACHMENT_HULL] : outline->count;
         const unsigned int count = ((hull != 0u) && (hull < outline->count)) ? hull : outline->count;
-        const float *const held = skeleton_editor_deform_places(outline->slot);
-        const float *const places = (held != NULL) ? held : &editor->outline_places[2u * outline->first];
+        const float *const places = &editor->outline_places[2u * outline->first];
         const int nearer = (found == REDDO2D_NONE) || (place_of[outline->slot] > place_of[found]);
         found = (nearer && region_inside(places, count, x, y)) ? outline->slot : found;
     }

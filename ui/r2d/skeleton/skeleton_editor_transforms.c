@@ -128,8 +128,7 @@ static const Reddo2dEditDrag *transforms_item(const SkeletonEditorPress *press, 
 {
     static Reddo2dEditDrag s_alone;
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    const int alone =
-        (editor->shape != 0u) && !skeleton_editor_picks_held() && (editor->mode == R2D_SKELETON_EDITOR_SETUP);
+    const int alone = (editor->shape != 0u) && !skeleton_editor_picks_held();
     if (!alone)
     {
         return skeleton_editor_items_kept(at, own);
@@ -163,8 +162,7 @@ static void transforms_vertices_copied(const Reddo2dSkeleton *skeleton, const Re
     {
         return;
     }
-    const float *const deformed = skeleton_editor_deform_places(slot);
-    const float *const places = (deformed != NULL) ? deformed : set->world;
+    const float *const places = set->world;
     const Reddo2dPoseBone *const bone = &pose->bones[skeleton->slots[slot].bone];
     const float whole = (bone->a * bone->d) - (bone->b * bone->c);
     if (arith_abs_f32(whole) <= TRANSFORMS_SMALL)

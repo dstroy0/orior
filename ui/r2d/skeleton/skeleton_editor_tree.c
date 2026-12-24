@@ -88,6 +88,14 @@ static unsigned int tree_meshed(const Reddo2dAttachment *attachment)
     return (attachment->type == REDDO2D_ATTACHMENT_MESH) ? R2D_SKELETON_MESH_ON : linked;
 }
 
+// 1 where a deform key takes an attachment of the type `type`
+static int tree_deformed(unsigned int type)
+{
+    return (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
+           (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
+           (type == REDDO2D_ATTACHMENT_CLIPPING);
+}
+
 // Room in the table of the editor for `count` rows. 1, or 0 where the pool gives no larger cell and the table keeps its
 // old rows
 static int tree_room_taken(unsigned int count)
@@ -299,13 +307,14 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         // the active skin has a row with no attachment under a placeholder that it does not fill
         const unsigned int vacant = (rows[at].kind == REDDO2D_TREE_VACANT) ? skin : REDDO2D_NONE;
         const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : vacant;
-        // the viewport shows a path of the skin `default` or of the active skin, and an edit takes such a path alone
-        const int path = attached && ((owner == editor->skin_plain) || (owner == skin)) &&
-                         (skeleton->attachments[rows[at].place].type == REDDO2D_ATTACHMENT_PATH);
+        // the viewport shows an attachment of the skin `default` or of the active skin, and a deform takes such a one
+        // alone
+        const int deforms = attached && ((owner == editor->skin_plain) || (owner == skin)) &&
+                            tree_deformed(skeleton->attachments[rows[at].place].type);
         const int owned = every_skin && (owner < skeleton->count.skins) && (owner != editor->skin_plain);
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->skin, .src = owned ? skeleton->skins[owner].name : "",
                    .cap = REDDO2D_CHAIN_BYTES);
-        editor->tree_shapes[at] = path ? rows[at].place : REDDO2D_NONE;
+        editor->tree_shapes[at] = deforms ? skeleton_editor_keyer(skeleton, rows[at].place) : REDDO2D_NONE;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
                    .src = tree_name_shown(skeleton, &rows[at], editor->skin_plain), .cap = REDDO2D_CHAIN_BYTES);
         row->hidden = tree_name_hidden(row->name, hidden_skin);

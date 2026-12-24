@@ -54,6 +54,11 @@ extern const char r2d_skeletonview_auto[];
 extern const char r2d_skeletonview_pose[];
 extern const char r2d_skeletonview_create[];
 extern const char *const r2d_skeletonview_compensate[R2D_SKELETONVIEW_COMPENSATE_WORDS];
+// the pink of a deformed vertex in animate mode, as in Spine
+#define R2D_SKELETONVIEW_DEFORMED 0xffff69b4u
+// 1 where the bits `bits_`, NULL for none, hold the bit of the vertex `vertex_`
+#define R2D_SKELETONVIEW_VERTEX_BIT(bits_, vertex_)                                                                    \
+    (((bits_) != NULL) && ((((bits_)[(vertex_) / 64u] >> ((vertex_) % 64u)) & 1ULL) != 0ULL))
 extern const char r2d_skeletonview_pixels[];
 extern const char *const r2d_skeletonview_tabs[R2D_SKELETONVIEW_TABS];
 extern const char *const r2d_skeletonview_plot_words[R2D_SKELETONVIEW_PLOT_WORDS];
@@ -519,6 +524,10 @@ int skeletonview_boxes_hit(const SkeletonviewCtx *args);
 void skeletonview_boxes_draw(const SkeletonviewCtx *args);
 // The press of `work` in the viewport: on a bone, or in empty space with the Pose tool (skeletonview_bones.c)
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args);
+// A double press in the viewport. With Ctrl on a deformed vertex of the selection in animate mode, it selects each
+// deformed vertex. On another vertex it selects each undeformed one. Else it ends the selection. The answer is one of
+// WORK_* (skeletonview_bones.c)
+unsigned int skeletonview_viewport_twice(const SkeletonviewCtx *args);
 // A press of the middle button in the viewport begins a box, also over a bone or an attachment. WORK_PASSED off the
 // viewport (skeletonview_bones.c)
 unsigned int skeletonview_viewport_boxed(const SkeletonviewCtx *args);

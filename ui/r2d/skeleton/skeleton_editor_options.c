@@ -63,8 +63,7 @@ unsigned long long skeleton_editor_bone_hovered(void)
 // the middle of the places of the outline `outline`, x and y into `tag`
 static void options_outline_middle(const Reddo2dBakeOutline *outline, R2dSkeletonTag *tag)
 {
-    const float *const held = skeleton_editor_deform_places(outline->slot);
-    const float *const places = (held != NULL) ? held : &g_skeleton_editor.outline_places[2u * outline->first];
+    const float *const places = &g_skeleton_editor.outline_places[2u * outline->first];
     float low[2] = {places[0], places[1]};
     float high[2] = {places[0], places[1]};
     for (unsigned int at = 1u; at < outline->count; at += 1u)

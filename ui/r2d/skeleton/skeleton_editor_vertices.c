@@ -6,7 +6,7 @@
 //
 // A press without Ctrl begins a drag of the selected vertices (edit.h). Each move reads the text of the view once and
 // poses it. In setup mode, the block of the attachment then takes its new lines of `vertices` as one replace. In
-// animate mode, a path takes a deform (skeleton_editor_deform.c). The writes of one drag undo as one step.
+// animate mode, the attachment takes a deform (skeleton_editor_deform.c). The writes of one drag undo as one step.
 //
 // The selection holds its `slot`, and each read of the tree follows the attachment that the `slot` shows. A region is a
 // selection too, with no vertices, and its drag changes its statement (skeleton_editor_region.c)
@@ -120,7 +120,7 @@ void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     skeleton_editor_camera_followed(skeleton);
-    skeleton_editor_deform_followed();
+
     skeleton_editor_mesh_followed(skeleton);
     skeleton_editor_resize_followed(skeleton);
     if (editor->shape == 0u)
@@ -271,14 +271,12 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
     {
         vertices_kept(&skeleton->attachments[at]);
     }
-    // animate mode deforms a path alone, as the pose deforms no other outline
-    const int moves = (at != REDDO2D_NONE) && ((g_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP) ||
-                                               (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_PATH));
+
     if (read->begins && (at != REDDO2D_NONE) && (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_REGION))
     {
         (void)skeleton_editor_region_grabbed(skeleton, pose, at, read->x, read->y);
     }
-    else if (read->begins && moves)
+    else if (read->begins && (at != REDDO2D_NONE))
     {
         s_vertex_drag.held = EMBED_CALL(
             reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose, .slot = g_skeleton_editor.shape - 1u,
@@ -293,10 +291,6 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
         s_vertex_drag.transform[0] = (float)value[REDDO2D_ATTACHMENT_ROTATION];
         s_vertex_drag.transform[1] = (float)value[REDDO2D_ATTACHMENT_SCALE_X];
         s_vertex_drag.transform[2] = (float)value[REDDO2D_ATTACHMENT_SCALE_Y];
-        if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
-        {
-            skeleton_editor_deform_pressed(&s_vertex_drag.drag);
-        }
     }
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
@@ -322,8 +316,7 @@ static void vertices_nearest(const R2dSkeletonEditorCfg *args, int own, unsigned
         {
             continue;
         }
-        const float *const held = skeleton_editor_deform_places(outline->slot);
-        const float *const places = (held != NULL) ? held : &editor->outline_places[2u * outline->first];
+        const float *const places = &editor->outline_places[2u * outline->first];
         for (unsigned int vertex = 0u; vertex < outline->count; vertex += 1u)
         {
             const float across = places[2u * vertex] - args->x;
@@ -443,6 +436,39 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
     return vertices_grabbed(args->key, args->x, args->y, !args->adds, 0);
 }
 
+int r2d_skeleton_vertices_alike(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned long long *const marks = skeleton_editor_deform_marks();
+    unsigned int slot = REDDO2D_NONE;
+    unsigned int vertex = REDDO2D_NONE;
+    if (marks != NULL)
+    {
+        vertices_nearest(args, 1, &slot, &vertex);
+    }
+    if (vertex >= REDDO2D_EDIT_VERTICES)
+    {
+        return 0;
+    }
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
+    {
+        count = (editor->outlines[at].slot == slot) ? editor->outlines[at].count : count;
+    }
+    // the words turn where the vertex has no mark, and a bit past the last vertex stays 0
+    const int deformed = ((marks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
+    const unsigned long long turn = deformed ? 0ULL : ~0ULL;
+    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    {
+        const unsigned int before = word * 64u;
+        const unsigned int left = (count > before) ? (count - before) : 0u;
+        const unsigned long long own = (left >= 64u) ? ~0ULL : ((1ULL << left) - 1ULL);
+        editor->vertex_picks[word] = (marks[word] ^ turn) & own;
+    }
+    skeleton_editor_order_followed();
+    return 1;
+}
+
 int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
@@ -535,10 +561,14 @@ static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
                    .y = read->y, .keep = read->keep, .tool = s_vertex_drag.tool, .axes = s_vertex_drag.axes,
                    .grip = s_vertex_drag.grip, .vertices_out = &s_vertex_drag.made, .transform_out = turn);
     }
-    g_platform_guard->buf_release(pose, g_skeleton_owner);
-    if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
+    const int animate = g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE;
+    if (animate)
     {
-        skeleton_editor_deform_moved(&s_vertex_drag.made);
+        skeleton_editor_deform_moved(skeleton, pose, &s_vertex_drag.made);
+    }
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+    if (animate)
+    {
         return;
     }
     if (s_vertex_drag.made.type == REDDO2D_ATTACHMENT_MESH)

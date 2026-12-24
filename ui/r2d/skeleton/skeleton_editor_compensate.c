@@ -5,10 +5,13 @@
 //
 // The first change of a drag keeps the text and the values of each bone, and each move works from them. Thus no round
 // of a move goes into the next one. In setup mode a move is one write, from the first changed statement to the last.
-// The writes of a drag undo as one step. In animate mode the child bones take a change as the bone does, and Auto Key
-// keys each.
+// The writes of a drag undo as one step.
 //
-// Images acts in setup mode alone. While a drag applies one of the two, its word stands in the color of a change
+// In animate mode the child bones take a change as the bone does, and each
+// attachment with vertices takes a deform. Auto Key keys each. Spine keys no transform of a region, and thus a region
+// goes with its bone there.
+//
+// While a drag applies one of the two, its word stands in the color of a change
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/editor/document.h"
@@ -54,9 +57,7 @@ typedef struct
 
 unsigned int skeleton_editor_compensating(void)
 {
-    const SkeletonEditor *const editor = &g_skeleton_editor;
-    const unsigned int kept = (editor->mode == R2D_SKELETON_EDITOR_SETUP) ? REDDO2D_COMPENSATE_IMAGES : 0u;
-    return editor->compensate & (kept | REDDO2D_COMPENSATE_BONES);
+    return g_skeleton_editor.compensate & (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
 }
 
 // the options that the change on now takes: those that are on, and those that it forces
@@ -99,7 +100,7 @@ void skeleton_editor_compensate_released(void)
     s_compensate.forced = 0u;
 }
 
-// the values of each bone in the pose on show kept as those of the press
+// the values of each bone in the pose on show, and the deforms there, kept as those of the press
 static void compensate_posed(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
@@ -112,6 +113,7 @@ static void compensate_posed(const Reddo2dSkeleton *skeleton, void *context)
     {
         s_compensate.local[at] = pose->bones[at].local;
     }
+    skeleton_editor_deform_pressed();
     g_platform_guard->buf_release(pose, g_skeleton_owner);
     s_compensate.held = 1;
 }
@@ -128,6 +130,26 @@ static void compensate_text_kept(const EachTextLengthCfg *args)
     {
         (void)skeleton_editor_read(&(SkeletonEditorRead){
             .text = args->text, .length = args->length, .use = compensate_posed, .context = args->context});
+    }
+}
+
+// The deforms of the move of `read` given to the pose on show in animate mode. An attachment takes one where the move
+// changes it, or where Images keeps it in its place
+static void compensate_deformed(const CompensateRead *read, const Reddo2dSkeleton *skeleton, Reddo2dPose *poses,
+                                const unsigned long long *picks)
+{
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        if (EMBED_CALL(reddo2d_edit_compensation.deformed, Reddo2dEditCfg, .poses = poses, .vertex_picks = picks,
+                       .items_read = read->set->item, .count = read->set->items, .bones = read->set->rode,
+                       .options = compensate_options(), .attachment = at, .vertices_out = &s_compensate_made))
+        {
+            skeleton_editor_deform_moved(skeleton, &poses[0], &s_compensate_made);
+        }
+    }
+    if (g_skeleton_editor.auto_key != 0)
+    {
+        skeleton_editor_deform_keying();
     }
 }
 
@@ -197,6 +219,7 @@ static void compensate_moved(const Reddo2dSkeleton *skeleton, void *context)
     {
         poses[0].bones[at].local = s_compensate.local[at];
     }
+    skeleton_editor_deform_press_posed(&poses[0]);
     const SkeletonEditorBones *const set = read->set;
     unsigned int changed[REDDO2D_BONES] = {0u};
     unsigned long long picks[R2D_SKELETON_PICK_WORDS] = {0ULL};
@@ -214,6 +237,7 @@ static void compensate_moved(const Reddo2dSkeleton *skeleton, void *context)
     s_compensate.applied = options;
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
+        compensate_deformed(read, skeleton, poses, picks);
         compensate_keyed(read, skeleton, &poses[1], changed);
     }
     else

@@ -77,7 +77,7 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
     }
     // an attachment takes the drag here only with others of the selection
     const int shaped = (bone == REDDO2D_NONE) && (editor->shape != 0u) && skeleton_editor_picks_several() &&
-                       (editor->mode == R2D_SKELETON_EDITOR_SETUP) && (editor->tool < REDDO2D_TOOL_SHEAR);
+                       (editor->tool < REDDO2D_TOOL_SHEAR);
     Reddo2dPose *const pose = ((bone != REDDO2D_NONE) || shaped)
                                   ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner)
                                   : NULL;

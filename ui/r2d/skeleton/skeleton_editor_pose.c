@@ -46,6 +46,7 @@ void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
         }
         skeleton_editor_inherit_posed(pose);
         skeleton_editor_visible_posed(pose);
+        skeleton_editor_deform_posed(pose);
         skeleton_editor_slot_posed(pose);
         skeleton_editor_drawn_posed(pose);
         skeleton_editor_sequence_posed(pose);
@@ -265,10 +266,10 @@ static void pose_bones_posed(void)
 void skeleton_editor_changes_followed(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const int changes = (editor->change_count != 0u) || skeleton_editor_visible_held() ||
-                        skeleton_editor_inherit_held() || skeleton_editor_slot_held() || skeleton_editor_drawn_held() ||
-                        skeleton_editor_event_held() || skeleton_editor_constraint_held() ||
-                        skeleton_editor_sequence_held();
+    const int changes = (editor->change_count != 0u) || skeleton_editor_deform_held() ||
+                        skeleton_editor_visible_held() || skeleton_editor_inherit_held() ||
+                        skeleton_editor_slot_held() || skeleton_editor_drawn_held() || skeleton_editor_event_held() ||
+                        skeleton_editor_constraint_held() || skeleton_editor_sequence_held();
     const int lost = changes && ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u) ||
                                  (editor->at != editor->change_at));
     if (lost)
@@ -329,12 +330,11 @@ void skeleton_editor_key_states(unsigned int *states)
 // The keys of the timelines whose bits `timelines` holds for each bone written, then each value that they key loses its
 // change. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the timelines. `drag` is the step of
 // undo of the replace. 1 where the text changed
-static int pose_keyed(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count, int deform,
-                      unsigned int drag)
+static int pose_keyed(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count, unsigned int drag)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const int deforms = deform && skeleton_editor_deform_held();
-    const int written = skeleton_editor_keys_put(timelines, lines, lines_count, deforms, drag);
+    const int written = skeleton_editor_keys_put(timelines, lines, lines_count, drag);
+    skeleton_editor_deform_keyed(written);
     skeleton_editor_visible_keyed(written);
     skeleton_editor_inherit_keyed(written);
     skeleton_editor_slot_keyed(written);
@@ -345,10 +345,6 @@ static int pose_keyed(unsigned int *timelines, const unsigned int *lines, unsign
     if (!written)
     {
         return 0;
-    }
-    if (deforms)
-    {
-        skeleton_editor_deform_keyed();
     }
     // the pose bake holds the text before the keys, and a change left begins a new pose bake from the new text
     pose_sheet_ended();
@@ -384,7 +380,7 @@ int skeleton_editor_chain_keyed(const unsigned int *bones, unsigned int count, c
         editor->changed[bone] |= changed[at];
         tools[bone] = pose_timelines(bone, changed[at]);
     }
-    const int written = (editor->auto_key != 0) && pose_keyed(tools, NULL, 0u, 0, drag);
+    const int written = (editor->auto_key != 0) && pose_keyed(tools, NULL, 0u, drag);
     pose_bones_posed();
     return written;
 }
@@ -409,7 +405,7 @@ int r2d_skeleton_key_set(const R2dSkeletonEditorCfg *args)
         const int takes = (at == bone) || skeleton_editor_bone_picked(at);
         tools[at] = takes ? pose_timelines(at, s_pose_values[s_pose_timelines[args->tool]]) : 0u;
     }
-    return pose_keyed(tools, NULL, 0u, 0, VIEW_DRAG_NONE);
+    return pose_keyed(tools, NULL, 0u, VIEW_DRAG_NONE);
 }
 
 int r2d_skeleton_key_boned(const R2dSkeletonEditorCfg *args)
@@ -423,7 +419,7 @@ int r2d_skeleton_key_boned(const R2dSkeletonEditorCfg *args)
     }
     unsigned int tools[REDDO2D_BONES] = {0u};
     tools[bone] = pose_timelines(bone, editor->changed[bone]);
-    return pose_keyed(tools, NULL, 0u, 0, VIEW_DRAG_NONE);
+    return pose_keyed(tools, NULL, 0u, VIEW_DRAG_NONE);
 }
 
 int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
@@ -443,6 +439,7 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
     {
         tools[bone] = pose_timelines(bone, editor->changed[bone]);
     }
+    skeleton_editor_deform_keying();
     skeleton_editor_visible_keying();
     skeleton_editor_inherit_keying();
     skeleton_editor_slot_keying();
@@ -450,35 +447,34 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args)
     skeleton_editor_event_keying();
     skeleton_editor_constraint_keying();
     skeleton_editor_sequence_keying();
-    return pose_keyed(tools, NULL, 0u, 1, VIEW_DRAG_NONE);
+    return pose_keyed(tools, NULL, 0u, VIEW_DRAG_NONE);
 }
 
 int skeleton_editor_deform_automatic(unsigned int drag)
 {
-    unsigned int tools[REDDO2D_BONES] = {0u};
-    return (g_skeleton_editor.auto_key != 0) && pose_keyed(tools, NULL, 0u, 1, drag);
+    int written = 0;
+    if (g_skeleton_editor.auto_key != 0)
+    {
+        skeleton_editor_deform_keying();
+        written = skeleton_editor_visible_key(drag);
+    }
+    pose_bones_posed();
+    return written;
 }
 
 int skeleton_editor_visible_key(unsigned int drag)
 {
     unsigned int tools[REDDO2D_BONES] = {0u};
-    return pose_keyed(tools, NULL, 0u, 0, drag);
-}
-
-int skeleton_editor_deform_key(void)
-{
-    unsigned int tools[REDDO2D_BONES] = {0u};
-    return pose_keyed(tools, NULL, 0u, 1, VIEW_DRAG_NONE);
+    return pose_keyed(tools, NULL, 0u, drag);
 }
 
 // A put of keys: the bits of the timelines of each bone, then the sorted lines of keys that name the timelines and
-// their count. Whether the deform that the editor holds takes a key follows. Last, 1 where each key went into the take
+// their count. Last, 1 where each key went into the take
 typedef struct
 {
     unsigned int *timelines;
     const unsigned int *lines;
     unsigned int lines_count;
-    int deform;
     int put;
 } SkeletonKeysPut;
 
@@ -537,9 +533,7 @@ static void pose_text_keyed(const Reddo2dSkeleton *skeleton, void *context)
                                     .text_room = SKELETON_KEYS_BODY, .length_out = &take->length));
         }
     }
-    kept = kept && (!put->deform || skeleton_editor_deform_put(skeleton, animation, take));
-    // a deform adds 1 to the keys of the put, and no deform adds 0
-    any |= (unsigned int)put->deform;
+    kept = kept && skeleton_editor_deform_put(skeleton, animation, take, &any);
     kept = kept && skeleton_editor_visible_put(skeleton, animation, take, &any);
     kept = kept && skeleton_editor_inherit_put(skeleton, animation, take, &any);
     kept = kept && skeleton_editor_slot_put(skeleton, animation, pose, take, &any);
@@ -559,7 +553,7 @@ static void pose_text_taken(const EachTextLengthCfg *args)
         .text = args->text, .length = args->length, .use = pose_text_keyed, .context = (void *)args});
 }
 
-int skeleton_editor_keys_put(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count, int deform,
+int skeleton_editor_keys_put(unsigned int *timelines, const unsigned int *lines, unsigned int lines_count,
                              unsigned int drag)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
@@ -571,7 +565,7 @@ int skeleton_editor_keys_put(unsigned int *timelines, const unsigned int *lines,
     {
         return 0;
     }
-    SkeletonKeysPut put = {timelines, lines, lines_count, deform, 0};
+    SkeletonKeysPut put = {timelines, lines, lines_count, 0};
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_text_taken,
                      .context = &put);
     return put.put && skeleton_editor_keys_placed_written(drag);
@@ -602,7 +596,7 @@ int skeleton_editor_key_shown(unsigned int drag)
     }
     count = skeleton_editor_lines_sorted(s_pose_shown, count);
     unsigned int tools[REDDO2D_BONES] = {0u};
-    return (count != 0u) && pose_keyed(tools, s_pose_shown, count, 0, drag);
+    return (count != 0u) && pose_keyed(tools, s_pose_shown, count, drag);
 }
 
 int r2d_skeleton_key_shown(const R2dSkeletonEditorCfg *args)

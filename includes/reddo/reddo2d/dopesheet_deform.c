@@ -1,7 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// dopesheet_deform.c: a deform key of a path or a mesh put among the keys of a take. Spine keys a change of its
-// vertices in animate mode thus. Each offset is the new number less the number of the setup pose. A vertex with weights
+// dopesheet_deform.c: a deform key of a mesh, a path, a `boundingbox` or a clip put among the keys of a take. Spine
+// keys a change of its vertices in animate mode thus. A linked mesh with keys of its own has the numbers of its
+// parent.
+//
+// Each offset is the new number less the number of the setup pose. A vertex with weights
 // gives an offset for x and y of each weight.
 //
 // The key gives the run of offsets from the first offset that is not 0 to the last. `offset` names the place of the
@@ -21,6 +24,14 @@ static double dopesheet_deform_rounded(double value)
     const double away = (value < 0.0) ? -0.5 : 0.5;
     // an offset of a vertex is far inside a long long at its round
     return ((double)(long long)((value * DOPESHEET_DEFORM_ROUND) + away) / DOPESHEET_DEFORM_ROUND) + 0.0;
+}
+
+// the attachment whose numbers the put changes: the parent of a linked mesh, else the attachment of the put
+static const Reddo2dAttachment *dopesheet_deform_source(const Reddo2dDopesheetCfg *args)
+{
+    const Reddo2dAttachment *const attachment = &args->skeleton_read->attachments[args->attachment];
+    return (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ? &args->skeleton_read->attachments[attachment->parent]
+                                                               : attachment;
 }
 
 // The walk of the offsets of the put. It holds the first place and the last place whose offset is not 0, and the
@@ -67,9 +78,8 @@ static void dopesheet_deform_visited(const Reddo2dDopesheetCfg *args, const floa
 // A vertex with weights gives x and y of each of its weights
 static void dopesheet_deform_walked(const Reddo2dDopesheetCfg *args, DopesheetDeformWalk *walk)
 {
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const Reddo2dAttachment *const attachment = &skeleton->attachments[args->attachment];
-    const float *const setup = &skeleton->numbers[attachment->first_number];
+    const Reddo2dAttachment *const attachment = dopesheet_deform_source(args);
+    const float *const setup = &args->skeleton_read->numbers[attachment->first_number];
     if (attachment->weighted == 0u)
     {
         for (unsigned int place = 0u; place < (2u * attachment->vertices); place += 1u)
@@ -157,8 +167,9 @@ int reddo2d_dopesheet_deformed(const Reddo2dDopesheetCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const int fits = (args->slot < skeleton->count.slots) && (args->attachment < skeleton->count.attachments) &&
                      (args->numbers_read != NULL) && (skeleton->fps > 0.0);
-    const unsigned int type = fits ? skeleton->attachments[args->attachment].type : REDDO2D_NONE;
-    if ((type != REDDO2D_ATTACHMENT_PATH) && (type != REDDO2D_ATTACHMENT_MESH))
+    const unsigned int type = fits ? dopesheet_deform_source(args)->type : REDDO2D_NONE;
+    if ((type != REDDO2D_ATTACHMENT_PATH) && (type != REDDO2D_ATTACHMENT_MESH) &&
+        (type != REDDO2D_ATTACHMENT_BOUNDINGBOX) && (type != REDDO2D_ATTACHMENT_CLIPPING))
     {
         return 0;
     }

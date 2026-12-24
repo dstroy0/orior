@@ -11,6 +11,8 @@
 
 // the least size of a matrix or of a handle that a tool divides by
 #define EDIT_VERTEX_SMALL 0.000001f
+// the least offset that a deform key keeps, half of the last place of its numbers
+#define EDIT_VERTEX_MOVED 0.005f
 
 // the bit of the vertex `vertex` in the words `picks`
 static int edit_vertex_picked(const unsigned long long *picks, unsigned int vertex)
@@ -141,6 +143,34 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
     (void)EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = pose, .slot = args->slot,
                      .positions_out = set->world, .room = 2u * REDDO2D_EDIT_VERTICES);
     return 1;
+}
+
+void reddo2d_edit_vertices_deformed(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditVertices *const set = args->vertices_read;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const float *const setup = &skeleton->numbers[skeleton->attachments[set->attachment].first_number];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->picks_out, .val = 0,
+               .bytes = REDDO2D_EDIT_VERTEX_WORDS * sizeof(unsigned long long));
+    unsigned int number = 0u;
+    for (unsigned int vertex = 0u; vertex < set->vertices; vertex += 1u)
+    {
+        const unsigned int size = edit_vertex_size(set, number);
+        const unsigned int bones = (set->weighted != 0u) ? ((size - 1u) / 3u) : 1u;
+        // x and y stand first, or after the count of the bones and then after each weight
+        unsigned int place = number + ((set->weighted != 0u) ? 1u : 0u);
+        unsigned long long moved = 0ULL;
+        for (unsigned int each = 0u; each < bones; each += 1u)
+        {
+            // each truth is 0 or 1
+            moved |= (unsigned long long)(arith_abs_f32(set->number[place] - setup[place]) >= EDIT_VERTEX_MOVED);
+            moved |=
+                (unsigned long long)(arith_abs_f32(set->number[place + 1u] - setup[place + 1u]) >= EDIT_VERTEX_MOVED);
+            place += 3u;
+        }
+        args->picks_out[vertex / 64u] |= moved << (vertex % 64u);
+        number += size;
+    }
 }
 
 unsigned int reddo2d_edit_vertex_found(const Reddo2dEditCfg *args)

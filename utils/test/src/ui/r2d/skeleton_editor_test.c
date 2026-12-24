@@ -3159,6 +3159,19 @@ static void origin_view_checked(Work *work, const WindowFrame *frame, Glyphs *gl
               "a press and a drag in the viewport move the crosshair, and the text stays");
 }
 
+// the places of the vertices of the outline of the `slot` `slot` on show, NULL where it shows none
+static const float *outline_placed(unsigned int slot)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    const float *placed = NULL;
+    for (unsigned int at = 0u; at < shown.outline_count; at += 1u)
+    {
+        const int own = (shown.outlines[at].slot == slot) && (shown.outlines[at].attachment != REDDO2D_NONE);
+        placed = own ? &shown.outline_places[2u * shown.outlines[at].first] : placed;
+    }
+    return placed;
+}
+
 // The deform of Spine on the rope in animate mode. The row of the path in the tree has a key button, and a press on it
 // keys the path as the frame shows it. A drag of a knot shows the new path with no key, and the button turns orange.
 // K keys it at the frame on show. With Auto Key, each move of the drag keys it, and one undo takes back the drag
@@ -3194,9 +3207,9 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)arm_pressed(work, frame, glyphs, 6.0f, 3.0f, 0u);
     const unsigned int moved = arm_moved(work, frame, glyphs, 6.0f, 5.0f);
     const R2dSkeletonEditorShown held = shown_read();
-    cli_check((moved == WORK_EDITED) && (held.shape_places != NULL) && (held.shape_count == 6u) &&
-                  near(held.shape_places[9] - held.shape_places[1], 2.0f) &&
-                  near(held.shape_places[7] - held.shape_places[1], 2.0f) && !view_holds(key, ".deform("),
+    const float *const bent = outline_placed(held.shape_slot);
+    cli_check((moved == WORK_EDITED) && (bent != NULL) && near(bent[9] - bent[1], 2.0f) &&
+                  near(bent[7] - bent[1], 2.0f) && !view_holds(key, ".deform("),
               "in animate mode, a drag of a knot of the path shows the deform with no key");
     cli_check(held.tree[2].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED,
               "the key button of the path shows the change with no key");
@@ -3207,7 +3220,8 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     arm_undone(work, frame, glyphs, key);
     baked("skel/rope_bend.skeleton", s_rope_bend, 2ULL);
     (void)editor_stepped(key, "skel/rope_bend.skeleton");
-    cli_check(!view_holds(key, ".deform(") && (shown_read().shape_places == NULL),
+    const float *const straight = outline_placed(held.shape_slot);
+    cli_check(!view_holds(key, ".deform(") && (straight != NULL) && near(straight[9] - straight[1], 0.0f),
               "an undo takes back the key, and the bake shows the path again");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_AUTO);
     (void)arm_pressed(work, frame, glyphs, 6.0f, 3.0f, 0u);
@@ -4198,7 +4212,8 @@ static void compensate_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     (void)editor_stepped(key, "skel/rack.skeleton");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
     (void)editor_stepped(key, "skel/rack.skeleton");
-    cli_check(shown_read().compensate == REDDO2D_COMPENSATE_BONES, "in animate mode Bones acts alone");
+    cli_check(shown_read().compensate == (REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES),
+              "in animate mode Images and Bones act");
     (void)pressed(work, frame, glyphs, part);
     (void)field_typed(work, frame, glyphs, "90");
     (void)key_typed(work, frame, glyphs, "Enter");
@@ -4206,6 +4221,24 @@ static void compensate_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     (void)editor_stepped(key, "skel/rack.skeleton");
     cli_check(value_is(0u, "-90") && value_is(1u, "0") && value_is(2u, "-3"),
               "in animate mode the child bone takes the opposite turn as a change");
+    static const char s_kept[] = "root.arm.zone.deform(zone offset 2)\nvertices -2 -2 0 -4\n";
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "root.arm.rotate(deg 90)\n") && view_holds(key, s_kept) &&
+                  view_holds(key, "region x 1 width 4 height 4\n"),
+              "in animate mode Images gives the vertices a deform, and the region goes with its bone");
+    arm_undone(work, frame, glyphs, key);
+    (void)editor_stepped(key, "skel/rack.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "arm"));
+    (void)editor_stepped(key, "skel/rack.skeleton");
+    (void)part_found(work, frame, glyphs, part, &x, &y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = part, .x = x,
+                     .y = y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 120);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y - 360);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "root.arm.rotate(deg 90)\n") && view_holds(key, s_kept),
+              "each move of a drag in animate mode works from the deforms of its press");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     EMBED_CALL(r2d_skeleton_compensate.turned, R2dSkeletonEditorCfg,
                .at = REDDO2D_COMPENSATE_IMAGES | REDDO2D_COMPENSATE_BONES);
@@ -7356,6 +7389,124 @@ static void sequences_checked(Raster *raster, Work *work, const WindowFrame *fra
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The free-form deform of Spine. In animate mode a drag of a vertex of a mesh is a change that no key holds. The
+// viewport shows the image on the new vertices. The vertex shows in pink. K keys the deform. A tool on the whole mesh
+// moves each vertex, and a `boundingbox` takes a deform as a mesh does
+static void mesh_deform_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                                const Palette *palette)
+{
+    static const char s_art[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">"
+                                "<g id=\"flag\"><rect width=\"8\" height=\"8\" fill=\"#ff0000\"/></g></svg>";
+    static const char s_flag[] = "skeleton flag\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "images flag.svg\n"
+                                 "bone root length 1\n"
+                                 "slot root.cloth attachment flag\n"
+                                 "slot root.zone attachment zone\n"
+                                 "skin default\n"
+                                 "attachment root.cloth.flag mesh hull 4 width 8 height 8\n"
+                                 "uvs 0 0 1 0 1 1 0 1\n"
+                                 "triangles 0 1 2 0 2 3\n"
+                                 "vertices 0 0 4 0 4 4 0 4\n"
+                                 "end\n"
+                                 "attachment root.zone.zone boundingbox\n"
+                                 "vertices -6 -6 -4 -6 -4 -4\n"
+                                 "end\n"
+                                 "end\n"
+                                 "animation wave\n"
+                                 "time 0\n"
+                                 "root.rotate(deg 0)\n"
+                                 "time 1\n"
+                                 "root.rotate(deg 0)\n"
+                                 "end\n";
+    file_written("skel/flag.svg", s_art);
+    file_written("skel/flag.skeleton", s_flag);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/flag.skeleton", key_text);
+    // the bake reads the art beside the file, and so the store has the file by its whole path
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/flag.skeleton", .joined = path);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_flag, 1ULL);
+    (void)editor_stepped(key, path);
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "wave"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, path);
+    const unsigned int row = tree_row_found(REDDO2D_TREE_ATTACHMENT, "flag");
+    const unsigned int zone = tree_row_found(REDDO2D_TREE_ATTACHMENT, "zone");
+    cli_check((shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_NONE) &&
+                  (shown_read().tree[zone].key_state == R2D_SKELETON_EDITOR_KEY_NONE),
+              "in animate mode, the rows of a mesh and of a boundingbox have a key button");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "flag");
+    (void)editor_stepped(key, path);
+    (void)arm_pressed(work, frame, glyphs, 4.0f, 4.0f, 0u);
+    const unsigned int moved = arm_moved(work, frame, glyphs, 7.0f, 7.0f);
+    const float *const places = outline_placed(0u);
+    cli_check((moved == WORK_EDITED) && (places != NULL) && near(places[4] - places[0], 7.0f) &&
+                  near(places[5] - places[1], 7.0f) && !view_holds(key, ".deform(") &&
+                  (shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED),
+              "in animate mode, a drag of a vertex deforms the mesh with no key");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)editor_stepped(key, path);
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check(pixel_at(raster, arm_pixel(box, 5.3f), arm_row(box, 4.3f)) == 0xffff0000u,
+              "the viewport shows the image on the new vertices");
+    cli_check((shown_read().vertex_deforms != NULL) && (shown_read().vertex_deforms[0] == 4ULL),
+              "the vertex off its setup pose has a mark");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_VIEWPORT, .x = arm_pixel(box, 4.0f), .y = arm_row(box, 0.0f),
+                     .mods = MOD_CONTROL, .clicks = 2u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((shown_read().vertex_picks[0] == 0xbULL) &&
+                  (pixel_at(raster, arm_pixel(box, 7.0f), arm_row(box, 7.0f)) == 0xffff69b4u),
+              "Ctrl and a double press on a vertex that is not deformed select each such one, and the other is pink");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_VIEWPORT, .x = arm_pixel(box, 7.0f), .y = arm_row(box, 7.0f),
+                     .mods = MOD_CONTROL, .clicks = 2u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().vertex_picks[0] == 4ULL, "on a deformed vertex they select each deformed one");
+    (void)k_typed(work, frame, glyphs);
+    (void)editor_stepped(key, path);
+    cli_check(view_holds(key, "root.rotate(deg 0)\nroot.cloth.deform(flag offset 4)\nvertices 3 3\ntime 1\n") &&
+                  (shown_read().tree[row].key_state == R2D_SKELETON_EDITOR_KEY_KEYED),
+              "K keys the deform of the mesh");
+    arm_undone(work, frame, glyphs, key);
+    (void)editor_stepped(key, path);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "zone");
+    (void)editor_stepped(key, path);
+    (void)arm_pressed(work, frame, glyphs, -4.0f, -4.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -4.0f, -2.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "root.zone.deform(zone offset 5)\nvertices 2\n"),
+              "a drag of a vertex of a boundingbox deforms it, and K keys it");
+    arm_undone(work, frame, glyphs, key);
+    (void)editor_stepped(key, path);
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_ATTACHMENT, "flag");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    (void)editor_stepped(key, path);
+    (void)arm_pressed(work, frame, glyphs, 6.0f, -6.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, 7.0f, -6.0f);
+    (void)arm_moved(work, frame, glyphs, 8.0f, -6.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + row);
+    cli_check(view_holds(key, "root.cloth.deform(flag)\nvertices 2 0 2 0 2 0\nvertices 2\n") &&
+                  view_holds(key, "mesh hull 4 width 8 height 8\n"),
+              "Translate moves each vertex of the mesh, and the key button keys the change");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)editor_stepped(key, path);
+    cli_check(shown_read().vertex_deforms == NULL, "setup mode marks no vertex");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -7484,6 +7635,7 @@ int program_main(int word_count, char **words)
     several_checked(&work, &frame, &glyphs);
     reset_checked(&work, &frame, &glyphs);
     sequences_checked(&raster, &work, &frame, &glyphs, palette);
+    mesh_deform_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

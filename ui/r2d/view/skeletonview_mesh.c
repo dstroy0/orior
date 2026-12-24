@@ -144,8 +144,9 @@ static void mesh_lines_draw(const SkeletonviewCtx *args, const R2dSkeletonMeshSh
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 5);
     for (unsigned int vertex = 0u; vertex < mesh->vertices; vertex += 1u)
     {
-        const int lit = (mesh->picks != NULL) && (((mesh->picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL);
-        const Color own = (vertex < mesh->hull) ? MESH_HULL_COLOR : MESH_EDGE_COLOR;
+        const int lit = R2D_SKELETONVIEW_VERTEX_BIT(mesh->picks, vertex);
+        const Color side = (vertex < mesh->hull) ? MESH_HULL_COLOR : MESH_EDGE_COLOR;
+        const Color own = R2D_SKELETONVIEW_VERTEX_BIT(mesh->deforms, vertex) ? R2D_SKELETONVIEW_DEFORMED : side;
         const Color color = lit ? args->work->palette->signal : own;
         if (mesh->shared != 0u)
         {
@@ -199,6 +200,7 @@ void skeletonview_wire_draw(const SkeletonviewCtx *args, unsigned int at)
                                                .triangle = own->triangle,
                                                .triangles = own->triangles,
                                                .picks = selected ? shown->vertex_picks : NULL,
+                                               .deforms = selected ? shown->vertex_deforms : NULL,
                                                .shared = own->shared};
             mesh_lines_draw(args, &mesh);
         }

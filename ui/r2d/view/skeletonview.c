@@ -509,10 +509,10 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         return EMBED_CALL(skeletonview_paths_viewport_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .laid = &laid);
     }
-    // a double press anywhere in the viewport ends the selection of a bone
+    // a double press anywhere in the viewport ends the selection of a bone, but with Ctrl on a vertex in animate mode
     if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && (args->clicks >= 2u))
     {
-        return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args);
+        return EMBED_CALL(skeletonview_viewport_twice, SkeletonviewCtx, .work = args, .laid = &laid);
     }
     if (args->index != R2D_SKELETONVIEW_VIEWPORT)
     {
