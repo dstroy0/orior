@@ -168,8 +168,10 @@ static void starts_checked(void)
     cli_check(read_of(text_of(" y 1", "animation walk start 2\ntime 1\nroot.arm.rotate(deg 10)\nend\n")) ==
                   REDDO2D_RANGE,
               "a start past the end of the animation is a refusal");
-    cli_check(read_of(text_of(" y 1", "animation walk begin 2\nend\n")) == REDDO2D_WORD_COUNT,
-              "an animation with a word other than start is a refusal");
+    cli_check(read_of(text_of(" y 1", "animation walk begin 2\nend\n")) == REDDO2D_UNKNOWN,
+              "an animation with a word other than start and layered is a refusal");
+    cli_check(read_of(text_of(" y 1", "animation walk start 0 start 0\nend\n")) == REDDO2D_TWICE,
+              "an animation with start twice is a refusal");
 }
 
 static void resets_checked(void)

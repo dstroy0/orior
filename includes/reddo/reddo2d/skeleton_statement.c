@@ -269,6 +269,8 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
 static unsigned int skeleton_animation_keys(const StatementWord *words, unsigned int count, Reddo2dAnimation *animation)
 {
     unsigned int answer = ((count % 2u) == 0u) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
+    // 1 for `start` and 2 for `layered`, once the statement gave it
+    unsigned int seen = 0u;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 2u)
     {
         const int starts = statement_word_is(words[at], "start");
@@ -279,6 +281,9 @@ static unsigned int skeleton_animation_keys(const StatementWord *words, unsigned
         answer =
             known ? (starts ? statement_number(words[at + 1u], &animation->start) : REDDO2D_READ) : REDDO2D_UNKNOWN;
         answer = ((answer == REDDO2D_READ) && (animation->start < 0.0)) ? REDDO2D_RANGE : answer;
+        const unsigned int own = starts ? 1u : 2u;
+        answer = ((answer == REDDO2D_READ) && ((seen & own) != 0u)) ? REDDO2D_TWICE : answer;
+        seen |= own;
     }
     return answer;
 }
