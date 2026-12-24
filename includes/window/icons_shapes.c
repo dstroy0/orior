@@ -310,6 +310,7 @@ const IconShape icons_shapes[] = {
      NULL,
      0u,
      0},
+    {"slot", {"M8 3.4a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 0 1 0-9.2z", NULL, NULL}, NULL, 0u, 0},
     {"spring", {"M1.5 8H3.5L5 4 7.5 12 10 4 12 8H14.5", NULL, NULL}, NULL, 0u, 0},
     {"stage", {"M8 2.3 14 5.3 8 8.3 2 5.3z", "M2 8.1l6 3 6-3", "M2 10.9l6 3 6-3"}, NULL, 0u, 0},
     {"structure", {"M2.5 2.5h4v3h-4zM9.5 6.5h4v3h-4zM9.5 11h4v3h-4z", "M4.5 5.5v7h5M4.5 8h5", NULL}, NULL, 0u, 0},

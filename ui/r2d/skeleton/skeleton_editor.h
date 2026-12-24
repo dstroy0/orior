@@ -657,6 +657,21 @@ typedef struct
     const char *note;
 } R2dSkeletonTreeEditShown;
 
+// The filters of the tree, as Spine names the types of its nodes, and their count. Then come the bits of all of them,
+// and those of the attachments
+#define R2D_SKELETON_TREE_FILTER_BONES 0u
+#define R2D_SKELETON_TREE_FILTER_SLOTS 1u
+#define R2D_SKELETON_TREE_FILTER_PLACEHOLDERS 2u
+#define R2D_SKELETON_TREE_FILTER_REGION 3u
+#define R2D_SKELETON_TREE_FILTER_MESH 4u
+#define R2D_SKELETON_TREE_FILTER_BOUNDINGBOX 5u
+#define R2D_SKELETON_TREE_FILTER_CLIPPING 6u
+#define R2D_SKELETON_TREE_FILTER_PATH 7u
+#define R2D_SKELETON_TREE_FILTER_POINT 8u
+#define R2D_SKELETON_TREE_FILTERS 9u
+#define R2D_SKELETON_TREE_FILTER_ALL ((1u << R2D_SKELETON_TREE_FILTERS) - 1u)
+#define R2D_SKELETON_TREE_FILTER_ATTACHMENTS (R2D_SKELETON_TREE_FILTER_ALL & ~7u)
+
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
 // with no records has the line 0. The state of the key button follows, one of
 // R2D_SKELETON_EDITOR_KEY_*. A path has the button of its deform, and a `slot` has that of the attachment that it
@@ -683,6 +698,10 @@ typedef struct
 // `taken` is 1 where the selection keeps the row by its identity, as it does a row that is no bone and no constraint.
 // `layered` is 1 for an animation with its checkbox on.
 //
+// `filter` is the type of the node for the filters, R2D_SKELETON_TREE_FILTER_*, or R2D_SKELETON_TREE_FILTERS for a row
+// that no filter takes out. `out` is 1 where a filter takes the row out. `indent` is the depth with no row that is out,
+// and `leads` is 1 where a row under it can show.
+//
 // Last in the record are the annotations of a bone or a `slot`, and their count. Each is the place of a constraint,
 // with R2D_SKELETON_NOTE_TARGET where the row is its target. A row shows the first R2D_SKELETON_NOTES of them
 #define R2D_SKELETON_NOTES 4u
@@ -694,6 +713,10 @@ typedef struct
     unsigned int closed;
     unsigned int kind;
     unsigned int depth;
+    unsigned int filter;
+    unsigned int out;
+    unsigned int indent;
+    unsigned int leads;
     unsigned int line;
     unsigned int mesh;
     unsigned int wireframe;
@@ -910,6 +933,10 @@ typedef struct
     // the rows of the tree on show, as their places in the tree, and their count
     const unsigned int *tree_seen;
     unsigned int seen;
+    // The bits of the types of nodes that the tree shows, whether its filters are on, and whether their menu is open
+    unsigned int tree_filter;
+    int tree_filtering;
+    int tree_filter_open;
     unsigned int skin_adding;
     // whether the pane of Duplicate is open, the options that it shows, those that are on, and the name of the skin
     int duplicate_open;
@@ -2494,6 +2521,37 @@ EMBED_TABLE_STORAGE R2dSkeletonFoldNs r2d_skeleton_fold EMBED_UNUSED = {
     .revealed = r2d_skeleton_fold_revealed,
     .put = r2d_skeleton_fold_put,
     .stepped = r2d_skeleton_fold_stepped,
+};
+
+// The menu of the filters of the tree opened with `on`, or closed (skeleton_editor.c)
+void r2d_skeleton_tree_filter_opened(const R2dSkeletonEditorCfg *args);
+// The types of the bits `at` shown alone. With `adds`, they go where each of them shows, and else they join. The
+// filters go on
+void r2d_skeleton_tree_filter_picked(const R2dSkeletonEditorCfg *args);
+// A press on a button for the types of the bits `at`. They go where one of them shows, and else they join. With the
+// filters off, the press starts from all types
+void r2d_skeleton_tree_filter_pressed(const R2dSkeletonEditorCfg *args);
+// the filters turned on or off
+void r2d_skeleton_tree_filter_turned(const R2dSkeletonEditorCfg *args);
+// Reset of Spine: each type shows
+void r2d_skeleton_tree_filter_reset(const R2dSkeletonEditorCfg *args);
+
+// the filters of the tree
+typedef struct
+{
+    void (*opened)(const R2dSkeletonEditorCfg *args);
+    void (*picked)(const R2dSkeletonEditorCfg *args);
+    void (*pressed)(const R2dSkeletonEditorCfg *args);
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*reset)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonTreeFilterNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeFilterNs, opened, picked, pressed, turned, reset);
+EMBED_TABLE_STORAGE R2dSkeletonTreeFilterNs r2d_skeleton_tree_filter EMBED_UNUSED = {
+    .opened = r2d_skeleton_tree_filter_opened,
+    .picked = r2d_skeleton_tree_filter_picked,
+    .pressed = r2d_skeleton_tree_filter_pressed,
+    .turned = r2d_skeleton_tree_filter_turned,
+    .reset = r2d_skeleton_tree_filter_reset,
 };
 
 // A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two

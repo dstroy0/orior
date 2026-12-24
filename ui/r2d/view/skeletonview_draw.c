@@ -427,18 +427,18 @@ EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
     const R2dSkeletonTreeRow *const row = &args->shown->tree[args->at];
     const int one = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = 1);
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_ARROW);
-    for (unsigned int level = 0u; level < row->depth; level += 1u)
+    for (unsigned int level = 0u; level < row->indent; level += 1u)
     {
         const Rect over = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = level);
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                    .rect = (Rect){over.x + ((over.width - one) / 2), rect.y, one, rect.height},
                    .color = work->palette->line);
     }
-    if (row->parent == 0u)
+    if (row->leads == 0u)
     {
         return;
     }
-    const Rect box = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->depth);
+    const Rect box = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->indent);
     EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = work->raster, .x = box.x + ((box.width - side) / 2),
                .y = box.y + ((box.height - side) / 2), .side = side, .open = row->closed == 0u,
                .color = work->palette->text_2, .clip = work->rect);
@@ -474,7 +474,7 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
         }
         EMBED_CALL(skeletonview_row_guides_draw, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .at = at);
         const Rect arrow =
-            EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->depth);
+            EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->indent);
         const int name_x = EMBED_CALL(skeletonview_row_skin_draw, SkeletonviewCtx, .work = work, .shown = shown,
                                       .rect = rect, .at = at, .x = arrow.x + arrow.width);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = name_x,
@@ -589,6 +589,7 @@ void skeletonview_drawn(const WorkCfg *args)
     EMBED_CALL(skeletonview_duplicate_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_split_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_tree_edit_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_tree_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_resize_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_paste_draw, SkeletonviewCtx, .work = args, .laid = &laid);
 }

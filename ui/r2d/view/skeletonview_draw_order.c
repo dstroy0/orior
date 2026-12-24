@@ -13,7 +13,8 @@
 #define DRAWN_JUMP 5
 
 // The drag. It holds whether a press on a row is down, the row with its kind, the height of the press, and whether
-// the drag began. Last is the gap of the list under the pointer, 0 over the first `slot`, or REDDO2D_NONE
+// the drag began. Then comes the gap of the list under the pointer, 0 over the first `slot`, or REDDO2D_NONE. Last is 1
+// where the list is the slots of the hierarchy, which stand in the draw order while the filters take the bones out
 typedef struct
 {
     int held;
@@ -22,14 +23,28 @@ typedef struct
     int y;
     int moved;
     unsigned int gap;
+    int slots;
 } SkeletonviewDrawn;
 
 static SkeletonviewDrawn s_drawn = {.gap = REDDO2D_NONE};
 
 void skeletonview_drawn_pressed(const SkeletonviewCtx *args)
 {
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    const int slots = shown->tree[args->at].kind == REDDO2D_TREE_SLOT;
+    // the row of the same `slot` under Draw Order has its line too, and stands after it
+    unsigned int row = args->at;
+    while (slots && (row < shown->rows) &&
+           ((shown->tree[row].kind != REDDO2D_TREE_DRAWN) || (shown->tree[row].line != shown->tree[args->at].line)))
+    {
+        row += 1u;
+    }
+    if (row >= shown->rows)
+    {
+        return;
+    }
     s_drawn = (SkeletonviewDrawn){
-        .held = 1, .row = args->at, .kind = args->shown->tree[args->at].kind, .y = args->work->y, .gap = REDDO2D_NONE};
+        .held = 1, .row = row, .kind = shown->tree[row].kind, .y = args->work->y, .gap = REDDO2D_NONE, .slots = slots};
     skeletonview_tree_drag_begun();
 }
 
@@ -61,12 +76,24 @@ static unsigned int drawn_rows_found(const R2dSkeletonEditorShown *shown, unsign
     return end - first;
 }
 
-// the place among the rows on show of the first row of Draw Order
-static unsigned int drawn_place(const R2dSkeletonEditorShown *shown, unsigned int first)
+// The place among the rows on show of the gap `gap` of the list, whose first row is `first`. In a list of the slots of
+// the hierarchy, a gap stands over a `slot`, or after the rows of the last one
+static unsigned int drawn_place(const R2dSkeletonEditorShown *shown, unsigned int first, unsigned int gap)
 {
-    unsigned int place = 0u;
-    while ((place < shown->seen) && (shown->tree_seen[place] < first))
+    if (!s_drawn.slots)
     {
+        return EMBED_CALL(skeletonview_row_place, SkeletonviewCtx, .shown = shown, .at = first) + gap;
+    }
+    unsigned int over = 0u;
+    unsigned int place = 0u;
+    while ((place < shown->seen) && (shown->tree[shown->tree_seen[place]].kind != REDDO2D_TREE_GROUP))
+    {
+        const unsigned int slot = (shown->tree[shown->tree_seen[place]].kind == REDDO2D_TREE_SLOT) ? 1u : 0u;
+        if ((slot != 0u) && (over == gap))
+        {
+            return place;
+        }
+        over += slot;
         place += 1u;
     }
     return place;
@@ -86,7 +113,17 @@ static unsigned int drawn_gap_found(const SkeletonviewCtx *args)
     // the rows of the list are all on show together, and the pointer is inside the tree
     const long long over =
         (long long)laid->first + (long long)((args->work->y - laid->tree.y + (laid->row / 2)) / laid->row);
-    const long long gap = over - (long long)drawn_place(args->shown, first);
+    if (s_drawn.slots)
+    {
+        // each `slot` whose middle is over the pointer stands before the gap
+        unsigned int before = 0u;
+        while ((before < count) && ((long long)drawn_place(args->shown, first, before) < over))
+        {
+            before += 1u;
+        }
+        return before;
+    }
+    const long long gap = over - (long long)drawn_place(args->shown, first, 0u);
     return (gap < 0LL) ? 0u : ((gap > (long long)count) ? count : (unsigned int)gap);
 }
 
@@ -131,7 +168,7 @@ void skeletonview_drawn_draw(const SkeletonviewCtx *args)
         return;
     }
     // the rows on show of a tree are far inside an int, and a gap over the tree has a place below 0
-    const int place = (int)(drawn_place(args->shown, first) + s_drawn.gap) - (int)laid->first;
+    const int place = (int)drawn_place(args->shown, first, s_drawn.gap) - (int)laid->first;
     const int thick = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = DRAWN_LINE);
     const Rect line = {laid->tree.x, laid->tree.y + (place * laid->row) - (thick / 2), laid->tree.width, thick};
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,

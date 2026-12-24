@@ -269,9 +269,15 @@
 #define R2D_SKELETONVIEW_TREE_EDIT_OK 9u
 #define R2D_SKELETONVIEW_TREE_EDIT_PARTS 11u
 #define R2D_SKELETONVIEW_TREE_EDIT_WIDTH 260
-// the buttons at the top of the tree from R2D_SKELETONVIEW_TREE_BAR on: Expand, Collapse and Auto scroll
+// The buttons at the top of the tree from R2D_SKELETONVIEW_TREE_BAR on: Expand, Collapse and Auto scroll, then the
+// button of the menu of the filters. Last come the buttons that show or hide the bones, the slots and the attachments
 #define R2D_SKELETONVIEW_TREE_BAR 0x1580000u
-#define R2D_SKELETONVIEW_TREE_BAR_PARTS 3u
+#define R2D_SKELETONVIEW_TREE_BAR_FILTER 3u
+#define R2D_SKELETONVIEW_TREE_BAR_TYPES 4u
+#define R2D_SKELETONVIEW_TREE_BAR_PARTS 7u
+// the menu of the filters of the tree from R2D_SKELETONVIEW_TREE_FILTER on: each type of node, then Filter and Reset
+#define R2D_SKELETONVIEW_TREE_FILTER 0x15C0000u
+#define R2D_SKELETONVIEW_TREE_FILTER_WORDS 11u
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

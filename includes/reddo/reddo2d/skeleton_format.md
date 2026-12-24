@@ -985,6 +985,15 @@ scrolls to the selection at once. A right press on an annotation selects its nod
 collapses, and Alt with Right expands. Alt with Up and with Down select the row before and the row after
 (`skeletonview_tree_bar.c`).
 
+The button of the filters at the top of the tree opens a menu with the types of nodes. A press on a type shows that type
+alone, and with Ctrl or Shift it shows or hides the type. Reset shows each type. The button has a red ground while a filter takes
+a type out, and a right press on it turns the filters on or off. The buttons Bones, Slots and Attachments show or hide
+those nodes.
+
+A node that the filters take out leaves its rows in the tree. With the bones out, Draw Order goes, and the slots stand in
+the draw order, where a drag moves them. With an attachment out, a press on it in the viewport selects its `slot`
+(`skeletonview_tree_filter.c`).
+
 A drag of a row begins a quarter of a second after its press. While the pointer is over or under the tree, the tree
 scrolls that way. The wheel scrolls the tree in a drag too, and a right press closes or opens a row
 (`skeletonview_tree_drag.c`).

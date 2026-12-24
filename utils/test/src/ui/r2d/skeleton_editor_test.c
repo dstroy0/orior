@@ -5699,6 +5699,94 @@ static void paste_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// 1 where the rows of the hierarchy on show are `wanted`: the indent of each, its name and a blank
+static int tree_shows(const char *wanted)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    char text[CHECK_COPY];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    for (unsigned int at = 0u; (at < shown.seen) && (shown.tree[shown.tree_seen[at]].kind != REDDO2D_TREE_GROUP);
+         at += 1u)
+    {
+        mmgr_line_decimal(&line, shown.tree[shown.tree_seen[at]].indent, 1u);
+        mmgr_line_put(&line, shown.tree[shown.tree_seen[at]].name);
+        mmgr_line_ch(&line, ' ');
+    }
+    (void)mmgr_line_finish(&line);
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = wanted, .cap = CHECK_COPY);
+}
+
+// a press on the word `at` of the menu of the filters of the tree, with the modifier keys `mods`
+static void filter_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int at, unsigned int mods)
+{
+    (void)key_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_FILTER + at, 0, 0, mods, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// The filters of the tree. Each type of node leaves its rows, and the slots stand in the draw order with no bones
+static void tree_filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const unsigned int types = R2D_SKELETONVIEW_TREE_BAR_TYPES;
+    const unsigned int button = R2D_SKELETONVIEW_TREE_BAR + R2D_SKELETONVIEW_TREE_BAR_FILTER;
+    static const char s_whole[] = "0root 1left 2body 3body 2net 3net 1right 2plate 3plate 2zone 3zone ";
+    cli_check(tree_shows(s_whole) && !shown_read().tree_filtering, "with no filter the tree shows each node");
+    bar_pressed(work, frame, glyphs, types + 1u, 1u);
+    cli_check(tree_shows("0root 1left 2body 2net 1right 2plate 2zone ") && shown_read().tree_filtering,
+              "the button Slots takes the slots out, and their attachments move up");
+    bar_pressed(work, frame, glyphs, types + 1u, 1u);
+    bar_pressed(work, frame, glyphs, types + 2u, 1u);
+    const unsigned int body = tree_row_found(REDDO2D_TREE_SLOT, "body");
+    cli_check(tree_shows("0root 1left 2body 2net 1right 2plate 2zone ") && (shown_read().tree[body].leads == 0u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_BONE, "left")].leads == 1u),
+              "the button Attachments takes each type of attachment out, and a slot has no arrow then");
+    (void)arm_pressed(work, frame, glyphs, -6.6f, -2.6f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().picked_row == body, "a press on the image then selects its slot");
+    bar_pressed(work, frame, glyphs, types + 2u, 1u);
+    bar_pressed(work, frame, glyphs, types, 1u);
+    cli_check(tree_shows("0zone 1zone 0net 1net 0plate 1plate 0body 1body ") &&
+                  !tidy_seen(REDDO2D_TREE_GROUP, "Draw Order") && tidy_seen(REDDO2D_TREE_GROUP, "Skins"),
+              "with the bones out, the slots stand in the draw order and Draw Order goes");
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_SLOT, "zone", 0u);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_SLOT, "plate", MOD_SHIFT);
+    cli_check(tidy_led(REDDO2D_TREE_SLOT, "zone") && tidy_led(REDDO2D_TREE_SLOT, "net") &&
+                  tidy_led(REDDO2D_TREE_SLOT, "plate") && !tidy_led(REDDO2D_TREE_SLOT, "body"),
+              "Shift selects the rows between the two as they stand on show");
+    int from_x = 0;
+    int from_y = 0;
+    int to_x = 0;
+    int to_y = 0;
+    const unsigned int from = R2D_SKELETONVIEW_ROWS + body;
+    (void)part_found(work, frame, glyphs, from, &from_x, &from_y);
+    (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "net"), &to_x,
+                     &to_y);
+    (void)key_pressed(work, frame, glyphs, from, from_x, from_y, 0u, 1u);
+    platform_paused(DRAG_WAIT_MS);
+    (void)moved_to(work, frame, glyphs, to_x, to_y, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(view_holds(key, "slot root.left.net attachment net\nslot root.left.body attachment body\n"
+                              "slot root.right.zone attachment zone\n"),
+              "a drag of a slot there moves it in the draw order");
+    arm_undone(work, frame, glyphs, key);
+    bar_pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_BAR_FILTER, 1u);
+    const int opened = shown_read().tree_filter_open;
+    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTER_MESH, 0u);
+    const int alone = tree_shows("0net ");
+    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTER_BOUNDINGBOX, MOD_CONTROL);
+    cli_check(opened && alone && tree_shows("0zone 0net ") && shown_read().tree_filter_open,
+              "a press in the menu shows one type alone, and with Ctrl it adds a type");
+    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTERS, 0u);
+    const int off = tree_shows(s_whole);
+    (void)tidy_right_pressed(work, frame, glyphs, button);
+    const int on = tree_shows("0zone 0net ");
+    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTERS + 1u, 0u);
+    cli_check(off && on && tree_shows(s_whole),
+              "Filter and a right press on the button turn the filters, and Reset shows each type");
+    (void)tidy_right_pressed(work, frame, glyphs, button);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "root", 0u);
+    cli_check(!shown_read().tree_filter_open && !shown_read().tree_filtering, "a press outside the menu closes it");
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -5744,6 +5832,9 @@ static void items_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/shelf.skeleton", .joined = path);
     (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked(path, s_shelf, 1ULL);
+    (void)editor_stepped(key, path);
+    tree_filter_checked(work, frame, glyphs, key);
     baked(path, s_shelf, 1ULL);
     (void)editor_stepped(key, path);
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,

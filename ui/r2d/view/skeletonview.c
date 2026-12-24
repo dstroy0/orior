@@ -85,6 +85,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_split_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_tree_edit_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_tree_bar_laid, SkeletonviewCtx, .work = work, .laid_out = laid);
+    EMBED_CALL(skeletonview_tree_filter_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_resize_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paste_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_options_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -121,6 +122,7 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_bone_pane_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_tree_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_tree_bar_hit, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return 1;
@@ -144,10 +146,10 @@ static int skeletonview_hit(const WorkCfg *args)
         const unsigned int row = (place < shown.seen) ? shown.tree_seen[place] : shown.rows;
         // the row is on show, and its place is far inside an int
         const Rect rect = {laid.tree.x, laid.tree.y + ((int)down * laid.row), laid.tree.width, laid.row};
-        if ((row < shown.rows) && (shown.tree[row].parent != 0u) &&
+        if ((row < shown.rows) && (shown.tree[row].leads != 0u) &&
             EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                        .rect = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = args, .rect = rect,
-                                          .at = shown.tree[row].depth),
+                                          .at = shown.tree[row].indent),
                        .x = args->x, .y = args->y))
         {
             *args->index_out = R2D_SKELETONVIEW_ROW_ARROWS + row;
@@ -294,7 +296,13 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return edited;
     }
-    const unsigned int barred = EMBED_CALL(skeletonview_tree_bar_press, SkeletonviewCtx, .work = args);
+    const unsigned int picking =
+        EMBED_CALL(skeletonview_tree_filter_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (picking != WORK_PASSED)
+    {
+        return picking;
+    }
+    const unsigned int barred = EMBED_CALL(skeletonview_tree_bar_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (barred != WORK_PASSED)
     {
         return barred;

@@ -115,6 +115,10 @@ typedef struct
     unsigned int *tree_shapes;
     unsigned int *tree_places;
     unsigned int *tree_seen;
+    // the bits of the types that the filters of the tree take out, whether they are on, and whether their menu is open
+    unsigned int tree_filter_out;
+    int tree_filtering;
+    int tree_filter_open;
     unsigned int seen;
     // the skins that a press on a skin icon opened, a bit for each place
     unsigned long long skins_opened;
@@ -742,6 +746,8 @@ static void skeleton_editor_sheet_viewed(float *from_out, float *across_out);
 // The columns of the Dopesheet moved so that the frame on show stands at its left edge where it stands outside them.
 // Only while Current is on (skeleton_editor.c)
 static void skeleton_editor_sheet_current_kept(void);
+// the bits of the types that the filters of the tree take out now
+static unsigned int tree_filter_bits(void);
 // 1 where the view setting `at` of the Dopesheet is on, R2D_SKELETON_SETTING_*. The editor keeps the settings that
 // differ from their first state (skeleton_editor.c)
 static int skeleton_editor_setting_on(unsigned int at);
@@ -1757,6 +1763,9 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .rows = editor->rows,
         .tree_seen = editor->tree_seen,
         .seen = editor->seen,
+        .tree_filter = R2D_SKELETON_TREE_FILTER_ALL & ~tree_filter_bits(),
+        .tree_filtering = editor->tree_filtering,
+        .tree_filter_open = editor->tree_filter_open,
         .mode = editor->mode,
         .span = &editor->span,
         .at = editor->at,
@@ -11142,18 +11151,86 @@ static unsigned int fold_held(const SkeletonFolds *folds, unsigned long long id)
     return (unsigned int)((low < folds->count) && (folds->ids[low] == id));
 }
 
-// The rows on show listed again. A row under a closed row is not on show
-static void fold_seen_listed(void)
+// The filter that takes the row `row` of the hierarchy out, or R2D_SKELETON_TREE_FILTERS for none
+static unsigned int tree_filter_of(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row)
+{
+    // the filter of each type of attachment, in the order of REDDO2D_ATTACHMENT_REGION
+    static const unsigned int s_filters[REDDO2D_ATTACHMENT_PLACEHOLDER + 1u] = {
+        [REDDO2D_ATTACHMENT_REGION] = R2D_SKELETON_TREE_FILTER_REGION,
+        [REDDO2D_ATTACHMENT_BOUNDINGBOX] = R2D_SKELETON_TREE_FILTER_BOUNDINGBOX,
+        [REDDO2D_ATTACHMENT_POINT] = R2D_SKELETON_TREE_FILTER_POINT,
+        [REDDO2D_ATTACHMENT_CLIPPING] = R2D_SKELETON_TREE_FILTER_CLIPPING,
+        [REDDO2D_ATTACHMENT_MESH] = R2D_SKELETON_TREE_FILTER_MESH,
+        [REDDO2D_ATTACHMENT_LINKEDMESH] = R2D_SKELETON_TREE_FILTER_MESH,
+        [REDDO2D_ATTACHMENT_PATH] = R2D_SKELETON_TREE_FILTER_PATH,
+        [REDDO2D_ATTACHMENT_PLACEHOLDER] = R2D_SKELETON_TREE_FILTER_PLACEHOLDERS};
+    if ((row->kind == REDDO2D_TREE_ATTACHMENT) && (row->place < skeleton->count.attachments) &&
+        (skeleton->attachments[row->place].type <= REDDO2D_ATTACHMENT_PLACEHOLDER))
+    {
+        return s_filters[skeleton->attachments[row->place].type];
+    }
+    const int placeholder = (row->kind == REDDO2D_TREE_PLACEHOLDER) || (row->kind == REDDO2D_TREE_VACANT);
+    const unsigned int other = placeholder ? R2D_SKELETON_TREE_FILTER_PLACEHOLDERS : R2D_SKELETON_TREE_FILTERS;
+    const unsigned int slot = (row->kind == REDDO2D_TREE_SLOT) ? R2D_SKELETON_TREE_FILTER_SLOTS : other;
+    return (row->kind == REDDO2D_TREE_BONE) ? R2D_SKELETON_TREE_FILTER_BONES : slot;
+}
+
+static unsigned int tree_filter_bits(void)
+{
+    return s_skeleton_editor.tree_filtering ? s_skeleton_editor.tree_filter_out : 0u;
+}
+
+// 1 where the filters take the bones out. The slots then stand in the draw order, and Draw Order goes
+static int tree_filter_boneless(void)
+{
+    return ((tree_filter_bits() >> R2D_SKELETON_TREE_FILTER_BONES) & 1u) != 0u;
+}
+
+// The rows that the filters take out, with the indent of each other row, and whether a row under it can show
+static void fold_rows_filtered(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int bits = tree_filter_bits();
+    const int boneless = tree_filter_boneless();
+    // for each depth, the count of the rows over it that are out
+    unsigned int lost[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0u};
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        R2dSkeletonTreeRow *const row = &editor->tree[at];
+        const unsigned int depth =
+            (row->depth <= R2D_SKELETON_EDITOR_TREE_DEEPEST) ? row->depth : R2D_SKELETON_EDITOR_TREE_DEEPEST;
+        const int ordered = (row->kind == REDDO2D_TREE_DRAWN) ||
+                            ((row->kind == REDDO2D_TREE_GROUP) && (editor->tree_places[at] == REDDO2D_TREE_DRAW_ORDER));
+        // the bit R2D_SKELETON_TREE_FILTERS is in no filter. Thus a row with no type stays
+        row->out = ((bits >> row->filter) & 1u) | (unsigned int)(boneless && ordered);
+        row->indent = depth - lost[depth];
+        lost[depth + 1u] = lost[depth] + row->out;
+    }
+    // for each depth, 1 where a row at it shows between here and the last row over it
+    unsigned int below[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0u};
+    for (unsigned int at = editor->rows; at > 0u; at -= 1u)
+    {
+        R2dSkeletonTreeRow *const row = &editor->tree[at - 1u];
+        const unsigned int depth =
+            (row->depth <= R2D_SKELETON_EDITOR_TREE_DEEPEST) ? row->depth : R2D_SKELETON_EDITOR_TREE_DEEPEST;
+        row->leads = below[depth + 1u];
+        below[depth] |= below[depth + 1u] | (row->out ^ 1u);
+        below[depth + 1u] = 0u;
+    }
+}
+
+// The rows on show from the row `from` to the row before `to` put on the list. A row under a closed row is not on show,
+// and a closed row that is out hides none
+static void fold_rows_listed(unsigned int from, unsigned int to)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     // the depth of the closed row that hides the rows after it, and a depth past each row for none
     unsigned int hiding = REDDO2D_NONE;
-    editor->seen = 0u;
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    for (unsigned int at = from; at < to; at += 1u)
     {
         const R2dSkeletonTreeRow *const row = &editor->tree[at];
         hiding = (row->depth <= hiding) ? REDDO2D_NONE : hiding;
-        if (hiding != REDDO2D_NONE)
+        if ((hiding != REDDO2D_NONE) || (row->out != 0u))
         {
             continue;
         }
@@ -11161,6 +11238,112 @@ static void fold_seen_listed(void)
         editor->seen += 1u;
         hiding = (row->closed != 0u) ? row->depth : REDDO2D_NONE;
     }
+}
+
+// The rows on show listed again. With no bones, each `slot` stands with the rows under it in the draw order, the one in
+// front first. The groups follow
+static void fold_seen_listed(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    fold_rows_filtered();
+    editor->seen = 0u;
+    if (!tree_filter_boneless())
+    {
+        fold_rows_listed(0u, editor->rows);
+        return;
+    }
+    // the row of each `slot` in the hierarchy, and then the first group
+    unsigned int slots[REDDO2D_SLOTS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = slots, .val = 0xff, .bytes = sizeof(slots));
+    unsigned int groups = 0u;
+    while ((groups < editor->rows) && (editor->tree[groups].kind != REDDO2D_TREE_GROUP))
+    {
+        const unsigned int place = editor->tree_places[groups];
+        if ((editor->tree[groups].kind == REDDO2D_TREE_SLOT) && (place < REDDO2D_SLOTS))
+        {
+            slots[place] = groups;
+        }
+        groups += 1u;
+    }
+    for (unsigned int at = groups; at < editor->rows; at += 1u)
+    {
+        const unsigned int place = editor->tree_places[at];
+        const unsigned int row =
+            ((editor->tree[at].kind == REDDO2D_TREE_DRAWN) && (place < REDDO2D_SLOTS)) ? slots[place] : REDDO2D_NONE;
+        if (row == REDDO2D_NONE)
+        {
+            continue;
+        }
+        unsigned int end = row + 1u;
+        while ((end < groups) && (editor->tree[end].depth > editor->tree[row].depth))
+        {
+            end += 1u;
+        }
+        fold_rows_listed(row, end);
+    }
+    fold_rows_listed(groups, editor->rows);
+}
+
+// The place of the row `row` among the rows on show. A row that is not on show has the place of the next row after it
+static unsigned int fold_place(unsigned int row)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    unsigned int place = 0u;
+    while ((place < editor->seen) && (editor->tree_seen[place] != row))
+    {
+        place += 1u;
+    }
+    if (place < editor->seen)
+    {
+        return place;
+    }
+    place = 0u;
+    while ((place < editor->seen) && (editor->tree_seen[place] < row))
+    {
+        place += 1u;
+    }
+    return place;
+}
+
+void r2d_skeleton_tree_filter_opened(const R2dSkeletonEditorCfg *args)
+{
+    s_skeleton_editor.tree_filter_open = args->on != 0;
+}
+
+void r2d_skeleton_tree_filter_picked(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int bits = args->at & R2D_SKELETON_TREE_FILTER_ALL;
+    const unsigned int shows = R2D_SKELETON_TREE_FILTER_ALL & ~editor->tree_filter_out;
+    const unsigned int whole = ((shows & bits) == bits) ? (shows & ~bits) : (shows | bits);
+    editor->tree_filter_out = R2D_SKELETON_TREE_FILTER_ALL & ~(args->adds ? whole : bits);
+    editor->tree_filtering = 1;
+    fold_seen_listed();
+}
+
+void r2d_skeleton_tree_filter_pressed(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int bits = args->at & R2D_SKELETON_TREE_FILTER_ALL;
+    const unsigned int shows = R2D_SKELETON_TREE_FILTER_ALL & ~tree_filter_bits();
+    editor->tree_filter_out =
+        R2D_SKELETON_TREE_FILTER_ALL & ~(((shows & bits) != 0u) ? (shows & ~bits) : (shows | bits));
+    editor->tree_filtering = 1;
+    fold_seen_listed();
+}
+
+void r2d_skeleton_tree_filter_turned(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    s_skeleton_editor.tree_filtering = !s_skeleton_editor.tree_filtering;
+    fold_seen_listed();
+}
+
+void r2d_skeleton_tree_filter_reset(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    s_skeleton_editor.tree_filter_out = 0u;
+    fold_seen_listed();
 }
 
 static void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden,
@@ -11258,11 +11441,7 @@ unsigned int r2d_skeleton_fold_stepped(const R2dSkeletonEditorCfg *args)
         return (editor->seen != 0u) ? editor->tree_seen[0] : REDDO2D_NONE;
     }
     // the count of the rows on show before the lead row. The row after them is the lead row, or it is not on show
-    unsigned int before = 0u;
-    while ((before < editor->seen) && (editor->tree_seen[before] < lead))
-    {
-        before += 1u;
-    }
+    const unsigned int before = fold_place(lead);
     if (args->on == 0)
     {
         return (before != 0u) ? editor->tree_seen[before - 1u] : REDDO2D_NONE;
@@ -11291,16 +11470,11 @@ unsigned int r2d_skeleton_fold_revealed(const R2dSkeletonEditorCfg *args)
     {
         R2dSkeletonTreeRow *const over = &editor->tree[at - 1u];
         const int parent = over->depth < depth;
-        over->closed = parent ? 0u : over->closed;
+        over->closed = (parent && (over->out == 0u)) ? 0u : over->closed;
         depth = parent ? over->depth : depth;
     }
     fold_seen_listed();
-    unsigned int place = 0u;
-    while ((place < editor->seen) && (editor->tree_seen[place] < row))
-    {
-        place += 1u;
-    }
-    return place;
+    return (editor->tree[row].out == 0u) ? fold_place(row) : REDDO2D_NONE;
 }
 
 // The Graph of the skeleton editor, as Spine shows it beside the Dopesheet. The Graph shows
@@ -16001,16 +16175,21 @@ unsigned int r2d_skeleton_tree_ranged(const R2dSkeletonEditorCfg *args)
         s_constraint_picks.picks = 0ULL;
     }
     const unsigned int from = (lead < editor->rows) ? lead : args->at;
-    const unsigned int first = (from < args->at) ? from : args->at;
-    const unsigned int last = (from < args->at) ? args->at : from;
+    // the range goes over the rows as they stand on show
+    const unsigned int from_place = fold_place(from);
+    const unsigned int at_place = fold_place(args->at);
+    const unsigned int first = (from_place < at_place) ? from_place : at_place;
+    const unsigned int last = (from_place < at_place) ? at_place : from_place;
+    // the place of a lead row that is not on show is that of the next row, which stands past the end of the range
+    const int past =
+        (last == from_place) && (last != first) && ((last >= editor->seen) || (editor->tree_seen[last] != from));
     // a closed arrow can hide the lead row, and it stays in the selection
     nodes[0] = tree_row_node(from);
     unsigned int count = 1u;
-    for (unsigned int at = 0u; at < editor->seen; at += 1u)
+    for (unsigned int at = first; (at < editor->seen) && ((at < last) || ((at == last) && !past)); at += 1u)
     {
-        const unsigned int row = editor->tree_seen[at];
-        nodes[count] = tree_row_node(row);
-        count += ((row >= first) && (row <= last) && (nodes[count] != REDDO2D_NONE)) ? 1u : 0u;
+        nodes[count] = tree_row_node(editor->tree_seen[at]);
+        count += (nodes[count] != REDDO2D_NONE) ? 1u : 0u;
     }
     skeleton_editor_nodes_put(nodes, skeleton_editor_lines_sorted(nodes, count), 1);
     g_platform_guard->buf_release(nodes, g_skeleton_owner);
@@ -21665,6 +21844,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         R2dSkeletonTreeRow *const row = &editor->tree[at];
         row->kind = rows[at].kind;
         row->depth = rows[at].depth;
+        row->filter = in_skin ? R2D_SKELETON_TREE_FILTERS : tree_filter_of(skeleton, &rows[at]);
         row->bone = (rows[at].kind == REDDO2D_TREE_BONE) ? rows[at].place : REDDO2D_NONE;
         row->line = rows[at].line;
         row->key_state = R2D_SKELETON_EDITOR_KEY_OFF;

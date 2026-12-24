@@ -104,6 +104,17 @@ unsigned int skeletonview_viewport_boxed(const SkeletonviewCtx *args)
 static unsigned int bones_item_pressed(const SkeletonviewCtx *args, SkeletonviewPlace place, unsigned long long line,
                                        int adds)
 {
+    // the `slot` takes the press where the filters of the tree take the attachment out
+    const unsigned int slot =
+        EMBED_CALL(skeletonview_tree_filter_slot, SkeletonviewCtx, .shown = args->shown, .line = line);
+    if (slot != REDDO2D_NONE)
+    {
+        const unsigned int answer = EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .work = args->work,
+                                               .shown = args->shown, .laid = args->laid, .at = slot);
+        // a drag in the viewport moves no row
+        skeletonview_drawn_dropped();
+        return answer;
+    }
     if (bones_line_picked(args->shown, line, adds) == 0ULL)
     {
         return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args->work);

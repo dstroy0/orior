@@ -159,6 +159,8 @@ typedef struct
     Rect split_parts[R2D_SKELETONVIEW_SPLIT_PARTS];
     Rect tree_buttons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT];
     Rect tree_bar[R2D_SKELETONVIEW_TREE_BAR_PARTS];
+    Rect tree_menu;
+    Rect tree_filters[R2D_SKELETONVIEW_TREE_FILTER_WORDS];
     Rect tree_edit_parts[R2D_SKELETONVIEW_TREE_EDIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -830,6 +832,16 @@ unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args);
 void skeletonview_tree_bar_draw(const SkeletonviewCtx *args);
 // the row of the cursor shown as skeletonview_row_revealed shows it, while Auto scroll is on (skeletonview_tree_bar.c)
 void skeletonview_row_followed(const SkeletonviewCtx *args);
+// The menu of the filters of the tree laid out (skeletonview_tree_filter.c). The next two find its part under the
+// pointer and take a press, and a press outside closes the menu. Then the tree follows the selection after a change of
+// the filters. `slot` gives the row of the `slot` of the attachment at the line `line` where the filters take the
+// attachment out, or REDDO2D_NONE. Last comes the draw
+void skeletonview_tree_filter_laid(const SkeletonviewCtx *args);
+int skeletonview_tree_filter_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_filter_press(const SkeletonviewCtx *args);
+void skeletonview_tree_filtered(const SkeletonviewCtx *args);
+unsigned int skeletonview_tree_filter_slot(const SkeletonviewCtx *args);
+void skeletonview_tree_filter_draw(const SkeletonviewCtx *args);
 // The time and the scroll of a drag in the tree (skeletonview_tree_drag.c). The first two begin it at a press on a row,
 // and end it. The next one is 1 once the drag can begin. `followed` takes each move,
 // with whether the drag began in `at`, and in `start` whether the pointer went far enough. It scrolls the tree. The
@@ -865,6 +877,21 @@ int skeletonview_parent_moved(const SkeletonviewCtx *args);
 int skeletonview_parent_released(const SkeletonviewCtx *args);
 unsigned int skeletonview_parent_viewport_press(const SkeletonviewCtx *args);
 void skeletonview_parent_draw(const SkeletonviewCtx *args);
+// The place of the row `at` among the rows of the tree on show. A row that is not on show has the place of the next
+// one after it
+EMBED_INLINE unsigned int skeletonview_row_place(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    unsigned int found = shown->seen;
+    unsigned int before = 0u;
+    for (unsigned int place = shown->seen; place > 0u; place -= 1u)
+    {
+        found = (shown->tree_seen[place - 1u] == args->at) ? (place - 1u) : found;
+        before += (shown->tree_seen[place - 1u] < args->at) ? 1u : 0u;
+    }
+    return (found < shown->seen) ? found : before;
+}
+
 // the row at the place `at` among the rows of the tree on show, from the first row in view
 EMBED_INLINE Rect skeletonview_row_rect(const SkeletonviewCtx *args)
 {

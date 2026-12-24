@@ -383,7 +383,10 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     }
     const int ordered =
         (over != row) && (shown->tree[over].kind == REDDO2D_TREE_GROUP) && (shown->mode == R2D_SKELETON_EDITOR_SETUP);
-    if ((shown->tree[row].kind == REDDO2D_TREE_DRAWN) || ordered)
+    // with the bones out, the slots stand in the draw order
+    const int layered = (shown->tree[row].kind == REDDO2D_TREE_SLOT) &&
+                        (((shown->tree_filter >> R2D_SKELETON_TREE_FILTER_BONES) & 1u) == 0u);
+    if ((shown->tree[row].kind == REDDO2D_TREE_DRAWN) || ordered || layered)
     {
         EMBED_CALL(skeletonview_drawn_pressed, SkeletonviewCtx, .work = args->work, .shown = shown, .at = row);
     }
@@ -432,9 +435,17 @@ int skeletonview_row_skin_draw(const SkeletonviewCtx *args)
     const int pads =
         2 * EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_PAD);
     const int skinned = row->skin[0] != '\0';
-    const char *const texts[3] = {row->skin, "/", "..."};
-    const int shown[3] = {skinned, skinned, row->hidden != 0u};
-    for (unsigned int at = 0u; at < 3u; at += 1u)
+    // the name of a skin placeholder that the filters take out stands before its attachment
+    unsigned int over = args->at;
+    while ((over > 0u) && (args->shown->tree[over].depth >= row->depth))
+    {
+        over -= 1u;
+    }
+    const R2dSkeletonTreeRow *const holder = &args->shown->tree[over];
+    const int held = (holder->kind == REDDO2D_TREE_PLACEHOLDER) && (holder->out != 0u);
+    const char *const texts[5] = {holder->name, ":", row->skin, "/", "..."};
+    const int shown[5] = {held, held, skinned, skinned, row->hidden != 0u};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         if (!shown[at])
         {
