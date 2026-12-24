@@ -626,6 +626,20 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
 // Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. On the
 // visibility dot of a bone it takes each dot under it too. In the viewport it holds the viewport for a pan
 // (skeletonview_camera.c). Elsewhere the view passes it
+// With Double click shortcuts off, the second press of a double press is one more press
+static unsigned int skeletonview_press_counted(const WorkCfg *args)
+{
+    if (args->clicks < 2u)
+    {
+        return skeletonview_press(args);
+    }
+    R2dSkeletonEditorShown shown;
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
+    WorkCfg once = *args;
+    once.clicks = shown.view_settings[R2D_SKELETON_SETTING_DOUBLE] ? args->clicks : 1u;
+    return skeletonview_press(&once);
+}
+
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     if (args->index == R2D_SKELETONVIEW_FILTERING)
@@ -731,7 +745,7 @@ const WorkTable r2d_skeletonview_table = {
     .name = "skeleton",
     .draw = skeletonview_drawn,
     .hit = skeletonview_hit,
-    .press = skeletonview_press,
+    .press = skeletonview_press_counted,
     .wheel = skeletonview_wheel,
     .key = skeletonview_key,
     .text = skeletonview_text_typed,

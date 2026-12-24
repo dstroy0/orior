@@ -850,6 +850,10 @@ press does nothing.
 Remove takes a bone or a constraint out of the skin of its row. After a press on a skin icon, Remove takes it out of
 each opened skin. Remove shows with no active skin too.
 
+A name of the tree can start with the name of the skeleton and a slash. With Hide skeleton names on, an ellipsis shows
+in their place. With Delete confirmation off, Delete asks nothing, and Shift with Delete still asks. With Double click
+shortcuts off, a double press is two presses in the whole editor.
+
 With the view setting Hide skin names on, a name of the tree can start with the name of the active skin and a slash. An
 ellipsis then stands in their place, as in Spine: `girl/head` shows as `...head` while the skin `girl` is active. The
 setting starts off.

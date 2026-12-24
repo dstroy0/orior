@@ -491,7 +491,8 @@ static void r2d_strip_checked(R2d *r2d)
               "Dopesheet puts the Dopesheet at the foot");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PLAY) && (r2d->shown.playing != 0), "Play plays the animation");
     r2d_drawn_here(r2d);
-    cli_check(r2d->chrome.side_menu.panes->right == (int)R2D_TOOL_PLAY, "the strip lights Play while the animation plays");
+    cli_check(r2d->chrome.side_menu.panes->right == (int)R2D_TOOL_PLAY,
+              "the strip lights Play while the animation plays");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PLAY) && (r2d->shown.playing == 0), "Play again stops the play");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_SETUP) && (r2d->shown.mode == R2D_SKELETON_EDITOR_SETUP),
               "Setup puts the editor in setup mode");
@@ -730,6 +731,9 @@ static void r2d_preferences_checked(R2d *r2d)
     r2d_viewed(r2d);
     cli_check(r2d_row_at(r2d, "spine.toolbar", "on") && r2d_row_at(r2d, "spine.sync", "off") &&
                   r2d_row_at(r2d, "spine.hide-viewport-skin-bones", "on") &&
+                  r2d_row_at(r2d, "spine.hide-skeleton-names", "off") &&
+                  r2d_row_at(r2d, "spine.delete-confirmation", "on") &&
+                  r2d_row_at(r2d, "spine.double-click-shortcuts", "on") &&
                   r2d->shown.view_settings[R2D_SKELETON_SETTING_TOOLBAR] &&
                   !r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
               "with no setting saved, the rows of Preferences show the state that the editor starts with");

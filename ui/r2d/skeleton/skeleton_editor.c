@@ -1808,7 +1808,10 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_NAMES),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_TREE_SKIN),
-                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN)},
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKELETON_NAMES),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_CONFIRM),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_DOUBLE)},
         .bones_shown = s_skeleton_editor.bones_viewed,
         .field_open = s_skeleton_editor.field_open,
         .field = s_skeleton_editor.field,
@@ -21528,6 +21531,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         (skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_NAMES) && (skin != REDDO2D_NONE))
             ? skeleton->skins[skin].name
             : "";
+    const char *const hidden_skeleton =
+        skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKELETON_NAMES) ? skeleton->name : "";
     // the rows under a skin follow its row, deeper than it
     int in_skin = 0;
     Reddo2dWarnings warnings;
@@ -21592,7 +21597,9 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         editor->tree_shapes[at] = deforms ? skeleton_editor_keyer(skeleton, rows[at].place) : REDDO2D_NONE;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
                    .src = tree_name_shown(skeleton, &rows[at], editor->skin_plain), .cap = REDDO2D_CHAIN_BYTES);
-        row->hidden = tree_name_hidden(row->name, hidden_skin);
+        // the name of the skin can stand after the name of the skeleton
+        const unsigned int skeletal = tree_name_hidden(row->name, hidden_skeleton);
+        row->hidden = skeletal + tree_name_hidden(row->name + skeletal, hidden_skin);
         skeleton_editor_link_found(at);
         tree_noted(skeleton, &rows[at], in_skin, row);
         tree_warned(skeleton, &warnings, &rows[at], row);

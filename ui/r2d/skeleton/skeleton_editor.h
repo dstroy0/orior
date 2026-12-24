@@ -119,8 +119,11 @@ typedef struct
 #define R2D_SKELETON_EDITOR_FOOT 2u
 
 // The view settings, as Spine names them. Those of the Dopesheet are Toolbar, Rows and Sync. Those of the tree are Show
-// all skin attachments, Hide skin names, Hide skin bones and constraints, and Hide viewport skin bones. Then come their
-// count, and their first state with a bit for each that is on. Toolbar, Rows and Hide viewport skin bones start on
+// all skin attachments, Hide skin names, Hide skin bones and constraints, Hide viewport skin bones, and Hide skeleton
+// names. Delete confirmation and Double click shortcuts are those of the whole editor.
+//
+// Then come their count, and their first state with a bit for each that is on. Toolbar, Rows, Hide viewport skin bones,
+// Delete confirmation and Double click shortcuts start on
 #define R2D_SKELETON_SETTING_TOOLBAR 0u
 #define R2D_SKELETON_SETTING_ROWS 1u
 #define R2D_SKELETON_SETTING_SYNC 2u
@@ -128,8 +131,11 @@ typedef struct
 #define R2D_SKELETON_SETTING_SKIN_NAMES 4u
 #define R2D_SKELETON_SETTING_TREE_SKIN 5u
 #define R2D_SKELETON_SETTING_VIEWPORT_SKIN 6u
-#define R2D_SKELETON_SETTINGS 7u
-#define R2D_SKELETON_SETTINGS_FIRST 0x43u
+#define R2D_SKELETON_SETTING_SKELETON_NAMES 7u
+#define R2D_SKELETON_SETTING_CONFIRM 8u
+#define R2D_SKELETON_SETTING_DOUBLE 9u
+#define R2D_SKELETON_SETTINGS 10u
+#define R2D_SKELETON_SETTINGS_FIRST 0x343u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u

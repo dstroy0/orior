@@ -4777,6 +4777,11 @@ static const char s_tidy[] = "skeleton tidy\n"
                              "slot root.arm.sleeve\n"
                              "event step\n"
                              "event jump\n"
+                             "skin default\n"
+                             "attachment root.arm.sleeve.tidy/cuff region\n"
+                             "rect 0 0 4 4 color ff0000ff\n"
+                             "end\n"
+                             "end\n"
                              "animation wave\n"
                              "time 0\n"
                              "root.arm.rotate(deg 0)\n"
@@ -4848,6 +4853,44 @@ static void clean_up_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
     arm_undone(work, frame, glyphs, key);
 }
 
+// the settings Delete confirmation, Double click shortcuts and Hide skeleton names
+static void tree_settings_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_CONFIRM, .on = 0);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 0u);
+    cli_check((key_typed(work, frame, glyphs, "Shift+Delete") == (int)WORK_TAKEN) &&
+                  loom_asks(R2D_SKELETON_TREE_DELETE, "step") && view_holds(key, "event step\n"),
+              "with Delete confirmation off, Shift with Delete asks");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check((key_typed(work, frame, glyphs, "Delete") == (int)WORK_EDITED) && loom_closed() &&
+                  !view_holds(key, "event step\n"),
+              "Delete then deletes the node with no question");
+    arm_undone(work, frame, glyphs, key);
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_CONFIRM, .on = 1);
+    (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 0u);
+    (void)key_typed(work, frame, glyphs, "Delete");
+    cli_check(loom_asks(R2D_SKELETON_TREE_DELETE, "step") && view_holds(key, s_tidy),
+              "with Delete confirmation on, Delete asks");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_DOUBLE, .on = 0);
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", 2u);
+    const int once = loom_closed() && (shown_read().picked_row == tree_row_found(REDDO2D_TREE_EVENT, "jump"));
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_DOUBLE, .on = 1);
+    (void)loom_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", 2u);
+    cli_check(once && loom_asks(R2D_SKELETON_TREE_RENAME, "jump"),
+              "a double press renames a node with Double click shortcuts on alone");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    const unsigned int cuff = tree_row_found(REDDO2D_TREE_ATTACHMENT, "tidy/cuff");
+    const int whole = (cuff < shown_read().rows) && (shown_read().tree[cuff].hidden == 0u);
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKELETON_NAMES,
+               .on = 1);
+    cli_check(whole && (shown_read().tree[cuff].hidden == 5u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_EVENT, "step")].hidden == 0u),
+              "Hide skeleton names leaves the name of the skeleton and its slash out of the name of the attachment");
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKELETON_NAMES,
+               .on = 0);
+}
+
 static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
     file_written("skel/tidy.skeleton", s_tidy);
@@ -4857,6 +4900,7 @@ static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     baked("skel/tidy.skeleton", s_tidy, 1ULL);
     (void)editor_stepped(key, "skel/tidy.skeleton");
     clean_up_checked(work, frame, glyphs, key);
+    tree_settings_checked(work, frame, glyphs, key);
     (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "step", 0u);
     (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_EVENT, "jump", MOD_CONTROL);
     (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "leg", MOD_CONTROL);

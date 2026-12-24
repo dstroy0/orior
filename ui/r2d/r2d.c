@@ -2131,8 +2131,8 @@ static void r2d_tools_lit(const R2dCfg *args)
     }
     strip->panes->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
     strip->panes->foot = (shown->mode != R2D_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
-                  : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
-                                                               : (int)R2D_TOOL_DOPESHEET;
+                         : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
+                                                                      : (int)R2D_TOOL_DOPESHEET;
     strip->panes->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
     strip->window_lit =
         ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) | (preferring ? (1u << R2D_TOOL_PREFERENCES) : 0u);
@@ -2473,7 +2473,10 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.show-all-skin-attachments",
                                                                 "spine.hide-skin-names",
                                                                 "spine.hide-skin-bones",
-                                                                "spine.hide-viewport-skin-bones"};
+                                                                "spine.hide-viewport-skin-bones",
+                                                                "spine.hide-skeleton-names",
+                                                                "spine.delete-confirmation",
+                                                                "spine.double-click-shortcuts"};
 
 // the view setting whose key is `key`, and R2D_SKELETON_SETTINGS where none is
 static unsigned int r2d_spine_setting(const char *key)

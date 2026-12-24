@@ -6,13 +6,19 @@
 //
 // Each edit opens a pane in the middle of the viewport. The title and the name of the node stand in its top row. Rename
 // has the field of the new name under it, and Delete has a line for what else goes. Then come the options that the
-// nodes have a use for, then OK and Cancel. A duplicate with no option needs no pane.
+// nodes have a use for, then OK and Cancel. A duplicate with no option needs no pane. Delete needs none while Delete
+// confirmation is off, and Shift then shows the pane.
 //
 // A press on an option turns it on or off, and an option is lit while it is on. OK or Enter makes the change. Cancel or
 // Escape closes the pane
 #include "skeletonview_internal.h"
 
+#include "../../../includes/window/input_event.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+
+// the keys of the edits, and the one that shows the pane of Delete while Delete confirmation is off
+#define TREE_EDIT_KEYS 5u
+#define TREE_EDIT_ASKED "Shift+Delete"
 
 // the icons of the buttons and the titles of the panes, in the order of R2D_SKELETON_TREE_DUPLICATE
 static const char *const s_tree_icons[R2D_SKELETONVIEW_TREE_BUTTON_COUNT] = {"copy", "pencil", "trash"};
@@ -178,7 +184,14 @@ unsigned int skeletonview_tree_edit_begun(const SkeletonviewCtx *args)
     const int opened = EMBED_CALL(r2d_skeleton_tree.opened, R2dSkeletonEditorCfg, .key = key, .at = args->at);
     R2dSkeletonEditorShown shown;
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-    const int asks = (shown.tree_edit.action != R2D_SKELETON_TREE_DUPLICATE) || (shown.tree_edit.offers != 0u);
+    const char *const name = args->work->name;
+    const int asked =
+        ((args->work->mods & MOD_SHIFT) != 0u) ||
+        ((name != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = TREE_EDIT_ASKED, .cap = 16ULL));
+    const int confirms = asked || shown.view_settings[R2D_SKELETON_SETTING_CONFIRM];
+    const int asks = (shown.tree_edit.action == R2D_SKELETON_TREE_DUPLICATE)
+                         ? (shown.tree_edit.offers != 0u)
+                         : (confirms || (shown.tree_edit.action != R2D_SKELETON_TREE_DELETE));
     return (opened && !asks) ? tree_edit_taken(args->work, key) : WORK_TAKEN;
 }
 
@@ -222,11 +235,12 @@ unsigned int skeletonview_tree_edit_press(const SkeletonviewCtx *args)
 // the edit that the key `name` begins, R2D_SKELETON_TREE_NONE for none
 static unsigned int tree_edit_named(const char *name)
 {
-    static const char *const s_keys[4] = {"Mod+D", "F2", "Delete", "Backspace"};
-    static const unsigned int s_actions[4] = {R2D_SKELETON_TREE_DUPLICATE, R2D_SKELETON_TREE_RENAME,
-                                              R2D_SKELETON_TREE_DELETE, R2D_SKELETON_TREE_DELETE};
+    static const char *const s_keys[TREE_EDIT_KEYS] = {"Mod+D", "F2", "Delete", "Backspace", TREE_EDIT_ASKED};
+    static const unsigned int s_actions[TREE_EDIT_KEYS] = {R2D_SKELETON_TREE_DUPLICATE, R2D_SKELETON_TREE_RENAME,
+                                                           R2D_SKELETON_TREE_DELETE, R2D_SKELETON_TREE_DELETE,
+                                                           R2D_SKELETON_TREE_DELETE};
     unsigned int action = R2D_SKELETON_TREE_NONE;
-    for (unsigned int at = 0u; at < 4u; at += 1u)
+    for (unsigned int at = 0u; at < TREE_EDIT_KEYS; at += 1u)
     {
         const int same = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = s_keys[at], .cap = 16ULL);
         action = same ? s_actions[at] : action;

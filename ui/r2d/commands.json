@@ -166,7 +166,10 @@
             { "label": "menu.preferences.spine.show-all-skin-attachments", "command": "show-all-skin-attachments", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.hide-skin-names", "command": "hide-skin-names", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.hide-skin-bones", "command": "hide-skin-bones", "args": "[on|off]", "setting": true },
-            { "label": "menu.preferences.spine.hide-viewport-skin-bones", "command": "hide-viewport-skin-bones", "args": "[on|off]", "setting": true }
+            { "label": "menu.preferences.spine.hide-viewport-skin-bones", "command": "hide-viewport-skin-bones", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.hide-skeleton-names", "command": "hide-skeleton-names", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.delete-confirmation", "command": "delete-confirmation", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.double-click-shortcuts", "command": "double-click-shortcuts", "args": "[on|off]", "setting": true }
           ]
         },
         { "label": "menu.preferences.keys", "command": "keys", "args": "<command> [keys]", "setting": true, "each": true }
