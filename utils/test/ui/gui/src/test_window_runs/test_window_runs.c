@@ -983,35 +983,8 @@ void test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word(void)
     TEST_ASSERT_FALSE(window_switch_next(&(GuiWindowCtx){.words = off, .count = 1u, .on = 0}));
     TEST_ASSERT_TRUE(window_switch_next(&(GuiWindowCtx){.words = NULL, .count = 0u, .on = 0}));
     TEST_ASSERT_FALSE(window_switch_next(&(GuiWindowCtx){.words = NULL, .count = 0u, .on = 1}));
-    TEST_ASSERT_TRUE(window_view_is(&(GuiWindowCtx){.name = "bracket-pairs"}));
+    TEST_ASSERT_TRUE(window_view_is(&(GuiWindowCtx){.name = "solo"}));
     TEST_ASSERT_FALSE(window_view_is(&(GuiWindowCtx){.name = "debug"}));
-}
-
-void test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting(void)
-{
-    static const char *const s_switches[9] = {"sticky-scroll", "smooth-scroll", "render-whitespace",
-                                              "rulers",        "bracket-pairs", "past-ends",
-                                              "flick-scroll",  "focus-follows", "auto-collapse"};
-    const char *const on[1] = {"on"};
-    const char *const off[1] = {"off"};
-    for (unsigned int at = 0u; at < 9u; at += 1u)
-    {
-        s_calls[0] = '\0';
-        TEST_ASSERT_TRUE_MESSAGE(view_ran(s_switches[at], on, 1u), s_switches[at]);
-        TEST_ASSERT_TRUE_MESSAGE(holds(s_calls, "=true"), s_switches[at]);
-        s_calls[0] = '\0';
-        TEST_ASSERT_TRUE_MESSAGE(view_ran(s_switches[at], off, 1u), s_switches[at]);
-        TEST_ASSERT_TRUE_MESSAGE(holds(s_calls, "=false"), s_switches[at]);
-    }
-    // the view reads its switch again, and the bracket pairs read their colors again
-    TEST_ASSERT_TRUE(holds(s_calls, "autohide-off"));
-    TEST_ASSERT_FALSE(view_sticky());
-    TEST_ASSERT_FALSE(view_past_ends());
-    s_window.flick_down = 4.0;
-    TEST_ASSERT_TRUE(view_ran("flick-scroll", on, 1u));
-    TEST_ASSERT_TRUE(s_window.flick_down == 4.0);
-    TEST_ASSERT_TRUE(view_ran("flick-scroll", off, 1u));
-    TEST_ASSERT_TRUE(s_window.flick_down == 0.0);
 }
 
 void test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it(void)

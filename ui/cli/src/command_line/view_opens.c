@@ -4,6 +4,8 @@
 // the steps from problem to problem, the settings of the reader and of the tree, Maven's settings, and the release notes
 #include "view_opens.h"
 
+#include "view_switches.h"
+
 #include "../builds/maven.h"
 #include "../builds/maven_internal.h"
 
@@ -272,7 +274,7 @@ int cli_view_opens_command(const CliViewCommandsCfg *args)
             return 1;
         }
     }
-    return 0;
+    return cli_view_switches_command(args);
 }
 
 const CliViewOpen *cli_view_opens_taken(void)

@@ -166,6 +166,54 @@ static void window_opens_done(const GuiWindowCtx *args)
     }
 }
 
+// What the window does past its own copy of a switch, as the CLI turns the switch of the setting `key`
+static void window_switch_shown(const GuiWindowCtx *args)
+{
+    WindowWindow *const window = args->window;
+    static const char *const s_frame[] = {GUI_WINDOW_TOOLBAR_KEY, GUI_WINDOW_SYSTEM_TITLE_KEY,
+                                          GUI_WINDOW_SIDE_TABS_KEY};
+    static const char *const s_claim[] = {GUI_WINDOW_STRIP_EDGE_KEY, GUI_WINDOW_PANES_AUTO_KEY};
+    static const char *const s_rows[] = {GUI_WINDOW_HIDE_COMMENTS_KEY, GUI_WINDOW_WORD_WRAP_KEY};
+    static const char *const s_hints[] = {GUI_WINDOW_TYPE_HINTS_KEY, GUI_WINDOW_PARAMETER_HINTS_KEY};
+    if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_frame, .count = 3u))
+    {
+        // a slide under way takes stages made from the frame as it is now
+        window->chrome.stages_stale = 1;
+    }
+    if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_claim, .count = 2u))
+    {
+        // the claim follows the switch at once, and a rest at the left edge brings the strip back
+        EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
+    }
+    if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_rows, .count = 2u))
+    {
+        // the rows on display change, and the views build their frames again
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
+    }
+    if (EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->key, .words = s_hints, .count = 2u))
+    {
+        EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SIDE_TABS_KEY))
+    {
+        // the tabs scroll to the tab on display in their new place
+        window->tabs_displayed_seen = -2;
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_STICKY_KEY))
+    {
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
+    {
+        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FLICK_KEY))
+    {
+        window->flick_down = window->flick_scroll ? window->flick_down : 0.0;
+    }
+}
+
 // What a command of the CLI left for the window to show. That is its question, the setting that it saved, and the view
 // that it opened over the editor. It is also what the command asked of the zoom and the panes
 void window_view_result_shown(const GuiWindowCtx *args)
@@ -185,6 +233,7 @@ void window_view_result_shown(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = key, .value = value);
         EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = key, .value = value);
+        EMBED_CALL(window_switch_shown, GuiWindowCtx, .window = window, .key = key);
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
     }
     window_wish_done(args);
@@ -243,6 +292,8 @@ void window_preferences_toggle(const GuiWindowCtx *args)
 void window_setting_apply(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
+    // the CLI holds each switch, and the window keeps the copy that it draws with
+    (void)EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = args->key, .value = args->value);
     if (EMBED_CALL(gui_preferences_view.setting_apply, GuiPreferencesViewCfg, .view = &window->preferences_view,
                    .key = args->key, .value = args->value))
     {
@@ -396,6 +447,7 @@ void window_settings_read(const GuiWindowCtx *args)
     window->chrome.autohide_wanted = 1;
     window->chrome.strip_edge = 0;
     cli_view_layout_begin();
+    cli_view_switches_begin();
     EMBED_CALL(window_layout_taken, GuiWindowCtx, .window = window, .on = 0);
     window->scheme_chosen = SCHEME_DARK;
     window->scheme_follows = 0;

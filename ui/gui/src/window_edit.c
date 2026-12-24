@@ -301,7 +301,7 @@ int window_edit_is(const GuiWindowCtx *args)
 {
     static const char *const s_edit_commands[] = {
         "undo-history",       "compare-clipboard",  "macro-record", "macro-play",     "macro-retain",
-        "continuation",       "operator-next-line", "doc-margin",   "commit-compare", "commit-file-changes",
+        "continuation",       "doc-margin",   "commit-compare", "commit-file-changes",
         "history-difference", "history-revert",     "macro-forget", "macro-keys",     "commit-open"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_edit_commands,
                       .count = sizeof(s_edit_commands) / sizeof(s_edit_commands[0]));
@@ -869,13 +869,6 @@ int window_edit_run(const GuiWindowCtx *args)
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_CONTINUATION_KEY, .value = value);
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_OPERATOR_KEY))
-    {
-        const int on = (first != NULL) && EMBED_CALL(window_setting_on, GuiWindowCtx, .value = first);
-        window->operator_next_line = on;
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_OPERATOR_KEY, .value = on ? "true" : "false");
-        return 1;
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_DOC_MARGIN_KEY))
     {
         if (first == NULL)
@@ -1179,14 +1172,6 @@ int window_file_run(const GuiWindowCtx *args)
         }
         return EMBED_CALL(window_trust_ask, GuiWindowCtx, .window = window);
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "auto-save"))
-    {
-        window->autosave = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                      .on = window->autosave);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_AUTOSAVE_KEY,
-                   .value = window->autosave ? "true" : "false");
-        return 1;
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_AUTOSAVE_AFTER_KEY))
     {
         if (first[0] == '\0')
@@ -1195,30 +1180,6 @@ int window_file_run(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_autosave_after_apply, GuiWindowCtx, .window = window, .value = first);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_AUTOSAVE_AFTER_KEY, .value = first);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_FORMAT_ON_SAVE_KEY))
-    {
-        window->format_on_save = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                            .count = args->count, .on = window->format_on_save);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FORMAT_ON_SAVE_KEY,
-                   .value = window->format_on_save ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_TRIM_KEY))
-    {
-        window->trim = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = window->trim);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TRIM_KEY,
-                   .value = window->trim ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_FINAL_NEWLINE_KEY))
-    {
-        window->final_newline = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                           .on = window->final_newline);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FINAL_NEWLINE_KEY,
-                   .value = window->final_newline ? "true" : "false");
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "reload-plugins"))

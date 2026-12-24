@@ -34,17 +34,7 @@ void window_hints_want(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {"sticky-scroll",
-                                                  "smooth-scroll",
-                                                  "flick-scroll",
-                                                  "past-ends",
-                                                  GUI_WINDOW_HIDE_COMMENTS_KEY,
-                                                  GUI_WINDOW_WORD_WRAP_KEY,
-                                                  "render-whitespace",
-                                                  "auto-collapse",
-                                                  "rulers",
-                                                  "focus-follows",
-                                                  "edit-view",
+    static const char *const s_view_switches[] = {"edit-view",
                                                   "run-view",
                                                   "debug-view",
                                                   "profile-view",
@@ -53,19 +43,11 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "comms-view",
                                                   "pane-open",
                                                   "pane-show",
-                                                  "bracket-pairs",
-                                                  "toolbar",
                                                   "float",
-                                                  "strip-edge",
-                                                  GUI_WINDOW_SYSTEM_TITLE_KEY,
-                                                  GUI_WINDOW_SIDE_TABS_KEY,
                                                   "solo",
                                                   POOL_BUDGET_KEY,
                                                   "find-slow-plugin",
-                                                  GUI_WINDOW_SCHEME_KEY,
-                                                  GUI_WINDOW_SCHEME_SYSTEM_KEY,
-                                                  GUI_WINDOW_TYPE_HINTS_KEY,
-                                                  GUI_WINDOW_PARAMETER_HINTS_KEY};
+                                                  GUI_WINDOW_SCHEME_KEY};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -283,101 +265,6 @@ int window_view_run(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const char *const name = args->name;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "sticky-scroll"))
-    {
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = view_sticky());
-        view_sticky_set(&(ViewAtCfg){.on = on});
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STICKY_KEY, .value = on ? "true" : "false");
-        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "smooth-scroll"))
-    {
-        window->scroll_smooth = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                           .on = window->scroll_smooth);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SMOOTH_KEY,
-                   .value = window->scroll_smooth ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "render-whitespace"))
-    {
-        window->editor.whitespace = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                               .count = args->count, .on = window->editor.whitespace);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_WHITESPACE_KEY,
-                   .value = window->editor.whitespace ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rulers"))
-    {
-        window->editor.margin_line = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                                .count = args->count, .on = window->editor.margin_line);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_MARGIN_KEY,
-                   .value = window->editor.margin_line ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "bracket-pairs"))
-    {
-        // the colors that each half of the split keeps of its names read again in the colors of the switch
-        window->editor.pairs = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                          .on = window->editor.pairs);
-        window->editor.colored_palette = NULL;
-        window->beside.colored_palette = NULL;
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PAIRS_KEY,
-                   .value = window->editor.pairs ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "toolbar"))
-    {
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = !window->frame.toolbar_hidden);
-        EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &window->frame, .displayed = on);
-        // the reader's toolbar row shows and hides with the bar's tools
-        EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
-        // a slide under way takes stages made from the frame as it is now
-        window->chrome.stages_stale = 1;
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
-        window->pending = 1;
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
-    {
-        // the system's title bar takes the controls, and the view's thread orders the decorations of the system
-        window->chrome.system_title = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                                 .count = args->count, .on = window->chrome.system_title);
-        EMBED_CALL(frame_displayed.controls, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = !window->chrome.system_title);
-        // a slide under way takes stages made from the frame as it is now
-        window->chrome.stages_stale = 1;
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SYSTEM_TITLE_KEY,
-                   .value = window->chrome.system_title ? "true" : "false");
-        window->pending = 1;
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SIDE_TABS_KEY))
-    {
-        // the tabs go to the column left of the editor, or back to the row above it, each scrolled to the tab shown
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = window->frame.tabs_down);
-        EMBED_CALL(frame_displayed.tabs_down, FrameDisplayedCfg, .frame = &window->frame, .displayed = on);
-        window->tabs_displayed_seen = -2;
-        // a slide under way takes stages made from the frame as it is now
-        window->chrome.stages_stale = 1;
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SIDE_TABS_KEY, .value = on ? "true" : "false");
-        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-        window->pending = 1;
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_STRIP_EDGE_KEY))
-    {
-        // the strip goes away at once, and a rest at the left edge brings it back
-        window->chrome.strip_edge = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                               .count = args->count, .on = window->chrome.strip_edge);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STRIP_EDGE_KEY,
-                   .value = window->chrome.strip_edge ? "true" : "false");
-        EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
-        return 1;
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SCHEME_KEY))
     {
         // A scheme that the reader names takes the place of the system's. With no word, the scheme that shows turns
@@ -393,90 +280,9 @@ int window_view_run(const GuiWindowCtx *args)
         window->scheme_follows = 0;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_KEY, .value = light ? "light" : "dark");
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY, .value = "false");
+        (void)EMBED_CALL(cli_view_switches.setting, CliViewSwitchesCfg, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY,
+                         .value = "false");
         EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
-    {
-        window->scheme_follows = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                            .count = args->count, .on = window->scheme_follows);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY,
-                   .value = window->scheme_follows ? "true" : "false");
-        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_TYPE_HINTS_KEY))
-    {
-        window->type_hints = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                        .on = window->type_hints);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TYPE_HINTS_KEY,
-                   .value = window->type_hints ? "true" : "false");
-        EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
-    {
-        window->parameter_hints = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                             .count = args->count, .on = window->parameter_hints);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PARAMETER_HINTS_KEY,
-                   .value = window->parameter_hints ? "true" : "false");
-        EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "past-ends"))
-    {
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = view_past_ends());
-        view_past_ends_set(&(ViewAtCfg){.on = on});
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PAST_ENDS_KEY, .value = on ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
-    {
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = view_comments_hidden());
-        view_comments_hidden_set(&(ViewAtCfg){.on = on});
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_HIDE_COMMENTS_KEY,
-                   .value = on ? "true" : "false");
-        // the lines on display change, and the views build their frames again
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_WORD_WRAP_KEY))
-    {
-        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                  .on = view_word_wrap());
-        view_word_wrap_set(&(ViewAtCfg){.on = on});
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_WORD_WRAP_KEY, .value = on ? "true" : "false");
-        // the rows on display change, and the views build their frames again
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "flick-scroll"))
-    {
-        window->flick_scroll = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                          .on = window->flick_scroll);
-        window->flick_down = window->flick_scroll ? window->flick_down : 0.0;
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FLICK_KEY,
-                   .value = window->flick_scroll ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "focus-follows"))
-    {
-        window->focus_follows = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                           .on = window->focus_follows);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_FOCUS_FOLLOWS_KEY,
-                   .value = window->focus_follows ? "true" : "false");
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "auto-collapse"))
-    {
-        window->chrome.autohide_wanted = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                                    .count = args->count, .on = window->chrome.autohide_wanted);
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PANES_AUTO_KEY,
-                   .value = window->chrome.autohide_wanted ? "true" : "false");
-        // the claim follows the switch at once: let go where it is off, made where the editor has the keys
-        EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-slow-plugin"))
@@ -1574,8 +1380,7 @@ int window_file_is(const GuiWindowCtx *args)
     static const char *const s_file_commands[] = {"create-file",    "create-folder",   "create-repository",
                                                   "open-file",      "open-folder",     "open-folder-window",
                                                   "create-project", "retain-template", "manage-workspace-trust",
-                                                  "auto-save",      "auto-save-delay", "format-on-save",
-                                                  "trim",           "final-newline",   "reload-plugins",
+                                                  "auto-save-delay", "reload-plugins",
                                                   "environment",    "open-remote",     "open-repository",
                                                   "add-file",       "add-folder",      "file-remove",
                                                   "open-workspace", "file-names"};

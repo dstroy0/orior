@@ -969,15 +969,6 @@ int window_command_run(const GuiWindowCtx *args)
         }
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_COLUMN_KEY))
-    {
-        g_window_column_mode = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                          .on = g_window_column_mode);
-        window->editor.column = g_window_column_mode;
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_COLUMN_KEY,
-                   .value = g_window_column_mode ? "true" : "false");
-        window->pending = 1;
-    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definition") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "peek-definition") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-all-references") ||

@@ -992,6 +992,12 @@ int window_item_disabled(const CommandLineItem *item)
 int window_item_checked(const CommandLineItem *item)
 {
     const char *const checks = item->checks;
+    int on = 0;
+    if ((checks != NULL) &&
+        EMBED_CALL(cli_view_switches.checked, CliViewSwitchesCfg, .name = checks, .on_out = &on))
+    {
+        return on;
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_PREFERENCES_REDUCE_KEY))
     {
         return (g_window != NULL) && (g_window->chrome.motion_saved || g_window->chrome.motion_system);
@@ -1008,85 +1014,17 @@ int window_item_checked(const CommandLineItem *item)
     {
         return EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u);
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "sticky-scroll"))
-    {
-        return view_sticky();
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FUZZY_KEY))
     {
         return cli_quick_fuzzy();
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_COLUMN_KEY))
-    {
-        return g_window_column_mode;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "git-blame"))
     {
         return g_window_line_history != NULL;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_TOOLBAR_KEY))
-    {
-        return (g_window != NULL) && !g_window->frame.toolbar_hidden;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_STRIP_EDGE_KEY))
-    {
-        return (g_window != NULL) && g_window->chrome.strip_edge;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
-    {
-        return (g_window != NULL) && g_window->chrome.system_title;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SIDE_TABS_KEY))
-    {
-        return (g_window != NULL) && g_window->frame.tabs_down;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
-    {
-        return (g_window != NULL) && g_window->scheme_follows;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "smooth-scroll"))
-    {
-        return (g_window != NULL) && g_window->scroll_smooth;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "past-ends"))
-    {
-        return view_past_ends();
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
-    {
-        return view_comments_hidden();
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_WORD_WRAP_KEY))
-    {
-        return view_word_wrap();
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "split"))
     {
         return view_beside() >= 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "bracket-pairs"))
-    {
-        return (g_window != NULL) && g_window->editor.pairs;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "flick-scroll"))
-    {
-        return (g_window != NULL) && g_window->flick_scroll;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "focus-follows"))
-    {
-        return (g_window != NULL) && g_window->focus_follows;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "render-whitespace"))
-    {
-        return (g_window != NULL) && g_window->editor.whitespace;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_TYPE_HINTS_KEY))
-    {
-        return (g_window != NULL) && g_window->type_hints;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
-    {
-        return (g_window != NULL) && g_window->parameter_hints;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "tool-shown"))
     {
@@ -1094,41 +1032,13 @@ int window_item_checked(const CommandLineItem *item)
         return (g_window != NULL) && EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = g_window,
                                                 .at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = item->args));
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "rulers"))
-    {
-        return (g_window != NULL) && g_window->editor.margin_line;
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "parallel-tests"))
     {
         return EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u);
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "auto-collapse"))
-    {
-        return (g_window != NULL) && g_window->chrome.autohide_wanted;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "auto-save"))
-    {
-        return (g_window != NULL) && g_window->autosave;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FORMAT_ON_SAVE_KEY))
-    {
-        return (g_window != NULL) && g_window->format_on_save;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_TRIM_KEY))
-    {
-        return (g_window != NULL) && g_window->trim;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FINAL_NEWLINE_KEY))
-    {
-        return (g_window != NULL) && g_window->final_newline;
-    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "macro-recording"))
     {
         return (g_window != NULL) && g_window->macro_recording;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_OPERATOR_KEY))
-    {
-        return (g_window != NULL) && g_window->operator_next_line;
     }
     return terminal_tabs_checked(&(TerminalTabsCfg){.name = checks});
 }
