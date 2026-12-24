@@ -5,7 +5,6 @@
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/dopesheet.h"
-#include "../../../../../includes/text/text.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_constraint_rule.h"
 #include "../cli/cli_check.h"

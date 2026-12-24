@@ -1,0 +1,92 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_line.c: the finds of an edit in a skeleton. They find the record whose statement is at a line, a line of the
+// text, and the skins that name a record.
+#include "skeleton_line.h"
+
+#include "memoria_operor/memoria_operor.h"
+
+_Static_assert(REDDO2D_SKINS <= 64u, "skeleton_line.c: a word has a bit for each skin");
+
+// The line of the statement of the record `at` of the kind `kind`, 0 for a kind with no such record
+static unsigned int record_line(const Reddo2dSkeleton *skeleton, unsigned int kind, unsigned int at)
+{
+    switch (kind)
+    {
+    case REDDO2D_SKELETON_BONE:
+        return skeleton->bones[at].line;
+    case REDDO2D_SKELETON_SLOT:
+        return skeleton->slots[at].line;
+    case REDDO2D_SKELETON_CONSTRAINT:
+        return skeleton->constraints[at].line;
+    case REDDO2D_SKELETON_EVENT:
+        return skeleton->events[at].line;
+    case REDDO2D_SKELETON_SKIN:
+        return skeleton->skins[at].line;
+    case REDDO2D_SKELETON_ANIMATION:
+        return skeleton->animations[at].line;
+    default:
+        return skeleton->attachments[at].line;
+    }
+}
+
+unsigned int reddo2d_skeleton_line_found(const Reddo2dSkeletonLineCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    // the count of the records of each kind, 0 for the place that is no kind
+    const unsigned int counts[REDDO2D_LINE_ATTACHMENT + 1u] = {0u,
+                                                               skeleton->count.bones,
+                                                               skeleton->count.slots,
+                                                               skeleton->count.constraints,
+                                                               skeleton->count.events,
+                                                               skeleton->count.skins,
+                                                               skeleton->count.animations,
+                                                               skeleton->count.attachments};
+    const unsigned int count =
+        ((args->line != 0ULL) && (args->kind <= REDDO2D_LINE_ATTACHMENT)) ? counts[args->kind] : 0u;
+    unsigned int at = 0u;
+    while ((at < count) && ((unsigned long long)record_line(skeleton, args->kind, at) != args->line))
+    {
+        at += 1u;
+    }
+    return (at < count) ? at : REDDO2D_NONE;
+}
+
+const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args)
+{
+    const char *from = args->text;
+    // the walk jumps from each line end to the next
+    for (unsigned long long at = 0ULL; (at < args->lines) && (from != NULL); at += 1ULL)
+    {
+        const char *const next =
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(args->end - from));
+        from = (next != NULL) ? (next + 1) : NULL;
+    }
+    return from;
+}
+
+const char *reddo2d_skeleton_line_stop(const Reddo2dSkeletonLineCfg *args)
+{
+    const char *const next = (args->text != NULL) ? EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = '\n',
+                                                               .bytes = (size_t)(args->end - args->text))
+                                                  : NULL;
+    return (next != NULL) ? next : args->end;
+}
+
+unsigned long long reddo2d_skeleton_line_skins(const Reddo2dSkeletonLineCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const unsigned int sought = REDDO2D_SKELETON_PLACE(args->kind, args->place);
+    unsigned long long skins = 0ULL;
+    for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
+    {
+        const Reddo2dSkin *const record = &skeleton->skins[at];
+        int names = 0;
+        for (unsigned int link = 0u; !names && (link < record->links); link += 1u)
+        {
+            names = skeleton->links[record->first_link + link] == sought;
+        }
+        skins |= names ? (1ULL << (at & 63u)) : 0ULL;
+    }
+    return skins;
+}

@@ -23,11 +23,13 @@
 #include "../../../includes/reddo/reddo2d/edit_weights_tool.h"
 #include "../../../includes/reddo/reddo2d/graph.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
+#include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/reddo/reddo2d/warning.h"
 #include "../../../includes/regexp/regexp.h"
 #include "../../../includes/text/text.h"
 #include "../console.h"
+#include "skeleton_tree_search.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -2345,13 +2347,10 @@ static int skeleton_editor_new_offered(void)
 static void box_change_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     BoxRead *const read = (BoxRead *)context;
-    unsigned int mesh = 0u;
-    while ((mesh < skeleton->count.attachments) && (skeleton->attachments[mesh].line != read->line))
-    {
-        mesh += 1u;
-    }
+    const unsigned int mesh = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                         .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
     const int links = read->type == REDDO2D_ATTACHMENT_LINKEDMESH;
-    if (links && (mesh == skeleton->count.attachments))
+    if (links && (mesh == REDDO2D_NONE))
     {
         return;
     }
@@ -2501,12 +2500,8 @@ typedef struct
 // the place of the bone of `skeleton` whose statement is at `line` from 1, or REDDO2D_NONE
 static unsigned int bone_found(const Reddo2dSkeleton *skeleton, unsigned long long line)
 {
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        found = ((unsigned long long)skeleton->bones[at].line == line) ? at : found;
-    }
-    return found;
+    return EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                      .kind = REDDO2D_SKELETON_BONE, .line = line);
 }
 
 // the pose on show of `skeleton` in a temporary cell, NULL where the pool has no room
@@ -5001,20 +4996,14 @@ static unsigned int choose_bone_found(const Reddo2dSkeleton *skeleton, const cha
 // `slot`. REDDO2D_NONE for none
 static unsigned int choose_line_found(const Reddo2dSkeleton *skeleton, unsigned int line, int slots)
 {
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; !slots && (at < skeleton->count.bones); at += 1u)
-    {
-        found = (skeleton->bones[at].line == line) ? at : found;
-    }
-    for (unsigned int at = 0u; slots && (at < skeleton->count.slots); at += 1u)
-    {
-        found = (skeleton->slots[at].line == line) ? at : found;
-    }
-    for (unsigned int at = 0u; slots && (at < skeleton->count.attachments); at += 1u)
-    {
-        found = (skeleton->attachments[at].line == line) ? skeleton->attachments[at].slot : found;
-    }
-    return (line != 0u) ? found : REDDO2D_NONE;
+    const unsigned int attachment =
+        slots ? EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                           .kind = REDDO2D_LINE_ATTACHMENT, .line = line)
+              : REDDO2D_NONE;
+    return (attachment != REDDO2D_NONE)
+               ? skeleton->attachments[attachment].slot
+               : EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                            .kind = slots ? REDDO2D_SKELETON_SLOT : REDDO2D_SKELETON_BONE, .line = line);
 }
 
 // the constraint of the properties into the read, with its bones and its target. 1, or 0 where it is not there
@@ -5175,17 +5164,9 @@ static void choose_bone_put(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
 static const char *choose_line_cut(const ChooseRead *read, unsigned int line, const char **end_out)
 {
     const char *const stop = read->run.text + read->run.length;
-    const char *from = read->run.text;
-    for (unsigned int passed = 1u; (from != NULL) && (passed < line); passed += 1u)
-    {
-        const char *const next =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(stop - from));
-        from = (next != NULL) ? (next + 1) : NULL;
-    }
-    const char *const end =
-        (from != NULL) ? EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(stop - from))
-                       : NULL;
-    *end_out = (end != NULL) ? end : stop;
+    const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = read->run.text,
+                                        .end = stop, .lines = (unsigned long long)line - 1ULL);
+    *end_out = EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = from, .end = stop);
     return from;
 }
 
@@ -7632,12 +7613,9 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
 {
     SkeletonDragRead *const read = (SkeletonDragRead *)context;
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    unsigned int bone = REDDO2D_NONE;
     // the lines of a skeleton count from 1
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        bone = ((unsigned long long)skeleton->bones[at].line == read->line + 1ULL) ? at : bone;
-    }
+    const unsigned int bone = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                         .kind = REDDO2D_SKELETON_BONE, .line = read->line + 1ULL);
     // an attachment takes the drag here only with others of the selection
     const int shaped = (bone == REDDO2D_NONE) && (editor->shape != 0u) && skeleton_editor_picks_several() &&
                        (editor->tool < REDDO2D_TOOL_SHEAR);
@@ -7719,21 +7697,15 @@ static void drag_line_written(const EachTextLengthCfg *args)
 {
     SkeletonDragWrite *const write = (SkeletonDragWrite *)args->context;
     const char *const end = args->text + args->length;
-    const char *from = args->text;
-    // the walk jumps from each line end to the next
-    for (unsigned long long at = 0ULL; (at < write->line) && (from != NULL); at += 1ULL)
-    {
-        const char *const next =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(end - from));
-        from = (next != NULL) ? next + 1 : NULL;
-    }
+    const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = args->text,
+                                        .end = end, .lines = write->line);
     if (from == NULL)
     {
         return;
     }
-    const char *const stop = EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(end - from));
     // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
-    const unsigned int length = (unsigned int)(((stop != NULL) ? stop : end) - from);
+    const unsigned int length =
+        (unsigned int)(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = from, .end = end) - from);
     VerbaLinea out = mmgr_line_over(write->put, sizeof(write->put));
     if (!EMBED_CALL(reddo2d_edit.written, Reddo2dEditCfg, .text = from, .length = length, .values_read = write->values,
                     .changed = write->changed, .out = &out))
@@ -9239,18 +9211,6 @@ unsigned int r2d_skeleton_tree_put(const R2dSkeletonEditorCfg *args)
 // the most bytes that `Layered` adds to the statement of an animation
 #define LAYERED_ADDS 32u
 
-// the start of the line that is `lines` lines after the one at `from`, or NULL past the end `end`
-static const char *text_lines_passed(const char *from, const char *end, unsigned int lines)
-{
-    for (unsigned int passed = 0u; (from != NULL) && (passed < lines); passed += 1u)
-    {
-        const char *const next =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(end - from));
-        from = (next != NULL) ? (next + 1) : NULL;
-    }
-    return from;
-}
-
 // the row of the animation that leads the selection, or the count of the rows
 static unsigned int animation_row_led(void)
 {
@@ -9330,7 +9290,8 @@ static void layered_put_read(const Reddo2dSkeleton *skeleton, void *context)
             continue;
         }
         const unsigned int line = skeleton->animations[at].line;
-        const char *const start = text_lines_passed(from, end, line - places[1]);
+        const char *const start = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = from,
+                                             .end = end, .lines = line - places[1]);
         const char *const stop = (start != NULL) ? EMBED_CALL(memor.chr, MemoriaCfg, .src = start, .val = '\n',
                                                               .bytes = (size_t)(end - start))
                                                  : NULL;
@@ -11266,123 +11227,26 @@ void r2d_skeleton_tree_filter_searched(const R2dSkeletonEditorCfg *args)
 // characters and `?` is any one character, and `\` before one of them, before `/` or before itself takes the character
 // itself. A text with `/` at both ends is a regular expression. A group and a row of Draw Order never match
 
-// the characters with a use in the text of a search, and those that a regular expression has a use for
-#define SEARCH_WILD "*?\\"
-#define SEARCH_SIGNS "*?\\.+^${}()|[]"
-#define SEARCH_ESCAPED "*?/\\"
-
-// the wildcards of the text `text`, `length` bytes, written into `line` as a regular expression
-static void tree_search_wild(const char *text, unsigned long long length, VerbaLinea *line)
-{
-    unsigned long long at = 0ULL;
-    while (at < length)
-    {
-        const unsigned long long run =
-            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = length - at, .other = SEARCH_SIGNS);
-        mmgr_line_put_n(line, text + at, run);
-        at += run;
-        if (at >= length)
-        {
-            continue;
-        }
-        const char sign = text[at];
-        const int escapes = (sign == '\\') && ((at + 1ULL) < length) &&
-                            (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at + 1ULL, .cap = 1ULL,
-                                        .other = SEARCH_ESCAPED) == 1ULL);
-        if (!escapes && ((sign == '*') || (sign == '?')))
-        {
-            mmgr_line_put(line, (sign == '*') ? ".*" : ".");
-        }
-        else
-        {
-            mmgr_line_ch(line, '\\');
-            mmgr_line_ch(line, escapes ? text[at + 1ULL] : sign);
-        }
-        at += escapes ? 2ULL : 1ULL;
-    }
-}
-
-// the row of the match, whose line among the names is its place in the tree
-static void tree_match_read(const Found3Cfg *args)
-{
-    s_skeleton_editor.tree[args->line].matched = 1u;
-}
-
-// 1 where a search looks at the name of the row `row`
-static int tree_row_searched(const R2dSkeletonTreeRow *row)
-{
-    return (row->kind != REDDO2D_TREE_GROUP) && (row->kind != REDDO2D_TREE_DRAWN);
-}
-
-// The names of the rows searched for the text of the search. Each name is one line of a text, and the find of the
-// document finds the lines
+// the rows of the tree searched for the text of the search, with the matches put into the rows
 static void tree_searched(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
-    editor->search_wrong = 0;
-    unsigned long long bytes = 1ULL;
+    const size_t room = ((size_t)editor->rows + 1u) * sizeof(unsigned int);
+    unsigned int *const matched = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
+    // a pool with no room gives no match
+    const int reads = (matched == NULL) ||
+                      EMBED_CALL(r2d_skeleton_tree_search.matched, R2dSkeletonTreeSearchCfg, .rows_read = editor->tree,
+                                 .rows = editor->rows, .text = editor->search_text, .length = editor->search_length,
+                                 .matched_out = matched, .owner = g_skeleton_owner);
+    editor->search_wrong = !reads;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
-        R2dSkeletonTreeRow *const row = &editor->tree[at];
-        row->matched = 0u;
-        bytes += 1ULL + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES);
+        editor->tree[at].matched = (matched != NULL) ? matched[at] : 0u;
     }
-    const unsigned long long length = editor->search_length;
-    if ((length == 0ULL) || (editor->rows == 0u))
+    if (matched != NULL)
     {
-        return;
+        g_platform_guard->buf_release(matched, g_skeleton_owner);
     }
-    // the starts and the lengths of the lines come first in the cell, then the units, and then the names
-    const unsigned long long places = (unsigned long long)editor->rows * sizeof(unsigned long long);
-    const unsigned long long units = bytes * sizeof(unsigned short);
-    unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc((2ULL * places) + units + bytes, g_skeleton_owner);
-    if (cell == NULL)
-    {
-        return;
-    }
-    char *const names = (char *)(cell + (2ULL * places) + units);
-    VerbaLinea line = mmgr_line_over(names, bytes);
-    for (unsigned int at = 0u; at < editor->rows; at += 1u)
-    {
-        const R2dSkeletonTreeRow *const row = &editor->tree[at];
-        mmgr_line_put(&line, tree_row_searched(row) ? row->name : "");
-        // the last name has no newline after it, and thus each line is a row
-        if ((at + 1u) < editor->rows)
-        {
-            mmgr_line_ch(&line, '\n');
-        }
-    }
-    const unsigned long long size = mmgr_line_finish(&line);
-    Lines lines = {.unit = (unsigned short *)(void *)(cell + (2ULL * places)),
-                   .units_max = bytes,
-                   .start = (unsigned long long *)(void *)cell,
-                   .length = (unsigned long long *)(void *)(cell + places),
-                   .lines_max = editor->rows};
-    EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = names, .size = size, .lines_out = &lines);
-    const char *const text = editor->search_text;
-    const int slashed =
-        (length > 2ULL) && (text[0] == '/') && (text[length - 1ULL] == '/') && (text[length - 2ULL] != '\\');
-    const int wild = !slashed && (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length,
-                                             .other = SEARCH_WILD) != length);
-    char source[2u * R2D_SKELETON_FIELD_LONG];
-    VerbaLinea pattern = mmgr_line_over(source, sizeof(source));
-    if (wild)
-    {
-        tree_search_wild(text, length, &pattern);
-    }
-    else
-    {
-        mmgr_line_put_n(&pattern, text + (slashed ? 1 : 0), length - (slashed ? 2ULL : 0ULL));
-    }
-    (void)mmgr_line_finish(&pattern);
-    char reason[R2D_SKELETON_FIELD_LONG];
-    VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
-    const DocNeedle needle = {.query = source, .regex = slashed || wild};
-    // a name has a match at each of its characters at the most
-    editor->search_wrong = !EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = &lines, .needle = &needle,
-                                       .max = bytes, .err_msg = &refusal, .each = tree_match_read);
-    g_platform_guard->buf_release(cell, g_skeleton_owner);
 }
 
 static void tree_search_typed(void)
@@ -11416,21 +11280,8 @@ void r2d_skeleton_search_cleared(const R2dSkeletonEditorCfg *args)
 unsigned int r2d_skeleton_search_stepped(const R2dSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
-    const unsigned int lead = tree_row_one();
-    const unsigned int rows = editor->rows;
-    // with no selection, the first step takes the first row of the tree, or the last one
-    unsigned int row = (lead < rows) ? lead : ((args->on != 0) ? (rows - 1u) : 0u);
-    for (unsigned int count = 0u; count < rows; count += 1u)
-    {
-        const unsigned int after = ((row + 1u) < rows) ? (row + 1u) : 0u;
-        const unsigned int before = (row != 0u) ? (row - 1u) : (rows - 1u);
-        row = (args->on != 0) ? after : before;
-        if ((editor->tree[row].matched != 0u) && (editor->tree[row].out == 0u))
-        {
-            return row;
-        }
-    }
-    return REDDO2D_NONE;
+    return EMBED_CALL(r2d_skeleton_tree_search.stepped, R2dSkeletonTreeSearchCfg, .rows_read = editor->tree,
+                      .rows = editor->rows, .at = tree_row_one(), .forward = args->on);
 }
 
 static void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden,
@@ -12858,21 +12709,16 @@ typedef struct
 static int link_line_found(const LinkRead *read, unsigned long long line, const char **from, unsigned int *length)
 {
     const char *const end = read->text + read->length;
-    const char *at = read->text;
-    // the walk jumps from each line end to the next
-    for (unsigned long long step = 0ULL; (step < line) && (at != NULL); step += 1ULL)
-    {
-        const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (size_t)(end - at));
-        at = (next != NULL) ? (next + 1) : NULL;
-    }
+    const char *const at =
+        EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = read->text, .end = end, .lines = line);
     if (at == NULL)
     {
         return 0;
     }
-    const char *const stop = EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .val = '\n', .bytes = (size_t)(end - at));
     *from = at;
     // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
-    *length = (unsigned int)(((stop != NULL) ? stop : end) - at);
+    *length =
+        (unsigned int)(EMBED_CALL(reddo2d_skeleton_line.stop, Reddo2dSkeletonLineCfg, .text = at, .end = end) - at);
     return 1;
 }
 
@@ -12905,25 +12751,6 @@ static int link_line_put(LinkRead *read, unsigned int line, int (*edit)(const Re
     return 1;
 }
 
-// the skins that name the record `place` of the kind `kind` of `skeleton`, a bit for each place. A skin is under
-// REDDO2D_SKINS, and so the shift stays inside the word
-static unsigned long long link_skins_found(const Reddo2dSkeleton *skeleton, unsigned int kind, unsigned int place)
-{
-    const unsigned int sought = REDDO2D_SKELETON_PLACE(kind, place);
-    unsigned long long skins = 0ULL;
-    for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
-    {
-        const Reddo2dSkin *const record = &skeleton->skins[at];
-        int names = 0;
-        for (unsigned int link = 0u; !names && (link < record->links); link += 1u)
-        {
-            names = skeleton->links[record->first_link + link] == sought;
-        }
-        skins |= names ? (1ULL << (at & 63u)) : 0ULL;
-    }
-    return skins;
-}
-
 // the count of the bits of `skins`
 static unsigned int link_skins_counted(unsigned long long skins)
 {
@@ -12953,7 +12780,8 @@ static void link_put(const Reddo2dSkeleton *skeleton, void *context)
                              : (skeleton->constraints[read->place].value[REDDO2D_CONSTRAINT_SKIN] != 0.0);
     const char *const list = bone ? "bones" : s_link_keys[skeleton->constraints[read->place].kind];
     const unsigned long long skins =
-        link_skins_found(skeleton, bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, read->place);
+        EMBED_CALL(reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                   .kind = bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, .place = read->place);
     const unsigned long long active = (skin != REDDO2D_NONE) ? (1ULL << (skin & 63u)) : 0ULL;
     // an add writes the active skin where it does not name the record, and a removal each skin that names it
     const unsigned long long writes = read->adds ? (active & ~skins) : (read->removes & skins);
@@ -12967,7 +12795,7 @@ static void link_put(const Reddo2dSkeleton *skeleton, void *context)
                   written;
     }
     // a record that no skin names after the press loses its key `skin`
-    const int keys = read->adds ? !skinned : (skinned && (link_skins_counted(skins & ~writes) == 0u));
+    const int keys = read->adds ? !skinned : (skinned && ((skins & ~writes) == 0ULL));
     if (written && keys)
     {
         (void)link_line_put(read, line, reddo2d_edit.keyed, "skin", read->adds ? "true" : NULL);
@@ -13079,7 +12907,8 @@ static void link_skins_read(const Reddo2dSkeleton *skeleton, void *context)
     const SkeletonEditor *const editor = &s_skeleton_editor;
     const int bone = editor->link_kind == REDDO2D_TREE_BONE;
     *(unsigned long long *)context =
-        link_skins_found(skeleton, bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, editor->link_place);
+        EMBED_CALL(reddo2d_skeleton_line.skins, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                   .kind = bone ? REDDO2D_SKELETON_BONE : REDDO2D_SKELETON_CONSTRAINT, .place = editor->link_place);
 }
 
 static void link_skins_text_read(const EachTextLengthCfg *args)
@@ -13167,12 +12996,9 @@ static void skeleton_editor_mesh_image_read(const Reddo2dAttachment *attachment,
 static void mesh_change_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     MeshRead *const read = (MeshRead *)context;
-    unsigned int at = 0u;
-    while ((at < skeleton->count.attachments) && (skeleton->attachments[at].line != read->line))
-    {
-        at += 1u;
-    }
-    if (at == skeleton->count.attachments)
+    const unsigned int at = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                       .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
+    if (at == REDDO2D_NONE)
     {
         return;
     }
@@ -13341,12 +13167,9 @@ static void mesh_places_put(void)
 static unsigned int mesh_text_taken(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose, unsigned int line,
                                     Reddo2dEditMesh *mesh_out)
 {
-    unsigned int at = 0u;
-    while ((at < skeleton->count.attachments) && (skeleton->attachments[at].line != line))
-    {
-        at += 1u;
-    }
-    if (at == skeleton->count.attachments)
+    const unsigned int at = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                       .kind = REDDO2D_LINE_ATTACHMENT, .line = line);
+    if (at == REDDO2D_NONE)
     {
         return REDDO2D_NONE;
     }
@@ -13818,15 +13641,12 @@ static void mesh_head_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     static const float s_still[3] = {0.0f, 1.0f, 1.0f};
     SkeletonVertexRead *const read = (SkeletonVertexRead *)context;
-    unsigned int at = 0u;
-    while ((at < skeleton->count.attachments) && (skeleton->attachments[at].line != read->line))
-    {
-        at += 1u;
-    }
+    const unsigned int at = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                       .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
     const char *const from = skeleton_editor_lines_jumped(read, read->text, (unsigned long long)read->line - 1ULL);
     const int inherits = read->at == MESH_HEAD_INHERITS;
     const unsigned int type = inherits ? REDDO2D_ATTACHMENT_LINKEDMESH : REDDO2D_ATTACHMENT_MESH;
-    if ((at == skeleton->count.attachments) || (from == NULL) || (skeleton->attachments[at].type != type))
+    if ((at == REDDO2D_NONE) || (from == NULL) || (skeleton->attachments[at].type != type))
     {
         return;
     }
@@ -15061,11 +14881,9 @@ static void parent_made(const Reddo2dSkeleton *skeleton, void *context)
     const SkeletonEditor *const editor = &s_skeleton_editor;
     const unsigned int skin = skeleton_editor_skin_of(skeleton);
     const int renewed = read->row == REDDO2D_NONE;
-    unsigned int source = REDDO2D_NONE;
-    for (unsigned int at = 0u; (source == REDDO2D_NONE) && (at < skeleton->count.attachments); at += 1u)
-    {
-        source = (skeleton->attachments[at].line == read->line) ? at : source;
-    }
+    const unsigned int source =
+        EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                   .kind = REDDO2D_LINE_ATTACHMENT, .line = read->line);
     const unsigned int place = renewed ? source : editor->tree_places[read->row];
     // the row is of the last read of the tree, and an edit of the text can move its record
     if ((skin == REDDO2D_NONE) || (source == REDDO2D_NONE) || (place >= skeleton->count.attachments) ||
@@ -20861,14 +20679,11 @@ static void sequence_amounts_read(const Reddo2dSkeleton *skeleton, SequenceRead 
     }
 }
 
-// the place of the attachment whose statement is at the line `line` of `skeleton`, the count of them for none
+// the place of the attachment whose statement is at the line `line` of `skeleton`, REDDO2D_NONE for none
 static unsigned int sequence_attachment(const Reddo2dSkeleton *skeleton, unsigned int line)
 {
-    unsigned int at = 0u;
-    while ((at < skeleton->count.attachments) && (skeleton->attachments[at].line != line))
-    {
-        at += 1u;
-    }
+    const unsigned int at = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                       .kind = REDDO2D_LINE_ATTACHMENT, .line = line);
     return at;
 }
 
@@ -20877,7 +20692,7 @@ static void sequence_read(const Reddo2dSkeleton *skeleton, void *context)
 {
     SequenceRead *const read = (SequenceRead *)context;
     const unsigned int at = sequence_attachment(skeleton, read->row_line);
-    if (at == skeleton->count.attachments)
+    if (at == REDDO2D_NONE)
     {
         return;
     }
@@ -21130,8 +20945,7 @@ static void sequence_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     SequenceWrite *const write = (SequenceWrite *)context;
     const unsigned int at = sequence_attachment(skeleton, write->line);
-    if ((at == skeleton->count.attachments) ||
-        (write->finds && !sequence_found(skeleton, &skeleton->attachments[at], write)))
+    if ((at == REDDO2D_NONE) || (write->finds && !sequence_found(skeleton, &skeleton->attachments[at], write)))
     {
         return;
     }
@@ -21897,30 +21711,14 @@ static unsigned int s_sheet_target = REDDO2D_NONE;
 
 static unsigned int skeleton_editor_statement_found(const Reddo2dSkeleton *skeleton, unsigned long long line)
 {
+    static const unsigned int s_kinds[4] = {REDDO2D_SKELETON_BONE, REDDO2D_SKELETON_SLOT, REDDO2D_SKELETON_CONSTRAINT,
+                                            REDDO2D_SKELETON_EVENT};
     unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    for (unsigned int kind = 0u; (found == REDDO2D_NONE) && (kind < 4u); kind += 1u)
     {
-        found = ((unsigned long long)skeleton->bones[at].line == line)
-                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, at)
-                    : found;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
-    {
-        found = ((unsigned long long)skeleton->slots[at].line == line)
-                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, at)
-                    : found;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
-    {
-        found = ((unsigned long long)skeleton->constraints[at].line == line)
-                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at)
-                    : found;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.events; at += 1u)
-    {
-        found = ((unsigned long long)skeleton->events[at].line == line)
-                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT, at)
-                    : found;
+        const unsigned int at = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg,
+                                           .skeleton_read = skeleton, .kind = s_kinds[kind], .line = line);
+        found = (at != REDDO2D_NONE) ? REDDO2D_SKELETON_PLACE(s_kinds[kind], at) : REDDO2D_NONE;
     }
     return found;
 }
@@ -21949,11 +21747,8 @@ static void skeleton_editor_sheet_target_found(const Reddo2dSkeleton *skeleton)
     SkeletonEditor *const editor = &s_skeleton_editor;
     const unsigned long long line = skeleton_editor_cursor_line();
     editor->sheet_line = line;
-    int animated = 0;
-    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
-    {
-        animated |= (unsigned long long)skeleton->animations[at].line == line;
-    }
+    const int animated = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                    .kind = REDDO2D_SKELETON_ANIMATION, .line = line) != REDDO2D_NONE;
     const unsigned int statement = skeleton_editor_statement_found(skeleton, line);
     const unsigned int kept = sheet_record_found(skeleton, editor->sheet_selected);
     const unsigned int selection = (statement != REDDO2D_NONE) ? statement : (animated ? REDDO2D_NONE : kept);
@@ -23988,11 +23783,8 @@ static void skeleton_editor_order_followed(void)
 static SkeletonEditorPress transforms_press(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
     const unsigned long long line = skeleton_editor_cursor_line();
-    unsigned int bone = REDDO2D_NONE;
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        bone = ((unsigned long long)skeleton->bones[at].line == line) ? at : bone;
-    }
+    const unsigned int bone = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                         .kind = REDDO2D_SKELETON_BONE, .line = line);
     return (SkeletonEditorPress){.skeleton = skeleton,
                                  .pose = pose,
                                  .bone = bone,
@@ -24832,12 +24624,9 @@ static void values_set_made(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose, 
 static void values_posed(const Reddo2dSkeleton *skeleton, void *context)
 {
     ValuesRead *const read = (ValuesRead *)context;
-    unsigned int bone = REDDO2D_NONE;
     // the lines of a skeleton count from 1
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        bone = ((unsigned long long)skeleton->bones[at].line == (read->line + 1ULL)) ? at : bone;
-    }
+    const unsigned int bone = EMBED_CALL(reddo2d_skeleton_line.found, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                         .kind = REDDO2D_SKELETON_BONE, .line = read->line + 1ULL);
     unsigned int region = REDDO2D_NONE;
     const unsigned int regions =
         (s_skeleton_editor.mode == R2D_SKELETON_EDITOR_SETUP) ? skeleton->count.attachments : 0u;
@@ -25324,15 +25113,8 @@ static void vertices_text_read(const EachTextLengthCfg *args)
 static const char *skeleton_editor_lines_jumped(const SkeletonVertexRead *read, const char *from,
                                                 unsigned long long count)
 {
-    const char *const end = read->text + read->length;
-    // the walk jumps from each line end to the next
-    for (unsigned long long at = 0ULL; (at < count) && (from != NULL); at += 1ULL)
-    {
-        const char *const next =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(end - from));
-        from = (next != NULL) ? next + 1 : NULL;
-    }
-    return from;
+    return EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = from,
+                      .end = read->text + read->length, .lines = count);
 }
 
 static void skeleton_editor_vertices_span_kept(const SkeletonVertexRead *read, unsigned int line, unsigned int lines,
@@ -26301,8 +26083,8 @@ static void visible_slot_put(const Reddo2dSkeleton *skeleton, void *context)
     }
     const unsigned int line = (read->line != 0u) ? read->line : skeleton->slots[read->slot].line;
     const char *const end = read->run.text + read->run.length;
-    const char *from = read->run.text;
-    from = text_lines_passed(from, end, line - 1u);
+    const char *const from = EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = read->run.text,
+                                        .end = end, .lines = (unsigned long long)line - 1ULL);
     const char *const stop =
         (from != NULL) ? EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = (size_t)(end - from))
                        : NULL;

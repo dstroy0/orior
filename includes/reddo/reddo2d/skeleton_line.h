@@ -1,0 +1,54 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_line.h: the finds of an edit in a skeleton. They find the record whose statement is at a line, a line of the
+// text, and the skins that name a record. Each call reads what its caller gives and holds no
+// state (skeleton_line.c)
+#ifndef REDDO2D_SKELETON_LINE_H
+#define REDDO2D_SKELETON_LINE_H
+
+#include "skeleton.h"
+
+typedef struct Reddo2dSkeletonLineCfg Reddo2dSkeletonLineCfg;
+
+// the kind of an attachment, beside the kinds REDDO2D_SKELETON_* of the records with a chain
+#define REDDO2D_LINE_ATTACHMENT 7u
+
+// The place in its table of the record of the kind `kind` whose statement is at the line `line` from 1. REDDO2D_NONE
+// for no such record
+unsigned int reddo2d_skeleton_line_found(const Reddo2dSkeletonLineCfg *args);
+// The start of the line that is `lines` lines after the one at `text`, in a text that ends at `end`. NULL past the last
+// line, and for a `text` of NULL
+const char *reddo2d_skeleton_line_passed(const Reddo2dSkeletonLineCfg *args);
+// the line end of the line at `text`, or `end` for a last line with none and for a `text` of NULL
+const char *reddo2d_skeleton_line_stop(const Reddo2dSkeletonLineCfg *args);
+// The skins that name the record `place` of the kind `kind`, a bit for each skin. A skin is under REDDO2D_SKINS, and
+// thus the shift stays inside the word
+unsigned long long reddo2d_skeleton_line_skins(const Reddo2dSkeletonLineCfg *args);
+
+struct Reddo2dSkeletonLineCfg
+{
+    const Reddo2dSkeleton *skeleton_read;
+    unsigned int kind;
+    unsigned int place;
+    unsigned long long line;
+    const char *text;
+    const char *end;
+    unsigned long long lines;
+};
+
+typedef struct
+{
+    unsigned int (*found)(const Reddo2dSkeletonLineCfg *args);
+    const char *(*passed)(const Reddo2dSkeletonLineCfg *args);
+    const char *(*stop)(const Reddo2dSkeletonLineCfg *args);
+    unsigned long long (*skins)(const Reddo2dSkeletonLineCfg *args);
+} Reddo2dSkeletonLineNs;
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonLineNs, found, passed, stop, skins);
+EMBED_TABLE_STORAGE Reddo2dSkeletonLineNs reddo2d_skeleton_line EMBED_UNUSED = {
+    .found = reddo2d_skeleton_line_found,
+    .passed = reddo2d_skeleton_line_passed,
+    .stop = reddo2d_skeleton_line_stop,
+    .skins = reddo2d_skeleton_line_skins,
+};
+
+#endif
