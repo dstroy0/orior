@@ -38,66 +38,6 @@ static int holds(const char *text, const char *part)
         &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
 }
 
-// a setting saved, as `key=value`
-static void setting_save_given(const GuiWindowCtx *args)
-{
-    char word[128];
-    VerbaLinea line = {word, sizeof(word), 0ULL};
-    mmgr_line_put(&line, args->key);
-    mmgr_line_ch(&line, '=');
-    mmgr_line_put(&line, args->value);
-    (void)mmgr_line_finish(&line);
-    called(word);
-}
-
-static void pane_read_event_given(const GuiWindowCtx *args)
-{
-    (void)args;
-    called("pane-event");
-}
-
-static void autohide_given(const GuiWindowCtx *args)
-{
-    called(args->on ? "autohide-on" : "autohide-off");
-}
-
-// a tool turned, by its name; whether the tool shows; and the words that a command asks for, with the answer
-static int s_tool_shown;
-static int s_asked;
-
-static void tool_toggle_given(const GuiWindowCtx *args)
-{
-    char word[64];
-    VerbaLinea line = {word, sizeof(word), 0ULL};
-    mmgr_line_put(&line, "toggle-");
-    mmgr_line_put(&line, g_tools[args->at].name);
-    (void)mmgr_line_finish(&line);
-    called(word);
-}
-
-static int tool_shown_given(const GuiWindowCtx *args)
-{
-    (void)args;
-    return s_tool_shown;
-}
-
-static int words_ask_given(const GuiWindowCtx *args)
-{
-    char word[64];
-    VerbaLinea line = {word, sizeof(word), 0ULL};
-    mmgr_line_put(&line, "ask-");
-    mmgr_line_put(&line, args->name);
-    (void)mmgr_line_finish(&line);
-    called(word);
-    return s_asked;
-}
-
-static void menus_positioned_given(const GuiWindowCtx *args)
-{
-    (void)args;
-    called("menus");
-}
-
 // the last notice's text
 static char s_notice[ERR_MSG_MAX_LEN];
 
@@ -140,127 +80,7 @@ static int same_end(const char *path, unsigned long long length, const char *end
         &(CatenaFinitaCfg){.src = path + length - size, .cap = size + 1u, .other = end, .other_cap = size + 1u});
 }
 
-// a file's language by the end of its name: .py is Python and .c is C, and any other has none
-static int language_given(const PluginsLanguagesPathCfg *args)
-{
-    const unsigned long long length = CLI_UNITY_LENGTH(args->path);
-    const char *const language = ((length > 3u) && same_end(args->path, length, ".py"))  ? "python"
-                                 : ((length > 2u) && same_end(args->path, length, ".c")) ? "c"
-                                                                                         : NULL;
-    if (language != NULL)
-    {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = language, .cap = NAME_MAX_LEN});
-    }
-    return language != NULL;
-}
-
-// the machine's processes and the debug sessions as the case lists them, in the JSON that the CLI writes
-static const char *s_processes;
-static const char *s_sessions;
-
-static void processes_given(const DebugOutErrMsgIdStepCfg *args)
-{
-    mmgr_line_put(args->out, s_processes);
-}
-
-static void sessions_given(const DebugOutErrMsgIdStepCfg *args)
-{
-    mmgr_line_put(args->out, s_sessions);
-}
-
-// The start of a session: the members of the start that it got, and whether it starts. A start that does not start
-// gives why where the case names one. One that starts writes its record, `{"id":` and the session's number
-static char s_start_type[32];
-static char s_start_language[NAME_MAX_LEN];
-static char s_start_parent[32];
-static char s_start_host[64];
-static char s_start_port[32];
-static char s_start_remote[64];
-static int s_starts;
-static const char *s_start_why;
-static const char *s_started;
-
-// the member `name` of the object `object` of `json`, as text into `out`, empty where there is none
-static void member_text(const Json *json, unsigned int object, const char *name, char *out, unsigned long long size)
-{
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = object, .name = name);
-    unsigned long long length = 0ULL;
-    const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                  .node = member, .length_pointer = &length);
-    if ((text == NULL) && (member != JSON_NONE))
-    {
-        // a number reads as its text
-        text = json->text + json->node[member].text;
-        length = cellul.span(&(CatenaFinitaCfg){.src = text, .cap = 32ULL, .other = "0123456789"});
-    }
-    VerbaLinea line = {out, size, 0ULL};
-    mmgr_line_put_n(&line, (text != NULL) ? text : "", (text != NULL) ? length : 0ULL);
-    (void)mmgr_line_finish(&line);
-}
-
-static int start_given(const DebugRootCfg *args)
-{
-    member_text(args->json, args->start, "type", s_start_type, sizeof(s_start_type));
-    member_text(args->json, args->start, "language", s_start_language, sizeof(s_start_language));
-    member_text(args->json, args->start, "parent", s_start_parent, sizeof(s_start_parent));
-    member_text(args->json, args->start, "host", s_start_host, sizeof(s_start_host));
-    member_text(args->json, args->start, "port", s_start_port, sizeof(s_start_port));
-    member_text(args->json, args->start, "remote", s_start_remote, sizeof(s_start_remote));
-    called("start");
-    if (!s_starts)
-    {
-        mmgr_line_put(args->err_msg, s_start_why);
-        return 0;
-    }
-    mmgr_line_put(args->out, s_started);
-    return 1;
-}
-
-// the Debug pane's own commands: the tree's own names and least words, and a run that the case records
-static int s_command_runs;
-
-static int command_is_given(const DebugPaneCommandCfg *args)
-{
-    return debug_pane_commands.command_is(args);
-}
-
-static unsigned int least_given(const DebugPaneCommandCfg *args)
-{
-    return debug_pane_commands.least(args);
-}
-
-static int command_given(const DebugPaneCommandCfg *args)
-{
-    called((args->path != NULL) ? "command-at-file" : "command");
-    return s_command_runs;
-}
-
-static void options_given(const DebugPaneCommandCfg *args)
-{
-    debug_pane_commands.options(args);
-}
-
-static DebugSink sink_given(const DebugPaneViewCfg *args)
-{
-    return debug_pane_view.sink(args);
-}
-
-static void view_set_given(const DebugPaneViewCfg *args)
-{
-    (void)args;
-    called("pane-view");
-}
-
-// the key of the view on display, NULL for none, and a file opened in a tab
-static const char *s_key_given;
-
-static const char *displayed_key_given(const GuiWindowCtx *args)
-{
-    (void)args;
-    return s_key_given;
-}
-
+// a file opened in a tab
 static void file_open_given(const GuiWindowCtx *args)
 {
     char word[PATH_MAX_LEN + 8u];
@@ -374,32 +194,6 @@ static int environment_read_given(const QueryNameValueCtx *args)
     return 0;
 }
 
-// the guard of the pool as the tree gives it, read before the test's guard takes its name
-static const MinimumSecurityGuard *pool_guard(void)
-{
-    return g_platform_guard;
-}
-
-// The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes, 0 for none
-static MinimumSecurityGuard s_guard;
-static const MinimumSecurityGuard *const s_test_guard = &s_guard;
-static size_t s_refused_size;
-
-// a cell of `s_filled_after` bytes given, after which the owner's pool fills, so that the next cell finds no room
-static size_t s_filled_after;
-
-static void *temporary_refused(size_t size, const CellOwner *owner)
-{
-    void *const cell =
-        ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
-    if ((cell != NULL) && (s_filled_after != 0u) && (size == s_filled_after))
-    {
-        s_filled_after = 0u;
-        cli_unity_pool_filled(owner);
-    }
-    return cell;
-}
-
 static const CliFormatNs s_test_format = {.language_get = language_get_given};
 static const CliFormatPathLanguageNs s_test_format_width = {.width = width_given};
 static const PathErrMsgNameNs s_test_mount = {.mount = mount_given};
@@ -407,44 +201,16 @@ static const QueryNameValueNs s_test_environment = {.environment_read = environm
 static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
 static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
-static const DebugRootNs s_test_debug_root = {.start = start_given};
-static const DebugPaneCommandNs s_test_pane_commands = {
-    .command_is = command_is_given, .least = least_given, .command = command_given, .options = options_given};
-static const DebugPaneViewNs s_test_pane_view = {.sink = sink_given, .view_set = view_set_given};
-static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
-// the source compiled here, with the case's window parts, notices, view, tree, languages, debugger and guard
-#define g_platform_guard s_test_guard
+// the source compiled here, with the stand-ins of the case
 // A stand-in of a function of the window has the name of that function. The macro gives the function of the source
 // another name. A call of the source has its function in parentheses, and thus it reaches the stand-in
-static void(window_setting_save)(const GuiWindowCtx *args);
-static void(window_pane_read_event)(const GuiWindowCtx *args);
-static void(window_autohide)(const GuiWindowCtx *args);
-static void(window_tool_toggle)(const GuiWindowCtx *args);
-static int(window_tool_shown)(const GuiWindowCtx *args);
-static int(window_words_ask)(const GuiWindowCtx *args);
-static void(window_menus_positioned)(const GuiWindowCtx *args);
-static const char *(window_displayed_key)(const GuiWindowCtx *args);
 static void(window_file_open)(const GuiWindowCtx *args);
 
-#define window_setting_save(args_) window_setting_save_source(args_)
-#define window_pane_read_event(args_) window_pane_read_event_source(args_)
-#define window_autohide(args_) window_autohide_source(args_)
-#define window_tool_toggle(args_) window_tool_toggle_source(args_)
-#define window_tool_shown(args_) window_tool_shown_source(args_)
-#define window_words_ask(args_) window_words_ask_source(args_)
-#define window_menus_positioned(args_) window_menus_positioned_source(args_)
 #define notice_post notice_given
 #define editor_view_displayed view_displayed_given
 #define view_path_at view_path_at_given
 #define command_line_root root_given
-#define plugins_languages_path s_test_languages
-#define debug_processes processes_given
-#define debug_sessions sessions_given
-#define debug_root s_test_debug_root
-#define debug_pane_commands s_test_pane_commands
-#define debug_pane_view s_test_pane_view
-#define window_displayed_key(args_) window_displayed_key_source(args_)
 #define window_file_open(args_) window_file_open_source(args_)
 #define cli_format_table s_test_format
 #define cli_format_path_language s_test_format_width
@@ -458,25 +224,10 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) (entry_)(&(ArgsType_){__VA_ARGS__})
 #include "ui/gui/src/window.c"
-#undef g_platform_guard
-#undef window_setting_save
-#undef window_pane_read_event
-#undef window_autohide
-#undef window_tool_toggle
-#undef window_tool_shown
-#undef window_words_ask
-#undef window_menus_positioned
 #undef notice_post
 #undef editor_view_displayed
 #undef view_path_at
 #undef command_line_root
-#undef plugins_languages_path
-#undef debug_processes
-#undef debug_sessions
-#undef debug_root
-#undef debug_pane_commands
-#undef debug_pane_view
-#undef window_displayed_key
 #undef window_file_open
 #undef cli_format_table
 #undef cli_format_path_language
@@ -489,46 +240,6 @@ static void(window_file_open)(const GuiWindowCtx *args);
 #undef cli_save_commands_all
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) entry_(&(ArgsType_){__VA_ARGS__})
-
-static void window_setting_save(const GuiWindowCtx *args)
-{
-    setting_save_given(args);
-}
-
-static void window_pane_read_event(const GuiWindowCtx *args)
-{
-    pane_read_event_given(args);
-}
-
-static void window_autohide(const GuiWindowCtx *args)
-{
-    autohide_given(args);
-}
-
-static void window_tool_toggle(const GuiWindowCtx *args)
-{
-    tool_toggle_given(args);
-}
-
-static int window_tool_shown(const GuiWindowCtx *args)
-{
-    return tool_shown_given(args);
-}
-
-static int window_words_ask(const GuiWindowCtx *args)
-{
-    return words_ask_given(args);
-}
-
-static void window_menus_positioned(const GuiWindowCtx *args)
-{
-    menus_positioned_given(args);
-}
-
-static const char *window_displayed_key(const GuiWindowCtx *args)
-{
-    return displayed_key_given(args);
-}
 
 static void window_file_open(const GuiWindowCtx *args)
 {
@@ -544,11 +255,6 @@ static char s_tree[PATH_MAX_LEN];
 void setUp(void)
 {
     cli_unity_begun();
-    s_guard = *pool_guard();
-    s_guard.temporary_buf_alloc = temporary_refused;
-    s_refused_size = 0u;
-    s_filled_after = 0u;
-    s_key_given = NULL;
     s_format_language = NULL;
     s_format_width = 0u;
     s_mount_refused = 0;
@@ -569,38 +275,15 @@ void setUp(void)
     s_test_window.pending = 0;
     s_calls[0] = '\0';
     s_notice[0] = '\0';
-    s_tool_shown = 0;
-    s_asked = 1;
     s_displayed = -1;
     s_displayed_path = "a.c";
     s_path_reads = 1;
     cli_unity_folder("window_runs_tree", s_tree);
     s_root = s_tree;
-    s_processes = "[]";
-    s_sessions = "[]";
-    s_start_type[0] = '\0';
-    s_start_language[0] = '\0';
-    s_start_parent[0] = '\0';
-    s_start_host[0] = '\0';
-    s_start_port[0] = '\0';
-    s_start_remote[0] = '\0';
-    s_starts = 0;
-    s_start_why = "";
-    s_started = "";
-    s_command_runs = 1;
-    s_window_debug_mixed = 0ULL;
-    // no breakpoint stays from an earlier case
-    EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = NULL);
 }
 
 void tearDown(void)
 {
-}
-
-// the Run menu's or the Debug pane's command `name` with `count` words at `words`: what the call returns
-static int debug_ran(const char *name, const char *const *words, unsigned int count)
-{
-    return window_debug_run(&(GuiWindowCtx){.window = &s_test_window, .name = name, .words = words, .count = count});
 }
 
 // the view on display as the file `path`, its cursor on the line `line` from 0
@@ -643,300 +326,6 @@ void test_the_place_on_display_is_its_file_and_its_cursors_line(void)
         window_displayed_place(&(GuiWindowCtx){.window_read = &s_test_window, .value_out = path, .row_out = &row}));
     TEST_ASSERT_EQUAL_STRING("b.c", path);
     TEST_ASSERT_EQUAL_UINT64(4ULL, row);
-}
-
-// ---- the debugger ----
-
-void test_the_debug_pane_shows_once_with_its_view(void)
-{
-    window_debug_shown(&(GuiWindowCtx){.window = &s_test_window, .at = DEBUG_VIEW_CONSOLE});
-    TEST_ASSERT_EQUAL_STRING(" toggle-debug pane-view", s_calls);
-    // the debugger's tool is the foot's, at its place in the list
-    s_test_window.chrome.side_menu.panes->foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
-    s_calls[0] = '\0';
-    window_debug_shown(&(GuiWindowCtx){.window = &s_test_window, .at = DEBUG_VIEW_CONSOLE});
-    TEST_ASSERT_EQUAL_STRING(" pane-view", s_calls);
-}
-
-void test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_python_alone(void)
-{
-    // no file named and none on display, a name past a path's room, and a file of no language
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-file"), s_notice);
-    static char s_long[PATH_MAX_LEN + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = sizeof(s_long) - 1u});
-    const char *const long_name[1] = {s_long};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", long_name, 1u));
-    const char *const text[1] = {"notes.txt"};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", text, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-plugin"), s_notice);
-    // Record and Debug File with Its C take Python alone
-    const char *const c_file[1] = {"main.c"};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("record", c_file, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.record-debug-python"), s_notice);
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("debug-mixed", c_file, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.debug-c-python"), s_notice);
-    // the file on display, and a start that refuses with why and with no why
-    displayed("main.c", 0ULL);
-    s_start_why = "no debugger here";
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING("file", s_start_type);
-    TEST_ASSERT_EQUAL_STRING("c", s_start_language);
-    TEST_ASSERT_EQUAL_STRING("no debugger here", s_notice);
-    s_start_why = "";
-    const char *const py[1] = {"tool.py"};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("record", py, 1u));
-    TEST_ASSERT_EQUAL_STRING("record", s_start_type);
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.debug-not-started"), s_notice);
-}
-
-void test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_process(void)
-{
-    s_starts = 1;
-    s_started = "{\"id\":7}";
-    const char *const py[1] = {"tool.py"};
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug-mixed", py, 1u));
-    TEST_ASSERT_TRUE(holds(s_calls, "toggle-debug pane-view"));
-    TEST_ASSERT_EQUAL_UINT64(7ULL, s_window_debug_mixed);
-    // the session reports no process yet: the window follows it still
-    s_sessions = "[{\"id\":7},{\"id\":8,\"process\":5}]";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
-    TEST_ASSERT_EQUAL_UINT64(7ULL, s_window_debug_mixed);
-    // then it does, and a session of C attaches to it with the session as its parent
-    s_sessions = "[{\"id\":7,\"process\":4321}]";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
-    TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
-    TEST_ASSERT_EQUAL_STRING("process", s_start_type);
-    TEST_ASSERT_EQUAL_STRING("c", s_start_language);
-    TEST_ASSERT_EQUAL_STRING("7", s_start_parent);
-    // with nothing to follow, the call does nothing
-    s_calls[0] = '\0';
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
-    TEST_ASSERT_EQUAL_STRING("", s_calls);
-    // a record shorter than its number starts all the same
-    s_started = "{}";
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug-mixed", py, 1u));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
-}
-
-void test_a_session_followed_that_ends_or_has_no_cell_goes(void)
-{
-    s_window_debug_mixed = 9ULL;
-    s_refused_size = WINDOW_DEBUG_LISTED;
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
-    TEST_ASSERT_EQUAL_UINT64(9ULL, s_window_debug_mixed);
-    s_refused_size = 0u;
-    s_sessions = "[{\"id\":3}]";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
-    TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
-}
-
-void test_a_session_with_no_cell_for_its_request_does_not_start(void)
-{
-    const unsigned long long request = (2ULL * WINDOW_DEBUG_OPTION_TEXTS * (NAME_MAX_LEN + 3u)) + 256ULL;
-    s_refused_size = request + CLI_UNITY_LENGTH("{\"type\":\"test\",\"id\":\"t1\"}");
-    const char *const test[1] = {"t1"};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("test-debug", test, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-memory"), s_notice);
-    s_refused_size = 0u;
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("test-debug", test, 1u));
-    TEST_ASSERT_EQUAL_STRING("test", s_start_type);
-    // no test named: the window asks for the words
-    s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("test-debug", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" ask-test-debug", s_calls);
-}
-
-void test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_file_on_display(void)
-{
-    TEST_ASSERT_TRUE(window_debug_is(&(GuiWindowCtx){.name = "attach-process"}));
-    TEST_ASSERT_TRUE(window_debug_is(&(GuiWindowCtx){.name = "stepping"}));
-    TEST_ASSERT_FALSE(window_debug_is(&(GuiWindowCtx){.name = "nowhere"}));
-    TEST_ASSERT_EQUAL_INT(0, debug_ran("nowhere", NULL, 0u));
-    // too few words: asked for, and a question that does not open
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("view-binary-data", NULL, 0u));
-    s_asked = 0;
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("view-binary-data", NULL, 0u));
-    // a command with its words, with no file on display and at one
-    s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("stepping", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" command toggle-debug pane-view", s_calls);
-    displayed("main.c", 3ULL);
-    s_command_runs = 0;
-    s_calls[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("open-disassembly-view", NULL, 0u));
-    TEST_ASSERT_TRUE(holds(s_calls, " command-at-file"));
-}
-
-// ---- Attach to Process ----
-
-// an attach to the process `pid`, its language the word `language` where that is not NULL
-static void attached(const char *pid, const char *language)
-{
-    const char *const words[2] = {pid, language};
-    s_start_language[0] = '\0';
-    (void)debug_ran("attach-process", words, (language != NULL) ? 2u : 1u);
-}
-
-void test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other(void)
-{
-    s_processes = "[{\"pid\":10,\"name\":\"python3.12\",\"command\":\"\"},"
-                  "{\"pid\":20,\"name\":\"server\",\"command\":\"\"},"
-                  "{\"pid\":30,\"name\":\"Python\",\"command\":\"\"},"
-                  "{\"pid\":40,\"name\":\"py\",\"command\":\"\"}]";
-    attached("10", NULL);
-    TEST_ASSERT_EQUAL_STRING("python", s_start_language);
-    // a program whose name does not hold python, and one whose name is shorter than python, is C
-    attached("20", NULL);
-    TEST_ASSERT_EQUAL_STRING("c", s_start_language);
-    attached("40", NULL);
-    TEST_ASSERT_EQUAL_STRING("c", s_start_language);
-    // the name's case does not count
-    attached("30", NULL);
-    TEST_ASSERT_EQUAL_STRING("python", s_start_language);
-    // a number that no process has is C, and a language among the words wins over the program's
-    attached("50", NULL);
-    TEST_ASSERT_EQUAL_STRING("c", s_start_language);
-    attached("10", "rust");
-    TEST_ASSERT_EQUAL_STRING("rust", s_start_language);
-}
-
-void test_an_attach_with_no_words_lists_the_processes_in_a_menu_and_one_with_no_number_says_so(void)
-{
-    s_processes = "[{\"pid\":10,\"name\":\"python3.12\",\"command\":\"\"},{\"pid\":20,\"command\":\"\"}]";
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("attach-process", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
-    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
-    menus_close(&(MenusCfg){.level = 0u});
-    // no process, a list past its cell, and a number with more after it
-    s_processes = "[]";
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-process"), s_notice);
-    s_refused_size = WINDOW_DEBUG_LISTED;
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.window-cannot-get-memory"), s_notice);
-    s_refused_size = 0u;
-    const char *const odd[1] = {"12x"};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", odd, 1u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.process-id-needed"), s_notice);
-    const char *const empty[1] = {""};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", empty, 1u));
-}
-
-void test_an_attach_to_a_process_with_no_name_is_c_and_a_number_past_its_room_starts_nothing(void)
-{
-    s_processes = "[{\"pid\":20,\"command\":\"\"}]";
-    attached("20", NULL);
-    TEST_ASSERT_EQUAL_STRING("c", s_start_language);
-    static char s_digits[600];
-    memor.set(&(MemoriaCfg){.dst = s_digits, .val = '1', .bytes = sizeof(s_digits) - 1u});
-    s_calls[0] = '\0';
-    attached(s_digits, NULL);
-    TEST_ASSERT_EQUAL_STRING("", s_calls);
-}
-
-// a text of the JSON `head`, then spaces past a list's cell
-static const char *past_a_list(const char *head)
-{
-    static char s_past[WINDOW_DEBUG_LISTED + 16u];
-    memor.set(&(MemoriaCfg){.dst = s_past, .val = ' ', .bytes = sizeof(s_past) - 1u});
-    memor.cpy(&(MemoriaCfg){.dst = s_past, .src = head, .bytes = CLI_UNITY_LENGTH(head)});
-    return s_past;
-}
-
-void test_a_list_of_processes_or_sessions_past_its_cell_or_no_json_reads_as_none(void)
-{
-    s_processes = past_a_list("[");
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-process"), s_notice);
-    s_processes = "[";
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
-    s_window_debug_mixed = 7ULL;
-    s_sessions = past_a_list("[");
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
-    TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
-    s_window_debug_mixed = 7ULL;
-    s_sessions = "[";
-    window_debug_mixed_follow(&(GuiWindowCtx){.window = &s_test_window});
-    TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
-}
-
-void test_a_start_whose_text_passes_its_room_starts_nothing(void)
-{
-    // a file of the tree whose name quotes past the start's room, and a test whose name does
-    static char s_name[1004];
-    memor.set(&(MemoriaCfg){.dst = s_name, .val = '\x01', .bytes = 1000u});
-    memor.cpy(&(MemoriaCfg){.dst = s_name + 1000, .src = ".py", .bytes = 4u});
-    const char *const file[1] = {s_name};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", file, 1u));
-    TEST_ASSERT_EQUAL_STRING("", s_start_type);
-    static char s_test[NAME_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_test, .val = '\x01', .bytes = sizeof(s_test) - 1u});
-    const char *const test[1] = {s_test};
-    TEST_ASSERT_EQUAL_INT(2, debug_ran("test-debug", test, 1u));
-    TEST_ASSERT_EQUAL_STRING("", s_start_type);
-}
-
-void test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_records_nothing(void)
-{
-    s_starts = 1;
-    s_started = "{\"id\":7}";
-    const char *const py[1] = {"tool.py"};
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug", py, 1u));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, s_window_debug_mixed);
-    TEST_ASSERT_TRUE(window_debug_started(&(GuiWindowCtx){.window = &s_test_window, .name = "tool.py", .key = NULL}));
-    TEST_ASSERT_EQUAL_STRING("file", s_start_type);
-    // a record of the session longer than the call reads
-    static char s_record[ERR_MSG_MAX_LEN + 64u];
-    memor.set(&(MemoriaCfg){.dst = s_record, .val = '9', .bytes = sizeof(s_record) - 1u});
-    memor.cpy(&(MemoriaCfg){.dst = s_record, .src = "{\"id\":", .bytes = 6u});
-    s_started = s_record;
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug-mixed", py, 1u));
-}
-
-void test_a_request_that_the_pool_has_no_room_to_read_starts_nothing(void)
-{
-    const unsigned long long options = 2ULL * WINDOW_DEBUG_OPTION_TEXTS * (NAME_MAX_LEN + 3u);
-    s_filled_after = options + 256ULL + CLI_UNITY_LENGTH("{\"type\":\"test\",\"id\":\"t1\"}");
-    const char *const test[1] = {"t1"};
-    const int ran = debug_ran("test-debug", test, 1u);
-    cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_INT(2, ran);
-    TEST_ASSERT_EQUAL_STRING("", s_start_type);
-}
-
-
-// ---- Attach to Address ----
-
-void test_an_attach_to_an_address_starts_at_its_host_and_port_with_the_folder_of_its_tree(void)
-{
-    const char *const words[2] = {"10.0.0.2:5678", "/srv/app"};
-    (void)debug_ran("attach-address", words, 2u);
-    TEST_ASSERT_EQUAL_STRING("address", s_start_type);
-    TEST_ASSERT_EQUAL_STRING("10.0.0.2", s_start_host);
-    TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
-    TEST_ASSERT_EQUAL_STRING("/srv/app", s_start_remote);
-    // the host is the text before the last colon, and no folder is no remote
-    const char *const host_six[1] = {"[::1]:5678"};
-    s_start_remote[0] = '\0';
-    (void)debug_ran("attach-address", host_six, 1u);
-    TEST_ASSERT_EQUAL_STRING("[::1]", s_start_host);
-    TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
-    TEST_ASSERT_EQUAL_STRING("", s_start_remote);
-}
-
-void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_words_asks_for_them(void)
-{
-    static const char *const s_portless[4] = {"host", "host:", "host:56a8", "host:567890"};
-    for (unsigned int at = 0u; at < 4u; at += 1u)
-    {
-        s_start_port[0] = '\0';
-        (void)debug_ran("attach-address", &s_portless[at], 1u);
-        TEST_ASSERT_EQUAL_STRING("", s_start_port);
-    }
-    s_calls[0] = '\0';
-    TEST_ASSERT_TRUE(debug_ran("attach-address", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(" ask-attach-address", s_calls);
 }
 
 // ---- the margin ----

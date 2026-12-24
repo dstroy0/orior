@@ -149,6 +149,21 @@ void cli_view_panes_docked(void)
     }
 }
 
+void cli_view_panes_footed(const char *name)
+{
+    unsigned int at = 0u;
+    while ((at < g_tools_count) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = name, .cap = LABEL_MAX_LEN}))
+    {
+        at += 1u;
+    }
+    // the tools are fewer than an int counts
+    if ((at < g_tools_count) && (s_panes.sides.foot != (int)at))
+    {
+        cli_view_panes_turn(&(CliViewPanesCfg){.at = at});
+    }
+}
+
 void cli_view_panes_float(const CliViewPanesCfg *args)
 {
     const int before = s_panes.floated;

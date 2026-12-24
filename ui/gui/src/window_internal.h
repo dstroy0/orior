@@ -38,6 +38,7 @@
 #include "../../cli/src/code/review.h"
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/command_job.h"
+#include "../../cli/src/command_line/debug_commands.h"
 #include "../../cli/src/command_line/file_commands.h"
 #include "../../cli/src/command_line/line_commands.h"
 #include "../../cli/src/command_line/pane_commands.h"

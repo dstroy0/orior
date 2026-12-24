@@ -61,21 +61,6 @@ static int tool_asked(const CliViewCommandsCfg *args)
                       .given = (args->count != 0u) ? args->words[0] : NULL);
 }
 
-// the pane of the tool `name` shown at the foot where it is not there
-static void tool_shown(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < g_tools_count) && !tool_is(g_tools[at].name, name))
-    {
-        at += 1u;
-    }
-    // the tools are fewer than an int counts
-    if ((at < g_tools_count) && (cli_view_panes()->sides.foot != (int)at))
-    {
-        EMBED_CALL(cli_view_panes_table.turn, CliViewPanesCfg, .at = at);
-    }
-}
-
 // ---- the containers ----
 
 static int containers_read(const CliViewCommandsCfg *args)
@@ -85,7 +70,7 @@ static int containers_read(const CliViewCommandsCfg *args)
     {
         return tool_refused("containers.refreshing");
     }
-    tool_shown("containers");
+    cli_view_panes_footed("containers");
     return 1;
 }
 
@@ -98,7 +83,7 @@ static int containers_type(const CliViewCommandsCfg *args)
     }
     EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg,
                .kind = pods ? CLI_CONTAINERS_PODS : CLI_CONTAINERS_DOCKER);
-    tool_shown("containers");
+    cli_view_panes_footed("containers");
     return 1;
 }
 
@@ -144,7 +129,7 @@ static int containers_act(const CliViewCommandsCfg *args)
     {
         return tool_refused("containers.busy");
     }
-    tool_shown("containers");
+    cli_view_panes_footed("containers");
     return 1;
 }
 
@@ -172,7 +157,7 @@ static int profile_started(const CliViewCommandsCfg *args)
     const char *const remote = tool_is(args->name, "profile-remote") ? args->words[0] : NULL;
     const int started = EMBED_CALL(cli_profile_pane.start, CliProfilePaneCfg, .root = args->root, .path = path,
                                    .remote = remote, .err_msg = &err_msg);
-    tool_shown("profile");
+    cli_view_panes_footed("profile");
     return started || tool_refused_why(&err_msg, why);
 }
 
@@ -229,7 +214,7 @@ static int profile_zoomed(const CliViewCommandsCfg *args)
     {
         return tool_refused_why(&err_msg, why);
     }
-    tool_shown("profile");
+    cli_view_panes_footed("profile");
     return 1;
 }
 

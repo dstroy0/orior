@@ -50,6 +50,8 @@ SidePanes *cli_view_panes_sides(void);
 int cli_view_panes_shown(const CliViewPanesCfg *args);
 // the pane of the tool `at` shown in the part where the tool docks, or away where it shows
 void cli_view_panes_turn(const CliViewPanesCfg *args);
+// the pane of the tool `name` shown at the foot where it is not there
+void cli_view_panes_footed(const char *name);
 // the tool `at` in a window of its own, or none where `at` is g_tools_count
 void cli_view_panes_float(const CliViewPanesCfg *args);
 // each pane moved to the part where its tool docks now. A pane that shows still shows there
