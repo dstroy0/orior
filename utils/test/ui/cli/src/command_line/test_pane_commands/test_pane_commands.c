@@ -4,16 +4,18 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/command_line/pane_commands.c
 //
-// The source compiles here with stand-ins for git, for the search, for the check of the tree and for the plugins. Thus
-// no case commits, pulls or pushes. A case reads the calls that the commands make, in their order, and the notice of
-// each
+// The source compiles here with stand-ins for git, the search, the problems, the plugins, the tests and the builds. Thus
+// no case commits, pulls, pushes or starts a run. A case reads the calls that the commands make, in their order, and
+// the notice of each
 #include "includes/command_line/command_line.h"
 #include "includes/messages/messages.h"
 #include "includes/servers/servers.h"
+#include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/command_line/pane_commands.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/scripts/scripts.h"
+#include "ui/cli/src/tests/testing.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls made, each a word with a space before it
@@ -147,6 +149,43 @@ static int press_given(const CliScriptsPanelsCfg *args)
     return 1;
 }
 
+static int run_given(const CliTestsPaneCfg *args)
+{
+    TEST_ASSERT_EQUAL_STRING("tree", args->root);
+    called(args->failed ? "rerun" : (args->cover ? "cover" : "run"));
+    return s_takes;
+}
+
+static void stop_given(const CliTestsPaneCfg *args)
+{
+    (void)args;
+    called("stop");
+}
+
+static int s_parallel_on;
+
+static int parallel_given(const CliTestsPaneCfg *args)
+{
+    (void)args;
+    return s_parallel_on;
+}
+
+static void parallel_set_given(const CliTestsPaneCfg *args)
+{
+    s_parallel_on = args->on;
+}
+
+static int snapshots_given(const CliBuildsPathRootCfg *args)
+{
+    TEST_ASSERT_EQUAL_STRING("tree", args->root);
+    called("snapshots");
+    if (!s_takes)
+    {
+        mmgr_line_put(args->err_msg, s_refusal);
+    }
+    return s_takes;
+}
+
 static char s_notice[ERR_MSG_MAX_LEN];
 static int s_failed;
 
@@ -181,12 +220,17 @@ static const CliChangesNs s_test_changes = {.commit = commit_given,
                                             .rollback = rollback_given};
 static const CliSearchPaneNs s_test_search = {.option = option_given};
 static const CliGitLogNs s_test_log = {.option = repository_given};
+static const CliTestsPaneNs s_test_tests = {
+    .run = run_given, .stop = stop_given, .parallel = parallel_given, .parallel_set = parallel_set_given};
+static const CliBuildsPathRootNs s_test_builds = {.build_snapshots_update = snapshots_given};
 static const CliScriptsPanelsNs s_test_panels = {.choose = choose_given, .press = press_given};
 
 #define cli_changes s_test_changes
 #define cli_search_pane s_test_search
 #define notice_post notice_given
 #define cli_git_log s_test_log
+#define cli_tests_pane s_test_tests
+#define cli_builds_path_root s_test_builds
 #define cli_scripts_panels s_test_panels
 #define cli_scripts_panels_count panels_given
 #define servers_problems_check check_given
@@ -195,6 +239,8 @@ static const CliScriptsPanelsNs s_test_panels = {.choose = choose_given, .press 
 #undef cli_search_pane
 #undef notice_post
 #undef cli_git_log
+#undef cli_tests_pane
+#undef cli_builds_path_root
 #undef cli_scripts_panels
 #undef cli_scripts_panels_count
 #undef servers_problems_check
@@ -369,4 +415,53 @@ void test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it(void)
     TEST_ASSERT_EQUAL_INT(0, ran("open-view"));
     TEST_ASSERT_NULL(cli_view_commands_question_taken());
     TEST_ASSERT_EQUAL_STRING("", s_calls);
+}
+
+void test_a_run_of_the_tests_saves_the_views_first(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("run-tests"));
+    TEST_ASSERT_EQUAL_INT(1, ran("cover-tests"));
+    TEST_ASSERT_EQUAL_INT(1, ran("rerun-failed-tests"));
+    TEST_ASSERT_EQUAL_INT(1, ran("cancel-test-run"));
+    TEST_ASSERT_EQUAL_STRING(" save-all run save-all cover save-all rerun stop", s_calls);
+    // a run that does not start is a refusal, and a tree with no failed test is not
+    s_takes = 0;
+    TEST_ASSERT_EQUAL_INT(0, ran("run-tests"));
+    TEST_ASSERT_EQUAL_INT(1, ran("rerun-failed-tests"));
+}
+
+void test_the_spread_of_a_run_turns_by_its_word_or_to_the_other_state(void)
+{
+    s_parallel_on = 0;
+    TEST_ASSERT_EQUAL_INT(1, ran_with("parallel-tests", "on"));
+    TEST_ASSERT_TRUE(s_parallel_on);
+    TEST_ASSERT_EQUAL_INT(1, ran_with("parallel-tests", "on"));
+    TEST_ASSERT_TRUE(s_parallel_on);
+    TEST_ASSERT_EQUAL_INT(1, ran("parallel-tests"));
+    TEST_ASSERT_FALSE(s_parallel_on);
+    TEST_ASSERT_EQUAL_INT(1, ran_with("parallel-tests", "off"));
+    TEST_ASSERT_FALSE(s_parallel_on);
+}
+
+void test_each_button_of_the_tests_has_the_name_of_its_command(void)
+{
+    static const unsigned int s_actions[5] = {CLI_TESTS_RUN, CLI_TESTS_COVER, CLI_TESTS_RUN_FAILED, CLI_TESTS_STOP,
+                                              CLI_TESTS_PARALLEL};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(1, ran(EMBED_CALL(cli_pane_commands.tests, CliPaneCommandsCfg, .which = s_actions[at])));
+    }
+    TEST_ASSERT_EQUAL_STRING(" save-all run save-all cover save-all rerun stop", s_calls);
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_pane_commands.tests, CliPaneCommandsCfg, .which = 0u));
+}
+
+void test_an_update_of_the_snapshots_that_does_not_start_says_why(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("update-snapshots"));
+    TEST_ASSERT_EQUAL_STRING("", s_notice);
+    s_takes = 0;
+    s_refusal = "an update runs";
+    TEST_ASSERT_EQUAL_INT(0, ran("update-snapshots"));
+    TEST_ASSERT_EQUAL_STRING("an update runs", s_notice);
+    TEST_ASSERT_TRUE(s_failed);
 }

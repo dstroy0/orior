@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pane_commands.h: the commands of the Commit, Search, Git, Problems and Plugins panes. A button of a pane takes the
-// name of its command here, and the menus, the keys and the door run the same command (pane_commands.c)
+// pane_commands.h: the commands of the Commit, Search, Git, Problems, Plugins and Testing panes, and the update of the
+// snapshots of a build. A button of a pane takes the name of its command here. The menus, the keys and the door run
+// the same command (pane_commands.c)
 #ifndef CLI_PANE_COMMANDS_H
 #define CLI_PANE_COMMANDS_H
 #include "embed_dispatch_layout.h"
@@ -18,8 +19,9 @@ typedef struct CliPaneCommandsCfg CliPaneCommandsCfg;
 // The command of `args` run where it is one of a pane, as cli_view_commands_command runs it. 1, or 0 where the name is
 // no command of a pane
 int cli_pane_commands_command(const CliViewCommandsCfg *args);
-// The calls of the program that holds the open views. A commit saves each view first with `save_all`, and a roll back
-// reads the view of each of its files again with `file_reread`. Both take `context`, and each can be NULL
+// The calls of the program that holds the open views. A commit and a run of the tests save each view first with
+// `save_all`. A roll back reads the view of each of its files again with `file_reread`. Both take `context`, and each
+// can be NULL
 void cli_pane_commands_views(const CliPaneCommandsCfg *args);
 // the name of the command that the tool `which` of the Commit pane runs, empty where the tool runs none
 const char *cli_pane_commands_changes(const CliPaneCommandsCfg *args);
@@ -29,6 +31,8 @@ const char *cli_pane_commands_search(const CliPaneCommandsCfg *args);
 const char *cli_pane_commands_git(const CliPaneCommandsCfg *args);
 // the name of the command that a button of the Plugins pane runs, with `which` as one of CLI_PANE_PANELS_*
 const char *cli_pane_commands_panels(const CliPaneCommandsCfg *args);
+// the name of the command that the action `which` of the Testing pane runs, empty where it runs none
+const char *cli_pane_commands_tests(const CliPaneCommandsCfg *args);
 
 struct CliPaneCommandsCfg
 {
@@ -45,14 +49,16 @@ typedef struct
     const char *(*search)(const CliPaneCommandsCfg *args);
     const char *(*git)(const CliPaneCommandsCfg *args);
     const char *(*panels)(const CliPaneCommandsCfg *args);
+    const char *(*tests)(const CliPaneCommandsCfg *args);
 } CliPaneCommandsNs;
-EMBED_TABLE_LAYOUT(CliPaneCommandsNs, views, changes, search, git, panels);
+EMBED_TABLE_LAYOUT(CliPaneCommandsNs, views, changes, search, git, panels, tests);
 EMBED_TABLE_STORAGE CliPaneCommandsNs cli_pane_commands EMBED_UNUSED = {
     .views = cli_pane_commands_views,
     .changes = cli_pane_commands_changes,
     .search = cli_pane_commands_search,
     .git = cli_pane_commands_git,
     .panels = cli_pane_commands_panels,
+    .tests = cli_pane_commands_tests,
 };
 
 #endif

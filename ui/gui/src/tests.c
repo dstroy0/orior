@@ -8,6 +8,7 @@
 #include "../../../includes/glass/glass.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/text/text.h"
+#include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/tests/testing.h"
 #include "explorer.h"
 
@@ -216,19 +217,13 @@ static unsigned int tests_head_hit(const GuiPaneCfg *args)
     return 0u;
 }
 
-// the catalog's ID of the command that each action runs, by the action's number
-static const char *const s_action_commands[] = {
-    [CLI_TESTS_RUN] = "run-tests",           [CLI_TESTS_RUN_FAILED] = "rerun-failed-tests",
-    [CLI_TESTS_COVER] = "cover-tests",       [CLI_TESTS_STOP] = "cancel-test-run",
-    [CLI_TESTS_PARALLEL] = "parallel-tests",
-};
-
 // an action taken runs its command through the window, which runs every command
 static void tests_action(const GuiPaneCfg *args)
 {
-    if ((args->which >= CLI_TESTS_RUN) && (args->which <= CLI_TESTS_PARALLEL) && (args->command_run != NULL))
+    const char *const command = EMBED_CALL(cli_pane_commands.tests, CliPaneCommandsCfg, .which = args->which);
+    if ((command[0] != '\0') && (args->command_run != NULL))
     {
-        (void)args->command_run(args->context, s_action_commands[args->which], NULL, 0u);
+        (void)args->command_run(args->context, command, NULL, 0u);
     }
 }
 

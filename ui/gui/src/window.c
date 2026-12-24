@@ -2604,40 +2604,6 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
     return 1;
 }
 
-// The Run menu's test commands, which the Testing pane's buttons run too. A run saves every view first. Run Tests runs
-// the tree's tests, and Run Tests with Coverage runs them with coverage. Rerun Failed Tests runs again the tests whose
-// last outcome failed, and Cancel Test Run stops the run. Run Tests in Parallel turns the spread over the cores on or
-// off, from its word or from where it is. 1 where `name` is one of them, else 0
-EMBED_INLINE int window_tests_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const name = args->name;
-    const int failed = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "rerun-failed-tests");
-    const int cover = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cover-tests");
-    if (failed || cover || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "run-tests"))
-    {
-        EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = window);
-        (void)EMBED_CALL(cli_tests_pane.run, CliTestsPaneCfg, .root = command_line_root(), .failed = failed,
-                         .cover = cover);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cancel-test-run"))
-    {
-        EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "parallel-tests"))
-    {
-        EMBED_CALL(cli_tests_pane.parallel_set, CliTestsPaneCfg,
-                   .on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                    .on = EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u)));
-    }
-    else
-    {
-        return 0;
-    }
-    window->pending = 1;
-    return 1;
-}
-
 // The editor's split as its commands run it. Split Right and Split Down open the split in their direction, or turn
 // an open split that way. The view beside is the view on display before, else the view on display. A tab's Split
 // Right and Split Down put that tab's view beside.
@@ -3157,23 +3123,6 @@ static int window_command_run(const GuiWindowCtx *args)
     else if (terminal_tabs_command(&(TerminalTabsCfg){.name = name, .words = args->words, .count = args->count}))
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-    }
-    else if (EMBED_CALL(window_tests_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
-        // a test command of the Run menu ran
-    }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "update-snapshots"))
-    {
-        // the update runs on a bounded job of this process, and its notice tells how it ended
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        if (!EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = command_line_root(),
-                        .err_msg = &err_msg))
-        {
-            (void)mmgr_line_finish(&err_msg);
-            notice_post(&(NoticesCfg){.text = why, .failed = 1});
-        }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "cursor"))
     {

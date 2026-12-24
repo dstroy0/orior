@@ -5,10 +5,12 @@
 #include "includes/command_line/command_line.h"
 #include "includes/messages/messages.h"
 #include "includes/servers/servers.h"
+#include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/command_line/pane_commands.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/scripts/scripts.h"
+#include "ui/cli/src/tests/testing.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -21,6 +23,10 @@ extern void test_each_choice_of_the_search_turns_by_its_command_and_a_button_has
 extern void test_the_repository_moves_on_and_the_check_of_the_tree_starts(void);
 extern void test_a_button_of_the_plugins_runs_its_command_with_its_number(void);
 extern void test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it(void);
+extern void test_a_run_of_the_tests_saves_the_views_first(void);
+extern void test_the_spread_of_a_run_turns_by_its_word_or_to_the_other_state(void);
+extern void test_each_button_of_the_tests_has_the_name_of_its_command(void);
+extern void test_an_update_of_the_snapshots_that_does_not_start_says_why(void);
 
 
 /*=======Mock Management=====*/
@@ -106,20 +112,32 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_of_the_tests_saves_the_views_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_spread_of_a_run_turns_by_its_word_or_to_the_other_state");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_button_of_the_tests_has_the_name_of_its_command");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_update_of_the_snapshots_that_does_not_start_says_why");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_pane_commands/test_pane_commands.c");
-  run_test(test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it, "test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it", 240);
-  run_test(test_a_pull_and_a_push_say_what_came_of_them, "test_a_pull_and_a_push_say_what_came_of_them", 263);
-  run_test(test_a_roll_back_waits_for_its_second_run_and_reads_the_views_again, "test_a_roll_back_waits_for_its_second_run_and_reads_the_views_again", 282);
-  run_test(test_the_commit_takes_each_file_or_none_and_the_changes_read_again, "test_the_commit_takes_each_file_or_none_and_the_changes_read_again", 304);
-  run_test(test_each_choice_of_the_search_turns_by_its_command_and_a_button_has_the_name, "test_each_choice_of_the_search_turns_by_its_command_and_a_button_has_the_name", 313);
-  run_test(test_the_repository_moves_on_and_the_check_of_the_tree_starts, "test_the_repository_moves_on_and_the_check_of_the_tree_starts", 330);
-  run_test(test_a_button_of_the_plugins_runs_its_command_with_its_number, "test_a_button_of_the_plugins_runs_its_command_with_its_number", 340);
-  run_test(test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it, "test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it", 359);
+  run_test(test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it, "test_a_commit_saves_the_views_first_and_a_notice_says_what_came_of_it", 286);
+  run_test(test_a_pull_and_a_push_say_what_came_of_them, "test_a_pull_and_a_push_say_what_came_of_them", 309);
+  run_test(test_a_roll_back_waits_for_its_second_run_and_reads_the_views_again, "test_a_roll_back_waits_for_its_second_run_and_reads_the_views_again", 328);
+  run_test(test_the_commit_takes_each_file_or_none_and_the_changes_read_again, "test_the_commit_takes_each_file_or_none_and_the_changes_read_again", 350);
+  run_test(test_each_choice_of_the_search_turns_by_its_command_and_a_button_has_the_name, "test_each_choice_of_the_search_turns_by_its_command_and_a_button_has_the_name", 359);
+  run_test(test_the_repository_moves_on_and_the_check_of_the_tree_starts, "test_the_repository_moves_on_and_the_check_of_the_tree_starts", 376);
+  run_test(test_a_button_of_the_plugins_runs_its_command_with_its_number, "test_a_button_of_the_plugins_runs_its_command_with_its_number", 386);
+  run_test(test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it, "test_a_command_of_the_plugins_with_no_number_asks_a_person_for_it", 405);
+  run_test(test_a_run_of_the_tests_saves_the_views_first, "test_a_run_of_the_tests_saves_the_views_first", 420);
+  run_test(test_the_spread_of_a_run_turns_by_its_word_or_to_the_other_state, "test_the_spread_of_a_run_turns_by_its_word_or_to_the_other_state", 433);
+  run_test(test_each_button_of_the_tests_has_the_name_of_its_command, "test_each_button_of_the_tests_has_the_name_of_its_command", 446);
+  run_test(test_an_update_of_the_snapshots_that_does_not_start_says_why, "test_an_update_of_the_snapshots_that_does_not_start_says_why", 458);
 
   return UNITY_END();
 }

@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pane_commands.c: the commands of the Commit, Search, Git, Problems and Plugins panes. Each is a row of one table,
-// with the tool or the choice that it stands for and its function. A notice says what came of a command of git
+// pane_commands.c: the commands of the Commit, Search, Git, Problems, Plugins and Testing panes, and the update of the
+// snapshots of a build. Each is a row of one table, with the tool or the choice that it stands for and its function. A
+// notice says what came of a command of git
 #include "pane_commands.h"
 
+#include "../builds/builds.h"
 #include "../code/git.h"
 #include "../editor/files.h"
 #include "../scripts/scripts.h"
+#include "../tests/testing.h"
 
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/messages/messages.h"
@@ -181,6 +184,55 @@ static int pane_panels(const CliViewCommandsCfg *args, unsigned int which)
                       .source = (which == CLI_PANE_PANELS_TAB) ? CLI_SCRIPTS_PRESS_TAB : CLI_SCRIPTS_PRESS_ACTION);
 }
 
+// The tests of the tree run after each open view is on the disk. The run takes all of them, all with coverage, or those
+// whose last outcome failed. With no failed test there is nothing to run, and that is no refusal
+static int pane_tests(const CliViewCommandsCfg *args, unsigned int which)
+{
+    if (s_views.save_all != NULL)
+    {
+        s_views.save_all(s_views.context);
+    }
+    const int failed = which == CLI_TESTS_RUN_FAILED;
+    return EMBED_CALL(cli_tests_pane.run, CliTestsPaneCfg, .root = args->root, .failed = failed,
+                      .cover = which == CLI_TESTS_COVER) ||
+           failed;
+}
+
+static int pane_tests_stop(const CliViewCommandsCfg *args, unsigned int which)
+{
+    (void)args;
+    (void)which;
+    EMBED_CALL(cli_tests_pane.stop, CliTestsPaneCfg, .at = 0u);
+    return 1;
+}
+
+// the spread of a run over the cores, on or off by the word of the command, else the other state
+static int pane_tests_parallel(const CliViewCommandsCfg *args, unsigned int which)
+{
+    (void)which;
+    EMBED_CALL(cli_tests_pane.parallel_set, CliTestsPaneCfg,
+               .on = EMBED_CALL(cli_view_commands.switched, CliViewCommandsCfg, .words = args->words,
+                                .count = args->count,
+                                .on = EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u)));
+    return 1;
+}
+
+// The update of each snapshot dependency starts on a job of this program, and the notice of the job says how it ended
+static int pane_snapshots(const CliViewCommandsCfg *args, unsigned int which)
+{
+    (void)which;
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = args->root,
+                   .err_msg = &err_msg))
+    {
+        return 1;
+    }
+    (void)mmgr_line_finish(&err_msg);
+    notice_post(&(NoticesCfg){.text = why, .failed = 1});
+    return 0;
+}
+
 static const PaneCommand s_changes[] = {
     {"commit", CLI_CHANGES_COMMIT, pane_commit},
     {"commit-push", CLI_CHANGES_COMMIT_PUSH, pane_commit},
@@ -208,11 +260,23 @@ static const PaneCommand s_panels[] = {
     {"open-view", CLI_PANE_PANELS_VIEW, pane_panels},
     {"switch-to-tab", CLI_PANE_PANELS_TAB, pane_panels},
 };
+static const PaneCommand s_tests[] = {
+    {"cancel-test-run", CLI_TESTS_STOP, pane_tests_stop},
+    {"cover-tests", CLI_TESTS_COVER, pane_tests},
+    {"parallel-tests", CLI_TESTS_PARALLEL, pane_tests_parallel},
+    {"rerun-failed-tests", CLI_TESTS_RUN_FAILED, pane_tests},
+    {"run-tests", CLI_TESTS_RUN, pane_tests},
+};
+static const PaneCommand s_builds[] = {
+    {"update-snapshots", 0u, pane_snapshots},
+};
 #define CHANGES_COMMANDS (sizeof(s_changes) / sizeof(s_changes[0]))
 #define SEARCH_COMMANDS (sizeof(s_search) / sizeof(s_search[0]))
 #define GIT_COMMANDS (sizeof(s_git) / sizeof(s_git[0]))
 #define PROBLEMS_COMMANDS (sizeof(s_problems) / sizeof(s_problems[0]))
 #define PANELS_COMMANDS (sizeof(s_panels) / sizeof(s_panels[0]))
+#define TESTS_COMMANDS (sizeof(s_tests) / sizeof(s_tests[0]))
+#define BUILDS_COMMANDS (sizeof(s_builds) / sizeof(s_builds[0]))
 
 // the command of `table`, `count` rows, that `args` names run: 1, or 0 where the table has none of the name
 static int pane_ran(const PaneCommand *table, unsigned long long count, const CliViewCommandsCfg *args)
@@ -247,7 +311,8 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
     return !args->console &&
            (pane_ran(s_changes, CHANGES_COMMANDS, args) || pane_ran(s_search, SEARCH_COMMANDS, args) ||
             pane_ran(s_git, GIT_COMMANDS, args) || pane_ran(s_problems, PROBLEMS_COMMANDS, args) ||
-            pane_ran(s_panels, PANELS_COMMANDS, args));
+            pane_ran(s_panels, PANELS_COMMANDS, args) ||
+            pane_ran(s_tests, TESTS_COMMANDS, args) || pane_ran(s_builds, BUILDS_COMMANDS, args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)
@@ -273,4 +338,9 @@ const char *cli_pane_commands_git(const CliPaneCommandsCfg *args)
 const char *cli_pane_commands_panels(const CliPaneCommandsCfg *args)
 {
     return pane_named(s_panels, PANELS_COMMANDS, args->which);
+}
+
+const char *cli_pane_commands_tests(const CliPaneCommandsCfg *args)
+{
+    return pane_named(s_tests, TESTS_COMMANDS, args->which);
 }
