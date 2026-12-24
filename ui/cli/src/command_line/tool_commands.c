@@ -372,10 +372,14 @@ static int program_servers(const CliViewCommandsCfg *args)
     return 1;
 }
 
-// The quick open that the command names, with its word typed after what the box reads. 1, or 0 where the quick open
-// has no such command
+// The quick open that the command names, with its word typed after what the box reads. `file` with a path opens that
+// file and no box. 1, or 0 where the quick open has no such command
 static int quick_opened(const CliViewCommandsCfg *args)
 {
+    if (tool_is(args->name, "file") && (args->count != 0u))
+    {
+        return cli_view_opens_file(args->words[0]);
+    }
     char key[NAME_MAX_LEN];
     const int displayed = editor_view_displayed();
     // the view on display is among the views where it is not negative

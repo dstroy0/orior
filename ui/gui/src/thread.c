@@ -14,6 +14,7 @@
 #include "../../../includes/job_ring/job_ring.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/system.h"
+#include "../../cli/src/command_line/door_commands.h"
 #include "window.h"
 
 EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= VIEW_EVENT_SEGMENT, "a CliViewEvent fits one segment of the event ring");
@@ -191,7 +192,7 @@ static ViewFrameTelemetry s_frame_telemetry;
 static void view_frame_telemetry_log(const ViewThreadCtx *args)
 {
     ViewFrameTelemetry *const frame_telemetry = &s_frame_telemetry;
-    if (!s_view.window.telemetry || (args->now_us - frame_telemetry->line_at_us < MEMORY_MS * 1000ULL))
+    if (!cli_door_commands_telemetry() || (args->now_us - frame_telemetry->line_at_us < MEMORY_MS * 1000ULL))
     {
         return;
     }
@@ -1042,7 +1043,7 @@ static void view_pointer_follow(void)
     }
     const Rect part = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = record, .scale = scale);
     // a locked pointer stays in the window's middle and shows nothing
-    const int shown = record->shown && !window->lock_wanted && (part.width > 0) && (part.height > 0);
+    const int shown = record->shown && !cli_door_commands_input()->lock && (part.width > 0) && (part.height > 0);
     const int pictured =
         !shown || ((s_view.pointer_record == record) && (s_view.pointer_shape == record->shape) &&
                    (s_view.pointer_bakes == record->sheet.bakes) && record->sheet.made &&
@@ -1095,7 +1096,7 @@ static void view_hands_follow(void)
         GuiHand *const hand = &window->hands[at - 1u];
         ViewHandSent *const sent = &s_view.hand_sent[at];
         const Color fill = window->palette->mark[at - 1u];
-        const int shown = hand->used && hand->shown && !window->lock_wanted;
+        const int shown = hand->used && hand->shown && !cli_door_commands_input()->lock;
         const Rect part = shown ? EMBED_CALL(pointer_hand.rect, PointerHandCfg, .shape = hand->shape, .scale = scale,
                                              .x = hand->x, .y = hand->y)
                                 : (Rect){0, 0, 0, 0};
@@ -1140,22 +1141,21 @@ static void view_hands_follow(void)
 // changed. A full ring leaves the order to the next pass
 static void view_raw_follow(void)
 {
-    const WindowWindow *const window = &s_view.window;
-    if (window->raw_wanted != s_view.raw_ordered)
+    const CliDoorInput *const input = cli_door_commands_input();
+    if (input->raw != s_view.raw_ordered)
     {
-        const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = window->raw_wanted ? ACT_RAW_ON : ACT_RAW_OFF};
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = input->raw ? ACT_RAW_ON : ACT_RAW_OFF};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
-            s_view.raw_ordered = window->raw_wanted;
+            s_view.raw_ordered = input->raw;
         }
     }
-    if (window->lock_wanted != s_view.lock_ordered)
+    if (input->lock != s_view.lock_ordered)
     {
-        const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = window->lock_wanted ? ACT_LOCK_ON : ACT_LOCK_OFF};
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = input->lock ? ACT_LOCK_ON : ACT_LOCK_OFF};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
-            s_view.lock_ordered = window->lock_wanted;
+            s_view.lock_ordered = input->lock;
         }
     }
 }

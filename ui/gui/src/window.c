@@ -247,7 +247,6 @@ static void window_bar_tool_pressed(const GuiWindowCtx *args);
 static const char *window_command_keys(const GuiWindowCtx *args);
 static void window_menu_chosen(const GuiWindowCtx *args);
 static void window_quick_chosen(const GuiWindowCtx *args);
-static int window_word_number(const GuiWindowCtx *args);
 static void window_hand_track(const GuiWindowCtx *args);
 static void window_glide_step(const GuiWindowCtx *args);
 static int window_pointer_drive(const GuiWindowCtx *args);
@@ -373,13 +372,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
         args->window->hands[hand].shown = 0;
         args->window->hands[hand].name[0] = '\0';
     }
-    args->window->raw_wanted = 0;
-    args->window->lock_wanted = 0;
-    args->window->relative_x = 0LL;
-    args->window->relative_y = 0LL;
-    args->window->relative_read_held = 0;
-    args->window->sessions_held = 0;
-    args->window->macro_held = 0;
+    cli_door_commands_begin();
     args->window->driven_count = 0u;
     for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
     {
@@ -2073,9 +2066,30 @@ static int window_command_run(const GuiWindowCtx *args)
                    .item = args->item, .console = (args->item != NULL) && args->item->console);
     const int keyed = cli_item_commands_key_taken() != NULL;
     const int terminal = cli_item_commands_terminal_taken();
-    if (known)
+    const CliDoorPointer *const pointed = cli_door_commands_pointer_taken();
+    const CliDoorAsk *const asked = cli_door_commands_ask_taken();
+    if (pointed != NULL)
+    {
+        // Each input that the pointer drives owes the frame that its handler finds, and the command owes none
+        ran = EMBED_CALL(window_pointer_drive, GuiWindowCtx, .window = window, .pointed = pointed);
+    }
+    else if (known)
     {
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window = window);
+    }
+    if (asked != NULL)
+    {
+        // The dialog is modal over the window that has the focus. The door waits until a person answers, and the
+        // answer is the label of the button
+        const unsigned int owner =
+            (window->preferences_view.preferences.displayed && window->preferences_view.preferences.focused)
+                ? VIEW_PREFERENCES
+                : VIEW_MAIN;
+        ran = EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window, .owner = owner,
+                         .title = asked->title, .body = asked->body, .labels = asked->labels, .count = asked->count,
+                         .preferred = 0u, .held = 1, .error = asked->error)
+                  ? REACH_HOLD
+                  : 0;
     }
     if (terminal)
     {
@@ -2089,7 +2103,7 @@ static int window_command_run(const GuiWindowCtx *args)
     // The command's telemetry line to the error stream: `command <chain> <part> <outcome>`. The part is where it got
     // to: the window, its keys, the view by its name, a terminal tab, or none. The outcome is ran, refused where the
     // CLI refused it, passed where its keys go on down their own path, or none
-    if (window->telemetry)
+    if (cli_door_commands_telemetry())
     {
         const char *const met = keyed ? "view" : (terminal ? "terminal" : "window");
         const char *const outcome = known ? (ran ? "ran" : "refused") : (args->keyed ? "passed" : "none");
@@ -2117,223 +2131,6 @@ static int window_command_named(const char *command, const char *const *words, u
     if (window == NULL)
     {
         return 0;
-    }
-    // A command can change any part of the window, and it owes a frame. The pointer's command owes none of its own.
-    // Each input it drives owes the frame that its handler finds
-    if (!EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "pointer"))
-    {
-        window->pending = 1;
-    }
-    // The door macros: a macro starts under a name or ends, the macros list, and one goes away. One goes to every host
-    // as often as asked, on the hand the sender's name gives. The door holds each until the window steps, and a send
-    // until every step has its answer. The door refuses a second while one waits
-    const int door_record = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "door-record");
-    const int door_stop = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "door-stop");
-    const int door_macros = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "door-macros");
-    const int door_forget = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "door-forget");
-    const int door_send = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "door-send");
-    if (door_record || door_stop || door_macros || door_forget || door_send)
-    {
-        if (cli_door_macro_pending() || window->macro_held)
-        {
-            return 0;
-        }
-        char text[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
-        const char *const first = (count > 0u) ? words[0] : NULL;
-        int ok = 0;
-        if (door_macros)
-        {
-            EMBED_CALL(cli_door_macro.list, CliDoorMacroCfg, .out = NULL);
-            window->macro_held = 1;
-            return REACH_HOLD;
-        }
-        if (door_record)
-        {
-            ok = EMBED_CALL(cli_door_macro.record, CliDoorMacroCfg, .name = first, .err_msg = &line);
-            if (ok)
-            {
-                mmgr_line_put(&line, "recording ");
-                mmgr_line_put(&line, first);
-            }
-        }
-        else if (door_stop)
-        {
-            ok = EMBED_CALL(cli_door_macro.stop, CliDoorMacroCfg, .out = &line, .err_msg = &line);
-        }
-        else if (door_forget)
-        {
-            ok = EMBED_CALL(cli_door_macro.forget, CliDoorMacroCfg, .name = first, .err_msg = &line);
-            if (ok)
-            {
-                mmgr_line_put(&line, "forgot ");
-                mmgr_line_put(&line, first);
-            }
-        }
-        else
-        {
-            // the words after the name: a number is the times to replay, `--as` and a name the sender
-            unsigned long long times = 1ULL;
-            const char *sender = NULL;
-            for (unsigned int at = 1u; at < count; at += 1u)
-            {
-                if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[at], .key = "--as") && (at + 1u < count))
-                {
-                    sender = words[at + 1u];
-                    at += 1u;
-                }
-                else
-                {
-                    // a count of rounds is far inside what an int represents
-                    times = (unsigned long long)EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[at]);
-                }
-            }
-            ok = EMBED_CALL(cli_door_macro.send, CliDoorMacroCfg, .name = first, .times = times, .sender = sender,
-                            .err_msg = &line);
-            if (ok)
-            {
-                window->macro_held = 1;
-                return REACH_HOLD;
-            }
-        }
-        EMBED_CALL(cli_door_macro.answered, CliDoorMacroCfg, .out = &line, .ok = ok);
-        window->macro_held = 1;
-        return REACH_HOLD;
-    }
-    // every other command the door runs is a step of the door macro that records
-    if (cli_door_macro_recording())
-    {
-        (void)EMBED_CALL(cli_door_macro.recorded, CliDoorMacroCfg, .command = command, .request = words,
-                         .count = count);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "file"))
-    {
-        if (count != 0u)
-        {
-            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = words[0], .place = NULL);
-        }
-        return count != 0u;
-    }
-    // A question asked in the dialog: its title, its body and one to four buttons, after `--error` where it tells of an
-    // error. The dialog is modal over the window that holds the focus. The interface holds the command until a person
-    // answers, and the answer is the label of the button pressed
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "ask"))
-    {
-        const int error = (count != 0u) && EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "--error");
-        // the flag word, where it is, comes before the title
-        const unsigned int first = error ? 1u : 0u;
-        const unsigned int owner =
-            (window->preferences_view.preferences.displayed && window->preferences_view.preferences.focused)
-                ? VIEW_PREFERENCES
-                : VIEW_MAIN;
-        const int asked =
-            (count >= first + 3u) &&
-            EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window, .owner = owner,
-                       .title = words[first], .body = words[first + 1u], .labels = words + first + 2u,
-                       .count = count - first - 2u, .preferred = 0u, .held = 1, .error = error);
-        return asked ? REACH_HOLD : 0;
-    }
-    // The window's own pointer for a test, and the system's cursor stays where it is. While it is on, the window does
-    // not read the system's leaves, and a cursor off the window does not end a rest. `off` gives the pointer back
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "pointer"))
-    {
-        if ((count != 0u) && EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "off"))
-        {
-            window->pointer_own = 0;
-            return 1;
-        }
-        return EMBED_CALL(window_pointer_drive, GuiWindowCtx, .window = window, .words = words, .count = count);
-    }
-    // The mouse's raw input: `on` reads the mouse's own motion as relative input, and `off` stops the read. `lock`
-    // keeps the pointer in the window's middle and takes it off the screen, and `free` lets it go. `read` answers the
-    // relative motion added up since the last read, across then down, and starts the counts again
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "raw"))
-    {
-        if (count == 0u)
-        {
-            return 0;
-        }
-        if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "read"))
-        {
-            window->relative_read_held = 1;
-            return REACH_HOLD;
-        }
-        const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "on");
-        const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "off");
-        const int lock = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "lock");
-        const int free_word = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "free");
-        window->raw_wanted = on ? 1 : (off ? 0 : window->raw_wanted);
-        window->lock_wanted = lock ? 1 : (free_word ? 0 : window->lock_wanted);
-        return on || off || lock || free_word;
-    }
-    // The sessions on other hosts, reached as text: a host joins or leaves, the hosts list, and a menu's command goes
-    // to every host. The door holds each until the sessions module has its answer, which gathers as the window steps.
-    // The door refuses a second while one gathers
-    const int session_join = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "session-join");
-    const int session_leave = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "session-leave");
-    const int session_send = EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "session-send");
-    if (session_join || session_leave || session_send ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "sessions"))
-    {
-        if (cli_sessions_pending() || window->sessions_held)
-        {
-            return 0;
-        }
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const char *const first = (count > 0u) ? words[0] : NULL;
-        int begun = 1;
-        if (session_join)
-        {
-            begun = EMBED_CALL(cli_sessions.join, CliSessionsCfg, .address = first, .root = command_line_root(),
-                               .request = (count > 1u) ? words + 1 : NULL, .count = (count > 1u) ? count - 1u : 0u,
-                               .err_msg = &err_msg);
-        }
-        else if (session_leave)
-        {
-            begun = EMBED_CALL(cli_sessions.leave, CliSessionsCfg, .address = first, .err_msg = &err_msg);
-        }
-        else if (session_send)
-        {
-            begun = EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = first,
-                               .command = (count > 1u) ? words[1] : NULL, .request = (count > 2u) ? words + 2 : NULL,
-                               .count = (count > 2u) ? count - 2u : 0u, .err_msg = &err_msg);
-        }
-        else
-        {
-            EMBED_CALL(cli_sessions.list, CliSessionsCfg, .out = NULL);
-        }
-        if (!begun)
-        {
-            EMBED_CALL(cli_sessions.refused, CliSessionsCfg, .err_msg = &err_msg);
-        }
-        window->sessions_held = 1;
-        return REACH_HOLD;
-    }
-    // The window's telemetry lines to the error stream, `on` or `off`. They are the cells' log on the memory tick, the
-    // frames' line, the walk's line a step and a frame take's line. They are off until asked, and a window in use
-    // writes nothing
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = command, .key = "telemetry"))
-    {
-        if (count == 0u)
-        {
-            return 0;
-        }
-        const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "on");
-        if (!on && !EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "off"))
-        {
-            return 0;
-        }
-        window->telemetry = on;
-        if (on)
-        {
-            document_telemetry_on();
-        }
-        else
-        {
-            document_telemetry_off();
-        }
-        return 1;
     }
     CommandLineItem item;
     const int keyed = menus_named(&(MenusCfg){.name = command, .item = &item});
@@ -5464,8 +5261,7 @@ void window_text(const InputHandlerCfg *args)
 // relative motion, and a game's surface reads it
 static void window_relative(const InputHandlerCfg *args)
 {
-    args->window->relative_x += args->input->x;
-    args->window->relative_y += args->input->y;
+    cli_door_commands_moved(args->input->x, args->input->y);
 }
 
 // what answers each table of input, in the main window and in Preferences' window
@@ -5579,29 +5375,6 @@ EMBED_INLINE int window_driven_put(const GuiWindowCtx *args)
     window->driven[window->driven_count].hand = args->hand;
     window->driven_count += 1u;
     return 1;
-}
-
-// the number the word `name` writes, a pixel or a count
-static int window_word_number(const GuiWindowCtx *args)
-{
-    unsigned long long end = 0ULL;
-    // a pixel of the client and a count of notches are far inside what an int represents
-    return (int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->name, .at = 0ULL, .size = POOL_BYTES,
-                           .end = &end);
-}
-
-// the button the word `name` names: the middle, the right, or the left for any other word and for none
-EMBED_INLINE unsigned int window_word_button(const GuiWindowCtx *args)
-{
-    if (args->name == NULL)
-    {
-        return BUTTON_LEFT;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "middle"))
-    {
-        return BUTTON_MIDDLE;
-    }
-    return EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "right") ? BUTTON_RIGHT : BUTTON_LEFT;
 }
 
 // The hand named `name`, counted from 1, 0 where there is none. A hand in use under that name answers. Else the first
@@ -5892,57 +5665,34 @@ static void window_glide_step(const GuiWindowCtx *args)
     }
 }
 
-// The window's own pointer, or a hand, driven by the words of the interface's `pointer` command. `--as` and a name
-// first drive the hand of that name, made where there is none. Without them the words drive the window's own
-// pointer. Each input goes on the queue the view's thread takes as the system's own, in the order the words give.
+// The window's own pointer, or a hand, driven as the CLI read it off the words of the `pointer` command. A name gives
+// the hand of that name, made where there is none. Each input goes on the queue that the view's thread takes as the
+// system's own.
 //
-// The words are one of these:
-// - x y: a move to the client's pixel x, y.
-// - press, release or click, and a button: the button pressed, let go, or both where the pointer is. The word names
-//   the left, middle or right button, and the left one where the words give none.
-// - drag and places, x y each: the left button pressed where the pointer is, and a move to each place. Then the
-//   button goes up at the last place.
-// - wheel, down or up, and a count: the wheel turned that many notches where the pointer is, one where no count is.
-// - to, a type and a name: a move to the middle of the control that the name finds. Add --speed and pixels a second
-//   for a speed other than the glide's own. The pointer goes there one frame at a time, or at once if the speed is 0.
-//
-//   The types are a strip `tool`, a `bar` tool, a `menu`, a `tab`, a window `control`, the foot panel's `grip`, a
-//   `row` and an `action`. A tool and a tab go by name, and a menu by its title. A control is minimize, maximize or
-//   close. A `row` of the side pane or the foot pane goes by its text, and the pane scrolls the row into view. An
-//   `action` of a pane head goes by its label: Start, Stop, field.
-// - off: a hand taken away, its surface off the screen and its name free.
-//
-// The result is 1, or 0 where the words are none of these, or no hand is free for a new name. It is also 0 where the
-// queue cannot take all of the inputs
+// 1, or 0 where no hand is free for a new name, the window has no such control, or the queue cannot take each input
 static int window_pointer_drive(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const char *const *words = args->words;
-    unsigned int count = args->count;
-    unsigned int hand = 0u;
-    if ((count >= 2u) && EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "--as"))
-    {
-        hand = EMBED_CALL(window_hand_named, GuiWindowCtx, .window = window, .name = words[1], .make = 1);
-        if (hand == 0u)
-        {
-            return 0;
-        }
-        words += 2;
-        count -= 2u;
-    }
-    if (count == 0u)
+    const CliDoorPointer *const pointed = args->pointed;
+    const unsigned int hand = (pointed->hand != NULL) ? EMBED_CALL(window_hand_named, GuiWindowCtx, .window = window,
+                                                                   .name = pointed->hand, .make = 1)
+                                                      : 0u;
+    if ((pointed->hand != NULL) && (hand == 0u))
     {
         return 0;
     }
     if (hand == 0u)
     {
-        window->pointer_own = 1;
+        window->pointer_own = pointed->verb != CLI_DOOR_POINTER_OFF;
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "off"))
+    else if (pointed->verb == CLI_DOOR_POINTER_OFF)
     {
         window->hands[hand - 1u].used = 0;
         window->hands[hand - 1u].shown = 0;
         window->pending = 1;
+    }
+    if (pointed->verb == CLI_DOOR_POINTER_OFF)
+    {
         return 1;
     }
     // the pointer is where the last input on the queue puts it, as the view's thread has not taken it yet
@@ -5956,120 +5706,68 @@ static int window_pointer_drive(const GuiWindowCtx *args)
     const int resting_y = (hand == 0u) ? window->pointer.y : window->hands[hand - 1u].y;
     const int x = (last != NULL) ? last->x : resting_x;
     const int y = (last != NULL) ? last->y : resting_y;
-    const char *const verb = words[0];
-    const char *const named = (count > 1u) ? words[1] : NULL;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "to"))
+    if (pointed->verb == CLI_DOOR_POINTER_TO)
     {
-        if (count < 2u)
-        {
-            return 0;
-        }
-        // Join the name's words before --speed with spaces. Read the speed after it.
-        char name[PATH_MAX_LEN];
-        VerbaLinea line = {name, sizeof(name), 0ULL};
-        unsigned int speed = GLIDE_SPEED;
-        for (unsigned int at = 2u; at < count; at += 1u)
-        {
-            if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[at], .key = "--speed"))
-            {
-                // A speed is a small whole number of pixels a second.
-                speed = (at + 1u < count)
-                            ? (unsigned int)EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[at + 1u])
-                            : speed;
-                break;
-            }
-            if (at > 2u)
-            {
-                mmgr_line_ch(&line, ' ');
-            }
-            mmgr_line_put(&line, words[at]);
-        }
-        (void)mmgr_line_finish(&line);
         Rect rect = {0, 0, 0, 0};
-        if (!EMBED_CALL(window_control_rect, GuiWindowCtx, .window = window, .key = named, .name = name,
-                        .rect_out = &rect))
+        if (!EMBED_CALL(window_control_rect, GuiWindowCtx, .window = window, .key = pointed->type,
+                        .name = pointed->name, .rect_out = &rect))
         {
             return 0;
         }
         const int to_x = rect.x + (rect.width / 2);
         const int to_y = rect.y + (rect.height / 2);
-        if (speed == 0u)
+        if (pointed->speed == 0u)
         {
             return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
                               .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
         }
-        window->glide[hand] = (GuiGlide){1, to_x, to_y, speed, clock_milliseconds(), (float)x, (float)y};
+        window->glide[hand] = (GuiGlide){1, to_x, to_y, pointed->speed, clock_milliseconds(), (float)x, (float)y};
         window->pending = 1;
         return 1;
     }
-    const int press = EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "press");
-    const int release = EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "release");
-    if (press || release || EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "click"))
+    if (pointed->verb == CLI_DOOR_POINTER_WHEEL)
     {
-        if ((window->driven_count + 3u) > WINDOW_DRIVEN)
-        {
-            return 0;
-        }
-        const unsigned int button = EMBED_CALL(window_word_button, GuiWindowCtx, .name = named);
-        if (!release)
-        {
-            (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = button});
-        }
-        if (!press)
-        {
-            (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(Input){.type = INPUT_UP, .x = x, .y = y, .button = button});
-        }
-        if (!press && (button == BUTTON_RIGHT))
-        {
-            // the release of the right button is the menu's gesture, after the release, as Windows gives it
-            (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(Input){.type = INPUT_MENU, .x = x, .y = y, .button = button});
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "drag"))
-    {
-        const unsigned int places = (count - 1u) / 2u;
-        if ((places == 0u) || (((count - 1u) % 2u) != 0u) || ((window->driven_count + places + 2u) > WINDOW_DRIVEN))
-        {
-            return 0;
-        }
-        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                         .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = BUTTON_LEFT});
-        int to_x = x;
-        int to_y = y;
-        for (unsigned int place = 0u; place < places; place += 1u)
-        {
-            to_x = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[1u + (2u * place)]);
-            to_y = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[2u + (2u * place)]);
-            (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
-        }
         return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                          .input = &(Input){.type = INPUT_UP, .x = to_x, .y = to_y, .button = BUTTON_LEFT});
+                          .input = WHEEL_INPUT(x, y, pointed->rows, pointed->rows * WHEEL_UNITS, 0));
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "wheel"))
+    if (pointed->verb == CLI_DOOR_POINTER_MOVE)
     {
-        const int up = (named != NULL) && EMBED_CALL(window_is, GuiWindowCtx, .name = named, .key = "up");
-        if (!up && ((named == NULL) || !EMBED_CALL(window_is, GuiWindowCtx, .name = named, .key = "down")))
-        {
-            return 0;
-        }
-        const int notches = (count > 2u) ? EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[2]) : 1;
-        const int rows = up ? -notches : notches;
         return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                          .input = WHEEL_INPUT(x, y, rows, rows * WHEEL_UNITS, 0));
+                          .input = &(Input){.type = INPUT_MOVED, .x = pointed->x[0], .y = pointed->y[0]});
     }
-    if (count < 2u)
+    // a press, a move to each place of a drag, a release, and the menu's gesture after a release of the right button
+    const int drag = pointed->verb == CLI_DOOR_POINTER_DRAG;
+    const unsigned int button = drag ? BUTTON_LEFT : pointed->button;
+    if ((window->driven_count + (drag ? pointed->places + 2u : 3u)) > WINDOW_DRIVEN)
     {
         return 0;
     }
-    return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                      .input = &(Input){.type = INPUT_MOVED,
-                                        .x = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[0]),
-                                        .y = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[1])});
+    int to_x = x;
+    int to_y = y;
+    if (pointed->verb != CLI_DOOR_POINTER_RELEASE)
+    {
+        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
+                         .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = button});
+    }
+    for (unsigned int place = 0u; drag && (place < pointed->places); place += 1u)
+    {
+        to_x = pointed->x[place];
+        to_y = pointed->y[place];
+        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
+                         .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
+    }
+    if (pointed->verb == CLI_DOOR_POINTER_PRESS)
+    {
+        return 1;
+    }
+    (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
+                     .input = &(Input){.type = INPUT_UP, .x = to_x, .y = to_y, .button = button});
+    if (button == BUTTON_RIGHT)
+    {
+        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
+                         .input = &(Input){.type = INPUT_MENU, .x = x, .y = y, .button = button});
+    }
+    return 1;
 }
 
 // What the pixel at x, y is on, written into `hit`: its hit, and its place among the rows. In the editor, it is its row
@@ -8028,7 +7726,9 @@ void gui_window_start(const GuiWindowCfg *args)
 static int window_command_asked(const char *command, const char *const *words, unsigned int count)
 {
     notices_command();
+    cli_door_commands_came(&(CliViewCommandsCfg){.name = command, .words = words, .count = count});
     const int ran = window_command_named(command, words, count);
+    cli_door_commands_went();
     notices_commanded();
     return ran;
 }
@@ -8039,49 +7739,7 @@ static void window_step_called(const GuiWindowCfg *args)
     // each command owes the frame that window_command_named gives it
     (void)reach_take(&(ReachCfg){.run = window_command_asked});
     EMBED_CALL(window_glide_step, GuiWindowCtx, .window = window);
-    // The door's read of the relative motion, kept as it came. It answers the counts added up since the last read, and
-    // the counts start again. A count of a mouse moved for years is far inside 20 digits
-    if (window->relative_read_held)
-    {
-        char counts[48];
-        VerbaLinea line = {counts, sizeof(counts), 0ULL};
-        mmgr_line_decimal_signed(&line, window->relative_x);
-        mmgr_line_ch(&line, ' ');
-        mmgr_line_decimal_signed(&line, window->relative_y);
-        (void)mmgr_line_finish(&line);
-        window->relative_x = 0LL;
-        window->relative_y = 0LL;
-        window->relative_read_held = 0;
-        reach_held_answer(&(ReachCfg){.done = 1, .text = counts});
-    }
-    // a door macro command's answer, given once its steps are all answered or its text is ready
-    if (window->macro_held)
-    {
-        char text[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
-        int done = 0;
-        if (EMBED_CALL(cli_door_macro.step, CliDoorMacroCfg, .out = &line, .done = &done))
-        {
-            (void)mmgr_line_finish(&line);
-            window->macro_held = 0;
-            reach_held_answer(&(ReachCfg){.done = done, .text = text});
-        }
-        window->pending = 1;
-    }
-    // a sessions command's answer, given once the module has every host's line
-    if (window->sessions_held)
-    {
-        char text[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {text, sizeof(text), 0ULL};
-        int done = 0;
-        if (EMBED_CALL(cli_sessions.step, CliSessionsCfg, .out = &line, .done = &done))
-        {
-            (void)mmgr_line_finish(&line);
-            window->sessions_held = 0;
-            reach_held_answer(&(ReachCfg){.done = done, .text = text});
-        }
-        window->pending = 1;
-    }
+    window->pending = cli_door_commands_step() || window->pending;
     if (cli_scripts_marks_step())
     {
         window->pending = 1;
@@ -8315,13 +7973,13 @@ static void window_step_called(const GuiWindowCfg *args)
     // The overseer's tick on this, the main thread. The tick reads each process that it watches and applies its
     // limits. A changed state draws the dots again. Each half blink also draws them while a dot blinks
     const int overseen =
-        EMBED_CALL(cli_overseer.tick, CliOverseerCfg, .now_ms = now_ms, .telemetry = window->telemetry);
+        EMBED_CALL(cli_overseer.tick, CliOverseerCfg, .now_ms = now_ms, .telemetry = cli_door_commands_telemetry());
     const unsigned long long blink = now_ms / CLI_OVERSEER_BLINK_MS;
     window->pending = overseen || ((blink != window->dots_blink) && cli_overseer_blinking()) || window->pending;
     window->dots_blink = blink;
     if (now_ms >= window->memory_due_ms)
     {
-        if (window->telemetry)
+        if (cli_door_commands_telemetry())
         {
             pool_telemetry_log();
         }
@@ -8941,7 +8599,7 @@ static void window_frame_telemetry(const GuiWindowCtx *args)
 {
     const ViewFrame *const frame = args->window->editor.frame;
     const char *const view = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
-    if (!args->window->telemetry || (frame == NULL) || (view == NULL))
+    if (!cli_door_commands_telemetry() || (frame == NULL) || (view == NULL))
     {
         return;
     }

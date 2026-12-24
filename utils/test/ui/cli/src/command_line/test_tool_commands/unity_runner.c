@@ -37,6 +37,7 @@ extern void test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open(vo
 extern void test_the_memory_budget_saves_a_number_inside_its_bounds(void);
 extern void test_the_plugins_that_took_the_most_time_are_in_a_notice(void);
 extern void test_the_servers_of_no_open_view_stop(void);
+extern void test_a_path_opens_its_file_and_no_box(void);
 extern void test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have(void);
 
 
@@ -131,6 +132,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_servers_of_no_open_view_stop");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_opens_its_file_and_no_box");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have");
       UNITY_PRINT_EOL();
       return 0;
@@ -151,7 +154,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_memory_budget_saves_a_number_inside_its_bounds, "test_the_memory_budget_saves_a_number_inside_its_bounds", 520);
   run_test(test_the_plugins_that_took_the_most_time_are_in_a_notice, "test_the_plugins_that_took_the_most_time_are_in_a_notice", 531);
   run_test(test_the_servers_of_no_open_view_stop, "test_the_servers_of_no_open_view_stop", 540);
-  run_test(test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have, "test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have", 552);
+  run_test(test_a_path_opens_its_file_and_no_box, "test_a_path_opens_its_file_and_no_box", 552);
+  run_test(test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have, "test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have", 561);
 
   return UNITY_END();
 }

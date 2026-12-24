@@ -184,21 +184,10 @@ typedef struct WindowWindow
     Busy busy;
     int busy_alone;
     Pointer pointer;
-    // The mouse's raw input and the pointer's lock as the door last asked for them, each ordered of the system by the
-    // view's thread. Then the mouse's relative motion added up since the last read, and a read of it the door holds
-    int raw_wanted;
-    int lock_wanted;
     // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread. Then
     // the same for each time that a command asked to minimize the window
     unsigned int displays_moved;
     unsigned int minimized_asked;
-    long long relative_x;
-    long long relative_y;
-    int relative_read_held;
-    // A sessions command the door keeps while the sessions module gathers its answer. Then a door macro command the
-    // door keeps while a macro's steps go out
-    int sessions_held;
-    int macro_held;
     Pointer dialog_pointer;
     // Preferences, with its window's rasters and pointer
     GuiPreferencesView preferences_view;
@@ -373,10 +362,6 @@ typedef struct WindowWindow
     int clicked_x;
     int clicked_y;
     int pending;
-    // Whether the window writes its telemetry lines to the error stream. They are the cells' log on the memory tick,
-    // the frames' line, the walk's line a step and a frame take's line. They are off until the interface's
-    // `telemetry on`
-    int telemetry;
     // the view that shows over the editor, none while its table is NULL
     Work work;
 } WindowWindow;

@@ -41,6 +41,7 @@
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/cursor_commands.h"
 #include "../../cli/src/command_line/debug_commands.h"
+#include "../../cli/src/command_line/door_commands.h"
 #include "../../cli/src/command_line/file_commands.h"
 #include "../../cli/src/command_line/history_commands.h"
 #include "../../cli/src/command_line/item_commands.h"
@@ -218,6 +219,7 @@ typedef struct
     char byte;
     Background *ground;
     GuiPane **pane_out;
+    const CliDoorPointer *pointed;
 } GuiWindowCtx;
 void window_text(const InputHandlerCfg *args);
 

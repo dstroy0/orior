@@ -33,6 +33,7 @@
 #include "../../../../../ui/cli/src/code/review_comments.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_job.h"
+#include "../../../../../ui/cli/src/command_line/door_commands.h"
 #include "../../../../../ui/cli/src/command_line/macro_commands.h"
 #include "../../../../../ui/cli/src/command_line/save_commands.h"
 #include "../../../../../ui/cli/src/command_line/theme_commands.h"
@@ -1966,21 +1967,26 @@ static void driven_taken(void)
     stepped();
 }
 
+// whether the window's last answer reads `text` whole
+static int answered_is(const char *text)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = s_ask.answer.text, .other = text, .cap = POOL_BYTES});
+}
+
 // The mouse's own motion while the window reads raw input. Each relative input adds its counts to the window's sums,
 // across and down apart. No relative input moves the window's pointer.
 static void raw_checked(void)
 {
     const int x = s_window.pointer.x;
     const int y = s_window.pointer.y;
-    s_window.relative_x = 0LL;
-    s_window.relative_y = 0LL;
+    (void)asked("raw", "read");
     for (unsigned int at = 0u; at < 10u; at += 1u)
     {
         EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
                    .input = &(Input){.type = INPUT_RELATIVE, .x = 5, .y = -3});
     }
     stepped();
-    cli_check((s_window.relative_x == 50LL) && (s_window.relative_y == -30LL) && (s_window.pointer.x == x) &&
+    cli_check(asked("raw", "read") && answered_is("50 -30") && (s_window.pointer.x == x) &&
                   (s_window.pointer.y == y),
               "ten relative inputs of 5 across and 3 up add up to 50 and -30, and the pointer stays where it is");
 }
@@ -2206,12 +2212,6 @@ static void pointer_checked(void)
               "off takes the named hand away and leaves the other");
     const char *const other_gone[3] = {"--as", "teacher", "off"};
     cli_check(asked_words("pointer", other_gone, 3u) && !s_window.hands[1].used, "the other hand goes the same way");
-}
-
-// whether the window's last answer reads `text` whole
-static int answered_is(const char *text)
-{
-    return cellul.eq(&(CatenaFinitaCfg){.src = s_ask.answer.text, .other = text, .cap = POOL_BYTES});
 }
 
 // The sessions that reach other hosts' windows, as text. With none, the list says so, and the window refuses a leave
@@ -5383,8 +5383,9 @@ int program_main(int word_count, char **words)
     command_line_tree_begin(window_woken);
     EMBED_CALL(gui_window_table.start, GuiWindowCfg, .window = &s_window, .woken = window_woken);
     // the checks read the window's telemetry lines, which a window writes only when asked
-    s_window.telemetry = 1;
-    document_telemetry_on();
+    int turned = 0;
+    (void)cli_door_commands_command(&(CliViewCommandsCfg){
+        .name = "telemetry", .words = (const char *const[]){"on"}, .count = 1u, .ran_out = &turned});
     (void)EMBED_CALL(gui_window_width.resize, GuiWindowWidthCfg, .window = &s_window, .width = 1440u, .height = 920u,
                      .system_scale = 100);
     // the tree as the window began it, the name of each file the tabs show is its path from it

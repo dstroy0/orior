@@ -549,6 +549,15 @@ void test_the_servers_of_no_open_view_stop(void)
     TEST_ASSERT_EQUAL_STRING("b.txt", s_path_last);
 }
 
+void test_a_path_opens_its_file_and_no_box(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("file", "a.txt:3", NULL));
+    TEST_ASSERT_EQUAL_UINT(0u, cli_tool_commands_wish_taken());
+    const CliViewOpen *const open = cli_view_opens_taken();
+    TEST_ASSERT_NOT_NULL(open);
+    TEST_ASSERT_EQUAL_STRING("a.txt:3", open->path);
+}
+
 void test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have(void)
 {
     TEST_ASSERT_EQUAL_INT(1, ran("palette", "save", NULL));
