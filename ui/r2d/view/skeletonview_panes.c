@@ -44,6 +44,8 @@ static const SkeletonviewPane s_view_panes[R2D_SKELETON_PANES] = {
      skeletonview_tint_draw},
     {"Ghosting", R2D_SKELETONVIEW_GHOST_PARTS, 0, skeletonview_ghosts_laid, skeletonview_ghosts_press, NULL, NULL,
      skeletonview_ghosts_dragged, skeletonview_ghosts_draw},
+    {"Metrics", R2D_SKELETONVIEW_METRICS_PARTS, 0, skeletonview_metrics_laid, skeletonview_metrics_press, NULL, NULL,
+     NULL, skeletonview_metrics_draw},
 };
 _Static_assert((R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&
                    (R2D_SKELETONVIEW_WEIGHTS_PARTS <= R2D_SKELETONVIEW_PANE_PARTS) &&

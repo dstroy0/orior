@@ -7052,6 +7052,65 @@ static void ghosts_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The Metrics view of Spine. Its numbers follow the frame on show, the mode and the selected attachments
+static void metrics_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_measured[] = "skeleton measured\n"
+                                     "x -8\n"
+                                     "y -8\n"
+                                     "size 16 16\n"
+                                     "fps 2\n"
+                                     "bone root\n"
+                                     "slot root.big attachment big\n"
+                                     "slot root.small attachment small\n"
+                                     "skin default\n"
+                                     "attachment root.big.big region\n"
+                                     "rect -4 -4 8 8 color ff0000ff\n"
+                                     "end\n"
+                                     "attachment root.small.small region\n"
+                                     "rect -1 -1 2 2 color 00ff00ff\n"
+                                     "end\n"
+                                     "end\n"
+                                     "animation blink\n"
+                                     "time 0\n"
+                                     "root.small.attachment(small)\n"
+                                     "time 0.5\n"
+                                     "root.small.attachment()\n"
+                                     "time 1\n"
+                                     "root.small.attachment(small)\n"
+                                     "end\n";
+    file_written("skel/measured.skeleton", s_measured);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/measured.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/measured.skeleton", s_measured, 1ULL);
+    (void)editor_stepped(key, "skel/measured.skeleton");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_METRICS);
+    const R2dSkeletonMetricsShown setup = shown_read().metrics;
+    cli_check((setup.counts[REDDO2D_METRICS_BONES] == 1u) && (setup.counts[REDDO2D_METRICS_VISIBLE] == 2u) &&
+                  (setup.counts[REDDO2D_METRICS_VERTICES] == 8u) && (setup.counts[REDDO2D_METRICS_AREA] == 68u) &&
+                  (setup.counts[REDDO2D_METRICS_KEYS] == 0u) && !setup.picks,
+              "Metrics counts the setup pose, with no numbers of an animation");
+    (void)list_pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "small"),
+                       1u);
+    const R2dSkeletonMetricsShown picked = shown_read().metrics;
+    cli_check(picked.picks && (picked.picked[REDDO2D_METRICS_VISIBLE] == 1u) &&
+                  (picked.picked[REDDO2D_METRICS_AREA] == 4u) && (picked.counts[REDDO2D_METRICS_AREA] == 68u),
+              "a selected attachment has numbers of its own");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_FIRST);
+    const R2dSkeletonMetricsShown whole = shown_read().metrics;
+    (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_NEXT);
+    const R2dSkeletonMetricsShown less = shown_read().metrics;
+    cli_check((whole.counts[REDDO2D_METRICS_TIMELINES] == 1u) && (whole.counts[REDDO2D_METRICS_KEYS] == 3u) &&
+                  (whole.counts[REDDO2D_METRICS_VISIBLE] == 2u) && (less.counts[REDDO2D_METRICS_VISIBLE] == 1u) &&
+                  (less.counts[REDDO2D_METRICS_AREA] == 64u),
+              "in animate mode the numbers follow the frame on show");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_METRICS);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
 // and a field change a region, a mesh and a `boundingbox` together, and one undo takes back all of them. A bone carries
 // its image with it, and the image takes no change of its own
@@ -9655,6 +9714,7 @@ int program_main(int word_count, char **words)
     playback_checked(&work, &frame, &glyphs);
     tint_checked(&work, &frame, &glyphs);
     ghosts_checked(&work, &frame, &glyphs);
+    metrics_checked(&work, &frame, &glyphs);
     folds_checked(&raster, &work, &frame, &glyphs, palette);
     parent_checked(&work, &frame, &glyphs);
     duplicate_checked(&work, &frame, &glyphs);

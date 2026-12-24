@@ -165,7 +165,7 @@ selection.
 
 `path` names the image of a region or a mesh: a group of the SVG file, or a PNG file. A region or a mesh with no `path`
 has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
-stops.
+stops. A clip with no `end` stops after the last `slot`.
 
 A region, a mesh or a linked mesh with `count` has a sequence, as in Spine. `count` is the count of its images. The name
 of each image is `path` and a number, and the images have one size. `start` is the number of the first image, 1 where it
@@ -1353,6 +1353,16 @@ another frame. Ghosts show in animate mode, and the text does not have them. A c
 - X offset and Y offset move a ghost by that many pixels for each frame of its distance.
 - The button with a bone shows the ghosts of the slots of the selected bones alone. Lock keeps those bones, and Refresh
   takes the bones that are the selection now.
+
+Metrics in the menu Window opens and closes the floating Metrics pane. Its numbers tell how the skeleton can perform in a
+game. With an attachment as the selection, the first of two numbers is for the selected attachments.
+
+- Bone transforms counts the matrices of the bones that one pose works out. A bone that a constraint moves counts again.
+- Total counts the attachments of each skin, and Visible those on show.
+- Vertex transforms counts a vertex once for each of its bones.
+- Area is the sum of the triangles on show, in square pixels.
+- `Clipping polygons` counts the convex polygons of the clips on show, and Clipped triangles the triangles that they cut.
+- Timelines, Keys, Bezier curves and Deform vertices are those of the active animation, and show in animate mode.
 
 A press on a floating pane puts it over the other panes, and a drag of its title moves it.
 

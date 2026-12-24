@@ -123,6 +123,28 @@ static const char s_clipped[] = "skeleton cut\n"
                                 "time 0\n"
                                 "end\n";
 
+// the square under the same clip with no `end`, and a second `slot` that shows nothing
+static const char s_clipped_on[] = "skeleton cut\n"
+                                   "x -8\n"
+                                   "y -8\n"
+                                   "size 16 16\n"
+                                   "fps 1\n"
+                                   "bone root\n"
+                                   "slot root.mask attachment half\n"
+                                   "slot root.none\n"
+                                   "slot root.body attachment square\n"
+                                   "skin default\n"
+                                   "attachment root.mask.half clipping\n"
+                                   "vertices -8 -8 0 -8 0 8 -8 8\n"
+                                   "end\n"
+                                   "attachment root.body.square region\n"
+                                   "rect -4 -4 8 8 color ff0000ff\n"
+                                   "end\n"
+                                   "end\n"
+                                   "animation still\n"
+                                   "time 0\n"
+                                   "end\n";
+
 // The square under a clip whose right side moves to the left by a deform key. A `boundingbox` has half the weight of
 // its vertices on a second bone. That bone stands four pixels to the right, and so the box moves by two
 static const char s_deformed[] = "skeleton bent\n"
@@ -394,6 +416,9 @@ static void clip_checked(void)
     const unsigned int red = (pixel >> 16u) & 0xffu;
     cli_check(((pixel >> 24u) == 0xffu) && (red >= 0x7fu) && (red <= 0x81u) && ((pixel & 0xffffu) == 0u),
               "the color of the slot tints the square");
+    cli_check((read_of(s_clipped_on) == REDDO2D_READ) && (baked(0ULL, &refused) == REDDO2D_READ) &&
+                  (s_regions[0].width == 4u) && (s_regions[0].height == 8u),
+              "a clip with no `end` cuts each `slot` after it");
 }
 
 static void stepped_checked(void)

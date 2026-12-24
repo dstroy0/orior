@@ -41,6 +41,7 @@
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/edit_weights.h"
+#include "../../../includes/reddo/reddo2d/metrics.h"
 #include "../../../includes/reddo/reddo2d/state.h"
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/window/image.h"
@@ -167,7 +168,8 @@ typedef struct
 #define R2D_SKELETON_PANE_PLAYBACK 5u
 #define R2D_SKELETON_PANE_SLOT_COLOR 6u
 #define R2D_SKELETON_PANE_GHOSTING 7u
-#define R2D_SKELETON_PANES 8u
+#define R2D_SKELETON_PANE_METRICS 8u
+#define R2D_SKELETON_PANES 9u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -296,6 +298,15 @@ typedef struct
 #define R2D_SKELETON_GHOST_LOCK 1u
 #define R2D_SKELETON_GHOST_REFRESH 2u
 #define R2D_SKELETON_GHOST_BUTTONS 3u
+
+// The Metrics view of Spine: the numbers of the pose on show at the places REDDO2D_METRICS_* of metrics.h. `picked` has
+// those of the selected attachments, and `picks` is 1 where the selection has an attachment
+typedef struct
+{
+    unsigned int counts[REDDO2D_METRICS_COUNT];
+    unsigned int picked[REDDO2D_METRICS_COUNT];
+    int picks;
+} R2dSkeletonMetricsShown;
 
 // a line of a ghost in the pixels of the frame before its trim, and its color 0xAARRGGBB
 typedef struct
@@ -1239,6 +1250,7 @@ typedef struct
     R2dSkeletonListsShown lists;
     R2dSkeletonPlaybackShown playback;
     R2dSkeletonGhostsShown ghosts;
+    R2dSkeletonMetricsShown metrics;
     R2dSkeletonTintShown tint;
     R2dSkeletonPreviewShown preview;
     // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none

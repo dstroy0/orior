@@ -363,6 +363,8 @@
 #define R2D_SKELETONVIEW_GHOST_OPTION (R2D_SKELETONVIEW_GHOST_SLIDER + R2D_SKELETON_GHOST_SLIDERS)
 #define R2D_SKELETONVIEW_GHOST_BUTTON (R2D_SKELETONVIEW_GHOST_OPTION + R2D_SKELETON_GHOST_OPTIONS)
 #define R2D_SKELETONVIEW_GHOST_PARTS (R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_BUTTONS)
+// the Metrics pane has its ground, its title and its close mark, and no parts of its own
+#define R2D_SKELETONVIEW_METRICS_PARTS 3u
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

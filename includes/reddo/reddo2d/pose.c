@@ -138,6 +138,7 @@ static PoseMatrix pose_unscaled(PoseMatrix parent, float rotation, unsigned int 
 void pose_bone_world(Reddo2dPose *pose, unsigned int bone_at)
 {
     Reddo2dPoseBone *const bone = &pose->bones[bone_at];
+    pose->transforms += 1u;
     const Reddo2dPoseValues *const value = &bone->applied;
     const PoseMatrix parent = pose_parent(pose, bone_at);
     const PoseMatrix local = pose_local(value->rotation + value->shear_x, value->rotation + 90.0f + value->shear_y,
@@ -272,6 +273,7 @@ void reddo2d_pose_world(const Reddo2dPoseCfg *args)
     pose->physics = args->physics;
     pose->physics_mode = (args->physics == NULL) ? REDDO2D_PHYSICS_NONE : args->physics_mode;
     pose->time = args->time;
+    pose->transforms = 0u;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         pose->bones[at].applied = pose->bones[at].local;

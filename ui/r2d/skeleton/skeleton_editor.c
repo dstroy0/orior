@@ -344,10 +344,10 @@ static unsigned long long skeleton_editor_preview_deadline(void);
 // the Preview closed with the view of its text, and its pose bake ended (skeleton_editor.c)
 static void skeleton_editor_preview_closed(void);
 // The floating panes. `s_panes` holds the state of each, and pane_opened puts the pane `pane` on show over the others
-static R2dSkeletonPanesShown s_panes = {.order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS,
-                                                  R2D_SKELETON_PANE_MESH_TOOLS, R2D_SKELETON_PANE_ANIMATIONS,
-                                                  R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
-                                                  R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING}};
+static R2dSkeletonPanesShown s_panes = {
+    .order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS, R2D_SKELETON_PANE_MESH_TOOLS,
+              R2D_SKELETON_PANE_ANIMATIONS, R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
+              R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING, R2D_SKELETON_PANE_METRICS}};
 static void pane_opened(unsigned int pane);
 
 // The skins on show in the viewport, as the Skins view of Spine keeps them. A read of the text can move a skin in its
@@ -407,6 +407,10 @@ static SkeletonPlayback s_playback = {.speed = 100u, .checks = 1u << R2D_SKELETO
 static int skeleton_editor_playback_between(void);
 static int skeleton_editor_playback_posing(void);
 static R2dSkeletonPlaybackShown skeleton_editor_playback_shown(void);
+// Metrics counted again where the pose on show, the text or the selection changed (skeleton_editor.c). Then come its
+// numbers as the view shows them
+static void skeleton_editor_metrics_followed(void);
+static R2dSkeletonMetricsShown skeleton_editor_metrics_shown(void);
 // The ghosts made again where what they show changed, and 1 while they need the pose bake to stay open
 // (skeleton_editor.c). Then come `Ghosting` as the view shows it, a row of the images of the ghosts, and the end of the
 // drag of a slider. The last two are the color `at` of `Ghosting`, 0xRRGGBBAA, and that color put at `color`
@@ -1935,6 +1939,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_picks_states();
     skeleton_editor_constraint_picks_states();
     skeleton_editor_ghosts_followed();
+    skeleton_editor_metrics_followed();
     const SkeletonEditor *const editor = &s_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);
@@ -1966,6 +1971,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .lists = skeleton_editor_lists_shown(),
         .playback = skeleton_editor_playback_shown(),
         .ghosts = skeleton_editor_ghosts_shown(),
+        .metrics = skeleton_editor_metrics_shown(),
         .picture = skeleton_editor_picture_frame(),
         .picture_row = s_picture.row,
         .mode = editor->mode,
@@ -19617,6 +19623,88 @@ void r2d_skeleton_ghosts_buttoned(const R2dSkeletonEditorCfg *args)
     {
         ghosts_bones_taken();
     }
+}
+
+// The Metrics view of Spine: the numbers of the pose on show (metrics.h). They count while the pane is open, and only
+// where the pose, the text or the selected attachments changed. The outlines on show give the vertices. The skeleton
+// comes from the open pose bake, or else from a read of the text
+
+// What the numbers count: the puts of the file, the count of the poses on show, the mode, and the selected attachments
+typedef struct
+{
+    unsigned long long puts;
+    unsigned long long poses;
+    unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
+    unsigned long long mode;
+} MetricsKey;
+
+typedef struct
+{
+    R2dSkeletonMetricsShown shown;
+    MetricsKey key;
+} SkeletonMetrics;
+static SkeletonMetrics s_metrics;
+
+// the numbers of the pose on show of `skeleton`
+static void metrics_counted(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
+    if (pose == NULL)
+    {
+        return;
+    }
+    skeleton_editor_posed(skeleton, pose);
+    skeleton_editor_hidden_posed(pose);
+    const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
+    (void)EMBED_CALL(reddo2d_metrics.counted, Reddo2dMetricsCfg, .skeleton_read = skeleton, .pose_read = pose,
+                     .outlines_read = editor->outlines, .outlines = editor->outline_count,
+                     .places_read = editor->outline_places,
+                     .animation = animated ? skeleton_editor_animation_found(skeleton) : REDDO2D_NONE,
+                     .slots_read = s_metrics.key.slots, .owner = g_skeleton_owner, .counts_out = s_metrics.shown.counts,
+                     .picked_out = s_metrics.shown.picked);
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+}
+
+static void metrics_text_read(const EachTextLengthCfg *args)
+{
+    (void)skeleton_editor_read(
+        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = metrics_counted, .context = NULL});
+}
+
+static void skeleton_editor_metrics_followed(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    if (!s_panes.pane[R2D_SKELETON_PANE_METRICS].open)
+    {
+        return;
+    }
+    MetricsKey key = {.puts = editor->head.puts, .poses = editor->pose_serial, .mode = editor->mode};
+    unsigned long long any = 0ULL;
+    for (unsigned int word = 0u; skeleton_editor_picks_held() && (word < R2D_SKELETON_SLOT_WORDS); word += 1u)
+    {
+        key.slots[word] = editor->slot_picks[word];
+        any |= key.slots[word];
+    }
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &s_metrics.key, .bytes = sizeof(key)) == 0)
+    {
+        return;
+    }
+    s_metrics.key = key;
+    s_metrics.shown = (R2dSkeletonMetricsShown){.picks = any != 0ULL};
+    if (editor->pose_sheet.pose_bake.cell != NULL)
+    {
+        metrics_counted(&editor->pose_sheet.skeleton, NULL);
+        return;
+    }
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = metrics_text_read,
+                     .context = NULL);
+}
+
+static R2dSkeletonMetricsShown skeleton_editor_metrics_shown(void)
+{
+    return s_metrics.shown;
 }
 
 static void skeleton_editor_changes_followed(void)

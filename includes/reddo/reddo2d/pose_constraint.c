@@ -267,6 +267,7 @@ static void pose_transform_world(Reddo2dPose *pose, unsigned int bone_at, unsign
 {
     Reddo2dPoseBone *const bone = &pose->bones[bone_at];
     const Reddo2dPoseBone *const target = &pose->bones[target_at];
+    pose->transforms += 1u;
     const int relative = values[REDDO2D_TRANSFORM_RELATIVE] != 0.0f;
     const float reflect = (((target->a * target->d) - (target->b * target->c)) > 0.0f) ? POSE_RADIANS : -POSE_RADIANS;
     const float offset_rotation = values[REDDO2D_TRANSFORM_ROTATION] * reflect;

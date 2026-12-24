@@ -702,6 +702,11 @@ void skeletonview_tint_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args);
 void skeletonview_tint_draw(const SkeletonviewCtx *args);
+// The open Metrics pane laid out in `laid_out`, a press on it, which does nothing, and its draw
+// (skeletonview_metrics.c)
+void skeletonview_metrics_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_metrics_press(const SkeletonviewCtx *args);
+void skeletonview_metrics_draw(const SkeletonviewCtx *args);
 // The content of the open `Ghosting` pane laid out in `laid_out`. Then come the press on its part `at`, a drag of its
 // sliders, and its draw (skeletonview_ghosts.c). The word of the way `way` of the select `look` follows. The last call
 // draws the ghosts in the viewport, with `at` 0 under the skeleton and with `at` 1 over it

@@ -126,6 +126,7 @@
         { "label": "menu.window.r2d-playback", "command": "r2d-playback" },
         { "label": "menu.window.r2d-slot-color", "command": "r2d-slot-color" },
         { "label": "menu.window.r2d-ghosting", "command": "r2d-ghosting" },
+        { "label": "menu.window.r2d-metrics", "command": "r2d-metrics" },
         "-",
         { "label": "menu.window.r2d-batching", "command": "r2d-batching" },
         { "label": "menu.window.r2d-profiler", "command": "r2d-profiler" },

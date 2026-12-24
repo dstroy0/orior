@@ -124,7 +124,9 @@ typedef struct
 // Reddo2dConstraint, which the keys of a mix change. The constraints follow in the order of their `order`, which the
 // setup sorts once.
 //
-// Last come a bit for each bone and a bit for each constraint, 1 where it is active in the skin. The setup finds them
+// Then come a bit for each bone and a bit for each constraint, 1 where it is active in the skin. The setup finds them.
+// Last is the count of the matrices of bones that the last world worked out. A bone that a constraint moves counts
+// again, and so does each bone under it
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
@@ -143,6 +145,7 @@ typedef struct
     double time;
     unsigned long long bones_active[REDDO2D_POSE_BONE_WORDS];
     unsigned long long constraints_active[REDDO2D_POSE_CONSTRAINT_WORDS];
+    unsigned int transforms;
 } Reddo2dPose;
 _Static_assert((REDDO2D_BONES % 64u) == 0u, "pose.h: the bits of the bones fill whole words");
 

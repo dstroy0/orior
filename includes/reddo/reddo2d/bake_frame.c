@@ -358,7 +358,8 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
         if ((type == REDDO2D_ATTACHMENT_CLIPPING) && (clip_end == REDDO2D_NONE) && (attachment->vertices >= 3u))
         {
             frame_clip_filled(bake, slot);
-            clip_end = attachment->end_slot;
+            // a clip with no `end` goes up to the last `slot`
+            clip_end = (attachment->end_slot == REDDO2D_NONE) ? REDDO2D_SLOTS : attachment->end_slot;
         }
         if (type == REDDO2D_ATTACHMENT_BOUNDINGBOX)
         {
