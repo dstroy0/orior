@@ -344,10 +344,11 @@ static unsigned long long skeleton_editor_preview_deadline(void);
 // the Preview closed with the view of its text, and its pose bake ended (skeleton_editor.c)
 static void skeleton_editor_preview_closed(void);
 // The floating panes. `s_panes` holds the state of each, and pane_opened puts the pane `pane` on show over the others
-static R2dSkeletonPanesShown s_panes = {
-    .order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS, R2D_SKELETON_PANE_MESH_TOOLS,
-              R2D_SKELETON_PANE_ANIMATIONS, R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
-              R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING, R2D_SKELETON_PANE_METRICS}};
+static R2dSkeletonPanesShown s_panes = {.order = {R2D_SKELETON_PANE_PREVIEW, R2D_SKELETON_PANE_WEIGHTS,
+                                                  R2D_SKELETON_PANE_MESH_TOOLS, R2D_SKELETON_PANE_ANIMATIONS,
+                                                  R2D_SKELETON_PANE_SKINS, R2D_SKELETON_PANE_PLAYBACK,
+                                                  R2D_SKELETON_PANE_SLOT_COLOR, R2D_SKELETON_PANE_GHOSTING,
+                                                  R2D_SKELETON_PANE_METRICS, R2D_SKELETON_PANE_OUTLINE}};
 static void pane_opened(unsigned int pane);
 
 // The skins on show in the viewport, as the Skins view of Spine keeps them. A read of the text can move a skin in its
@@ -1514,6 +1515,11 @@ static const R2dSkeletonEditorCfg *skeleton_editor_bone_pointer(void);
 static R2dSkeletonCamera skeleton_editor_camera(void);
 static void skeleton_editor_camera_cleared(void);
 static void skeleton_editor_camera_followed(const Reddo2dSkeleton *skeleton);
+// What the Outline pane shows. The next one takes its rectangle away at the end of its time, and gives 1 where it went.
+// The last one gives that time, 0 while no rectangle shows (skeleton_editor.c)
+static R2dSkeletonOutlineShown skeleton_editor_outline_shown(void);
+static int skeleton_editor_outline_faded(unsigned long long now_ms);
+static unsigned long long skeleton_editor_outline_deadline(void);
 // The viewport options that are on, each at its bit. Then whether the option `column` of the kind `kind` is on, and
 // the kind of the attachment type `type` (skeleton_editor.c)
 static unsigned int skeleton_editor_options(void);
@@ -1912,7 +1918,7 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 {
     skeleton_editor_replace_followed();
     const int read = skeleton_sheet_read() | skeleton_editor_tree_followed() | skeleton_editor_mesh_left();
-    const int faded = skeleton_editor_event_faded(args->now_ms);
+    const int faded = skeleton_editor_event_faded(args->now_ms) | skeleton_editor_outline_faded(args->now_ms);
     const int advanced = skeleton_editor_advanced(args->now_ms) | faded;
     const int followed = skeleton_editor_sheet_followed();
     // the Dopesheet follows the cursor first, and while Sync is on, its read makes the Graph too
@@ -1972,6 +1978,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .playback = skeleton_editor_playback_shown(),
         .ghosts = skeleton_editor_ghosts_shown(),
         .metrics = skeleton_editor_metrics_shown(),
+        .outline = skeleton_editor_outline_shown(),
         .picture = skeleton_editor_picture_frame(),
         .picture_row = s_picture.row,
         .mode = editor->mode,
@@ -4658,9 +4665,52 @@ static R2dSkeletonCamera skeleton_editor_camera(void)
     return s_camera;
 }
 
+// the milliseconds that the rectangle of the viewport shows in the Outline pane
+#define OUTLINE_SHINES_MS 1000ULL
+
+// the Outline view of Spine: its camera, whether it shows the ghosts, and the time that its rectangle goes, 0 for none
+typedef struct
+{
+    R2dSkeletonCamera camera;
+    int ghosts;
+    unsigned long long end_ms;
+} SkeletonOutline;
+
+static SkeletonOutline s_outline = {.ghosts = 1};
+
+static R2dSkeletonOutlineShown skeleton_editor_outline_shown(void)
+{
+    return (R2dSkeletonOutlineShown){
+        .camera = s_outline.camera, .ghosts = s_outline.ghosts, .shines = s_outline.end_ms != 0ULL};
+}
+
+static int skeleton_editor_outline_faded(unsigned long long now_ms)
+{
+    const int ends = (s_outline.end_ms != 0ULL) && (now_ms >= s_outline.end_ms);
+    s_outline.end_ms = ends ? 0ULL : s_outline.end_ms;
+    return ends;
+}
+
+static unsigned long long skeleton_editor_outline_deadline(void)
+{
+    return s_outline.end_ms;
+}
+
+void r2d_skeleton_outline_shone(const R2dSkeletonEditorCfg *args)
+{
+    s_outline.end_ms = args->now_ms + OUTLINE_SHINES_MS;
+}
+
+void r2d_skeleton_outline_ghosted(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    s_outline.ghosts = !s_outline.ghosts;
+}
+
 static void skeleton_editor_camera_cleared(void)
 {
     s_camera.zoom = 0.0f;
+    s_outline.camera.zoom = 0.0f;
 }
 
 static void skeleton_editor_camera_followed(const Reddo2dSkeleton *skeleton)
@@ -4676,9 +4726,10 @@ void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args)
     // a frame is a few thousand pixels a side, far inside a float
     const float width = (float)head->width;
     const float height = (float)head->height;
-    s_camera.zoom = arith_max_f32(args->zoom, 0.0f);
-    s_camera.x = arith_clamp_f32(args->x, -CAMERA_PAST * width, (1.0f + CAMERA_PAST) * width);
-    s_camera.y = arith_clamp_f32(args->y, -CAMERA_PAST * height, (1.0f + CAMERA_PAST) * height);
+    R2dSkeletonCamera *const camera = (args->at == R2D_SKELETON_CAMERA_OUTLINE) ? &s_outline.camera : &s_camera;
+    camera->zoom = arith_max_f32(args->zoom, 0.0f);
+    camera->x = arith_clamp_f32(args->x, -CAMERA_PAST * width, (1.0f + CAMERA_PAST) * width);
+    camera->y = arith_clamp_f32(args->y, -CAMERA_PAST * height, (1.0f + CAMERA_PAST) * height);
 }
 
 void r2d_skeleton_camera_ruled(const R2dSkeletonEditorCfg *args)
@@ -18032,10 +18083,10 @@ unsigned long long r2d_skeleton_editor_deadline_ms(const R2dSkeletonEditorCfg *a
     const unsigned long long played = plays ? (between ? s_playback.next_ms : editor->due_ms) : 0ULL;
     const unsigned long long previewed = skeleton_editor_preview_deadline();
     // the soonest of the times, where each is not 0
-    const unsigned long long times[3] = {previewed, skeleton_editor_event_deadline(),
-                                         skeleton_editor_picture_deadline()};
+    const unsigned long long times[4] = {previewed, skeleton_editor_event_deadline(),
+                                         skeleton_editor_picture_deadline(), skeleton_editor_outline_deadline()};
     unsigned long long soonest = played;
-    for (unsigned int at = 0u; at < 3u; at += 1u)
+    for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         const int sooner = (times[at] != 0ULL) && ((soonest == 0ULL) || (times[at] < soonest));
         soonest = sooner ? times[at] : soonest;

@@ -5487,6 +5487,74 @@ static int camera_at(float zoom, float x, float y)
     return near(camera.zoom, zoom) && near(camera.x, x) && near(camera.y, y);
 }
 
+// 1 where a pixel of `box` has the orange of the rectangle of the Outline pane
+static int outline_orange(const Raster *raster, Rect box, const Palette *palette)
+{
+    int found = 0;
+    for (int at = 0; !found && (at < (box.width * box.height)); at += 1)
+    {
+        found = pixel_at(raster, box.x + (at % box.width), box.y + (at / box.width)) == palette->dot_stopping;
+    }
+    return found;
+}
+
+// 1 where the camera of the Outline pane is at `zoom`, with the place `x`, `y` at its middle
+static int outline_at(float zoom, float x, float y)
+{
+    const R2dSkeletonCamera camera = shown_read().outline.camera;
+    return near(camera.zoom, zoom) && near(camera.x, x) && near(camera.y, y);
+}
+
+// The Outline view of Spine over the skeleton of camera_checked, a frame of 16 by 16. Its camera is not that of the
+// viewport. A click centers the viewport, and the rectangle goes after its time
+static void outline_pane_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                                 const Palette *palette)
+{
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_OUTLINE);
+    const unsigned int first = R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_OUTLINE);
+    int left = 0;
+    int top = 0;
+    const int found = part_found(work, frame, glyphs, first + R2D_SKELETONVIEW_OUTLINE_FRAME, &left, &top);
+    cli_check(found && (shown_read().outline.camera.zoom == 0.0f), "the Outline pane opens with the whole frame");
+    (void)pressed(work, frame, glyphs, (int)(first + R2D_SKELETONVIEW_OUTLINE_ACTUAL));
+    cli_check(outline_at(1.0f, 8.0f, 8.0f) && (shown_read().camera.zoom == 0.0f),
+              "a button of the pane puts its zoom at 100%, and the viewport stays");
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = first + R2D_SKELETONVIEW_OUTLINE_FRAME, .x = left + 40, .y = top + 40);
+    (void)moved_to(work, frame, glyphs, left + 44, top + 32, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(outline_at(1.0f, 4.0f, 16.0f) && (shown_read().camera.zoom == 0.0f),
+              "a drag with the right button pans the pane alone");
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = left + 40,
+                     .y = top + 40, .rows = -1);
+    cli_check(near(shown_read().outline.camera.zoom, 2.0f) && (shown_read().camera.zoom == 0.0f),
+              "the wheel over the pane zooms the pane alone");
+    (void)pressed(work, frame, glyphs, (int)(first + R2D_SKELETONVIEW_OUTLINE_FIT));
+    cli_check(shown_read().outline.camera.zoom == 0.0f, "the other button fits the skeleton in the pane");
+    // the viewport shows less than the pane. The zoom stays, and the left edge of the pane stands outside the frame
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 64.0f, .x = 8.0f, .y = 8.0f);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = first + R2D_SKELETONVIEW_OUTLINE_FRAME, .x = left, .y = top + 120);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const R2dSkeletonEditorShown clicked = shown_read();
+    cli_check(clicked.outline.shines && near(clicked.camera.zoom, 64.0f) && (clicked.camera.x < 0.0f),
+              "a click in the pane centers the viewport there, and the rectangle shows");
+    const Rect box = {left, top, 340, 240};
+    drawn(raster, work, frame, glyphs, palette);
+    const int orange = outline_orange(raster, box, palette);
+    const unsigned long long end = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = end);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(orange && !shown_read().outline.shines && !outline_orange(raster, box, palette),
+              "the orange rectangle goes after a moment");
+    (void)pressed(work, frame, glyphs, (int)(first + R2D_SKELETONVIEW_OUTLINE_GHOSTING));
+    const int off = !shown_read().outline.ghosts;
+    (void)pressed(work, frame, glyphs, (int)(first + R2D_SKELETONVIEW_OUTLINE_GHOSTING));
+    cli_check(off && shown_read().outline.ghosts, "the check turns the ghosts of the pane off and on");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_OUTLINE);
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 0.0f);
+}
+
 // The zoom, the pan and the rulers of Spine. The wheel zooms round the pointer, a drag with the right button pans, and
 // a click of it picks the tool before. The slider zooms round the middle, and F frames the selection
 static void camera_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
@@ -5574,6 +5642,11 @@ static void camera_checked(Raster *raster, Work *work, const WindowFrame *frame,
               "the red line goes with the pointer off the viewport");
     (void)pressed(work, frame, glyphs, (int)(R2D_SKELETONVIEW_CAMERA + R2D_SKELETONVIEW_CAMERA_RULER));
     cli_check(!shown_read().camera.rulers, "a second press takes the rulers away");
+    (void)key_typed(work, frame, glyphs, "Mod+F");
+    cli_check(camera_at(1.0f, 8.0f, 8.0f), "Ctrl+F puts the zoom at 100% round the middle");
+    (void)key_typed(work, frame, glyphs, "Mod+Shift+F");
+    cli_check(shown_read().camera.zoom == 0.0f, "Ctrl+Shift+F fits the skeleton in the viewport");
+    outline_pane_checked(raster, work, frame, glyphs, palette);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

@@ -169,7 +169,8 @@ typedef struct
 #define R2D_SKELETON_PANE_SLOT_COLOR 6u
 #define R2D_SKELETON_PANE_GHOSTING 7u
 #define R2D_SKELETON_PANE_METRICS 8u
-#define R2D_SKELETON_PANES 9u
+#define R2D_SKELETON_PANE_OUTLINE 9u
+#define R2D_SKELETON_PANES 10u
 
 // A floating pane: whether it is open, whether a drag gave it a place, and that place from the top left of the view
 typedef struct
@@ -1112,6 +1113,18 @@ typedef struct
     int rulers;
 } R2dSkeletonCamera;
 
+// the cameras: that of the viewport, and that of the Outline pane
+#define R2D_SKELETON_CAMERA_VIEWPORT 0u
+#define R2D_SKELETON_CAMERA_OUTLINE 1u
+
+// The Outline view of Spine: its camera, 1 where it shows the ghosts, and 1 while the rectangle of the viewport shows
+typedef struct
+{
+    R2dSkeletonCamera camera;
+    int ghosts;
+    int shines;
+} R2dSkeletonOutlineShown;
+
 // What the editor shows: the key of the view on show, the head of the sheet, the frame on show, and its bones. Then the
 // tool and the axes of the main toolbar, and the rows of the tree and their count. The head has puts of 0 before the
 // first bake of the text.
@@ -1251,6 +1264,7 @@ typedef struct
     R2dSkeletonPlaybackShown playback;
     R2dSkeletonGhostsShown ghosts;
     R2dSkeletonMetricsShown metrics;
+    R2dSkeletonOutlineShown outline;
     R2dSkeletonTintShown tint;
     R2dSkeletonPreviewShown preview;
     // a bit for each selected bone, and one for each `slot` with a selected attachment, each NULL for none
@@ -2127,8 +2141,8 @@ EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
     .answered = r2d_skeleton_resize_answered,
 };
 
-// The viewport at the zoom `zoom`, with the place `x`, `y` of the frame at its middle. A zoom of 0 fits the whole frame
-// (skeleton_editor.c)
+// The camera `at`, R2D_SKELETON_CAMERA_*, at the zoom `zoom`, with the place `x`, `y` of the frame at its middle. A
+// zoom of 0 fits the whole frame (skeleton_editor.c)
 void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args);
 // the rulers of the viewport turned on or off (skeleton_editor.c)
 void r2d_skeleton_camera_ruled(const R2dSkeletonEditorCfg *args);
@@ -2142,6 +2156,22 @@ EMBED_TABLE_LAYOUT(R2dSkeletonCameraNs, placed, ruled);
 EMBED_TABLE_STORAGE R2dSkeletonCameraNs r2d_skeleton_camera EMBED_UNUSED = {
     .placed = r2d_skeleton_camera_placed,
     .ruled = r2d_skeleton_camera_ruled,
+};
+
+// the rectangle of the viewport shown in the Outline pane for a moment from `now_ms` on (skeleton_editor.c)
+void r2d_skeleton_outline_shone(const R2dSkeletonEditorCfg *args);
+// the ghosts of the Outline pane turned on or off (skeleton_editor.c)
+void r2d_skeleton_outline_ghosted(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*shone)(const R2dSkeletonEditorCfg *args);
+    void (*ghosted)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonOutlineNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonOutlineNs, shone, ghosted);
+EMBED_TABLE_STORAGE R2dSkeletonOutlineNs r2d_skeleton_outline EMBED_UNUSED = {
+    .shone = r2d_skeleton_outline_shone,
+    .ghosted = r2d_skeleton_outline_ghosted,
 };
 
 // The viewport option `at` turned on or off: a kind times R2D_SKELETON_OPTION_COLUMNS, and then the column

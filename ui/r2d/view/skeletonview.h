@@ -258,13 +258,15 @@
 #define R2D_SKELETONVIEW_SLOT_TINT 6u
 #define R2D_SKELETONVIEW_SLOT_BLEND 7u
 #define R2D_SKELETONVIEW_SLOT_PARTS 8u
-// The zoom of the viewport from R2D_SKELETONVIEW_CAMERA: the button of the rulers, the slider, and the ground of their
-// panel
+// The zoom of the viewport from R2D_SKELETONVIEW_CAMERA: the button of the rulers, and the slider. Then come the button
+// of the zoom 100%, the button that fits the skeleton, and the ground of their panel
 #define R2D_SKELETONVIEW_CAMERA 0x1900000u
 #define R2D_SKELETONVIEW_CAMERA_RULER 0u
 #define R2D_SKELETONVIEW_CAMERA_SLIDER 1u
-#define R2D_SKELETONVIEW_CAMERA_GROUND 2u
-#define R2D_SKELETONVIEW_CAMERA_PARTS 3u
+#define R2D_SKELETONVIEW_CAMERA_ACTUAL 2u
+#define R2D_SKELETONVIEW_CAMERA_FIT 3u
+#define R2D_SKELETONVIEW_CAMERA_GROUND 4u
+#define R2D_SKELETONVIEW_CAMERA_PARTS 5u
 // The buttons Duplicate, Rename and Delete at the name in the Inspector from R2D_SKELETONVIEW_TREE_BUTTONS. The parts
 // of the pane of these edits come from R2D_SKELETONVIEW_TREE_EDIT: the ground, the field of Rename, and the options in
 // the order of R2D_SKELETON_TREE_OPTIONS. OK and Cancel follow. Then comes the least width of the pane inside its edge
@@ -365,6 +367,14 @@
 #define R2D_SKELETONVIEW_GHOST_PARTS (R2D_SKELETONVIEW_GHOST_BUTTON + R2D_SKELETON_GHOST_BUTTONS)
 // the Metrics pane has its ground, its title and its close mark, and no parts of its own
 #define R2D_SKELETONVIEW_METRICS_PARTS 3u
+// The parts of the Outline pane: the check of the ghosts, and the slider of the zoom. Then come the button of the zoom
+// 100%, the button that fits the skeleton, and the frame
+#define R2D_SKELETONVIEW_OUTLINE_GHOSTING 3u
+#define R2D_SKELETONVIEW_OUTLINE_SLIDER 4u
+#define R2D_SKELETONVIEW_OUTLINE_ACTUAL 5u
+#define R2D_SKELETONVIEW_OUTLINE_FIT 6u
+#define R2D_SKELETONVIEW_OUTLINE_FRAME 7u
+#define R2D_SKELETONVIEW_OUTLINE_PARTS 8u
 // from R2D_SKELETONVIEW_TAGS on, the name tag of the row of the tree whose index is the number less it
 #define R2D_SKELETONVIEW_TAGS 0x1800000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local

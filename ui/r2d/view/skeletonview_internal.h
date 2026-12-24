@@ -702,6 +702,17 @@ void skeletonview_tint_laid(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_tint_moved(const SkeletonviewCtx *args);
 void skeletonview_tint_draw(const SkeletonviewCtx *args);
+// The open Outline pane laid out in `laid_out` (skeletonview_outline.c). Then come a press on its part `at`, a press of
+// the right button and the wheel. The drag of its slider or of its frame and its draw follow
+void skeletonview_outline_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_outline_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_outline_right_press(const SkeletonviewCtx *args);
+int skeletonview_outline_wheel(const SkeletonviewCtx *args);
+int skeletonview_outline_dragged(const SkeletonviewCtx *args);
+void skeletonview_outline_draw(const SkeletonviewCtx *args);
+// The frame on show drawn in the box of `laid`, with the ghosts under it and over it where `at` is 1
+// (skeletonview_draw.c)
+void skeletonview_frame_draw(const SkeletonviewCtx *args);
 // The open Metrics pane laid out in `laid_out`, a press on it, which does nothing, and its draw
 // (skeletonview_metrics.c)
 void skeletonview_metrics_laid(const SkeletonviewCtx *args);
@@ -803,8 +814,16 @@ typedef struct
 
 // The box of the frame in the viewport. With no zoom picked, it stands at the largest whole zoom that fits, and
 // R2D_SKELETONVIEW_ZOOM at most. A frame larger than the viewport shrinks to fit it (skeletonview_camera.c). The next
-// eleven are there too
+// calls are there too. `at` is the camera, R2D_SKELETON_CAMERA_*
 void skeletonview_camera_boxed(const SkeletonviewCtx *args);
+// The share of a slider from 0 to 1 at the zoom `units`. A zoom between two of the table stands between their places
+float skeletonview_camera_share(float units);
+// The zoom of the camera `at` from the pointer on its slider `rect`, which the next moves hold. Then comes 1 while a
+// press holds the slider of the camera `at`
+void skeletonview_camera_slid(const SkeletonviewCtx *args);
+int skeletonview_camera_slides(unsigned int at);
+// the camera `at` put at the zoom 100% where `start` is 1, else at the zoom that fits the skeleton
+void skeletonview_camera_buttoned(const SkeletonviewCtx *args);
 // the panel of the zoom laid out at the foot of the viewport, on its left, after the panel of the viewport options
 void skeletonview_camera_laid(const SkeletonviewCtx *args);
 int skeletonview_camera_hit(const SkeletonviewCtx *args);

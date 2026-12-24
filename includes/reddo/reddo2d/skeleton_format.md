@@ -1364,6 +1364,15 @@ game. With an attachment as the selection, the first of two numbers is for the s
 - `Clipping polygons` counts the convex polygons of the clips on show, and Clipped triangles the triangles that they cut.
 - Timelines, Keys, Bezier curves and Deform vertices are those of the active animation, and show in animate mode.
 
+Outline in the menu Window opens and closes the floating Outline pane. It shows the pose of the viewport with no bones
+and no selection. The wheel zooms it round the pointer, and a drag with the right button pans it. Its slider zooms it
+too. One of its buttons puts the zoom at 100%, and the other fits the skeleton. With its check off, it shows no ghosts.
+
+A click in the Outline pane puts that place at the middle of the viewport. An orange rectangle then shows for a moment
+what the viewport shows.
+
+The panel of the zoom in the viewport has the same two buttons. Their keys are `Ctrl+F` and `Ctrl+Shift+F`.
+
 A press on a floating pane puts it over the other panes, and a drag of its title moves it.
 
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.

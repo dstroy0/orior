@@ -209,6 +209,16 @@ unsigned int skeletonview_key(const WorkCfg *args)
                    .lit = placed ? (cursor.line + 1ULL) : 0ULL);
         return WORK_TAKEN;
     }
+    // Mod+F puts the zoom at 100%, and Mod+Shift+F fits the skeleton in the viewport
+    const int actual = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+F", .cap = 16ULL});
+    if (actual || cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Shift+F", .cap = 16ULL}))
+    {
+        R2dSkeletonEditorShown shown;
+        SkeletonviewLaid laid;
+        EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+        EMBED_CALL(skeletonview_camera_buttoned, SkeletonviewCtx, .laid = &laid, .start = actual);
+        return WORK_TAKEN;
+    }
     const int removes = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Delete", .cap = 16ULL}) ||
                         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
     if (removes)

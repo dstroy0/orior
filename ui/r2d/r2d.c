@@ -1376,9 +1376,9 @@ static int chrome_panel_run(const char *name)
 }
 
 // the command of each floating pane in the menu Window, in the order of R2D_SKELETON_PANE_*
-static const char *const s_pane_commands[R2D_SKELETON_PANES] = {"r2d-preview",    "r2d-weights",  "r2d-mesh-tools",
-                                                                "r2d-animations", "r2d-skins",    "r2d-playback",
-                                                                "r2d-slot-color", "r2d-ghosting", "r2d-metrics"};
+static const char *const s_pane_commands[R2D_SKELETON_PANES] = {
+    "r2d-preview",  "r2d-weights",    "r2d-mesh-tools", "r2d-animations", "r2d-skins",
+    "r2d-playback", "r2d-slot-color", "r2d-ghosting",   "r2d-metrics",    "r2d-outline"};
 
 // the pane whose command is `text`, R2D_SKELETON_PANES where no pane has it
 static unsigned int panes_place(const char *text)

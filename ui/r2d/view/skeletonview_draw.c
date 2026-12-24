@@ -146,6 +146,39 @@ EMBED_INLINE void skeletonview_bone_mark_draw(const SkeletonviewCtx *args)
                .color = args->color);
 }
 
+void skeletonview_frame_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const SkeletonviewLaid *const laid = args->laid;
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    const R2dSheetFrame *const frame = shown->frame;
+    const int ghosts = args->at != 0u;
+    // the offsets and the sizes of a frame are a few thousand pixels, far inside a float
+    const float top = (float)shown->head->height - (float)frame->offset_y - (float)frame->height;
+    const Rect place = {
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->offset_x,
+                   .start = laid->box.x),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = top, .start = laid->box.y),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->width, .start = 0),
+        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->height, .start = 0)};
+    if (ghosts)
+    {
+        EMBED_CALL(skeletonview_ghosts_layer_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid,
+                   .at = 0u);
+    }
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
+    {
+        EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place, .clip = laid->viewport,
+                   .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
+                   .row = r2d_skeleton_editor_row);
+    }
+    if (ghosts)
+    {
+        EMBED_CALL(skeletonview_ghosts_layer_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid,
+                   .at = 1u);
+    }
+}
+
 // The viewport drawn: its ground, then the frame on show in its box, then each bone over it. The bone whose statement
 // holds the cursor of the text is lit, and so is each selected bone. The outlines draw under the bones. A refusal shows
 // in place of the frame
@@ -171,23 +204,7 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     {
         return;
     }
-    const R2dSheetFrame *const frame = shown->frame;
-    // the offsets and the sizes of a frame are a few thousand pixels, far inside a float
-    const float top = (float)head->height - (float)frame->offset_y - (float)frame->height;
-    const Rect place = {
-        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->offset_x,
-                   .start = laid->box.x),
-        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = top, .start = laid->box.y),
-        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->width, .start = 0),
-        EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = (float)frame->height, .start = 0)};
-    EMBED_CALL(skeletonview_ghosts_layer_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = 0u);
-    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
-    {
-        EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster, .place = place, .clip = laid->viewport,
-                   .source = (WindowImage){frame->page, frame->x, frame->y, frame->width, frame->height},
-                   .row = r2d_skeleton_editor_row);
-    }
-    EMBED_CALL(skeletonview_ghosts_layer_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = 1u);
+    EMBED_CALL(skeletonview_frame_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = 1u);
     EMBED_CALL(skeletonview_weights_overlay_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     EMBED_CALL(skeletonview_outlines_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     const unsigned int option = (R2D_SKELETON_OPTION_BONES * R2D_SKELETON_OPTION_COLUMNS) + R2D_SKELETON_OPTION_SHOW;

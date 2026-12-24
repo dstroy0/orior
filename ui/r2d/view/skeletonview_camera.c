@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_camera.c: the zoom and the pan of the viewport, as in Spine. The wheel zooms round the pointer, and a
 // drag with the right button pans. The slider at the foot of the viewport, on its left, zooms round the middle. The
-// button above the slider turns the rulers on and off (skeletonview_rulers.c).
+// button above the slider turns the rulers on and off (skeletonview_rulers.c). Of the two buttons under it, one puts
+// the zoom at 100%, and the other fits the skeleton in the viewport.
+//
+// The Outline pane has a camera of its own (skeletonview_outline.c). Its calls give a layout with the frame of the pane
+// as the viewport, and R2D_SKELETON_CAMERA_OUTLINE as `at`.
+//
 //
 // The hold of a press is one static record, as that of the camera of the Scene is (gameview_camera.c). A press of the
 // right button that ends with no pan is a click, and the view then picks the tool before
@@ -30,11 +35,12 @@ static const float s_zooms[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.5f,  
 #define CAMERA_PANS 2
 #define CAMERA_SLIDES 3
 
-// The hold: what the press does, the place of the press, and the place at the middle of the viewport then. Last come
-// the place of the pointer, and whether it is on the viewport
+// The hold: what the press does, and the camera that it moves. Then the place of the press, and the place at the middle
+// of the viewport then. Last come the place of the pointer, and whether it is on the viewport
 typedef struct
 {
     int does;
+    unsigned int at;
     int pressed_x;
     int pressed_y;
     float x;
@@ -61,7 +67,8 @@ void skeletonview_camera_boxed(const SkeletonviewCtx *args)
 {
     SkeletonviewLaid *const laid = args->laid_out;
     const R2dSheetHead *const head = args->shown->head;
-    const R2dSkeletonCamera *const camera = &args->shown->camera;
+    const int own = args->at == R2D_SKELETON_CAMERA_VIEWPORT;
+    const R2dSkeletonCamera *const camera = own ? &args->shown->camera : &args->shown->outline.camera;
     laid->box = (Rect){0, 0, 0, 0};
     laid->units = 1.0f;
     if ((head->puts == 0ULL) || (head->refusal_length != 0u) || !args->shown->framed || (head->width == 0u) ||
@@ -102,18 +109,25 @@ void skeletonview_camera_laid(const SkeletonviewCtx *args)
     const int length = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = CAMERA_SLIDER);
     const int side = bar - (2 * gap);
     const int width = side + (2 * gap);
-    const int height = side + length + (3 * gap);
+    const int least = side + length + (3 * gap);
     const Rect view = laid->viewport;
     const Rect options = laid->options[R2D_SKELETONVIEW_OPTION_GROUND];
     // a viewport with no room beside the viewport options, or under the words of the mode switch, shows no slider
     const int fits = (options.width > 0) && (view.width >= (width + options.width + (3 * pad))) &&
-                     (view.height >= (height + bar + (3 * pad)));
+                     (view.height >= (least + bar + (3 * pad)));
+    // the two buttons show where the viewport has the room for them too
+    const int tall = least + (2 * (side + gap));
+    const int buttons = fits && (view.height >= (tall + bar + (3 * pad)));
+    const int height = buttons ? tall : least;
     const int x = view.x + pad;
     const int y = view.y + view.height - height - pad;
     const Rect none = {0, 0, 0, 0};
     laid->camera[R2D_SKELETONVIEW_CAMERA_GROUND] = fits ? (Rect){x, y, width, height} : none;
     laid->camera[R2D_SKELETONVIEW_CAMERA_RULER] = fits ? (Rect){x + gap, y + gap, side, side} : none;
     laid->camera[R2D_SKELETONVIEW_CAMERA_SLIDER] = fits ? (Rect){x + gap, y + side + (2 * gap), side, length} : none;
+    const int foot = y + least;
+    laid->camera[R2D_SKELETONVIEW_CAMERA_ACTUAL] = buttons ? (Rect){x + gap, foot, side, side} : none;
+    laid->camera[R2D_SKELETONVIEW_CAMERA_FIT] = buttons ? (Rect){x + gap, foot + side + gap, side, side} : none;
 }
 
 int skeletonview_camera_hit(const SkeletonviewCtx *args)
@@ -131,20 +145,18 @@ int skeletonview_camera_hit(const SkeletonviewCtx *args)
     return 0;
 }
 
-// the zoom `zoom` with the place under the pixel `x`, `y` kept where it is
-static void camera_zoomed(const SkeletonviewLaid *laid, float zoom, int x, int y)
+// the zoom `zoom` of the camera `at` with the place under the pixel `x`, `y` kept where it is
+static void camera_zoomed(const SkeletonviewLaid *laid, unsigned int at, float zoom, int x, int y)
 {
     const CameraMiddle middle = camera_middle(laid);
     // a place in the view is a few thousand pixels, far inside a float
     const float place_x = (float)(x - laid->box.x) / laid->units;
     const float place_y = (float)(y - laid->box.y) / laid->units;
-    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = zoom,
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .at = at, .zoom = zoom,
                .x = place_x - ((float)(x - middle.x) / zoom), .y = place_y - ((float)(y - middle.y) / zoom));
 }
 
-// The share of the slider from its foot, 0 to 1, at the zoom `units`. A zoom between two of the table stands between
-// their places
-static float camera_share(float units)
+float skeletonview_camera_share(float units)
 {
     float place = 0.0f;
     for (unsigned int at = 1u; at < CAMERA_ZOOMS; at += 1u)
@@ -161,7 +173,16 @@ static int camera_knob(Rect rect)
     return (rect.width / 3) + 1;
 }
 
-// the zoom of the slider at the pixel `y`, round the middle of the viewport
+// the zoom of the camera `camera` at the share `share` of its slider, round the middle of the viewport
+static void camera_shared(const SkeletonviewLaid *laid, unsigned int camera, float share)
+{
+    // the share is from 0 to 1, and its place is inside the table
+    const unsigned int at = (unsigned int)arith_round_f32(share * (float)(CAMERA_ZOOMS - 1u));
+    const CameraMiddle middle = camera_middle(laid);
+    camera_zoomed(laid, camera, s_zooms[at], middle.x, middle.y);
+}
+
+// the zoom of the slider of the viewport at the pixel `y`
 static void camera_slid(const SkeletonviewLaid *laid, int y)
 {
     const Rect rect = laid->camera[R2D_SKELETONVIEW_CAMERA_SLIDER];
@@ -169,11 +190,38 @@ static void camera_slid(const SkeletonviewLaid *laid, int y)
     const int along = rect.height - knob;
     // the length of the slider is a few hundred pixels
     const float down = (float)(y - rect.y - (knob / 2)) / (float)((along > 0) ? along : 1);
-    const float share = 1.0f - arith_clamp_f32(down, 0.0f, 1.0f);
-    // the share is from 0 to 1, and its place is inside the table
-    const unsigned int at = (unsigned int)arith_round_f32(share * (float)(CAMERA_ZOOMS - 1u));
-    const CameraMiddle middle = camera_middle(laid);
-    camera_zoomed(laid, s_zooms[at], middle.x, middle.y);
+    camera_shared(laid, R2D_SKELETON_CAMERA_VIEWPORT, 1.0f - arith_clamp_f32(down, 0.0f, 1.0f));
+}
+
+void skeletonview_camera_slid(const SkeletonviewCtx *args)
+{
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box))
+    {
+        return;
+    }
+    s_hold.does = CAMERA_SLIDES;
+    s_hold.at = args->at;
+    camera_shared(args->laid, args->at, skeletonview_slider_share(args->rect, args->work->x));
+}
+
+int skeletonview_camera_slides(unsigned int at)
+{
+    return (s_hold.does == CAMERA_SLIDES) && (s_hold.at == at);
+}
+
+void skeletonview_camera_buttoned(const SkeletonviewCtx *args)
+{
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box))
+    {
+        return;
+    }
+    if (!args->start)
+    {
+        EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .at = args->at, .zoom = 0.0f);
+        return;
+    }
+    const CameraMiddle middle = camera_middle(args->laid);
+    camera_zoomed(args->laid, args->at, 1.0f, middle.x, middle.y);
 }
 
 unsigned int skeletonview_camera_press(const SkeletonviewCtx *args)
@@ -192,7 +240,13 @@ unsigned int skeletonview_camera_press(const SkeletonviewCtx *args)
     if ((part == R2D_SKELETONVIEW_CAMERA_SLIDER) && framed)
     {
         s_hold.does = CAMERA_SLIDES;
+        s_hold.at = R2D_SKELETON_CAMERA_VIEWPORT;
         camera_slid(args->laid, args->work->y);
+    }
+    if ((part == R2D_SKELETONVIEW_CAMERA_ACTUAL) || (part == R2D_SKELETONVIEW_CAMERA_FIT))
+    {
+        EMBED_CALL(skeletonview_camera_buttoned, SkeletonviewCtx, .laid = args->laid,
+                   .start = part == R2D_SKELETONVIEW_CAMERA_ACTUAL);
     }
     return WORK_TAKEN;
 }
@@ -218,7 +272,7 @@ int skeletonview_camera_wheel(const SkeletonviewCtx *args)
     const float zoom = (work->rows < 0) ? above : below;
     if ((work->rows != 0) && (zoom != laid->units))
     {
-        camera_zoomed(laid, zoom, work->x, work->y);
+        camera_zoomed(laid, args->at, zoom, work->x, work->y);
     }
     return 1;
 }
@@ -228,7 +282,13 @@ void skeletonview_camera_right_press(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const CameraMiddle middle = camera_middle(laid);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid->box) &&
+        (args->at != R2D_SKELETON_CAMERA_VIEWPORT))
+    {
+        return;
+    }
     s_hold.does = CAMERA_CLICKS;
+    s_hold.at = args->at;
     s_hold.pressed_x = work->x;
     s_hold.pressed_y = work->y;
     // a place in the view is a few thousand pixels, far inside a float
@@ -240,17 +300,28 @@ int skeletonview_camera_moved(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
-    s_hold.pointer = (SkeletonviewPointer){.x = work->x,
-                                           .y = work->y,
-                                           .inside = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                                                                .rect = laid->viewport, .x = work->x, .y = work->y)};
-    if (s_hold.does == CAMERA_FREE)
+    const int own = args->at == R2D_SKELETON_CAMERA_VIEWPORT;
+    if (own)
+    {
+        // the rulers show the place of the pointer over the viewport alone
+        s_hold.pointer =
+            (SkeletonviewPointer){.x = work->x,
+                                  .y = work->y,
+                                  .inside = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                                                       .rect = laid->viewport, .x = work->x, .y = work->y)};
+    }
+    if ((s_hold.does == CAMERA_FREE) || (s_hold.at != args->at))
     {
         return 0;
     }
-    if (s_hold.does == CAMERA_SLIDES)
+    if ((s_hold.does == CAMERA_SLIDES) && own)
     {
         camera_slid(laid, work->y);
+        return 1;
+    }
+    if (s_hold.does == CAMERA_SLIDES)
+    {
+        skeletonview_camera_slid(args);
         return 1;
     }
     // a move in the view is a few thousand pixels, far inside a float
@@ -262,7 +333,7 @@ int skeletonview_camera_moved(const SkeletonviewCtx *args)
     if (pans && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid->box))
     {
         s_hold.does = CAMERA_PANS;
-        EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = laid->units,
+        EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .at = args->at, .zoom = laid->units,
                    .x = s_hold.x - (across / laid->units), .y = s_hold.y - (down / laid->units));
     }
     return 1;
@@ -270,7 +341,8 @@ int skeletonview_camera_moved(const SkeletonviewCtx *args)
 
 int skeletonview_camera_released(void)
 {
-    const int clicks = s_hold.does == CAMERA_CLICKS;
+    // a click on the frame of the Outline pane picks no tool
+    const int clicks = (s_hold.does == CAMERA_CLICKS) && (s_hold.at == R2D_SKELETON_CAMERA_VIEWPORT);
     s_hold.does = CAMERA_FREE;
     return clicks;
 }
@@ -378,8 +450,8 @@ void skeletonview_camera_draw(const SkeletonviewCtx *args)
     const int knob = camera_knob(track);
     // a share is from 0 to 1, and its place is inside the slider
     const float along = (float)(track.height - knob);
-    const int one = track.y + (knob / 2) + (int)((1.0f - camera_share(1.0f)) * along);
-    const int place = track.y + (int)((1.0f - camera_share(args->laid->units)) * along);
+    const int one = track.y + (knob / 2) + (int)((1.0f - skeletonview_camera_share(1.0f)) * along);
+    const int place = track.y + (int)((1.0f - skeletonview_camera_share(args->laid->units)) * along);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){track.x + (track.width / 2), track.y, 1, track.height}, .color = palette->line);
     // a mark at the zoom 1
@@ -387,5 +459,13 @@ void skeletonview_camera_draw(const SkeletonviewCtx *args)
                .rect = (Rect){track.x + (track.width / 4), one, track.width / 2, 1}, .color = palette->line);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){track.x + (track.width / 4), place, track.width / 2, knob},
-               .color = (s_hold.does == CAMERA_SLIDES) ? palette->text : palette->text_2);
+               .color = skeletonview_camera_slides(R2D_SKELETON_CAMERA_VIEWPORT) ? palette->text : palette->text_2);
+    const Rect actual = args->laid->camera[R2D_SKELETONVIEW_CAMERA_ACTUAL];
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = actual))
+    {
+        EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = actual, .text = "search",
+                   .lit = 0ULL);
+        EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work,
+                   .rect = args->laid->camera[R2D_SKELETONVIEW_CAMERA_FIT], .text = "maximize", .lit = 0ULL);
+    }
 }
