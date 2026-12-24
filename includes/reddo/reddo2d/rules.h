@@ -1,0 +1,164 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// rules.h: the read of a reddo ruleset, a `.rrs` file. A ruleset maps the file of another program to the skeleton of
+// reddo2d. The import and the export of that file both read it. Thus no source of C holds a member, a sign or a
+// default of that program. Each version of a file format has a ruleset of its own.
+//
+// The first line is `rrs 1`. A line that begins with `#` is a comment. Each other line is a statement of these:
+// - `ruleset <name>` and `version <version>`, before the first record.
+// - `record <name>` with `at <member>` and `type <word>`, each where the record has one.
+// - `row <member> <key> <kind>` with `negate true`, `default <value>` and `from <member>`.
+// - `list <member> <key>` with `negate odd` and `scale <number>`.
+// - `timeline <member> <verb>` with `curves <count>`. The rows after it are the rows of its keys.
+// - `nop <key>` for a thing that changes no picture, and `err <key>` for a thing that the file cannot hold.
+//
+// A first pass counts the records and the rules. The caller takes one cell at the bytes of those counts, and the lay of
+// the cell gives each table its place (rules.c)
+#ifndef REDDO2D_RULES_H
+#define REDDO2D_RULES_H
+#include "../../platform/platform.h"
+#include "embed_dispatch_layout.h"
+#include "reddo2d.h"
+
+typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
+
+// the bytes of a word of a ruleset, its end among them
+#define REDDO2D_RULE_BYTES 32u
+
+// the statements that a rule comes from
+#define REDDO2D_RULE_ROW 0u
+#define REDDO2D_RULE_LIST 1u
+#define REDDO2D_RULE_TIMELINE 2u
+#define REDDO2D_RULE_NOP 3u
+#define REDDO2D_RULE_ERR 4u
+
+// The kinds of a row, in the order of their words: number, truth, word, text, color, dark, bone, slot, bones and names
+#define REDDO2D_RULE_NUMBER 0u
+#define REDDO2D_RULE_TRUTH 1u
+#define REDDO2D_RULE_WORD 2u
+#define REDDO2D_RULE_TEXT 3u
+#define REDDO2D_RULE_COLOR 4u
+#define REDDO2D_RULE_DARK 5u
+#define REDDO2D_RULE_BONE 6u
+#define REDDO2D_RULE_SLOT 7u
+#define REDDO2D_RULE_BONES 8u
+#define REDDO2D_RULE_NAMES 9u
+
+// What changes its sign: nothing, the value of a row, or the numbers at the odd places of a list
+#define REDDO2D_RULE_KEPT 0u
+#define REDDO2D_RULE_NEGATED 1u
+#define REDDO2D_RULE_NEGATED_ODD 2u
+
+// A rule: its statement, the kind of a row, and its sign. Then its member in the file, and its key in reddo2d. A `nop`
+// and an `err` have no member.
+//
+// `defaulted` is 1 where the row gives a default. `fallback` is that default as a number, a truth or a color, and
+// `fallback_word` is its word. `from` is the member whose value the row takes in place of a default, empty for none.
+// `scale` is the number of the file over the number of reddo2d. `curves` is the count of the curves of a timeline. Last
+// is its line
+typedef struct
+{
+    unsigned int statement;
+    unsigned int kind;
+    unsigned int negate;
+    unsigned int defaulted;
+    unsigned int curves;
+    unsigned int line;
+    double fallback;
+    double scale;
+    char member[REDDO2D_RULE_BYTES];
+    char key[REDDO2D_RULE_BYTES];
+    char fallback_word[REDDO2D_RULE_BYTES];
+    char from[REDDO2D_RULE_BYTES];
+} Reddo2dRule;
+
+// A record: its name, the member of the file that holds it, and the word of its type, each empty for none. Then the
+// place of its first rule, the count of its rules, and its line
+typedef struct
+{
+    char name[REDDO2D_RULE_BYTES];
+    char at[REDDO2D_RULE_BYTES];
+    char type[REDDO2D_RULE_BYTES];
+    unsigned int first_rule;
+    unsigned int rules;
+    unsigned int line;
+} Reddo2dRuleRecord;
+
+// A ruleset as the read gives it: its name, its version, and its two tables, each with its count and its room
+typedef struct
+{
+    char name[REDDO2D_RULE_BYTES];
+    char version[REDDO2D_RULE_BYTES];
+    Reddo2dRuleRecord *records;
+    unsigned int records_count;
+    unsigned int records_room;
+    Reddo2dRule *rules;
+    unsigned int rules_count;
+    unsigned int rules_room;
+} Reddo2dRules;
+
+// The room of the tables of the `length` bytes at `text` into `rules`, whose tables stay empty. The answer is
+// REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE past REDDO2D_FILE_BYTES
+unsigned int reddo2d_rules_counted(const Reddo2dRulesCfg *args);
+// the bytes of a cell that holds each table of `rules` at its room, each at the alignment of a double
+unsigned long long reddo2d_rules_bytes(const Reddo2dRulesCfg *args);
+// the tables of `rules` laid in the cell at `cell`, each at its room
+void reddo2d_rules_laid(const Reddo2dRulesCfg *args);
+// The `length` bytes at `text` read into `rules`, which the lay gave its tables. The answer is REDDO2D_READ, or one of
+// these refusals at the line in `line_out`:
+// - REDDO2D_NO_HEAD for a first line that is not `rrs 1`, a file with no name or no version, and a rule before the
+//   first record.
+// - REDDO2D_UNKNOWN for a statement, a kind or a key that this file does not give.
+// - REDDO2D_WORD_COUNT for a statement with too few words, and REDDO2D_NUMBER for a value that does not read.
+// - REDDO2D_TEXT_LONG for a word past REDDO2D_RULE_BYTES.
+// - REDDO2D_TWICE for a second rule of one key in one record or one timeline.
+// - REDDO2D_NAME_UNKNOWN for a `from` that names no row before it, and REDDO2D_TABLE_FULL
+unsigned int reddo2d_rules_read(const Reddo2dRulesCfg *args);
+// The place of the record `name` of `rules_read` at the member `at` with the type `type`, REDDO2D_NONE for none. An
+// `at` or a `type` of NULL takes each
+unsigned int reddo2d_rules_record(const Reddo2dRulesCfg *args);
+// The place of the rule of the key `key` in the record `record` of `rules_read`, REDDO2D_NONE for none. The rows of
+// the timelines of a record are no part of it. The caller refuses a key with no rule, as the ruleset leaves it open
+unsigned int reddo2d_rules_found(const Reddo2dRulesCfg *args);
+// The place of the timeline of the verb `key` in the record `record` of `rules_read`, REDDO2D_NONE for none. The count
+// of the rules of its keys goes into `count_out`, and those rules follow it
+unsigned int reddo2d_rules_timeline(const Reddo2dRulesCfg *args);
+
+struct Reddo2dRulesCfg
+{
+    const char *text;
+    unsigned int length;
+    Reddo2dRules *rules;
+    const Reddo2dRules *rules_read;
+    void *cell;
+    unsigned int *line_out;
+    const char *name;
+    const char *at;
+    const char *type;
+    const char *key;
+    unsigned int record;
+    unsigned int *count_out;
+};
+
+typedef struct
+{
+    unsigned int (*counted)(const Reddo2dRulesCfg *args);
+    unsigned long long (*bytes)(const Reddo2dRulesCfg *args);
+    void (*laid)(const Reddo2dRulesCfg *args);
+    unsigned int (*read)(const Reddo2dRulesCfg *args);
+    unsigned int (*record)(const Reddo2dRulesCfg *args);
+    unsigned int (*found)(const Reddo2dRulesCfg *args);
+    unsigned int (*timeline)(const Reddo2dRulesCfg *args);
+} Reddo2dRulesNs;
+EMBED_TABLE_LAYOUT(Reddo2dRulesNs, counted, bytes, laid, read, record, found, timeline);
+EMBED_TABLE_STORAGE Reddo2dRulesNs reddo2d_rules EMBED_UNUSED = {
+    .counted = reddo2d_rules_counted,
+    .bytes = reddo2d_rules_bytes,
+    .laid = reddo2d_rules_laid,
+    .read = reddo2d_rules_read,
+    .record = reddo2d_rules_record,
+    .found = reddo2d_rules_found,
+    .timeline = reddo2d_rules_timeline,
+};
+
+#endif

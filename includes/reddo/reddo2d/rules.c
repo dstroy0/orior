@@ -1,0 +1,393 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// rules.c: the read of a reddo ruleset (rules.h). The first pass counts the lines by their first words. The second pass
+// splits each line into words, and the read of the keys of a record takes the keys after them (statement.c). The tables
+// of a record are short, and a find walks them as the read of the keys walks its keys
+#include "rules.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "statement.h"
+
+// the words of the statements of a rule, and of the kinds of a row, each in the order of its codes (rules.h)
+static const char *const s_statements[] = {"row", "list", "timeline", "nop", "err"};
+static const char *const s_kinds[] = {"number", "truth", "word", "text", "color", "dark", "bone", "slot", "bones",
+                                      "names"};
+// the words of `negate`, each at its code less 1
+static const char *const s_negates[] = {"true", "odd"};
+
+// the table `table_` and the count of its words
+#define RULES_TABLE(table_) {(table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))}
+static const StatementWords s_statement_words = RULES_TABLE(s_statements);
+static const StatementWords s_kind_words = RULES_TABLE(s_kinds);
+static const StatementWords s_negate_words[] = {RULES_TABLE(s_negates)};
+
+// the places of the values of a rule, and the places of its texts
+#define RULES_NEGATE 0u
+#define RULES_SCALE 1u
+#define RULES_CURVES 2u
+#define RULES_VALUES 3u
+#define RULES_DEFAULT 0u
+#define RULES_FROM 1u
+#define RULES_TEXTS 2u
+
+// the keys that follow the words of a row, a list, a timeline and a record
+static const StatementKey s_row_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WORD, 0u},
+                                          {"default", RULES_DEFAULT, STATEMENT_TEXT, 0u},
+                                          {"from", RULES_FROM, STATEMENT_TEXT, 0u}};
+static const StatementKey s_list_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WORD, 0u},
+                                           {"scale", RULES_SCALE, STATEMENT_NUMBER, 0u}};
+static const StatementKey s_timeline_keys[] = {{"curves", RULES_CURVES, STATEMENT_NUMBER, 0u}};
+static const StatementKey s_record_keys[] = {{"at", 0u, STATEMENT_TEXT, 0u}, {"type", 1u, STATEMENT_TEXT, 0u}};
+
+// The form of the statement of a rule: the count of its words before its keys, then its keys with their count
+typedef struct
+{
+    unsigned int words;
+    const StatementKey *keys;
+    unsigned int keys_count;
+} RulesForm;
+static const RulesForm s_forms[] = {{4u, STATEMENT_KEYS(s_row_keys)},
+                                    {3u, STATEMENT_KEYS(s_list_keys)},
+                                    {3u, STATEMENT_KEYS(s_timeline_keys)},
+                                    {2u, NULL, 0u},
+                                    {2u, NULL, 0u}};
+
+// the bytes of a table of `count` records of `size` bytes, aligned to 8
+static unsigned long long rules_table_bytes(unsigned long long count, unsigned long long size)
+{
+    return ((count * size) + 7ULL) & ~7ULL;
+}
+
+// whether the terminated words `one` and `other` of a ruleset are the same
+static int rules_same(const char *one, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_RULE_BYTES) ? 1 : 0;
+}
+
+// The word `word` into `out` of REDDO2D_RULE_BYTES, 0 after its end: REDDO2D_READ, or REDDO2D_TEXT_LONG
+static unsigned int rules_word_set(char *out, StatementWord word)
+{
+    if (word.length >= REDDO2D_RULE_BYTES)
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = REDDO2D_RULE_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = word.text, .bytes = word.length);
+    return REDDO2D_READ;
+}
+
+unsigned int reddo2d_rules_counted(const Reddo2dRulesCfg *args)
+{
+    Reddo2dRules *const rules = args->rules;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rules, .val = 0, .bytes = sizeof(*rules));
+    if (args->length > REDDO2D_FILE_BYTES)
+    {
+        return REDDO2D_TOO_LARGE;
+    }
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = args->length) != args->length)
+    {
+        return REDDO2D_NOT_TEXT;
+    }
+    unsigned int at = 0u;
+    while (at < args->length)
+    {
+        const StatementLine line = statement_line(args->text, args->length, at);
+        rules->records_room += statement_begins(line, "record") ? 1u : 0u;
+        for (unsigned int statement = 0u; statement < s_statement_words.count; statement += 1u)
+        {
+            rules->rules_room += statement_begins(line, s_statements[statement]) ? 1u : 0u;
+        }
+        at = line.next;
+    }
+    return REDDO2D_READ;
+}
+
+unsigned long long reddo2d_rules_bytes(const Reddo2dRulesCfg *args)
+{
+    const Reddo2dRules *const rules = args->rules_read;
+    return rules_table_bytes(rules->records_room, sizeof(Reddo2dRuleRecord)) +
+           rules_table_bytes(rules->rules_room, sizeof(Reddo2dRule));
+}
+
+void reddo2d_rules_laid(const Reddo2dRulesCfg *args)
+{
+    Reddo2dRules *const rules = args->rules;
+    unsigned char *const cell = (unsigned char *)args->cell;
+    rules->records = (Reddo2dRuleRecord *)(void *)cell;
+    rules->rules =
+        (Reddo2dRule *)(void *)(cell + rules_table_bytes(rules->records_room, sizeof(Reddo2dRuleRecord)));
+}
+
+// The first rule of the scope of the next rule of the last record. The scope begins after the last timeline of the
+// record, or at the first rule of a record with no timeline
+static unsigned int rules_scope(const Reddo2dRules *rules)
+{
+    const Reddo2dRuleRecord *const record = &rules->records[rules->records_count - 1u];
+    unsigned int first = record->first_rule;
+    for (unsigned int at = record->first_rule; at < rules->rules_count; at += 1u)
+    {
+        first = (rules->rules[at].statement == REDDO2D_RULE_TIMELINE) ? (at + 1u) : first;
+    }
+    return first;
+}
+
+// The default of the row `rule` read by its kind. The answer is REDDO2D_READ, or the refusal of the word
+static unsigned int rules_default_read(Reddo2dRule *rule, StatementWord word)
+{
+    rule->defaulted = 1u;
+    const unsigned int answer = rules_word_set(rule->fallback_word, word);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    switch (rule->kind)
+    {
+    case REDDO2D_RULE_NUMBER:
+        return statement_number(word, &rule->fallback);
+    case REDDO2D_RULE_TRUTH:
+        return statement_truth(word, &rule->fallback);
+    case REDDO2D_RULE_COLOR:
+        return statement_color(word, 8u, &rule->fallback);
+    case REDDO2D_RULE_DARK:
+        return statement_color(word, 6u, &rule->fallback);
+    default:
+        return REDDO2D_READ;
+    }
+}
+
+// The rule `rule` checked against the rules of its scope. The answer is REDDO2D_READ, REDDO2D_TWICE for a key that the
+// scope has, or REDDO2D_NAME_UNKNOWN for a `from` that names no row before it
+static unsigned int rules_checked(const Reddo2dRules *rules, const Reddo2dRule *rule)
+{
+    const Reddo2dRuleRecord *const record = &rules->records[rules->records_count - 1u];
+    // a timeline is a rule of its record, and its scope is each timeline of that record
+    const int timeline = rule->statement == REDDO2D_RULE_TIMELINE;
+    int named = rule->from[0] == '\0';
+    for (unsigned int at = timeline ? record->first_rule : rules_scope(rules); at < rules->rules_count; at += 1u)
+    {
+        const Reddo2dRule *const other = &rules->rules[at];
+        const int peer = (other->statement == REDDO2D_RULE_TIMELINE) == timeline;
+        if (peer && rules_same(other->key, rule->key))
+        {
+            return REDDO2D_TWICE;
+        }
+        named = named || ((other->statement == REDDO2D_RULE_ROW) && rules_same(other->member, rule->from));
+    }
+    return named ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
+}
+
+// The rule of the statement `statement` from the `count` words `words` of the line `line` of `text`, put at the end of
+// the table. The answer is REDDO2D_READ, or a refusal
+static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsigned int statement,
+                                    const StatementWord *words, unsigned int count, unsigned int line)
+{
+    const RulesForm *const form = &s_forms[statement];
+    if (rules->records_count == 0u)
+    {
+        return REDDO2D_NO_HEAD;
+    }
+    if (count < form->words)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if (rules->rules_count == rules->rules_room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    double value[RULES_VALUES] = {0.0, 1.0, 0.0};
+    unsigned int given = 0u;
+    unsigned int texts[2u * RULES_TEXTS] = {0u};
+    StatementRecord keys = statement_record(form->keys, form->keys_count, value, &given);
+    keys.text = texts;
+    unsigned int answer = statement_keys_read(text, s_negate_words, words + form->words, count - form->words, &keys);
+    Reddo2dRule rule;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &rule, .val = 0, .bytes = sizeof(rule));
+    rule.statement = statement;
+    rule.line = line;
+    rule.scale = value[RULES_SCALE];
+    // the code of a word of s_negates is 0 or 1
+    rule.negate = ((given & (1u << RULES_NEGATE)) != 0u) ? (1u + (unsigned int)value[RULES_NEGATE]) : REDDO2D_RULE_KEPT;
+    // the comparison comes first, and thus the cast holds the count
+    const int curved = (value[RULES_CURVES] >= 0.0) && (value[RULES_CURVES] <= 32.0);
+    rule.curves = curved ? (unsigned int)value[RULES_CURVES] : 0u;
+    answer = ((answer == REDDO2D_READ) && !curved) ? REDDO2D_RANGE : answer;
+    // a row changes the sign of its one value, and a list the signs at its odd places
+    const unsigned int other = (statement == REDDO2D_RULE_ROW) ? REDDO2D_RULE_NEGATED_ODD : REDDO2D_RULE_NEGATED;
+    const int crossed = rule.negate == other;
+    answer = ((answer == REDDO2D_READ) && crossed) ? REDDO2D_UNKNOWN : answer;
+    const int keyed = form->words == 2u;
+    answer = ((answer == REDDO2D_READ) && !keyed) ? rules_word_set(rule.member, words[1]) : answer;
+    answer = (answer == REDDO2D_READ) ? rules_word_set(rule.key, words[keyed ? 1u : 2u]) : answer;
+    if ((answer == REDDO2D_READ) && (statement == REDDO2D_RULE_ROW))
+    {
+        answer = statement_code(words[3], &s_kind_words, &rule.kind);
+        const StatementWord fallback = {text + texts[2u * RULES_DEFAULT], texts[(2u * RULES_DEFAULT) + 1u]};
+        const StatementWord from = {text + texts[2u * RULES_FROM], texts[(2u * RULES_FROM) + 1u]};
+        answer = ((answer == REDDO2D_READ) && (fallback.length != 0u)) ? rules_default_read(&rule, fallback) : answer;
+        answer = (answer == REDDO2D_READ) ? rules_word_set(rule.from, from) : answer;
+    }
+    answer = (answer == REDDO2D_READ) ? rules_checked(rules, &rule) : answer;
+    if (answer == REDDO2D_READ)
+    {
+        rules->rules[rules->rules_count] = rule;
+        rules->rules_count += 1u;
+        rules->records[rules->records_count - 1u].rules += 1u;
+    }
+    return answer;
+}
+
+// The record of the `count` words `words` of the line `line` of `text`, put at the end of the table. The answer is
+// REDDO2D_READ, or a refusal
+static unsigned int rules_record_read(Reddo2dRules *rules, const char *text, const StatementWord *words,
+                                      unsigned int count, unsigned int line)
+{
+    if ((rules->name[0] == '\0') || (rules->version[0] == '\0'))
+    {
+        return REDDO2D_NO_HEAD;
+    }
+    if (count < 2u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if (rules->records_count == rules->records_room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    unsigned int texts[4] = {0u};
+    unsigned int given = 0u;
+    StatementRecord keys = statement_record(STATEMENT_KEYS(s_record_keys), NULL, &given);
+    double unused = 0.0;
+    keys.value = &unused;
+    keys.text = texts;
+    Reddo2dRuleRecord *const record = &rules->records[rules->records_count];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .val = 0, .bytes = sizeof(*record));
+    record->first_rule = rules->rules_count;
+    record->line = line;
+    unsigned int answer = statement_keys_read(text, NULL, words + 2u, count - 2u, &keys);
+    answer = (answer == REDDO2D_READ) ? rules_word_set(record->name, words[1]) : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? rules_word_set(record->at, (StatementWord){.text = text + texts[0], .length = texts[1]})
+                 : answer;
+    answer = (answer == REDDO2D_READ)
+                 ? rules_word_set(record->type, (StatementWord){.text = text + texts[2], .length = texts[3]})
+                 : answer;
+    rules->records_count += (answer == REDDO2D_READ) ? 1u : 0u;
+    return answer;
+}
+
+// The statement of the `count` words `words` of the line `line` of `text`. The answer is REDDO2D_READ, or a refusal
+static unsigned int rules_statement_read(Reddo2dRules *rules, const char *text, const StatementWord *words,
+                                         unsigned int count, unsigned int line)
+{
+    const int named = statement_word_is(words[0], "ruleset");
+    if (named || statement_word_is(words[0], "version"))
+    {
+        char *const out = named ? rules->name : rules->version;
+        return (count != 2u) ? REDDO2D_WORD_COUNT
+                             : ((out[0] != '\0') ? REDDO2D_TWICE : rules_word_set(out, words[1]));
+    }
+    if (statement_word_is(words[0], "record"))
+    {
+        return rules_record_read(rules, text, words, count, line);
+    }
+    unsigned int statement = 0u;
+    const unsigned int answer = statement_code(words[0], &s_statement_words, &statement);
+    return (answer == REDDO2D_READ) ? rules_rule_read(rules, text, statement, words, count, line) : answer;
+}
+
+unsigned int reddo2d_rules_read(const Reddo2dRulesCfg *args)
+{
+    Reddo2dRules *const rules = args->rules;
+    rules->records_count = 0u;
+    rules->rules_count = 0u;
+    rules->name[0] = '\0';
+    rules->version[0] = '\0';
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int line = 0u;
+    unsigned int at = 0u;
+    unsigned int answer = REDDO2D_READ;
+    while ((answer == REDDO2D_READ) && (at < args->length))
+    {
+        const StatementLine read = statement_line(args->text, args->length, at);
+        line += 1u;
+        at = read.next;
+        if (line == 1u)
+        {
+            const StatementWord head = {read.text, read.length};
+            answer = statement_word_is(head, "rrs 1") ? REDDO2D_READ : REDDO2D_NO_HEAD;
+            continue;
+        }
+        if ((read.length == 0u) || (read.text[0] == '#'))
+        {
+            continue;
+        }
+        unsigned int count = 0u;
+        answer = statement_words_split(read.text, read.length, words, &count);
+        answer = (answer == REDDO2D_READ) ? rules_statement_read(rules, args->text, words, count, line) : answer;
+    }
+    // a file with no record gives no name of its own to a refusal, and thus the end checks the head too
+    const int headed = (rules->name[0] != '\0') && (rules->version[0] != '\0');
+    answer = ((answer == REDDO2D_READ) && !headed) ? REDDO2D_NO_HEAD : answer;
+    if ((answer != REDDO2D_READ) && (args->line_out != NULL))
+    {
+        *args->line_out = line;
+    }
+    return answer;
+}
+
+unsigned int reddo2d_rules_record(const Reddo2dRulesCfg *args)
+{
+    const Reddo2dRules *const rules = args->rules_read;
+    for (unsigned int at = 0u; at < rules->records_count; at += 1u)
+    {
+        const Reddo2dRuleRecord *const record = &rules->records[at];
+        if (rules_same(record->name, args->name) && ((args->at == NULL) || rules_same(record->at, args->at)) &&
+            ((args->type == NULL) || rules_same(record->type, args->type)))
+        {
+            return at;
+        }
+    }
+    return REDDO2D_NONE;
+}
+
+unsigned int reddo2d_rules_found(const Reddo2dRulesCfg *args)
+{
+    const Reddo2dRules *const rules = args->rules_read;
+    const Reddo2dRuleRecord *const record = &rules->records[args->record];
+    const unsigned int end = record->first_rule + record->rules;
+    // the rows after a timeline are the rows of its keys
+    for (unsigned int at = record->first_rule; (at < end) && (rules->rules[at].statement != REDDO2D_RULE_TIMELINE);
+         at += 1u)
+    {
+        if (rules_same(rules->rules[at].key, args->key))
+        {
+            return at;
+        }
+    }
+    return REDDO2D_NONE;
+}
+
+unsigned int reddo2d_rules_timeline(const Reddo2dRulesCfg *args)
+{
+    const Reddo2dRules *const rules = args->rules_read;
+    const Reddo2dRuleRecord *const record = &rules->records[args->record];
+    const unsigned int end = record->first_rule + record->rules;
+    unsigned int found = REDDO2D_NONE;
+    unsigned int count = 0u;
+    for (unsigned int at = record->first_rule; at < end; at += 1u)
+    {
+        const Reddo2dRule *const rule = &rules->rules[at];
+        if (rule->statement == REDDO2D_RULE_TIMELINE)
+        {
+            if (found != REDDO2D_NONE)
+            {
+                break;
+            }
+            found = rules_same(rule->key, args->key) ? at : REDDO2D_NONE;
+            continue;
+        }
+        count += (found != REDDO2D_NONE) ? 1u : 0u;
+    }
+    *args->count_out = count;
+    return found;
+}
