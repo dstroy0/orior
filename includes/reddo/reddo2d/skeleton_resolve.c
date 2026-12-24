@@ -181,6 +181,33 @@ static int skeleton_whole_below(double value, unsigned int bound)
     return (value >= 0.0) && (value < (double)bound) && (value == (double)(unsigned int)value);
 }
 
+// The bones of the weights of `attachment` found, and those of its lines of `bind`. The answer is REDDO2D_READ, or a
+// refusal:
+// - REDDO2D_NAME_UNKNOWN or REDDO2D_TEXT_LONG for the name of a bone
+// - REDDO2D_WORD_COUNT for a `bind` with vertices that have no weights
+// - REDDO2D_TWICE for two lines of `bind` with one bone
+static unsigned int skeleton_bones_found(Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment)
+{
+    const unsigned int kinds = 1u << REDDO2D_SKELETON_BONE;
+    if ((attachment->binds != 0u) && (attachment->weighted == 0u))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    unsigned int answer = skeleton_links_found(skeleton, attachment->first_link, attachment->links, kinds);
+    answer = (answer == REDDO2D_READ)
+                 ? skeleton_links_found(skeleton, attachment->first_bind_link, attachment->binds, kinds)
+                 : answer;
+    const unsigned int *const bone = &skeleton->links[attachment->first_bind_link];
+    for (unsigned int at = 1u; (answer == REDDO2D_READ) && (at < attachment->binds); at += 1u)
+    {
+        for (unsigned int other = 0u; other < at; other += 1u)
+        {
+            answer = (bone[other] == bone[at]) ? REDDO2D_TWICE : answer;
+        }
+    }
+    return answer;
+}
+
 // The lists of a mesh checked against its vertices, and the bones of its weights found. A mesh has 3 vertices at least,
 // two UVs for each, and triangles of three places below the count of its vertices. Each edge is two such places. Its
 // hull holds no more than its vertices. The answer is REDDO2D_READ, or a refusal
@@ -215,7 +242,7 @@ static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
     {
         return REDDO2D_RANGE;
     }
-    return skeleton_links_found(skeleton, attachment->first_link, attachment->links, 1u << REDDO2D_SKELETON_BONE);
+    return skeleton_bones_found(skeleton, attachment);
 }
 
 // The vertices of a path checked, and the bones of its weights found. A path is three vertices for each knot: the
@@ -238,7 +265,7 @@ static unsigned int skeleton_path_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
     {
         return REDDO2D_RANGE;
     }
-    return skeleton_links_found(skeleton, attachment->first_link, attachment->links, 1u << REDDO2D_SKELETON_BONE);
+    return skeleton_bones_found(skeleton, attachment);
 }
 
 // The vertices of a `boundingbox` or of a clip checked, three at least, and the bones of its weights found. The answer
@@ -253,7 +280,7 @@ static unsigned int skeleton_polygon_resolved(Reddo2dSkeleton *skeleton, Reddo2d
     {
         return REDDO2D_WORD_COUNT;
     }
-    return skeleton_links_found(skeleton, attachment->first_link, attachment->links, 1u << REDDO2D_SKELETON_BONE);
+    return skeleton_bones_found(skeleton, attachment);
 }
 
 // 1 where `number` is a whole number from `low` to `high`
@@ -312,7 +339,8 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
         const int clip = attachment->type == REDDO2D_ATTACHMENT_CLIPPING;
         const int polygon = (attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) || clip;
         // a `boundingbox`, a clip or a path with no body has no vertices, as New of Spine makes one
-        const int empty = (attachment->numbers == 0u) && (attachment->lengths == 0u) && (attachment->links == 0u);
+        const int empty = (attachment->numbers == 0u) && (attachment->lengths == 0u) && (attachment->links == 0u) &&
+                          (attachment->binds == 0u);
         const unsigned int cornered =
             (polygon && !empty) ? skeleton_polygon_resolved(skeleton, attachment) : REDDO2D_READ;
         if (cornered != REDDO2D_READ)

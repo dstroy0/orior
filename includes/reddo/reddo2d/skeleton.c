@@ -32,8 +32,8 @@ static void skeleton_line_counted(const StatementWord *words, unsigned int count
     counts->slots += statement_word_is(first, "slot") ? 1u : 0u;
     counts->skins += statement_word_is(first, "skin") ? 1u : 0u;
     counts->constraints += linked ? 1u : 0u;
-    // a line of `vertices` names the bones of its weights, as links
-    const int vertices = statement_word_is(first, "vertices");
+    // a line of `vertices` names the bones of its weights, and a line of `bind` names one bone, as links
+    const int vertices = statement_word_is(first, "vertices") || statement_word_is(first, "bind");
     const int listed = vertices || statement_word_is(first, "uvs") || statement_word_is(first, "triangles") ||
                        statement_word_is(first, "lengths") || statement_word_is(first, "edges");
     counts->links += (linked || vertices || statement_word_is(first, "skin")) ? count : 0u;

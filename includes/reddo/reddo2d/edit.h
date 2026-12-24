@@ -122,9 +122,9 @@ typedef struct
 // The vertices of the attachment of a `slot`, the place of the attachment and its type. Then come the count of the
 // vertices, whether they have weights, and the count of their numbers and of their weights. Then come whether a path
 // closes and whether its speed is constant, and whether its block gives `lengths`.
-//
-// The numbers of the vertices follow, in the order of the attachment (skeleton.h), and the bone of each weight. Last
-// come the world place of each vertex, x and y, in the pose of the take
+// The numbers of the vertices follow, in the order of the attachment (skeleton.h), and the bone of each weight. Then
+// come the world place of each vertex, x and y, in the pose of the take. Last are the lines of `bind` with their count:
+// the bone of each, and its matrix at the bind
 typedef struct
 {
     unsigned int slot;
@@ -140,6 +140,9 @@ typedef struct
     float number[REDDO2D_EDIT_NUMBERS];
     unsigned int bone[REDDO2D_EDIT_WEIGHTS];
     float world[2u * REDDO2D_EDIT_VERTICES];
+    unsigned int binds;
+    unsigned int bind_bone[REDDO2D_BOUND_BONES];
+    float bind[REDDO2D_BOUND_BONES][REDDO2D_BIND_NUMBERS];
 } Reddo2dEditVertices;
 
 // A drag of the selected vertices of an attachment. It holds a bit for each selected vertex, the place of the press,

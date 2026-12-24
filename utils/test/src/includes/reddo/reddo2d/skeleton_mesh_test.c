@@ -50,6 +50,9 @@ static const char s_text[] = "skeleton cloth\n"
 // the head of a skeleton of one mesh, and a body that agrees
 #define CHECK_HEAD "skeleton s\nbone a\nslot a.b\nskin default\nattachment a.b.m mesh\n"
 #define CHECK_BODY "uvs 0 0 1 0 1 1\ntriangles 0 1 2\nvertices 0 0 1 0 1 1\nend\nend\n"
+// a mesh of three vertices on the bone `a`, with the lines `binds_` before them
+#define CHECK_BOUND(binds_)                                                                                            \
+    CHECK_HEAD "uvs 0 0 1 0 1 1\ntriangles 0 1 2\n" binds_ "vertices 1 a 0 0 1 1 a 1 0 1 1 a 1 1 1\nend\nend\n"
 
 // the length of a terminated text of the check, a few thousand bytes at most
 static unsigned int length_of(const char *text)
@@ -158,6 +161,12 @@ static void refusals_checked(void)
                                  "end\nend\n",
                       REDDO2D_UNKNOWN, 9u),
               "lines of `vertices` with weights and without in one mesh are a refusal");
+    cli_check(refused(CHECK_BOUND("bind a 1 0 0 1 0\n"), REDDO2D_WORD_COUNT, 8u) &&
+                  refused(CHECK_BOUND("bind a 1 2 2 4 0 0\n"), REDDO2D_RANGE, 8u) &&
+                  refused(CHECK_BOUND("bind x 1 0 0 1 0 0\n"), REDDO2D_NAME_UNKNOWN, 5u) &&
+                  refused(CHECK_BOUND("bind a 1 0 0 1 0 0\nbind a 1 0 0 1 2 0\n"), REDDO2D_TWICE, 5u) &&
+                  refused(CHECK_HEAD "bind a 1 0 0 1 0 0\n" CHECK_BODY, REDDO2D_WORD_COUNT, 5u),
+              "a bind takes one bone with a matrix that has an inverse, and vertices with weights");
     cli_check(refused("skeleton s\nbone a\nslot a.b\nskin default\nattachment a.b.l linkedmesh parent gone\nend\n",
                       REDDO2D_NAME_UNKNOWN, 5u),
               "a linked mesh whose parent is no mesh is a refusal");

@@ -38,6 +38,20 @@ void edit_vertices_emptied(Reddo2dEditVertices *to, const Reddo2dEditVertices *f
     to->vertices = 0u;
     to->numbers = 0u;
     to->weights = 0u;
+    to->binds = from->binds;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind_bone, .src = from->bind_bone, .bytes = sizeof(to->bind_bone));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->bind, .src = from->bind, .bytes = sizeof(to->bind));
+}
+
+void edit_binds_taken(Reddo2dEditVertices *set, const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment)
+{
+    set->binds = attachment->binds;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set->bind, .src = &skeleton->numbers[attachment->first_bind],
+               .bytes = (size_t)attachment->binds * REDDO2D_BIND_NUMBERS * sizeof(float));
+    for (unsigned int at = 0u; at < attachment->binds; at += 1u)
+    {
+        set->bind_bone[at] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_bind_link + at]);
+    }
 }
 
 int edit_vertex_put(Reddo2dEditVertices *to, const Reddo2dEditVertices *from, unsigned int vertex, unsigned int number,
@@ -137,6 +151,7 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
     {
         set->bone[weight] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_link + weight]);
     }
+    edit_binds_taken(set, skeleton, attachment);
     // the numbers take the deform of the pose, as the world places do
     (void)EMBED_CALL(reddo2d_pose.deformed, Reddo2dPoseCfg, .pose_read = pose, .slot = args->slot,
                      .positions_out = set->number, .room = REDDO2D_EDIT_NUMBERS);

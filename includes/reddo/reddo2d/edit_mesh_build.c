@@ -20,6 +20,88 @@ void edit_mesh_place(const Reddo2dEditMesh *mesh, unsigned int vertex, float *pl
     place[1] = mesh->uv[(2u * vertex) + 1u] * mesh->height;
 }
 
+// The places of the bones of the weights of `set` in the list of its bones, into `order`. The lines of `bind` give the
+// list, and each other bone goes after them. The answer is the count of the list, or 0 past REDDO2D_BOUND_BONES
+static unsigned int mesh_bones_listed(const Reddo2dEditVertices *set, unsigned int *order)
+{
+    unsigned int bones[REDDO2D_BOUND_BONES];
+    unsigned int count = set->binds;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones, .src = set->bind_bone, .bytes = count * sizeof(unsigned int));
+    for (unsigned int weight = 0u; weight < set->weights; weight += 1u)
+    {
+        unsigned int at = 0u;
+        while ((at < count) && (bones[at] != set->bone[weight]))
+        {
+            at += 1u;
+        }
+        if (at == REDDO2D_BOUND_BONES)
+        {
+            return 0u;
+        }
+        bones[at] = set->bone[weight];
+        count += (at == count) ? 1u : 0u;
+        order[weight] = at;
+    }
+    return count;
+}
+
+void edit_mesh_ordered(Reddo2dEditMesh *mesh)
+{
+    const Reddo2dEditVertices *const set = &mesh->set;
+    unsigned int order[REDDO2D_EDIT_WEIGHTS];
+    const unsigned int bones = (set->weighted != 0u) ? mesh_bones_listed(set, order) : 0u;
+    if (bones < 2u)
+    {
+        return;
+    }
+    unsigned int numbers[REDDO2D_EDIT_VERTICES];
+    unsigned int weights[REDDO2D_EDIT_VERTICES];
+    edit_vertices_walked(set, numbers, weights);
+    unsigned int key[REDDO2D_MESH_TRIANGLES];
+    unsigned int start[REDDO2D_BOUND_BONES + 1u] = {0u};
+    for (unsigned int at = 0u; at < mesh->triangles; at += 1u)
+    {
+        float sum[REDDO2D_BOUND_BONES] = {0.0f};
+        for (unsigned int corner = 0u; corner < 3u; corner += 1u)
+        {
+            const unsigned int vertex = mesh->triangle[(3u * at) + corner];
+            const unsigned int count = (edit_vertex_size(set, numbers[vertex]) - 1u) / 3u;
+            for (unsigned int each = 0u; each < count; each += 1u)
+            {
+                sum[order[weights[vertex] + each]] += set->number[numbers[vertex] + 3u + (3u * each)];
+            }
+        }
+        unsigned int greatest = 0u;
+        for (unsigned int bone = 1u; bone < bones; bone += 1u)
+        {
+            greatest = (sum[bone] > sum[greatest]) ? bone : greatest;
+        }
+        // the last bone of the list comes first
+        key[at] = bones - 1u - greatest;
+        start[key[at] + 1u] += 1u;
+    }
+    for (unsigned int bone = 0u; bone < bones; bone += 1u)
+    {
+        start[bone + 1u] += start[bone];
+    }
+    unsigned int from[3u * REDDO2D_MESH_TRIANGLES];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = mesh->triangle,
+               .bytes = 3u * (size_t)mesh->triangles * sizeof(unsigned int));
+    for (unsigned int at = 0u; at < mesh->triangles; at += 1u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &mesh->triangle[3u * start[key[at]]], .src = &from[3u * at],
+                   .bytes = 3u * sizeof(unsigned int));
+        start[key[at]] += 1u;
+    }
+}
+
+int edit_mesh_triangled_ordered(Reddo2dEditMesh *mesh)
+{
+    const int made = edit_mesh_triangled(mesh);
+    edit_mesh_ordered(mesh);
+    return made;
+}
+
 int edit_mesh_triangled(Reddo2dEditMesh *mesh)
 {
     float places[2u * REDDO2D_EDIT_VERTICES];
@@ -242,5 +324,5 @@ int edit_mesh_built(const Reddo2dEditCfg *args, const EditMeshList *list, unsign
             edit_mesh_edge_put(to, one, other);
         }
     }
-    return put && edit_mesh_triangled(to);
+    return put && edit_mesh_triangled_ordered(to);
 }

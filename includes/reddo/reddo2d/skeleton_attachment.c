@@ -11,6 +11,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
 
+// the least determinant of the matrix of a `bind`
+#define SKELETON_BIND_LEAST 0.000000001
+
 // the keys of the sequence of an attachment, and their count
 #define SKELETON_SEQUENCE_KEYS                                                                                         \
     {"count", REDDO2D_ATTACHMENT_SEQUENCE_COUNT, STATEMENT_NUMBER, 0u},                                                \
@@ -266,10 +269,48 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const StatementWor
     return answer;
 }
 
+// A line of `bind`: the chain of a bone that the attachment is bound to, then the matrix of the bone at the bind. The
+// answer is REDDO2D_READ, REDDO2D_WORD_COUNT, REDDO2D_TABLE_FULL past REDDO2D_BOUND_BONES, REDDO2D_TWICE where another
+// list lies between two lines, or REDDO2D_RANGE for a matrix with no inverse
+static unsigned int skeleton_bind_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
+{
+    Reddo2dSkeleton *const skeleton = read->skeleton;
+    Reddo2dAttachment *const attachment = &skeleton->attachments[read->attachment];
+    if (count != (2u + REDDO2D_BIND_NUMBERS))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if ((attachment->binds == REDDO2D_BOUND_BONES) || (skeleton->count.links == skeleton->room.links))
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    unsigned int put = REDDO2D_BIND_NUMBERS * attachment->binds;
+    unsigned int answer = skeleton_run_opened(&attachment->first_bind, put, skeleton->count.numbers);
+    answer = (answer == REDDO2D_READ)
+                 ? skeleton_run_opened(&attachment->first_bind_link, attachment->binds, skeleton->count.links)
+                 : answer;
+    double value[REDDO2D_BIND_NUMBERS] = {0.0};
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_BIND_NUMBERS); at += 1u)
+    {
+        answer = statement_number(words[2u + at], &value[at]);
+        answer = (answer == REDDO2D_READ) ? skeleton_number_put(skeleton, value[at], &put) : answer;
+    }
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    // the word lies inside the text, which is below REDDO2D_FILE_BYTES
+    skeleton->links[skeleton->count.links] = (unsigned int)(words[1].text - read->text);
+    skeleton->count.links += 1u;
+    attachment->binds += 1u;
+    const double scale = (value[0] * value[3]) - (value[1] * value[2]);
+    return ((scale > SKELETON_BIND_LEAST) || (scale < -SKELETON_BIND_LEAST)) ? REDDO2D_READ : REDDO2D_RANGE;
+}
+
 // A statement of the body of an attachment with vertices. A mesh takes `uvs`, `triangles` and `edges`. A path takes
-// `lengths`. Each takes `vertices` with weights or without. Each line of `vertices` has weights where its third word is
-// no number, and all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that
-// is no part of the body, or a refusal
+// `lengths`. Each takes `bind`, and `vertices` with weights or without. Each line of `vertices` has weights where its
+// third word is no number, and all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a
+// statement that is no part of the body, or a refusal
 static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dAttachment *const attachment = &read->skeleton->attachments[read->attachment];
@@ -289,6 +330,10 @@ static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *
     if ((attachment->type == REDDO2D_ATTACHMENT_PATH) && statement_word_is(words[0], "lengths"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_length, &attachment->lengths);
+    }
+    if (statement_word_is(words[0], "bind"))
+    {
+        return skeleton_bind_read(read, words, count);
     }
     if (!statement_word_is(words[0], "vertices"))
     {

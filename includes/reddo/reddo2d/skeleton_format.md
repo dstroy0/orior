@@ -149,12 +149,12 @@ such placeholder.
 | Type | Keys | Body |
 |---|---|---|
 | `region` | `path`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `count`, `start`, `digits`, `setup` | shapes |
-| `boundingbox` | `color` | `vertices` |
+| `boundingbox` | `color` | `bind`, `vertices` |
 | `point` | `x`, `y`, `rotation`, `color` | none |
-| `clipping` | `end`, `color` | `vertices` |
-| `mesh` | `path`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `hull`, `wireframe`, `count`, `start`, `digits`, `setup` | `uvs`, `triangles`, `edges`, `vertices` |
+| `clipping` | `end`, `color` | `bind`, `vertices` |
+| `mesh` | `path`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `hull`, `wireframe`, `count`, `start`, `digits`, `setup` | `uvs`, `triangles`, `edges`, `bind`, `vertices` |
 | `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color`, `count`, `start`, `digits`, `setup` | none |
-| `path` | `closed`, `constantSpeed`, `color` | `lengths`, `vertices` |
+| `path` | `closed`, `constantSpeed`, `color` | `lengths`, `bind`, `vertices` |
 
 A `boundingbox`, a `clipping` or a `path` with no `vertices` and no `end` is empty, as New of Spine makes one. An empty
 clip clips nothing.
@@ -211,6 +211,7 @@ covered pixels, painted once. The image of a PNG file is the whole file. The UVs
 | `uvs` | u and v of each vertex, from 0 to 1 across and down the image |
 | `triangles` | three places of vertices for each triangle, from 0 |
 | `edges` | two places of vertices for each edge, from 0. A mesh can leave them out, as only its edit reads them |
+| `bind` | a bone that the mesh is bound to, then its matrix a, b, c and d and its place x and y in the world at the bind |
 | `vertices` | x and y of each vertex, or the bones of each vertex with their weights |
 
 A mesh has 3 vertices at least, and two UVs for each vertex. A vertex with weights is the count of its bones, from 1 to
@@ -218,6 +219,10 @@ A mesh has 3 vertices at least, and two UVs for each vertex. A vertex with weigh
 by its weight. The lines of `vertices` of one attachment all have weights, or none has them. A `boundingbox` and a clip
 take weights in the same way, as in Spine. `hull` is the count of the vertices of the edge of the mesh, from 0 to the
 count of its vertices.
+
+The lines of `bind` come before the `vertices`, one for each bone, 64 at most. Their order is that of the bones list in
+the Weights view of Spine. A bone of the list can have a weight of 0 on each vertex. Only the edit reads these lines.
+With no `bind`, the list has the bones of the weights, bound in the setup pose.
 
 A linked mesh draws its own image on the vertices and the triangles of its parent mesh. `parent` is the name of the
 parent mesh, in the same `slot`. `skin` is the skin of the parent mesh, `default` where it is absent. With

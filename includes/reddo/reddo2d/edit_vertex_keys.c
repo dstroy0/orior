@@ -9,9 +9,9 @@
 //
 // A key of an attachment whose vertices are all new goes. In each other key a vertex keeps its offsets, and a new
 // vertex has none, as in Spine. An edit that keeps each vertex leaves the keys as they are.
-//
-// The offsets of a vertex with weights lie on the axes of its bones. Where an edit gives a vertex other bones, its
-// offsets go into the world of the setup pose, and back onto each new bone
+// The offsets of a vertex with weights lie on the axes of its bones, and those of another vertex on the bone of the
+// `slot`. Where an edit gives a vertex other bones, its offsets go into the world of the setup pose, and back onto each
+// new bone
 #include "edit_mesh_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -29,14 +29,22 @@ typedef struct
     unsigned int key;
 } CarryChange;
 
-// The offset of a vertex of `set` in the world, from its offsets at `own` on the bones of its weights. Its numbers
-// start at `number`, and its weights at `weight`
+// the bone of the `slot` of `set` in the setup pose
+static const Reddo2dPoseBone *carry_slot_bone(const Reddo2dEditCfg *args, const Reddo2dEditVertices *set)
+{
+    return &args->pose_read->bones[args->skeleton_read->slots[set->slot].bone];
+}
+
+// The offset of a vertex of `set` in the world, from its offsets at `own` on the bones of its weights, or on the bone
+// of the `slot`. Its numbers start at `number`, and its weights at `weight`
 static void carry_offset_world(const Reddo2dEditCfg *args, const Reddo2dEditVertices *set, unsigned int number,
                                unsigned int weight, const float *own, double *world)
 {
-    const unsigned int bones = (edit_vertex_size(set, number) - 1u) / 3u;
-    world[0] = 0.0;
-    world[1] = 0.0;
+    const unsigned int bones = (set->weighted != 0u) ? ((edit_vertex_size(set, number) - 1u) / 3u) : 0u;
+    const Reddo2dPoseBone *const alone = carry_slot_bone(args, set);
+    const double still = (set->weighted != 0u) ? 0.0 : 1.0;
+    world[0] = (((double)alone->a * (double)own[0]) + ((double)alone->b * (double)own[1])) * still;
+    world[1] = (((double)alone->c * (double)own[0]) + ((double)alone->d * (double)own[1])) * still;
     for (unsigned int each = 0u; each < bones; each += 1u)
     {
         const Reddo2dPoseBone *const bone = &args->pose_read->bones[set->bone[weight + each]];
@@ -62,7 +70,9 @@ static unsigned int carry_offsets(const Reddo2dEditCfg *args, const EditKeysRun 
 {
     const Reddo2dEditVertices *const from = run->from;
     const Reddo2dEditVertices *const to = run->to;
-    const int weighted = from->weighted != 0u;
+    const int weighted = to->weighted != 0u;
+    const int weighed = from->weighted != 0u;
+    const Reddo2dPoseBone *const alone = carry_slot_bone(args, to);
     unsigned int numbers[REDDO2D_EDIT_VERTICES];
     unsigned int weights[REDDO2D_EDIT_VERTICES];
     edit_vertices_walked(from, numbers, weights);
@@ -75,9 +85,10 @@ static unsigned int carry_offsets(const Reddo2dEditCfg *args, const EditKeysRun 
         const unsigned int pairs = weighted ? ((size - 1u) / 3u) : 1u;
         const unsigned int source = run->sources[vertex];
         const int kept = source != REDDO2D_NONE;
-        const unsigned int was = kept ? (weighted ? weights[source] : source) : 0u;
-        const int same = !weighted || (kept && (edit_vertex_size(from, numbers[source]) == size) &&
-                                       carry_bones_same(run, was, place, pairs));
+        const unsigned int was = kept ? (weighed ? weights[source] : source) : 0u;
+        const int same = (!weighted && !weighed) ||
+                         (weighted && weighed && kept && (edit_vertex_size(from, numbers[source]) == size) &&
+                          carry_bones_same(run, was, place, pairs));
         if (kept && same)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &made[2u * place], .src = &old[2u * was],
@@ -90,7 +101,8 @@ static unsigned int carry_offsets(const Reddo2dEditCfg *args, const EditKeysRun 
         }
         for (unsigned int pair = 0u; kept && !same && (pair < pairs); pair += 1u)
         {
-            edit_mesh_turned_back(&args->pose_read->bones[to->bone[place + pair]], world, &made[2u * (place + pair)]);
+            const Reddo2dPoseBone *const bone = weighted ? &args->pose_read->bones[to->bone[place + pair]] : alone;
+            edit_mesh_turned_back(bone, world, &made[2u * (place + pair)]);
         }
         number += size;
         place += pairs;
@@ -304,8 +316,7 @@ static void carry_vertices_block(const Reddo2dEditCfg *args, const void *context
 
 int reddo2d_edit_vertices_carried(const Reddo2dEditCfg *args)
 {
-    const int weighs = args->vertices_read->weighted == args->vertices_from_read->weighted;
-    if ((args->attachment >= args->skeleton_read->count.attachments) || ((args->sources_read != NULL) && !weighs))
+    if (args->attachment >= args->skeleton_read->count.attachments)
     {
         return 0;
     }

@@ -142,8 +142,8 @@ static int parent_word_moves(const BoneParentWalk *walk, StatementWord word)
 // of a key, which has no quotes
 static unsigned int parent_words(const BoneParentWalk *walk, StatementLine line, StatementWord *words, int *keyed)
 {
-    static const char *const s_begins[] = {"bone",      "slot", "placeholder", "attachment", "ik",
-                                           "transform", "path", "physics",     "skin",       "vertices"};
+    static const char *const s_begins[] = {"bone", "slot",    "placeholder", "attachment", "ik",  "transform",
+                                           "path", "physics", "skin",        "vertices",   "bind"};
     const unsigned int kinds = (unsigned int)(sizeof(s_begins) / sizeof(s_begins[0]));
     int names = 0;
     for (unsigned int at = 0u; !names && (at < kinds); at += 1u)

@@ -75,6 +75,7 @@ int reddo2d_edit_mesh_taken(const Reddo2dEditCfg *args)
     {
         set->bone[weight] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_link + weight]);
     }
+    edit_binds_taken(set, skeleton, attachment);
     mesh_world_put(args, set);
     // the size of an image is far inside the range of a float
     mesh->width = (float)size[0];
@@ -257,7 +258,7 @@ int reddo2d_edit_mesh_vertex_made(const Reddo2dEditCfg *args)
         // the new vertex, the last, splits its manual edge
         edit_mesh_edge_put(args->mesh_out, from->edge[2u * edge], place);
         edit_mesh_edge_put(args->mesh_out, place, from->edge[(2u * edge) + 1u]);
-        return edit_mesh_triangled(args->mesh_out);
+        return edit_mesh_triangled_ordered(args->mesh_out);
     }
     return 1;
 }
@@ -386,7 +387,7 @@ int reddo2d_edit_mesh_edge_made(const Reddo2dEditCfg *args)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = from, .bytes = sizeof(Reddo2dEditMesh));
     edit_mesh_edge_put(to, args->vertex, args->vertex_to);
-    if ((to->edges == from->edges) || !edit_mesh_triangled(to))
+    if ((to->edges == from->edges) || !edit_mesh_triangled_ordered(to))
     {
         return 0;
     }
@@ -414,5 +415,5 @@ int reddo2d_edit_mesh_edge_deleted(const Reddo2dEditCfg *args)
     to->edges -= 1u;
     to->edge[2u * args->edge] = to->edge[2u * to->edges];
     to->edge[(2u * args->edge) + 1u] = to->edge[(2u * to->edges) + 1u];
-    return edit_mesh_triangled(to);
+    return edit_mesh_triangled_ordered(to);
 }

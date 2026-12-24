@@ -104,6 +104,8 @@ float edit_rounded(float value, float round);
 // the rounds of a place and of a weight: two places after the point, and four
 #define EDIT_PLACE 100.0
 #define EDIT_WEIGHT 10000.0
+// the round of a matrix of a line of `bind`
+#define EDIT_BIND 1000000.0
 // A blank and the number `value` onto `out`, rounded by `round`. A rounded 0 below 0 adds 0 and loses its sign
 // (edit_vertex_write.c)
 void edit_number_put(VerbaLinea *out, float value, double round);
@@ -134,8 +136,10 @@ int edit_keys_run_put(const Reddo2dEditCfg *args, const EditKeysRun *run);
 // The count of the numbers of the vertex at the number `number` of `set`. A vertex has x and y, or the count of its
 // bones and x, y and the weight for each bone
 unsigned int edit_vertex_size(const Reddo2dEditVertices *set, unsigned int number);
-// The head of `from` into `to`, with no vertices
+// The head of `from` and its lines of `bind` into `to`, with no vertices
 void edit_vertices_emptied(Reddo2dEditVertices *to, const Reddo2dEditVertices *from);
+// The lines of `bind` of `attachment` into `set` (edit_vertex.c)
+void edit_binds_taken(Reddo2dEditVertices *set, const Reddo2dSkeleton *skeleton, const Reddo2dAttachment *attachment);
 // The vertex `vertex` of `from`, at the number `number` and the weight `weight`, put after the vertices of `to`. 1, or
 // 0 where `to` is at its bounds
 int edit_vertex_put(Reddo2dEditVertices *to, const Reddo2dEditVertices *from, unsigned int vertex, unsigned int number,

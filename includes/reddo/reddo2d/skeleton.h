@@ -167,6 +167,11 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_PATH_VERTICES 768u
 // the most bones of one vertex with weights: a vertex with weights takes four words for each bone, in REDDO2D_WORDS
 #define REDDO2D_VERTEX_BONES 7u
+// the most bones that one attachment is bound to, a bit for each in one word
+#define REDDO2D_BOUND_BONES 64u
+// The numbers of a line of `bind`. They are the matrix a, b, c and d of the bone in the world at the bind, and then its
+// place x and y
+#define REDDO2D_BIND_NUMBERS 6u
 
 // the texts of a linked mesh: the name of its parent, and the name of the skin of its parent
 #define REDDO2D_LINKED_PARENT 0u
@@ -316,7 +321,10 @@ typedef struct
 // A mesh holds its vertices in the numbers, as x and y of each. A vertex with weights holds the count of its bones,
 // then x, y and the weight for each bone. The bones of the weights are in the table of links, one for each weight.
 // `uvs`, `triangles` and `edges` are numbers too, and `vertices` is the count of the vertices. A linked mesh holds the
-// place of its parent mesh. Its texts hold the name of its parent and the name of the skin of its parent
+// place of its parent mesh. Its texts hold the name of its parent and the name of the skin of its parent.
+//
+// `binds` is the count of the bones that the attachment is bound to, in the order of the bones list of Spine. Each has
+// REDDO2D_BIND_NUMBERS numbers, and a link of its own
 typedef struct
 {
     unsigned int type;
@@ -337,6 +345,9 @@ typedef struct
     unsigned int edges;
     unsigned int first_link;
     unsigned int links;
+    unsigned int first_bind;
+    unsigned int first_bind_link;
+    unsigned int binds;
     unsigned int first_length;
     unsigned int lengths;
     unsigned int vertices;

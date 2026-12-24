@@ -77,6 +77,12 @@ unsigned int edit_mesh_outlined(const Reddo2dEditCfg *args, unsigned int *places
 void edit_mesh_place(const Reddo2dEditMesh *mesh, unsigned int vertex, float *place);
 // The triangles of `mesh` made from its places on the image, its hull and its edges. 1, or 0 where it gives none
 int edit_mesh_triangled(Reddo2dEditMesh *mesh);
+// The triangles of `mesh` in the order of the bones that it is bound to. Each goes with the bone of the greatest sum of
+// weights on its vertices. Those of the first bone come last, on top of the others. A mesh with no weights keeps its
+// order
+void edit_mesh_ordered(Reddo2dEditMesh *mesh);
+// the triangles of `mesh`, which has its weights, made and then put in order. 1, or 0 where it gives none
+int edit_mesh_triangled_ordered(Reddo2dEditMesh *mesh);
 // The manual edge from `one` to `other` put after the edges of `mesh`. An edge of the hull, an edge that is there and
 // an edge past the bound stay out
 void edit_mesh_edge_put(Reddo2dEditMesh *mesh, unsigned int one, unsigned int other);
