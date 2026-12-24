@@ -8,6 +8,7 @@
 #include "../../../../../ui/gui/src/pages.h"
 #include "../../../../../ui/r2d/game/game_camera.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/game/game_picks.h"
 #include "../../../../../ui/r2d/game/game_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
@@ -206,6 +207,26 @@ static int row_found(const char *command, Input *place)
 static void right_pressed(const Input *place)
 {
     EMBED_CALL(r2d_right_pressed, R2dCfg, .r2d = &g_r2d, .input = place);
+}
+
+// a right press on a selected row keeps the selection, and one on another row selects that row alone
+static void kept_checked(void)
+{
+    Input place;
+    chosen(LEFT);
+    cli_check(
+        EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = row_of(LOOSE), .how = R2D_GAME_PICK_TURNED) &&
+            hit_found(R2D_GAMEVIEW_TREE_ROWS + row_of(LEFT), &place),
+        "a second row goes into the selection");
+    right_pressed(&place);
+    cli_check((r2d_game_picks.count(&(R2dGamePicksCfg){.tops = 0}) == 2u) && (menus_levels() == 1u),
+              "a right press on a selected row keeps the selection for the commands of the menu");
+    menus_close(&(MenusCfg){.level = 0u});
+    cli_check(hit_found(R2D_GAMEVIEW_TREE_ROWS + row_of(0u), &place), "the Hierarchy has the row of the body");
+    right_pressed(&place);
+    cli_check((r2d_game_picks.count(&(R2dGamePicksCfg){.tops = 0}) == 1u) && (shown_read().selected == 0u),
+              "a right press on another row selects it alone");
+    menus_close(&(MenusCfg){.level = 0u});
 }
 
 // The menu of a row
@@ -486,6 +507,7 @@ int program_main(int word_count, char **words)
     game_opened("room/nest.game");
     EMBED_CALL(window_work.init, WorkCfg, .work = &g_r2d.work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &g_r2d.work, .table = &r2d_gameview_table, .frame = &g_r2d.frame);
+    kept_checked();
     row_checked();
     rest_checked();
     scene_checked();

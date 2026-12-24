@@ -13,14 +13,17 @@ typedef struct GameCopyCfg GameCopyCfg;
 
 // 1 where `name` is one of the commands, whether it has a use now or not. Else 0
 int game_copy_named(const GameCopyCfg *args);
-// 1 where the command `name` has a use for `game` and its selected instance `index`, REDDO2D_NONE for none. A paste
-// needs a copy, and a paste as a child needs a selection too. 0 where `game` is NULL
+// 1 where the command `name` has a use for `game` and its active instance `index`, REDDO2D_NONE for none. A paste
+// needs a copy, and a paste as a child needs a selection too. 0 where `game` is NULL.
+//
+// Each command but the pastes takes each top of the selection (r2d_game_picks_tops)
 int game_copy_offered(const GameCopyCfg *args);
-// The command Copy run for the instance `index`. It writes no text. 1, or 0 where `name` is another command, or where
+// The command Copy run for those tops. It writes no text. 1, or 0 where `name` is another command, or where
 // the lines pass the room of the clipboard
 int game_copy_kept(const GameCopyCfg *args);
-// The command `name` written into the text of the view `key`. The kind of the row that is the selection after it goes
-// into `kind_out`, and its index into `index_out`. 1 where the view took the text
+// The command `name` written into the text of the view `key`. The kind of the active row after it goes into `kind_out`,
+// and its index into `index_out`. The selection is then each top of a paste or of a duplicate. 1 where the view took
+// the text
 int game_copy_written(const GameCopyCfg *args);
 
 struct GameCopyCfg

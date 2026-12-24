@@ -225,8 +225,9 @@ int r2d_game_editor_body(const R2dGameEditorCfg *args);
 // - the nearest handle inside the grip, which it selects. A tool that moves an instance holds it too. Else no handle
 //   stays selected.
 int r2d_game_editor_pressed(const R2dGameEditorCfg *args);
-// The row `index` of those on show in the Hierarchy (game_tree.h) selected, and the rows of the inspector read for it.
-// An open edit of a row ends. This selects while the game plays too. 1, or 0 where the Hierarchy has no such row
+// The row `index` of those on show in the Hierarchy (game_tree.h) joined to the selection by `how`, a R2D_GAME_PICK_*
+// way (game_picks.h). The inspector reads its rows for the active one. An open edit of a row ends. This selects while
+// the game plays too. 1, or 0 where the Hierarchy has no such row
 int r2d_game_editor_chosen(const R2dGameEditorCfg *args);
 // The section `index` of the inspector (game_sections.h) closed or opened, with each section where `every` is not 0. An
 // open edit of a row that no longer shows ends with nothing written
@@ -327,6 +328,7 @@ struct R2dGameEditorCfg
     unsigned int height;
     R2dGameEditorShown *shown_out;
     unsigned int index;
+    unsigned int how;
     int every;
     R2dGameEditorHandle *handle_out;
     int x;
@@ -429,7 +431,10 @@ void r2d_game_editor_eyes_opened(const R2dGameEditorCfg *args);
 
 // A drag of the row `from` of the Hierarchy to the row `to`. A `to` past the last row is the top of the tree. `side` is
 // a place of R2D_GAME_NEST_* on that row. The drag gives the instance of the row a parent and a place among the
-// siblings. The instance stays where it is in the room (game_nest.c). While the game plays, no drag has a use.
+// siblings.
+//
+// A drag of a selected row takes each top of the selection. Each instance stays where it is in the room
+// (game_nest.c). While the game plays, no drag has a use.
 //
 // `takes` gives 1 where the drag has a use. `dropped` writes it into the view of the editor, and it gives 1 where the
 // text changed

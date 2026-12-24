@@ -12,29 +12,31 @@ typedef struct GameCopyBlockCfg GameCopyBlockCfg;
 // the bytes of the lines of a block, each with its line end
 #define GAME_COPY_BYTES (1u << 20u)
 
-// A line of a block: the place of its first byte, and the line of its parent in the block. The first line has a parent
-// of REDDO2D_NONE. `name` is empty for an instance with no name
+// A line of a block: the place of its first byte, and the line of its parent in the block, REDDO2D_NONE for a top.
+// `name` is empty for an instance with no name. `frame` is the Transform of a top in the room, and `local` has the
+// values of its line
 typedef struct
 {
     unsigned int at;
     unsigned int up;
     char name[REDDO2D_CHAIN_BYTES];
+    Reddo2dTransform frame;
+    Reddo2dTransform local;
 } GameCopyLine;
 
-// A block: its lines and their count, their text and its bytes. A parent stands before its children. `frame` is the
-// Transform of the first instance in the room, and `local` has the values of its line
+// A block: its lines and their count, their text and its bytes. The first line is that of a top, and a parent stands
+// before its children
 typedef struct
 {
     GameCopyLine lines[REDDO2D_INSTANCES];
     unsigned int count;
     char text[GAME_COPY_BYTES];
     unsigned int length;
-    Reddo2dTransform frame;
-    Reddo2dTransform local;
 } GameCopyBlock;
 
-// The instance `index` of `game` and each one below it in the text of the view `key` read into `block_out`. 1, or 0
-// where the lines pass the room of a block or the text has other lines there. The block is then empty
+// The tops for the instance `index` of `game` (r2d_game_picks_tops) and each instance below them in the text of the
+// view `key` read into `block_out`. 1, or 0 where the lines pass the room of a block or the text has other lines there.
+// The block is then empty
 int game_copy_block_read(const GameCopyBlockCfg *args);
 // A name for each line of `block` into `names_out`, REDDO2D_CHAIN_BYTES each, empty where the line has none. A name
 // that no instance of `game` has stays. Another gets the number past the greatest one of its name, after a `_`.

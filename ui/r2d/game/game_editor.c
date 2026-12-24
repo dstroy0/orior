@@ -20,6 +20,7 @@
 #include "game_nest.h"
 #include "game_nested.h"
 #include "game_options.h"
+#include "game_picks.h"
 #include "game_play.h"
 #include "game_profile.h"
 #include "game_shape.h"
@@ -146,13 +147,19 @@ static void editor_inspected(const char *text, unsigned long long length)
                                             .room = s_editor.runner.world.room});
 }
 
-// The room selected. The selected point, the drag and the rows of the inspector go with the last selection
-static void editor_unselected(void)
+// the selected point, the drag and the rows of the inspector gone, as each of them is part of the last selection
+static void editor_selection_ended(void)
 {
-    editor_chosen(R2D_GAME_TREE_ROOM, 0u);
     game_tool_released(&(GameToolCfg){.runner = NULL});
     game_shape_cleared(&(GameShapeCfg){.game = NULL});
     game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+}
+
+// the room selected
+static void editor_unselected(void)
+{
+    editor_chosen(R2D_GAME_TREE_ROOM, 0u);
+    editor_selection_ended();
 }
 
 // the room of the view across and down, 1 at least, as a room of none still makes a view of the scale 1
@@ -217,14 +224,24 @@ static void editor_tree_read(void)
     editor_followed();
 }
 
-// The row that a command of the menus made, selected after the read of its text
+// The row that a command of the menus made, selected after the read of its text. Where the write selects more than that
+// row, each of them stays selected, and that row is the active one
 static void editor_made(void)
 {
-    if (s_editor.made_kind != R2D_GAME_EDITOR_NONE)
+    if (s_editor.made_kind == R2D_GAME_EDITOR_NONE)
+    {
+        return;
+    }
+    const int instance = s_editor.made_kind == R2D_GAME_TREE_INSTANCE;
+    if (instance && r2d_game_picks.activated(&(R2dGamePicksCfg){.index = s_editor.made_index}))
+    {
+        editor_followed();
+    }
+    else
     {
         editor_chosen(s_editor.made_kind, s_editor.made_index);
-        s_editor.made_kind = R2D_GAME_EDITOR_NONE;
     }
+    s_editor.made_kind = R2D_GAME_EDITOR_NONE;
 }
 
 // the side `side` of the last view inside its margin, 1 at least
@@ -741,16 +758,21 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     return nearest != before;
 }
 
+// the editor on the new selection of the tree
+static void editor_selection_begun(void)
+{
+    editor_selection_ended();
+    editor_followed();
+    editor_rows_again();
+}
+
 int r2d_game_editor_chosen(const R2dGameEditorCfg *args)
 {
-    R2dGameTreeRow row;
-    if (!EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = args->index, .row_out = &row))
+    if (!r2d_game_picks.joined(&(R2dGamePicksCfg){.at = args->index, .how = args->how}))
     {
         return 0;
     }
-    editor_unselected();
-    editor_chosen(row.kind, row.index);
-    editor_rows_again();
+    editor_selection_begun();
     return 1;
 }
 
@@ -920,6 +942,15 @@ int r2d_game_editor_commanded(const R2dGameEditorCfg *args)
         (void)EMBED_CALL(r2d_scene_snap.run, R2dSceneSnapCfg, .at = snap, .parts = 3u);
         return 1;
     }
+    const R2dGamePicksCfg picks = {.name = args->name};
+    if (r2d_game_picks.named(&picks))
+    {
+        if (r2d_game_picks.commanded(&picks))
+        {
+            editor_selection_begun();
+        }
+        return 1;
+    }
     const GameNestCfg nest = editor_nest(args->name);
     const GameCopyCfg copy = editor_copy(args->name);
     if (game_nest_adopted(&nest) || game_copy_kept(&copy))
@@ -963,6 +994,11 @@ int r2d_game_nest_dropped(const R2dGameNestCfg *args)
 
 int r2d_game_editor_barred(const R2dGameEditorCfg *args)
 {
+    const R2dGamePicksCfg picks = {.name = args->name};
+    if (r2d_game_picks.named(&picks))
+    {
+        return !r2d_game_picks.offered(&picks);
+    }
     const GameNestCfg nest = editor_nest(args->name);
     if (game_nest_named(&nest))
     {

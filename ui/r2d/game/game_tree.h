@@ -6,9 +6,11 @@
 // The room stands at the top. Under it stand the layers of its map, then the lights that no object carries, then the
 // instances. Under an instance stands the light that its object carries. A row with rows under it opens and closes.
 //
-// The tree holds the selection of the editor, one row at each time. The room is the selection where nothing else is
-// (game_tree.c). It also holds the hand of each row, as the Hierarchy of the Unity editor does. A press in the Scene
-// selects no row whose hand is off.
+// The tree holds the active row of the selection of the editor. The room is the selection where nothing else is
+// (game_tree.c). The selection can have more than one instance, and the active row is one of them (game_picks.h).
+//
+// It also holds the hand of each row, as the Hierarchy of the Unity editor does. A press in the Scene selects no row
+// whose hand is off.
 //
 // Then it holds the eye of each row. The Scene draws no row whose eye is off, and the game keeps it. An isolation of
 // the selection turns each other eye off until it ends. Each eye then has the state from before it
@@ -32,8 +34,8 @@ typedef struct R2dGameTreeCfg R2dGameTreeCfg;
 // light, it is the place of the instance. `line` is the line of the statement in the game, from 1, and 0 for a layer.
 //
 // `depth` counts the rows over it. `parent` is 1 where rows stand under it, and `closed` is 1 where they do not show.
-// `lit` is 1 for the selection. `off` is 1 where its hand is off, and `mixed` is 1 where a row under it has the other
-// state.
+// `lit` is 1 for the active row, and `chosen` is 1 for each selected instance. `off` is 1 where its hand is off, and
+// `mixed` is 1 where a row under it has the other state.
 //
 // `hidden` is 1 where its eye is off, and `hidden_mixed` is 1 where a row under it has the other state of that.
 // `before` is the state of its eye from before an isolation. `id` is the identity that keeps each state over a read.
@@ -58,6 +60,7 @@ typedef struct
     unsigned int hidden_mixed;
     unsigned int before;
     unsigned int adopts;
+    unsigned int chosen;
     unsigned long long id;
 } R2dGameTreeRow;
 
@@ -65,11 +68,15 @@ typedef struct
 // its hand.
 // The selection stays on its statement:
 // - where the count of the rows of its kind stays, it stays at its place among them. An edit can change its name.
-// - else it goes to the row with its name, and the room is the selection where no row has that name
+// - else it goes to the row with its name, and the room is the selection where no row has that name.
+// A selection of more than one instance keeps each of them that stays, where the active row is an instance
 void r2d_game_tree_read(const R2dGameTreeCfg *args);
 // A write of the editor gives each instance a new place among the instances. The next read keeps the states of the rows
-// by those places. The instance `at` goes to the place `places[at]` of the `count` instances of the new text. A place of
-// REDDO2D_NONE is an instance that the new text does not have
+// by those places. The instance `at` goes to the place `places[at]` of the `count` instances of the new text. A place
+// of REDDO2D_NONE is an instance that the new text does not have.
+//
+// The selection goes with its instances. Where `picks` is not NULL, it has a byte for each instance of the new text, 1
+// for one in the selection
 void r2d_game_tree_moved(const R2dGameTreeCfg *args);
 // The cell of the rows put on the temporary tier, before the runner of the editor takes its block again. A persistent
 // cell over that block would hold the pool apart, and a larger block would find no room. `placed` puts the cell back in
@@ -120,7 +127,7 @@ void r2d_game_tree_stated(const R2dGameTreeCfg *args);
 void r2d_game_tree_adopted(const R2dGameTreeCfg *args);
 // the instance that is the default parent, or REDDO2D_NONE
 unsigned int r2d_game_tree_adopter(const R2dGameTreeCfg *args);
-// The row of the kind `kind` and the index `index` selected, and each closed row over it opened. The room
+// The row of the kind `kind` and the index `index` selected alone, and each closed row over it opened. The room
 // becomes the selection where the tree has no such row
 void r2d_game_tree_chosen(const R2dGameTreeCfg *args);
 // the row of the selection into `row_out`, on show or not. With no rows, it is a room with no name
@@ -163,6 +170,7 @@ struct R2dGameTreeCfg
     R2dGameTreeState *state_out;
     R2dGameTreeState *states;
     const unsigned int *places;
+    const unsigned char *picks;
     unsigned int count;
 };
 

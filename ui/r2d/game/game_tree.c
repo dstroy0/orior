@@ -20,6 +20,7 @@
 #include "../../../includes/compositor/compositor_internal.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "game_tree_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "game_nested.h"
@@ -28,13 +29,14 @@
 #define GAME_TREE_INSTANCE_ROWS 2u
 
 // The states of a row that a read keeps by the identity of the row. They are a closed arrow, a hand that is off, and an
-// eye that is off. Then come an eye that was off before an isolation, and the default parent
+// eye that is off. Then come an eye that was off before an isolation, the default parent, and a selected instance
 #define GAME_TREE_CLOSED 0u
 #define GAME_TREE_OFF 1u
 #define GAME_TREE_HIDDEN 2u
 #define GAME_TREE_BEFORE 3u
 #define GAME_TREE_ADOPTS 4u
-#define GAME_TREE_STATES 5u
+#define GAME_TREE_CHOSEN 5u
+#define GAME_TREE_STATES 6u
 
 // the selection: its row, its kind and its identity, then its place among the rows of its kind and their count
 typedef struct
@@ -101,7 +103,8 @@ static int tree_order(const void *left, const void *right)
 // 1 where `row` is in the state `state`, else 0
 static unsigned int tree_stated(const R2dGameTreeRow *row, unsigned int state)
 {
-    const unsigned int states[GAME_TREE_STATES] = {row->closed, row->off, row->hidden, row->before, row->adopts};
+    const unsigned int states[GAME_TREE_STATES] = {row->closed, row->off,    row->hidden,
+                                                   row->before, row->adopts, row->chosen};
     return states[state];
 }
 
@@ -178,6 +181,12 @@ void r2d_game_tree_moved(const R2dGameTreeCfg *args)
         s_moved[args->places[at]] =
             (unsigned short)(tree_bits(row) | ((carries ? tree_bits(light) : 0u) << GAME_TREE_STATES));
     }
+    for (unsigned int place = 0u; (args->picks != NULL) && (place < args->count); place += 1u)
+    {
+        const unsigned int bits = (unsigned int)s_moved[place] & ~(1u << GAME_TREE_CHOSEN);
+        // the bits are those of a short
+        s_moved[place] = (unsigned short)(bits | ((unsigned int)args->picks[place] << GAME_TREE_CHOSEN));
+    }
 }
 
 // the states of the instances that a write of the editor moved put on their rows, in place of those by the identities
@@ -195,6 +204,7 @@ static void tree_moved_put(void)
             row->hidden = (bits >> GAME_TREE_HIDDEN) & 1u;
             row->before = (bits >> GAME_TREE_BEFORE) & 1u;
             row->adopts = (bits >> GAME_TREE_ADOPTS) & 1u;
+            row->chosen = (bits >> GAME_TREE_CHOSEN) & 1u;
         }
     }
 }
@@ -220,8 +230,8 @@ static void tree_seen_listed(void)
 
 // The identity of each row, whether rows stand under it, and its states from the sorted rows `folds` of each state.
 // Until here the identity of an instance with no name is its turn among those of its object, from 1. It is 0 for each
-// other row
-static void tree_folds_put(const GameTreeFolds *folds)
+// other row. The answer is 1 where the states come from a write of the editor
+static int tree_folds_put(const GameTreeFolds *folds)
 {
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
@@ -238,13 +248,16 @@ static void tree_folds_put(const GameTreeFolds *folds)
         row->hidden = tree_fold_held(&folds[GAME_TREE_HIDDEN], row->id);
         row->before = tree_fold_held(&folds[GAME_TREE_BEFORE], row->id);
         row->adopts = tree_fold_held(&folds[GAME_TREE_ADOPTS], row->id);
+        row->chosen = tree_fold_held(&folds[GAME_TREE_CHOSEN], row->id);
     }
-    if ((s_moved_count != 0u) && (s_moved_count == s_tree.instances))
+    const int moved = (s_moved_count != 0u) && (s_moved_count == s_tree.instances);
+    if (moved)
     {
         tree_moved_put();
     }
     s_moved_count = 0u;
     tree_seen_listed();
+    return moved;
 }
 
 // the row `row` as a selection, or the room where the tree has no rows
@@ -287,6 +300,20 @@ static unsigned int tree_pick_found(const GameTreePick *before)
         left -= alike ? 1u : 0u;
     }
     return 0u;
+}
+
+// The selected instances after the active row has its new place. Where `several` is 1, each one that the read kept
+// stays. Else the active row is the selection alone, as its place and not its name keeps it
+static void tree_chosen_kept(int several)
+{
+    for (unsigned int at = 0u; at < s_tree.count; at += 1u)
+    {
+        s_tree.rows[at].chosen = several ? s_tree.rows[at].chosen : 0u;
+    }
+    if ((s_tree.count != 0u) && (s_tree.pick.kind == R2D_GAME_TREE_INSTANCE))
+    {
+        s_tree.rows[s_tree.pick.row].chosen = 1u;
+    }
 }
 
 // `row` put after the last row, with the name `name`
@@ -498,8 +525,14 @@ void r2d_game_tree_read(const R2dGameTreeCfg *args)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = links, .val = 0, .bytes = numbers);
         tree_filled(play, args->room, links);
         g_platform_guard->buf_release(links, g_game_editor_owner);
-        tree_folds_put(folds);
+        // The places of a write give each selected instance, whatever its name is now. The editor makes the active one
+        // of them active after this read
+        const int moved = tree_folds_put(folds);
         s_tree.pick = tree_pick_of(tree_pick_found(&before.pick));
+        if (!moved)
+        {
+            tree_chosen_kept(folds[GAME_TREE_CHOSEN].count > 1u);
+        }
     }
     else if (cell != NULL)
     {
@@ -596,45 +629,48 @@ static unsigned int tree_named(const R2dGameTreeCfg *args)
     return (args->at == REDDO2D_NONE) ? s_tree.pick.row : s_tree.seen[args->at];
 }
 
-// the row after the last one under the row `row`
-static unsigned int tree_under(unsigned int row)
+// 1 where the row `at` is one of those that a change goes to, or is below one of them where `every` is 1. `named` is 1
+// for one of those rows. `top` is the depth of the last one of them, or REDDO2D_NONE, and the walk begins with that
+static int tree_reached(unsigned int at, int named, int every, unsigned int *top)
 {
-    unsigned int at = row + 1u;
-    while ((at < s_tree.count) && (s_tree.rows[at].depth > s_tree.rows[row].depth))
+    const unsigned int depth = s_tree.rows[at].depth;
+    *top = (depth <= *top) ? REDDO2D_NONE : *top;
+    const int below = every && (*top != REDDO2D_NONE);
+    *top = (named && (*top == REDDO2D_NONE)) ? depth : *top;
+    return named || below;
+}
+
+// The row that `args` names turns its state `state`, and with `every` each row below it takes the new state. Where
+// `args` names the selection, each selected row takes that state too
+static void tree_state_turned(const R2dGameTreeCfg *args, unsigned int state)
+{
+    const unsigned int first = tree_named(args);
+    if (first >= s_tree.count)
     {
-        at += 1u;
+        return;
     }
-    return at;
+    const unsigned int on = (tree_stated(&s_tree.rows[first], state) == 0u) ? 1u : 0u;
+    unsigned int top = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < s_tree.count; at += 1u)
+    {
+        R2dGameTreeRow *const row = &s_tree.rows[at];
+        const int named = (at == first) || ((args->at == REDDO2D_NONE) && (row->chosen != 0u));
+        if (tree_reached(at, named, args->every, &top))
+        {
+            row->off = (state == GAME_TREE_OFF) ? on : row->off;
+            row->hidden = (state == GAME_TREE_HIDDEN) ? on : row->hidden;
+        }
+    }
 }
 
 void r2d_game_tree_handed(const R2dGameTreeCfg *args)
 {
-    const unsigned int first = tree_named(args);
-    if (first >= s_tree.count)
-    {
-        return;
-    }
-    const unsigned int end = args->every ? tree_under(first) : (first + 1u);
-    const unsigned int off = (s_tree.rows[first].off == 0u) ? 1u : 0u;
-    for (unsigned int at = first; at < end; at += 1u)
-    {
-        s_tree.rows[at].off = off;
-    }
+    tree_state_turned(args, GAME_TREE_OFF);
 }
 
 void r2d_game_tree_eyed(const R2dGameTreeCfg *args)
 {
-    const unsigned int first = tree_named(args);
-    if (first >= s_tree.count)
-    {
-        return;
-    }
-    const unsigned int end = args->every ? tree_under(first) : (first + 1u);
-    const unsigned int hidden = (s_tree.rows[first].hidden == 0u) ? 1u : 0u;
-    for (unsigned int at = first; at < end; at += 1u)
-    {
-        s_tree.rows[at].hidden = hidden;
-    }
+    tree_state_turned(args, GAME_TREE_HIDDEN);
 }
 
 int r2d_game_tree_isolated(const R2dGameTreeCfg *args)
@@ -645,12 +681,12 @@ int r2d_game_tree_isolated(const R2dGameTreeCfg *args)
     {
         return 0;
     }
-    const unsigned int first = s_tree.pick.row;
-    const unsigned int end = tree_under(first);
+    unsigned int top = REDDO2D_NONE;
     for (unsigned int at = 0u; at < s_tree.count; at += 1u)
     {
         R2dGameTreeRow *const row = &s_tree.rows[at];
-        const unsigned int outside = ((at < first) || (at >= end)) ? 1u : 0u;
+        const int named = (at == s_tree.pick.row) || (row->chosen != 0u);
+        const unsigned int outside = tree_reached(at, named, 1, &top) ? 0u : 1u;
         const unsigned int before = begins ? row->hidden : 0u;
         row->hidden = begins ? outside : row->before;
         row->before = before;
@@ -825,6 +861,12 @@ void r2d_game_tree_chosen(const R2dGameTreeCfg *args)
     }
     // the room is the first row
     s_tree.pick = tree_pick_of((row < s_tree.count) ? row : 0u);
+    tree_chosen_kept(0);
+    game_tree_revealed();
+}
+
+void game_tree_revealed(void)
+{
     unsigned int over = (s_tree.count != 0u) ? s_tree.rows[s_tree.pick.row].over : REDDO2D_NONE;
     while (over != REDDO2D_NONE)
     {
@@ -837,4 +879,24 @@ void r2d_game_tree_chosen(const R2dGameTreeCfg *args)
 void r2d_game_tree_picked(const R2dGameTreeCfg *args)
 {
     *args->row_out = (s_tree.count != 0u) ? s_tree.rows[s_tree.pick.row] : (R2dGameTreeRow){.kind = R2D_GAME_TREE_ROOM};
+}
+
+R2dGameTreeRow *game_tree_at(unsigned int row)
+{
+    return (row < s_tree.count) ? &s_tree.rows[row] : NULL;
+}
+
+unsigned int game_tree_shown(unsigned int at)
+{
+    return (at < r2d_game_tree_seen(&(R2dGameTreeCfg){.at = at})) ? s_tree.seen[at] : REDDO2D_NONE;
+}
+
+unsigned int game_tree_active(void)
+{
+    return s_tree.pick.row;
+}
+
+void game_tree_activated(unsigned int row)
+{
+    s_tree.pick = tree_pick_of(row);
 }

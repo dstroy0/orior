@@ -8,6 +8,7 @@
 #include "../../../includes/window/icons.h"
 #include "../../gui/src/pane.h"
 #include "../game/game_editor.h"
+#include "../game/game_picks.h"
 #include "../game/game_tree.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "gameview_inspector.h"
@@ -30,12 +31,14 @@
 static unsigned int s_pointed;
 
 // The press on the row of an instance: its place in the window, and 1 in `held` while it lasts. `drags` is 1 after the
-// pointer went the way of a drag. `nest` is the drag for the editor, and `shows` is 1 where it has a use
+// pointer went the way of a drag. `nest` is the drag for the editor, and `shows` is 1 where it has a use. `alone` is 1
+// for a press with no key, whose release with no drag selects the row alone
 typedef struct
 {
     unsigned int held;
     unsigned int drags;
     unsigned int shows;
+    unsigned int alone;
     int x;
     int y;
     R2dGameNestCfg nest;
@@ -122,7 +125,7 @@ static void tree_row_draw(const WorkCfg *args, Rect line, const R2dGameTreeRow *
 {
     const int one = gameview_scaled(args, 1);
     const int side = gameview_scaled(args, GUI_PANE_ARROW);
-    if (row->lit != 0u)
+    if ((row->lit != 0u) || (row->chosen != 0u))
     {
         tree_fill(args, line, args->palette->selection_idle);
     }
@@ -274,8 +277,14 @@ int gameview_tree_pressed(const WorkCfg *args)
         return 1;
     }
     const unsigned int at = args->index - R2D_GAMEVIEW_TREE_ROWS;
-    (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = at);
-    s_drag = (GameviewTreeDrag){.held = 1u, .x = args->x, .y = args->y, .nest = {.from = at, .to = at}};
+    const unsigned int through = ((args->mods & MOD_SHIFT) != 0u) ? R2D_GAME_PICK_THROUGH : R2D_GAME_PICK_KEPT;
+    const unsigned int how = ((args->mods & MOD_CONTROL) != 0u) ? R2D_GAME_PICK_TURNED : through;
+    (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = at, .how = how);
+    s_drag = (GameviewTreeDrag){.held = 1u,
+                                .alone = (how == R2D_GAME_PICK_KEPT) ? 1u : 0u,
+                                .x = args->x,
+                                .y = args->y,
+                                .nest = {.from = at, .to = at}};
     return 1;
 }
 
@@ -288,7 +297,8 @@ int gameview_tree_menu(const WorkCfg *args, Rect body)
     // a place in the body is at or below its top
     const unsigned int at = tree_first(args, body) + (unsigned int)((args->y - body.y) / tree_row_height(args));
     // the room is the first row of the tree
-    (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = (at < tree_count()) ? at : 0u);
+    (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = (at < tree_count()) ? at : 0u,
+                     .how = R2D_GAME_PICK_KEPT);
     gameview_menu_tree();
     return 1;
 }
@@ -329,6 +339,11 @@ int gameview_tree_released(void)
     if (drag.shows != 0u)
     {
         (void)r2d_game_nest.dropped(&drag.nest);
+    }
+    else if ((drag.alone != 0u) && (drag.drags == 0u))
+    {
+        (void)EMBED_CALL(r2d_game_selection.chosen, R2dGameEditorCfg, .index = drag.nest.from,
+                         .how = R2D_GAME_PICK_ALONE);
     }
     return drag.held != 0u;
 }

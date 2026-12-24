@@ -1,13 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_copy_block.c: the block of a copy (game_copy_block.h). A parent stands before its children in the text, and thus
-// one pass over the instances finds each one below the first.
+// one pass over the instances finds each one below a top.
 //
 // The names of the game and those of the block go into one temporary cell at their count, sorted once. A name is a stem
 // and a number after a `_`. The records of one stem stand together, and the last of them has the greatest number
 #include "game_copy_block.h"
 #include "game_nest_line.h"
 #include "game_nested.h"
+#include "game_picks.h"
 
 #include "../../../includes/editor/document.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
@@ -31,6 +32,22 @@ typedef struct
 // the line of each instance of the game in the block, or REDDO2D_NONE
 static unsigned int s_line[REDDO2D_INSTANCES];
 
+// 1 for each instance that is a top of the block
+static unsigned char s_tops[REDDO2D_INSTANCES];
+
+// the Transform of the instance `index` in the room and the values of its line put into `line`. 0 where the editor has
+// no Transform for it
+static int block_top_read(const Reddo2dGame *game, unsigned int index, GameCopyLine *line)
+{
+    const Reddo2dPlacement *const placement = &game->placements[index];
+    line->local = (Reddo2dTransform){.x = placement->x,
+                                     .y = placement->y,
+                                     .xscale = placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE],
+                                     .yscale = placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE],
+                                     .angle = placement->value[REDDO2D_PLACEMENT_IMAGE_ANGLE]};
+    return game_nested_frame(&(GameNestedCfg){.index = index, .frame_out = &line->frame});
+}
+
 // the lines of the block copied from the text, inside the call that reads the text
 static void block_copied(const EachTextLengthCfg *args)
 {
@@ -44,14 +61,13 @@ static void block_copied(const EachTextLengthCfg *args)
     }
     unsigned int count = 0u;
     unsigned int length = 0u;
-    for (unsigned int at = cfg->index; at < game->count.placements; at += 1u)
+    for (unsigned int at = 0u; at < game->count.placements; at += 1u)
     {
         const Reddo2dPlacement *const placement = &game->placements[at];
+        const int top = s_tops[at] != 0u;
         const unsigned int up =
-            ((at != cfg->index) && (placement->parent != REDDO2D_NONE) && (placement->parent >= cfg->index))
-                ? s_line[placement->parent]
-                : REDDO2D_NONE;
-        const int below = (at == cfg->index) || (up != REDDO2D_NONE);
+            (!top && (placement->parent != REDDO2D_NONE)) ? s_line[placement->parent] : REDDO2D_NONE;
+        const int below = top || (up != REDDO2D_NONE);
         s_line[at] = below ? count : REDDO2D_NONE;
         if (!below)
         {
@@ -70,6 +86,10 @@ static void block_copied(const EachTextLengthCfg *args)
             return;
         }
         GameCopyLine *const line = &block->lines[count];
+        if (top && !block_top_read(game, at, line))
+        {
+            return;
+        }
         line->at = length;
         line->up = up;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line->name, .src = placement->name, .bytes = sizeof(line->name));
@@ -87,17 +107,12 @@ int game_copy_block_read(const GameCopyBlockCfg *args)
 {
     GameCopyBlock *const block = args->block_out;
     block->count = 0u;
-    if ((args->game == NULL) || (args->index >= args->game->count.placements) ||
-        !game_nested_frame(&(GameNestedCfg){.index = args->index, .frame_out = &block->frame}))
+    if ((args->game == NULL) || (args->index >= args->game->count.placements))
     {
         return 0;
     }
-    const Reddo2dPlacement *const placement = &args->game->placements[args->index];
-    block->local = (Reddo2dTransform){.x = placement->x,
-                                      .y = placement->y,
-                                      .xscale = placement->value[REDDO2D_PLACEMENT_IMAGE_XSCALE],
-                                      .yscale = placement->value[REDDO2D_PLACEMENT_IMAGE_YSCALE],
-                                      .angle = placement->value[REDDO2D_PLACEMENT_IMAGE_ANGLE]};
+    r2d_game_picks.tops(
+        &(R2dGamePicksCfg){.index = args->index, .count = args->game->count.placements, .tops_out = s_tops});
     // Explicit cast gives the call of the block to the read of the text, which gives it back as it is
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = block_copied,
                      .context = (void *)args);
