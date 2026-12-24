@@ -401,8 +401,10 @@ typedef struct
 #define R2D_SKELETON_FIELD_SPLIT (R2D_SKELETON_FIELD_COLOR + 1u)
 // the field of the name in the pane of Rename (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_RENAME (R2D_SKELETON_FIELD_SPLIT + 1u)
+// the field of the text search of the tree (skeleton_editor.c)
+#define R2D_SKELETON_FIELD_SEARCH (R2D_SKELETON_FIELD_RENAME + 1u)
 // the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor.c)
-#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_RENAME + 1u)
+#define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_SEARCH + 1u)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
 #define R2D_SKELETON_FIELD_DIGITS 7u
@@ -697,6 +699,7 @@ typedef struct
 // where its arrow hides them (skeleton_editor.c). `selected` is 1 for a row of the selection.
 // `taken` is 1 where the selection keeps the row by its identity, as it does a row that is no bone and no constraint.
 // `layered` is 1 for an animation with its checkbox on.
+// `matched` is 1 where the text of the search matches the name of the row.
 //
 // `filter` is the type of the node for the filters, R2D_SKELETON_TREE_FILTER_*, or R2D_SKELETON_TREE_FILTERS for a row
 // that no filter takes out. `out` is 1 where a filter takes the row out. `indent` is the depth with no row that is out,
@@ -713,6 +716,7 @@ typedef struct
     unsigned int closed;
     unsigned int kind;
     unsigned int depth;
+    unsigned int matched;
     unsigned int filter;
     unsigned int out;
     unsigned int indent;
@@ -937,6 +941,13 @@ typedef struct
     unsigned int tree_filter;
     int tree_filtering;
     int tree_filter_open;
+    // The text of the search of the tree and its length, whether its regular expression does not read, and whether the
+    // tree shows its matches. Last is whether the filters take out each node that does not match
+    const char *search_text;
+    unsigned long long search_length;
+    int search_wrong;
+    int searching;
+    int search_filters;
     unsigned int skin_adding;
     // whether the pane of Duplicate is open, the options that it shows, those that are on, and the name of the skin
     int duplicate_open;
@@ -2533,7 +2544,9 @@ void r2d_skeleton_tree_filter_picked(const R2dSkeletonEditorCfg *args);
 void r2d_skeleton_tree_filter_pressed(const R2dSkeletonEditorCfg *args);
 // the filters turned on or off
 void r2d_skeleton_tree_filter_turned(const R2dSkeletonEditorCfg *args);
-// Reset of Spine: each type shows
+// Text search filters of Spine turned on or off. The filters go on with it
+void r2d_skeleton_tree_filter_searched(const R2dSkeletonEditorCfg *args);
+// Reset of Spine: each type shows, and Text search filters goes off
 void r2d_skeleton_tree_filter_reset(const R2dSkeletonEditorCfg *args);
 
 // the filters of the tree
@@ -2543,15 +2556,36 @@ typedef struct
     void (*picked)(const R2dSkeletonEditorCfg *args);
     void (*pressed)(const R2dSkeletonEditorCfg *args);
     void (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*searched)(const R2dSkeletonEditorCfg *args);
     void (*reset)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonTreeFilterNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonTreeFilterNs, opened, picked, pressed, turned, reset);
+EMBED_TABLE_LAYOUT(R2dSkeletonTreeFilterNs, opened, picked, pressed, turned, searched, reset);
 EMBED_TABLE_STORAGE R2dSkeletonTreeFilterNs r2d_skeleton_tree_filter EMBED_UNUSED = {
     .opened = r2d_skeleton_tree_filter_opened,
     .picked = r2d_skeleton_tree_filter_picked,
     .pressed = r2d_skeleton_tree_filter_pressed,
     .turned = r2d_skeleton_tree_filter_turned,
+    .searched = r2d_skeleton_tree_filter_searched,
     .reset = r2d_skeleton_tree_filter_reset,
+};
+
+// The row of the next match of the search after the lead row of the selection with `on`, or of the one before it. The
+// search goes round at the ends of the tree. REDDO2D_NONE where no row that the filters show matches
+// (skeleton_editor.c)
+unsigned int r2d_skeleton_search_stepped(const R2dSkeletonEditorCfg *args);
+// the text of the search emptied, and its field closed
+void r2d_skeleton_search_cleared(const R2dSkeletonEditorCfg *args);
+
+// the text search of the tree
+typedef struct
+{
+    unsigned int (*stepped)(const R2dSkeletonEditorCfg *args);
+    void (*cleared)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonSearchNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonSearchNs, stepped, cleared);
+EMBED_TABLE_STORAGE R2dSkeletonSearchNs r2d_skeleton_search EMBED_UNUSED = {
+    .stepped = r2d_skeleton_search_stepped,
+    .cleared = r2d_skeleton_search_cleared,
 };
 
 // A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two

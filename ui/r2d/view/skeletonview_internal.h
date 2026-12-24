@@ -161,6 +161,7 @@ typedef struct
     Rect tree_bar[R2D_SKELETONVIEW_TREE_BAR_PARTS];
     Rect tree_menu;
     Rect tree_filters[R2D_SKELETONVIEW_TREE_FILTER_WORDS];
+    Rect tree_search[R2D_SKELETONVIEW_TREE_SEARCH_PARTS];
     Rect tree_edit_parts[R2D_SKELETONVIEW_TREE_EDIT_PARTS];
     Rect rulers[2];
     Rect values[R2D_SKELETON_VALUES];
@@ -832,6 +833,16 @@ unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args);
 void skeletonview_tree_bar_draw(const SkeletonviewCtx *args);
 // the row of the cursor shown as skeletonview_row_revealed shows it, while Auto scroll is on (skeletonview_tree_bar.c)
 void skeletonview_row_followed(const SkeletonviewCtx *args);
+// The search box over the tree laid out (skeletonview_search.c). The next two find its part under the pointer and take
+// a press. `key` takes the keys of the open box and F3, and `hotkey` opens the box at Enter. Last comes the draw
+void skeletonview_search_laid(const SkeletonviewCtx *args);
+int skeletonview_search_hit(const SkeletonviewCtx *args);
+unsigned int skeletonview_search_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_search_key(const SkeletonviewCtx *args);
+unsigned int skeletonview_search_hotkey(const SkeletonviewCtx *args);
+void skeletonview_search_draw(const SkeletonviewCtx *args);
+// a press on the row `at` of the tree by a key, with the rows over it opened and the row scrolled into view
+unsigned int skeletonview_row_taken(const SkeletonviewCtx *args);
 // The menu of the filters of the tree laid out (skeletonview_tree_filter.c). The next two find its part under the
 // pointer and take a press, and a press outside closes the menu. Then the tree follows the selection after a change of
 // the filters. `slot` gives the row of the `slot` of the attachment at the line `line` where the filters take the

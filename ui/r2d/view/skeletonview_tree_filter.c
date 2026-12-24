@@ -2,20 +2,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_tree_filter.c: the menu of the filters of the tree, with the words of Spine, and what a filter changes
 // in the view. The button of the menu stands at the top of the tree (skeletonview_tree_bar.c).
-//
-// The menu is a column of the types of nodes, with Filter and Reset at its foot. A press on a type shows that type
-// alone, and with Ctrl or Shift it turns the type. A word is lit while its type shows. A press outside the menu closes
-// it, and the press then goes on
+// The menu is a column of the types of nodes, with Text search filters, Filter and Reset at its foot. A press on a type
+// shows that type alone, and with Ctrl or Shift it turns the type. A word is lit while its type shows. A press outside
+// the menu closes it, and the press then goes on
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
 
 // the words of the menu, the types in the order of R2D_SKELETON_TREE_FILTER_*
 static const char *const s_filter_words[R2D_SKELETONVIEW_TREE_FILTER_WORDS] = {
-    "Bones",  "Slots", "Skin placeholders", "Region", "Mesh", "Bounding box", "Clipping", "Path", "Point",
-    "Filter", "Reset"};
-_Static_assert(R2D_SKELETONVIEW_TREE_FILTER_WORDS == (R2D_SKELETON_TREE_FILTERS + 2u),
-               "skeletonview_tree_filter.c: the menu holds each type of node, then Filter and Reset");
+    "Bones", "Slots", "Skin placeholders",   "Region", "Mesh", "Bounding box", "Clipping",
+    "Path",  "Point", "Text search filters", "Filter", "Reset"};
+// the places of the last three words
+#define TREE_FILTER_SEARCH R2D_SKELETON_TREE_FILTERS
+#define TREE_FILTER_TURN (R2D_SKELETON_TREE_FILTERS + 1u)
+#define TREE_FILTER_RESET (R2D_SKELETON_TREE_FILTERS + 2u)
+_Static_assert(
+    R2D_SKELETONVIEW_TREE_FILTER_WORDS == (TREE_FILTER_RESET + 1u),
+    "skeletonview_tree_filter.c: the menu holds each type of node, then Text search filters, Filter and Reset");
 
 void skeletonview_tree_filter_laid(const SkeletonviewCtx *args)
 {
@@ -92,11 +96,15 @@ unsigned int skeletonview_tree_filter_press(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_tree_filter.picked, R2dSkeletonEditorCfg, .at = 1u << part,
                    .adds = (work->mods & (MOD_SHIFT | MOD_CONTROL)) != 0u);
     }
-    else if (part == R2D_SKELETON_TREE_FILTERS)
+    else if (part == TREE_FILTER_SEARCH)
+    {
+        EMBED_CALL(r2d_skeleton_tree_filter.searched, R2dSkeletonEditorCfg, .key = NULL);
+    }
+    else if (part == TREE_FILTER_TURN)
     {
         EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = NULL);
     }
-    else if (part == (R2D_SKELETON_TREE_FILTERS + 1u))
+    else if (part == TREE_FILTER_RESET)
     {
         EMBED_CALL(r2d_skeleton_tree_filter.reset, R2dSkeletonEditorCfg, .key = NULL);
     }
@@ -136,8 +144,9 @@ void skeletonview_tree_filter_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_panel_draw, SkeletonviewCtx, .work = work, .rect = args->laid->tree_menu);
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_TREE_FILTER_WORDS; at += 1u)
     {
-        const int lit = (at < R2D_SKELETON_TREE_FILTERS) ? (((shown->tree_filter >> at) & 1u) != 0u)
-                                                         : ((at == R2D_SKELETON_TREE_FILTERS) && shown->tree_filtering);
+        const int turned = ((at == TREE_FILTER_SEARCH) && shown->search_filters) ||
+                           ((at == TREE_FILTER_TURN) && shown->tree_filtering);
+        const int lit = (at < R2D_SKELETON_TREE_FILTERS) ? (((shown->tree_filter >> at) & 1u) != 0u) : turned;
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = args->laid->tree_filters[at],
                    .text = s_filter_words[at], .lit = lit ? 1ULL : 0ULL);
     }

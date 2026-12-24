@@ -473,6 +473,8 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
                        .color = palette->selection_idle);
         }
         EMBED_CALL(skeletonview_row_guides_draw, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .at = at);
+        // a search dims each node that does not match
+        const int dims = shown->searching && (row->matched == 0u);
         const Rect arrow =
             EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->indent);
         const int name_x = EMBED_CALL(skeletonview_row_skin_draw, SkeletonviewCtx, .work = work, .shown = shown,
@@ -481,7 +483,8 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
                    .text = row->name + row->hidden,
                    .length = cellul.len(
                        &(CatenaFinitaCfg){.src = row->name + row->hidden, .cap = REDDO2D_CHAIN_BYTES - row->hidden}),
-                   .color = (row->kind == REDDO2D_TREE_GROUP) ? palette->text_2 : palette->text);
+                   .color =
+                       dims ? palette->text_3 : ((row->kind == REDDO2D_TREE_GROUP) ? palette->text_2 : palette->text));
         const Rect button = EMBED_CALL(skeletonview_row_key, SkeletonviewCtx, .rect = rect);
         if (row->key_state != R2D_SKELETON_EDITOR_KEY_OFF)
         {
@@ -589,6 +592,7 @@ void skeletonview_drawn(const WorkCfg *args)
     EMBED_CALL(skeletonview_duplicate_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_split_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_tree_edit_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_search_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_tree_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_resize_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_paste_draw, SkeletonviewCtx, .work = args, .laid = &laid);

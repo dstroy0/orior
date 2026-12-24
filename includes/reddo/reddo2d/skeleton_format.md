@@ -994,6 +994,14 @@ A node that the filters take out leaves its rows in the tree. With the bones out
 the draw order, where a drag moves them. With an attachment out, a press on it in the viewport selects its `slot`
 (`skeletonview_tree_filter.c`).
 
+The search box over the tree finds nodes by their names, without case. Enter or a press on the box opens it. `*` in the
+text is any characters, `?` is any one character, and `\` before one of them takes the character itself. A text with
+`/` at both ends is a regular expression.
+
+The tree dims each node that does not match the text. Enter, F3 or the next button selects the next match, and Shift with
+the key or the previous button selects the one before. Escape clears the search. With Text search filters on in the menu
+of the filters, the tree shows the matches alone (`skeletonview_search.c`).
+
 A drag of a row begins a quarter of a second after its press. While the pointer is over or under the tree, the tree
 scrolls that way. The wheel scrolls the tree in a drag too, and a right press closes or opens a row
 (`skeletonview_tree_drag.c`).

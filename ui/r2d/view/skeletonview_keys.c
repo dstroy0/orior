@@ -113,6 +113,12 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return edited;
     }
+    // Enter in the search box of the tree selects the next match, and Escape clears the search
+    const unsigned int sought = EMBED_CALL(skeletonview_search_key, SkeletonviewCtx, .work = args);
+    if (sought != WORK_PASSED)
+    {
+        return sought;
+    }
     const int fielded = EMBED_CALL(r2d_skeleton_field.key, R2dSkeletonEditorCfg, .name = args->name);
     if (fielded != 0)
     {
@@ -230,8 +236,14 @@ unsigned int skeletonview_key(const WorkCfg *args)
         }
         return WORK_TAKEN;
     }
-    static const char *const s_edits[5] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab"};
-    for (unsigned int at = 0u; at < 5u; at += 1u)
+    // Enter opens the search box of the tree
+    const unsigned int searched = EMBED_CALL(skeletonview_search_hotkey, SkeletonviewCtx, .work = args);
+    if (searched != WORK_PASSED)
+    {
+        return searched;
+    }
+    static const char *const s_edits[4] = {"Backspace", "Delete", "Tab", "Shift+Tab"};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_edits[at], .cap = 16ULL}))
         {

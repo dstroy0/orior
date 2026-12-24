@@ -184,6 +184,13 @@ static Rect panel_body(const WindowFrame *frame, unsigned int panel)
     return laid.body[panel];
 }
 
+// the place of the rows of the tree, under the row of the search box
+static Rect tree_body(const WindowFrame *frame)
+{
+    const Rect body = panel_body(frame, R2D_PANEL_HIERARCHY);
+    return (Rect){body.x, body.y + R2D_SKELETONVIEW_ROW, body.width, body.height - R2D_SKELETONVIEW_ROW};
+}
+
 // A drag of the space that sizes the Hierarchy makes it 40 pixels wider, and the drag back makes it as it was. The
 // Scene keeps its least side however far the drag goes. A move after the release sizes nothing
 static void panels_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
@@ -238,7 +245,7 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, G
                   (shown.tree[6].kind == REDDO2D_TREE_GROUP) && (shown.tree[7].kind == REDDO2D_TREE_DRAWN),
               "the tree holds the bone, its slot and attachment, then the groups with the skin under Skins and the "
               "slot under Draw Order");
-    const Rect rect = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const Rect rect = tree_body(frame);
     const int tree_x = rect.x;
     const int row_y = rect.y + (R2D_SKELETONVIEW_ROW / 2);
     cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
@@ -3725,7 +3732,7 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     const unsigned int hat = tree_row_found(REDDO2D_TREE_BONE, "hat");
     const R2dSkeletonEditorShown first = shown_read();
     // a row of the tree is a few rows down, and its depth is small
-    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const Rect tree = tree_body(frame);
     const int left = tree.x;
     const int inset = R2D_SKELETONVIEW_ROW / 6;
     const int side = R2D_SKELETONVIEW_ROW - (2 * inset);
@@ -3813,7 +3820,7 @@ static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, 
         .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
     drawn(raster, work, frame, glyphs, palette);
     // the line of the arrow of the root goes down through the rows under it, and not through the row of the tail
-    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const Rect tree = tree_body(frame);
     const int line_x = tree.x + GUI_PANE_PAD_LEFT + ((R2D_SKELETONVIEW_TWISTY - 1) / 2);
     // a row of the tree is a few rows down
     const int top = tree.y;
@@ -5775,16 +5782,91 @@ static void tree_filter_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTER_BOUNDINGBOX, MOD_CONTROL);
     cli_check(opened && alone && tree_shows("0zone 0net ") && shown_read().tree_filter_open,
               "a press in the menu shows one type alone, and with Ctrl it adds a type");
-    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTERS, 0u);
+    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTERS + 1u, 0u);
     const int off = tree_shows(s_whole);
     (void)tidy_right_pressed(work, frame, glyphs, button);
     const int on = tree_shows("0zone 0net ");
-    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTERS + 1u, 0u);
+    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTERS + 2u, 0u);
     cli_check(off && on && tree_shows(s_whole),
               "Filter and a right press on the button turn the filters, and Reset shows each type");
     (void)tidy_right_pressed(work, frame, glyphs, button);
     (void)tidy_pressed(work, frame, glyphs, REDDO2D_TREE_BONE, "root", 0u);
     cli_check(!shown_read().tree_filter_open && !shown_read().tree_filtering, "a press outside the menu closes it");
+}
+
+// the text `text` typed in the search box of the tree, in place of the text there
+static void search_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
+{
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_SEARCH);
+    (void)field_typed(work, frame, glyphs, text);
+}
+
+// 1 where the rows of the hierarchy that match the search are `wanted`: the name of each and a blank
+static int tree_matches(const char *wanted)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    char text[CHECK_COPY];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    for (unsigned int at = 0u; at < shown.rows; at += 1u)
+    {
+        const int matches = shown.tree[at].matched != 0u;
+        mmgr_line_put(&line, matches ? shown.tree[at].name : "");
+        mmgr_line_put(&line, matches ? " " : "");
+    }
+    (void)mmgr_line_finish(&line);
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = wanted, .cap = CHECK_COPY);
+}
+
+// The text search of the tree: the texts that it takes, the steps through the matches, and Text search filters
+static void tree_search_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(shown_read().field_open && (shown_read().field == R2D_SKELETON_FIELD_SEARCH),
+              "Enter opens the search box of the tree");
+    (void)field_typed(work, frame, glyphs, "L");
+    const int one = tree_matches("left plate plate default ");
+    (void)field_typed(work, frame, glyphs, "e");
+    const int two = tree_matches("left ");
+    (void)key_typed(work, frame, glyphs, "Backspace");
+    cli_check(one && two && tree_matches("left plate plate default ") && shown_read().searching,
+              "each typed character searches the names without case, and Backspace searches again");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    const int first = tidy_led(REDDO2D_TREE_BONE, "left");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    const int second = tidy_led(REDDO2D_TREE_SLOT, "plate");
+    (void)key_typed(work, frame, glyphs, "F3");
+    const int third = tidy_led(REDDO2D_TREE_ATTACHMENT, "plate");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(first && second && third && tidy_led(REDDO2D_TREE_BONE, "left"),
+              "Enter and F3 select the next match, and the first one follows the last one");
+    (void)key_typed(work, frame, glyphs, "Shift+Enter");
+    const int back = tidy_led(REDDO2D_TREE_SKIN, "default");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TREE_SEARCH + 1u);
+    cli_check(back && tidy_led(REDDO2D_TREE_ATTACHMENT, "plate") && !shown_read().field_open && shown_read().searching,
+              "Shift and Enter, and the previous button, select the match before");
+    search_typed(work, frame, glyphs, "?o*y");
+    const int wild = tree_matches("body body ");
+    search_typed(work, frame, glyphs, "/^(net|zone)$/");
+    const int regular = tree_matches("net net zone zone ");
+    search_typed(work, frame, glyphs, "\\*");
+    const int literal = tree_matches("");
+    search_typed(work, frame, glyphs, "/(/");
+    cli_check(wild && regular && literal && shown_read().search_wrong && !shown_read().searching,
+              "the search takes wildcards and a regular expression, and says where one does not read");
+    search_typed(work, frame, glyphs, "zone");
+    EMBED_CALL(r2d_skeleton_fold.put, R2dSkeletonEditorCfg, .on = 1, .every = 1);
+    filter_pressed(work, frame, glyphs, R2D_SKELETON_TREE_FILTERS, 0u);
+    cli_check(tree_shows("0zone 1zone ") && shown_read().search_filters,
+              "Text search filters shows the matches alone, and opens the closed rows over them");
+    search_typed(work, frame, glyphs, "zone");
+    (void)key_typed(work, frame, glyphs, "Escape");
+    cli_check(!shown_read().field_open && (shown_read().search_length == 0ULL) &&
+                  tidy_seen(REDDO2D_TREE_BONE, "root") && tidy_seen(REDDO2D_TREE_GROUP, "Skins"),
+              "Escape clears the search, and each node shows again");
+    EMBED_CALL(r2d_skeleton_tree_filter.reset, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_tree_filter.turned, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_fold.put, R2dSkeletonEditorCfg, .on = 0, .every = 1);
 }
 
 // The tools on selected attachments, and on a bone with them. Ctrl on an image and on a row adds an attachment. A drag
@@ -5835,6 +5917,7 @@ static void items_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     baked(path, s_shelf, 1ULL);
     (void)editor_stepped(key, path);
     tree_filter_checked(work, frame, glyphs, key);
+    tree_search_checked(work, frame, glyphs);
     baked(path, s_shelf, 1ULL);
     (void)editor_stepped(key, path);
     EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
@@ -6151,8 +6234,8 @@ static void tree_cut_checked(Raster *raster, Work *work, const WindowFrame *fram
     const int cut = 8;
     const int wanted = (cut * R2D_SKELETONVIEW_ROW) + 6;
     EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_FOOT,
-               .size = frame->editor.height - R2D_PANEL_SPACE - R2D_PANEL_TAB - wanted);
-    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+               .size = frame->editor.height - R2D_PANEL_SPACE - R2D_PANEL_TAB - R2D_SKELETONVIEW_ROW - wanted);
+    const Rect tree = tree_body(frame);
     const int foot = tree.y + tree.height;
     cli_check((tree.height == wanted) && (work->scroll == 0u),
               "the foot of the Hierarchy cuts the row of the animation");

@@ -153,6 +153,31 @@ static void tree_bar_row_viewed(const SkeletonviewCtx *args)
     args->work->work->scroll = over ? place : (under ? (place - held + 1u) : first);
 }
 
+unsigned int skeletonview_row_taken(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
+    // a mode that waits for a press on a row takes no key
+    if ((args->at >= shown.rows) || ((shown.parenting | shown.choosing | shown.skin_adding) != 0u))
+    {
+        return WORK_TAKEN;
+    }
+    (void)EMBED_CALL(r2d_skeleton_fold.revealed, R2dSkeletonEditorCfg, .line = shown.tree[args->at].line);
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
+    WorkCfg press = *work;
+    press.mods = 0u;
+    press.clicks = 1u;
+    const unsigned int answer = EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .work = &press, .shown = &shown,
+                                           .laid = &laid, .at = args->at);
+    // no drag follows a key
+    skeletonview_parent_dropped();
+    skeletonview_drawn_dropped();
+    EMBED_CALL(tree_bar_row_viewed, SkeletonviewCtx, .work = work, .shown = &shown, .laid = &laid, .at = args->at);
+    return answer;
+}
+
 unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args)
 {
     static const char *const s_keys[4] = {"Alt+Up", "Alt+Down", "Alt+Left", "Alt+Right"};
@@ -171,25 +196,8 @@ unsigned int skeletonview_tree_bar_key(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_fold.put, R2dSkeletonEditorCfg, .on = (key == 2u));
         return WORK_TAKEN;
     }
-    R2dSkeletonEditorShown shown;
-    SkeletonviewLaid laid;
-    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
-    const unsigned int row = EMBED_CALL(r2d_skeleton_fold.stepped, R2dSkeletonEditorCfg, .on = (key == 1u));
-    // a mode that waits for a press on a row takes no key
-    if ((row >= shown.rows) || ((shown.parenting | shown.choosing | shown.skin_adding) != 0u))
-    {
-        return WORK_TAKEN;
-    }
-    WorkCfg press = *work;
-    press.mods = 0u;
-    press.clicks = 1u;
-    const unsigned int answer =
-        EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .work = &press, .shown = &shown, .laid = &laid, .at = row);
-    // no drag follows a key
-    skeletonview_parent_dropped();
-    skeletonview_drawn_dropped();
-    EMBED_CALL(tree_bar_row_viewed, SkeletonviewCtx, .work = work, .shown = &shown, .laid = &laid, .at = row);
-    return answer;
+    return EMBED_CALL(skeletonview_row_taken, SkeletonviewCtx, .work = work,
+                      .at = EMBED_CALL(r2d_skeleton_fold.stepped, R2dSkeletonEditorCfg, .on = (key == 1u)));
 }
 
 void skeletonview_tree_bar_draw(const SkeletonviewCtx *args)
@@ -202,7 +210,8 @@ void skeletonview_tree_bar_draw(const SkeletonviewCtx *args)
                           ((shown->tree_filter & s_bar_types[type]) == s_bar_types[type]);
         const int menu = (at == R2D_SKELETONVIEW_TREE_BAR_FILTER) && shown->tree_filter_open;
         const int lit = ((at == TREE_BAR_SCROLL) && shown->view_settings[R2D_SKELETON_SETTING_SCROLL]) || typed || menu;
-        if ((at == R2D_SKELETONVIEW_TREE_BAR_FILTER) && (shown->tree_filter != R2D_SKELETON_TREE_FILTER_ALL))
+        if ((at == R2D_SKELETONVIEW_TREE_BAR_FILTER) &&
+            ((shown->tree_filter != R2D_SKELETON_TREE_FILTER_ALL) || shown->search_filters))
         {
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = args->work, .rect = args->laid->tree_bar[at],
                        .color = args->work->palette->error);

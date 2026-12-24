@@ -46,6 +46,7 @@ void skeletonview_laid(const SkeletonviewCtx *args)
     laid->tree = laid->panels.body[R2D_PANEL_HIERARCHY];
     laid->inspector = laid->panels.body[R2D_PANEL_INSPECTOR];
     laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_ROW);
+    EMBED_CALL(skeletonview_search_laid, SkeletonviewCtx, .work = work, .laid_out = laid);
     // the last row of the tree stands at its foot at the most, also after an arrow closes rows. The height is not
     // negative
     const unsigned int held = (unsigned int)(laid->tree.height / ((laid->row > 0) ? laid->row : 1));
@@ -123,6 +124,7 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_tree_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_search_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_tree_bar_hit, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return 1;
@@ -301,6 +303,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (picking != WORK_PASSED)
     {
         return picking;
+    }
+    const unsigned int sought = EMBED_CALL(skeletonview_search_press, SkeletonviewCtx, .work = args);
+    if (sought != WORK_PASSED)
+    {
+        return sought;
     }
     const unsigned int barred = EMBED_CALL(skeletonview_tree_bar_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (barred != WORK_PASSED)

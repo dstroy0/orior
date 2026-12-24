@@ -119,6 +119,11 @@ typedef struct
     unsigned int tree_filter_out;
     int tree_filtering;
     int tree_filter_open;
+    // the text of the search of the tree, its length, whether it does not read, and whether it filters
+    char search_text[R2D_SKELETON_FIELD_LONG];
+    unsigned long long search_length;
+    int search_wrong;
+    int search_filters;
     unsigned int seen;
     // the skins that a press on a skin icon opened, a bit for each place
     unsigned long long skins_opened;
@@ -748,6 +753,9 @@ static void skeleton_editor_sheet_viewed(float *from_out, float *across_out);
 static void skeleton_editor_sheet_current_kept(void);
 // the bits of the types that the filters of the tree take out now
 static unsigned int tree_filter_bits(void);
+// the matches of the search of the tree found again, and the text of its field taken as the search
+static void tree_searched(void);
+static void tree_search_typed(void);
 // 1 where the view setting `at` of the Dopesheet is on, R2D_SKELETON_SETTING_*. The editor keeps the settings that
 // differ from their first state (skeleton_editor.c)
 static int skeleton_editor_setting_on(unsigned int at);
@@ -1766,6 +1774,11 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .tree_filter = R2D_SKELETON_TREE_FILTER_ALL & ~tree_filter_bits(),
         .tree_filtering = editor->tree_filtering,
         .tree_filter_open = editor->tree_filter_open,
+        .search_text = editor->search_text,
+        .search_length = editor->search_length,
+        .search_wrong = editor->search_wrong,
+        .searching = (editor->search_length != 0ULL) && !editor->search_wrong,
+        .search_filters = editor->tree_filtering && editor->search_filters,
         .mode = editor->mode,
         .span = &editor->span,
         .at = editor->at,
@@ -10620,11 +10633,12 @@ static int field_constrained(unsigned int field)
     return field >= R2D_SKELETON_FIELD_CONSTRAINT;
 }
 
-// 1 where the field `field` has a text of an event, which takes each byte but a quote and a control byte, or the name
-// of Rename
+// 1 where the field `field` has a text of an event, the text of the search or the name of Rename. The first two take
+// each byte but a quote and a control byte
 static int field_worded(unsigned int field)
 {
-    return (field == R2D_SKELETON_FIELD_RENAME) || (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
+    return (field == R2D_SKELETON_FIELD_RENAME) || (field == R2D_SKELETON_FIELD_SEARCH) ||
+           (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_STRING)) ||
            (field == (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_AUDIO));
 }
 
@@ -10648,6 +10662,10 @@ static void field_value_opened(unsigned int field)
     else if (field == R2D_SKELETON_FIELD_RENAME)
     {
         text = skeleton_editor_tree_name_text();
+    }
+    else if (field == R2D_SKELETON_FIELD_SEARCH)
+    {
+        text = editor->search_text;
     }
     else if (field_evented(field))
     {
@@ -10729,6 +10747,7 @@ int r2d_skeleton_field_typed(const R2dSkeletonEditorCfg *args)
     // the digits are fewer than R2D_SKELETON_FIELD_BYTES, far inside an unsigned int
     editor->field_length = kept + (unsigned int)args->length;
     editor->field_selected = 0;
+    tree_search_typed();
     return 1;
 }
 
@@ -10753,6 +10772,11 @@ static int field_put(void)
     if (field == R2D_SKELETON_FIELD_RENAME)
     {
         skeleton_editor_tree_name_typed(editor->field_text);
+        return 0;
+    }
+    if (field == R2D_SKELETON_FIELD_SEARCH)
+    {
+        // each typed character is in the search
         return 0;
     }
     if (field == R2D_SKELETON_FIELD_LENGTH)
@@ -10859,6 +10883,7 @@ int r2d_skeleton_field_key(const R2dSkeletonEditorCfg *args)
         }
         editor->field_length = left;
         editor->field_selected = 0;
+        tree_search_typed();
     }
     const int changed = puts ? field_put() : field_stepped(args->name);
     return changed ? 2 : 1;
@@ -11186,12 +11211,20 @@ static int tree_filter_boneless(void)
     return ((tree_filter_bits() >> R2D_SKELETON_TREE_FILTER_BONES) & 1u) != 0u;
 }
 
+// 1 where the filters take out each node that does not match the text of the search
+static int tree_search_filters(void)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    return editor->tree_filtering && editor->search_filters && (editor->search_length != 0ULL) && !editor->search_wrong;
+}
+
 // The rows that the filters take out, with the indent of each other row, and whether a row under it can show
 static void fold_rows_filtered(void)
 {
     SkeletonEditor *const editor = &s_skeleton_editor;
     const unsigned int bits = tree_filter_bits();
     const int boneless = tree_filter_boneless();
+    const unsigned int matching = tree_search_filters() ? 1u : 0u;
     // for each depth, the count of the rows over it that are out
     unsigned int lost[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0u};
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
@@ -11202,7 +11235,8 @@ static void fold_rows_filtered(void)
         const int ordered = (row->kind == REDDO2D_TREE_DRAWN) ||
                             ((row->kind == REDDO2D_TREE_GROUP) && (editor->tree_places[at] == REDDO2D_TREE_DRAW_ORDER));
         // the bit R2D_SKELETON_TREE_FILTERS is in no filter. Thus a row with no type stays
-        row->out = ((bits >> row->filter) & 1u) | (unsigned int)(boneless && ordered);
+        row->out =
+            ((bits >> row->filter) & 1u) | (unsigned int)(boneless && ordered) | (matching & (row->matched ^ 1u));
         row->indent = depth - lost[depth];
         lost[depth + 1u] = lost[depth] + row->out;
     }
@@ -11343,7 +11377,206 @@ void r2d_skeleton_tree_filter_reset(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
     s_skeleton_editor.tree_filter_out = 0u;
+    s_skeleton_editor.search_filters = 0;
     fold_seen_listed();
+}
+
+// Each closed row over a match opened, where the filters show the matches alone
+static void tree_matches_opened(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    // for each depth, 1 where a row at it or under it matches, between here and the last row over it
+    unsigned int below[R2D_SKELETON_EDITOR_TREE_DEEPEST + 2u] = {0u};
+    for (unsigned int at = tree_search_filters() ? editor->rows : 0u; at > 0u; at -= 1u)
+    {
+        R2dSkeletonTreeRow *const row = &editor->tree[at - 1u];
+        const unsigned int depth =
+            (row->depth <= R2D_SKELETON_EDITOR_TREE_DEEPEST) ? row->depth : R2D_SKELETON_EDITOR_TREE_DEEPEST;
+        row->closed &= below[depth + 1u] ^ 1u;
+        below[depth] |= below[depth + 1u] | row->matched;
+        below[depth + 1u] = 0u;
+    }
+}
+
+void r2d_skeleton_tree_filter_searched(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->search_filters = !(editor->tree_filtering && editor->search_filters);
+    editor->tree_filtering |= editor->search_filters;
+    tree_matches_opened();
+    fold_seen_listed();
+}
+
+// The text search of the tree, as Spine has it. The text matches a part of a name without case. `*` in it is any
+// characters and `?` is any one character, and `\` before one of them, before `/` or before itself takes the character
+// itself. A text with `/` at both ends is a regular expression. A group and a row of Draw Order never match
+
+// the characters with a use in the text of a search, and those that a regular expression has a use for
+#define SEARCH_WILD "*?\\"
+#define SEARCH_SIGNS "*?\\.+^${}()|[]"
+#define SEARCH_ESCAPED "*?/\\"
+
+// the wildcards of the text `text`, `length` bytes, written into `line` as a regular expression
+static void tree_search_wild(const char *text, unsigned long long length, VerbaLinea *line)
+{
+    unsigned long long at = 0ULL;
+    while (at < length)
+    {
+        const unsigned long long run =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at, .cap = length - at, .other = SEARCH_SIGNS);
+        mmgr_line_put_n(line, text + at, run);
+        at += run;
+        if (at >= length)
+        {
+            continue;
+        }
+        const char sign = text[at];
+        const int escapes = (sign == '\\') && ((at + 1ULL) < length) &&
+                            (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + at + 1ULL, .cap = 1ULL,
+                                        .other = SEARCH_ESCAPED) == 1ULL);
+        if (!escapes && ((sign == '*') || (sign == '?')))
+        {
+            mmgr_line_put(line, (sign == '*') ? ".*" : ".");
+        }
+        else
+        {
+            mmgr_line_ch(line, '\\');
+            mmgr_line_ch(line, escapes ? text[at + 1ULL] : sign);
+        }
+        at += escapes ? 2ULL : 1ULL;
+    }
+}
+
+// the row of the match, whose line among the names is its place in the tree
+static void tree_match_read(const Found3Cfg *args)
+{
+    s_skeleton_editor.tree[args->line].matched = 1u;
+}
+
+// 1 where a search looks at the name of the row `row`
+static int tree_row_searched(const R2dSkeletonTreeRow *row)
+{
+    return (row->kind != REDDO2D_TREE_GROUP) && (row->kind != REDDO2D_TREE_DRAWN);
+}
+
+// The names of the rows searched for the text of the search. Each name is one line of a text, and the find of the
+// document finds the lines
+static void tree_searched(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->search_wrong = 0;
+    unsigned long long bytes = 1ULL;
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        R2dSkeletonTreeRow *const row = &editor->tree[at];
+        row->matched = 0u;
+        bytes += 1ULL + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->name, .cap = REDDO2D_CHAIN_BYTES);
+    }
+    const unsigned long long length = editor->search_length;
+    if ((length == 0ULL) || (editor->rows == 0u))
+    {
+        return;
+    }
+    // the starts and the lengths of the lines come first in the cell, then the units, and then the names
+    const unsigned long long places = (unsigned long long)editor->rows * sizeof(unsigned long long);
+    const unsigned long long units = bytes * sizeof(unsigned short);
+    unsigned char *const cell =
+        g_platform_guard->temporary_buf_alloc((2ULL * places) + units + bytes, g_skeleton_owner);
+    if (cell == NULL)
+    {
+        return;
+    }
+    char *const names = (char *)(cell + (2ULL * places) + units);
+    VerbaLinea line = mmgr_line_over(names, bytes);
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        const R2dSkeletonTreeRow *const row = &editor->tree[at];
+        mmgr_line_put(&line, tree_row_searched(row) ? row->name : "");
+        // the last name has no newline after it, and thus each line is a row
+        if ((at + 1u) < editor->rows)
+        {
+            mmgr_line_ch(&line, '\n');
+        }
+    }
+    const unsigned long long size = mmgr_line_finish(&line);
+    Lines lines = {.unit = (unsigned short *)(void *)(cell + (2ULL * places)),
+                   .units_max = bytes,
+                   .start = (unsigned long long *)(void *)cell,
+                   .length = (unsigned long long *)(void *)(cell + places),
+                   .lines_max = editor->rows};
+    EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = names, .size = size, .lines_out = &lines);
+    const char *const text = editor->search_text;
+    const int slashed =
+        (length > 2ULL) && (text[0] == '/') && (text[length - 1ULL] == '/') && (text[length - 2ULL] != '\\');
+    const int wild = !slashed && (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length,
+                                             .other = SEARCH_WILD) != length);
+    char source[2u * R2D_SKELETON_FIELD_LONG];
+    VerbaLinea pattern = mmgr_line_over(source, sizeof(source));
+    if (wild)
+    {
+        tree_search_wild(text, length, &pattern);
+    }
+    else
+    {
+        mmgr_line_put_n(&pattern, text + (slashed ? 1 : 0), length - (slashed ? 2ULL : 0ULL));
+    }
+    (void)mmgr_line_finish(&pattern);
+    char reason[R2D_SKELETON_FIELD_LONG];
+    VerbaLinea refusal = mmgr_line_over(reason, sizeof(reason));
+    const DocNeedle needle = {.query = source, .regex = slashed || wild};
+    // a name has a match at each of its characters at the most
+    editor->search_wrong = !EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = &lines, .needle = &needle,
+                                       .max = bytes, .err_msg = &refusal, .each = tree_match_read);
+    g_platform_guard->buf_release(cell, g_skeleton_owner);
+}
+
+static void tree_search_typed(void)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (editor->field != R2D_SKELETON_FIELD_SEARCH)
+    {
+        return;
+    }
+    // the text of a field is shorter than its room
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->search_text, .src = editor->field_text,
+               .bytes = editor->field_length);
+    editor->search_text[editor->field_length] = '\0';
+    editor->search_length = editor->field_length;
+    tree_searched();
+    tree_matches_opened();
+    fold_seen_listed();
+}
+
+void r2d_skeleton_search_cleared(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    editor->field_open = editor->field_open && (editor->field != R2D_SKELETON_FIELD_SEARCH);
+    editor->search_text[0] = '\0';
+    editor->search_length = 0ULL;
+    tree_searched();
+    fold_seen_listed();
+}
+
+unsigned int r2d_skeleton_search_stepped(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int lead = tree_row_one();
+    const unsigned int rows = editor->rows;
+    // with no selection, the first step takes the first row of the tree, or the last one
+    unsigned int row = (lead < rows) ? lead : ((args->on != 0) ? (rows - 1u) : 0u);
+    for (unsigned int count = 0u; count < rows; count += 1u)
+    {
+        const unsigned int after = ((row + 1u) < rows) ? (row + 1u) : 0u;
+        const unsigned int before = (row != 0u) ? (row - 1u) : (rows - 1u);
+        row = (args->on != 0) ? after : before;
+        if ((editor->tree[row].matched != 0u) && (editor->tree[row].out == 0u))
+        {
+            return row;
+        }
+    }
+    return REDDO2D_NONE;
 }
 
 static void skeleton_editor_folds_put(const SkeletonFolds *folds, const SkeletonFolds *hidden,
@@ -21907,6 +22140,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         tree_warned(skeleton, &warnings, &rows[at], row);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
+    tree_searched();
     skeleton_editor_folds_put(&folds, &hidden_folds, &taken_folds);
     for (unsigned int at = 0u; (attachment != 0ULL) && (at < editor->rows); at += 1u)
     {
