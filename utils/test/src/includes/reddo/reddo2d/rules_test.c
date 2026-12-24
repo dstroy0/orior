@@ -103,6 +103,38 @@ static void spine_checked(void)
               "a list gives its signs and its scale, and a key can be a nop or an err");
 }
 
+// The ruleset that comes with the program has the bytes of its file, which s_text holds. It reads into a cell of its
+// own. A name that the program does not have is a refusal with no cell
+static void bundled_checked(void)
+{
+    unsigned long long size = 0ULL;
+    const int read = platform_file_read(CHECK_SPINE, s_text, sizeof(s_text), &size);
+    const Reddo2dRulesetBundled *found = NULL;
+    for (unsigned int at = 0u; at < bundled_rulesets_count(); at += 1u)
+    {
+        found = same(bundled_rulesets()[at].name, "spine4_2") ? &bundled_rulesets()[at] : found;
+    }
+    cli_check(read && (found != NULL) && (found->size == size) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = found->text, .other = s_text, .bytes = (size_t)size) == 0),
+              "the program has the bytes of the ruleset of Spine 4.2");
+    Reddo2dRules rules;
+    void *cell = NULL;
+    unsigned int line = 1u;
+    const unsigned int answer = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = "spine4_2", .rules = &rules,
+                                           .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
+    cli_check((answer == REDDO2D_READ) && (cell != NULL) && (line == 0u) && same(rules.version, "4.2") &&
+                  (EMBED_CALL(reddo2d_rules.record, Reddo2dRulesCfg, .rules_read = &rules, .name = "bone") !=
+                   REDDO2D_NONE),
+              "a ruleset of the program reads into a cell of its own");
+    if (cell != NULL)
+    {
+        g_platform_guard->buf_release(cell, g_view_owner);
+    }
+    const unsigned int unknown = EMBED_CALL(reddo2d_rules.bundled, Reddo2dRulesCfg, .name = "spine9_9", .rules = &rules,
+                                            .owner = g_view_owner, .cell_out = &cell, .line_out = &line);
+    cli_check((unknown == REDDO2D_NAME_UNKNOWN) && (cell == NULL), "a name that no ruleset has is a refusal");
+}
+
 static void timelines_checked(void)
 {
     const unsigned int bones = record_of("timelines", "bones", NULL);
@@ -179,5 +211,6 @@ int program_main(int word_count, char **words)
     spine_checked();
     timelines_checked();
     refusals_checked();
+    bundled_checked();
     return cli_on_check();
 }

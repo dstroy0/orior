@@ -8,19 +8,23 @@
 // as bundled_commands_json
 //
 // Then comes the host that runs a script plugin's code, the bytes of scripts/host.js as bundled_scripts_host. Then come
-// the notes of the release, the bytes of release_notes.md as bundled_release_notes. Last come the message catalogs, one
-// for each locale's file in the first messages' folder, with the table bundled_messages of their tags. A later
-// messages' folder, as the folder of a program of its own, joins its members to the catalog of each locale.
+// the notes of the release, the bytes of release_notes.md as bundled_release_notes. Then come the rulesets of reddo,
+// the bytes of each `.rrs` file of their folder, with the table bundled_rulesets of their names.
 //
-// Run it as `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <messages>...
-// <out.c>`. The program writes the file a piece at a time. A plugin's array goes through a line of fixed bytes, which
-// puts its text on the end of the file each time it fills. Each other piece's text goes in a cell of the temporary
-// tier, sized to the bytes it encodes
+// Last come the message catalogs, one for each locale's file in the first messages' folder, with the table
+// bundled_messages of their tags. A later messages' folder, as the folder of a program of its own, joins its members to
+// the catalog of each locale.
+//
+// Run it as `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <rulesets>
+// <messages>... <out.c>`. The program writes the file a piece at a time. A plugin's array goes through a line of fixed
+// bytes, which puts its text on the end of the file each time it fills. Each other piece's text goes in a cell of the
+// temporary tier, sized to the bytes it encodes
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/reddo/reddo2d/rules.h"
 #include "../../../../includes/text/text.h"
 #include "../text/sort.h"
 
@@ -557,6 +561,94 @@ static int cli_locale_order(const void *one, const void *other)
                       .other_pointer = (const char *)other);
 }
 
+// The rulesets of reddo found: the name of the file of each without .rrs, and how many. The bound is the rulesets that
+// one bundle holds at max
+#define CLI_BUNDLE_RULESETS 64u
+typedef struct
+{
+    char name[CLI_BUNDLE_RULESETS][REDDO2D_RULE_BYTES];
+    unsigned int count;
+    int refused;
+} CliBundleRulesets;
+
+// Each file of the folder of the rulesets that ends in .rrs taken as a ruleset. A name past its bound, or a ruleset
+// past the table's, stops the build
+static void cli_ruleset_each(const EachNameIsFolderCfg *args)
+{
+    CliBundleRulesets *const rulesets = args->context;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    if (args->is_folder || (length <= 4ULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4ULL, .other = ".rrs", .cap = 5ULL}))
+    {
+        return;
+    }
+    if (((length - 4ULL) >= REDDO2D_RULE_BYTES) || (rulesets->count >= CLI_BUNDLE_RULESETS))
+    {
+        rulesets->refused = 1;
+        return;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = rulesets->name[rulesets->count], .src = args->name, .bytes = length - 4ULL});
+    rulesets->name[rulesets->count][length - 4ULL] = '\0';
+    rulesets->count += 1u;
+}
+
+// Each ruleset of the folder `folder` bundled on the end of the file at `written`, as the array bundled_ruleset_ and
+// its place. Then the table bundled_rulesets of their names, in the order of the names, and its count. 1, or 0 where a
+// ruleset does not read or does not fit, or the folder holds none
+EMBED_INLINE int cli_rulesets_appended(const PluginsBundleCtx *args)
+{
+    static CliBundleRulesets s_rulesets;
+    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
+               .each = cli_ruleset_each, .context_bytess = &s_rulesets);
+    EMBED_CALL(cli_sort, CliSortCfg, .base = s_rulesets.name, .count = s_rulesets.count, .size = REDDO2D_RULE_BYTES,
+               .order = cli_locale_order);
+    if (s_rulesets.refused || (s_rulesets.count == 0u))
+    {
+        return 0;
+    }
+    char table[(CLI_BUNDLE_RULESETS + 4u) * (REDDO2D_RULE_BYTES + CLI_BUNDLE_ARRAY_MORE)];
+    VerbaLinea out = mmgr_line_over(table, sizeof(table));
+    mmgr_line_put(&out, "\nstatic const Reddo2dRulesetBundled s_rulesets[] = {\n");
+    for (unsigned int at = 0u; at < s_rulesets.count; at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&path_line, args->folder);
+        mmgr_line_ch(&path_line, '/');
+        mmgr_line_put(&path_line, s_rulesets.name[at]);
+        mmgr_line_put(&path_line, ".rrs");
+        char name[NAME_MAX_LEN];
+        VerbaLinea name_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&name_line, "bundled_ruleset_");
+        mmgr_line_decimal(&name_line, at, 1u);
+        unsigned long long size = 0ULL;
+        const unsigned char *const bytes =
+            ((mmgr_line_finish(&path_line) != 0ULL) && (mmgr_line_finish(&name_line) != 0ULL))
+                ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path, .size_pointer = &size,
+                             .owner = g_bundle_owner)
+                : NULL;
+        const int bundled = (bytes != NULL) && EMBED_CALL(cli_bytes_bundle, PluginsBundleCtx, .bytes = bytes,
+                                                          .size = size, .name = name, .written = args->written);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_bundle_owner);
+        if (!bundled)
+        {
+            return 0;
+        }
+        mmgr_line_put(&out, "    {\"");
+        mmgr_line_put(&out, s_rulesets.name[at]);
+        mmgr_line_put(&out, "\", s_");
+        mmgr_line_put(&out, name);
+        mmgr_line_put(&out, ", ");
+        mmgr_line_decimal(&out, size, 1u);
+        mmgr_line_put(&out, "ull},\n");
+    }
+    mmgr_line_put(&out, "};\n\nconst Reddo2dRulesetBundled *bundled_rulesets(void)\n{\n    return s_rulesets;\n}\n\n"
+                        "unsigned int bundled_rulesets_count(void)\n{\n    return ");
+    mmgr_line_decimal(&out, s_rulesets.count, 1u);
+    mmgr_line_put(&out, "u;\n}\n\n");
+    return EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
+}
+
 // the message folders that one bundle joins at max: the folder of the library, and the folder of a program of its own
 #define CLI_BUNDLE_FOLDERS 4u
 
@@ -731,16 +823,16 @@ int program_main(int count, char **words)
         "plugin.json, and the bytes\n// of toolchains.json, commands.json and scripts/host.js, written by "
         "bundle/plugins_bundle.c as the program is built\n"
         "#include \"command_line/commands.h\"\n#include \"../../../includes/messages/messages.h\"\n#include "
-        "\"plugins/plugins.h\"\n"
+        "\"plugins/plugins.h\"\n#include \"../../../includes/reddo/reddo2d/rules.h\"\n"
         "#include \"scripts/scripts.h\"\n#include \"toolchains/toolchains.h\"\n\n";
     (void)pool_made(POOL_BYTES);
-    // the words of the folders of the messages, one or more, are between the notes of the release and the output
-    if ((count < 8) || (count > (int)(7u + CLI_BUNDLE_FOLDERS)))
+    // the words of the folders of the messages, one or more, are between the folder of the rulesets and the output
+    if ((count < 9) || (count > (int)(8u + CLI_BUNDLE_FOLDERS)))
     {
         return 2;
     }
-    // the count of the words is at least 8, as tested
-    const unsigned int folders_count = (unsigned int)count - 7u;
+    // the count of the words is at least 9, as tested
+    const unsigned int folders_count = (unsigned int)count - 8u;
     const char *const written = words[count - 1];
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = words[1], .each = cli_folder_each,
                .context_bytess = &found);
@@ -775,7 +867,8 @@ int program_main(int count, char **words)
                     .written = written) ||
         !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||
-        !EMBED_CALL(cli_messages_appended, PluginsBundleCtx, .folders = words + 6, .folders_count = folders_count,
+        !EMBED_CALL(cli_rulesets_appended, PluginsBundleCtx, .folder = words[6], .written = written) ||
+        !EMBED_CALL(cli_messages_appended, PluginsBundleCtx, .folders = words + 7, .folders_count = folders_count,
                     .written = written))
     {
         return 1;

@@ -102,7 +102,7 @@ if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]
     CLI="$TOP/ui/cli"
     "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$BUNDLE_NAME$SUFFIX" "$TOP/ui/plugins" \
         "$CLI/toolchains.json" "$BUNDLED_PROGRAM/commands.json" "$CLI/src/scripts/host.js" "$CLI/release_notes.md" \
-        "$CLI/messages" "$BUNDLED_PROGRAM/messages" "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" ||
+        "$TOP/includes/reddo/reddo2d/rulesets" "$CLI/messages" "$BUNDLED_PROGRAM/messages" "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" ||
         { echo "  build failed: the bundler did not write ${ORIOR_CHECKS_PROGRAM}_bundled.c"; echo "test exit 1"; exit 1; }
     PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")
     # the file keeps its time where the bundler writes the same bytes again

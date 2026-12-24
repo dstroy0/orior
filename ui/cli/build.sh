@@ -427,7 +427,7 @@ if [[ ! -f "$BUNDLER" ]] || [[ "$BUNDLE/library.a" -nt "$BUNDLER" ]] || [[ "${BA
 fi
 # the file of the bundle keeps its time where the bundler writes the same bytes again
 "$BUNDLER" "$TOP/ui/plugins" "$HERE/toolchains.json" "$HERE/commands.json" \
-    "$HERE/src/scripts/host.js" "$HERE/release_notes.md" "$HERE/messages" "$OUT/plugins_bundled.now" || { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }
+    "$HERE/src/scripts/host.js" "$HERE/release_notes.md" "$TOP/includes/reddo/reddo2d/rulesets" "$HERE/messages" "$OUT/plugins_bundled.now" || { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }
 cmp -s "$OUT/plugins_bundled.now" "$OUT/plugins_bundled.c" ||
     cp "$OUT/plugins_bundled.now" "$OUT/plugins_bundled.c" || exit 1
 

@@ -66,7 +66,8 @@ HOST_SUFFIX=""
 case "$HOST" in *windows*) HOST_SUFFIX=".exe" ;; *) ;; esac
 CLI="$TOP/ui/cli"
 "$TOP/build/cli/$HOST/bundle/$BUNDLE_NAME$HOST_SUFFIX" "$TOP/ui/plugins" "$CLI/toolchains.json" "$HERE/commands.json" \
-    "$CLI/src/scripts/host.js" "$CLI/release_notes.md" "$CLI/messages" "$HERE/messages" "$OUT/r2d_bundled.now" ||
+    "$CLI/src/scripts/host.js" "$CLI/release_notes.md" "$TOP/includes/reddo/reddo2d/rulesets" "$CLI/messages" \
+    "$HERE/messages" "$OUT/r2d_bundled.now" ||
     { echo "  build failed: the bundler did not write r2d_bundled.c"; exit 1; }
 # the file keeps its time where the bundler writes the same bytes again
 cmp -s "$OUT/r2d_bundled.now" "$OUT/r2d_bundled.c" || cp "$OUT/r2d_bundled.now" "$OUT/r2d_bundled.c" || exit 1

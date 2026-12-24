@@ -26,6 +26,7 @@ ui/cli/src/builds/gradle_build.c	gradle_catalog_visit	catalogs->name[catalogs->c
 ui/cli/src/builds/maven_complete.c	complete_folder_visit	at + folders->base_size	args->name	1	bounded	8df865b17cf827a3	the check above refuses a name that passes the rest of the CLI_MAVEN_FOLDERS_TEXT room
 ui/cli/src/builds/maven_model.c	cli_maven_program	at	args->folder	1	bounded	93cf15bf6cf7ac8f	at is PATH_MAX_LEN, and both callers pass a PATH_MAX_LEN folder that a line or path_parent writes
 ui/cli/src/bundle/plugins_bundle.c	cli_locale_each	locales->tag[locales->count]	args->name	1	bounded	c08b6fa57cd4ccb8	the check above refuses a tag of MESSAGES_TAG or more, the room of each tag, and the copy leaves out the NUL
+ui/cli/src/bundle/plugins_bundle.c	cli_ruleset_each	rulesets->name[rulesets->count]	args->name	1	bounded	7946e0e20f48b091	the check above refuses a name of REDDO2D_RULE_BYTES or more, the room of each name, and the copy leaves out the NUL
 ui/cli/src/code/git_clone.c	cli_progress_emit	args->progress->fatal	text + 7	1	bounded	53b192e2bf51814f	text is a bounded line of CLI_GIT_PROGRESS, the room of fatal
 ui/cli/src/code/git_repositories.c	cli_git_repositories	search->pending[0].path	args->root	1	bounded	628a69f8b0837349	each pending path is PATH_MAX_LEN, and the callers pass the roots of trees, PATH_MAX_LEN rooms
 ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	args->root	1	bounded	60f4b530a9d0cc63	machine_inside above writes the root into a PATH_MAX_LEN line and fails where it does not fit, and folder is PATH_MAX_LEN

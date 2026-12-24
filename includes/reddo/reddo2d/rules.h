@@ -18,6 +18,7 @@
 #define REDDO2D_RULES_H
 #include "../../platform/platform.h"
 #include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"
 
 typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
@@ -99,6 +100,17 @@ typedef struct
     unsigned int rules_room;
 } Reddo2dRules;
 
+// A ruleset that comes with the program: the name of its file without `.rrs`, and its text of `size` bytes. The table
+// holds them in the order of their names (plugins_bundled.c, which the build writes)
+typedef struct
+{
+    const char *name;
+    const unsigned char *text;
+    unsigned long long size;
+} Reddo2dRulesetBundled;
+const Reddo2dRulesetBundled *bundled_rulesets(void);
+unsigned int bundled_rulesets_count(void);
+
 // The room of the tables of the `length` bytes at `text` into `rules`, whose tables stay empty. The answer is
 // REDDO2D_READ, REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE past REDDO2D_FILE_BYTES
 unsigned int reddo2d_rules_counted(const Reddo2dRulesCfg *args);
@@ -125,6 +137,11 @@ unsigned int reddo2d_rules_found(const Reddo2dRulesCfg *args);
 // The place of the timeline of the verb `key` in the record `record` of `rules_read`, REDDO2D_NONE for none. The count
 // of the rules of its keys goes into `count_out`, and those rules follow it
 unsigned int reddo2d_rules_timeline(const Reddo2dRulesCfg *args);
+// The ruleset `name` that comes with the program read into `rules`. Its tables take one cell of the temporary tier from
+// `owner` into `cell_out`, which the caller gives back. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN where the
+// program has no such ruleset, REDDO2D_NO_CELL, or a refusal of the read at the line in `line_out`. A refusal leaves
+// no cell
+unsigned int reddo2d_rules_bundled(const Reddo2dRulesCfg *args);
 
 struct Reddo2dRulesCfg
 {
@@ -140,6 +157,8 @@ struct Reddo2dRulesCfg
     const char *key;
     unsigned int record;
     unsigned int *count_out;
+    const CellOwner *owner;
+    void **cell_out;
 };
 
 typedef struct
@@ -151,8 +170,9 @@ typedef struct
     unsigned int (*record)(const Reddo2dRulesCfg *args);
     unsigned int (*found)(const Reddo2dRulesCfg *args);
     unsigned int (*timeline)(const Reddo2dRulesCfg *args);
+    unsigned int (*bundled)(const Reddo2dRulesCfg *args);
 } Reddo2dRulesNs;
-EMBED_TABLE_LAYOUT(Reddo2dRulesNs, counted, bytes, laid, read, record, found, timeline);
+EMBED_TABLE_LAYOUT(Reddo2dRulesNs, counted, bytes, laid, read, record, found, timeline, bundled);
 EMBED_TABLE_STORAGE Reddo2dRulesNs reddo2d_rules EMBED_UNUSED = {
     .counted = reddo2d_rules_counted,
     .bytes = reddo2d_rules_bytes,
@@ -161,6 +181,7 @@ EMBED_TABLE_STORAGE Reddo2dRulesNs reddo2d_rules EMBED_UNUSED = {
     .record = reddo2d_rules_record,
     .found = reddo2d_rules_found,
     .timeline = reddo2d_rules_timeline,
+    .bundled = reddo2d_rules_bundled,
 };
 
 #endif

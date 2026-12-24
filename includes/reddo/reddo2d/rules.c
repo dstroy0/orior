@@ -394,3 +394,49 @@ unsigned int reddo2d_rules_timeline(const Reddo2dRulesCfg *args)
     *args->count_out = count;
     return found;
 }
+
+unsigned int reddo2d_rules_bundled(const Reddo2dRulesCfg *args)
+{
+    const Reddo2dRulesetBundled *const rulesets = bundled_rulesets();
+    const Reddo2dRulesetBundled *found = NULL;
+    *args->cell_out = NULL;
+    *args->line_out = 0u;
+    for (unsigned int at = 0u; (found == NULL) && (at < bundled_rulesets_count()); at += 1u)
+    {
+        found = rules_same(rulesets[at].name, args->name) ? &rulesets[at] : NULL;
+    }
+    if (found == NULL)
+    {
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    if (found->size > REDDO2D_FILE_BYTES)
+    {
+        return REDDO2D_TOO_LARGE;
+    }
+    // the bytes of a ruleset are a text, and REDDO2D_FILE_BYTES fits an unsigned int
+    const char *const text = (const char *)found->text;
+    const unsigned int length = (unsigned int)found->size;
+    const unsigned int counted = EMBED_CALL(reddo2d_rules_counted, Reddo2dRulesCfg, .text = text, .length = length,
+                                            .rules = args->rules);
+    if (counted != REDDO2D_READ)
+    {
+        return counted;
+    }
+    // the tables hold a rule for each line of a text below REDDO2D_FILE_BYTES at most, and thus their bytes fit a size
+    void *const cell = g_platform_guard->temporary_buf_alloc(
+        (size_t)EMBED_CALL(reddo2d_rules_bytes, Reddo2dRulesCfg, .rules_read = args->rules), args->owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(reddo2d_rules_laid, Reddo2dRulesCfg, .rules = args->rules, .cell = cell);
+    const unsigned int answer = EMBED_CALL(reddo2d_rules_read, Reddo2dRulesCfg, .text = text, .length = length,
+                                           .rules = args->rules, .line_out = args->line_out);
+    if (answer != REDDO2D_READ)
+    {
+        g_platform_guard->buf_release(cell, args->owner);
+        return answer;
+    }
+    *args->cell_out = cell;
+    return REDDO2D_READ;
+}
