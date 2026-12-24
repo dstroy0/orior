@@ -1985,6 +1985,68 @@ void test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it(void)
     TEST_ASSERT_EQUAL_UINT(0u, paragraphs_parted("10000"));
 }
 
+// the places of the runs of a cell `width` points wide, whose column sets `before` first, as one sum
+static long long cell_places(unsigned int width, const char *before)
+{
+    char whole[1024];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass{article}\n\\begin{document}\n\\begin{tabular}{>{");
+    mmgr_line_put(&line, before);
+    mmgr_line_put(&line, "}p{");
+    mmgr_line_decimal(&line, width, 1u);
+    mmgr_line_put(&line, "pt}}\nThe quick brown fox jumps over the lazy dog, and extraordinarily complicated "
+                         "representations follow it through the neighbourhood of the river.\n\\end{tabular}\n"
+                         "\\end{document}\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(whole, &items);
+    long long sum = 0;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        // the places of a page are far inside a long long
+        sum += (item.type == CLI_PREVIEW_ITEM_TEXT) ? ((long long)item.y * 1009LL) + item.x + item.width : 0LL;
+    }
+    released(&items);
+    return sum;
+}
+
+void test_a_cell_of_a_fixed_width_breaks_its_lines_as_sloppy_does(void)
+{
+    unsigned int apart = 0u;
+    for (unsigned int width = 60u; width < 140u; width += 4u)
+    {
+        const long long set = cell_places(width, "");
+        TEST_ASSERT_EQUAL_INT64(cell_places(width, "\\tolerance=9999 \\setlength{\\emergencystretch}{30pt}"), set);
+        apart += (cell_places(width, "\\tolerance=200 \\setlength{\\emergencystretch}{0pt}") != set) ? 1u : 0u;
+    }
+    // the tolerance of the text around the table gives other lines at some of the widths
+    TEST_ASSERT_GREATER_THAN_UINT(0u, apart);
+}
+
+void test_a_line_end_under_centering_ends_its_paragraph(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\begin{document}\n{\\centering\nAlpha\n\nAlpha beta\n\n"
+               "{\\footnotesize Upper \\\\\nMiddle \\\\\nLower}\n\n}\n\\noindent Left\n\\end{document}\n",
+               &items);
+    CliPreviewItem upper = {0};
+    CliPreviewItem middle = {0};
+    CliPreviewItem lower = {0};
+    CliPreviewItem left = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Upper", &upper));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Middle", &middle));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Lower", &lower));
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Left", &left));
+    // the middle line ends in the small type, with its 9.5 points, and the last after it, with the 12 of the text
+    TEST_ASSERT_INT_WITHIN(2, 950, baseline_of(&middle) - baseline_of(&upper));
+    TEST_ASSERT_INT_WITHIN(2, 1200, baseline_of(&lower) - baseline_of(&middle));
+    // each line is in the middle of the 345 points of the text, with no indent
+    TEST_ASSERT_INT_WITHIN(3, left.x + 17250, upper.x + (upper.width / 2));
+    TEST_ASSERT_INT_WITHIN(3, left.x + 17250, lower.x + (lower.width / 2));
+    released(&items);
+}
+
 // the first picture that `options` sets the file `name` of `folder` with, copied into `picture`, and the count of the
 // pictures
 static unsigned int pictures_of(const char *folder, const char *name, const char *options, CliPreviewItem *picture)

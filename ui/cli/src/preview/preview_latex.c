@@ -3429,7 +3429,9 @@ static void para_end(void)
     }
 }
 
-// a forced end of line after the last word
+// A forced end of line after the last word. In a text with a ragged side it ends the paragraph, as \@centercr does.
+// The line thus takes the baselineskip of the type there, and the next one starts with no \parskip. A heading, a caption
+// and a cell keep their lines in one paragraph
 static void line_break(unsigned int at)
 {
     if (!s_lay.para_open || s_lay.quiet)
@@ -3444,6 +3446,11 @@ static void line_break(unsigned int at)
     {
         s_words[s_lay.words - 1u].forced = 1;
         s_lay.word_open = 0;
+    }
+    if ((s_lay.scope.align != LAY_JUSTIFY) && !s_lay.capturing && !s_lay.para_heading && !s_lay.para_caption)
+    {
+        para_end();
+        vskip_shrinking(-lay_len(LEN_PARSKIP), -length_stretch(LEN_PARSKIP), -length_shrink(LEN_PARSKIP));
     }
 }
 
@@ -5980,6 +5987,15 @@ static int rules_height(const LayRule *rules, unsigned int count)
     return height;
 }
 
+// The tolerance and the stretch of \sloppy at the type's size now. LaTeX sets them in each box of text: a cell of a
+// fixed width, a footnote, a float and a minipage
+static void sloppy_set(void)
+{
+    s_lay.scope.tolerance[1] = 9999;
+    // three ems of the type's size, far inside an int
+    length_set(LEN_EMERGENCYSTRETCH, 3000 * (int)s_lay.scope.font.size);
+}
+
 // The words of the cell `made` broken into lines `measure` wide, the end of each line marked as forced. The cell's
 // width is that of its widest line. Its height is the ink above its first baseline, and its depth all the ink below
 // it. Struts `strut_height` high and `strut_depth` deep stand in its first line and its last, as \@arstrut stands
@@ -6079,6 +6095,7 @@ static unsigned int cell_captured(const LayTable *table, unsigned int from, unsi
     {
         s_lay.scope.left = 0;
         s_lay.scope.width = fixed;
+        sloppy_set();
     }
     s_lay.scope.align = (align == 'p') ? LAY_JUSTIFY : LAY_LEFT;
     s_lay.para_open = 1;
@@ -6093,9 +6110,10 @@ static unsigned int cell_captured(const LayTable *table, unsigned int from, unsi
     made->way = s_lay.scope.align;
     made->ragged_skip = s_lay.scope.ragged_skip;
     made->skip = baseline_skip();
-    scope_restored(&saved);
     made->words = s_lay.words - made->first;
+    // the cell's own tolerance and stretch break its lines
     cell_measured(made, (align == 'p') ? fixed : LAY_FILL, table->strut_height, table->strut_depth);
+    scope_restored(&saved);
     return span;
 }
 
@@ -6917,6 +6935,7 @@ static void title_set(unsigned int at)
     page_ended(0, 0);
     const LayScope saved = scope_saved();
     s_lay.scope.align = LAY_CENTER;
+    length_set(LEN_PARINDENT, 0);
     (void)vertical_line(0, 0);
     vskip(em(2000));
     list_closed(1);
@@ -7089,6 +7108,7 @@ static void notes_page_set(unsigned int page, unsigned int first, unsigned int e
         s_lay.notes_setting = 1;
         s_lay.note_boxes = 0u;
         s_lay.scope.font = (LayFont){.family = LAY_ROMAN, .size = s_sizes[2], .role = CLI_PREVIEW_ROLE_TEXT};
+        sloppy_set();
         s_lay.no_indent = 1;
         para_open(s_lay.note_from[note]);
         char number[LATEX_NUMBER];
@@ -8019,6 +8039,7 @@ static void float_set(unsigned int kind, const unsigned int option[2], unsigned 
     s_lay.pending_shrink = 0;
     // the text of a float has no \parskip, as \@parboxrestore sets it
     length_set(LEN_PARSKIP, 0);
+    sloppy_set();
     walk(body, end, depth + 1u);
     para_end();
     // A float's box ends with glue. Thus it has no depth, and its height holds its last space. The box starts at 0.
@@ -9376,6 +9397,7 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         list_closed(vertical);
         s_lay.scope.align = environment->value;
         s_lay.scope.ragged_skip = 0;
+        length_set(LEN_PARINDENT, 0);
         s_lay.no_indent = 1;
         walk(after_name, end, depth + 1u);
         para_end();
@@ -9412,6 +9434,7 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         }
         length_set(LEN_PARINDENT, 0);
         length_set(LEN_PARSKIP, 0);
+        sloppy_set();
         s_lay.no_indent = 1;
         walk(body, end, depth + 1u);
         para_end();
@@ -10550,12 +10573,15 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_ALIGN:
         s_lay.scope.align = (unsigned int)command->value;
         s_lay.scope.ragged_skip = 0;
+        // a text with a ragged side has no indent
+        length_set(LEN_PARINDENT, (s_lay.scope.align != LAY_JUSTIFY) ? 0 : lay_len(LEN_PARINDENT));
         return after;
     case T_RAGGED:
         // the ragged skip is the stretch of the side skip that the length `other` holds
         s_lay.scope.align = (unsigned int)command->value;
         s_lay.scope.ragged_skip =
             ((unsigned int)command->other < LAY_LENGTHS) ? s_lay.scope.len_plus[(unsigned int)command->other] : 0;
+        length_set(LEN_PARINDENT, (s_lay.scope.align != LAY_JUSTIFY) ? 0 : lay_len(LEN_PARINDENT));
         return after;
     case T_FONTDIMEN:
         return fontdimen_assigned(name_end, to);
