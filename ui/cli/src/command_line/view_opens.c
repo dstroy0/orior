@@ -284,6 +284,13 @@ const CliViewOpen *cli_view_opens_taken(void)
     return waits ? &s_opens.open : NULL;
 }
 
+int cli_view_opens_file(const char *path)
+{
+    // a file that does not open sends no step to a problem after it
+    s_opens.tries = 0u;
+    return opens_file(path, NULL);
+}
+
 void cli_view_opens_failed(void)
 {
     if (s_opens.tries != 0u)

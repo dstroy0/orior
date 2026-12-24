@@ -317,9 +317,6 @@ static void window_reader_menus_read(const GuiWindowCtx *args);
 static void window_reader_bar_follow(const GuiWindowCtx *args);
 static unsigned int window_tab_at(const GuiWindowCtx *args);
 static void window_clipboard_put(const GuiWindowCtx *args);
-static int window_row_folder(const GuiWindowCtx *args);
-static void window_files_pasted(const GuiWindowCtx *args);
-static void window_files_compared(const GuiWindowCtx *args);
 static void window_rename_accepted(const GuiWindowCtx *args);
 static int window_command_run(const GuiWindowCtx *args);
 static int window_command_named(const char *command, const char *const *words, unsigned int count);
@@ -375,14 +372,6 @@ static embed_atomic_u32 s_window_colored;
 
 // whether Column Selection Mode is on, as its switch and the settings set it
 static int s_window_column_mode;
-
-// The path under the tree that Cut or Copy kept, empty for none, and whether a paste moves it
-static char s_window_files_clipboard[PATH_MAX_LEN];
-
-static int s_window_files_clipboard_moves;
-
-// the file under the tree that Select for Compare kept, empty for none
-static char s_window_files_compared[PATH_MAX_LEN];
 
 static void (*s_window_woken)(void);
 
@@ -440,6 +429,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     args->window->editor.hints = servers_panels_hints();
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &args->window->menubar);
     cli_view_panes_begin();
+    cli_file_commands_begin();
     s_window_panes = *cli_view_panes();
     if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &args->window->chrome, .tools = g_tools,
                     .tools_count = g_tools_count, .panes = cli_view_panes_sides(),
@@ -2173,25 +2163,13 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args)
 // The commands that the window runs. It finds the part of the window that a command is for,
 // and writes where each command got to.
 
-// The commands the parts' menus run with their rows' `words`, `count` of them. A path opens, or a folder of the tree
-// opens or closes. A path, a commit's id or its message goes on the clipboard. The explorer lists again or its folders
-// close.
-//
-// The tab of a path closes, or every tab but it. A file opens in a window of its own. A commit's files open or close.
-// Returns 1, or 0 where `name` is none of them
+// The commands of a tab's menu with their row's `words`, `count` of them. The tab of a path closes, or every tab but
+// it. A file opens in a window of its own. Returns 1, or 0 where `name` is none of them
 EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const char *const name = args->name;
     const char *const first = (args->count != 0u) ? args->words[0] : "";
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-open"))
-    {
-        if ((args->count != 0u) && !cli_files_explorer_open(&(CliFilesExplorerCfg){.path = first}))
-        {
-            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = first, .place = NULL);
-        }
-        return 1;
-    }
     // the file opened in a window of its own on the same tree, which starts this program again with the file
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-open-window") ||
         EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-new-window"))
@@ -2204,87 +2182,6 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
         }
         (void)EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = command_line_root(), .words = args->words,
                          .count = 1u);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-copy-path") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-copy-id"))
-    {
-        if (args->count != 0u)
-        {
-            EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = first);
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-copy-message"))
-    {
-        char text[GUI_WINDOW_MESSAGE_MAX];
-        VerbaLinea out = {text, sizeof(text), 0ULL};
-        if ((args->count != 0u) &&
-            EMBED_CALL(cli_git_log.message, CliGitLogCfg, .name = first, .out = &out, .root = command_line_root()) &&
-            mmgr_line_finish(&out))
-        {
-            EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = text);
-        }
-        return 1;
-    }
-    // Cut and Copy keep the row's path and whether it moves, until the next of them
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-cut") ||
-        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-copy"))
-    {
-        VerbaLinea retained = {s_window_files_clipboard, sizeof(s_window_files_clipboard), 0ULL};
-        mmgr_line_put(&retained, first);
-        s_window_files_clipboard_moves = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-cut");
-        if (mmgr_line_finish(&retained) == 0ULL)
-        {
-            s_window_files_clipboard[0] = '\0';
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-paste"))
-    {
-        EMBED_CALL(window_files_pasted, GuiWindowCtx, .window = window, .name = first);
-        return 1;
-    }
-    // a terminal opened in the row's folder
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-terminal"))
-    {
-        char folder[PATH_MAX_LEN];
-        char whole[PATH_MAX_LEN];
-        if (EMBED_CALL(window_row_folder, GuiWindowCtx, .name = first, .value_out = folder))
-        {
-            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = command_line_root(), .relative = folder,
-                       .joined = whole);
-            const char *const words[1] = {whole};
-            (void)terminal_tabs_command(&(TerminalTabsCfg){.name = "new", .words = words, .count = 1u});
-            EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
-        }
-        return 1;
-    }
-    // Select for Compare keeps the row's file, and Compare with Selected shows it beside the row's file
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-select-compare"))
-    {
-        VerbaLinea retained = {s_window_files_compared, sizeof(s_window_files_compared), 0ULL};
-        mmgr_line_put(&retained, first);
-        if (mmgr_line_finish(&retained) == 0ULL)
-        {
-            s_window_files_compared[0] = '\0';
-        }
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-compare"))
-    {
-        EMBED_CALL(window_files_compared, GuiWindowCtx, .window = window, .name = first,
-                   .value = (args->count > 1u) ? args->words[1] : s_window_files_compared);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "explorer-refresh"))
-    {
-        cli_files_explorer_refresh();
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "explorer-collapse"))
-    {
-        cli_files_explorer_collapse();
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-close"))
@@ -2310,49 +2207,7 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
         }
         return 1;
     }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-files"))
-    {
-        (void)EMBED_CALL(cli_git_log.toggle_id, CliGitLogCfg, .name = first, .root = command_line_root());
-        return 1;
-    }
     return 0;
-}
-
-// A Comms command run by the CLI. The Comms pane shows in the panel at the foot where the command shows a view of it.
-// The text it answers goes on the clipboard, and the file it answers opens. Returns 1, or 0 where `name` is no Comms
-// command
-EMBED_INLINE int window_comms_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    char clipboard_text[GUI_WINDOW_MESSAGE_MAX];
-    char open_text[PATH_MAX_LEN];
-    VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
-    VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
-    int displayed = 0;
-    if (!EMBED_CALL(comms_command.run, CommsCommandCfg, .name = args->name, .words = args->words, .count = args->count,
-                    .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed))
-    {
-        return 0;
-    }
-    for (unsigned int at = 0u; displayed && (at < g_tools_count); at += 1u)
-    {
-        // the tools are fewer than an int counts
-        if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "comms", .cap = 16ULL}) &&
-            (window->chrome.side_menu.panes->foot != (int)at))
-        {
-            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
-        }
-    }
-    if (mmgr_line_finish(&clipboard) != 0ULL)
-    {
-        EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = clipboard_text);
-    }
-    if (mmgr_line_finish(&open_out) != 0ULL)
-    {
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open_text, .place = NULL);
-    }
-    window->pending = 1;
-    return 1;
 }
 
 // The commands of the view's changes and its crumbs. The cursor goes to a declaration's line, its word the line. The
@@ -3085,11 +2940,6 @@ static int window_command_run(const GuiWindowCtx *args)
         // a command of the Review popup on a review comment by its id
         ran = EMBED_CALL(window_comments_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count);
-        window->pending = 1;
-    }
-    else if (EMBED_CALL(window_comms_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                        .count = args->count))
-    {
         window->pending = 1;
     }
     else if (EMBED_CALL(window_split_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
@@ -14117,7 +13967,9 @@ static void window_panes_follow(const GuiWindowCtx *args)
     const CliViewPanes now = *cli_view_panes();
     s_window_panes = now;
     window->minimized_asked = now.minimized;
-    const int terminal = terminal_tabs_panel().open != window->terminal.panel.open;
+    const TerminalPanel panel = terminal_tabs_panel();
+    const int terminal = panel.open != window->terminal.panel.open;
+    const int tabs = panel.open && (panel.tabs != window->terminal.panel.tabs);
     const int right = now.sides.right != before.sides.right;
     const int foot = now.sides.foot != before.sides.foot;
     const int floats = (now.floated != before.floated) || (now.part != before.part);
@@ -14166,7 +14018,7 @@ static void window_panes_follow(const GuiWindowCtx *args)
         }
         window->floated_pending = 1;
     }
-    if (foot || terminal || solo || floats)
+    if (foot || terminal || tabs || solo || floats)
     {
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
@@ -14505,86 +14357,6 @@ static void window_clipboard_put(const GuiWindowCtx *args)
 {
     (void)command_line_clipboard_text_write(&(SizeTextCtx){
         .size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .text = args->name});
-}
-
-// The folder under the tree of the row `name`, into `value_out`, sized for PATH_MAX_LEN. That is the row itself
-// where it is a folder. A file's folder is its path up to its last slash, and the tree's top where it has none. 1, or 0
-// where no tree is open
-static int window_row_folder(const GuiWindowCtx *args)
-{
-    const char *const root = command_line_root();
-    if (root == NULL)
-    {
-        return 0;
-    }
-    char full[PATH_MAX_LEN];
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = args->name, .joined = full);
-    VerbaLinea folder = {args->value_out, PATH_MAX_LEN, 0ULL};
-    const int is_folder = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = PATH_MAX_LEN});
-    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->name, .cap = length, .byte = '/'});
-    // the slash lies in the name
-    mmgr_line_put_n(&folder, args->name,
-                    is_folder ? length : ((slash != NULL) ? (unsigned long long)(slash - args->name) : 0ULL));
-    (void)mmgr_line_finish(&folder);
-    return mmgr_line_ok(&folder);
-}
-
-// The kept path pasted into the folder `name` of the tree, or into the folder of the file `name`. A path that moves
-// is kept no more once it moves. The explorer lists again, and a notice tells why a paste failed
-static void window_files_pasted(const GuiWindowCtx *args)
-{
-    if (s_window_files_clipboard[0] == '\0')
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("explorer.nothing-to-paste"), .failed = 1});
-        return;
-    }
-    const char *const root = command_line_root();
-    char into[PATH_MAX_LEN];
-    if (!EMBED_CALL(window_row_folder, GuiWindowCtx, .name = args->name, .value_out = into))
-    {
-        return;
-    }
-    const char *const from[1] = {s_window_files_clipboard};
-    char pairs[(2u * PATH_MAX_LEN) + 64u];
-    VerbaLinea out = {pairs, sizeof(pairs), 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(files_paste, FilesPasteCfg, .root = root, .into = into, .from = from, .count = 1u,
-                    .moving = s_window_files_clipboard_moves, .out = &out, .err_msg = &err_msg))
-    {
-        notice_post(&(NoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.paste-failed"),
-            .failed = 1});
-        return;
-    }
-    s_window_files_clipboard[0] = s_window_files_clipboard_moves ? '\0' : s_window_files_clipboard[0];
-    cli_files_explorer_refresh();
-    args->window->pending = 1;
-}
-
-// The diff view opened over the editor with the file `value` on the left and the file `name` on the right, both under
-// the tree. A notice tells why it did not open
-static void window_files_compared(const GuiWindowCtx *args)
-{
-    if ((args->value == NULL) || (args->value[0] == '\0'))
-    {
-        notice_post(&(NoticesCfg){.text = command_line_message("explorer.compare-not-selected"), .failed = 1});
-        return;
-    }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = command_line_root(),
-                   .source = CLI_DIFF_VIEW_FILES, .path = args->value, .other_path = args->name, .err_msg = &err_msg))
-    {
-        EMBED_CALL(window_work.open, WorkCfg, .work = &args->window->work, .table = &gui_diffview_table,
-                   .frame = &args->window->frame);
-        args->window->pending = 1;
-        return;
-    }
-    notice_post(&(NoticesCfg){
-        .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.compare-failed"),
-        .failed = 1});
 }
 
 // The themes. It reads and saves the list of themes, draws the chosen theme over the scheme's

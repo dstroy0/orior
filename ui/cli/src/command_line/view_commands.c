@@ -109,6 +109,11 @@ const CliViewQuestion *cli_view_commands_question(void)
     return &s_view.question;
 }
 
+void cli_view_commands_over_set(unsigned int over)
+{
+    s_view.over = over;
+}
+
 unsigned int cli_view_commands_over_taken(void)
 {
     const unsigned int over = s_view.over;
