@@ -25,7 +25,8 @@ static const StatementWords s_negate_words[] = {RULES_TABLE(s_negates)};
 #define RULES_NEGATE 0u
 #define RULES_SCALE 1u
 #define RULES_CURVES 2u
-#define RULES_VALUES 3u
+#define RULES_ALWAYS 3u
+#define RULES_VALUES 4u
 #define RULES_DEFAULT 0u
 #define RULES_FROM 1u
 #define RULES_TEXTS 2u
@@ -33,7 +34,8 @@ static const StatementWords s_negate_words[] = {RULES_TABLE(s_negates)};
 // the keys that follow the words of a row, a list, a timeline and a record
 static const StatementKey s_row_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WORD, 0u},
                                           {"default", RULES_DEFAULT, STATEMENT_TEXT, 0u},
-                                          {"from", RULES_FROM, STATEMENT_TEXT, 0u}};
+                                          {"from", RULES_FROM, STATEMENT_TEXT, 0u},
+                                          {"always", RULES_ALWAYS, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_list_keys[] = {{"negate", RULES_NEGATE, STATEMENT_WORD, 0u},
                                            {"scale", RULES_SCALE, STATEMENT_NUMBER, 0u}};
 static const StatementKey s_timeline_keys[] = {{"curves", RULES_CURVES, STATEMENT_NUMBER, 0u}};
@@ -194,7 +196,7 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     {
         return REDDO2D_TABLE_FULL;
     }
-    double value[RULES_VALUES] = {0.0, 1.0, 0.0};
+    double value[RULES_VALUES] = {0.0, 1.0, 0.0, 0.0};
     unsigned int given = 0u;
     unsigned int texts[2u * RULES_TEXTS] = {0u};
     StatementRecord keys = statement_record(form->keys, form->keys_count, value, &given);
@@ -205,6 +207,7 @@ static unsigned int rules_rule_read(Reddo2dRules *rules, const char *text, unsig
     rule.statement = statement;
     rule.line = line;
     rule.scale = value[RULES_SCALE];
+    rule.always = (value[RULES_ALWAYS] != 0.0) ? 1u : 0u;
     // the code of a word of s_negates is 0 or 1
     rule.negate = ((given & (1u << RULES_NEGATE)) != 0u) ? (1u + (unsigned int)value[RULES_NEGATE]) : REDDO2D_RULE_KEPT;
     // the comparison comes first, and thus the cast holds the count

@@ -102,4 +102,11 @@ unsigned int skeleton_linked_resolved(Reddo2dSkeleton *skeleton, unsigned int *l
 // (skeleton_resolve.c)
 unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned int *line_out);
 
+// The keys of the record of the kind `kind`, REDDO2D_SKELETON_BONE, _SLOT, _EVENT or _CONSTRAINT, with their count into
+// `count`. A constraint is of the kind `constraint`. The export to another program finds the value of a key by them
+// (skeleton_statement.c)
+const StatementKey *skeleton_record_keys(unsigned int kind, unsigned int constraint, unsigned int *count);
+// the keys of an attachment of the type `type`, with their count into `count` (skeleton_attachment.c)
+const StatementKey *skeleton_attachment_keys(unsigned int type, unsigned int *count);
+
 #endif

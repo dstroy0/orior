@@ -371,3 +371,10 @@ unsigned int skeleton_body_read(SkeletonRead *read, const StatementWord *words, 
     read->block = (answer == REDDO2D_NONE) ? read->block : SKELETON_BODY;
     return answer;
 }
+
+const StatementKey *skeleton_attachment_keys(unsigned int type, unsigned int *count)
+{
+    const int box = type == REDDO2D_ATTACHMENT_BOUNDINGBOX;
+    *count = box ? 1u : s_type_counts[type];
+    return box ? s_box_keys : s_type_keys[type];
+}

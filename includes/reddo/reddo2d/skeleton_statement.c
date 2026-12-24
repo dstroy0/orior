@@ -434,3 +434,22 @@ unsigned int skeleton_statement_read(SkeletonRead *read, const StatementWord *wo
         return skeleton_top_read(read, words, count, next);
     }
 }
+
+const StatementKey *skeleton_record_keys(unsigned int kind, unsigned int constraint, unsigned int *count)
+{
+    static const struct
+    {
+        const StatementKey *keys;
+        unsigned int count;
+    } s_records[] = {{STATEMENT_KEYS(s_bone_keys)}, {STATEMENT_KEYS(s_slot_keys)},
+                     {STATEMENT_KEYS(s_event_keys)}, {STATEMENT_KEYS(s_ik_keys)},
+                     {STATEMENT_KEYS(s_transform_keys)}, {STATEMENT_KEYS(s_path_keys)},
+                     {STATEMENT_KEYS(s_physics_keys)}};
+    // the constraints come after the other records, in the order of their kinds
+    unsigned int record = 3u + constraint;
+    record = (kind == REDDO2D_SKELETON_BONE) ? 0u : record;
+    record = (kind == REDDO2D_SKELETON_SLOT) ? 1u : record;
+    record = (kind == REDDO2D_SKELETON_EVENT) ? 2u : record;
+    *count = s_records[record].count;
+    return s_records[record].keys;
+}

@@ -1,0 +1,492 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// spine_write_animation.c: the animations of an export to Spine. The keys of reddo2d go in the order of their times.
+// Spine groups them by the kind of their record, their record and their timeline. One sort puts the keys of an
+// animation in that order, and a walk of the runs of it opens and closes the brackets.
+//
+// A key takes a curve to the next key of its timeline. A curve of its own has its handles in times and values. The
+// curve of its `time` has them as parts of the step, and the write gives each its time and its value
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "spine_write_internal.h"
+
+// The groups of the keys of an animation, in the order that the write gives them
+#define SPINE_GROUP_BONES 0u
+#define SPINE_GROUP_SLOTS 1u
+#define SPINE_GROUP_IK 2u
+#define SPINE_GROUP_PHYSICS 5u
+#define SPINE_GROUP_ATTACHMENTS 6u
+#define SPINE_GROUP_ORDER 7u
+#define SPINE_GROUP_EVENTS 8u
+#define SPINE_GROUPS 9u
+
+// the member of an animation that holds each group, as the `at` of its record in the ruleset
+static const char *const s_groups[SPINE_GROUPS] = {"bones",   "slots",       "ik",        "transform", "path",
+                                                   "physics", "attachments", "drawOrder", "events"};
+
+// a key of the sort: its group, its place among the keys, and the key
+typedef struct
+{
+    unsigned int group;
+    unsigned int place;
+    const Reddo2dKey *key;
+} SpineSorted;
+
+// A run of the sorted keys: the first of them and their count
+typedef struct
+{
+    const SpineSorted *keys;
+    unsigned int count;
+} SpineRun;
+
+// the group of the key `key`
+static unsigned int spine_group(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    if (key->timeline == REDDO2D_TIMELINE_EVENT)
+    {
+        return SPINE_GROUP_EVENTS;
+    }
+    if (REDDO2D_TIMELINE_ATTACHED(key->timeline))
+    {
+        return SPINE_GROUP_ATTACHMENTS;
+    }
+    if (key->timeline == REDDO2D_TIMELINE_DRAWORDER)
+    {
+        return SPINE_GROUP_ORDER;
+    }
+    switch (REDDO2D_SKELETON_KIND(key->target))
+    {
+    case REDDO2D_SKELETON_BONE:
+        return SPINE_GROUP_BONES;
+    case REDDO2D_SKELETON_SLOT:
+        return SPINE_GROUP_SLOTS;
+    default:
+        // the kinds of a constraint and their groups go in one order
+        return SPINE_GROUP_IK + skeleton->constraints[REDDO2D_SKELETON_INDEX(key->target)].kind;
+    }
+}
+
+// the order of the numbers `one` and `other`
+static int spine_order(unsigned int one, unsigned int other)
+{
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
+// The order of two keys that hold the same attachment: 0 for the same skin, `slot` and name
+static int spine_attached_order(const Reddo2dKey *one, const Reddo2dKey *other)
+{
+    const int skins = spine_order(one->skin, other->skin);
+    const int slots = spine_order(one->target, other->target);
+    const embed_iword names =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->name, .other = other->name, .bytes = REDDO2D_CHAIN_BYTES);
+    return (skins != 0) ? skins : ((slots != 0) ? slots : ((names < 0) ? -1 : ((names > 0) ? 1 : 0)));
+}
+
+// The order of two keys of an animation: by group, then by record and timeline, then by place. The keys of one time of
+// the draw order go in the order of their `slot` records, as Spine reads them
+static int spine_sorted_order(const void *left, const void *right)
+{
+    const SpineSorted *const one = (const SpineSorted *)left;
+    const SpineSorted *const other = (const SpineSorted *)right;
+    const int groups = spine_order(one->group, other->group);
+    if (groups != 0)
+    {
+        return groups;
+    }
+    int order = 0;
+    if (one->group == SPINE_GROUP_ORDER)
+    {
+        order = (one->key->time < other->key->time) ? -1 : ((one->key->time > other->key->time) ? 1 : 0);
+        order = (order != 0) ? order : spine_order(one->key->target, other->key->target);
+    }
+    else if (one->group != SPINE_GROUP_EVENTS)
+    {
+        order = (one->group == SPINE_GROUP_ATTACHMENTS) ? spine_attached_order(one->key, other->key)
+                                                        : spine_order(one->key->target, other->key->target);
+        order = (order != 0) ? order : spine_order(one->key->timeline, other->key->timeline);
+    }
+    return (order != 0) ? order : spine_order(one->place, other->place);
+}
+
+// The terminated `name` under the key `key`
+static SpineWriteText spine_key_named(const char *key, const char *name)
+{
+    // a name is below REDDO2D_CHAIN_BYTES bytes
+    return (SpineWriteText){.key = key,
+                            .text = name,
+                            .length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name,
+                                                               .cap = REDDO2D_CHAIN_BYTES)};
+}
+
+// The rows of the record `key` of the ruleset that `source` has. They are the time of a key, or the word of its curve
+static void spine_key_rows_put(SpineWrite *write, const SpineSource *source)
+{
+    const unsigned int record = spine_write_record(write, "key", NULL, NULL);
+    if (record != REDDO2D_NONE)
+    {
+        const Reddo2dRuleRecord *const rows = &write->rules->records[record];
+        spine_write_rows(write, rows->first_rule, rows->rules, source);
+    }
+}
+
+// the time `time` of a key, which a key at 0 leaves out
+static void spine_time_put(SpineWrite *write, double time)
+{
+    const SpineSource source = {.extra_key = "time", .extra = time};
+    spine_key_rows_put(write, &source);
+}
+
+// The curve of `key` to the next key `next` of its timeline, whose rows begin at `first`, `count` of them. A last key
+// has no curve, and a linear curve goes out as none
+static void spine_curve_put(SpineWrite *write, const Reddo2dKey *key, const Reddo2dKey *next, unsigned int first,
+                            unsigned int count)
+{
+    float from[REDDO2D_CURVES] = {0.0f};
+    float to[REDDO2D_CURVES] = {0.0f};
+    const unsigned int curves = EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg,
+                                           .skeleton_read = write->skeleton, .key_read = key, .values_out = from);
+    const unsigned int curve = (key->owned != 0u) ? key->own : key->curve;
+    if ((next == NULL) || (curves == 0u) || (curve == REDDO2D_CURVE_LINEAR))
+    {
+        return;
+    }
+    if (curve == REDDO2D_CURVE_STEPPED)
+    {
+        const SpineSource source = {
+            .texts = {spine_key_named("curve", skeleton_words()[SKELETON_WORDS_CURVE].words[curve])}};
+        spine_key_rows_put(write, &source);
+        return;
+    }
+    const unsigned int record = spine_write_record(write, "key", NULL, NULL);
+    const unsigned int rule = (record == REDDO2D_NONE)
+                                  ? REDDO2D_NONE
+                                  : EMBED_CALL(reddo2d_rules.found, Reddo2dRulesCfg, .rules_read = write->rules,
+                                               .record = record, .key = "curve");
+    spine_write_refused(write, rule == REDDO2D_NONE, REDDO2D_UNKNOWN);
+    if (rule == REDDO2D_NONE)
+    {
+        return;
+    }
+    (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = write->skeleton, .key_read = next,
+                     .values_out = to, .end = 1);
+    spine_write_opened(write, write->rules->rules[rule].member, '[');
+    for (unsigned int channel = 0u; channel < curves; channel += 1u)
+    {
+        const int flipped = spine_write_flipped(write, first, count, channel);
+        for (unsigned int at = 0u; at < 4u; at += 1u)
+        {
+            const int timed = (at % 2u) == 0u;
+            // a float widens to a double with no loss
+            const double begin = timed ? key->time : (double)from[channel];
+            const double end = timed ? next->time : (double)to[channel];
+            const double handle = (key->owned != 0u) ? (double)key->handles[channel][at]
+                                                     : (begin + ((double)key->bezier[at] * (end - begin)));
+            spine_write_member(write, NULL, 0u);
+            spine_write_number(write, (!timed && flipped) ? -handle : handle);
+        }
+    }
+    spine_write_closed(write, ']');
+}
+
+// The source of the values of `key` under the places of its brackets
+static SpineSource spine_key_source(const SpineWrite *write, const Reddo2dKey *key)
+{
+    const Reddo2dSkeleton *const skeleton = write->skeleton;
+    SpineSource source = {.value = key->value, .given = 0xffffffffu};
+    switch (key->timeline)
+    {
+    case REDDO2D_TIMELINE_ATTACHMENT:
+        source.texts[0] = spine_key_named("0", key->name);
+        break;
+    case REDDO2D_TIMELINE_INHERIT:
+        // the read of the skeleton gives each code from its table
+        source.texts[0] =
+            spine_key_named("0", skeleton_words()[SKELETON_WORDS_INHERIT].words[(unsigned int)key->value[0]]);
+        break;
+    case REDDO2D_TIMELINE_SEQUENCE:
+        source.texts[0] = spine_key_named(
+            "0", skeleton_words()[SKELETON_WORDS_SEQUENCE].words[(unsigned int)key->value[REDDO2D_SEQUENCE_MODE]]);
+        break;
+    case REDDO2D_TIMELINE_DEFORM:
+        // the read holds the places of the offsets inside the table of numbers
+        source.lists[0] =
+            (SpineWriteList){.key = (key->value[REDDO2D_DEFORM_COUNT] != 0.0) ? "vertices" : NULL,
+                             .numbers = &skeleton->numbers[(unsigned int)key->value[REDDO2D_DEFORM_FIRST]],
+                             .count = (unsigned int)key->value[REDDO2D_DEFORM_COUNT],
+                             .skipped = (unsigned int)key->value[REDDO2D_DEFORM_OFFSET]};
+        break;
+    case REDDO2D_TIMELINE_EVENT:
+        source.keys = skeleton_record_keys(REDDO2D_SKELETON_EVENT, 0u, &source.keys_count);
+        source.given = key->given;
+        source.texts[0] = spine_key_named("target", skeleton->events[REDDO2D_SKELETON_INDEX(key->target)].name);
+        source.texts[1] =
+            (SpineWriteText){.key = "string", .text = skeleton->text + key->text[0], .length = key->text[1]};
+        break;
+    default:
+        break;
+    }
+    return source;
+}
+
+// The keys of the run `run`, all of one timeline, as the elements of the open array. `timeline` is the rule of the
+// timeline, and `count` rules follow it as its rows
+static void spine_keys_put(SpineWrite *write, SpineRun run, unsigned int timeline, unsigned int count)
+{
+    for (unsigned int at = 0u; (write->answer == REDDO2D_READ) && (at < run.count); at += 1u)
+    {
+        const Reddo2dKey *const key = run.keys[at].key;
+        const Reddo2dKey *const next = ((at + 1u) < run.count) ? run.keys[at + 1u].key : NULL;
+        const SpineSource source = spine_key_source(write, key);
+        write->line = key->line;
+        spine_write_opened(write, NULL, '{');
+        spine_time_put(write, key->time);
+        spine_write_rows(write, timeline + 1u, count, &source);
+        spine_curve_put(write, key, next, timeline + 1u, count);
+        spine_write_closed(write, '}');
+    }
+}
+
+// The rule of the timeline of `key` in the record of its group, with the count of its rows into `count`. A ruleset with
+// none is a refusal, and the place is then REDDO2D_NONE
+static unsigned int spine_timeline_found(SpineWrite *write, unsigned int group, const Reddo2dKey *key,
+                                         unsigned int *count)
+{
+    write->line = key->line;
+    const unsigned int record = spine_write_record(write, "timelines", s_groups[group], NULL);
+    if (record == REDDO2D_NONE)
+    {
+        return REDDO2D_NONE;
+    }
+    const char *const verb = EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = key->timeline);
+    const unsigned int timeline = EMBED_CALL(reddo2d_rules.timeline, Reddo2dRulesCfg, .rules_read = write->rules,
+                                             .record = record, .key = verb, .count_out = count);
+    spine_write_refused(write, timeline == REDDO2D_NONE, REDDO2D_UNKNOWN);
+    return timeline;
+}
+
+// The name in Spine of the record of the key `key` of the group `group`
+static const char *spine_target_name(const SpineWrite *write, unsigned int group, const Reddo2dKey *key)
+{
+    const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
+    return (group == SPINE_GROUP_BONES)
+               ? write->bones[index].name
+               : ((group == SPINE_GROUP_SLOTS) ? write->slots[index].name : write->skeleton->constraints[index].name);
+}
+
+// The count of the keys at the start of `run` that share the record of its first key, and its timeline too where
+// `timed` is 1. A key of an attachment has its skin, its `slot` and its name as its record
+static unsigned int spine_run_shared(SpineRun run, int timed)
+{
+    const Reddo2dKey *const first = run.keys[0].key;
+    const int attached = run.keys[0].group == SPINE_GROUP_ATTACHMENTS;
+    unsigned int count = 1u;
+    while (count < run.count)
+    {
+        const Reddo2dKey *const key = run.keys[count].key;
+        const int same = (attached ? (spine_attached_order(first, key) == 0) : (first->target == key->target)) &&
+                         (!timed || (first->timeline == key->timeline));
+        if (!same)
+        {
+            break;
+        }
+        count += 1u;
+    }
+    return count;
+}
+
+// The timelines of the run `run`, whose keys share one record, as the member `name`. A timeline with no member of its
+// own is the array of that member itself
+static void spine_record_timelines(SpineWrite *write, SpineRun run, const char *name)
+{
+    int open = 0;
+    for (unsigned int at = 0u; (write->answer == REDDO2D_READ) && (at < run.count);)
+    {
+        const SpineRun rest = {run.keys + at, run.count - at};
+        const SpineRun timed = {rest.keys, spine_run_shared(rest, 1)};
+        unsigned int rows = 0u;
+        const unsigned int timeline = spine_timeline_found(write, timed.keys[0].group, timed.keys[0].key, &rows);
+        if (timeline == REDDO2D_NONE)
+        {
+            return;
+        }
+        const char *const member = write->rules->rules[timeline].member;
+        const int direct = member[0] == '\0';
+        if (!direct && !open)
+        {
+            spine_write_opened(write, name, '{');
+            open = 1;
+        }
+        spine_write_opened(write, direct ? name : member, '[');
+        spine_keys_put(write, timed, timeline, rows);
+        spine_write_closed(write, ']');
+        at += timed.count;
+    }
+    if (open)
+    {
+        spine_write_closed(write, '}');
+    }
+}
+
+// The keys of the attachments, as an object of skins, each an object of `slot` records, each an object of attachments
+static void spine_attached_put(SpineWrite *write, SpineRun run)
+{
+    const Reddo2dKey *before = NULL;
+    for (unsigned int at = 0u; (write->answer == REDDO2D_READ) && (at < run.count);)
+    {
+        const SpineRun rest = {run.keys + at, run.count - at};
+        const SpineRun shared = {rest.keys, spine_run_shared(rest, 0)};
+        const Reddo2dKey *const key = shared.keys[0].key;
+        const int skinned = (before != NULL) && (before->skin == key->skin);
+        const int slotted = skinned && (before->target == key->target);
+        if ((before != NULL) && !slotted)
+        {
+            spine_write_closed(write, '}');
+        }
+        if ((before != NULL) && !skinned)
+        {
+            spine_write_closed(write, '}');
+        }
+        if (!skinned)
+        {
+            spine_write_opened(write, write->skeleton->skins[key->skin].name, '{');
+        }
+        if (!slotted)
+        {
+            spine_write_opened(write, write->slots[REDDO2D_SKELETON_INDEX(key->target)].name, '{');
+        }
+        spine_record_timelines(write, shared, key->name);
+        before = key;
+        at += shared.count;
+    }
+    spine_write_closed(write, '}');
+    spine_write_closed(write, '}');
+}
+
+// The keys of the draw order. The keys of one time are one key of Spine, with a place for each `slot` that moves
+static void spine_orders_put(SpineWrite *write, SpineRun run)
+{
+    unsigned int rows = 0u;
+    const unsigned int timeline = spine_timeline_found(write, SPINE_GROUP_ORDER, run.keys[0].key, &rows);
+    if (timeline == REDDO2D_NONE)
+    {
+        return;
+    }
+    for (unsigned int at = 0u; at < run.count;)
+    {
+        const double time = run.keys[at].key->time;
+        int open = 0;
+        spine_write_opened(write, NULL, '{');
+        spine_time_put(write, time);
+        for (; (at < run.count) && (run.keys[at].key->time == time); at += 1u)
+        {
+            const Reddo2dKey *const key = run.keys[at].key;
+            // a `slot` that moves by 0 stands where it is, and Spine gives it no place
+            if (key->value[0] == 0.0)
+            {
+                continue;
+            }
+            if (!open)
+            {
+                spine_write_opened(write, write->rules->rules[timeline].member, '[');
+                open = 1;
+            }
+            const SpineSource source = {
+                .value = key->value,
+                .given = 0xffffffffu,
+                .texts = {spine_key_named("target", write->slots[REDDO2D_SKELETON_INDEX(key->target)].name)}};
+            spine_write_opened(write, NULL, '{');
+            spine_write_rows(write, timeline + 1u, rows, &source);
+            spine_write_closed(write, '}');
+        }
+        if (open)
+        {
+            spine_write_closed(write, ']');
+        }
+        spine_write_closed(write, '}');
+    }
+}
+
+// The keys of the run `run`, all of the group `group`, as the member of the group
+static void spine_group_put(SpineWrite *write, unsigned int group, SpineRun run)
+{
+    const int listed = (group == SPINE_GROUP_ORDER) || (group == SPINE_GROUP_EVENTS);
+    spine_write_opened(write, s_groups[group], listed ? '[' : '{');
+    if (group == SPINE_GROUP_ORDER)
+    {
+        spine_orders_put(write, run);
+    }
+    else if (group == SPINE_GROUP_EVENTS)
+    {
+        unsigned int rows = 0u;
+        const unsigned int timeline = spine_timeline_found(write, group, run.keys[0].key, &rows);
+        spine_keys_put(write, (timeline == REDDO2D_NONE) ? (SpineRun){run.keys, 0u} : run, timeline, rows);
+    }
+    else if (group == SPINE_GROUP_ATTACHMENTS)
+    {
+        spine_attached_put(write, run);
+    }
+    else
+    {
+        for (unsigned int at = 0u; (write->answer == REDDO2D_READ) && (at < run.count);)
+        {
+            const SpineRun rest = {run.keys + at, run.count - at};
+            const SpineRun shared = {rest.keys, spine_run_shared(rest, 0)};
+            spine_record_timelines(write, shared, spine_target_name(write, group, shared.keys[0].key));
+            at += shared.count;
+        }
+    }
+    spine_write_closed(write, listed ? ']' : '}');
+}
+
+void spine_write_animations(SpineWrite *write, const CellOwner *owner)
+{
+    const Reddo2dSkeleton *const skeleton = write->skeleton;
+    const unsigned int record =
+        (skeleton->count.animations == 0u) ? REDDO2D_NONE : spine_write_record(write, "animation", NULL, NULL);
+    if ((record == REDDO2D_NONE) || (write->answer != REDDO2D_READ))
+    {
+        return;
+    }
+    unsigned int most = 0u;
+    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
+    {
+        most = (skeleton->animations[at].keys > most) ? skeleton->animations[at].keys : most;
+    }
+    // each key comes from a line of a text whose bytes an unsigned int holds, and thus the bytes of the cell fit a size
+    SpineSorted *const sorted =
+        (SpineSorted *)g_platform_guard->temporary_buf_alloc(((size_t)most * sizeof(SpineSorted)) + 8u, owner);
+    spine_write_refused(write, sorted == NULL, REDDO2D_NO_CELL);
+    if (sorted == NULL)
+    {
+        return;
+    }
+    spine_write_opened(write, write->rules->records[record].at, '{');
+    for (unsigned int at = 0u; (write->answer == REDDO2D_READ) && (at < skeleton->count.animations); at += 1u)
+    {
+        const Reddo2dAnimation *const animation = &skeleton->animations[at];
+        for (unsigned int place = 0u; place < animation->keys; place += 1u)
+        {
+            const Reddo2dKey *const key = &skeleton->keys[animation->first_key + place];
+            sorted[place] = (SpineSorted){.group = spine_group(skeleton, key), .place = place, .key = key};
+        }
+        spine_write_refused(write,
+                            statement_sorted(sorted, animation->keys, sizeof(SpineSorted), spine_sorted_order, owner) ==
+                                REDDO2D_NONE,
+                            REDDO2D_NO_CELL);
+        spine_write_opened(write, animation->name, '{');
+        for (unsigned int first = 0u; (write->answer == REDDO2D_READ) && (first < animation->keys);)
+        {
+            const unsigned int group = sorted[first].group;
+            unsigned int count = 1u;
+            while (((first + count) < animation->keys) && (sorted[first + count].group == group))
+            {
+                count += 1u;
+            }
+            spine_group_put(write, group, (SpineRun){&sorted[first], count});
+            first += count;
+        }
+        spine_write_closed(write, '}');
+    }
+    spine_write_closed(write, '}');
+    g_platform_guard->buf_release(sorted, owner);
+}

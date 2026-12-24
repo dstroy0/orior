@@ -1,0 +1,50 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// spine_write.h: the export of a skeleton of reddo2d as the JSON of Spine. The ruleset of a version of Spine gives each
+// member, each sign and each default of that version (rules.h, rulesets/spine4_2.rrs). The export walks the skeleton
+// and writes the rows of the ruleset (spine_write.c, spine_write_row.c, spine_write_animation.c).
+//
+// A name of a bone or a `slot` in Spine is one link, and it names one record. The export takes the last link of the
+// chain. Where two records have that link, each takes the link before it too, with a `-` between them
+#ifndef REDDO2D_SPINE_WRITE_H
+#define REDDO2D_SPINE_WRITE_H
+#include "../../platform/platform.h"
+#include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
+#include "rules.h"
+#include "skeleton.h"
+
+typedef struct Reddo2dSpineWriteCfg Reddo2dSpineWriteCfg;
+
+// The skeleton `skeleton_read` written onto `text_out` as the JSON of the version of `rules_read`. The names and the
+// order of the keys take cells of the temporary tier from `owner`, and give them back before the call returns. The
+// answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_UNKNOWN for a thing that the version does not hold, and for a key that the ruleset leaves open.
+// - REDDO2D_TWICE for two bones or two `slot` records whose whole chains give one name.
+// - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES.
+// - REDDO2D_WORD_COUNT for a path with no `lengths`, which Spine needs.
+// - REDDO2D_TOO_LARGE for a text past the bound of `text_out`, and REDDO2D_NO_CELL.
+//
+// The line of the refusal in the text of the skeleton goes into `line_out`, 0 for a refusal that names no line. A
+// refusal cuts `text_out` back to its size at the call
+unsigned int reddo2d_spine_written(const Reddo2dSpineWriteCfg *args);
+
+struct Reddo2dSpineWriteCfg
+{
+    const Reddo2dSkeleton *skeleton_read;
+    const Reddo2dRules *rules_read;
+    PlatformText *text_out;
+    const CellOwner *owner;
+    unsigned int *line_out;
+};
+
+typedef struct
+{
+    unsigned int (*written)(const Reddo2dSpineWriteCfg *args);
+} Reddo2dSpineWriteNs;
+EMBED_TABLE_LAYOUT(Reddo2dSpineWriteNs, written);
+EMBED_TABLE_STORAGE Reddo2dSpineWriteNs reddo2d_spine_write EMBED_UNUSED = {
+    .written = reddo2d_spine_written,
+};
+
+#endif

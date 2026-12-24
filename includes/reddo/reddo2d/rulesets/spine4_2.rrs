@@ -9,7 +9,8 @@ rrs 1
 # names.
 # `default` is the value that Spine takes where the member is absent, in the units of Spine. `from` names the member
 # whose value it takes instead. The export leaves out a value that is equal to that default. A row with no default
-# always goes out where the skeleton gives it.
+# goes out where the skeleton gives it, and one with `always true` goes out each time. A color goes out where the
+# skeleton gives it and it is not that default.
 #
 # `negate true` changes the sign of a number, or turns a truth round. Spine puts y up and turns counterclockwise, and
 # reddo2d puts y down and turns clockwise.
@@ -18,7 +19,8 @@ rrs 1
 # the number of Spine over the number of reddo2d.
 #
 # `timeline <member> <verb>` begins the rows of the keys of one timeline. The key of such a row is the place of the
-# value in the brackets of the key. `curves` is the count of the curves of a key.
+# value in the brackets of the key. `curves` is the count of the curves of a key. A member of `""` is a list of keys
+# with no member of its own.
 #
 # `err <key>` is a thing of reddo2d that changes the picture and that this version does not hold. `nop <key>` is a
 # thing that changes no picture. The export goes on without it.
@@ -26,6 +28,9 @@ ruleset spine4_2
 version 4.2
 
 record head at skeleton
+row spine version word
+row x x number default 0
+row y bottom number negate true default 0
 row width width number default 0
 row height height number default 0
 row fps fps number default 30
@@ -37,6 +42,8 @@ nop tag
 nop layered
 
 record bone at bones
+row name chain word
+row parent parent bone
 row x x number default 0
 row y y number negate true default 0
 row rotation rotation number negate true default 0
@@ -54,6 +61,8 @@ nop name
 nop select
 
 record slot at slots
+row name chain word
+row bone bone bone
 row color color color default ffffffff
 row dark dark dark
 row attachment attachment word
@@ -61,6 +70,7 @@ row blend blend word default normal
 row visible visible truth default true
 
 record ik at ik
+row name chain word
 row order order number default 0
 row skin skin truth default false
 row bones bones bones
@@ -73,6 +83,7 @@ row stretch stretch truth default false
 row uniform uniform truth default false
 
 record transform at transform
+row name chain word
 row order order number default 0
 row skin skin truth default false
 row bones bones bones
@@ -93,6 +104,7 @@ row local local truth default false
 row relative relative truth default false
 
 record path at path
+row name chain word
 row order order number default 0
 row skin skin truth default false
 row bones bones bones
@@ -108,6 +120,7 @@ row mixX mixX number default 1
 row mixY mixY number default 1
 
 record physics at physics
+row name chain word
 row order order number default 0
 row skin skin truth default false
 row bone bone bone
@@ -141,24 +154,28 @@ row audio audio text
 row volume volume number default 1
 row balance balance number default 0
 
-record attachment type region
+record attachment at attachments type region
+row type type word default region
 row path path word
 row x x number default 0
 row y y number negate true default 0
 row rotation rotation number negate true default 0
 row scaleX scaleX number default 1
 row scaleY scaleY number default 1
-row width width number
-row height height number
+row width width number always true
+row height height number always true
 row color color color default ffffffff
 err shape
 
-record attachment type boundingbox
+record attachment at attachments type boundingbox
+row type type word default region
 row color color color default 60f000ff
+row vertexCount count number always true
 list vertices vertices negate odd
 nop bind
 
-record attachment type mesh
+record attachment at attachments type mesh
+row type type word default region
 row path path word
 row width width number default 0
 row height height number default 0
@@ -174,7 +191,8 @@ nop rotation
 nop scaleX
 nop scaleY
 
-record attachment type linkedmesh
+record attachment at attachments type linkedmesh
+row type type word default region
 row path path word
 row parent parent word
 row skin skin word default default
@@ -183,28 +201,34 @@ row width width number default 0
 row height height number default 0
 row color color color default ffffffff
 
-record attachment type path
+record attachment at attachments type path
+row type type word default region
 row closed closed truth default false
 row constantSpeed constantSpeed truth default true
 row color color color default ff7f00ff
 list lengths lengths
+row vertexCount count number always true
 list vertices vertices negate odd
 nop bind
 
-record attachment type point
+record attachment at attachments type point
+row type type word default region
 row x x number default 0
 row y y number negate true default 0
 row rotation rotation number negate true default 0
 row color color color default f1f100ff
 
-record attachment type clipping
+record attachment at attachments type clipping
+row type type word default region
 row end end slot
 row color color color default ce3a3aff
+row vertexCount count number always true
 list vertices vertices negate odd
 nop bind
 
 # a skin, with the bones and the constraints that it names
 record skin at skins
+row name chain word
 row bones bones bones
 row ik ik names
 row transform transform names
@@ -217,6 +241,12 @@ row count count number
 row start start number default 1
 row digits digits number default 0
 row setup setup number default 0
+
+# an animation is the timelines below by their members, and each key has its time first and its curve last
+record animation at animations
+record key
+row time time number default 0
+row curve curve word
 
 record timelines at bones
 timeline rotate rotate curves 1
@@ -262,7 +292,7 @@ row light 0 dark
 row dark 1 dark
 
 record timelines at ik
-timeline mix mix curves 2
+timeline "" mix curves 2
 row mix 0 number default 1
 row softness 1 number default 0
 row bendPositive 2 truth negate true default true
@@ -270,7 +300,7 @@ row compress 3 truth default false
 row stretch 4 truth default false
 
 record timelines at transform
-timeline mix mix curves 6
+timeline "" mix curves 6
 row mixRotate 0 number default 1
 row mixX 1 number default 1
 row mixY 2 number from mixX
@@ -288,7 +318,8 @@ row mixRotate 0 number default 1
 row mixX 1 number default 1
 row mixY 2 number from mixX
 
-# a value that a key of `mix` leaves out is 1, and one of another timeline of a physics constraint is 0
+# A value that a key leaves out is 0. The readers of Spine 4.2 and 4.3 differ on it for `mix`, and so the row of
+# `mix` has no default and always goes out
 record timelines at physics
 timeline inertia inertia curves 1
 row value 0 number default 0
@@ -303,7 +334,7 @@ row value 0 number default 0
 timeline gravity gravity curves 1
 row value 0 number default 0
 timeline mix mix curves 1
-row value 0 number default 1
+row value 0 number
 timeline reset reset curves 0
 
 # The curve of a deform goes from 0 at its key to 1 at the next key. Its `vertices` begin at its `offset`, and the sign
@@ -324,7 +355,7 @@ row offset 0 number
 
 # a value that a key of an event leaves out is the value of its event, and so no row has a default
 record timelines at events
-timeline events event curves 0
+timeline "" event curves 0
 row name target word
 row int int number
 row float float number

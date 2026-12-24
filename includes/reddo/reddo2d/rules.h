@@ -7,7 +7,7 @@
 // The first line is `rrs 1`. A line that begins with `#` is a comment. Each other line is a statement of these:
 // - `ruleset <name>` and `version <version>`, before the first record.
 // - `record <name>` with `at <member>` and `type <word>`, each where the record has one.
-// - `row <member> <key> <kind>` with `negate true`, `default <value>` and `from <member>`.
+// - `row <member> <key> <kind>` with `negate true`, `default <value>`, `from <member>` and `always true`.
 // - `list <member> <key>` with `negate odd` and `scale <number>`.
 // - `timeline <member> <verb>` with `curves <count>`. The rows after it are the rows of its keys.
 // - `nop <key>` for a thing that changes no picture, and `err <key>` for a thing that the file cannot hold.
@@ -54,8 +54,9 @@ typedef struct Reddo2dRulesCfg Reddo2dRulesCfg;
 //
 // `defaulted` is 1 where the row gives a default. `fallback` is that default as a number, a truth or a color, and
 // `fallback_word` is its word. `from` is the member whose value the row takes in place of a default, empty for none.
-// `scale` is the number of the file over the number of reddo2d. `curves` is the count of the curves of a timeline. Last
-// is its line
+// `scale` is the number of the file over the number of reddo2d. `curves` is the count of the curves of a timeline.
+//
+// `always` is 1 for a row that goes out each time. Last is its line
 typedef struct
 {
     unsigned int statement;
@@ -63,6 +64,7 @@ typedef struct
     unsigned int negate;
     unsigned int defaulted;
     unsigned int curves;
+    unsigned int always;
     unsigned int line;
     double fallback;
     double scale;
