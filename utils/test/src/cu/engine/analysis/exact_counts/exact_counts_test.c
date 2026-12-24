@@ -5,7 +5,12 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/exact_counts/exact_counts.h"
 
-const unsigned long long g_program_pool_bytes = 1ULL << 30;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30;
+}
 
 static unsigned int s_failed;
 static unsigned int s_checks;

@@ -437,7 +437,12 @@ const char *source_name(Source source)
 } // namespace
 
 /** @brief The pool of the program: room for the tracks, the envelope and the transform of 2^22 samples, and more. */
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 29u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 29u;
+}
 
 int program_main(int argc, char **argv)
 {

@@ -41,7 +41,12 @@
 
 // The pool of the program. It holds the listing, the vendor's instruction set and the classes of the set. The classes
 // of the largest set, sm_90's, do not fit in the pool of 64 MB that a program gets by default
-const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // the operation key, the low word's bits 0 to 11
 #define SEED_KEY_BITS 12u

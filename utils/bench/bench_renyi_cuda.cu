@@ -30,7 +30,10 @@
  * @brief The pool of the device. It holds the 32-bit window of four gigabytes, and the byte, word and leading zero
  *        windows beside it.
  */
-extern "C" const unsigned long long g_device_pool_bytes = (4ULL << 30u) + (64ULL << 20u);
+extern "C" unsigned long long device_pool_bytes(void)
+{
+    return (4ULL << 30u) + (64ULL << 20u);
+}
 
 namespace
 {

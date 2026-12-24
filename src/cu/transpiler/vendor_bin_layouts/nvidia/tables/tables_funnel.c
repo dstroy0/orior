@@ -14,7 +14,12 @@
 
 // The pool of the program. The capture goes whole into one cell, and a capture of one architecture passes 130 MB. The
 // instruction set grows beside it to a few MB
-const unsigned long long g_program_pool_bytes = 1ULL << 29u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 29u;
+}
 
 // a table written whole through the run's writer
 static int tables_file_written(const char *path, const TablesText *text)

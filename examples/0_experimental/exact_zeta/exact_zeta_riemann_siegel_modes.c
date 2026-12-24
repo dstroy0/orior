@@ -3179,7 +3179,12 @@ static embed_i64 argument_or(int argument_count, char **arguments, int at, embed
 
 // The pool of the program, the most that the platform places. Its cells of exact integers grow with the count of the
 // run, and they pass the 64 MB default
-const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31u;
+}
 
 /**
  * @brief States the constants of a mode over cells to the last: pi, and ln n for each n to last + 1, at the work

@@ -29,7 +29,12 @@
 #define NOISE_TEST_ANSWER_BYTES 65536u
 
 // the pool of the test, for its volumes and its answers
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // the seeded words that the volumes draw from
 static unsigned int s_seed = 0x5BD1E995u;

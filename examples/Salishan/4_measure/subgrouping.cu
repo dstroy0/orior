@@ -62,7 +62,12 @@
 #include "record_stages.h"
 
 // the pool of the host: the counts of every shuffle of every pair take a whole number each
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31u;
+}
 
 // an absent entry of the table of pairs
 #define GROUP_ABSENT (~0ULL)

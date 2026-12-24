@@ -21,7 +21,12 @@
 #define OBJECTS_TEST_CASES 4u
 
 // the pool of the test, for its residuals, its bodies and its labels
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 // the seeded words that each case draws its blobs from
 static unsigned int s_seed = 0x27D4EB2Fu;

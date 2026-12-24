@@ -1434,7 +1434,12 @@ static int main_machine(const char *binary, embed_i64 first, embed_i64 last, emb
 
 // The pool of the program, in banks of MMgr. Its cells of exact integers grow with the count of the run, past 1.8 GB
 // for three cells. Each cell is at max 2^31 bytes
-const unsigned long long g_program_pool_bytes = 1ULL << 34u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 34u;
+}
 
 int program_main(int argument_count, char **arguments)
 {

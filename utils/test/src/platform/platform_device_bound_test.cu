@@ -31,10 +31,18 @@
 #define BOUND_TEST_KEPT 0xA5u
 
 // the bound of each wait of the program, 200 ms
-extern "C" const unsigned long long g_device_wait_ns = 200000000ULL;
+extern "C" unsigned long long device_wait_ns(void)
+{
+    return 200000000ULL;
+}
 
 // the pool of the host: the two host copies of the crossing, with room beside them
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 
 // one thread: it waits for BOUND_TEST_CYCLES, then writes the pattern into the cell
 PLATFORM_DEVICE_KERNEL(bound_test_held, unsigned char *cell)

@@ -13,7 +13,12 @@
 #define KCR_BYTES_CHECK_PLACE platform_place_g_program_owner
 
 // The pool of the check: the file, its codes and its decode, each up to a file of 300 MiB, and the work of the coder
-const unsigned long long g_program_pool_bytes = 1ULL << 30;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30;
+}
 
 // The cells of one check: the file, the codes of its blocks, the blocks decoded back and the work of the coder. Each
 // lives for the call of program_main, and it gives each back before it returns. Thus each is on the temporary tier

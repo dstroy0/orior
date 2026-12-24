@@ -58,7 +58,12 @@
 #include "record_stages.h"
 
 // the pool of the host: the counts of every relation, run and language take a whole number each
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31u;
+}
 
 // the relations counted, in the order of their lanes
 #define SUFFIX_PAIRS 0u

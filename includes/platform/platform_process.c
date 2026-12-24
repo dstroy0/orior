@@ -11,16 +11,13 @@
 #include "posix/posix_kernel.h"
 #endif
 
-// the bytes of the pool where the program declares none, the fewest that the platform places
-EMBED_WEAK_ZERO(const unsigned long long, g_program_pool_bytes)
-
-// the bytes of the pool where the program defines no call of its own: its constant
+// the bytes of the pool where the program defines no call of its own: 0, the fewest that the platform places
 EMBED_WEAK_DEFAULT(program_pool_bytes)
 EMBED_WEAK unsigned long long EMBED_WEAK_NAME(program_pool_bytes)(int count, char **words)
 {
     (void)count;
     (void)words;
-    return g_program_pool_bytes;
+    return 0ULL;
 }
 
 // The process stage around program_main: the pool placed, the words of the command line read, and the stage ended.

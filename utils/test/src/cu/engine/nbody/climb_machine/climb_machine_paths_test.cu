@@ -43,7 +43,12 @@ static const int CLIMB_TEST_DRIFT[3] = {1, 2, -2};
 #define CLIMB_TEST_ANSWER_BYTES (1ULL << 20u)
 
 // the pool of the test, for its frames and its answers
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // the seeded words that the frames draw their blobs from
 static unsigned int s_seed = 0x2F6B1C3Du;

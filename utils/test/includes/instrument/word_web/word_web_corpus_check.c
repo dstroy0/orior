@@ -15,7 +15,14 @@
 
 // The largest language (2013_Nater) makes 2,470,016 pairs before the count, and the pairs and the room of their sort
 // take 79,040,512 bytes
-const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+static const unsigned long long s_pool_bytes = 1ULL << 30u;
+
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return s_pool_bytes;
+}
 
 static const char *const s_type_names[WORD_WEB_TYPES] = {"concept", "context", "shape"};
 
@@ -106,7 +113,7 @@ static unsigned int check_rows(const unsigned char *bytes, unsigned long long si
 
 int program_main(int argc, char **argv)
 {
-    if ((argc != 3) || !platform_open(g_program_pool_bytes))
+    if ((argc != 3) || !platform_open(s_pool_bytes))
     {
         return 2;
     }

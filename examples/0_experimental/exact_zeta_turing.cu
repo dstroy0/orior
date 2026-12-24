@@ -5316,11 +5316,19 @@ static int turing_line(PlatformFile *in, char *line)
 }
 
 // The pool of the program. The record programs of a cell compile with temporary cells past 72 MB
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 // The pool of the device. The record programs, the code generator of the device and the parts of each run take their
 // cells from it
-extern "C" const unsigned long long g_device_pool_bytes = 2ULL << 30u;
+extern "C" unsigned long long device_pool_bytes(void)
+{
+    return 2ULL << 30u;
+}
 
 int program_main(int count, char **arguments)
 {

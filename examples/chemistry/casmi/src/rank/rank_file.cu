@@ -126,7 +126,7 @@ int rank_cells_refused(SimResults *results)
         return 0;
     }
     rank_line_decimal(results, "  the pool did not meet ", (unsigned long long)s_rank_refused);
-    mmgr_line_put(&results->line, " cells of the ranker: run with a larger g_program_pool_bytes");
+    mmgr_line_put(&results->line, " cells of the ranker: run with a larger program_pool_bytes");
     rank_line_end(results);
     return 1;
 }

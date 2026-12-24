@@ -22,7 +22,12 @@ static const unsigned long long FLATTEN_TEST_EXTENTS[FLATTEN_TEST_SAMPLES][4] = 
 #define FLATTEN_TEST_PATH 512u
 
 // the pool of the test, for its samples and the flatten
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // the seeded words that the samples draw from
 static unsigned int s_seed = 0x510E527Fu;

@@ -3407,7 +3407,7 @@ The pool of the program is 256 MB and holds no round.
 \item The budget weighs located plus declared bytes against the recorded peak. A job that declares 0 asks the ledger for nothing. Thus it is never over budget.
 \end{itemize}
 
-\textbf{The device stack is the program's.} \texttt{g\_\allowbreak{}device\_\allowbreak{}stack\_\allowbreak{}bytes} sets the stack of each device thread, and 0 reads as \texttt{PLATFORM\_\allowbreak{}DEVICE\_\allowbreak{}STACK\_\allowbreak{}BYTES}, 64 KB. The carrier declares 2048 bytes: its question code makes no calls.
+\textbf{The device stack is the program's.} \texttt{device\_\allowbreak{}stack\_\allowbreak{}bytes()} sets the stack of each device thread, and 0 reads as \texttt{PLATFORM\_\allowbreak{}DEVICE\_\allowbreak{}STACK\_\allowbreak{}BYTES}, 64 KB. The carrier declares 2048 bytes: its question code makes no calls.
 
 \begin{itemize}
 \item \textbf{Built.} \texttt{test\_\allowbreak{}refused} (three cases), \texttt{tessera\_\allowbreak{}job\_\allowbreak{}test} section 5, \texttt{tessera\_\allowbreak{}frame\_\allowbreak{}test} type 22 and \texttt{test\_\allowbreak{}budget} “holding”. \texttt{harness.\allowbreak{}py run daemon} passes, 43 checks.

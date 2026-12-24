@@ -21,7 +21,12 @@
 #define CLOSE_TEST_CYCLES 1500000000LL
 #define CLOSE_TEST_LEAST_NS 300000000ULL
 
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 
 static unsigned long long s_launched_ns;
 

@@ -21,7 +21,12 @@
 #define BOX_TEST_COUNTS (BOX_TEST_BODIES * BOX_TEST_WINDOWS * ENGINE_HISTORY_BITS)
 
 // the pool of the test, for its history and its counts
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 
 // the seeded words that the history and the boxes draw from
 static unsigned int s_seed = 0xBB67AE85u;

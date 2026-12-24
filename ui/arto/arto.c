@@ -41,7 +41,7 @@
 
 // The pool where no -M names one. A crystal holds a whole sample in memory while it codes, and the pool takes its
 // pages only as the program touches them
-const unsigned long long g_program_pool_bytes = 1ULL << 33;
+static const unsigned long long s_pool_bytes = 1ULL << 33;
 
 #define ARTO_LINE_BYTES 4096u
 
@@ -329,7 +329,7 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
 unsigned long long program_pool_bytes(int count, char **words)
 {
     ArtoArgs args;
-    return (arto_parsed(count, words, &args) && (args.memory != 0ULL)) ? args.memory : g_program_pool_bytes;
+    return (arto_parsed(count, words, &args) && (args.memory != 0ULL)) ? args.memory : s_pool_bytes;
 }
 
 // `path` with `suffix` after it, into `out`. 0 where it does not fit
@@ -1157,7 +1157,7 @@ int program_main(int argc, char **argv)
     // The budget of the run, and the pool of the device at it where the program reaches one. With no -M and no
     // device, the budget is the host's pool. A source past it thus goes into tiles
     args.memory = entry_memory_budget(args.memory);
-    args.memory = (args.memory != 0ULL) ? args.memory : g_program_pool_bytes;
+    args.memory = (args.memory != 0ULL) ? args.memory : s_pool_bytes;
     int failed = 0;
     krep_disk_sealing(args.sealed);
     if (args.mode == ARTO_COMPRESS)

@@ -1129,7 +1129,12 @@ static void run_domain(void)
  * @brief The pool of the program. Two operands of a billion digits take half a gigabyte, and the three arrays of their
  *        product a gigabyte and a half. Room goes beside them.
  */
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 33u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 33u;
+}
 
 int program_main(int argc, char **argv)
 {

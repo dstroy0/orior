@@ -12,7 +12,12 @@
 #include "memoria_operor/memoria_operor.h"
 
 // the pool of the test, for its volume and its history
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 // the count of the checks, and one check, printed as it passes or fails
 static unsigned int s_checks = 0u;
 

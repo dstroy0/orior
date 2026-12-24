@@ -2306,7 +2306,7 @@ The pool of the program is 256 MB and holds no round.
 - A job in the queue carries a sweep deadline. Each sweep reads every device again. Thus room that a process outside the ledger frees admits the job within one sweep.
 - The budget weighs located plus declared bytes against the recorded peak. A job that declares 0 asks the ledger for nothing. Thus it is never over budget.
 
-**The device stack is the program's.** `g_device_stack_bytes` sets the stack of each device thread, and 0 reads as `PLATFORM_DEVICE_STACK_BYTES`, 64 KB. The carrier declares 2048 bytes: its question code makes no calls.
+**The device stack is the program's.** `device_stack_bytes()` sets the stack of each device thread, and 0 reads as `PLATFORM_DEVICE_STACK_BYTES`, 64 KB. The carrier declares 2048 bytes: its question code makes no calls.
 
 - **Built.** `test_refused` (three cases), `tessera_job_test` section 5, `tessera_frame_test` type 22 and `test_budget` "holding". `harness.py run daemon` passes, 43 checks.
 - **Measured** on the RTX 3070: the ledger refuses at once a job that declares twice the device. It needs 17178558464 bytes, and the device can give 3617873920, after 1108 us.

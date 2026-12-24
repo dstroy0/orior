@@ -14,7 +14,14 @@
 #include "core_radius_weights.h"
 
 // the bytes of the pool: four sets of orders to the reach, at 1 KB a rational, and the cells their rule takes
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+static const unsigned long long s_pool_bytes = 1ULL << 31u;
+
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return s_pool_bytes;
+}
 
 // an empty sequence, with no cell
 #define CORE_RADIUS_NONE {NULL, 0u, 0u}
@@ -1657,7 +1664,7 @@ int program_main(int count, char **arguments)
     if (core_radius_unmet())
     {
         mmgr_line_put(&results.line,
-                      "  the pool did not meet a cell of the weights: run with a larger g_program_pool_bytes\n");
+                      "  the pool did not meet a cell of the weights: run with a larger program_pool_bytes\n");
     }
     const int conditions_met =
         !run_cfg_short() && !record_short() && (g_sim_rational_wide == 0) && !core_radius_unmet();

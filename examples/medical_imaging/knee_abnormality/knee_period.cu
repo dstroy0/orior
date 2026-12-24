@@ -46,7 +46,12 @@
 // The cells of the process. The archive's central directory takes 233,481,234 bytes by itself. Beside it, one series
 // holds its member span, its lanes, its coefficients and its side bytes, near 1 GiB at the largest. The archive does
 // not open in the 64 MiB of the default
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 32u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 32u;
+}
 
 #define KNEE_GRACE_MICROSECONDS 2000000ULL
 #define KNEE_SWEEP_MICROSECONDS 20000ULL

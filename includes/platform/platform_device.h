@@ -14,7 +14,7 @@
 #include "embed_compiler_directives.h"
 
 // The bytes of the pool of the device where the program declares none. A program that needs more defines
-// g_device_pool_bytes, as it defines g_program_pool_bytes for the pool of the host
+// device_pool_bytes(), as it defines program_pool_bytes for the pool of the host
 #ifndef PLATFORM_DEVICE_POOL_BYTES
 #define PLATFORM_DEVICE_POOL_BYTES (256ULL << 20u)
 #endif
@@ -37,7 +37,7 @@ extern "C"
 
     // The bytes of the pool of the device that the process declares, before the first job. A process that loads a
     // library calls it, as it calls platform_open for the pool of the host. The process cannot replace the
-    // g_device_pool_bytes of the library. The bytes declared here come before g_device_pool_bytes. 1, or 0 where the
+    // device_pool_bytes of the library. The bytes declared here come before device_pool_bytes. 1, or 0 where the
     // pool already holds its memory and the call changes nothing
     PLATFORM_DEVICE_EXPORT int platform_device_pool_declared(unsigned long long bytes);
 
@@ -47,7 +47,7 @@ extern "C"
     //
     // A grid copies the bytes on the device with memor.cpy, or fills them with memor.set. The host waits for each grid
     // on the done word, which the last block of the grid stores. A call that waits returns 0 where the wait passes
-    // g_device_wait_ns, an hour where the program declares none.
+    // device_wait_ns(), an hour where the program declares none.
 
     // A cell of `bytes` from the pool of the device, every byte 0, counted to the owner at `place`. An ephemeral cell
     // is on the temporary tier, and any other cell is on the persistent tier. The address goes in `*cell`. 1, or 0
@@ -482,17 +482,17 @@ extern "C"
     PLATFORM_DEVICE_EXPORT int platform_device_facts_read(PlatformDeviceFacts *facts);
 
     // The bytes of the pool of the device that the program declares, or 0 for PLATFORM_DEVICE_POOL_BYTES. The platform
-    // gives a default of 0, and a definition in the program replaces it
-    extern const unsigned long long g_device_pool_bytes;
+    // gives a default of 0, and a call of the program replaces it
+    unsigned long long device_pool_bytes(void);
 
     // The bytes of the stack of each device thread that the program declares, or 0 for PLATFORM_DEVICE_STACK_BYTES.
     // The system keeps that stack for every thread that the part holds at once. A launch of a wider frame raises it
-    // for that launch. The platform gives a default of 0, and a definition in the program replaces it
-    extern const unsigned long long g_device_stack_bytes;
+    // for that launch. The platform gives a default of 0, and a call of the program replaces it
+    unsigned long long device_stack_bytes(void);
 
     // The nanoseconds that a wait for the device lasts at max that the program declares, or 0 for an hour. The
-    // platform gives a default of 0, and a definition in the program replaces it
-    extern const unsigned long long g_device_wait_ns;
+    // platform gives a default of 0, and a call of the program replaces it
+    unsigned long long device_wait_ns(void);
 
     // The memory of the pool of the device, which the platform takes from the system one time for the life of the
     // program. The pool of the host comes the same way. The host calls it before the first kernel that opens the pool,
@@ -505,7 +505,7 @@ extern "C"
     // wait. 1, or 0 where the pool refuses
     int platform_device_grid_begun(unsigned int wanted, unsigned int threads, unsigned int *blocks);
 
-    // The stack of each device thread back to the bytes that the program declares (g_device_stack_bytes), where a
+    // The stack of each device thread back to the bytes that the program declares (device_stack_bytes()), where a
     // launch of a wider frame raised it.
     // The stack is part of the memory that the platform takes from the system, and the call gives the rest back. 1, or
     // 0 where the system refuses

@@ -11,7 +11,12 @@
 #include "../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
-const unsigned long long g_program_pool_bytes = 1ULL << 27u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 27u;
+}
 
 #define PERIOD_HOST_TEST_DRAWS 8ULL
 

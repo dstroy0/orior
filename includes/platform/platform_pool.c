@@ -496,7 +496,7 @@ unsigned long long platform_line_out_put(const char *bytes, unsigned long long l
 }
 
 // a note on the error stream that the pool did not meet a cell. It names the bytes of the cell, its tier, and the bytes
-// of the pool. A program that needs more defines g_program_pool_bytes
+// of the pool. A program that needs more defines program_pool_bytes
 // MMgr tells the port of each give or growth that names an owner other than the cell's. The cell stays taken. The note
 // names both owners, and a reader then finds the give in the wrong place
 void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
@@ -531,7 +531,7 @@ static void platform_cell_refused(unsigned long long bytes, int tier, const Cell
     mmgr_line_put(&line, owner->name);
     mmgr_line_put(&line, ", with ");
     mmgr_line_decimal(&line, g_platform_guard->buf_available(), 1u);
-    mmgr_line_put(&line, " bytes between the tiers; a program that needs more defines g_program_pool_bytes\n");
+    mmgr_line_put(&line, " bytes between the tiers; a program that needs more defines program_pool_bytes\n");
     mmgr_line_put(&line, "    asked from");
     platform_stack_put(&line);
     mmgr_line_ch(&line, '\n');

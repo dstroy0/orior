@@ -215,7 +215,12 @@ static OriorExactStatus ladder_long(const OriorExactInteger *left, const OriorEx
 
 // the pool that the work of the exact integers comes from. At the widest width a value is 512 KiB, and the work of one
 // product holds several values
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 int program_main(int argc, char **argv)
 {

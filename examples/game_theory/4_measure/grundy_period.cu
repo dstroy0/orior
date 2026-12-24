@@ -73,7 +73,12 @@ typedef struct
 } GrundyDevice;
 
 /** @brief The pool of the program. The detector takes two host cells of 51200000 bytes for its lanes. */
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 /**
  * @brief Runs the sweep.

@@ -37,7 +37,12 @@
 
 // The largest photograph measured, 7216 x 5412, holds its samples, the tower's copy and two outputs: about 630 MB.
 // The pool takes its pages as the program touches them
-const unsigned long long g_program_pool_bytes = 1ULL << 31;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31;
+}
 
 typedef struct
 {

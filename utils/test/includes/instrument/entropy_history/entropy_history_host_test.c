@@ -11,7 +11,14 @@
 #include "entropy_history_case.h"
 #include "memoria_operor/memoria_operor.h"
 
-const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+static const unsigned long long s_pool_bytes = 1ULL << 26u;
+
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return s_pool_bytes;
+}
 
 typedef struct
 {
@@ -57,7 +64,7 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    if (!platform_open(g_program_pool_bytes))
+    if (!platform_open(s_pool_bytes))
     {
         return 2;
     }

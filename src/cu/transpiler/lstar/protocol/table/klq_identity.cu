@@ -58,7 +58,12 @@
 
 // The pool the identity asks for: the slice's windows, one cell of about 300 MB on the temporary tier, and every pair's
 // question beside them
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 // The carrier's words: `words` from `first` on. The words end at a NULL, since `words` is the process's argv
 static const char *const *carrier_words(char **words, int first)

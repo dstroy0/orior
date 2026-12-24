@@ -254,12 +254,20 @@ static CubinRunClocks s_clocks;
 
 // The pool of the program. It holds the vendor's tables for the gate on the persistent tier, about 20 MB for sm_86. It
 // also holds the cells of a round. The default pool of 64 MiB does not hold them together
-const unsigned long long g_program_pool_bytes = 1ULL << 27u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 27u;
+}
 
 // The stack of each device thread of the carrier. The system keeps it for every thread that the part holds at once.
 // The code of a question has no calls, and the widest frame of the platform, that of cellul.find, takes 1344 bytes on
 // sm_86. Thus 2 KiB keeps the carrier near 140 MiB of stack on sm_86, and carriers on standby fit beside it
-const unsigned long long g_device_stack_bytes = 2048ULL;
+unsigned long long device_stack_bytes(void)
+{
+    return 2048ULL;
+}
 
 // the names of the gated list and of the lessons, empty where the words name none
 static char s_gated_name[CUBIN_RUN_INPUT_NAME];

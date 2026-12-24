@@ -225,7 +225,12 @@ static VerbaLinea s_displayed;
 
 // The pool of the program. A k-file keeps one place for each record and one span for each text. Its bytes stay where
 // the run or the map holds them. The places of the record of a part pass the default pool
-const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 int program_main(int count, char **words)
 {

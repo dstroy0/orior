@@ -39,7 +39,12 @@
 #include "verba_scribo/verba_scribo.h"
 
 // The pool of the check. A part's record opens over its file, and its tables take less than the file
-const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

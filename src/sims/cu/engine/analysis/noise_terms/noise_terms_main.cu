@@ -8,7 +8,12 @@
 
 // The pool of the program. The scene's lanes are 96 MiB. The drawn scene, the bias scene and the detector's cells
 // each take as much again. A program that defines no pool gets 64 MiB
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 static const unsigned long long TERMS_FLAT_LIGHT[TERMS_FLAT_LIGHTS] = {100ULL, 200ULL, 400ULL};
 

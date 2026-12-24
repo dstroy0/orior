@@ -1215,7 +1215,12 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
 }
 
 // The pool of the program. A window of 1000000 places keeps seven exact integers a place, which is more than 1 GB
-const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31u;
+}
 
 int program_main(int argument_count, char **arguments)
 {

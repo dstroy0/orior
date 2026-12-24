@@ -10,7 +10,12 @@
 
 // The pool. Each of the host's workers holds the tables of its rewrite. They are at the room of the run's token budget,
 // or at OMEGA_TERM_MAX where the run has none
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31u;
+}
 
 // a term from its code into `term`, for the checks below
 static void omega_term(const char *code, OmegaTokens *term)

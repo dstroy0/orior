@@ -78,7 +78,12 @@ extern "C" const char __ehdr_start = 0;
 
 // The pool the engine asks for: the stick and nvcc's listing, each in one cell. Then the tables of the largest kernel,
 // each one cell at its count
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // the most rounds of the read of the stick
 #define STICK_ROUNDS 4u

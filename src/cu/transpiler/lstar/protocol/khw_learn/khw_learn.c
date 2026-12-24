@@ -273,7 +273,12 @@ static unsigned int s_frame_word[FRAME_CASES][2];
 // The pool of the program. A round of questions and its rows are static tables at their bounds, and the pool holds none
 // of them. The record of the part keeps one place for each record, and its bytes stay where the run holds them. The
 // records that each pass writes grow on the movable tier
-const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // the passes of the program, which program_main runs. The result is the exit code of the program
 static int khw_learn_run(int count, char **word)

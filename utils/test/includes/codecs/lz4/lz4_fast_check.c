@@ -13,7 +13,12 @@
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
-const unsigned long long g_program_pool_bytes = 1ULL << 28;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28;
+}
 
 #define CHECK_PATH 1024u
 #define CHECK_INPUTS 64u

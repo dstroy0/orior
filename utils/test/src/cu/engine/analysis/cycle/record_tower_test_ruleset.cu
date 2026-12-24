@@ -7,10 +7,15 @@
 
 // The pool of the test. The code generator writes the PTX lane of a program of three thousand steps into a text of
 // megabytes. While that text lasts, its claims take a cell of up to 16 MiB on the temporary tier
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
-// t, z, y and x: a line of 64, a cube of 4, blocks with odd extents on every axis, a block on all four axes, and one
-// sample, which no level lifts
+// t, z, y and x: a line of 64, a cube of 4, and blocks with odd extents on every axis. Then a block on all four axes,
+// and one sample, which no level lifts
 static constexpr unsigned long long s_tower_test_extent[TOWER_TEST_BLOCKS][4] = {
     {1ULL, 1ULL, 1ULL, 64ULL}, {1ULL, 4ULL, 4ULL, 4ULL}, {2ULL, 3ULL, 4ULL, 4ULL}, {1ULL, 3ULL, 5ULL, 7ULL},
     {3ULL, 1ULL, 2ULL, 9ULL},  {2ULL, 2ULL, 2ULL, 2ULL}, {1ULL, 1ULL, 1ULL, 1ULL}};

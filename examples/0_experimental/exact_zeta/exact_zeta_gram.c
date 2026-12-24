@@ -218,7 +218,12 @@ static void print_list(const OriorExactInteger *values, size_t count, PlatformFi
 }
 
 // The pool of the program. Its cells of exact integers grow with the count of the run, and they pass the 64 MB default
-const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 int program_main(int argument_count, char **arguments)
 {

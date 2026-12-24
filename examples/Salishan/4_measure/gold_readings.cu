@@ -65,7 +65,12 @@
 #include "../../../includes/platform/platform_device.h"
 
 // the pool of the host: the pair tables, a cell of GOLD_CELLS counts each, and the distance stage's records
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31u;
+}
 
 #define GOLD_CELLS 65536u
 

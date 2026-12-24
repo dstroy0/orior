@@ -5225,11 +5225,19 @@ static void scaled_inputs_released(ScaledCell *cell)
 
 // The pool of the program, in banks of MMgr. It holds the steps and fields of each stage's program on the persistent
 // tier. It also holds the temporary cells of the record compiler, past 64 MB for a cell. Each cell is at max 2^31 bytes
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 32u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 32u;
+}
 
 // The pool of the device. The record programs, the code generator of the device and the parts of each sweep take
 // their cells from it
-extern "C" const unsigned long long g_device_pool_bytes = 2ULL << 30u;
+extern "C" unsigned long long device_pool_bytes(void)
+{
+    return 2ULL << 30u;
+}
 
 int program_main(int count, char **arguments)
 {

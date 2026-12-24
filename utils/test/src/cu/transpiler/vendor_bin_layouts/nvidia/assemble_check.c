@@ -19,7 +19,12 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 
 // two learned forms of sm_86: an add with whole register fields, and the read of the block's index with its
 // destination in the one bit 18

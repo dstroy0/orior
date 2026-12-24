@@ -229,7 +229,12 @@ static long long s_boundary_inverse_matrix[BOUNDARY_TEST_SAMPLES][BOUNDARY_TEST_
 
 // The pool of the test. The counted tower runs 2^20 lanes, and their atoms and their two copies of the records take
 // persistent cells of up to 16 MiB each
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 // The redundant residue code on the boundary ("Redundancy" in two_crystals' Open). T is n to n and every crystal is
 // legal. A corrupted crystal is another crystal, and T^-1 returns other samples with no sign of it. The code carries

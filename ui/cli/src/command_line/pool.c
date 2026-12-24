@@ -99,7 +99,12 @@ void pool_reported(const char *name, const VerbaLinea *report)
 
 // The pool that the entry of the platform places before program_main: POOL_BYTES whole, the regions of the
 // temporary tier among them. The open of pool_made then finds it placed
-const unsigned long long g_program_pool_bytes = POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+}
 
 // the max bytes of orior's settings that the budget's read takes
 #define CLI_POOL_BUDGET_SETTINGS (1u << 20u)

@@ -38,7 +38,10 @@
 
 // The pool of the device that the test defines, twice the default. The test takes one cell of the whole default, and
 // the pool's own records need room beside that cell
-extern "C" const unsigned long long g_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
+extern "C" unsigned long long device_pool_bytes(void)
+{
+    return 2ULL * PLATFORM_DEVICE_POOL_BYTES;
+}
 
 static unsigned long long s_job_checks = 0ULL;
 static unsigned long long s_job_failed = 0ULL;

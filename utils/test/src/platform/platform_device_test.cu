@@ -47,10 +47,20 @@
 
 // The pool of the device that the program defines, twice the default. The process declares more before the first take,
 // and the persistent tier must then offer more than this holds
-extern "C" const unsigned long long g_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
+static const unsigned long long s_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
+
+extern "C" unsigned long long device_pool_bytes(void)
+{
+    return s_device_pool_bytes;
+}
 
 // the pool of the host: the two host copies of the crossing case, with room beside them
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // What the kernels found, which the host crosses out after the last of them ends, and the state that they share
 typedef struct
@@ -319,7 +329,7 @@ int program_main(int argc, char **argv)
     (void)argv;
     // the hook of the test goes in before the device opens, so that the hook of the device runs before it
     const int hooked = platform_at_close(device_test_closed);
-    // The process declares three times the default, past the twice of g_device_pool_bytes. The memory of the pool then
+    // The process declares three times the default, past the twice of s_device_pool_bytes. The memory of the pool then
     // comes from the system before the first kernel opens the pool, and a later declaration changes nothing
     const int declared = platform_device_pool_declared(3ULL * PLATFORM_DEVICE_POOL_BYTES);
     const int stored = platform_device_storage_taken();
@@ -350,7 +360,7 @@ int program_main(int argc, char **argv)
     unsigned int failed = device_test_check((unsigned int)hooked, "the hook of the test is in place for the close");
     failed += device_test_check((unsigned int)stored, "the memory of the pool comes from the system");
     failed += device_test_check((unsigned int)(declared && (record.before > 2ULL * PLATFORM_DEVICE_POOL_BYTES)),
-                                "the pool holds the bytes that the process declares, past g_device_pool_bytes");
+                                "the pool holds the bytes that the process declares, past device_pool_bytes");
     failed += device_test_check((unsigned int)(declared_late == 0), "a declaration after the take is refused");
     failed += device_test_check((unsigned int)record_taken, "the host takes a cell of the pool for the record");
     failed += device_test_check((unsigned int)ran, "the three kernels ran and the record crossed out");

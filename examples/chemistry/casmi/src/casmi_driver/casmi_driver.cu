@@ -12,11 +12,19 @@
 
 // The pool of the host, over the banks of MMgr. The ranker keeps the whole set in it, and the m/z and the intensities
 // of the full train file take 6.4 GB of it
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 34u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 34u;
+}
 
 // The pool of the device. The sweeps, the match chunks and their sorts take their cells from it. The stack of each
 // device thread takes 4.4 GB of an 8 GB device first, and the pool fits in what stays
-extern "C" const unsigned long long g_device_pool_bytes = 1536ULL << 20u;
+extern "C" unsigned long long device_pool_bytes(void)
+{
+    return 1536ULL << 20u;
+}
 
 int program_main(int count, char **arguments)
 {

@@ -19,7 +19,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 // the pool of the run, as the pool of arto where no -M names one. It takes its pages only as the program touches them
-const unsigned long long g_program_pool_bytes = 1ULL << 33;
+static const unsigned long long s_pool_bytes = 1ULL << 33;
 
 #define KCR_GROWTH_PLACE platform_place_g_program_owner
 #define KCR_GROWTH_LINE_BYTES 2048u
@@ -29,7 +29,7 @@ unsigned long long program_pool_bytes(int count, char **words)
 {
     (void)count;
     (void)words;
-    return g_program_pool_bytes;
+    return s_pool_bytes;
 }
 
 static void kcr_growth_said(VerbaLinea *line)

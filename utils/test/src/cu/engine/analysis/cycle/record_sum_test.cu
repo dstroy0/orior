@@ -33,7 +33,12 @@
 #define SUM_TEST_LANES (1ULL << 22u)
 
 // the pool of the test. The sweep of 2^22 lanes takes a cell of 208 MiB on the temporary tier
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 // the runs the program's lanes are cut into
 #define SUM_TEST_RUN (1ULL << 16u)

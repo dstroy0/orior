@@ -13,7 +13,12 @@ static const unsigned long long s_plane_widths[PLANE_WIDTHS] = {7ULL,   16ULL,  
 
 // The pool. The largest picture of the rings is 4105 pixels a side at 13 rings. It takes two counts of eight bytes
 // and one shade a pixel, about 300 MB, and also the file that holds it
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 // the shapes: the rows of each width, the tower, the disc by rows and by rings, the spiral and the twindragon
 #define PLANE_EXTENTS (PLANE_WIDTHS + 5u)

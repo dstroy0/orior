@@ -26,7 +26,12 @@
 #include "memoria_operor/memoria_operor.h"
 
 // The pool holds the large file twice: the bytes that the check writes, and the file that it reads back with no run
-const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 28u;
+}
 
 // the bytes of the large file: one record past what half a ring holds
 #define QRY_FILES_LARGE_BYTES ((QRY_WRITER_RING_BYTES / 2ULL) + 4096ULL)

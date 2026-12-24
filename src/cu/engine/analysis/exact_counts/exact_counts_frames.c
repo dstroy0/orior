@@ -19,7 +19,12 @@
 
 // The code by pixel level holds every frame of a sequence and a coder of the largest group at once, near 1 GB for
 // HeLa's 92 frames. The pool takes its pages as the program touches them
-const unsigned long long g_program_pool_bytes = 1ULL << 31;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31;
+}
 
 static void exact_frames_say(const char *text)
 {

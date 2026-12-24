@@ -12,7 +12,12 @@
 #include "../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
-const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 
 #define NOISE_PERIODIC_TEST_FRAMES 4u
 #define NOISE_PERIODIC_TEST_ROWS 64u

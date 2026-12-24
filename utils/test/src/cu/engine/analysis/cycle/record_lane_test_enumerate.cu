@@ -420,7 +420,12 @@ static void lane_indexed(LaneResults *results)
 }
 
 // the pool of the test. The scale search checks 2^24 lanes, and each record array of the check takes 64 MiB
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 static void lane_most(unsigned long long *most, unsigned long long bytes)
 {

@@ -44,7 +44,14 @@
 //     bash examples/navier_stokes/run.sh core_tangent examples/navier_stokes/cfg/core_tangent.cfg
 
 // the bytes of the pool: the base's orders and the tangent's powers of mu at each order, at 1 KB a rational
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+static const unsigned long long s_pool_bytes = 1ULL << 31u;
+
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return s_pool_bytes;
+}
 
 // an empty sequence, with no cell
 #define CORE_TANGENT_NONE {NULL, 0u, 0u}
@@ -2025,7 +2032,7 @@ int program_main(int count, char **arguments)
     if (core_radius_unmet())
     {
         mmgr_line_put(&results.line,
-                      "  the pool did not meet a cell of the weights: run with a larger g_program_pool_bytes\n");
+                      "  the pool did not meet a cell of the weights: run with a larger program_pool_bytes\n");
     }
     const int fits = !run_cfg_short() && !record_short() && (g_sim_rational_wide == 0) && !core_radius_unmet();
     mmgr_line_put(&results.line, fits ? "  every value is exact and stored in the build's width\n"

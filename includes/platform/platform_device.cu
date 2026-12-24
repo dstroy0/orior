@@ -850,7 +850,7 @@ static int platform_device_context_error(void);
 // first or the context holds an error, which the call notes
 static int platform_device_epoch_waited(unsigned long long epoch)
 {
-    const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
+    const unsigned long long bound_ns = (device_wait_ns() != 0ULL) ? device_wait_ns() : PLATFORM_DEVICE_WAIT_NS;
     embed_atomic_word *const done = platform_device_done_host();
     EmbedTurnstileBackoff backoff;
     EMBED_CALL(embed_turnstile_backoff_begin, EmbedTurnstileBackoffBeginCfg, &backoff);
@@ -867,7 +867,7 @@ static int platform_device_epoch_waited(unsigned long long epoch)
         {
             platform_device_noted("the device did not end a crossing within ", bound_ns,
                                   " ns; a kernel before it failed, or a program that waits longer defines "
-                                  "g_device_wait_ns\n");
+                                  "device_wait_ns\n");
             return 0;
         }
         // a launch that faulted leaves its error in the context, and the done word then never comes
@@ -899,7 +899,7 @@ static int platform_device_crossing_carried(int into, void *host, void *device, 
 // the bytes of the stack of each device thread: those that the program declares, else PLATFORM_DEVICE_STACK_BYTES
 static unsigned long long platform_device_stack_bytes(void)
 {
-    return (g_device_stack_bytes != 0ULL) ? g_device_stack_bytes : (unsigned long long)PLATFORM_DEVICE_STACK_BYTES;
+    return (device_stack_bytes() != 0ULL) ? device_stack_bytes() : (unsigned long long)PLATFORM_DEVICE_STACK_BYTES;
 }
 
 // 1 once the driver opened, the staging region mapped and the probe measured the facts of the device
@@ -941,7 +941,7 @@ static int platform_device_probed(void)
             s_stage_cell = NULL;
             platform_device_noted("the host cannot map a staging region of ", stage_bytes,
                                   " bytes for the device from its pool; a program that needs it defines more "
-                                  "g_program_pool_bytes\n");
+                                  "program_pool_bytes\n");
             return 0;
         }
         s_stage = (unsigned char *)page;
@@ -992,7 +992,7 @@ extern "C" int platform_device_storage_taken(void)
     {
         // the bytes that the process declared, else the bytes that the program defines, else the default
         const unsigned long long declared = (s_device_declared_bytes != 0ULL) ? s_device_declared_bytes
-                                            : (g_device_pool_bytes != 0ULL)   ? g_device_pool_bytes
+                                            : (device_pool_bytes() != 0ULL)   ? device_pool_bytes()
                                                                               : PLATFORM_DEVICE_POOL_BYTES;
         // The pool rounds up to the grain of a cell, as each cell rounds. The temporary tier starts at the end of the
         // pool. Thus its headers fall on the grain that the atomic words of MMgr need
@@ -1009,7 +1009,7 @@ extern "C" int platform_device_storage_taken(void)
         {
             platform_device_noted("the device cannot meet a pool of ", bytes,
                                   " bytes and the stack of its threads; a program that needs less defines "
-                                  "g_device_pool_bytes\n");
+                                  "device_pool_bytes\n");
             return 0;
         }
         s_device_pool_memory = storage;
@@ -2073,7 +2073,7 @@ extern "C" int platform_device_carried_out(void *bytes, const void *from, unsign
 // gives an error, which the call notes
 static int platform_device_carry_waited(const PlatformDeviceMark *done)
 {
-    const unsigned long long bound_ns = (g_device_wait_ns != 0ULL) ? g_device_wait_ns : PLATFORM_DEVICE_WAIT_NS;
+    const unsigned long long bound_ns = (device_wait_ns() != 0ULL) ? device_wait_ns() : PLATFORM_DEVICE_WAIT_NS;
     embed_atomic_word *const word = platform_device_done_host();
     EmbedTurnstileBackoff backoff;
     EMBED_CALL(embed_turnstile_backoff_begin, EmbedTurnstileBackoffBeginCfg, &backoff);
@@ -2097,7 +2097,7 @@ static int platform_device_carry_waited(const PlatformDeviceMark *done)
         {
             platform_device_noted("the copy engines did not end a crossing within ", bound_ns,
                                   " ns; a kernel before it failed, or a program that waits longer defines "
-                                  "g_device_wait_ns\n");
+                                  "device_wait_ns\n");
             return 0;
         }
         // the pause alone: the driver reaches the mark with no change of the word

@@ -18,7 +18,10 @@
 // frame that arto links is that of arto_bits_kernel, under 2 KiB on sm_86. The take of the platform, through
 // cellul.find, takes 1344 bytes. Thus 2 KiB keeps the stack near 140 MiB on sm_86. A launch of a wider frame raises
 // the stack for that launch alone
-extern "C" const unsigned long long g_device_stack_bytes = 2048ULL;
+extern "C" unsigned long long device_stack_bytes(void)
+{
+    return 2048ULL;
+}
 
 // the threads of a block, and the blocks of a launch at max. Each kernel walks its indexes in strides of its grid
 #define ARTO_THREADS 256u

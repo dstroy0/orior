@@ -410,7 +410,12 @@ const char *stream_name(int which)
 } // namespace
 
 /** @brief The pool of the program: the spectrum and the fold of 2^24 samples on the host, with room beside them. */
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 30u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 30u;
+}
 
 int program_main(int argc, char **argv)
 {

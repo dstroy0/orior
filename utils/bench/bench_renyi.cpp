@@ -1993,7 +1993,12 @@ void run_source(const char *name, const Job &job, Source source, embed_u64 domai
  * @brief The pool of the program. It holds the 32-bit window of four gigabytes and the full spectrum of sixteen. The
  *        counts of the workers and the room of the self test go beside them.
  */
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 35u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 35u;
+}
 
 int program_main(int argc, char **argv)
 {

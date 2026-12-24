@@ -18,7 +18,12 @@
 
 // The pool of the device that the test defines, twice the default. The test takes one cell of the whole default, and
 // the pool's own records need room beside that cell
-extern "C" const unsigned long long g_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
+static const unsigned long long s_device_pool_bytes = 2ULL * PLATFORM_DEVICE_POOL_BYTES;
+
+extern "C" unsigned long long device_pool_bytes(void)
+{
+    return s_device_pool_bytes;
+}
 
 static unsigned long long measure_test_self(void)
 {
@@ -160,7 +165,7 @@ int program_main(int word_count, char **words)
     const int read_device_after = tessera_measure_device(measure, &capacity, &in_use_after);
     // The process takes its whole pool one time, before the first read. The measure reads that pool in the process's
     // bytes. A take comes from inside the pool. Thus the bytes of the process do not grow by the take
-    failed += (read_before && read_after && touched && (used_before >= g_device_pool_bytes) &&
+    failed += (read_before && read_after && touched && (used_before >= s_device_pool_bytes) &&
                (used_after < used_before + MEASURE_TEST_BYTES))
                   ? 0ULL
                   : 1ULL;

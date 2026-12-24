@@ -17,7 +17,12 @@
 #define RASTER_TEST_SIGNED (2u * 2u * ORIOR_RASTER_LAYOUTS * ORIOR_RASTER_CHANNELS * 2u * RASTER_TEST_CELLS)
 
 // the pool of the test, for its corpus and its renders
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 
 // the seeded words that the corpus draws from
 static unsigned int s_seed = 0x1F83D9ABu;

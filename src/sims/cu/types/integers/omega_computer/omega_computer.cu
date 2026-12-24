@@ -285,7 +285,12 @@ static const char s_omega_computer_delimit_output[] = "11010";
 
 // The pool: the arenas, the stack, the work and the arguments of the lazy machine at the cap of its cells, 1792 MiB.
 // Also the rewriting's tables at OMEGA_COMPUTER_TERM_MAX, 112 MiB, and room for the sim's own cells
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 31u;
+}
 
 // the bits of a text that ends in a terminator, without the terminator
 #define OMEGA_COMPUTER_TEXT_BITS(text_) (sizeof(text_) - 1u)

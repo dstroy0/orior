@@ -19,7 +19,12 @@
 #define MARGINAL_TEST_OPTIONS (MARGINAL_TEST_SOURCES * MARGINAL_TEST_OPTIONS_EACH)
 
 // the pool of the test, for its questions and its sums
-extern "C" const unsigned long long g_program_pool_bytes = 1ULL << 26u;
+extern "C" unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return 1ULL << 26u;
+}
 
 // the seeded words that the questions draw from
 static unsigned int s_seed = 0x6A09E667u;
