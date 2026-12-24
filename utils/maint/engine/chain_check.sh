@@ -124,9 +124,12 @@ CHAIN_FORMATS=("${FILE_DEFS_FORMATS[@]}" "${CHAIN_BASE[@]}")
 CHAIN_INTEGERS=("${EXACT_TYPES_ARITHMETIC[@]}")
 # the run channel, the overseer and the interface, which the checks of a round link. The run channel reads a probe's
 # schedule through the vendor's tables, as the carrier does
-CHAIN_ROUND=("$PROTOCOL"/teacher/run_channel/*.c "$PROTOCOL"/overseer/*.c "$INTERFACE/lstar_interface.c"
+CHAIN_CHANNEL=("$PROTOCOL/teacher/run_channel/run_channel.c")
+CHAIN_BESIDE=("$PROTOCOL/overseer/overseer.c" "$INTERFACE/lstar_interface.c"
     "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c"
     "$NVIDIA/tables/nvidia_print.c" "$NVIDIA/sass_machine/schedule.c")
+# the check of the scheduler includes the source of the run channel, and links the rest alone
+CHAIN_ROUND=("${CHAIN_CHANNEL[@]}" "${CHAIN_BESIDE[@]}")
 # the teacher's sources but its program, khw_learn.c, which the relation's check and the frame round's check link
 TEACHER=()
 for source in "$PROTOCOL"/khw_learn/*.c; do
@@ -193,8 +196,7 @@ chain_programs()
         "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" "$NVIDIA/tables/nvidia_print.c" "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" \
         "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
     chain_program naming_check "$CHECKS/vendor_bin_layouts/nvidia/naming_check.c" \
-        "$TOP/includes/file_defs/khw/khw_machine_write/pieces.c" "$TOP/includes/file_defs/khw/khw_machine_write/form_text.c" \
-        "$TOP/includes/file_defs/khw/khw_machine_write/kernel.c" \
+        "$TOP/includes/file_defs/khw/khw_machine_write/form_text.c" \
         "$TOP/includes/file_defs/khw/khw_machine_write/opening.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" \
         "$NVIDIA"/sass_machine/*.c "$NVIDIA"/sass_assemble/*.c "$NVIDIA/cubin_write.c" "$LAYOUTS/container_write.c" \
         "$LAYOUTS/container_pattern.c" "$LAYOUTS/container_layout.c" "${CHAIN_FORMATS[@]}"
@@ -207,9 +209,7 @@ chain_programs()
     chain_program gate_lists_check "$CHECKS/vendor_bin_layouts/nvidia/gate_lists_check.c" \
         "$NVIDIA/cubin_safe/verdicts.c" "$TOP/includes/parsers/line_read.c" "${CHAIN_BASE[@]}"
     chain_program address_check "$CHECKS/vendor_bin_layouts/nvidia/address_check.c" \
-        "$NVIDIA/measuring_stick_query/kernel_read.c" "$NVIDIA/measuring_stick_query/access.c" "$NVIDIA/measuring_stick_query/composed.c" \
-        "$NVIDIA/measuring_stick_query/frames.c" \
-        "$NVIDIA/measuring_stick_query/listing.c" \
+        "$NVIDIA"/measuring_stick_query/*.c "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" \
         "$NVIDIA/cubin_safe/constant.c" "$NVIDIA/tables/nvidia_read.c" "$NVIDIA/tables/choices.c" "$NVIDIA/tables/nvidia_print.c" \
         "$TOP/includes/parsers/line_read.c" "$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}" \
         "$TOP/includes/file_defs/qry/qry_read.c" "${CHAIN_BASE[@]}"
@@ -229,7 +229,7 @@ chain_programs()
         "${CHAIN_FORMATS[@]}"
     chain_program survivors_check "$CHECKS/lstar/protocol/survivors_check.c" "$PROTOCOL/gate/survivors.c" "${CHAIN_BASE[@]}"
     chain_program scheduler_check "$CHECKS/lstar/protocol/scheduler_check.c" "$PROTOCOL/order/scheduler.c" \
-        "${CHAIN_ROUND[@]}" "${CHAIN_FORMATS[@]}"
+        "${CHAIN_BESIDE[@]}" "${CHAIN_FORMATS[@]}"
     chain_program overseer_check "$CHECKS/lstar/protocol/overseer_check.c" "${CHAIN_ROUND[@]}" "${CHAIN_FORMATS[@]}"
     chain_program record_identity_check "$CHECKS/lstar/protocol/record_identity_check.c" "${CHAIN_ROUND[@]}" \
         "${CHAIN_FORMATS[@]}"

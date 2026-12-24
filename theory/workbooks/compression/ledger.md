@@ -2400,7 +2400,7 @@ The config had also given tessera the count of the set bits of a word. That coun
 | `includes/tessera/build.sh` on the Pi, with no nvcc | tessera_run and tessera_daemon link and publish |
 | the host pass of clang-23 over the 92 modules of the engine build | 92 of 92 pass |
 | the host pass of tessera, the job interface, the seal, orior_scan, the entropy history and the 14 moved test and wrapper files | 20 of 21 pass |
-| tools_table.c, the service of the CLI and of Linux, and the test of the service | all compile |
+| tools.c, the service of the CLI and of Linux, and the test of the service | all compile |
 
 The failure of the 21 is `score_sample.cu`, on `engine_object_reserve`, which is still open from before.
 

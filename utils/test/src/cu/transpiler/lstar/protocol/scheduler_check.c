@@ -36,7 +36,7 @@
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/order/scheduler.h"
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_internal.h"
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel.c"
 #include "overseer_carrier.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

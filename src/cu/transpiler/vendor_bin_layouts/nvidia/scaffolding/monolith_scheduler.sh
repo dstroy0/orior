@@ -2,8 +2,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Writes monolith_scheduler.md: the scheduler's bits NVIDIA's compiler writes over every CUDA source of the tree,
-# gathered by operation (monolith_scheduler.c). Each source is built by NVIDIA's compiler to a cubin for one part, and
-# a source it does not build is passed over and counted. Nothing is run on the part.
+# gathered by operation (monolith_scheduler.c). NVIDIA's compiler builds each source to a cubin for one part. The
+# script counts a source that does not build, and goes on. Nothing runs on the part.
 #
 #     src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler.sh [arch]
 set -u
@@ -59,7 +59,7 @@ while IFS= read -r source; do
 done < <(find "$TOP/src/cu" -name '*.cu' | sort)
 
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O1 -Wall -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" -I "$CUBIN" -I "$KRS_C" -I "$INT" \
-    -o "$OUT/monolith_scheduler" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler/*.c "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
+    -o "$OUT/monolith_scheduler" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
     "$INT/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$INT/interface_names.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 
 echo "  sources built $built, passed over $passed"

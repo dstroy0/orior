@@ -8,7 +8,8 @@
 #include "../../runtime/radix_keys/radix_keys.h"
 #include "../golden_bands/golden_bands.h"
 
-unsigned int g_survey = 0u;
+// 1 where the run surveys its residuals (survey_on)
+static unsigned int s_survey = 0u;
 
 static unsigned long long s_survey_frames = 0ULL;
 
@@ -26,8 +27,17 @@ static unsigned long long s_survey_distinct_max = 0ULL;
 
 static unsigned long long s_survey_rungs[DAMP_BANDS];
 
+void survey_on(void)
+{
+    s_survey = 1u;
+}
+
 void survey_residual(const unsigned int *residual, size_t voxels)
 {
+    if (s_survey == 0u)
+    {
+        return;
+    }
     unsigned int reached = 0u;
     size_t positive = 0u;
     for (size_t voxel = 0u; voxel < voxels; voxel += 1u)
@@ -48,9 +58,9 @@ void survey_residual(const unsigned int *residual, size_t voxels)
     {
         return;
     }
-    unsigned long long *const keys = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)(positive * sizeof(unsigned long long)), (unsigned int)platform_place_g_engine_owner,
-        PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const keys =
+        (unsigned long long *)platform_cell_taken((unsigned long long)(positive * sizeof(unsigned long long)),
+                                                  (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (keys == NULL)
     {
         return;

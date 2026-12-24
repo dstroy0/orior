@@ -46,12 +46,16 @@
 //            address of the cases is at 0.
 //
 //     naming_check <mnemonics>
-#include "../../../../../../../includes/file_defs/khw/khw_machine_write/khw_machine_write_internal.h"
 #include "../../../../../../../includes/file_defs/khw/khw_machine_write/opening.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+
+// the source of the program itself, whose main has a name of its own here
+#define program_main khw_machine_write_main
+#include "../../../../../../../includes/file_defs/khw/khw_machine_write.c"
+#undef program_main
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

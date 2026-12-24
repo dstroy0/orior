@@ -3,7 +3,6 @@
 // What the max_tree_device_*.cu pieces share: its includes, types and the functions one piece calls in another
 #ifndef MAX_TREE_DEVICE_INTERNAL_H
 #define MAX_TREE_DEVICE_INTERNAL_H
-
 #include "../../../../../includes/platform/platform_device.h"
 #include "../../../../../includes/tessera/tessera_job.h"
 #include "../../engine_config.h"
@@ -139,12 +138,6 @@ PLATFORM_DEVICE_KERNEL(max_tree_cc_start_kernel, const unsigned int *code, unsig
 PLATFORM_DEVICE_JOB_KERNEL(MAX_TREE_BLOCK, max_tree_cc_job_kernel, const unsigned char *ranges, unsigned int depth,
                            unsigned int height, unsigned int width, unsigned int *parent, unsigned int *moved);
 
-// The components of the range, each voxel in it pointed at the root of its component in `parent`. One cooperative
-// launch runs the rounds and decides on the device when they end. `moved` is one word of the device for the mark of a
-// round. 1, or 0 with the error set
-int max_tree_cc(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
-                unsigned int *parent, unsigned int *moved, EngineError *error);
-
 PLATFORM_DEVICE_KERNEL(max_tree_roots_kernel, const unsigned char *ranges, const unsigned int *label,
                        unsigned int voxels, unsigned int *roots);
 
@@ -208,27 +201,8 @@ struct MaxTreeResident
     unsigned int frame_ready[2];
 };
 
-extern MaxTreeResident g_max_tree_resident;
-
 // the owner that the cells of the max tree on the device count to
 #define MAX_TREE_PLACE ((unsigned int)platform_place_g_engine_owner)
-
-// A persistent cell of `bytes` of the pool of the device, every byte 0, in `*cell`. The max tree holds it until it
-// gives it back with max_tree_cell_given. 1, or 0 with the error set where the pool cannot meet the bytes
-int max_tree_cell_taken(void **cell, unsigned long long bytes, EngineError *error);
-
-// a cell given back to the pool of the device. Nothing goes back where the cell is NULL
-void max_tree_cell_given(void *cell);
-
-void max_tree_release_resident(MaxTreeResident *resident);
-
-int max_tree_reserve(size_t voxels, EngineError *error);
-
-int max_tree_bodies_reserve(size_t bodies, EngineError *error);
-
-extern int g_max_tree_profile;
-
-void max_tree_stage(unsigned int stage, unsigned long long *mark);
 
 typedef struct
 {

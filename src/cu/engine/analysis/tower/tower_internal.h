@@ -3,11 +3,9 @@
 // What the tower_*.cu pieces share: its includes, types and the functions one piece calls in another
 #ifndef TOWER_INTERNAL_H
 #define TOWER_INTERNAL_H
-
 #include "../../../../../includes/codecs/tower/tower_lifting.h"
 #include "../../../../../includes/platform/platform_device.h"
 #include "tower.h"
-
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/tessera/tessera_job.h"
 #include "../../engine_config.h"
@@ -42,8 +40,6 @@ PLATFORM_DEVICE_KERNEL(tower_differ_kernel, const int *rebuilt, const unsigned s
 
 PLATFORM_DEVICE_KERNEL(tower_narrow_kernel, const int *rebuilt, unsigned long long count, unsigned short *to,
                        unsigned int *outside);
-
-unsigned int tower_blocks(unsigned long long count);
 
 // The region that the edges of floor `floor_at` act on: the extent of that floor, over the strides of the whole extent.
 // Those strides stay as they are across the levels that the lift works in place. The host and a job kernel both read
@@ -83,18 +79,10 @@ struct TowerResident
     size_t edge_entries;
 };
 
-extern TowerResident g_tower_resident;
-
-int tower_edge_reserve(unsigned int entries, EngineError *error);
-
 #define TOWER_SLICES 4u
 
 // the owner that the cells of the tower in the pool of the device count to
 #define TOWER_PLACE ((unsigned int)platform_place_g_engine_owner)
-
-// The bytes of the cells for `lanes`, in the order that the reserve takes them: the coefficients, the scratch, the flag
-// and the mismatch count
-void tower_slices(size_t lanes, unsigned long long bytes[TOWER_SLICES]);
 
 // the addresses of the cells of the resident, in the order of tower_slices
 void tower_cells(TowerResident *resident, void **cells[TOWER_SLICES]);

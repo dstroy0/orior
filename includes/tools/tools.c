@@ -1037,15 +1037,12 @@ static const char *const s_tables_read[] = {"src/cu/transpiler/vendor_bin_layout
 static const char *const s_tables_read_headers[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables",
                                                     "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe", NULL};
 
-static const char *const s_kdecode[] = {"src/cu/transpiler/lstar/protocol/kdecode/kdecode.c",
-                                        "src/cu/transpiler/lstar/protocol/kdecode/kdecode/*.c", NULL};
+static const char *const s_kdecode[] = {"src/cu/transpiler/lstar/protocol/kdecode/kdecode.c", NULL};
 
 static const char *const s_kdecode_headers[] = {"src/cu/transpiler/lstar/protocol/kdecode/orior_kdecode",
                                                 "src/cu/transpiler/lstar/protocol", "includes/file_defs/kqr", NULL};
 
-static const char *const s_stick_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read.c",
-                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read/*.c",
-                                           NULL};
+static const char *const s_stick_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_read.c", NULL};
 
 static const char *const s_stick_engine_c[] = {
     "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c",

@@ -113,11 +113,12 @@ extern "C"
         LngPath *path;
         unsigned long long count;
     } LngPaths;
-    // the types a word of the transpiler's table is, and a word of the high order language's
-    extern const char *const g_lng_types[];
-#define LNG_TYPES 6u
-    extern const char *const g_lng_hol_types[];
-#define LNG_HOL_TYPES 3u
+    // The two languages whose tables lng_table_check reads. Each one has the types of its own that a row can have
+    typedef enum
+    {
+        LNG_TRANSPILER = 0,
+        LNG_HIGH_ORDER
+    } LngLanguage;
     // `length` bytes at `from` as the whole of `to`, terminated. The run ends where they do not fit
     void lng_word_set(LngWord *to, const char *from, size_t length);
     // `length` bytes at `text` put after the words of `few`. The run ends where `few` holds LNG_FEW_MAX words
@@ -164,8 +165,8 @@ extern "C"
     void lng_words_of(const char *name, LngFew *words);
     // Defects of one table alone, put into `defects`. A defect is a cell outside the values of its column, or two rows
     // with one word, type and target. A complement that does not point back or does not negate is a defect too.
-    // `types`, `count` of them, are the types a row can have
-    void lng_table_check(const LngTable *table, const char *const *types, unsigned int count, LngNotes *defects);
+    // `language` is the language of the table, which gives the types that a row can have
+    void lng_table_check(const LngTable *table, LngLanguage language, LngNotes *defects);
     // Findings of one table alone, put into `findings`. Two words of one type that mark the same operators, width,
     // sign and C type are a finding. One word of two types in one target is a finding too
     void lng_table_findings(const LngTable *table, LngNotes *findings);
@@ -240,9 +241,9 @@ extern "C"
     // The target of the file at `path`: its name without its folders and its extension, into `target`. The target of
     // src/cu/transpiler/lstar/protocol/table/openqasm2_0.krs is `openqasm2_0`. `capacity` bytes include its end
     void lng_target_of(const char *path, char *target, size_t capacity);
-    // Defects of the words of one file, put into `defects`. Each word of `used` for the file at `path` is a defect where
-    // no row of `table` contains it for that file. A row with an empty `target` contains its word for every file. A
-    // row with a target contains its word only for a file of that target
+    // Defects of the words of one file, put into `defects`. Each word of `used` for the file at `path` is a defect
+    // where no row of `table` contains it for that file. A row with an empty `target` contains its word for every file.
+    // A row with a target contains its word only for a file of that target
     void lng_used_check(const LngTable *table, const char *path, const LngUses *used, LngNotes *defects);
     // A target table, src/lng/<target>_lng.tsv, gives the symbols of one language. Each row names the transpiler word
     // its symbol bridges to. The `anchor` column of the transpiler table gives the bridge word's ladder anchor. The

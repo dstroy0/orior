@@ -1,8 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runner.h: a job started, its output carried line by line, and the job stopped. The file runner.c makes each step's
-// command, and runner_run.c runs a job's steps on a thread of their own. The file runner_run.c carries the lines and
-// finds the pages.
+// command. The file runner_run.c runs a job's steps on a thread of their own, carries the lines and finds the pages.
 //
 // A job's steps run one after another in the tree's top folder, and the first that exits other than 0 ends the job.
 // Every line that either stream writes goes to the run's sink as it comes. Then the end goes, with the exit code and

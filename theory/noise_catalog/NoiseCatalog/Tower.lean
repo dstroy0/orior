@@ -12,7 +12,7 @@ reads its own line alone.
 - `forward_in_line` and `inverse_in_line`: for `n ≥ 2` the forward and the inverse read only the line.
 - `inverse_forward`: for `n ≥ 2` the inverse of the forward gives each value of the line back, for every `g`.
 - `forward_reads_past_one`: at `n = 1` the forward reads the place past the line, and some memory there moves the
-  result. Every caller of the step skips an axis of extent below 2: `tower_host.c`, `tower_run.cu`, `tower_job.cu`,
+  result. Every caller of the step skips an axis of extent below 2: `tower_host.c`, `tower.cu`, `tower_job.cu`,
   `tower_record.cu` and `arto_device.cu`. The theorem shows that the skip guards the step.
 - `step_bound`: a line of values within `M` lifts to coefficients within `2 M`.
 - `floors_le`: the plan of the floors halves each extent, the odd one up. An extent of at most `2^k` reaches 1 within

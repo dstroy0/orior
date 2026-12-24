@@ -244,7 +244,7 @@ int program_main(int argc, char **argv)
     LngTable hol = {0};
     LngTable asm_table = {0};
     lng_check_table("src/lng/transpiler_lng.tsv", &table, &defects);
-    lng_table_check(&table, g_lng_types, LNG_TYPES, &defects);
+    lng_table_check(&table, LNG_TRANSPILER, &defects);
     // each anchor a row names is an anchor of the ladder, the text of an `anchor_(NAME, "text"` of ladder.h
     lng_check_read(LNG_LADDER);
     LngWords ladder_anchors = {NULL, 0ULL};
@@ -267,7 +267,7 @@ int program_main(int argc, char **argv)
     lng_words_ended(&ladder_anchors);
     lng_table_findings(&table, &findings);
     lng_check_table("src/lng/gnascor_hol_lng.tsv", &hol, &defects);
-    lng_table_check(&hol, g_lng_hol_types, LNG_HOL_TYPES, &defects);
+    lng_table_check(&hol, LNG_HIGH_ORDER, &defects);
     lng_table_findings(&hol, &findings);
     lng_check_table("src/lng/gnascor_asm_lng.tsv", &asm_table, &defects);
 

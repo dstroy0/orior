@@ -297,7 +297,7 @@ int program_main(int count, char **words)
         }
         return 2;
     }
-    // the instruction set read once, through the run where the run holds it, as measuring_stick_query/vendor.c reads
+    // the instruction set read once, through the run where the run holds it, as measuring_stick_query.c reads
     // it. A file that the process holds in one cell has a size that a size_t counts
     const unsigned char *text = NULL;
     unsigned long long size = 0ULL;

@@ -5,7 +5,6 @@
 // module reads from another
 #ifndef KRS_WRITE_INTERNAL_H
 #define KRS_WRITE_INTERNAL_H
-
 #include "../../../engine/engine_precepts/engine_precepts_calls.h"
 #include "../../../engine/engine_word_web/engine_word_web_calls.h"
 #include "../../../transpiler/transpiler_ladder/transpiler_ladder_calls.h"
@@ -53,21 +52,6 @@ typedef struct
     unsigned long long high;
     char text[KRS_LINE];
 } KrsForm;
-
-extern KrsForm s_form[KRS_FORMS];
-extern unsigned int s_forms;
-extern KrsFrameForm s_frame_form[KRS_FRAME_FORMS];
-extern unsigned int s_frame_forms;
-
-int krs_vendor_run(char *const *word);
-unsigned int krs_forms_read(const unsigned char *bytes, unsigned long long size);
-unsigned int krs_costs_read(const char *path);
-unsigned int krs_given_read(const char *path);
-const char *krs_given_of(const char *name);
-unsigned int krs_ranked(const unsigned int *writer, unsigned int writers);
-// the place in `writer` of the form with the fewest operands, the first where several have as few. The operands are
-// the comma-separated places after the operation in the text of the form
-unsigned int krs_fewest_operands(const unsigned int *writer, unsigned int writers);
 unsigned int krs_parameters_named(const char *path, const char *name, char parameter[][KRS_NAME]);
 
 // the place `{<place>}` at `walk` into `place`, its characters, braces too, into `length`: 1, or 0 where `walk`

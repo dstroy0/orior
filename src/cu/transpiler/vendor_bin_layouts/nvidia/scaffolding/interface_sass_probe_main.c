@@ -10,10 +10,37 @@
 // read the machine file. Given `queries` and a machine file, the probe compiles the questions and puts the queries
 // alone (sass_queries_main)
 #include "../../../../../../includes/error_frame/error_note.h"
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "interface_sass_probe.h"
+
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "interface_sass_probe_main/probe_main_internal.h"
 #include "memoria_operor/memoria_operor.h"
+
+// the longest category and example that the reading of a bit gets
+#define SASS_CATEGORY 32u
+
+#define SASS_EXAMPLE 160u
+
+static int sass_list(const SassProbe *probe, const char *name, SassListing *listing);
+static void sass_operations_take(SassProbe *probe, const SassListing *listing);
+static void sass_form_print(const char *name, const SassListing *form, const SassListing *kernel_listing);
+static int sass_fields(const SassProbe *probe, const SassOperation *operation);
+static int sass_cubin_same(const SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same);
+static int sass_lane_written(const SassProbe *probe);
+static int sass_loop_main(const SassProbe *probe, const char *path);
+static int sass_questions_compile(SassProbe *probe);
+static int sass_queries_main(SassProbe *probe, const char *path);
+
+static SassProbe s_sass_probe;
+
+static SassMachine s_sass_machine;
+
+static SassListing s_sass_kernel;
+
+static SassListing s_sass_resident;
+
+static SassListing s_sass_form;
 
 int program_main(int count, char **arguments)
 {
@@ -270,4 +297,805 @@ int program_main(int count, char **arguments)
     // already there
     probe->failed += sass_class_write(probe->folder, s_sass_machine.part) ? 0u : 1u;
     return (probe->failed == 0u) ? 0 : 1;
+}
+
+// The forms: the listing, the operations taken and counted, a form printed, a bit
+// read, and the fields
+
+// the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
+// comes first, 0 where they are the same, above 0 where `right` does
+static inline int forms_text_order(const char *left, const char *right, size_t cap)
+{
+    const size_t left_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = left, .cap = cap);
+    const size_t right_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = right, .cap = cap);
+    const size_t shorter = (left_length < right_length) ? left_length : right_length;
+    const size_t reach = (shorter < cap) ? (shorter + 1u) : cap;
+    const size_t differs =
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = left, .cap = reach, .other = right, .ci = EMBED_FALSE);
+    if (differs >= reach)
+    {
+        return 0;
+    }
+    // a byte of a text read as unsigned, and its order as a signed count
+    return (int)(unsigned char)left[differs] - (int)(unsigned char)right[differs];
+}
+
+static char s_sass_texts[SASS_ENCODINGS][SASS_TEXT];
+
+// `name`.cubin in the folder, listed with its encodings into `listing`, with the listing written to `name`.sass. Then
+// the whole ELF, read by `cuobjdump -elf` into `name`.elf. The return is 1, or 0 with the reason printed
+static int sass_list(const SassProbe *probe, const char *name, SassListing *listing)
+{
+    char cubin[1024];
+    char output[1024];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(cubin, sizeof(cubin));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, ".cubin");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, ".sass");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    // the tools read the cubin where the run holds it as a stream, or at its path (qry_member_tool_path)
+    char read[1024];
+    if (!qry_member_tool_path(cubin, read, sizeof(read)))
+    {
+        return 0;
+    }
+    const char *const command[] = {"nvdisasm", "-c", "-hex", read, NULL};
+    const int status = sass_run(command, output);
+    if (status != 0)
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ": nvdisasm exited ");
+            mmgr_line_decimal_signed(output_line, status);
+            mmgr_line_put(output_line, "\n");
+            mmgr_line_put(output_line, (status > 0) ? sass_output() : "");
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    if (!sass_listing_read(sass_output(), listing))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ": more than ");
+            mmgr_line_decimal(output_line, SASS_LISTING_LIMIT, 1u);
+            mmgr_line_put(output_line, " instructions");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    // the rest of the cubin as cuobjdump reads it: its sections, symbols, segments and the kernel's attributes
+    {
+        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, ".elf");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const char *const elf[] = {"cuobjdump", "-elf", read, NULL};
+    const int elf_status = sass_run(elf, output);
+    if (elf_status != 0)
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ": cuobjdump exited ");
+            mmgr_line_decimal_signed(output_line, elf_status);
+            mmgr_line_put(output_line, "\n");
+            mmgr_line_put(output_line, (elf_status > 0) ? sass_output() : "");
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    return 1;
+}
+
+// each instruction of the listing whose operation is not yet stored, stored
+static void sass_operations_take(SassProbe *probe, const SassListing *listing)
+{
+    for (unsigned int number = 0u; number < listing->count; number += 1u)
+    {
+        const SassInstruction *const instruction = &listing->instructions[number];
+        // the key is the low 12 bits of the word, which fit an unsigned int
+        const unsigned int key = (unsigned int)(instruction->low & SASS_OPERATION_MASK);
+        int known = 0;
+        for (unsigned int taken = 0u; taken < probe->operations; taken += 1u)
+        {
+            known = known || (probe->operation[taken].key == key);
+        }
+        if (!known && (probe->operations < SASS_OPERATIONS))
+        {
+            probe->operation[probe->operations].key = key;
+            probe->operation[probe->operations].first = *instruction;
+            probe->operations += 1u;
+        }
+    }
+}
+
+// how many instructions of the listing have the operation
+static unsigned int sass_operation_count(const SassListing *listing, const char *operation)
+{
+    unsigned int found = 0u;
+    for (unsigned int number = 0u; number < listing->count; number += 1u)
+    {
+        SassParts parts;
+        sass_parts_read(listing->instructions[number].text, &parts);
+        found += (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts.operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = operation, .ci = EMBED_FALSE))
+                     ? 1u
+                     : 0u;
+    }
+    return found;
+}
+
+// the operations the form's listing contains more of than the kernel's, each once with how many more, and those it
+// contains fewer of
+static void sass_form_print(const char *name, const SassListing *form, const SassListing *kernel_listing)
+{
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "form ");
+        mmgr_line_put(output_line, name);
+        mmgr_line_put(output_line, ":");
+        platform_line_out_ended();
+    }
+    for (int more = 1; more >= 0; more -= 1)
+    {
+        const SassListing *const counted = more ? form : kernel_listing;
+        const SassListing *const against = more ? kernel_listing : form;
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, more ? "" : " |");
+            platform_line_out_ended();
+        }
+        for (unsigned int number = 0u; number < counted->count; number += 1u)
+        {
+            SassParts parts;
+            sass_parts_read(counted->instructions[number].text, &parts);
+            int earlier = 0;
+            for (unsigned int before = 0u; before < number; before += 1u)
+            {
+                SassParts other;
+                sass_parts_read(counted->instructions[before].text, &other);
+                earlier = earlier ||
+                          (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = other.operation,
+                                      .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = parts.operation, .ci = EMBED_FALSE));
+            }
+            const unsigned int here = sass_operation_count(counted, parts.operation);
+            const unsigned int there = sass_operation_count(against, parts.operation);
+            // NOP fills the code to its alignment and is none of a form's
+            if (!earlier && (here > there) &&
+                (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts.operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = "NOP", .ci = EMBED_FALSE)))
+            {
+                VerbaLinea *const output_line = platform_line_out();
+                mmgr_line_put(output_line, " ");
+                mmgr_line_put(output_line, more ? "" : "-");
+                mmgr_line_put(output_line, parts.operation);
+                mmgr_line_put(output_line, " x");
+                mmgr_line_decimal(output_line, here - there, 1u);
+                platform_line_out_ended();
+            }
+        }
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+}
+
+// what the turn of one bit did to the text of the base: its category, and an example of the change
+static void sass_bit_read(const SassParts *base, const char *base_text, const char *text, char *category, char *example)
+{
+    SassParts parts;
+    sass_parts_read(text, &parts);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(example, SASS_EXAMPLE);
+        mmgr_line_put(&buffer_line, text);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "illegal",
+                    .ci = EMBED_FALSE)) ||
+        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "unprinted",
+                    .ci = EMBED_FALSE)))
+    {
+        {
+            VerbaLinea buffer_line = mmgr_line_over(category, SASS_CATEGORY);
+            mmgr_line_put(&buffer_line, text);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        return;
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = base_text,
+                   .ci = EMBED_FALSE))
+    {
+        {
+            VerbaLinea buffer_line = mmgr_line_over(category, SASS_CATEGORY);
+            mmgr_line_put(&buffer_line, "unchanged");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        return;
+    }
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts.operation, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = base->operation, .ci = EMBED_FALSE))
+    {
+        const size_t stem = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = base->operation,
+                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".");
+        const int same_stem = (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = parts.operation,
+                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".") == stem) &&
+                              (forms_text_order(parts.operation, base->operation, (size_t)(stem)) == 0);
+        {
+            VerbaLinea buffer_line = mmgr_line_over(category, SASS_CATEGORY);
+            mmgr_line_put(&buffer_line, same_stem ? "modifier" : "operation");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(example, SASS_EXAMPLE);
+            mmgr_line_put(&buffer_line, base->operation);
+            mmgr_line_put(&buffer_line, " -> ");
+            mmgr_line_put(&buffer_line, parts.operation);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        return;
+    }
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts.predicate, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                    .other = base->predicate, .ci = EMBED_FALSE))
+    {
+        {
+            VerbaLinea buffer_line = mmgr_line_over(category, SASS_CATEGORY);
+            mmgr_line_put(&buffer_line, "predicate");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(example, SASS_EXAMPLE);
+            mmgr_line_put(&buffer_line, "'");
+            mmgr_line_put(&buffer_line, base->predicate);
+            mmgr_line_put(&buffer_line, "' -> '");
+            mmgr_line_put(&buffer_line, parts.predicate);
+            mmgr_line_put(&buffer_line, "'");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        return;
+    }
+    unsigned int changed = 0u;
+    unsigned int which = 0u;
+    for (unsigned int operand = 0u; (operand < parts.operands) && (operand < base->operands); operand += 1u)
+    {
+        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = parts.operand[operand], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = base->operand[operand], .ci = EMBED_FALSE))
+        {
+            changed += 1u;
+            which = operand;
+        }
+    }
+    if ((parts.operands == base->operands) && (changed == 1u))
+    {
+        {
+            VerbaLinea buffer_line = mmgr_line_over(category, SASS_CATEGORY);
+            mmgr_line_put(&buffer_line, "operand ");
+            mmgr_line_decimal(&buffer_line, which, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        {
+            VerbaLinea buffer_line = mmgr_line_over(example, SASS_EXAMPLE);
+            mmgr_line_put(&buffer_line, base->operand[which]);
+            mmgr_line_put(&buffer_line, " -> ");
+            mmgr_line_put(&buffer_line, parts.operand[which]);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        return;
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(category, SASS_CATEGORY);
+        mmgr_line_put(&buffer_line, "operands");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+}
+
+// the 128 bits of the operation, turned over one at a time and decoded. The call prints each run of bits of one
+// category, and writes the reading of each bit to `opcode_<key>.bits` in the folder. The return is 1, or 0 where the
+// disassembler failed
+static int sass_fields(const SassProbe *probe, const SassOperation *operation)
+{
+    unsigned long long low[SASS_ENCODINGS];
+    unsigned long long high[SASS_ENCODINGS];
+    low[0] = operation->first.low;
+    high[0] = operation->first.high;
+    for (unsigned int bit = 0u; bit < SASS_BITS; bit += 1u)
+    {
+        low[1u + bit] = low[0] ^ ((bit < 64u) ? (1ULL << bit) : 0ULL);
+        high[1u + bit] = high[0] ^ ((bit >= 64u) ? (1ULL << (bit - 64u)) : 0ULL);
+    }
+    char path[1024];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/opcode_");
+        mmgr_line_hex(&buffer_line, operation->key, 3u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "operation ");
+        mmgr_line_hex(output_line, operation->key, 3u);
+        mmgr_line_put(output_line, ": ");
+        mmgr_line_put(output_line, operation->first.text);
+        mmgr_line_put(output_line, " (0x");
+        mmgr_line_hex(output_line, low[0], 16u);
+        mmgr_line_put(output_line, " 0x");
+        mmgr_line_hex(output_line, high[0], 16u);
+        mmgr_line_put(output_line, ")");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    if (!sass_decode(probe->architecture, path, low, high, SASS_ENCODINGS, s_sass_texts))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  not decoded");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    SassParts base;
+    sass_parts_read(s_sass_texts[0], &base);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/opcode_");
+        mmgr_line_hex(&buffer_line, operation->key, 3u);
+        mmgr_line_put(&buffer_line, ".bits");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    // the record of the bits, built here and given whole to the run's writer before the call returns
+    PlatformText bits_text;
+    platform_text_begun(&bits_text, (SASS_BITS + 1u) * (SASS_TEXT + SASS_CATEGORY + 16u),
+                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    VerbaLinea *const bits = &bits_text.line;
+    mmgr_line_put(bits, "base: ");
+    mmgr_line_put(bits, s_sass_texts[0]);
+    mmgr_line_put(bits, "\n");
+    char run_category[SASS_CATEGORY] = "";
+    char run_example[SASS_EXAMPLE] = "";
+    unsigned int run_start = 0u;
+    for (unsigned int bit = 0u; bit <= SASS_BITS; bit += 1u)
+    {
+        char category[SASS_CATEGORY] = "";
+        char example[SASS_EXAMPLE] = "";
+        if (bit < SASS_BITS)
+        {
+            sass_bit_read(&base, s_sass_texts[0], s_sass_texts[1u + bit], category, example);
+            mmgr_line_put(bits, "bit ");
+            mmgr_line_decimal(bits, bit, 1u);
+            mmgr_line_put(bits, ": ");
+            mmgr_line_put(bits, category);
+            mmgr_line_put(bits, ": ");
+            mmgr_line_put(bits, s_sass_texts[1u + bit]);
+            mmgr_line_put(bits, "\n");
+        }
+        // a modifier bit is a run of its own, since each names a modifier of its own
+        const int joined = (bit < SASS_BITS) && (bit != 0u) &&
+                           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = category, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                       .other = run_category, .ci = EMBED_FALSE)) &&
+                           (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = category, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                        .other = "modifier", .ci = EMBED_FALSE)) &&
+                           (bit != 64u);
+        if (!joined && (bit != 0u))
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  bits ");
+            mmgr_line_decimal_columns(output_line, run_start, 3u);
+            mmgr_line_put(output_line, "-");
+            mmgr_line_decimal_columns(output_line, bit - 1u, 3u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_put(output_line, run_category);
+            mmgr_line_put(output_line, ": ");
+            mmgr_line_put(output_line, run_example);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        if (!joined)
+        {
+            run_start = bit;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run_category, .src = category, .bytes = sizeof(run_category));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run_example, .src = example, .bytes = sizeof(run_example));
+        }
+    }
+    const char *const bits_bytes = platform_text_bytes(&bits_text);
+    const int filed = mmgr_line_ok(bits) && (bits_bytes != NULL) &&
+                      (qry_member_written(path, bits_bytes, platform_text_size(&bits_text)) != 0ULL);
+    platform_text_ended(&bits_text);
+    if (!filed)
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put(output_line, path);
+        mmgr_line_put(output_line, " could not be written");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    return 1;
+}
+
+// The queries: two containers the same, the lane written, the compiles counted,
+// the questions read and compiled, the loop and the queries run
+
+// the kernel `name`, written again from its own listing. The call then runs both cubins and compares their answers.
+// The return is 1 where the two answer the same. A written kernel that cubin_safe blocks from the part runs on
+// nothing, and adds one to `same`
+static int sass_cubin_same(const SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same)
+{
+    if (!sass_cubin_round(machine, probe->folder, name))
+    {
+        return 0;
+    }
+    char path[1024];
+    char was[256];
+    char now[256];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, "_written.cubin");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    if (!sass_cubin_safe(probe, path))
+    {
+        *same += 1u;
+        return 0;
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, ".cubin");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    if (!sass_cubin_answer_toolchain(probe, path, was, sizeof(was)))
+    {
+        return 0;
+    }
+    {
+        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/");
+        mmgr_line_put(&buffer_line, name);
+        mmgr_line_put(&buffer_line, "_written.cubin");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    if (!sass_cubin_answer(probe, path, now, sizeof(now)))
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = was, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = now,
+                    .ci = EMBED_FALSE))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  cubin ");
+            mmgr_line_put(output_line, name);
+            mmgr_line_put(output_line, ": the toolchain's ");
+            mmgr_line_put(output_line, was);
+            mmgr_line_put(output_line, ", the one written ");
+            mmgr_line_put(output_line, now);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    return 1;
+}
+
+// An own lane of the interface, written into the cubin of the resident, and a check that the resident survived it.
+// What goes in is the own text of the kernel, which assembles and needs nothing of the launch. The test here is of the
+// cubin writer. It does not test the lane. The return is 1 where every instruction of the resident is still in the
+// cubin after
+static int sass_lane_written(const SassProbe *probe)
+{
+    // A lane is a function that the resident calls, and a function ends where the call came from. A kernel body here
+    // in place of this would be code that EXITs where the part expects a RET. The cubin writer refuses that, as it
+    // must
+    static const char s_lane[] = "\tIMAD.MOV.U32 R16, RZ, RZ, R4;\n"
+                                 "\tIMAD.MOV.U32 R17, RZ, RZ, R5;\n"
+                                 "\tRET.ABS.NODEC R20 0x0;\n";
+    if (!sass_cubin_lane_into(&s_sass_machine, probe->folder, s_lane, "program"))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "interface sass lane: the lane did not go into the resident's cubin");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    static SassListing s_before;
+    static SassListing s_after;
+    if (!sass_list(probe, "resident", &s_before) || !sass_list(probe, "program", &s_after))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "interface sass lane: the cubin did not list");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    // every instruction in the cubin of the resident, looked for in the cubin that the lane went into. The
+    // function cycle_program is the bulk of both, and none of it can move. The empty cycle_lane that the build gave it
+    // is two instructions, and the check expects the new cubin to lack those two
+    unsigned int same_count = 0u;
+    for (unsigned int number = 0u; number < s_before.count; number += 1u)
+    {
+        int found = 0;
+        for (unsigned int at = 0u; (found == 0) && (at < s_after.count); at += 1u)
+        {
+            found = ((s_before.instructions[number].low == s_after.instructions[at].low) &&
+                     (s_before.instructions[number].high == s_after.instructions[at].high))
+                        ? 1
+                        : 0;
+        }
+        same_count += (unsigned int)found;
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "interface sass lane: ");
+        mmgr_line_decimal(output_line, s_after.count, 1u);
+        mmgr_line_put(output_line, " instructions in the cubin the lane went into, ");
+        mmgr_line_decimal(output_line, same_count, 1u);
+        mmgr_line_put(output_line, " of the resident's ");
+        mmgr_line_decimal(output_line, s_before.count, 1u);
+        mmgr_line_put(output_line, " still in it");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    // the resident's own instructions all survive; what the empty lane contained is what the new lane replaced
+    return (s_before.count - same_count) <= 2u;
+}
+
+// every kernel that interface_ptx_probe passed to the compiler of the toolchain, counted on the compile channel from
+// what it printed. A line "cubin <number> <name>" is a kernel that the compiler emitted. A line "errored: nvJitLink did
+// not assemble" is one that it refused. The compiler compiles the kernel and the resident before every question. They
+// print no line of their own when the compiler emits them, and the call counts both with the line of the first
+// question
+static void sass_compiles_count(const char *output)
+{
+    const char *const emitted = "\ncubin 0 ";
+    if (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = emitted,
+                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL)
+    {
+        sass_class_count(SASS_CHANNEL_COMPILE, SASS_CLASS_ANSWERS);
+        sass_class_count(SASS_CHANNEL_COMPILE, SASS_CLASS_ANSWERS);
+    }
+    for (const char *line =
+             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+         line != NULL;
+         line = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
+    {
+        sass_class_count(SASS_CHANNEL_COMPILE, SASS_CLASS_ANSWERS);
+    }
+    for (const char *line =
+             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "errored: nvJitLink", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+         line != NULL;
+         line = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = "errored: nvJitLink", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
+    {
+        sass_class_count(SASS_CHANNEL_COMPILE, SASS_CLASS_ILLEGAL);
+    }
+}
+
+static int sass_questions_read(SassProbe *probe, const char *output)
+{
+    // the line may follow others the ruleset's reader printed
+    const char *const line =
+        (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_",
+                    .ci = EMBED_FALSE))
+            ? output
+            : EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                         .other = "\nsm_", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+    if (line == NULL)
+    {
+        return 0;
+    }
+    const unsigned long version = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg,
+                                             .src = line + ((*line == '\n') ? 4 : 3), .end = NULL, .base = 10);
+    {
+        VerbaLinea buffer_line = mmgr_line_over(probe->architecture, sizeof(probe->architecture));
+        mmgr_line_put(&buffer_line, "SM");
+        mmgr_line_decimal(&buffer_line, version, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    probe->questions = 0u;
+    for (const char *entry =
+             EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
+         entry != NULL;
+         entry = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = entry + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                            .other = "\ncubin ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE))
+    {
+        const char *after = NULL;
+        const unsigned long number =
+            EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = entry + 7, .end = &after, .base = 10);
+        if ((number != (unsigned long)probe->questions) || (probe->questions == SASS_QUESTIONS) || (*after != ' '))
+        {
+            return 0;
+        }
+        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = after + 1,
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "\r\n");
+        {
+            VerbaLinea buffer_line = mmgr_line_over(probe->names[probe->questions], SASS_NAME);
+            mmgr_line_put_max(&buffer_line, after + 1, (size_t)((int)length));
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        probe->questions += 1u;
+    }
+    return probe->questions != 0u;
+}
+
+// The loop query alone, against the machine file at `path` and the cubins already in the folder of the probe. The
+// call asks the part how it loops, and does not learn the machine again. It writes the classification of the system
+// beside them
+static int sass_loop_main(const SassProbe *probe, const char *path)
+{
+    if (!sass_machine_read(&s_sass_machine, path))
+    {
+        return 2;
+    }
+    unsigned int queried = 0u;
+    const unsigned int looped = sass_cubin_loops(probe, &s_sass_machine, &queried);
+    const int written = sass_class_write(probe->folder, s_sass_machine.part);
+    return ((looped != 0u) && written) ? 0 : 1;
+}
+
+// interface_ptx_probe requested to compile every question into the probe's folder, each compile counted on its channel:
+// 1, or 0 with what it printed
+static int sass_questions_compile(SassProbe *probe)
+{
+    char output[1024];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(output, sizeof(output));
+        mmgr_line_put(&buffer_line, probe->folder);
+        mmgr_line_put(&buffer_line, "/cubins.out");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const char *const command[] = {probe->prober, "cubins", probe->folder, NULL};
+    const int status = sass_run(command, output);
+    sass_compiles_count(sass_output());
+    if ((status != 0) || !sass_questions_read(probe, sass_output()))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  interface_ptx_probe cubins exited ");
+            mmgr_line_decimal_signed(output_line, status);
+            mmgr_line_put(output_line, "\n");
+            mmgr_line_put(output_line, (status >= 0) ? sass_output() : "");
+            platform_line_out_ended();
+        }
+        return 0;
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, probe->architecture);
+        mmgr_line_put(output_line, ": ");
+        mmgr_line_decimal(output_line, probe->questions, 1u);
+        mmgr_line_put(output_line, " questions");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    return 1;
+}
+
+// The queries alone, against the machine file at `path`. The call compiles every question. Our assembler writes each
+// kernel again, and the call runs it beside the kernel of the toolchain. The own questions of the interface run in
+// code that no toolchain wrote, and the call weighs the codings. The machine comes from the tree, and the call does
+// not learn it again. It writes the classification of the system into the folder of the probe.
+//
+// Exit 0 where every kernel and every question answered as it specifies, and 1 where one did not. Exit 2 where the
+// machine file did not read, or nothing compiled
+static int sass_queries_main(SassProbe *probe, const char *path)
+{
+    if (!sass_machine_read(&s_sass_machine, path) || !sass_questions_compile(probe))
+    {
+        return 2;
+    }
+    // a kernel that the gate blocked from the part is no check, because the call queried nothing of it
+    unsigned int checks = 0u;
+    unsigned int failed = 0u;
+    unsigned int same_count = 0u;
+    for (unsigned int number = 0u; number <= probe->questions; number += 1u)
+    {
+        char name[32];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&buffer_line, "form_");
+            mmgr_line_decimal(&buffer_line, number - 1u, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        if (number == 0u)
+        {
+            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&buffer_line, "kernel");
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        const unsigned int was_same = same_count;
+        const int same =
+            sass_list(probe, name, &s_sass_form) && sass_cubin_same(probe, &s_sass_machine, name, &same_count);
+        checks += (same_count == was_same) ? 1u : 0u;
+        failed += (same || (same_count != was_same)) ? 0u : 1u;
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "interface sass cubin: ");
+        mmgr_line_decimal(output_line, probe->questions + 1u, 1u);
+        mmgr_line_put(output_line, " kernels written again, ");
+        mmgr_line_decimal(output_line, checks - failed, 1u);
+        mmgr_line_put(output_line, " answering as the toolchain's did, ");
+        mmgr_line_decimal(output_line, same_count, 1u);
+        mmgr_line_put(output_line, " blocked from the part");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    unsigned int queried = 0u;
+    const unsigned int answered = sass_cubin_queries(probe, &s_sass_machine, &queried);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "interface sass query: ");
+        mmgr_line_decimal(output_line, queried, 1u);
+        mmgr_line_put(output_line, " questions queried in the part's own code, ");
+        mmgr_line_decimal(output_line, answered, 1u);
+        mmgr_line_put(output_line, " answered as the question specifies");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    checks += queried;
+    failed += queried - answered;
+    unsigned int weighed = 0u;
+    const unsigned int read = sass_cubin_prefers(probe, &s_sass_machine, &weighed);
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "interface sass prefer: ");
+        mmgr_line_decimal(output_line, weighed, 1u);
+        mmgr_line_put(output_line, " codings weighed against each other, ");
+        mmgr_line_decimal(output_line, read, 1u);
+        mmgr_line_put(output_line, " read in the part's own clock");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    failed += sass_class_write(probe->folder, s_sass_machine.part) ? 0u : 1u;
+    checks += 1u;
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "interface sass queries: ");
+        mmgr_line_decimal(output_line, checks, 1u);
+        mmgr_line_put(output_line, " checks, ");
+        mmgr_line_decimal(output_line, failed, 1u);
+        mmgr_line_put(output_line, " failed");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    return (failed == 0u) ? 0 : 1;
 }

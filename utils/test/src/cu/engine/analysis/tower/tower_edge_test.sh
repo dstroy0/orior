@@ -46,7 +46,7 @@ TOWER_HOST=("${EXACT_TYPES_OBJECTS[@]}")
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOWER" -I "$TOWER_CU" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/tower_edge_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "${TOWER_HOST[@]}" "${PLATFORM_LINK[@]}"
+exact_types_split_link "$BINARY" "$TEST/tower_edge_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "${TOWER_HOST[@]}" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

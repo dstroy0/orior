@@ -186,7 +186,7 @@ int seed_operands_read(const char *text, SeedOperands *operands)
     return 1;
 }
 
-// the bits `first` to `last` of the instruction `low` and `high` make (khw_machine_write/pieces.c's khw_run_read)
+// the bits `first` to `last` of the instruction `low` and `high` make (khw_machine_write.c's khw_run_read)
 static unsigned long long seed_run_read(unsigned long long low, unsigned long long high, unsigned int first,
                                         unsigned int last)
 {

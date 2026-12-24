@@ -214,7 +214,6 @@ examples/cell_tracking/src/scan/drift.h	1
 examples/cell_tracking/src/slide/slide_score.cu	2
 examples/cell_tracking/src/sort/sort.h	14
 examples/cell_tracking/src/sort/sort_link.cu	29
-examples/cell_tracking/src/track_driver/track_driver.cu	12
 examples/chemistry/1_represent/build_molecules.py	19
 examples/chemistry/3_reference/two_nulls_two_questions.py	20
 examples/chemistry/4_measure/a_histogram_cannot_see_structure.py	8
@@ -417,12 +416,9 @@ includes/tessera/service/tessera.service	4
 includes/tessera/service/tessera.socket	1
 repotools.toml	4
 sonar-project.properties	7
-src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1
 src/cu/transpiler/lstar/protocol/table/sm_86.kdm	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/elf64_nvidia.tsv	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/slot.c	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_take.sh	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler.sh	3
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_all.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_ask.sh	1
 src/sims/cu/engine/analysis/noise_root/noise_root.cu	1
@@ -841,7 +837,6 @@ utils/test/src/cu/engine/analysis/residual/residual_odd_test.cu	15
 utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_paths_test.cu	2
 utils/test/src/cu/engine/analysis/tower/tower_edge_test.cu	6
 utils/test/src/cu/engine/analysis/tower/tower_job_test.cu	1
-utils/test/src/cu/engine/analysis/tower/tower_job_test.sh	2
 utils/test/src/cu/engine/analysis/unit_sweep/unit_sweep_planes_test.cu	5
 utils/test/src/cu/engine/nbody/box_history/box_history_paths_test.cu	1
 utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_agree.c	2

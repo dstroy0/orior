@@ -14,12 +14,12 @@
 
 #include <lean/lean.h>
 
-extern void lean_initialize_runtime_module(void);
-extern lean_object *initialize_Lng_LngLift(embed_u8 builtin);
-extern lean_object *lng_lean_lift(lean_object *words, lean_object *types, lean_object *anchors, lean_object *targets,
-                                  lean_object *source_bridges, lean_object *source_words, lean_object *source_witnesses,
-                                  lean_object *source_name, lean_object *target_bridges, lean_object *target_words,
-                                  lean_object *target_witnesses, lean_object *target_name, lean_object *bridge);
+void lean_initialize_runtime_module(void);
+lean_object *initialize_Lng_LngLift(embed_u8 builtin);
+lean_object *lng_lean_lift(lean_object *words, lean_object *types, lean_object *anchors, lean_object *targets,
+                           lean_object *source_bridges, lean_object *source_words, lean_object *source_witnesses,
+                           lean_object *source_name, lean_object *target_bridges, lean_object *target_words,
+                           lean_object *target_witnesses, lean_object *target_name, lean_object *bridge);
 
 // 1 where the Lean runtime and the module LngLift run, and 0 where the module did not start
 static int lng_lift_started(void)

@@ -50,9 +50,13 @@
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/cubin_safe_internal.h"
-#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
+
+// the source of the program itself, whose main has a name of its own here
+#define program_main measuring_stick_query_main
+#include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query.c"
+#undef program_main
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

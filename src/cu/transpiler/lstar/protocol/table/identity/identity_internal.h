@@ -4,7 +4,6 @@
 // and the const tables. Also the state and functions one module reads from another.
 #ifndef IDENTITY_INTERNAL_H
 #define IDENTITY_INTERNAL_H
-
 #include "../../../../../../../includes/file_defs/kdm/kdm.h"
 #include "../../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
 #include "../../../../../../../includes/file_defs/kernel_blob/forms_blob.h"
@@ -24,7 +23,6 @@
 #include "../concept_product.h"
 #include "../table_draw.h"
 #include "../table_regexp.h"
-
 #include "code_generator.h"
 #include "embed_atomic.h"
 #include "embed_turnstile.h"
@@ -32,9 +30,7 @@
 #include "precepts.h"
 #include "target_internal.h"
 #include "word_web.h"
-
 #include "embed_types.h"
-
 #include "../../../../../../../includes/parsers/who.h"
 #include "identity_settings.h"
 
@@ -834,10 +830,6 @@ static inline int query_recorded(const QueryRecords *record, const char *key, si
     return 0;
 }
 
-// ksc_answers_written, the who the code that calls it
-#define ksc_answers_write(ksc_, queried_, rows_, count_)                                                               \
-    ksc_answers_written((ksc_), (queried_), (rows_), (count_), WHO_HERE)
-
 // ---- the queries ----
 
 // A log the query writes. Memory holds it until the run takes it whole as a blob of its .qry (qry_member.h). It
@@ -890,68 +882,7 @@ static inline int identity_order(const KqrIdentity &one, const KqrIdentity &othe
 
 // ---- the turn ----
 
-// The round. Each pair runs in a thread of its own while it has the turn, one at a time in the order of the
-// bridge. It runs until it queries or its put ends. `s_turn` holds the pair that runs plus one, and 0 for the
-// thread that carries the queries. A thread that gives the turn wakes every thread that waits on it
-extern embed_atomic_word s_turn;
-
-// the turn: the pair that runs, or -1 for the thread that carries the queries
-static inline int identity_turn(void)
-{
-    const EmbedAtomicWordLoadCfg load = {&s_turn};
-    // the turn holds a pair's index plus one, far below 2^31
-    return (int)embed_atomic_word_load(&load) - 1;
-}
-
-// the turn given to `turn`, and every thread that waits woken
-static inline void identity_turn_given(int turn)
-{
-    // a pair's index, or -1, plus one is at 0 or above
-    const EmbedAtomicWordStoreCfg store = {&s_turn, (embed_atomic_word_value)(turn + 1)};
-    embed_atomic_word_store(&store);
-    const EmbedWordWakeCfg wake = {&s_turn};
-    embed_word_wake(&wake);
-}
-
-// the wait until the turn is `turn`
-static inline void identity_turn_awaited(int turn)
-{
-    // a pair's index, or -1, plus one is at 0 or above
-    const embed_atomic_word_value wanted = (embed_atomic_word_value)(turn + 1);
-    for (;;)
-    {
-        const EmbedAtomicWordLoadCfg load = {&s_turn};
-        const embed_atomic_word_value seen = embed_atomic_word_load(&load);
-        if (seen == wanted)
-        {
-            return;
-        }
-        const EmbedWordWaitCfg wait = {&s_turn, seen, EMBED_WAIT_INFINITE};
-        (void)embed_word_wait(&wait);
-    }
-}
-
 // ---- the state one module reads from another ----
-
-extern QueryRecords s_identity_record;
-extern char s_record_ksc[PLATFORM_PATH_BYTES];
-extern KqrRecord s_query_record;
-extern QueryTrace s_query_trace;
-extern thread_local QueryLog *s_trace_log;
-extern thread_local QueryLog *s_query_log;
-extern QueryLog s_trace_whole;
-extern QueryLog s_log_whole;
-extern thread_local int t_pair;
-extern thread_local int t_dangerous;
-extern QryShared *s_query_run;
-extern thread_local unsigned int s_apart_at;
-// each pair's queries of the round, a PlatformArray of CarriedQueries, one a pair
-extern PlatformArray s_round_queries;
-extern unsigned long long s_round_passed;
-extern unsigned long long s_round_recalled;
-extern unsigned long long s_round_processes;
-extern thread_local int t_turned;
-extern thread_local int t_other_way;
 
 // ---- questions.cu ----
 
@@ -1023,7 +954,7 @@ int slice_found(const Question *one, const Question *other, const Link **left, c
 int identity_slice(const char *listing, const char *manifest, const char *stick_path, const char *folder,
                    const char *ours);
 
-// ---- identity_record.cu ----
+// ---- identity.cu ----
 
 // the operands of a link at max, and the registers its operands name at max, a pair's two each counted
 #define STALL_OPERANDS_MAX 12u
@@ -1094,19 +1025,10 @@ void stall_read(const Link *link, StallRegisters *read);
 // the fields the system's .ksc gives, by name, into `fields`, which stall_fields_ended gives back. A name the .ksc
 // gives twice keeps its last field
 void stall_fields(const char *ksc, StallFields *fields);
-// The cases a pair's product goes over where the cases a question contains leave it short of whole. Each of the
-// three operands goes through the values of every case and the `count` values at `qualifiers`, the values the
-// pair's forms write of their own. The cases are every combination of them, cut into runs the run channel carries.
-// The run `run` of them goes into `question`, and the answer is the count of runs. The host computes none of them,
-// and a product requires nothing of the host
-unsigned int whole_cases(RunQuestion *question, const unsigned long long *qualifiers, unsigned long long count,
-                         unsigned int run);
 // The cases a question goes over: every case the host computes, spread evenly through them only where the run
 // channel carries fewer. The words of each go into `question`, and the host's place of each into `places`, which holds
 // RUN_CASES_MAX
 void stall_cases(RunQuestion *question, unsigned int *places);
-// a 64-bit FNV-1a hash of `size` bytes at `bytes`, carried on from `hash`
-unsigned long long record_hash(const void *bytes, size_t size, unsigned long long hash);
 // the record written back to the .ksc that record_open read it from, every query a row in the order of its keys
 void record_close(void);
 // The record read from `ksc`, and written back to it when the program ends. Then the query record beside it, a
@@ -1114,7 +1036,7 @@ void record_close(void);
 // stores it
 void record_open(const char *ksc, const char *mode);
 
-// ---- alike.cu ----
+// ---- identity.cu ----
 
 // 1 where the part answers `code` alike with the host on every case it computes. The code goes as `question`
 // specifies of its registers, shape and launches. 0 where the part answers apart, refuses it or the gate blocks
@@ -1146,12 +1068,6 @@ int chain_code_read(const char *engine, const char *number, IdentityCode *code, 
 // That register lies past the last the part gives code. The walk then takes the count a container declares up
 // from the mark until the part answers
 unsigned int chain_registers(const char *engine, const char *number);
-// The .ksc rewritten by `who`, with `rows` in place of every row of the run channel it recorded for a question.
-// Each such question begins with the words `queried`, whatever came back. The rows go after its last row of the
-// run channel, with its counts of the run channel taken again (ksc_rows_replaced_traced_by). Every row let go
-// that no row put gives again goes in the part's .krf beside it (krf.h). 1, or 0 where the write of the .ksc
-// failed
-int ksc_answers_written(const char *ksc, const char *queried, const char *const *rows, unsigned int count, Who who);
 // The stick's integer questions, the `count` numbers at `numbers` in the order of their bytes and each once. Written
 // as a program the host compiles to compute them, at `path`, from the stick's text `stick`. 1, or 0 where the write
 // failed
@@ -1167,13 +1083,6 @@ void vendor_assembled(const char *machine, const char *const *texts, unsigned lo
 void vendor_assembled(const char *machine, const char *text, IdentityCode *code);
 // each code of `codes`, a PlatformArray of IdentityCode, given back, and the array
 void identity_codes_ended(PlatformArray *codes);
-
-// the .ksc rewritten by `who` as ksc_answers_written rewrites it, with the one row `row`
-static inline int ksc_answer_written(const char *ksc, const char *queried, const char *row, Who who)
-{
-    const char *const rows[1] = {row};
-    return ksc_answers_written(ksc, queried, rows, 1u, who);
-}
 
 // ksc_answer_written, the who the code that calls it
 #define ksc_answer_write(ksc_, queried_, row_) ksc_answer_written((ksc_), (queried_), (row_), WHO_HERE)
@@ -1552,7 +1461,7 @@ int form_switches(const char *text);
 // and the high
 int form_ranged(const char *text);
 
-// ---- carriers.cu ----
+// ---- identity.cu ----
 
 // One carrier of ours the host computes: its text and its links, read for what each writes, reads and loads. Then
 // the link that writes the register its cases load through. Then its vector at its least: the registers its chain
@@ -1630,10 +1539,6 @@ struct ScratchPast
     unsigned int reserved;
     unsigned int *taken;
 };
-
-// the carriers of the chains in `engine` the host computes, by `host`, into `carriers`, which carriers_ended gives
-// back. 1, or 0 where the pool cannot meet a cell
-int carriers_read(const char *engine, const HostAnswers *host, Carriers *carriers);
 // the parameters a form names at max
 #define FORM_NAMES_MAX 32u
 
@@ -1651,22 +1556,10 @@ struct FormGroups
     unsigned int group[FORM_MARKERS];
     unsigned int count;
 };
-// The scratch a form written into a chain takes, each register as the ruleset writes its bank. It takes
-// registers past the `reserved` the chain names, an even one first so that a wide's pair lies aligned. It takes
-// the next each time the writing requires. Predicate 5 is the scratch predicate, which no chain of ours names
-RulesetNamedScratch scratch_past(ScratchPast *past);
-// the names of form `form`'s parameters in the order the ruleset's own line for it gives them, into `names`, which it
-// replaces. None where it gives no line for the form
-void ruleset_parameter_names(const Ruleset *rules, const char *form, FormNames *names);
 // Form `form` as `sass` writes it onto `out`, each parameter a marker, and each scratch register the writing takes a
 // marker of its own past them. Its parameters' names go into `names`. 1, or 0 and nothing put where the ruleset gives
 // no form of the name
 int marked(const Ruleset *sass, const char *form, FormNames *names, PlatformText *out);
-// The links the form `text`, each parameter a marker, is at in every carrier of `carriers`, put after those of
-// `found_links`, a PlatformArray of FoundLink. The least vector goes first, and those of one vector go in an order
-// drawn from `seed` and `drawn_for`. Each marker's group in the pattern that finds its lines goes into `group`
-void links_of(const Carriers *carriers, unsigned long seed, const char *text, FormGroups *group, const char *drawn_for,
-              PlatformArray *found_links);
 // the bytes of a pair's categories, its terminator among them
 #define PAIR_CATEGORIES_BYTES 256u
 
@@ -1674,17 +1567,6 @@ struct PairCategories
 {
     char text[PAIR_CATEGORIES_BYTES];
 };
-
-// What the texts of a pair's two forms, as `sass` writes them, show of it before any query, each word after a
-// space. First the structure. One form the other with a parameter bound, both forms that read what the launch
-// gives, or two operations that are one thing written twice. Then the categories the texts read the pair into.
-// Both forms are comparisons, every condition tested an equality or some an order. Either form is an operation at
-// any width.
-//
-// Every instruction of one gives one value with its first two sources either way round. Or either form is a word
-// that does a thing and computes no value. Last, either form reads where its lane sits,
-// works a wide value in pieces, decides which form runs next, or contains no instruction
-PairCategories pair_categories(const Ruleset *sass, const char *first, const char *second);
 // The lines the bridge contains beneath the pair of `first` and `second`, either way round, onto `beneath`, a
 // PlatformArray of CarrierPiece. The bridge is its `count` lines at `bridge`, each a piece of its text. They are its
 // verdict, the metas and sets orior_klq_decoder read it into, its concept and its intent. None where the bridge
@@ -1699,14 +1581,6 @@ struct PairVerdict
     char text[PAIR_VERDICT_BYTES];
 };
 
-// the verdicts of a pair put both ways round, `one_way` then `other_way`: the first that closes it, and otherwise open
-// with the cases alike over both
-PairVerdict pair_verdicts_joined(const char *one_way, const char *other_way);
-// A pair the cross read, a row of the run's table of pairs (pairs.oracle.tsv). The row holds its two forms'
-// texts, closed or open, and its count of cases alike where it is open. Then the text of the case that closed it
-// where it closed, the hash of what its put reads where `read` is 1, and its verdict's text
-void pair_row_passed(const char *first, const char *second, int read, unsigned long long reads, const char *verdict);
-
 // The cuts `codes`, `count` of them, put together over the cases `question` contains. Each is dangerous where
 // `dangerous` specifies, and each has its place from `places`, RUN_PLACE_NONE where it contains none; NULL gives 0 and
 // RUN_PLACE_NONE to every cut. Each container declares `mark` registers, and every register its file uses where the
@@ -1719,18 +1593,14 @@ void cuts_queried(const IdentityCode *codes, unsigned long long count, const int
                   const RunQuestion *question, unsigned long long *queries, unsigned int mark,
                   PlatformArray *questions);
 
-// ---- pair.cu ----
+// ---- identity.cu ----
 
-// On a pair's thread: 1 where a conference turned its put the other way round. Then 1 while its put goes the
-// other way round already, or goes as a witness (carriers.cu)
-extern thread_local int t_turned;
-extern thread_local int t_other_way;
 // The bridge's pairs put to the part, `pair <form> <form>` in Lstar.klq. Each verdict goes beneath its pair in the
 // bridge in place of the one it recorded. 0, or 1 with the reason printed
 int identity_pair(const char *engine, const char *answers, const char *ksc, const char *klq, const char *machine_path,
                   const char *const *carrier);
 
-// ---- cost.cu ----
+// ---- identity.cu ----
 
 // The arrangements of a part's .kdm costed on the part (P6, the rank), each cost in its row of `kdm`. The machine
 // file's forms of the blob `forms` get a cost the same way, written to `ksc`. 0, or 1 with the reason printed
@@ -1761,23 +1631,7 @@ struct OperatorLink
     PlatformText clock_cut;
 };
 
-// the arrangement of the one node `precept` over `left` and `right`, written as arrangement_written writes it onto
-// `out`: 1, or 0 and nothing put
-int node_written(const Ruleset *sass, unsigned char precept, unsigned char left, unsigned char right,
-                 const char *const *operands, unsigned int count, const char *ones, const char *to, unsigned int next,
-                 PlatformText *out);
-// The link the arrangements of an operator go at, its `own_count` rows of `rows` at the places `own`. It is the first
-// of the links of the word of the web they produce (word_produced), in the order the pair puts links. A later link
-// reads its result, it carries the cases, and its operands and result are registers. Its chain names its registers,
-// and its chain takes the clock read in its place. 1; 0 with `link->word` NULL where they produce no word the ruleset
-// writes with two reads, and 0 where no link is such. The caller gives `link->clock_cut` back either way
-int operator_link(const Ruleset *sass, const Carriers *carriers, unsigned long seed, const char *operator_name,
-                  const CostRows *rows, const unsigned long long *own, unsigned long long own_count,
-                  OperatorLink *link);
-// the end of the run of one operator's rows in the rows' order by operator that begins at `at`
-unsigned long long operator_end(const CostRows *rows, unsigned long long at);
-
-// ---- writings.cu ----
+// ---- identity.cu ----
 
 // The writings of the part (Open 1). The mode puts each form of the blob `writings` (writings_blob.h) as one encoding
 // at the probe place, over the two words of each case. It reads each against every relation. It writes each
@@ -1885,7 +1739,7 @@ int identity_past(const char *engine, const char *answers, const char *ksc, cons
 int identity_curve(const char *engine, const char *answers, const char *ksc, const char *folder,
                    const IdentityName *tasks, unsigned long long task_count, const char *const *carrier);
 
-// ---- text.cu ----
+// ---- identity.cu ----
 
 // a case of the host, its operands and its third, as an identity's verdict writes it, onto `line`
 void case_text(unsigned int at, VerbaLinea *line);
@@ -1898,15 +1752,7 @@ int identity_queue(const char *engine, const char *answers, const char *ksc, con
 int identity_text(const char *engine, const char *answers, const char *ksc, const char *klq, const char *manifest,
                   const char *const *carrier);
 
-// ---- queries.cu ----
-
-void query_log_passed(QueryLog *log);
-void query_logs_opened(void);
-void query_log_flushed(QueryLog *log);
-// a question's identity written as the query record's text form writes it, for a person to read, into `text`
-void question_identity(const RunQuestion *question, char *text, size_t capacity);
-void queries_answered(const CarriedQueries *carried);
-void queries_carried(RunQuestion *const *questions, const int *dangerous, unsigned int count);
+// ---- identity.cu ----
 int bracket_contains(const char *host, unsigned long long answered);
 
 #endif

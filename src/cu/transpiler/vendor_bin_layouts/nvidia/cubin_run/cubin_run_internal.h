@@ -5,7 +5,6 @@
 // carrier maintains through a round, and the functions one module reads from another.
 #ifndef CUBIN_RUN_INTERNAL_H
 #define CUBIN_RUN_INTERNAL_H
-
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform_device.h"
 #include "../cubin_safe.h"
@@ -58,12 +57,6 @@
 // the longest name of the gated list, of the lessons or of the faulted table. The carrier keeps each to load it again
 // each round
 #define CUBIN_RUN_INPUT_NAME 256u
-
-// The path of the faulted table of the part, which `--faulted` names. The table holds the probe instructions of
-// launches that faulted the part, each a line `<low> <high> <cause>`. The cause is what the listener received, or `-`.
-// The gate blocks each from the part from then on (cubin_safe_verdict_added). The table is a file of the tree, and
-// each fault goes in as an addition to it. The path is empty where the words name none
-extern char s_faulted_path[CUBIN_RUN_INPUT_NAME];
 
 #define CUBIN_RUN_ANSWERED 0u
 
@@ -137,34 +130,6 @@ typedef struct
 
 #define CUBIN_FACET_VENDOR 4u // --diff-output-against-vendor: the container after the safety word, written out
 
-extern SassMachine s_machine;
-extern unsigned char s_pattern[CUBIN_RUN_BYTES];
-extern unsigned char s_code[CUBIN_RUN_BYTES];
-extern unsigned char s_container[CUBIN_RUN_BYTES];
-extern unsigned int s_exits[CUBIN_RUN_EXITS];
-extern unsigned int s_cases[CUBIN_RUN_THREADS_MAX][CUBIN_RUN_IN_WORDS];
-extern unsigned int s_case_count;
-extern unsigned int s_answers[CUBIN_RUN_THREADS_MAX][CUBIN_RUN_OUT_WORDS];
-extern QryShared *s_run;
-// What the carrier reports, gathered in a line of its own and given whole after the call writes it
-// (cubin_run_member_written). The answer of a question, its dry record and its call each have one
-extern VerbaLinea s_answers_line;
-extern VerbaLinea s_dry_line;
-extern VerbaLinea s_call_line;
-extern int s_telemetry_ready;
-extern int s_events_ready;
-extern unsigned long long s_xid_data[CUBIN_RUN_XID_MAX];
-extern char s_xid_text[CUBIN_RUN_XID_MAX][CUBIN_RUN_XID_TEXT];
-extern unsigned int s_xid_count;
-extern int s_launch_timed_out;
-extern int s_launch_faulted;
-extern unsigned long long s_timed_least;
-extern unsigned long long s_timed_max;
-extern unsigned int s_part_registers;
-extern int s_driver_opened;
-extern int s_dry;
-extern unsigned int s_facets;
-
 // the clocks of the carrier over a list. The call sums the nanoseconds of the host in each stage of a question over
 // every question, and reports them as the list ends. The stages are these:
 //
@@ -190,10 +155,6 @@ typedef struct
     unsigned long long passed;
 } CubinRunClocks;
 
-extern CubinRunClocks s_clocks;
-
-unsigned long long cubin_run_host_now(void);
-
 // the clock that the part named in its .ksc beside `machine_path`, opened through the listener. The return is 1 where
 // the program reads its word from here on. It is 0 where the part names none, or the call cannot reach the listener
 // (cubin_run_clock.c)
@@ -203,36 +164,6 @@ int cubin_run_clock_read(unsigned int *word);
 // the clock's offset into the aperture, 0 where none is open
 unsigned int cubin_run_clock_offset(void);
 void cubin_run_clock_close(void);
-
-// the device address of the cases that the last launch passed the kernel as its first parameter, 0 before a launch
-// (launch.c)
-unsigned long long cubin_run_cases_address(void);
-
-unsigned long long cubin_run_input(const char *name, unsigned char *bytes, unsigned long long room);
-unsigned long long cubin_run_code_read(const QryRecord *code);
-const QryRecord *cubin_run_latest(const char *name, unsigned long long *place);
-// The list `name` read, each line parsed (cubin_run_list_line). One walk of the run finds the latest record of the code
-// and the cases that each line names (qry_member_latest_named). The return is 1,
-// or 0 where the list does not read, holds more than CUBIN_RUN_LIST_MAX lines, or names a blob past QRY_NAMED_MAX_LEN
-int cubin_run_list_read(const char *name);
-// the code of the line `line` of the list, the key of its query and its cases, as cubin_run_list_read found them.
-// Each record is NULL where the run holds none
-void cubin_run_list_inputs(unsigned int line, const QryRecord **code, unsigned long long *query_key,
-                           const QryRecord **cases);
-// the line `line` of a list parsed into `parsed`: 1, or 0 where it is not a line of a question
-int cubin_run_list_line(const char *line, CubinRunListLine *parsed);
-void cubin_run_verdict_row(unsigned long long query_key, unsigned int verdict, unsigned long long at, int dry);
-void cubin_run_launch_row(unsigned long long query_key, unsigned int outcome, unsigned int launches,
-                          unsigned long long nanoseconds, unsigned long long least, unsigned long long max,
-                          const char *message);
-int cubin_run_lines_open(CubinRunLines *lines, const char *name);
-int cubin_run_line(CubinRunLines *lines, char *line, size_t room);
-void cubin_run_lines_close(CubinRunLines *lines);
-int cubin_run_cases_read(const QryRecord *cases);
-int cubin_run_member_written(VerbaLinea *line, const char *name, unsigned int priority, int carried);
-int cubin_run_telemetry_open(void);
-void cubin_run_telemetry_drain(void);
-int cubin_run_telemetry_faulted(CubinRunStatus status);
 // The process as one job on the tessera daemon of the part (job.c). The return is 1 where the daemon admitted the job.
 // Else it is 0, and a note gives the cause. The first call submits the job, and each later call finds it admitted. The
 // release gives the job back at the end of the process, and does nothing where no job is under way.
@@ -241,24 +172,5 @@ int cubin_run_telemetry_faulted(CubinRunStatus status);
 // not wait for an override of the budget. Thus it takes only the room that is free, and holds no place in the queue
 int cubin_run_job_admitted(int standby);
 void cubin_run_job_released(void);
-// The driver opened once a process: the facts of the part, the job on the tessera daemon, then the fault telemetry. The
-// return is 1 where the driver is open. It is 0 where the driver or the daemon refused, and a note gives the cause. A
-// carrier that is not on standby then passes QRY_CARRIER_OPENED
-int cubin_run_driver_opened(int standby);
-
-CubinRunStatus cubin_run_launch(const char *kernel, const CubinRunShape *shape, unsigned int launches,
-                                unsigned long long *nanoseconds);
-void cubin_run_code_out(const char *answers_path, const unsigned char *code, unsigned long long size);
-void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches,
-                           const CubinRunShape *shape, unsigned int verdict, unsigned long long at);
-void cubin_run_refusal_written(VerbaLinea *answers, int panicked, const char *code_path, unsigned long long code_size,
-                               unsigned int registers, unsigned int place, unsigned int launches,
-                               const CubinRunShape *shape, const char *status_name, CubinRunStatus status,
-                               unsigned int verdict, unsigned long long at);
-int cubin_run_question(const char *kernel, unsigned long long pattern_size, const char *code_path,
-                       const QryRecord *code, unsigned long long query_key, unsigned int registers,
-                       const QryRecord *cases, const char *answers_path, unsigned int place, unsigned int launches,
-                       CubinRunShape shape, int shaped);
-int cubin_run_verdict_load(const char *name);
 
 #endif

@@ -492,7 +492,7 @@ One JSON object configures a run (the tracker's `run_cfg`, parsed by `formats/cf
 The tracker's `run_log` names the run log and records each run's rules. Its `answer_key` holds a truth graph's nodes
 and edges sorted for lookup. `runtime/schedule`'s `schedule_program` measures the device's free memory and plans against two
 thirds of it. It splits the frames of each sample into chunks that fit, and consecutive chunks share one frame. It then
-writes each chunk as a stage, with the bytes it needs, as JSON to the path the caller sets in `g_schedule_path`
+writes each chunk as a stage, with the bytes it needs, as JSON to the path that the caller gives it
 (`nbody_program/program.json` in [prg_sch/README.md](cu/engine/prg_sch/README.md)). Nothing reads that plan back yet.
 
 # The daemon and device sharing

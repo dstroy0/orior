@@ -196,7 +196,7 @@ unsigned int cubin_safe_launch(int status, unsigned long long waited);
 // The verdict on one launch read under rule 8. `part_faulted` is 1 where the part stamped an Xid critical error during
 // the launch, and `status` is the driver's own word on its stop event. `part_faulted` is also 1 where the display
 // driver wrote an error to the system log while the launch ran. That is nvlddmkm at the levels critical and error, read
-// by the listener (cubin_run/driver.c). The driver's word is the part's fault telemetry as much as the part's own
+// by the listener (cubin_run.c). The driver's word is the part's fault telemetry as much as the part's own
 // stamp.
 //
 // CUBIN_SAFE_LAUNCH_FAULT where the part faulted, by the stamp or by a `status` that corrupts the context. The launch

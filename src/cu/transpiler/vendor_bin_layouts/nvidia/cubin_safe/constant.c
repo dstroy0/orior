@@ -27,7 +27,7 @@ int cubin_safe_tables_read(const char *part)
         mmgr_line_put(&buffer_line, "_instructions.txt");
         (void)mmgr_line_finish(&buffer_line);
     }
-    // The instruction set read once, through the run where the run holds it, as measuring_stick_query/vendor.c reads
+    // The instruction set read once, through the run where the run holds it, as measuring_stick_query.c reads
     // it. The name is a path from the top of the tree, and the run reads a file at the path under its top
     char path[512];
     const unsigned char *text = NULL;

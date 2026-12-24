@@ -5,7 +5,6 @@
 // from another.
 #ifndef KHW_LEARN_INTERNAL_H
 #define KHW_LEARN_INTERNAL_H
-
 #include "../../../../../../includes/file_defs/khw/khw_write/khw_write.h"
 #include "../gate/survivors.h"
 #include "../order/scheduler.h"
@@ -13,7 +12,6 @@
 #include "../teacher/run_channel.h"
 #include "frame_relation.h"
 #include "wide_relation.h"
-
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../../../../../../includes/file_defs/krf/krf.h"
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
@@ -75,35 +73,7 @@ typedef struct
     int signed_read;
 } KhwCandidate;
 
-extern unsigned int s_registers;
-extern unsigned char s_kernel_text[KHW_PLACES * KHW_INSTRUCTION];
-extern unsigned char s_code[KHW_PLACES * KHW_INSTRUCTION];
-extern unsigned int s_kernel_places;
-// the places of the kernel before the place where the least opening starts. The program drops them from the code of
-// every question, and puts them as candidates of the frame round as it puts the kept ones. The part ran each of them
-extern unsigned char s_opening_text[KHW_PLACES * KHW_INSTRUCTION];
-extern unsigned int s_opening_places;
-// the probe place among the retained places where the kernel listing names it, the part's answer in its .ksc, and
-// s_kernel_places where it names none
-extern unsigned int s_kernel_probe_place;
-extern unsigned int s_probe_place;
-extern unsigned long long s_unreached_low;
-extern unsigned long long s_unreached_high;
-extern const char *s_fields;
-extern char s_ksc_path[1024];
-extern RunQuestion s_question;
-extern unsigned long long s_query_count;
-extern unsigned int s_launches;
-extern RunQuestion s_pool[SCHEDULER_ROUND_MAX];
-extern unsigned int s_pooled;
-extern unsigned int s_union_word[GATE_CASES][2];
-extern unsigned int s_union_cases;
-extern KhwCandidate s_candidate[GATE_CANDIDATES];
-extern unsigned int s_candidates;
-
 unsigned long long khw_run_read(unsigned long long low, unsigned long long high, unsigned int first, unsigned int last);
-void khw_run_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int last,
-                   unsigned long long value);
 void khw_kernel_put(unsigned char *code);
 // The kernels that khw_kernel_put gives from now on, arranged for the word `half` of a wide answer (WIDE_LOW or
 // WIDE_HIGH), or plain (WIDE_NONE). The arrangement reads the destination field of the load from a frame form of the
@@ -131,34 +101,16 @@ int khw_wide_frame_of(const RunQuestion *low, const RunQuestion *high, const Run
 unsigned int khw_wide_seeded(const KhwAnswered *kernel, const unsigned int *field_first, const unsigned int *field_last,
                              unsigned int fields, unsigned long long low, unsigned long long high, unsigned int zero,
                              unsigned long long *variant_low, unsigned long long *variant_high);
-void khw_code_put(unsigned char *code, unsigned int place, unsigned long long low, unsigned long long high);
-int khw_question_put(const unsigned int word[][2], unsigned int count, unsigned int place,
-                     unsigned long long *answered);
 unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned long long high,
                         const unsigned int word[][2], unsigned int count);
 // 1 where the round has room for `questions` more questions of `cases` cases each, 0 where it has not
 int khw_round_room(unsigned int questions, unsigned int cases);
 // the round emptied: no question and no row in it. The next pooled question goes at the first place and the first row
 void khw_round_emptied(void);
-void khw_round_carried(void);
-// 1 where each question of s_pool from `at`, `count` of them, reached the part, and 0 where one came back
-// RUN_NO_CHANNEL. A halt or a stop of the run gives that outcome to each question after it (run_channel.h)
-int khw_round_reached(unsigned int at, unsigned int count);
-unsigned int khw_anchor_cases(unsigned int anchor, int swapped, unsigned int word[][2], unsigned int *plain,
-                              unsigned int *signed_read);
 unsigned int khw_candidate_answer(const KhwCandidate *candidate, const unsigned int *word);
-// whether the questions put now are predicate ones, the store after the probe place guarded by P0 (khw_kernel_put)
-void khw_store_guarded(int on);
-int khw_store_is_guarded(void);
 // The listing seed `low` and `high` as a seed of the wide frame round, where its key is that of the kept frame load or
 // store. The return is 1 with the wide relation in `relation`, or 0 with the seed as it was
 int khw_wide_frame_seeded(unsigned long long *low, unsigned long long *high, unsigned int *relation);
-// The listing seed `low` and `high` as a seed of the listed frame round. Its key is that of the kept frame load or
-// store, and its qualifier masks `qualifier_low` and `qualifier_high` hold a bit. The seed is the kept form with the
-// bits of the masks from the listing. The return is 1, or 0 with the seed as it was where no kept form has the key or
-// the seed is the kept form
-int khw_frame_qualified_seeded(unsigned long long *low, unsigned long long *high, unsigned long long qualifier_low,
-                               unsigned long long qualifier_high);
 // 1 where `rest`, the words of a seed line after its two words, starts with the mark T. The seed program writes that
 // mark after the seed of the vendor's instruction set. The wide frame round takes such a seed as it is (6.4.4)
 int khw_seed_table_marked(const char *rest);
@@ -181,10 +133,6 @@ int khw_answer_predicate_kept(unsigned long long low);
 // where one read answered
 int khw_relation_settled(KhwAnswered *form, int plain_answered, const KhwAnswered *guarded, int guarded_answered,
                          int writes_predicate);
-int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form);
-int khw_first_round(KhwAnswered *kernel, unsigned int *place, unsigned long long *nanoseconds);
-void khw_turns_queried(KhwAnswered *form, const unsigned int word[1][2]);
-unsigned int khw_forms_in_phase(unsigned int phase, KhwAnswered **forms);
 int khw_turning_words(unsigned int anchor, int swapped, unsigned int word[2], unsigned int *expected);
 int khw_predicate_words(unsigned int anchor, int swapped, int signed_read, unsigned int which, unsigned int word[2]);
 // The turn case `which` of a predicate form of the relation `anchor`, read swapped where `swapped` and signed where
@@ -227,7 +175,6 @@ void khw_qualifier_address_kept(const KhwAnswered *from, KhwAnswered *form);
 // The qualifier runs that the masks `low` and `high` give, put into the runs of `form` (khw_qualifier_address_kept).
 // Each run of adjacent bits that the masks hold is one qualifier run
 void khw_qualifiers_masked(KhwAnswered *form, unsigned long long low, unsigned long long high);
-unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count);
 // The classified predicate forms of the working set with no tied run, added to `forms` after its `count`. A form that
 // `forms` holds already does not go in again. The return is the count with them
 unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count);
@@ -246,42 +193,10 @@ int khw_form_kept_answered(const KhwAnswered *kept, int answered, const KhwAnswe
 // 1 where the line of `kept` leaves the machine file. That is where `answered` is 0, or where `asked`, the answer of
 // the part, has another relation or another encoding
 int khw_form_kept_left(const KhwAnswered *kept, int answered, const KhwAnswered *asked);
-// Each form of the machine file that the pass keeps and khw_form_kept_asked takes, put into the working set as a
-// classified form. The call queries its relation first: the frame relation of a frame form
-// (khw_frame_relation_queried), and the relation of the ladder for any other form. The form goes in at the relation and
-// the encoding that the part answers, with the runs of its line. Where khw_form_kept_left takes its line, the line goes
-// into KHW_LEFT_NAME, and the final mode takes it out of the machine file. The registers pass then reads the fields of
-// the form whole (khw_forms_parted). The return is the count put in
-unsigned int khw_forms_kept_queried(void);
-unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count);
 unsigned int khw_forms_runless(KhwAnswered **forms, unsigned int count);
-void khw_plan_passed(const char *pass, unsigned long long questions);
-unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count);
-// the turn cases that the program turns `form` over: one, or for a predicate form each of khw_predicate_case
-unsigned int khw_turning_cases(const KhwAnswered *form);
-unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count);
 void khw_fields_queried(KhwAnswered *form);
 int khw_kernel_read(void);
-int khw_form_queried(unsigned long long low, unsigned long long high);
-unsigned int khw_seeds_queried(const char *name);
-unsigned int khw_widened(unsigned int from, int discover);
-unsigned int khw_costs_queried(const char *path);
-// the round's line on the console: its count of questions and the clocks the channel spent on it since `before`
-void khw_round_printed(unsigned int count, const unsigned long long before[4]);
-void khw_fields_written(const char *path);
-void khw_enumerate(unsigned int place, const char *forms);
 unsigned int khw_fixed_register(const char *name);
-int khw_named_already(unsigned long long low, unsigned long long high);
-// the narrowest field of the instruction word, as the .ksc of the part gives them, that holds the bits `first` to
-// `last`. The return is 1 with its name, into `name` of `room` bytes, its first bit and its width. It is 0 where the
-// .ksc gives none that does
-int khw_field_covering(unsigned int first, unsigned int last, char *name, size_t room, unsigned int *field_first,
-                       unsigned int *field_bits);
-int khw_field_read(const char *name, unsigned int *first, unsigned int *bits);
-// the fields of the instruction word the part's .ksc gives, each its first bit and its width, into `first` and
-// `bits`, which have room for `room`: their count
-#define KHW_FIELDS 32u
-unsigned int khw_fields_listed(unsigned int *first, unsigned int *bits, unsigned int room);
 // The runs of `form`, gathered from `turned`, one entry for each bit up to KHW_TURN_LAST. An entry is 1 where the turn
 // of the bit changed the answer. The runs are the adjacent turned bits, cut where the fields that the part names end:
 // `fields` of them, with their first bits and widths. Two adjacent turned bits are one run where one field holds both,
@@ -289,15 +204,7 @@ unsigned int khw_fields_listed(unsigned int *first, unsigned int *bits, unsigned
 // The return is the count of runs
 unsigned int khw_runs_gathered(const int *turned, unsigned int fields, const unsigned int *field_first,
                                const unsigned int *field_bits, KhwAnswered *form);
-unsigned int khw_frame_pooled(unsigned long long low, unsigned long long high, const unsigned int word[][2],
-                              unsigned int count);
 const unsigned int (*khw_frame_cases(unsigned int *count))[2];
-void khw_frame_stalled(unsigned long long *low, unsigned long long *high);
-int khw_frame_of(const RunQuestion *question, KhwAnswered *form);
-// The frame relation of the encoding `low` and `high`, queried in a round of its own. The round holds the question of
-// nothing, then the encoding at the probe place over the frame cases, as the frame round puts a place. The call reads
-// the relation into `form` (khw_frame_of). The return is 1 where the encoding answers a frame relation, else 0
-int khw_frame_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form);
 unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover);
 
 // What one form carries through a stage of a pass. It has the form, its turn case `word` and the answer `expected` of
@@ -351,25 +258,10 @@ int khw_wide_frame_fields_read(KhwAnswered *form);
 // address, a predicate or an immediate run keeps its runs. The second stage then writes each register of its settings
 // into the whole field. The return is the count of fields, or 0 where `form` is no frame form
 unsigned int khw_frame_fields_read(KhwAnswered *form);
-// The runs of the frame form that the pass keeps for the wide frame relation `relation` (khw_frame_runs_kept). That
-// form is the load for the wide load, and the store for the wide store. The return is the count of runs, or 0 where
-// the relation is neither of the two or the pass keeps no such form
-unsigned int khw_wide_frame_kept(unsigned int relation, unsigned long long *low, unsigned long long *high,
-                                 unsigned int *first, unsigned int *last, unsigned int *place, unsigned int *type);
 void khw_wide_frame_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
 void khw_ladder_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
 void khw_wide_registers_read(KhwAnswered *wide_form, unsigned int at, const KhwStaged *stage);
-void khw_frame_addresses_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
-void khw_frame_registers_read(KhwAnswered *form, unsigned int at, const KhwStaged *stage);
-void khw_frame_cases_written(void);
-void khw_frame_nothing_read(const RunQuestion *question);
 unsigned int khw_run_settings(const KhwAnswered *form, unsigned int stage, unsigned int run, unsigned int *settings);
-unsigned int khw_probe_fields(unsigned int *first, unsigned int *bits);
-// The value of the last row `run answers <value> <question>` of the .ksc at `ksc`, with the question that starts with
-// `question`, put in `*value`. The return is 1, or 0 where the part did not answer the question
-int khw_run_answer(const char *ksc, const char *question, unsigned long long *value);
-// the bits of a register's number, from the `register last` row of the .ksc at `ksc`, or 0 where it has none
-unsigned int khw_register_bits(const char *ksc);
 // The register fields of `form`, each once, into `first` and `bits`, KHW_RUNS of each. A register field is a field of
 // the .ksc as wide as `register last` that holds a run of the form. In the encoding of the form, it holds a register
 // of the kernel or the zero register.
@@ -382,7 +274,6 @@ unsigned int khw_register_fields(const KhwAnswered *form, unsigned int *first, u
 // the field give way to it, at the place of the first of them that has one, typed a register. The other runs stay
 void khw_register_runs_whole(KhwAnswered *form);
 unsigned int khw_staged_pooled(const KhwStaged *stage, unsigned long long low, unsigned long long high);
-extern unsigned int s_frame_word[FRAME_CASES][2];
 
 // The texts of a stale question, each a piece of its code. Block b stores b + 1 to word b of the shared region, and
 // reads word 1 - b. The first read comes before the delay, and the second after the links of the delay. The answer is
@@ -446,29 +337,5 @@ int khw_texts_assembled(char (*texts)[KHW_COMPOSED_TEXT_BYTES], unsigned int cou
 // texts[KhwStaleText]. The result is 1, or 0 where a form does not fill or a text passes its room
 int khw_stale_texts(const char *ruleset, size_t size, const char *fixed, size_t fixed_size,
                     char texts[KHW_STALE_TEXTS][KHW_COMPOSED_TEXT_BYTES]);
-// The stale pass (learn stale). The texts come from the part's ruleset at `krs_path` and the fixed registers of the
-// schema at `schema_path`. The vendor's writer assembles them. A question goes to the part for each load at each count
-// of links. The rows go in the .ksc at `ksc_path`. The result is the exit code of the program
-int khw_stale_run(const char *ksc_path, const char *krs_path, const char *schema_path);
-
-// The late pass (learn late). For each load of the part's ruleset, a whole code reads the result of the load as data
-// after the longest stall, with no barrier. A read that comes back with the word in the register before the load is
-// late. The texts come from the part's ruleset at `krs_path` and the fixed registers of the schema at
-// `schema_path`. Each row goes in the .ksc at `ksc_path`: `run answers <late> late <operation> <reads>`. The result is
-// the exit code of the program
-int khw_late_run(const char *ksc_path, const char *krs_path, const char *schema_path);
-
-// The branch pass (learn branch). A whole code sets a register, branches with no guard, and sets it again at the place
-// after the branch. The branch word is the self branch of the `measuring_stick` with its distance set. A distance of 0
-// runs the second set, and a distance over that place skips it. The texts come as for khw_late_run, and each row goes
-// in the .ksc at `ksc_path`: `run answers <taken> branch <distance> <reads>`. The result is the exit code of the
-// program
-int khw_branch_run(const char *ksc_path, const char *krs_path, const char *schema_path);
-
-// The reach pass (learn reach). A whole code of the fewest registers stores one word from each thread. At each count
-// below the least count that the .ksc at `ksc_path` answers, the register of the word walks down from the count. The
-// highest register that answers gives the reach of the count. The texts come as for khw_late_run, and each row goes
-// in that .ksc: `run answers <past> register past <count>`. The result is the exit code of the program
-int khw_reach_run(const char *ksc_path, const char *krs_path, const char *schema_path);
 
 #endif

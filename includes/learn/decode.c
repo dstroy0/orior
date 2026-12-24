@@ -6,7 +6,7 @@
 #include "../messages/messages.h"
 #include "../system_calls/query_loops.h"
 
-// the record the decoder passes its text in (KDECODE_DISPLAYED, kdecode_internal.h)
+// the record the decoder passes its text in (KDECODE_DISPLAYED, kdecode.c)
 #define QUERY_DECODE_DISPLAYED "orior_kdecode"
 
 int query_decode_run(const QueryLoopCfg *args)

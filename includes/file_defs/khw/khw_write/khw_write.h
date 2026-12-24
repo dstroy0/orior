@@ -5,7 +5,6 @@
 // holds the forms that the vendor's writer reads and arranges, and the machine file that a pass keeps
 #ifndef KHW_WRITE_H
 #define KHW_WRITE_H
-
 #include "../../../parsers/line_read.h"
 #include "../../../transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
 #include "../../../transpiler/transpiler_ladder/transpiler_ladder_calls.h"
@@ -135,22 +134,7 @@ typedef struct
 static const char *const s_anchor_text[] = {LADDER_ANCHORS(LADDER_TEXT)};
 
 #undef LADDER_TEXT
-
-extern const char *s_path;
-extern const char *s_part;
-extern const char *s_layout;
-extern const char *s_mnemonics;
-extern const char *s_machine_writer;
-extern KhwAnswered s_named[KHW_FORMS];
-extern unsigned int s_names;
-
-int khw_answers_written(void);
-int khw_forms_work_written(void);
-// The `count` forms at `left`, passed to the run as KHW_LEFT_NAME. Each is a line `<relation> <low> <high>`, the
-// encoding in hex. The result is 1, or 0 with the reason printed
-int khw_forms_left_written(const KhwLeft *left, unsigned int count);
 int khw_vendor_run(const char *mode, const char *answers);
-unsigned int khw_forms_read(const char *name);
 
 // The machine file at `path` as the pass finds it, kept before the file of the gate takes its place. In a run, the
 // call also appends it to the run as KHW_FOUND_NAME. The result is 1, or 0 where neither the run nor the disk holds
@@ -222,8 +206,6 @@ unsigned int khw_frame_runs_listed(const unsigned char *bytes, unsigned long lon
 // khw_frame_runs_listed over the machine file that the pass keeps (khw_machine_kept). 0 where the pass keeps none
 unsigned int khw_frame_runs_kept(const char *relation, unsigned long long *low, unsigned long long *high,
                                  unsigned int *first, unsigned int *last, unsigned int *place, unsigned int *type);
-int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigned long long low,
-                    unsigned long long high);
 int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, unsigned int key_bits,
                           unsigned long long *low, unsigned long long *high, unsigned int *not_place);
 

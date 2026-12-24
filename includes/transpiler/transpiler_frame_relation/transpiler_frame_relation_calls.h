@@ -15,7 +15,7 @@ extern "C"
 #define FRAME_READS "frame."
 
 // The frame relations and their names, in the order that the program reads the candidates. The first survivor is
-// that of the form. The branch is last. The frame round does not ask it, and the branch pass answers it (branch.c)
+// that of the form. The branch is last. The frame round does not ask it, and the branch pass answers it (khw_learn.c)
 #define FRAME_RELATIONS(relation_)                                                                                     \
     relation_(LANE, "lane") relation_(BLOCK, "block") relation_(LOAD, "load") relation_(STORE, "store")                \
         relation_(EXIT, "exit") relation_(NUMBER, "number") relation_(DIM, "dim") relation_(PARAMETER, "parameter")    \

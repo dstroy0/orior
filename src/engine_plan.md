@@ -250,7 +250,7 @@ reads changes.
        `codegen_device.h`, `asm_printer.h`, `c_target.h` and `ptx_target.h`; `asm_printer_internal.h` includes the
        engine's cycle, keymath and key_schedule; `EngineModule` names QASM and INTERFACE. No module reaches another.
      - The engine names cells. `schedule.cu` writes `cell_tracking.program`, `spiral_table.h` holds the cell table's
-       1182-step spiral, and `track_driver` sets the globals `g_survey` and `g_schedule_path`.
+       1182-step spiral.
      - Numbers written into the machine: the noise detector's bins and windows from one data set's transfer curve in
        `compression_table.md`; the Rice block, `k` width and escape; the tessera and qasm job times.
      - `tessera_core_wants` reserves the more of located plus declared and the retained peak, the rule the scheduler

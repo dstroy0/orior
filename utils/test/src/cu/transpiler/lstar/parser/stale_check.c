@@ -17,9 +17,13 @@
 //
 //     stale_check
 #include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+
+// the source of the program itself, whose main has a name of its own here
+#define program_main khw_learn_main
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn.c"
+#undef program_main
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

@@ -151,10 +151,6 @@
 // the deepest resolution of the exact turn; past it the sim reads a resolution on the engine alone
 #define PI_TOWER_EXACT_MAX (1ULL << 20u)
 
-extern int g_pi_tower_error;
-
-extern int g_pi_tower_records_short;
-
 typedef OriorExactInteger PiWide;
 
 // one level of the descent: the rotation a on m, and the window's low end
@@ -213,35 +209,13 @@ int pi_tower_compare(const PiWide &left, const PiWide &right);
 
 unsigned long long pi_tower_word(const PiWide &value);
 
-int pi_tower_first_hit(PiWide multiplier, PiWide modulus, PiWide low, PiWide high, PiWide *step);
-
-int pi_tower_first_hit_from(const PiWide &multiplier, const PiWide &modulus, const PiWide &from, const PiWide &low,
-                            const PiWide &high, PiWide *step);
-
-int pi_tower_hit_between(const PiWide &multiplier, const PiWide &modulus, const PiWide &from, const PiWide &to,
-                         const PiWide &low, const PiWide &high);
-
-PiWide pi_tower_arctan(unsigned long long x, unsigned int bits, unsigned long long *terms);
-
 void pi_tower_refused(const char *why);
 
-void *pi_tower_taken(unsigned long long count, unsigned long long size, int ephemeral);
-
 void pi_tower_given(void *cell);
-
-unsigned int pi_tower_euclid_bound(unsigned int bits);
-
-unsigned int pi_tower_records(const PiTowerTurn &turn, int lowest, PiTowerRecord **records);
-
-int pi_tower_covered(const PiTowerTurn &turn, const PiWide &cell, const PiWide &count);
 
 void pi_tower_print_decimal(VerbaLinea *line, PiWide value);
 
 void pi_tower_print_exponent(VerbaLinea *line, PiWide numerator, PiWide denominator);
-
-int pi_tower_bracket(SimResults *results, unsigned int precision, PiWide *alpha, PiWide *low, PiWide *high);
-
-void pi_tower_floors(SimResults *results, const PiTowerTurn &turn, PiTowerFloors *floors);
 
 unsigned long long pi_tower_walk(const PiWide &alpha, unsigned int bits, unsigned long long *last,
                                  unsigned long long *stall, unsigned long long *again, unsigned long long *home,
@@ -275,8 +249,6 @@ void pi_tower_arc(SimResults *results, const PiWide &low, const PiWide &high, un
 void pi_tower_billiard(SimResults *results, const PiWide &alpha, const PiTowerFloors *floors);
 
 void pi_tower_residues(SimResults *results, const PiWide &walk_alpha, const PiTowerFloors *floors);
-
-void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const PiTowerFloors *floors);
 
 // one record program on the engine: the key keymath encodes, the layout the scheduler arranges, and the record cycle
 // loads
@@ -318,10 +290,6 @@ typedef struct
     PiWide sum;
 } PiTowerBbpRun;
 
-extern embed_atomic_u32 g_pi_tower_stopped;
-
-void pi_tower_stop(int signal_number);
-
 unsigned int pi_tower_bit_length(const PiWide &value);
 
 // the steps of one record program at max
@@ -360,19 +328,9 @@ int pi_tower_bbp_read(SimResults *results, const PiTowerBbp *bbp, const unsigned
 
 void pi_tower_bbp_progress(SimResults *results, const PiTowerBbp *bbp, const PiTowerBbpRun *run);
 
-int pi_tower_bbp_sum(SimResults *results, PiTowerBbp *bbp, int report, PiTowerBbpRun *run);
-
-unsigned int pi_tower_bbp_certified(const PiTowerBbp *bbp, const PiWide &sum);
-
 // The room for a sum's hex digits and their terminator. A sum fills at max the limbs of the exact width, and each limb
 // holds 8 digits
 #define PI_TOWER_HEX_MAX ((8u * ORIOR_EXACT_LIMBS) + 1u)
-
-void pi_tower_bbp_hex(const PiTowerBbp *bbp, const PiWide &sum, unsigned int digits, char *hex, size_t room);
-
-void pi_tower_bbp_print(SimResults *results, const PiTowerBbp *bbp, const PiTowerBbpRun *run, unsigned int certified);
-
-unsigned long long pi_tower_bbp_lanes(void);
 
 // Bailey's table of pi's hex digits, each at the position of its first digit (D. H. Bailey, "The BBP Algorithm for
 // Pi", 2006, table 1), and the 23 digits his text gives from position 1,000,001
@@ -389,10 +347,6 @@ static const PiTowerPublished s_pi_tower_published[] = {
 
 #define PI_TOWER_PUBLISHED_COUNT (sizeof(s_pi_tower_published) / sizeof(s_pi_tower_published[0]))
 
-PiWide pi_tower_depth_position(const PiWide &depth, unsigned int *window);
-
-unsigned long long pi_tower_bbp_cell(const PiTowerBbp *bbp, const PiWide &sum, unsigned int window);
-
 // how a segment went: if every window ran, if the engine summed every window, and if every overlap agreed
 typedef struct
 {
@@ -402,16 +356,5 @@ typedef struct
     int overlapped;
     unsigned int windows;
 } PiTowerSegment;
-
-void pi_tower_segment_request(SimResults *results, int count, char **arguments, const PiWide &position,
-                              unsigned int digits);
-
-void pi_tower_engine(SimResults *results, int count, char **arguments, const PiTowerTurn &turn, unsigned int depth);
-
-void pi_tower_deep(SimResults *results, int count, char **arguments, const PiWide &depth);
-
-int pi_tower_request(const char *text, PiWide *value);
-
-int pi_tower_resolution(const char *text, unsigned int *bits);
 
 #endif

@@ -28,9 +28,9 @@
 // The popped code is the code of the question as the part would get it, after the safety word of the carrier.
 //
 // The tables of the vendor for the part print each raw run of encodings as the disassembler prints it (nvdisasm
-// --binary <architecture>). The disassembler runs only to capture the known answers (vendor.c). The tables give a line
-// for each instruction, and no line for one that the vendor keeps silent. They stop at the first that the vendor calls
-// illegal.
+// --binary <architecture>). The disassembler runs only to capture the known answers (measuring_stick_query.c). The
+// tables give a line for each instruction, and no line for one that the vendor keeps silent. They stop at the first
+// that the vendor calls illegal.
 //
 // Before the first reading, the program holds the tables to the known answers of the vendor for the part. It refuses
 // to read where they do not hold. Everything that a run prints is a blob of the run.
@@ -70,12 +70,38 @@
 // The exit is 1 where the gate blocks any question. It is 2 where the program did not reach a blob, a tool or the run.
 // It is also 2 where it read a frame at no stop that the vendor named. In each case the round does not carry
 #include "../../../../../includes/error_frame/error_note.h"
+#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/parsers/line_read.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../../lstar/interface/interface.h"
+#include "measuring_stick_query/msq_internal.h"
+#include "tables/read.h"
+
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"
-#include "measuring_stick_query/msq_internal.h"
+#include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
+
+static unsigned long long msq_now(void);
+static unsigned long long msq_printed_room(unsigned long long bytes);
+static int msq_tables_printed(MsqReader *reader, const MsqBytes *runs, size_t count);
+static int msq_space(char c);
+static size_t msq_guard_length(const char *text, size_t length);
+static int msq_tables_read(void);
+static int msq_vendor_reads(const MsqBytes *piece);
+
+static QryShared *s_run = NULL;
+
+static const char *s_nvdisasm = NULL;
+
+static const char *s_architecture = NULL;
+
+// the time that the readings spent to give their runs to the streams of the writer, and the time that the vendor took
+// over them. The cross sums each over every reader, as its account of where its time went
+static embed_atomic_u64 s_streamed_nanoseconds;
+
+static embed_atomic_u64 s_vendor_nanoseconds;
 
 int program_main(int count, char **words)
 {
@@ -113,7 +139,7 @@ int program_main(int count, char **words)
         return 2;
     }
     // The tables of the part print every run. They do so only where they give each known answer as the vendor does
-    // (vendor.c), and the call notes why where they do not
+    // (measuring_stick_query.c), and the call notes why where they do not
     if (!msq_tables_read())
     {
         return 2;
@@ -208,16 +234,14 @@ int program_main(int count, char **words)
     // is the same in every question of one kernel. The program reads the encodings, the frames and the tails together
     // as one accumulated run at one start of the vendor (msq_accumulated_read). It sets aside a piece that the vendor
     // stops at, and reads it alone
-    MsqReading *const readings = (MsqReading *)platform_cell_cleared(place_words.count + 1u, sizeof(MsqReading),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    MsqReading *const readings = (MsqReading *)platform_cell_cleared(
+        place_words.count + 1u, sizeof(MsqReading), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqFrame *const whole_frames = (MsqFrame *)platform_cell_cleared(
         whole_codes.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MsqFrame *const piece_frames = (MsqFrame *)platform_cell_cleared(
         pieces.count + 1u, sizeof(MsqFrame), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    MsqRegisters *const addressed = (MsqRegisters *)platform_cell_cleared(tails.count + 1u, sizeof(MsqRegisters),
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_TEMPORARY);
+    MsqRegisters *const addressed = (MsqRegisters *)platform_cell_cleared(
+        tails.count + 1u, sizeof(MsqRegisters), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const size_t frame_count = whole_codes.count + pieces.count;
     MsqBytes *const framed = (MsqBytes *)platform_cell_cleared(frame_count + 1u, sizeof(MsqBytes),
                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -411,8 +435,7 @@ int program_main(int count, char **words)
     if (verdicts_whole)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole_report, .src = head, .bytes = (size_t)head_length);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole_report + head_length, .src = report_bytes,
-                   .bytes = report_size);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole_report + head_length, .src = report_bytes, .bytes = report_size);
         qry_member_append(gated_name, gated_bytes, platform_text_size(&verdicts.gated), QRY_ORDINARY);
         qry_member_append(report_name, whole_report, whole_report_size, QRY_ORDINARY);
         // the refusals that the teacher reads, passed even where there are none. Thus the teacher knows that the
@@ -535,4 +558,939 @@ int program_main(int count, char **words)
         return 2;
     }
     return (gated_count != 0u) ? 1 : 0;
+}
+
+// The vendor's listing. It holds a raw run read by the tables or by the disassembler, and the listing cut
+// into lines. Also each line's guard, word and body, the line at an address, and the address the read stopped at.
+
+// the digits of an offset as the listing writes it, which the span of an offset reads
+_Alignas(8) static const char s_msq_hex_digits[] = "0123456789abcdef";
+
+// the most digits of an offset that an unsigned long long holds
+#define MSQ_OFFSET_DIGITS 16u
+
+// the host's clock in nanoseconds, from a start of its own and only ever read against itself
+static unsigned long long msq_now(void)
+{
+    return platform_clock_ns();
+}
+
+// the room for what the vendor prints of a raw run of `bytes`: MSQ_PRINTED_INSTRUCTION for each instruction, and
+// MSQ_PRINTED_HEAD
+static unsigned long long msq_printed_room(unsigned long long bytes)
+{
+    return ((bytes / 16ULL) * MSQ_PRINTED_INSTRUCTION) + MSQ_PRINTED_HEAD;
+}
+
+// `count` runs at `runs`, read by the disassembler of the vendor as one raw run. The call writes them into the stream
+// of the reader of the .qry (qry_member_streamed). It points the disassembler at that stream, and runs it over it. It
+// stores everything that it printed in the output of the reader.
+//
+// Only the writer of the run writes a file. The return is 0 where the disassembler ended clean, 1 where it did not,
+// and -1 where it could not run
+static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, size_t count)
+{
+    // The runs' sum counted first, then the raw run taken once at that sum and filled. The cell goes back once the
+    // stream holds it: a cell of the temporary tier. A run is at max a container's code, which a size_t counts
+    size_t raw_size = 0u;
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        raw_size += (size_t)runs[at].size;
+    }
+    unsigned char *const raw =
+        (unsigned char *)platform_cell_taken(raw_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int joined = (raw != NULL) || (raw_size == 0u);
+    size_t raw_at = 0u;
+    for (size_t at = 0u; joined && (at < count); at += 1u)
+    {
+        if (runs[at].size != 0ULL)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = raw + raw_at, .src = runs[at].bytes,
+                       .bytes = (size_t)runs[at].size);
+        }
+        raw_at += (size_t)runs[at].size;
+    }
+    char stream_name[64];
+    char stream_path[1400];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(stream_name, sizeof(stream_name));
+        mmgr_line_put(&buffer_line, "msq_stream_");
+        mmgr_line_decimal(&buffer_line, reader->stream, 1u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const unsigned long long streamed_began = msq_now();
+    const int streamed = joined && (qry_member_streamed(stream_name, raw, (unsigned long long)raw_size, stream_path,
+                                                        sizeof(stream_path)) != 0ULL);
+    platform_cell_released(raw, platform_place_g_program_owner);
+    EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_streamed_nanoseconds,
+               msq_now() - streamed_began);
+    if (!streamed)
+    {
+        return -1;
+    }
+    // the interface's command is a list of words it does not write to; the casts only meet its declared type
+    const char *const command[] = {s_nvdisasm, "--binary", s_architecture, stream_path, NULL};
+    InterfaceAnswer answer;
+    const unsigned long long vendor_began = msq_now();
+    // the call reads again where the output ran past the room that it got, with the room grown to hold it
+    for (unsigned int tried = 0u; tried < 2u; tried += 1u)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);
+        answer.output = reader->output;
+        answer.output_capacity = reader->output_room;
+        const InterfaceProbe probe = {command, NULL, 0ULL};
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        if ((interface_probe_run(&probe, &answer, &error) != 0L) || (answer.ending == INTERFACE_ENDING_NOT_STARTED))
+        {
+            return -1;
+        }
+        if (answer.output_bytes < reader->output_room)
+        {
+            break;
+        }
+        // The answer gives the count of the output. The old cell goes back, and the call takes a new one at that count,
+        // with the room of the terminator. The next read fills it, thus the old bytes need no copy
+        const unsigned long long room = answer.output_bytes + 1ULL;
+        platform_cell_released(reader->output, platform_place_g_program_owner);
+        reader->output = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        reader->output_room = (reader->output != NULL) ? room : 0ULL;
+        if (reader->output == NULL)
+        {
+            return -1;
+        }
+    }
+    EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_vendor_nanoseconds, msq_now() - vendor_began);
+    reader->output_size =
+        (answer.output_bytes < reader->output_room) ? answer.output_bytes : (reader->output_room - 1ULL);
+    return ((answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL)) ? 0 : 1;
+}
+
+// `count` runs at `runs`, read as one raw run. The tables print it where the reader is not the vendor's
+// (msq_tables_printed), and else the disassembler of the vendor reads it. The output of the reader holds what they
+// printed. The call hands that to the run as the trace of the cross. The return is 0 where the run reads clean, 1 where
+// it stops at an illegal instruction, and -1 where no reading ends
+int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count)
+{
+    reader->calls += 1ULL;
+    const int status =
+        reader->vendor ? msq_vendor_printed(reader, runs, count) : msq_tables_printed(reader, runs, count);
+    if (status < 0)
+    {
+        return status;
+    }
+    // What the run printed, the cross's trace. A stream of the .qry holds it, and the record `@run_<reader>_<call>`
+    // names that stream (qry_member_handed). Thus the records of the run hold no trace bytes
+    if (qry_member_run() != NULL)
+    {
+        char name[64];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&buffer_line, "run_");
+            mmgr_line_decimal(&buffer_line, reader->ident, 1u);
+            mmgr_line_put(&buffer_line, "_");
+            mmgr_line_decimal(&buffer_line, reader->calls, 1u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        (void)qry_member_handed(name, reader->output, reader->output_size);
+    }
+    return status;
+}
+
+// 1 where `c` is a space as the vendor's listing reads it. Explicit cast reads the byte as its code point
+static int msq_space(char c)
+{
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_SPACE, .byte = (embed_u8)c);
+}
+
+// 1 where `c` is a character, a digit or `_`. Explicit cast reads the byte as its code point
+int msq_word(char c)
+{
+    return EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_ALNUM, .byte = (embed_u8)c) || (c == '_');
+}
+
+// The bytes of the guard that opens the `length` bytes at `text`, with the spaces after it, or 0 where it opens with
+// none. A guard is `@`, an optional `!`, an optional `U`, `P`, then digits or `T`, then space
+static size_t msq_guard_length(const char *text, size_t length)
+{
+    if ((length == 0u) || (text[0] != '@'))
+    {
+        return 0u;
+    }
+    size_t guard = 1u;
+    guard += ((guard < length) && (text[guard] == '!')) ? 1u : 0u;
+    guard += ((guard < length) && (text[guard] == 'U')) ? 1u : 0u;
+    if ((guard >= length) || (text[guard] != 'P'))
+    {
+        return 0u;
+    }
+    guard += 1u;
+    const size_t first_mark = guard;
+    guard += (guard < length) ? EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[guard], .cap = length - guard,
+                                           .other = "T0123456789")
+                              : 0u;
+    if ((guard == first_mark) || (guard >= length) || !msq_space(text[guard]))
+    {
+        return 0u;
+    }
+    return guard +
+           EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[guard], .cap = length - guard, .other = MSQ_SPACES);
+}
+
+void msq_listing_free(MsqListing *listing)
+{
+    // a view owns neither room nor text: its lines are another listing's
+    if (listing->room != 0u)
+    {
+        platform_cell_released(listing->lines, platform_place_g_program_owner);
+    }
+    platform_cell_released(listing->text, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
+}
+
+// Every instruction of the listing `printed` of `length` bytes, in the order printed. It is a comment of four or more
+// hex digits that gives its offset, then space, then its text to the first `;` on its line. Its text
+// past a guard, `@P0 `, `@!UPT `, is its body. The listing stores one copy of the text, with the text of each
+// instruction ended in it where it ends. The return is 1, or 0 where the system gives no memory
+int msq_listing_read(const char *printed, size_t length, MsqListing *listing)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
+    // the caller reads the listing after this call returns, and frees it: cells of the persistent tier
+    char *const text =
+        (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (text == NULL)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = printed, .bytes = length);
+    text[length] = '\0';
+    listing->text = text;
+    // each instruction ends at a `;`, and so the `;` of the text, counted first, bound the lines taken once
+    size_t ends = 0u;
+    for (const char *mark = text; mark < (text + length); mark += 1)
+    {
+        mark = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = mark, .bytes = (size_t)((text + length) - mark),
+                                        .val = ';');
+        if (mark == NULL)
+        {
+            break;
+        }
+        ends += 1u;
+    }
+    if (ends != 0u)
+    {
+        listing->lines = (MsqLine *)platform_cell_taken(ends * sizeof(MsqLine), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT);
+        if (listing->lines == NULL)
+        {
+            platform_cell_released(text, platform_place_g_program_owner);
+            listing->text = NULL;
+            return 0;
+        }
+        listing->room = ends;
+    }
+    size_t at = 0u;
+    while ((at + 1u) < length)
+    {
+        const char *const open =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = text + at, .bytes = length - at, .val = '/');
+        if (open == NULL)
+        {
+            break;
+        }
+        size_t walk = (size_t)(open - text);
+        at = walk + 1u;
+        if (((walk + 1u) >= length) || (text[walk + 1u] != '*'))
+        {
+            continue;
+        }
+        walk += 2u;
+        // the listing writes its offsets in lower case hex. Of more digits than an unsigned long long holds, the last
+        // sixteen are the offset
+        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[walk], .cap = length - walk,
+                                         .other = s_msq_hex_digits);
+        const size_t kept = (digits < MSQ_OFFSET_DIGITS) ? digits : MSQ_OFFSET_DIGITS;
+        // the copy ends the digits, so that the conversion reads no byte after them
+        char piece[MSQ_OFFSET_DIGITS + 1u];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = &text[walk + (digits - kept)], .bytes = kept);
+        piece[kept] = '\0';
+        const unsigned long long offset =
+            (kept != 0u) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u)
+                         : 0ULL;
+        walk += digits;
+        if ((digits < 4u) || ((walk + 1u) >= length) || (text[walk] != '*') || (text[walk + 1u] != '/'))
+        {
+            continue;
+        }
+        walk += 2u;
+        if ((walk >= length) || !msq_space(text[walk]))
+        {
+            continue;
+        }
+        walk += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[walk], .cap = length - walk, .other = MSQ_SPACES);
+        // the text to the first `;` on its line
+        const size_t end = walk + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[walk], .cap = length - walk,
+                                             .other = ";\n");
+        if ((end >= length) || (text[end] != ';'))
+        {
+            continue;
+        }
+        at = end + 1u;
+        // the text before the `;`, its spaces at the end struck off
+        const size_t last = end - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = &text[walk], .cap = end - walk,
+                                             .other = MSQ_SPACES);
+        const size_t body = walk + msq_guard_length(&text[walk], last - walk);
+        // the line ends at its own `;`, which the count holds, and so it has its place
+        MsqLine *const line = &listing->lines[listing->count];
+        line->offset = offset;
+        line->raw = text + walk;
+        line->body = text + body;
+        // the instruction's text ended in the copy where it ends, past which the walk has already read
+        text[last] = '\0';
+        listing->count += 1u;
+    }
+    return 1;
+}
+
+// the reading of the instruction at `offset` that the listing printed, the last printed there. It is its operation,
+// the first word of its body before any `.`, and its body
+MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset)
+{
+    MsqReading reading;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &reading, .bytes = sizeof(reading), .val = 0);
+    for (size_t at = listing->count; at > 0u; at -= 1u)
+    {
+        const MsqLine *const line = &listing->lines[at - 1u];
+        if (line->offset != offset)
+        {
+            continue;
+        }
+        reading.type = MSQ_READ;
+        // the operation up to its space or its point, cut to the room
+        const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line->body,
+                                         .cap = sizeof(reading.operation) - 1u, .other = MSQ_SPACES ".");
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = reading.operation, .src = line->body, .bytes = length);
+        reading.operation[length] = '\0';
+        reading.body = line->body;
+        break;
+    }
+    return reading;
+}
+
+// the address the vendor stopped at, read off `at address 0x<hex>`: 1, or 0 where it names none
+int msq_stopped_at(const char *text, size_t length, unsigned long long *address)
+{
+    static const char s_address_marker[] = "at address 0x";
+    const size_t marker_length = sizeof(s_address_marker) - 1u;
+    // each marker in the text, reached from the one before it. Explicit casts read each found byte as an offset into
+    // the text
+    for (const char *found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = text, .cap = length,
+                                        .other = s_address_marker, .other_len = marker_length);
+         found != NULL; found = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = found + 1,
+                                           .cap = length - ((size_t)(found - text) + 1u), .other = s_address_marker,
+                                           .other_len = marker_length))
+    {
+        size_t walk = (size_t)(found - text) + marker_length;
+        unsigned long long value = 0ULL;
+        size_t digits = 0u;
+        // Explicit cast reads the byte as its code point. The listing writes its offsets in lower case hex
+        while ((walk < length) &&
+               (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[walk]) ||
+                ((text[walk] >= 'a') && (text[walk] <= 'f'))))
+        {
+            value = (value << 4u) |
+                    (unsigned long long)((text[walk] <= '9') ? (text[walk] - '0') : (text[walk] - 'a' + 10));
+            digits += 1u;
+            walk += 1u;
+        }
+        if (digits != 0u)
+        {
+            *address = value;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The vendor's instruction set for the part the cross reads for. The tables print each run as the vendor's
+// disassembler prints it, and the known answers that the disassembler gave hold the tables to the part.
+
+// the variants of each class of the tables that the known answers encode
+#define MSQ_KNOWN_VARIANTS 4u
+
+// the encodings of the known answers that the vendor reads as one frame
+#define MSQ_KNOWN_FRAME 64u
+
+// the bound of the text of an answer, and of a line that the tables print
+#define MSQ_KNOWN_TEXT 240u
+
+// the bytes of a line of the known answers: two encodings of 16 hex digits, two spaces, the answer and its end
+#define MSQ_KNOWN_LINE (16u + 1u + 16u + 1u + MSQ_KNOWN_TEXT + 1u)
+
+// the first ident of a reader of the capture. It is past the idents of the readers of the cross. Thus the trace names
+// no blob twice
+#define MSQ_KNOWN_READER 65536u
+
+// the column where the vendor starts the operation of a line with no guard
+#define MSQ_OPERATION_COLUMN 19u
+
+// the instruction set of the vendor for the part, read once for each process. It is empty where the tables pass did
+// not pull the tables of the part
+static TablesSet s_tables;
+
+static int s_tables_state;
+
+// an encoding of the known answers, its low word and its high word in the order of the raw run
+typedef struct
+{
+    unsigned long long low;
+    unsigned long long high;
+} MsqEncoding;
+
+// What the cross reads from the line of an instruction: its guard and its operation. Then the highest register that it
+// reaches, the registers that it writes, and whether it addresses memory or transfers control. Then the registers that
+// address memory, and whether it is an EXIT with no guard
+typedef struct
+{
+    char guard[16];
+    char operation[48];
+    int found;
+    unsigned long long reached;
+    MsqRegisters written;
+    int memory;
+    int control;
+    MsqRegisters addressed;
+    int ended;
+} MsqFacts;
+
+// the note of the cross that the tables of the part refuse it, for `why`. The encoding and the two lines follow
+// where the caller gives them
+static void msq_known_noted(const char *why, const MsqEncoding *encoding, const char *vendor, const char *tables)
+{
+    EngineNote engine_note;
+    engine_note_begun(&engine_note);
+    mmgr_line_put(&engine_note.line, "orior_measuring_stick_query: the tables of the part refuse the cross: ");
+    mmgr_line_put(&engine_note.line, why);
+    if (encoding != NULL)
+    {
+        mmgr_line_put(&engine_note.line, " at ");
+        mmgr_line_hex(&engine_note.line, encoding->low, 16u);
+        mmgr_line_ch(&engine_note.line, ' ');
+        mmgr_line_hex(&engine_note.line, encoding->high, 16u);
+    }
+    if (vendor != NULL)
+    {
+        mmgr_line_put(&engine_note.line, ", the vendor `");
+        mmgr_line_put(&engine_note.line, vendor);
+        mmgr_line_put(&engine_note.line, "`, the tables `");
+        mmgr_line_put(&engine_note.line, tables);
+        mmgr_line_ch(&engine_note.line, '`');
+    }
+    mmgr_line_ch(&engine_note.line, '\n');
+    engine_note_written(&engine_note);
+}
+
+// the path of the file `<part><suffix>` in the folder of the tables. The architecture names the part, with `SM86` the
+// part `sm_86`. The return is 1, or 0 where the run gives no path for it
+static int msq_tables_path(const char *suffix, char *path, size_t room)
+{
+    char part[32] = "";
+    size_t length = 0u;
+    for (const char *at = s_architecture; (*at != '\0') && (length < (sizeof(part) - 2u)); at += 1)
+    {
+        // Explicit cast reads the byte as its code point
+        const char c = (char)EMBED_CALL(ascii.lower, AsciiCfg, .byte = (embed_u8)*at);
+        // the part's name puts an underscore between its characters and its digits
+        // Explicit cast reads the byte as its code point
+        if ((length != 0u) && EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)c) &&
+            !EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)part[length - 1u]))
+        {
+            part[length] = '_';
+            length += 1u;
+        }
+        part[length] = c;
+        length += 1u;
+        part[length] = '\0';
+    }
+    char named[256];
+    VerbaLinea buffer_line = mmgr_line_over(named, sizeof(named));
+    mmgr_line_put(&buffer_line, "build/vendor/nvidia/tables/");
+    mmgr_line_put(&buffer_line, part);
+    mmgr_line_put(&buffer_line, suffix);
+    // the name is a path from the top of the tree, and the run reads a file at the path under its top
+    return (mmgr_line_finish(&buffer_line) != 0u) && qry_member_top_path(named, path, room);
+}
+
+static int msq_encoding_order(const void *left, const void *right)
+{
+    const MsqEncoding *const one = (const MsqEncoding *)left;
+    const MsqEncoding *const other = (const MsqEncoding *)right;
+    if (one->high != other->high)
+    {
+        return (one->high < other->high) ? -1 : 1;
+    }
+    return (one->low < other->low) ? -1 : ((one->low > other->low) ? 1 : 0);
+}
+
+// The encodings of the known answers into `known`, which has room for MSQ_KNOWN_VARIANTS for each class of the tables.
+// The tables give each its encoding (tables_known_answer_encoded). The call sorts them once and keeps each one time.
+// The return is their count, or 0 where the system gives no memory for the sort
+static size_t msq_known_built(MsqEncoding *known)
+{
+    size_t count = 0u;
+    for (unsigned int place = 0u; place < s_tables.count; place += 1u)
+    {
+        for (unsigned int variant = 0u; variant < MSQ_KNOWN_VARIANTS; variant += 1u)
+        {
+            if (tables_known_answer_encoded(&s_tables, place, variant, &known[count].low, &known[count].high) != 0)
+            {
+                count += 1u;
+            }
+        }
+    }
+    if (count < 2u)
+    {
+        return count;
+    }
+    void *const spare = platform_cell_taken((unsigned long long)count * sizeof(MsqEncoding),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (spare == NULL)
+    {
+        return 0u;
+    }
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = known, .bytes = sizeof(MsqEncoding), .scratch = spare,
+                     .count = count, .order = msq_encoding_order);
+    platform_cell_released(spare, platform_place_g_program_owner);
+    size_t kept = 1u;
+    for (size_t at = 1u; at < count; at += 1u)
+    {
+        if (msq_encoding_order(&known[at], &known[kept - 1u]) != 0)
+        {
+            known[kept] = known[at];
+            kept += 1u;
+        }
+    }
+    return kept;
+}
+
+// The value of the `digits` hex digits at `text` into `value`. The return is 1, or 0 where a byte is no hex digit
+static int msq_hex_read(const char *text, size_t digits, unsigned long long *value)
+{
+    *value = 0ULL;
+    for (size_t at = 0u; at < digits; at += 1u)
+    {
+        const char c = text[at];
+        // Explicit cast reads the byte as its code point
+        const int number = EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)c);
+        if (!number && ((c < 'a') || (c > 'f')))
+        {
+            return 0;
+        }
+        *value = (*value << 4u) | (unsigned long long)(number ? (c - '0') : (c - 'a' + 10));
+    }
+    return 1;
+}
+
+// One line of the known answers at `*at` of `text` of `size` bytes, read into `encoding` and `answer`. The call moves
+// `*at` past it. The return is 1, 0 at the end of the text, and -1 where the line does not read or its answer passes
+// MSQ_KNOWN_TEXT
+static int msq_known_line(const unsigned char *text, size_t size, size_t *at, MsqEncoding *encoding, char *answer)
+{
+    if (*at >= size)
+    {
+        return 0;
+    }
+    const char *const line = (const char *)text + *at;
+    const char *const end =
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = size - *at, .val = '\n');
+    // Explicit cast reads the distance to the end of the line as a count of bytes
+    const size_t length = (end != NULL) ? (size_t)(end - line) : (size - *at);
+    *at += length + 1u;
+    const size_t answer_length = (length > 34u) ? (length - 34u) : 0u;
+    if ((answer_length == 0u) || (answer_length >= MSQ_KNOWN_TEXT) || (line[16] != ' ') || (line[33] != ' ') ||
+        !msq_hex_read(line, 16u, &encoding->low) || !msq_hex_read(line + 17, 16u, &encoding->high))
+    {
+        return -1;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = line + 34, .bytes = answer_length);
+    answer[answer_length] = '\0';
+    return 1;
+}
+
+// the facts of the instruction `raw`, its line as printed with its guard and without its end `;`
+static void msq_facts_read(const char *raw, MsqFacts *facts)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = facts, .bytes = sizeof(*facts), .val = 0);
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = raw, .cap = MSQ_KNOWN_TEXT);
+    const size_t guard = msq_guard_length(raw, length);
+    const size_t guard_word =
+        EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = raw,
+                   .cap = (guard < sizeof(facts->guard)) ? guard : (sizeof(facts->guard) - 1u), .other = MSQ_SPACES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = facts->guard, .src = raw, .bytes = guard_word);
+    const char *const body = raw + guard;
+    const size_t operation = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = body,
+                                        .cap = sizeof(facts->operation) - 1u, .other = MSQ_SPACES ".");
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = facts->operation, .src = body, .bytes = operation);
+    facts->found = msq_register_reached(body, 1u, &facts->reached);
+    msq_registers_written(body, &facts->written);
+    facts->memory = msq_memory(body);
+    facts->control = msq_control_read(body);
+    facts->ended = msq_addresses_added(raw, &facts->addressed);
+}
+
+// 1 where the cross reads the same facts from the two lines
+static int msq_facts_same(const char *vendor, const char *tables)
+{
+    MsqFacts one;
+    MsqFacts other;
+    msq_facts_read(vendor, &one);
+    msq_facts_read(tables, &other);
+    return (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.guard, .other = other.guard, .bytes = sizeof(one.guard)) ==
+            0) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one.operation, .other = other.operation,
+                       .bytes = sizeof(one.operation)) == 0) &&
+           (one.found == other.found) && (one.reached == other.reached) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &one.written, .other = &other.written,
+                       .bytes = sizeof(one.written)) == 0) &&
+           (one.memory == other.memory) && (one.control == other.control) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &one.addressed, .other = &other.addressed,
+                       .bytes = sizeof(one.addressed)) == 0) &&
+           (one.ended == other.ended);
+}
+
+// 1 where the known answers in `text` of `size` bytes hold the `count` encodings at `known`, in the same order, and no
+// other. Else 0
+static int msq_known_covers(const unsigned char *text, size_t size, const MsqEncoding *known, size_t count)
+{
+    char answer[MSQ_KNOWN_TEXT];
+    size_t at = 0u;
+    size_t read = 0u;
+    MsqEncoding encoding;
+    int line = msq_known_line(text, size, &at, &encoding, answer);
+    while (line > 0)
+    {
+        if ((read >= count) || (msq_encoding_order(&encoding, &known[read]) != 0))
+        {
+            return 0;
+        }
+        read += 1u;
+        line = msq_known_line(text, size, &at, &encoding, answer);
+    }
+    return (line == 0) && (read == count);
+}
+
+// The answer of the vendor for the encoding at `offset` of the frame `frame`, the vendor's reading of it, put on
+// `line`. It is `illegal` where the vendor stopped at it, the text of its line where the vendor printed one, and else
+// `silent`. `*cursor` walks the lines of the frame's listing in their order. The return is 1, or 0 where the text
+// passes MSQ_KNOWN_TEXT
+static int msq_known_answer_put(VerbaLinea *line, const MsqFrame *frame, unsigned long long offset, size_t *cursor)
+{
+    for (size_t at = 0u; at < frame->illegal_count; at += 1u)
+    {
+        if (frame->illegal[at] == offset)
+        {
+            mmgr_line_put(line, "illegal");
+            return 1;
+        }
+    }
+    while ((*cursor < frame->listing.count) && (frame->listing.lines[*cursor].offset < offset))
+    {
+        *cursor += 1u;
+    }
+    if ((*cursor >= frame->listing.count) || (frame->listing.lines[*cursor].offset != offset))
+    {
+        mmgr_line_put(line, "silent");
+        return 1;
+    }
+    const char *const raw = frame->listing.lines[*cursor].raw;
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = raw, .cap = MSQ_KNOWN_TEXT);
+    if (length >= MSQ_KNOWN_TEXT)
+    {
+        return 0;
+    }
+    mmgr_line_put_n(line, raw, length);
+    return 1;
+}
+
+// The known answers of the `count` encodings at `known`, read by the vendor's disassembler into `text` of `room`
+// bytes. A pool of readers reads them as frames of MSQ_KNOWN_FRAME encodings (msq_frame_read), and the call files
+// them where `path` names. The return is the bytes of the text, or 0 where the vendor could not read them
+static size_t msq_known_captured(const MsqEncoding *known, size_t count, char *text, size_t room, const char *path)
+{
+    const size_t frames = (count + MSQ_KNOWN_FRAME - 1u) / MSQ_KNOWN_FRAME;
+    MsqPiece *const pieces = (MsqPiece *)platform_cell_cleared(frames, sizeof(MsqPiece), platform_place_g_program_owner,
+                                                               PLATFORM_TIER_TEMPORARY);
+    size_t *const aside = (size_t *)platform_cell_cleared(frames, sizeof(size_t), platform_place_g_program_owner,
+                                                          PLATFORM_TIER_TEMPORARY);
+    MsqFrame *const read = (MsqFrame *)platform_cell_cleared(frames, sizeof(MsqFrame), platform_place_g_program_owner,
+                                                             PLATFORM_TIER_TEMPORARY);
+    MsqPool pool;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &pool, .bytes = sizeof(pool), .val = 0);
+    int whole = (pieces != NULL) && (aside != NULL) && (read != NULL);
+    for (size_t frame = 0u; whole && (frame < frames); frame += 1u)
+    {
+        const size_t first = frame * MSQ_KNOWN_FRAME;
+        const size_t encodings = ((count - first) < MSQ_KNOWN_FRAME) ? (count - first) : MSQ_KNOWN_FRAME;
+        pieces[frame].type = MSQ_PIECE_FRAME;
+        pieces[frame].index = frame;
+        // Explicit cast reads the encodings as the raw run that they are, a low word then a high word each
+        pieces[frame].bytes = (MsqBytes){(const unsigned char *)&known[first], encodings * sizeof(MsqEncoding)};
+        pieces[frame].state = MSQ_PIECE_UNREAD;
+        aside[frame] = frame;
+    }
+    if (whole)
+    {
+        pool.pieces = pieces;
+        pool.aside = aside;
+        pool.aside_count = frames;
+        pool.output_room = msq_printed_room(MSQ_KNOWN_FRAME * sizeof(MsqEncoding));
+        pool.vendor = 1;
+        pool.frame_read = read;
+        EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &pool.readers, MSQ_KNOWN_READER);
+        whole = msq_pool_ran(&pool);
+        if (!whole)
+        {
+            msq_known_noted((pool.why != NULL) ? pool.why : "the vendor could not read the known answers", NULL, NULL,
+                            NULL);
+        }
+    }
+    VerbaLinea line = mmgr_line_over(text, room);
+    for (size_t frame = 0u; whole && (frame < frames); frame += 1u)
+    {
+        whole = read[frame].readable;
+        if (!whole)
+        {
+            msq_known_noted("the vendor stopped in a frame of the known answers at no instruction that it named",
+                            &known[frame * MSQ_KNOWN_FRAME], NULL, NULL);
+        }
+        size_t cursor = 0u;
+        const size_t first = frame * MSQ_KNOWN_FRAME;
+        for (size_t at = first; whole && (at < count) && (at < (first + MSQ_KNOWN_FRAME)); at += 1u)
+        {
+            mmgr_line_hex(&line, known[at].low, 16u);
+            mmgr_line_ch(&line, ' ');
+            mmgr_line_hex(&line, known[at].high, 16u);
+            mmgr_line_ch(&line, ' ');
+            whole = msq_known_answer_put(&line, &read[frame], (unsigned long long)(at - first) * sizeof(MsqEncoding),
+                                         &cursor);
+            mmgr_line_ch(&line, '\n');
+            if (!whole)
+            {
+                msq_known_noted("a line of the vendor passes the bound of a known answer", &known[at], NULL, NULL);
+            }
+        }
+    }
+    for (size_t frame = 0u; (read != NULL) && (frame < frames); frame += 1u)
+    {
+        msq_frame_free(&read[frame]);
+    }
+    platform_cell_released(read, platform_place_g_program_owner);
+    platform_cell_released(aside, platform_place_g_program_owner);
+    platform_cell_released(pieces, platform_place_g_program_owner);
+    const size_t size = mmgr_line_finish(&line);
+    if (!whole || (size == 0u))
+    {
+        return 0u;
+    }
+    if (qry_member_written(path, text, size) == 0ULL)
+    {
+        msq_known_noted("the run did not file the known answers", NULL, NULL, NULL);
+        return 0u;
+    }
+    return size;
+}
+
+// The known answers in `text` of `size` bytes, each against what the tables print for its encoding. The answer
+// and the print are the same kind: a line, no line or a stop. The cross reads the same facts from two lines
+// (msq_facts_same). The return is 1, or 0 with a note at the first answer that the tables do not give
+static int msq_known_held(const unsigned char *text, size_t size)
+{
+    char answer[MSQ_KNOWN_TEXT];
+    char printed[MSQ_KNOWN_TEXT];
+    size_t at = 0u;
+    MsqEncoding encoding;
+    int line = msq_known_line(text, size, &at, &encoding, answer);
+    while (line > 0)
+    {
+        const TablesPrinted kind =
+            tables_encoding_printed(&s_tables, encoding.low, encoding.high, printed, sizeof(printed));
+        const int illegal = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answer, .cap = sizeof(answer),
+                                       .other = "illegal", .ci = EMBED_FALSE);
+        const int silent = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = answer, .cap = sizeof(answer),
+                                      .other = "silent", .ci = EMBED_FALSE);
+        const char *const given = (kind == TABLES_PRINTED_ILLEGAL)  ? "illegal"
+                                  : (kind == TABLES_PRINTED_SILENT) ? "silent"
+                                  : (kind == TABLES_PRINTED_PAST)   ? "past the bound of a line"
+                                                                    : printed;
+        const int same = illegal  ? (kind == TABLES_PRINTED_ILLEGAL)
+                         : silent ? (kind == TABLES_PRINTED_SILENT)
+                                  : ((kind == TABLES_PRINTED_TEXT) && msq_facts_same(answer, printed));
+        if (!same)
+        {
+            msq_known_noted("the tables do not give the known answer of the vendor", &encoding, answer, given);
+            return 0;
+        }
+        line = msq_known_line(text, size, &at, &encoding, answer);
+    }
+    if (line < 0)
+    {
+        msq_known_noted("a line of the known answers does not read", NULL, NULL, NULL);
+        return 0;
+    }
+    return 1;
+}
+
+// The tables against the known answers. The tables give the encodings, MSQ_KNOWN_VARIANTS for each class. The
+// answers are the vendor's, kept in `<part>_known.txt` beside the tables. Where that file is absent, or holds other
+// encodings, the vendor's disassembler reads them again and the run files them. Every cell goes back before the
+// return. The return is 1 where the tables give every answer, and else 0 with a note
+static int msq_known_checked(void)
+{
+    char path[512];
+    if (!msq_tables_path("_known.txt", path, sizeof(path)))
+    {
+        msq_known_noted("the run gives no path for the known answers", NULL, NULL, NULL);
+        return 0;
+    }
+    const size_t bound = (size_t)s_tables.count * MSQ_KNOWN_VARIANTS;
+    MsqEncoding *const known = (MsqEncoding *)platform_cell_taken(
+        (unsigned long long)bound * sizeof(MsqEncoding), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const size_t count = (known != NULL) ? msq_known_built(known) : 0u;
+    if (count == 0u)
+    {
+        platform_cell_released(known, platform_place_g_program_owner);
+        msq_known_noted("the tables give no known answer, or the system gave no memory", NULL, NULL, NULL);
+        return 0;
+    }
+    const unsigned char *filed = NULL;
+    unsigned long long filed_size = 0ULL;
+    int held = 0;
+    if (qry_member_file_blob(path, &filed, &filed_size) && msq_known_covers(filed, (size_t)filed_size, known, count))
+    {
+        held = msq_known_held(filed, (size_t)filed_size);
+    }
+    else
+    {
+        const size_t room = count * MSQ_KNOWN_LINE;
+        char *const text = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        const size_t size = (text != NULL) ? msq_known_captured(known, count, text, room, path) : 0u;
+        // Explicit cast reads the text as the bytes it is
+        held = (size != 0u) && msq_known_held((const unsigned char *)text, size);
+        platform_cell_released(text, platform_place_g_program_owner);
+    }
+    platform_cell_released(known, platform_place_g_program_owner);
+    return held;
+}
+
+// The instruction set of the vendor for the part that the cross reads for. The call reads it from the run where the
+// run holds it, and else from the tables that the tables pass pulled. Then it holds the tables to the known answers of
+// the vendor (msq_known_checked). The return is 1 where the tables read and hold. It is 0 where the tables pass did not
+// pull the tables, they do not read, or they do not hold
+static int msq_tables_read(void)
+{
+    if (s_tables_state != 0)
+    {
+        return s_tables_state > 0;
+    }
+    s_tables_state = -1;
+    char path[512];
+    const unsigned char *text = NULL;
+    unsigned long long size = 0ULL;
+    if (!msq_tables_path("_instructions.txt", path, sizeof(path)) || !qry_member_file_blob(path, &text, &size))
+    {
+        msq_known_noted("the tables pass did not pull them", NULL, NULL, NULL);
+        return 0;
+    }
+    if (!tables_set_read(&s_tables, text, (size_t)size) || (s_tables.count == 0u))
+    {
+        msq_known_noted("they do not read", NULL, NULL, NULL);
+        return 0;
+    }
+    s_tables_state = msq_known_checked() ? 1 : -1;
+    return s_tables_state > 0;
+}
+
+// the instruction set of the part, which msq_tables_read reads
+const struct TablesSetTag *msq_tables(void)
+{
+    return &s_tables;
+}
+
+// 1 where a class of the instruction set of the vendor reads every instruction of `piece`, where its opcode field holds
+// the opcode of the class. Then the disassembler reads each, and stops at none
+static int msq_vendor_reads(const MsqBytes *piece)
+{
+    for (unsigned long long at = 0ULL; (at + 16ULL) <= piece->size; at += 16ULL)
+    {
+        unsigned long long low = 0ULL;
+        unsigned long long high = 0ULL;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = piece->bytes + at, .bytes = 8u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = piece->bytes + at + 8u, .bytes = 8u);
+        if (tables_class_of(&s_tables, low, high) == NULL)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// The `count` runs at `runs` printed by the tables into the output of `reader`, as the vendor's disassembler prints
+// them as one raw run. Each instruction is a line: its offset in a comment, spaces to the column of its operation, its
+// text and ` ;`. A silent one prints no line. The print stops at the first illegal one, with the text of the vendor's
+// stop and its address in place of the lines. The return is 0 where the run reads clean, 1 where it stops, and -1
+// where a run is not whole instructions or the output has no room
+static int msq_tables_printed(MsqReader *reader, const MsqBytes *runs, size_t count)
+{
+    static const char s_spaces[] = "                   ";
+    const unsigned long long began = msq_now();
+    VerbaLinea line = mmgr_line_over(reader->output, (size_t)reader->output_room);
+    unsigned long long offset = 0ULL;
+    int status = 0;
+    for (size_t run = 0u; (status == 0) && (run < count); run += 1u)
+    {
+        status = ((runs[run].size % 16ULL) == 0ULL) ? 0 : -1;
+        for (unsigned long long at = 0ULL; (status == 0) && (at < runs[run].size); at += 16ULL)
+        {
+            unsigned long long low = 0ULL;
+            unsigned long long high = 0ULL;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &low, .src = runs[run].bytes + at, .bytes = 8u);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &high, .src = runs[run].bytes + at + 8u, .bytes = 8u);
+            char text[MSQ_KNOWN_TEXT];
+            const TablesPrinted printed = tables_encoding_printed(&s_tables, low, high, text, sizeof(text));
+            if (printed == TABLES_PRINTED_PAST)
+            {
+                status = -1;
+            }
+            else if (printed == TABLES_PRINTED_ILLEGAL)
+            {
+                // the stop replaces the listing, as the vendor prints no line of a run that it stops in
+                line = mmgr_line_over(reader->output, (size_t)reader->output_room);
+                mmgr_line_put(&line, "Illegal instruction found at address 0x");
+                mmgr_line_hex(&line, offset, 8u);
+                mmgr_line_ch(&line, '\n');
+                status = 1;
+            }
+            else if (printed == TABLES_PRINTED_TEXT)
+            {
+                const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(text));
+                // the vendor puts a guard before the column of the operation, with a space at the least
+                const size_t guard = msq_guard_length(text, length);
+                mmgr_line_put(&line, "        /*");
+                mmgr_line_hex(&line, offset, 4u);
+                mmgr_line_put(&line, "*/");
+                mmgr_line_put_n(&line, s_spaces, (guard < MSQ_OPERATION_COLUMN) ? (MSQ_OPERATION_COLUMN - guard) : 1u);
+                mmgr_line_put_n(&line, text, length);
+                mmgr_line_put(&line, " ;\n");
+            }
+            offset += 16ULL;
+        }
+    }
+    const size_t size = mmgr_line_finish(&line);
+    EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_vendor_nanoseconds, msq_now() - began);
+    if ((status < 0) || ((size == 0u) && !mmgr_line_ok(&line)))
+    {
+        return -1;
+    }
+    reader->output_size = size;
+    return status;
 }

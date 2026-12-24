@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# The lift as one job of the device (tower_lift_job), held to tower_lift coefficient for coefficient on seeded lattices,
-# with and without edges, and a value at the limit refused both ways. The lower as one job (tower_lower_job) gives the
+# The lift as one job of the device (tower_lift_job) against tower_lift, coefficient for coefficient. The lattices have
+# seeds, with and without edges, and the two lifts refuse a value at the limit. The lower as one job (tower_lower_job) gives the
 # lanes back after the lift job, and lowers a changed crystal as tower_lower lowers it.
 set -u
 
@@ -49,7 +49,7 @@ TOWER_HOST=("${EXACT_TYPES_OBJECTS[@]}")
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOWER" -I "$TOWER_CU" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST/tower_job_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$TOWER_CU/tower_job.cu" "${TOWER_HOST[@]}" "${PLATFORM_LINK[@]}"
+exact_types_split_link "$BINARY" "$TEST/tower_job_test.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_job.cu" "${TOWER_HOST[@]}" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

@@ -63,15 +63,15 @@ static const char *const RUN_PART_NAMES[RUN_PARTS] = {
     "schedule", "iapx-prove", "entropy", "floor",  "flatten", "track", "fingerprint", "scan", "flicker",
     "lines",    "neighbors",  "clips",   "pixels", "moments", "sort",  "output",      "faces"};
 
-// a host part allocates nothing on the device and requests no job from the daemon: the output reads .points and .links
-// and writes rows, and the faces read .points, .drift, .shape and .links and write each sample's .faces
+// A host part allocates nothing on the device and requests no job from the daemon. The output reads .points and .links
+// and writes rows. The faces read .points, .drift, .shape and .links, and write the .faces of each sample
 static int run_part_host(RunPart part)
 {
     return (part == RUN_OUTPUT) || (part == RUN_FACES);
 }
 
-// the parse errors on a part named twice, and the floor the .cfg sets is added only when it is not named. The parts
-// are distinct and at max RUN_PARTS
+// The parse refuses a part that the command line names twice. It adds the floor that the .cfg sets only where the
+// command line does not name it. The parts are distinct, RUN_PARTS at max
 static RunPart s_parts[RUN_PARTS];
 
 static unsigned int s_part_count = 0u;
@@ -105,8 +105,8 @@ static int run_part_named(const char *name, RunPart *part)
 
 static unsigned int s_override = 0u;
 
-// `total` is the declaration with the bytes the process already allocated on the device as it requested, its context
-// among them, which the daemon measured and reported on admission
+// `total` is the declaration and the bytes that the process had on the device at its request, its context among them.
+// The daemon measured those bytes and reported them on admission
 typedef struct
 {
     TesseraClient *client;
@@ -131,8 +131,8 @@ static unsigned long long run_job_declared(const RunInputs *inputs, const char *
 {
     // the largest sample's holdings; the daemon measures the rest and tracks the peak under the signum. A part that
     // drifts (`drift`) also allocates what shift_agreement retains for a sample's frame, its extents in the order the
-    // drift passes them. Those bytes step with the padded lengths and not the voxels. The max over the samples is
-    // taken. A part that gates (`gate`) allocates the gate's pool for the max points a frame over the samples' .points
+    // drift passes them. Those bytes step with the padded lengths and not the voxels. The result is the
+    // max over the samples. A part that gates (`gate`) allocates the gate's pool for the max points a frame over the samples' .points
     unsigned long long max = 0ULL;
     unsigned long long retained = 0ULL;
     for (unsigned int at = 0u; at < inputs->count; at += 1u)
@@ -1676,9 +1676,11 @@ int program_main(int argc, char **argv)
     const char *cfg_out = NULL;
     // --gate-still: the sort's gate also takes each source's still place; the sort alone reads it
     unsigned int gate_still = 0u;
-    // the sort's costs are O7's, each distance's level in the sample's pooled count of first-rank links, unless
-    // --cost-distance retains the first pass's weighted squared distances; the sort alone reads it
+    // The costs of the sort are those of O7: the level of each distance in the pooled count of first-rank links of the
+    // sample. With --cost-distance, the weighted squared distances of the first pass stay. The sort alone reads it
     unsigned int cost_first = 1u;
+    // the file that --plan names for the stages of the schedule, or NULL
+    const char *schedule_path = NULL;
     int argument = 1;
     while ((argument < argc) && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = argv[argument],
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "--", .ci = EMBED_FALSE)))
@@ -1759,7 +1761,7 @@ int program_main(int argc, char **argv)
                  (argument + 1 < argc))
         {
             argument += 1;
-            g_schedule_path = argv[argument];
+            schedule_path = argv[argument];
         }
         else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "--run", .ci = EMBED_FALSE)) &&
@@ -1802,7 +1804,7 @@ int program_main(int argc, char **argv)
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--survey", .ci = EMBED_FALSE))
         {
-            g_survey = 1u;
+            survey_on();
         }
         else if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                             .other = "--ingest", .ci = EMBED_FALSE))
@@ -2220,9 +2222,8 @@ int program_main(int argc, char **argv)
         s_parts[0] = RUN_FLOOR;
         s_part_count += 1u;
     }
-    // the outputs were only named at parse (name_output). A run errored there changed no file. Now that every
-    // error of the command line has had its chance, each named output is probed before anything is written
-    // (probe_output)
+    // The parse only names the outputs (name_output), and a run that ends there changes no file. The command line has
+    // no error at this place. The call probes each named output before the first write (probe_output)
     for (unsigned int output = 0u; output < RUN_OUTPUTS; output += 1u)
     {
         if (!probe_output(&inputs, output))
@@ -2274,7 +2275,7 @@ int program_main(int argc, char **argv)
         }
     }
     const char *const directory = inputs.set;
-    // the device's context is made before any job is requested, and only when some part requests one
+    // the context of the device comes before the first request of a job, and only where a part requests one
     unsigned int device_parts = 0u;
     for (unsigned int at = 0u; at < s_part_count; at += 1u)
     {
@@ -2352,8 +2353,11 @@ int program_main(int argc, char **argv)
         else if (part == RUN_SCHEDULE)
         {
             failures =
-                ((g_schedule_path != NULL) && (schedule_program(directory, inputs.samples, inputs.count) != 0)) ? 0 : 1;
-            if (g_schedule_path == NULL)
+                ((schedule_path != NULL) &&
+                 (schedule_program(schedule_path, directory, inputs.samples, inputs.count) != 0))
+                    ? 0
+                    : 1;
+            if (schedule_path == NULL)
             {
                 EngineNote engine_note;
                 engine_note_begun(&engine_note);
@@ -2581,8 +2585,8 @@ int program_main(int argc, char **argv)
     {
         platform_file_close(rules.edges);
     }
-    // the nodes and the submission close checked (output_close): a write that failed on either, or a close that fails,
-    // has lost rows, and fails the run
+    // The nodes and the submission close with a check (output_close). A write or a close that fails loses rows, and the
+    // run fails
     PlatformFile *const closing[2] = {rules.nodes, rules.submission};
     const unsigned int closing_outputs[2] = {6u, 7u};
     for (unsigned int at = 0u; at < 2u; at += 1u)

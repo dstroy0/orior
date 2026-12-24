@@ -7,7 +7,7 @@
 // case, the answer that the device path gives
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree.h"
-#include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree_device_internal.h"
+#include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree_device.cu"
 #include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../../includes/platform/platform.h"
 
@@ -275,7 +275,7 @@ static long paths_test_bind(const unsigned int *residual, const unsigned int *le
 // all agree
 static int paths_test_frame(const unsigned int *residual)
 {
-    const MaxTreeResident *const resident = &g_max_tree_resident;
+    const MaxTreeResident *const resident = &s_max_tree_resident;
     const unsigned int place = resident->frame_current;
     const unsigned int top = resident->frame_top[place];
     const unsigned long long value_words = ((unsigned long long)top + 2ULL) * ENGINE_RESIDUAL_LIMBS;

@@ -5,7 +5,6 @@
 // functions one module reads from another
 #ifndef KHW_MACHINE_WRITE_INTERNAL_H
 #define KHW_MACHINE_WRITE_INTERNAL_H
-
 #include "../../../parsers/line_read.h"
 #include "../../../transpiler/transpiler_cubin_write/transpiler_cubin_write_calls.h"
 #include "../../../transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
@@ -91,14 +90,6 @@ typedef struct
     unsigned int type[SASS_MACHINE_RUNS];
 } KhwForm;
 
-extern unsigned char s_pattern[KHW_PATTERN_BYTES];
-extern unsigned long long s_pattern_size;
-extern char s_kernel[128];
-extern unsigned int s_registers;
-extern unsigned char s_kernel_text[KHW_PLACES * KHW_INSTRUCTION];
-extern unsigned int s_kernel_places;
-extern SassMachine s_machine;
-
 int khw_pieces_read(const char *path);
 const char *khw_piece_reading(const char *type, const char *word);
 // the bits `first` to `last` of the instruction `low` and `high` make (pieces.c)
@@ -125,10 +116,9 @@ int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned
 // other. The return is the count taken out
 unsigned int khw_machine_left(SassMachine *machine, const unsigned char *left, unsigned long long size);
 int khw_kernel_read(const char *path);
-unsigned int khw_kernel_forms_store(void);
 // the bits of the low word that hold the key of a form, as the teacher reads the key
 #define KHW_KEY_BITS 12u
-// The wide arrangement of the kernel, as the teacher arranges it (khw_learn_queries.c):
+// The wide arrangement of the kernel, as the teacher arranges it (khw_learn.c):
 //   - the encoding of the frame.load form of the found machine.
 //   - the bits that the load writes its destination from, then the bits that the frame.store form stores its register
 //     from.
@@ -148,14 +138,8 @@ int khw_wide_runs_read(const SassMachine *found, KhwWide *wide);
 // stores the low register. The kernel's own load and store already use the high register. The result is the count
 // stored, 0 where the kernel has no place after `probe`
 unsigned int khw_kernel_wide_store(const KhwWide *wide, unsigned int from, unsigned int probe);
-unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigned int room);
 // the texts of the blob `answers` assembled against the machine file at `path` and appended as ASSEMBLED_BLOB_NAME
 // (assembled_blob.h)
 int khw_texts_assembled(const char *path, const char *answers);
-
-// Each form of the machine file at `path` that writes a register from registers, predicates and numbers alone. The
-// call appends one row a form (writings_blob.h) for the protocol as `answers`. 1, or 0 where the machine file does not
-// read or no writer of a run runs
-int khw_writings_appended(const char *path, const char *answers);
 
 #endif

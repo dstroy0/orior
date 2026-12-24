@@ -14,10 +14,14 @@
 //
 // The channel puts every question in the run (qry_member.h). The check runs in a run of its own, QRY naming it
 #include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_internal.h"
 #include "../protocol/overseer_carrier.h"
 #include "memoria_operor/memoria_operor.h"
+
+// the source of the program itself, whose main has a name of its own here
+#define program_main khw_learn_main
+#include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn.c"
+#undef program_main
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;

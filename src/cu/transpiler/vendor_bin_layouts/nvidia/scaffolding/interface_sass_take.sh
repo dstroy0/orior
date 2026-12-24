@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Takes every instruction of a listing whose form the machine file lacks into it with its fields
-# (interface_sass_probe_take.c). nvdisasm turns each taken form's bits over, the probe's own reading.
+# Puts each form that a listing has and the machine file lacks into the machine file, with its fields
+# (interface_sass_probe_take.c). The probe turns the bits of each form over, and nvdisasm reads them.
 #
 #     src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_take.sh <listing> [machine file] [architecture]
 #     src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_take.sh --fields [machine file] [architecture]
@@ -32,7 +32,7 @@ INCLUDES=(-I "$TOP/src/cu/engine" -I "$INTERFACE" -I "$TOP/src/cu/transpiler/ven
 OBJECTS=()
 for source in "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" \
               "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_class.c" \
-              "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_machine/*.c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_read.c" \
+              "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_machine.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_read.c" \
               "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_take.c"; do
     object="$OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_')"
     object="${object%.c}.o"

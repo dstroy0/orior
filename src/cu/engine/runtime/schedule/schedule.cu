@@ -1,20 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 #include "schedule.h"
 
 #include "../../engine.h"
 
-const char *g_schedule_path = NULL;
-
 // the bytes of the program of stages at max, a text of the movable tier
 #define SCHEDULE_PROGRAM_BYTES (1ULL << 28u)
 
-int schedule_program(const char *set, char *const *names, unsigned int count)
+int schedule_program(const char *path, const char *set, char *const *names, unsigned int count)
 {
     PlatformDeviceFacts facts;
     unsigned long long free_bytes = 0ULL;
@@ -31,7 +29,7 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
     }
     const unsigned long long cap = free_bytes / 3ULL * 2ULL;
     // The program grows over every chunk of every sample, thus it is on the movable tier. It goes whole to the run's
-    // writer at the end, as the record of monolith_scheduler/schedule.c does
+    // writer at the end, as the record of monolith_scheduler.c does
     PlatformText program;
     platform_text_begun(&program, SCHEDULE_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     VerbaLinea *const out = &program.line;
@@ -136,14 +134,14 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
     }
     const char *const bytes = platform_text_bytes(&program);
     const int filed = (mmgr_line_ok(out) != 0) && (bytes != NULL) &&
-                      (qry_member_written(g_schedule_path, bytes, platform_text_size(&program)) != 0ULL);
+                      (qry_member_written(path, bytes, platform_text_size(&program)) != 0ULL);
     platform_text_ended(&program);
     if (!filed)
     {
         EngineNote engine_note;
         engine_note_begun(&engine_note);
         mmgr_line_put(&engine_note.line, "  could not write ");
-        mmgr_line_put(&engine_note.line, g_schedule_path);
+        mmgr_line_put(&engine_note.line, path);
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
         return 0;
@@ -153,7 +151,7 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
         mmgr_line_put(output_line, "  ");
         mmgr_line_decimal(output_line, written, 1u);
         mmgr_line_put(output_line, " stages written to ");
-        mmgr_line_put(output_line, g_schedule_path);
+        mmgr_line_put(output_line, path);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }

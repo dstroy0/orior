@@ -5,7 +5,6 @@
 // the reader given. Last, the functions one module reads from another.
 #ifndef MSQ_INTERNAL_H
 #define MSQ_INTERNAL_H
-
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../lstar/interface/interface.h"
@@ -26,6 +25,9 @@ static const unsigned char s_nop[16] = {0x18u, 0x79u, 0x00u, 0x00u, 0x00u, 0x00u
 static const char *const s_control[] = {"BRA",   "BRX",   "JMP",  "JMX",      "CALL",   "RET",   "EXIT",   "BSSY",
                                         "BSYNC", "BREAK", "BMOV", "WARPSYNC", "YIELD",  "BAR",   "DEPBAR", "NANOSLEEP",
                                         "BPT",   "RTT",   "KILL", "RPCMOV",   "RETIRE", "PMTRIG"};
+
+// the bytes that the vendor's listing reads as spaces, the set that msq_space tests
+#define MSQ_SPACES " \t\n\r\v\f"
 
 // the max registers a reading names, past the max a kernel allots and the widest operand past it
 #define MSQ_REGISTERS 512u
@@ -233,22 +235,8 @@ typedef struct
     PlatformText listed;
     PlatformText read;
 } MsqVerdicts;
-
-extern QryShared *s_run;
-extern const char *s_nvdisasm;
-extern const char *s_architecture;
-extern embed_atomic_u64 s_streamed_nanoseconds;
-extern embed_atomic_u64 s_vendor_nanoseconds;
-
-unsigned long long msq_now(void);
-unsigned long long msq_printed_room(unsigned long long bytes);
 int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count);
-int msq_tables_printed(MsqReader *reader, const MsqBytes *runs, size_t count);
-// the bytes that the vendor's listing reads as spaces, the set that msq_space tests
-#define MSQ_SPACES " \t\n\r\v\f"
-int msq_space(char c);
 int msq_word(char c);
-size_t msq_guard_length(const char *text, size_t length);
 void msq_listing_free(MsqListing *listing);
 int msq_listing_read(const char *text, size_t length, MsqListing *listing);
 MsqReading msq_listing_at(const MsqListing *listing, unsigned long long offset);
@@ -283,8 +271,6 @@ void msq_pool_worker(void *argument);
 unsigned int msq_processors(void);
 int msq_pool_ran(MsqPool *pool);
 int msq_accumulated_read(MsqReader *reader, MsqPiece *pieces, size_t count, MsqListing *listing);
-int msq_tables_read(void);
-int msq_vendor_reads(const MsqBytes *piece);
 void msq_pieces_cut(MsqListing *listing, const MsqPiece *pieces, size_t count, MsqReading *readings, MsqFrame *frames,
                     MsqRegisters *addressed);
 int msq_frame_read(MsqReader *reader, const MsqBytes *frame, MsqFrame *read);

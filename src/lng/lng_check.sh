@@ -14,7 +14,7 @@ source "$TOP/includes/exact_types/exact_types.sh"
 OUT="$TOP/build/lng"
 mkdir -p "$OUT"
 BINARY="$OUT/lng_check"
-SOURCES=("$HERE/lng_check.c" "$HERE/lng.c" "$HERE/lng_checks.c" "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
+SOURCES=("$HERE/lng_check.c" "$HERE/lng.c" "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
 built="$BINARY"
 [ -f "$built.exe" ] && built="$built.exe"
 stale=0

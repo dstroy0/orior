@@ -66,7 +66,7 @@ if [ "$SIM" = "period_power" ]; then
     MODULE_SOURCES+=("$PERIOD_CU/period_device.cu")
 fi
 if [ "$SIM" = "root_universal" ]; then
-    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
+    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu")
 fi
 if [ "$SIM" = "knf_identity" ]; then
     MODULE_SOURCES+=("$ENTROPY_HISTORY_CU/entropy_history_device.cu")
@@ -79,10 +79,10 @@ fi
 # noise_root finds each planted term as a box's root noise, and prices it through the tower and the crystal's code
 case "$SIM" in
     noise_root)
-        MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu") ;;
+        MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu") ;;
 esac
 if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
-    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
+    MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu")
 fi
 # chaitin_omega runs its reduction and pi_tower its BBP terms, as programs on the engine's record machine
 HOST_SOURCES=()
