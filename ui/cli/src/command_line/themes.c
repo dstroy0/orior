@@ -7,10 +7,10 @@
 #include "themes.h"
 #include "embed_types.h"
 
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/json_tree/json_tree.h"
-#include "../../../includes/text/text.h"
-#include "../../../includes/window/palette.h"
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/text.h"
+#include "../../../../includes/window/palette.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the scheme that the call draws every theme over, as the entry names it
@@ -20,8 +20,8 @@ typedef struct
 {
     const Json *json;
     unsigned int node;
-    GuiTheme *theme;
-    const GuiTheme *theme_read;
+    CliTheme *theme;
+    const CliTheme *theme_read;
     VerbaLinea *out;
     int pretty;
     unsigned int indent;
@@ -31,7 +31,7 @@ typedef struct
     const char *pattern;
     const char *name;
     unsigned long long length;
-    const GuiThemes *themes_read;
+    const CliThemes *themes_read;
     unsigned int at;
     Color color;
     int on;
@@ -50,9 +50,9 @@ EMBED_INLINE void theme_at_read(const ThemesCtx *args)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->themes_read->cell,
-                                .offset = (unsigned long long)args->at * sizeof(GuiTheme),
+                                .offset = (unsigned long long)args->at * sizeof(CliTheme),
                                 .dst = args->theme,
-                                .bytes = sizeof(GuiTheme)});
+                                .bytes = sizeof(CliTheme)});
     }
 }
 
@@ -63,25 +63,25 @@ EMBED_INLINE void theme_at_write(const ThemesCtx *args)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = args->themes_read->cell,
-                                .offset = (unsigned long long)args->at * sizeof(GuiTheme),
+                                .offset = (unsigned long long)args->at * sizeof(CliTheme),
                                 .src = args->theme_read,
-                                .bytes = sizeof(GuiTheme)});
+                                .bytes = sizeof(CliTheme)});
     }
 }
 
-int gui_themes_init(const GuiThemesOwnerCfg *args)
+int cli_themes_init(const CliThemesOwnerCfg *args)
 {
-    GuiThemes *const themes = args->themes;
+    CliThemes *const themes = args->themes;
     themes->cell =
-        g_platform_guard->movable_buf_alloc((unsigned long long)GUI_THEMES_MAX * sizeof(GuiTheme), args->owner);
+        g_platform_guard->movable_buf_alloc((unsigned long long)CLI_THEMES_MAX * sizeof(CliTheme), args->owner);
     themes->owner = args->owner;
     themes->count = 0u;
     return themes->cell != NULL;
 }
 
-void gui_themes_free(const GuiThemesOwnerCfg *args)
+void cli_themes_free(const CliThemesOwnerCfg *args)
 {
-    GuiThemes *const themes = args->themes;
+    CliThemes *const themes = args->themes;
     if (themes->cell != NULL)
     {
         (void)g_platform_guard->movable_buf_release(themes->cell, themes->owner);
@@ -90,7 +90,7 @@ void gui_themes_free(const GuiThemesOwnerCfg *args)
     themes->count = 0u;
 }
 
-int gui_theme_get(const GuiThemesAtCfg *args)
+int cli_theme_get(const CliThemesAtCfg *args)
 {
     if (args->at >= args->themes->count)
     {
@@ -122,7 +122,7 @@ EMBED_INLINE const char *theme_member_text(const ThemesCtx *args)
 EMBED_INLINE int theme_object_read(const ThemesCtx *args)
 {
     const Json *const json = args->json;
-    GuiTheme *const theme = args->theme;
+    CliTheme *const theme = args->theme;
     const char *const name = EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = args->node, .name = "name");
     const char *const base = EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = args->node, .name = "base");
     const unsigned int colors = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -143,12 +143,12 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
                                              .json_read = json, .node = member, .length_pointer = &length);
         Color color = 0u;
         const char *const key = json->text + json->node[member].key;
-        if ((value != NULL) && (theme->colors < GUI_THEME_COLORS) &&
-            (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = GUI_THEME_NAME}) < GUI_THEME_NAME) &&
+        if ((value != NULL) && (theme->colors < CLI_THEME_COLORS) &&
+            (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_THEME_NAME}) < CLI_THEME_NAME) &&
             EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = value, .length = length,
                        .current = 0xff000000u, .color_pointer = &color))
         {
-            GuiThemeColor *const one = &theme->color[theme->colors];
+            CliThemeColor *const one = &theme->color[theme->colors];
             EMBED_CALL(theme_text_copy, ThemesCtx, .text = key, .out_text = one->name, .capacity = sizeof(one->name));
             one->color = color;
             theme->colors += 1u;
@@ -164,11 +164,11 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     {
         const char *const pattern =
             EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = item, .name = "pattern");
-        if ((pattern == NULL) || (pattern[0] == '\0') || (theme->icons >= GUI_THEME_ICONS))
+        if ((pattern == NULL) || (pattern[0] == '\0') || (theme->icons >= CLI_THEME_ICONS))
         {
             continue;
         }
-        GuiThemeIcon *const icon = &theme->icon[theme->icons];
+        CliThemeIcon *const icon = &theme->icon[theme->icons];
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = pattern, .out_text = icon->pattern,
                    .capacity = sizeof(icon->pattern));
         EMBED_CALL(theme_text_copy, ThemesCtx,
@@ -186,12 +186,12 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = json, .object = args->node, .name = "image"),
                                          .length_pointer = &image_length);
-    if ((image != NULL) && (image_length < GUI_THEME_IMAGE))
+    if ((image != NULL) && (image_length < CLI_THEME_IMAGE))
     {
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = image, .out_text = theme->image,
                    .capacity = sizeof(theme->image));
     }
-    theme->image_share = GUI_THEME_IMAGE_SHARE;
+    theme->image_share = CLI_THEME_IMAGE_SHARE;
     const unsigned int share = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = args->node, .name = "image_share");
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = share,
@@ -201,7 +201,7 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
         const unsigned long long value =
             EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = json->text + json->node[share].text, .at = 0ULL,
                        .size = json->node[share].length, .end = &end);
-        if ((end == json->node[share].length) && (end != 0ULL) && (value <= GUI_THEME_IMAGE_SHARE_MAX))
+        if ((end == json->node[share].length) && (end != 0ULL) && (value <= CLI_THEME_IMAGE_SHARE_MAX))
         {
             // the share is at most its max, far inside what an unsigned int represents
             theme->image_share = (unsigned int)value;
@@ -211,7 +211,7 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
 }
 
 // the tree of `text`, `length` bytes, read in a cell of `owner`: its root, or JSON_NONE where it is no JSON
-EMBED_INLINE unsigned int theme_tree_alloc(const GuiThemesTextCfg *args, Json *json)
+EMBED_INLINE unsigned int theme_tree_alloc(const CliThemesTextCfg *args, Json *json)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -226,9 +226,9 @@ EMBED_INLINE unsigned int theme_tree_alloc(const GuiThemesTextCfg *args, Json *j
                       .owner = args->owner);
 }
 
-void gui_themes_read(const GuiThemesTextCfg *args)
+void cli_themes_read(const CliThemesTextCfg *args)
 {
-    GuiThemes *const themes = args->themes;
+    CliThemes *const themes = args->themes;
     themes->count = 0u;
     Json json;
     const unsigned int root = theme_tree_alloc(args, &json);
@@ -237,12 +237,12 @@ void gui_themes_read(const GuiThemesTextCfg *args)
         return;
     }
     // each theme read into a record of this call, then written into the themes' cell
-    GuiTheme *const one = g_platform_guard->temporary_buf_alloc(sizeof(*one), args->owner);
+    CliTheme *const one = g_platform_guard->temporary_buf_alloc(sizeof(*one), args->owner);
     for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                         .node = root, .type = CFG_JSON_ARRAY)
                                  ? json.node[root].first
                                  : JSON_NONE;
-         (one != NULL) && (item != JSON_NONE) && (themes->count < GUI_THEMES_MAX); item = json.node[item].next)
+         (one != NULL) && (item != JSON_NONE) && (themes->count < CLI_THEMES_MAX); item = json.node[item].next)
     {
         if (EMBED_CALL(theme_object_read, ThemesCtx, .json = &json, .node = item, .theme = one))
         {
@@ -254,11 +254,11 @@ void gui_themes_read(const GuiThemesTextCfg *args)
     g_platform_guard->buf_release(json.node, args->owner);
 }
 
-int gui_theme_read(const GuiThemeTextCfg *args)
+int cli_theme_read(const CliThemeTextCfg *args)
 {
     Json json;
     const unsigned int root =
-        theme_tree_alloc(&(GuiThemesTextCfg){.text = args->text, .size = args->size, .owner = args->owner}, &json);
+        theme_tree_alloc(&(CliThemesTextCfg){.text = args->text, .size = args->size, .owner = args->owner}, &json);
     if (root == JSON_NONE)
     {
         return 0;
@@ -303,7 +303,7 @@ EMBED_INLINE void theme_member_write(const ThemesCtx *args)
 // its image and the image's share where it has an image
 EMBED_INLINE void theme_write(const ThemesCtx *args)
 {
-    const GuiTheme *const theme = args->theme_read;
+    const CliTheme *const theme = args->theme_read;
     VerbaLinea *const out = args->out;
     const int pretty = args->pretty;
     const unsigned int inner = args->indent + 1u;
@@ -318,7 +318,7 @@ EMBED_INLINE void theme_write(const ThemesCtx *args)
     mmgr_line_put(out, pretty ? ": {" : ":{");
     for (unsigned int at = 0u; at < theme->colors; at += 1u)
     {
-        char value[GUI_THEME_COLOR_TEXT];
+        char value[CLI_THEME_COLOR_TEXT];
         EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = theme->color[at].color, .text = value,
                    .size = sizeof(value), .alpha_always = 0);
         EMBED_CALL(theme_member_write, ThemesCtx, .out = out, .pretty = pretty, .indent = inner + 1u, .node = at,
@@ -337,7 +337,7 @@ EMBED_INLINE void theme_write(const ThemesCtx *args)
         mmgr_line_put(out, pretty ? ": [" : ":[");
         for (unsigned int at = 0u; at < theme->icons; at += 1u)
         {
-            const GuiThemeIcon *const icon = &theme->icon[at];
+            const CliThemeIcon *const icon = &theme->icon[at];
             mmgr_line_put(out, (at != 0u) ? "," : "");
             EMBED_CALL(theme_break, ThemesCtx, .out = out, .pretty = pretty, .indent = inner + 1u);
             mmgr_line_ch(out, '{');
@@ -368,12 +368,12 @@ EMBED_INLINE void theme_write(const ThemesCtx *args)
     mmgr_line_ch(out, '}');
 }
 
-void gui_themes_text(const GuiThemesOutCfg *args)
+void cli_themes_text(const CliThemesOutCfg *args)
 {
-    const GuiThemes *const themes = args->themes_read;
+    const CliThemes *const themes = args->themes_read;
     mmgr_line_ch(args->out, '[');
     // each theme read into a record of this call for the write
-    GuiTheme *const one = g_platform_guard->temporary_buf_alloc(sizeof(*one), themes->owner);
+    CliTheme *const one = g_platform_guard->temporary_buf_alloc(sizeof(*one), themes->owner);
     for (unsigned int at = 0u; (one != NULL) && (at < themes->count); at += 1u)
     {
         EMBED_CALL(theme_at_read, ThemesCtx, .themes_read = themes, .at = at, .theme = one);
@@ -384,17 +384,17 @@ void gui_themes_text(const GuiThemesOutCfg *args)
     mmgr_line_ch(args->out, ']');
 }
 
-void gui_theme_text(const GuiThemeOutCfg *args)
+void cli_theme_text(const CliThemeOutCfg *args)
 {
     EMBED_CALL(theme_write, ThemesCtx, .theme_read = args->theme_read, .out = args->out, .pretty = 1, .indent = 0u);
     mmgr_line_ch(args->out, '\n');
 }
 
-unsigned int gui_theme_find(const GuiThemesNameCfg *args)
+unsigned int cli_theme_find(const CliThemesNameCfg *args)
 {
-    const GuiThemes *const themes = args->themes_read;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = GUI_THEME_NAME});
-    if ((themes->cell == NULL) || (length >= GUI_THEME_NAME))
+    const CliThemes *const themes = args->themes_read;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_THEME_NAME});
+    if ((themes->cell == NULL) || (length >= CLI_THEME_NAME))
     {
         return themes->count;
     }
@@ -403,7 +403,7 @@ unsigned int gui_theme_find(const GuiThemesNameCfg *args)
     {
         if (g_platform_guard->movable_buf_compare(
                 &(CarcerMovableCfg){.cell = themes->cell,
-                                    .offset = (unsigned long long)at * sizeof(GuiTheme),
+                                    .offset = (unsigned long long)at * sizeof(CliTheme),
                                     .src = args->name,
                                     .bytes = length + 1ULL}) == 0)
         {
@@ -414,22 +414,22 @@ unsigned int gui_theme_find(const GuiThemesNameCfg *args)
 }
 
 // whether a theme or the scheme's own name takes `name`
-EMBED_INLINE int theme_name_taken(const GuiThemesNameCfg *args)
+EMBED_INLINE int theme_name_taken(const CliThemesNameCfg *args)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = GUI_THEME_BASE_NAME, .cap = GUI_THEME_NAME}) ||
-           (gui_theme_find(args) != args->themes_read->count);
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = CLI_THEME_BASE_NAME, .cap = CLI_THEME_NAME}) ||
+           (cli_theme_find(args) != args->themes_read->count);
 }
 
-void gui_theme_free_name(const GuiThemesNameCfg *args)
+void cli_theme_free_name(const CliThemesNameCfg *args)
 {
-    const char *const wanted = ((args->name != NULL) && (args->name[0] != '\0')) ? args->name : GUI_THEME_BASE_NAME;
-    if (!theme_name_taken(&(GuiThemesNameCfg){.themes_read = args->themes_read, .name = wanted}))
+    const char *const wanted = ((args->name != NULL) && (args->name[0] != '\0')) ? args->name : CLI_THEME_BASE_NAME;
+    if (!theme_name_taken(&(CliThemesNameCfg){.themes_read = args->themes_read, .name = wanted}))
     {
-        EMBED_CALL(theme_text_copy, ThemesCtx, .text = wanted, .out_text = args->name_out, .capacity = GUI_THEME_NAME);
+        EMBED_CALL(theme_text_copy, ThemesCtx, .text = wanted, .out_text = args->name_out, .capacity = CLI_THEME_NAME);
         return;
     }
     // the stem: the name less a space and digits at its end
-    unsigned long long stem = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = GUI_THEME_NAME});
+    unsigned long long stem = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = CLI_THEME_NAME});
     unsigned long long digits = stem;
     // Explicit cast reads the byte as its code point
     while ((digits > 0ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)wanted[digits - 1ULL]}))
@@ -441,31 +441,31 @@ void gui_theme_free_name(const GuiThemesNameCfg *args)
         stem = digits - 1ULL;
     }
     // the stem leaves room for a space and the number's digits inside the name's bytes
-    const unsigned long long room = GUI_THEME_NAME - 12ULL;
+    const unsigned long long room = CLI_THEME_NAME - 12ULL;
     stem = (stem > room) ? room : stem;
     for (unsigned int number = 2u;; number += 1u)
     {
-        VerbaLinea line = {args->name_out, GUI_THEME_NAME, 0ULL};
+        VerbaLinea line = {args->name_out, CLI_THEME_NAME, 0ULL};
         mmgr_line_put_n(&line, wanted, stem);
         mmgr_line_ch(&line, ' ');
         mmgr_line_decimal(&line, number, 1u);
         (void)mmgr_line_finish(&line);
-        if (!theme_name_taken(&(GuiThemesNameCfg){.themes_read = args->themes_read, .name = args->name_out}))
+        if (!theme_name_taken(&(CliThemesNameCfg){.themes_read = args->themes_read, .name = args->name_out}))
         {
             return;
         }
     }
 }
 
-unsigned int gui_theme_add(const GuiThemesAtNameCfg *args)
+unsigned int cli_theme_add(const CliThemesAtNameCfg *args)
 {
-    GuiThemes *const themes = args->themes;
-    if ((themes->count >= GUI_THEMES_MAX) || (themes->cell == NULL))
+    CliThemes *const themes = args->themes;
+    if ((themes->count >= CLI_THEMES_MAX) || (themes->cell == NULL))
     {
         return themes->count;
     }
     // the theme made in a record of this call: the one at `from` under the new name, or an empty one
-    GuiTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
+    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
     if (theme == NULL)
     {
         return themes->count;
@@ -483,15 +483,15 @@ unsigned int gui_theme_add(const GuiThemesAtNameCfg *args)
     return themes->count - 1u;
 }
 
-void gui_theme_remove(const GuiThemesAtCfg *args)
+void cli_theme_remove(const CliThemesAtCfg *args)
 {
-    GuiThemes *const themes = args->themes;
+    CliThemes *const themes = args->themes;
     if (args->at >= themes->count)
     {
         return;
     }
     // each theme after the one taken out moved down one place through a record of this call
-    GuiTheme *const moved = g_platform_guard->temporary_buf_alloc(sizeof(*moved), themes->owner);
+    CliTheme *const moved = g_platform_guard->temporary_buf_alloc(sizeof(*moved), themes->owner);
     for (unsigned int at = args->at + 1u; (moved != NULL) && (at < themes->count); at += 1u)
     {
         EMBED_CALL(theme_at_read, ThemesCtx, .themes_read = themes, .at = at, .theme = moved);
@@ -503,14 +503,14 @@ void gui_theme_remove(const GuiThemesAtCfg *args)
 
 // the theme at `at` of `themes_read`, read into `theme`, changed by `each`, and written back. The answer is that of
 // `each`, or 0 where `at` names no theme or the call cannot take the record
-EMBED_INLINE int theme_changed(const GuiThemesAtCfg *args, int (*each)(const ThemesCtx *args), const ThemesCtx *with)
+EMBED_INLINE int theme_changed(const CliThemesAtCfg *args, int (*each)(const ThemesCtx *args), const ThemesCtx *with)
 {
-    const GuiThemes *const themes = args->themes;
+    const CliThemes *const themes = args->themes;
     if (args->at >= themes->count)
     {
         return 0;
     }
-    GuiTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
+    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
     if (theme == NULL)
     {
         return 0;
@@ -535,19 +535,19 @@ static int theme_renamed(const ThemesCtx *args)
     return 1;
 }
 
-void gui_theme_rename(const GuiThemesAtNameCfg *args)
+void cli_theme_rename(const CliThemesAtNameCfg *args)
 {
-    (void)theme_changed(&(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_renamed,
+    (void)theme_changed(&(CliThemesAtCfg){.themes = args->themes, .at = args->at}, theme_renamed,
                         &(ThemesCtx){.name = args->name});
 }
 
 // the place of the color `name` among the theme's colors, `colors` where none is
 EMBED_INLINE unsigned int theme_color_place(const ThemesCtx *args)
 {
-    const GuiTheme *const theme = args->theme_read;
+    const CliTheme *const theme = args->theme_read;
     for (unsigned int at = 0u; at < theme->colors; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = theme->color[at].name, .other = args->name, .cap = GUI_THEME_NAME}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = theme->color[at].name, .other = args->name, .cap = CLI_THEME_NAME}))
         {
             return at;
         }
@@ -558,16 +558,16 @@ EMBED_INLINE unsigned int theme_color_place(const ThemesCtx *args)
 // the color `name` set to `color` in the theme where `on` holds, else put back: 1 where the theme changed
 static int theme_color_changed(const ThemesCtx *args)
 {
-    GuiTheme *const theme = args->theme;
+    CliTheme *const theme = args->theme;
     const unsigned int place = EMBED_CALL(theme_color_place, ThemesCtx, .theme_read = theme, .name = args->name);
     if (args->on && (place < theme->colors))
     {
         theme->color[place].color = args->color;
         return 1;
     }
-    if (args->on && (theme->colors < GUI_THEME_COLORS))
+    if (args->on && (theme->colors < CLI_THEME_COLORS))
     {
-        GuiThemeColor *const one = &theme->color[theme->colors];
+        CliThemeColor *const one = &theme->color[theme->colors];
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->name, .out_text = one->name,
                    .capacity = sizeof(one->name));
         one->color = args->color;
@@ -586,20 +586,20 @@ static int theme_color_changed(const ThemesCtx *args)
     return 0;
 }
 
-void gui_theme_color_set(const GuiThemesAtColorCfg *args)
+void cli_theme_color_set(const CliThemesAtColorCfg *args)
 {
-    (void)theme_changed(&(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_color_changed,
+    (void)theme_changed(&(CliThemesAtCfg){.themes = args->themes, .at = args->at}, theme_color_changed,
                         &(ThemesCtx){.name = args->name, .color = args->color, .on = args->on});
 }
 
-int gui_theme_color_get(const GuiThemesAtColorCfg *args)
+int cli_theme_color_get(const CliThemesAtColorCfg *args)
 {
-    const GuiThemes *const themes = args->themes;
+    const CliThemes *const themes = args->themes;
     if (args->at >= themes->count)
     {
         return 0;
     }
-    GuiTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
+    CliTheme *const theme = g_platform_guard->temporary_buf_alloc(sizeof(*theme), themes->owner);
     if (theme == NULL)
     {
         return 0;
@@ -618,11 +618,11 @@ int gui_theme_color_get(const GuiThemesAtColorCfg *args)
 // the place of the icon of `pattern` among the theme's icons, `icons` where none is
 EMBED_INLINE unsigned int theme_icon_place(const ThemesCtx *args)
 {
-    const GuiTheme *const theme = args->theme_read;
+    const CliTheme *const theme = args->theme_read;
     for (unsigned int at = 0u; at < theme->icons; at += 1u)
     {
         if (cellul.eq(
-                &(CatenaFinitaCfg){.src = theme->icon[at].pattern, .other = args->pattern, .cap = GUI_THEME_PATTERN}))
+                &(CatenaFinitaCfg){.src = theme->icon[at].pattern, .other = args->pattern, .cap = CLI_THEME_PATTERN}))
         {
             return at;
         }
@@ -634,17 +634,17 @@ EMBED_INLINE unsigned int theme_icon_place(const ThemesCtx *args)
 // theme changed
 static int theme_icon_changed(const ThemesCtx *args)
 {
-    GuiTheme *const theme = args->theme;
+    CliTheme *const theme = args->theme;
     unsigned int place = EMBED_CALL(theme_icon_place, ThemesCtx, .theme_read = theme, .pattern = args->pattern);
     if (place == theme->icons)
     {
-        if (theme->icons >= GUI_THEME_ICONS)
+        if (theme->icons >= CLI_THEME_ICONS)
         {
             return 0;
         }
         theme->icons += 1u;
     }
-    GuiThemeIcon *const icon = &theme->icon[place];
+    CliThemeIcon *const icon = &theme->icon[place];
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->pattern, .out_text = icon->pattern,
                .capacity = sizeof(icon->pattern));
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->mark, .out_text = icon->mark, .capacity = sizeof(icon->mark));
@@ -653,20 +653,20 @@ static int theme_icon_changed(const ThemesCtx *args)
     return 1;
 }
 
-void gui_theme_icon_set(const GuiThemesAtIconCfg *args)
+void cli_theme_icon_set(const CliThemesAtIconCfg *args)
 {
     if ((args->pattern == NULL) || (args->pattern[0] == '\0'))
     {
         return;
     }
-    (void)theme_changed(&(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_icon_changed,
+    (void)theme_changed(&(CliThemesAtCfg){.themes = args->themes, .at = args->at}, theme_icon_changed,
                         &(ThemesCtx){.pattern = args->pattern, .mark = args->mark, .color_text = args->color});
 }
 
 // the icon of `pattern` taken off the theme, those after it closing the gap: 1 where the theme changed
 static int theme_icon_removed(const ThemesCtx *args)
 {
-    GuiTheme *const theme = args->theme;
+    CliTheme *const theme = args->theme;
     const unsigned int place = EMBED_CALL(theme_icon_place, ThemesCtx, .theme_read = theme, .pattern = args->pattern);
     if (place == theme->icons)
     {
@@ -680,13 +680,13 @@ static int theme_icon_removed(const ThemesCtx *args)
     return 1;
 }
 
-void gui_theme_icon_remove(const GuiThemesAtIconCfg *args)
+void cli_theme_icon_remove(const CliThemesAtIconCfg *args)
 {
     if (args->pattern == NULL)
     {
         return;
     }
-    (void)theme_changed(&(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_icon_removed,
+    (void)theme_changed(&(CliThemesAtCfg){.themes = args->themes, .at = args->at}, theme_icon_removed,
                         &(ThemesCtx){.pattern = args->pattern});
 }
 
@@ -699,12 +699,12 @@ static int theme_image_changed(const ThemesCtx *args)
     return 1;
 }
 
-void gui_theme_image_set(const GuiThemesAtImageCfg *args)
+void cli_theme_image_set(const CliThemesAtImageCfg *args)
 {
     (void)theme_changed(
-        &(GuiThemesAtCfg){.themes = args->themes, .at = args->at}, theme_image_changed,
+        &(CliThemesAtCfg){.themes = args->themes, .at = args->at}, theme_image_changed,
         &(ThemesCtx){.image = args->image,
-                     .share = (args->share <= GUI_THEME_IMAGE_SHARE_MAX) ? args->share : GUI_THEME_IMAGE_SHARE_MAX});
+                     .share = (args->share <= CLI_THEME_IMAGE_SHARE_MAX) ? args->share : CLI_THEME_IMAGE_SHARE_MAX});
 }
 
 // a byte in lower case where it is an ASCII capital
@@ -758,9 +758,9 @@ EMBED_INLINE int theme_pattern_covers(const ThemesCtx *args)
     return pattern[reading] == '\0';
 }
 
-const GuiThemeIcon *gui_theme_icon_match(const GuiThemeNameCfg *args)
+const CliThemeIcon *cli_theme_icon_match(const CliThemeNameCfg *args)
 {
-    const GuiTheme *const theme = args->theme_read;
+    const CliTheme *const theme = args->theme_read;
     for (unsigned int at = 0u; (theme != NULL) && (at < theme->icons); at += 1u)
     {
         if (EMBED_CALL(theme_pattern_covers, ThemesCtx, .pattern = theme->icon[at].pattern, .name = args->name,

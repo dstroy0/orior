@@ -176,7 +176,7 @@ typedef struct
 } ExplorerCtx;
 
 // the theme whose icons the marks consult first, NULL for none
-static const GuiTheme *s_theme;
+static const CliTheme *s_theme;
 
 void gui_explorer_theme_set(const GuiExplorerThemeCfg *args)
 {
@@ -205,7 +205,7 @@ EMBED_INLINE int explorer_icon_color(const GuiExplorerMarkCfg *args)
         }
     }
     return EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = args->name,
-                      .length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = GUI_THEME_COLOR_TEXT}),
+                      .length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_THEME_COLOR_TEXT}),
                       .current = 0xff000000u, .color_pointer = args->color_out);
 }
 
@@ -214,7 +214,7 @@ EMBED_INLINE int explorer_icon_color(const GuiExplorerMarkCfg *args)
 unsigned int gui_explorer_mark(const GuiExplorerMarkCfg *args)
 {
     char *text = args->text;
-    const GuiThemeIcon *const icon = EMBED_CALL(gui_theme_name.icon_match, GuiThemeNameCfg, .theme_read = s_theme,
+    const CliThemeIcon *const icon = EMBED_CALL(cli_theme_name.icon_match, CliThemeNameCfg, .theme_read = s_theme,
                                                 .name = args->name, .length = args->length);
     if (icon != NULL)
     {

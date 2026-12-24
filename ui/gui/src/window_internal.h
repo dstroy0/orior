@@ -44,6 +44,7 @@
 #include "../../cli/src/command_line/project_commands.h"
 #include "../../cli/src/command_line/save_commands.h"
 #include "../../cli/src/command_line/tab_commands.h"
+#include "../../cli/src/command_line/theme_commands.h"
 #include "../../cli/src/command_line/tool_commands.h"
 #include "../../cli/src/command_line/view_commands.h"
 #include "../../cli/src/command_line/view_opens.h"
@@ -135,15 +136,9 @@
 #define GUI_WINDOW_SYSTEM_TITLE_KEY "system-title"
 // the View menu's switch of the tabs down the side, as a setting
 #define GUI_WINDOW_SIDE_TABS_KEY "side-tabs"
-// The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
-// the setting that names the theme of each scheme
-#define GUI_WINDOW_SCHEME_KEY "toggle-light-dark-themes"
-#define GUI_WINDOW_SCHEME_SYSTEM_KEY "auto-detect-color-scheme"
 // the settings of the hints in the text: the types that a server infers, and the names of the parameters
 #define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
 #define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
-#define GUI_WINDOW_THEME_DARK_KEY "theme.dark"
-#define GUI_WINDOW_THEME_LIGHT_KEY "theme.light"
 // The Edit menu's settings: the continuation indents, the operator sign's line and the documentation margin. Then the
 // key a kept macro goes under, with the name after it. Last, the max bytes read off the clipboard for a comparison
 #define GUI_WINDOW_CONTINUATION_KEY "continuation"

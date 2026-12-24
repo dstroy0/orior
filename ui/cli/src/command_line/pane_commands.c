@@ -12,6 +12,7 @@
 #include "project_commands.h"
 #include "save_commands.h"
 #include "tab_commands.h"
+#include "theme_commands.h"
 #include "tool_commands.h"
 #include "view_panes.h"
 
@@ -319,7 +320,7 @@ int cli_pane_commands_command(const CliViewCommandsCfg *args)
             pane_ran(s_tests, TESTS_COMMANDS, args) || pane_ran(s_builds, BUILDS_COMMANDS, args) ||
             cli_view_panes_command(args) || cli_file_commands_command(args) ||
             cli_project_commands_command(args) || cli_tab_commands_command(args) || cli_line_commands_command(args) ||
-            cli_job_commands_command(args) || cli_save_commands_command(args) || cli_tool_commands_command(args) || cli_comment_commands_command(args));
+            cli_job_commands_command(args) || cli_save_commands_command(args) || cli_tool_commands_command(args) || cli_comment_commands_command(args) || cli_theme_commands_command(args));
 }
 
 void cli_pane_commands_views(const CliPaneCommandsCfg *args)

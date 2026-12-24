@@ -35,7 +35,7 @@
 #include "suggest.h"
 #include "tabs.h"
 #include "terminal.h"
-#include "themes.h"
+#include "../../cli/src/command_line/themes.h"
 
 // the max bytes a macro's record holds
 #define GUI_WINDOW_MACRO_BYTES 8192u
@@ -288,16 +288,10 @@ typedef struct WindowWindow
     // drawn over the palette, empty for none (scripts.h)
     char plugin_badge[CLI_SCRIPTS_BADGES];
     char plugin_accent[CLI_SCRIPTS_ACCENT];
-    // The reader's themes in a movable cell of the window's, and the one chosen, drawn over the scheme and the color
-    // settings. Then its place among them, or their count for the scheme's own colors, and its record read out of the
-    // cell
-    GuiThemes themes;
-    unsigned int theme_chosen;
-    GuiTheme theme_displayed;
     // The chosen theme's image as a raster in the window's block, at most the largest monitor's size. Then the path
     // that its pixels come from, empty where the raster holds none
     Raster theme_image;
-    char theme_image_path[GUI_THEME_IMAGE];
+    char theme_image_path[CLI_THEME_IMAGE];
     int system_scale;
     Buttons tab_buttons;
     const char *title;
@@ -306,11 +300,6 @@ typedef struct WindowWindow
     int blurred;
     // whether the scroll eases toward where it goes over frames. It is the View menu's switch and its setting
     int scroll_smooth;
-    // The scheme that the View menu chose, SCHEME_DARK or SCHEME_LIGHT. Then whether the window follows the
-    // system's scheme in place of it, and whether the system's scheme is light
-    unsigned int scheme_chosen;
-    int scheme_follows;
-    int scheme_system_light;
     // Whether the editor shows the types that a server infers, and the names of the parameters of the arguments. Each
     // is a View menu's switch and its setting
     int type_hints;

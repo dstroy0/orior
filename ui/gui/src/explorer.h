@@ -10,7 +10,7 @@
 #include "../../cli/src/editor/files.h"
 #include "embed_dispatch_layout.h"
 #include "pane.h"
-#include "themes.h"
+#include "../../cli/src/command_line/themes.h"
 
 typedef struct GuiExplorerMarkCfg GuiExplorerMarkCfg;
 
@@ -73,7 +73,7 @@ struct GuiExplorerMarkCfg
 // the theme whose icons the marks consult first, NULL for none; it stays until the next call
 typedef struct
 {
-    const GuiTheme *theme_read;
+    const CliTheme *theme_read;
 } GuiExplorerThemeCfg;
 void gui_explorer_theme_set(const GuiExplorerThemeCfg *args);
 

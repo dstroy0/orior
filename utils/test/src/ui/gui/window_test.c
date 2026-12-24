@@ -34,6 +34,7 @@
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
 #include "../../../../../ui/cli/src/command_line/command_job.h"
 #include "../../../../../ui/cli/src/command_line/save_commands.h"
+#include "../../../../../ui/cli/src/command_line/theme_commands.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
 #include "../../../../../ui/cli/src/databases/db.h"
 #include "../../../../../ui/cli/src/databases/db_pane.h"
@@ -2434,12 +2435,20 @@ static void editor_menu_checked(void)
     cli_check(menus_levels() == 0u, "and Escape closes it again");
 }
 
-// Read the theme `at` of the window's into a record of the check's. Return the record, zero if `at` names none.
-static GuiTheme s_theme_read;
-static const GuiTheme *theme_at(unsigned int at)
+// the themes as the CLI holds them now, for the calls that read one
+static CliThemes *themes_now(void)
 {
-    s_theme_read = (GuiTheme){0};
-    (void)EMBED_CALL(gui_themes_at.get, GuiThemesAtCfg, .themes = &s_window.themes, .at = at,
+    static CliThemes s_now;
+    s_now = cli_theme_commands_state()->themes;
+    return &s_now;
+}
+
+// Read the theme `at` of the CLI's into a record of the check's. Return the record, zero if `at` names none.
+static CliTheme s_theme_read;
+static const CliTheme *theme_at(unsigned int at)
+{
+    s_theme_read = (CliTheme){0};
+    (void)EMBED_CALL(cli_themes_at.get, CliThemesAtCfg, .themes = themes_now(), .at = at,
                      .theme_out = &s_theme_read);
     return &s_theme_read;
 }
@@ -2467,12 +2476,11 @@ static int choice_saved(const char *name)
 // of its own, takes its icon off, and deletes it. The themes and the choice are in the home's state.
 static void themes_checked(void)
 {
-    GuiThemes *const themes = &s_window.themes;
-    cli_check((themes->cell != NULL) && (themes->count == 0u) && (s_window.theme_chosen == 0u),
+    cli_check((themes_now()->cell != NULL) && (themes_now()->count == 0u) && (cli_theme_commands_state()->chosen == 0u),
               "the window starts on the scheme's own colors with no themes");
     const Color accent = s_window.palette->signal;
     cli_check(asked("theme-new", NULL), "theme-new runs through the interface");
-    cli_check((themes->count == 1u) && (s_window.theme_chosen == 0u) && same(theme_at(0u)->name, "Dark 2"),
+    cli_check((themes_now()->count == 1u) && (cli_theme_commands_state()->chosen == 0u) && same(theme_at(0u)->name, "Dark 2"),
               "a theme from the scheme's colors is named after it and chosen");
     cli_check(choice_saved("Dark 2"), "the home's setting names the new theme");
     cli_check(asked("theme-rename", "Night") && same(theme_at(0u)->name, "Night") && choice_saved("Night"),
@@ -2491,7 +2499,7 @@ static void themes_checked(void)
     Color set = 0u;
     cli_check(asked_words("theme-color", color_words, 2u) &&
                   (s_window.palette->signal == FORMATS_RGB(0x10u, 0x20u, 0x30u)) &&
-                  EMBED_CALL(gui_themes_at_color.color_get, GuiThemesAtColorCfg, .themes = themes, .at = 0u,
+                  EMBED_CALL(cli_themes_at_color.color_get, CliThemesAtColorCfg, .themes = themes_now(), .at = 0u,
                              .name = "accent", .color_pointer = &set) &&
                   (set == FORMATS_RGB(0x10u, 0x20u, 0x30u)),
               "theme-color sets the palette's color in the theme and the window");
@@ -2508,21 +2516,21 @@ static void themes_checked(void)
                                           .cap = sizeof(clipboard_text),
                                           .other_cap = 20u}),
         "the clipboard holds the theme as text");
-    cli_check(asked("theme-choose", "Dark") && (s_window.theme_chosen == 1u) && (s_window.palette->signal == accent),
+    cli_check(asked("theme-choose", "Dark") && (cli_theme_commands_state()->chosen == 1u) && (s_window.palette->signal == accent),
               "theme-choose Dark puts the scheme's colors back");
-    cli_check(asked("theme-choose", "Night") && (s_window.theme_chosen == 0u) &&
+    cli_check(asked("theme-choose", "Night") && (cli_theme_commands_state()->chosen == 0u) &&
                   (s_window.palette->signal == FORMATS_RGB(0x10u, 0x20u, 0x30u)) && choice_saved("Night"),
               "theme-choose by name positions the theme's colors again");
     cli_check(!asked("theme-choose", "Nowhere"), "a name no theme has is refused");
-    cli_check(asked("theme-import", NULL) && (themes->count == 2u) && (s_window.theme_chosen == 1u) &&
+    cli_check(asked("theme-import", NULL) && (themes_now()->count == 2u) && (cli_theme_commands_state()->chosen == 1u) &&
                   same(theme_at(1u)->name, "Night 2") && (theme_at(1u)->icons == 1u) &&
-                  EMBED_CALL(gui_themes_at_color.color_get, GuiThemesAtColorCfg, .themes = themes, .at = 1u,
+                  EMBED_CALL(cli_themes_at_color.color_get, CliThemesAtColorCfg, .themes = themes_now(), .at = 1u,
                              .name = "accent", .color_pointer = &set) &&
                   (set == FORMATS_RGB(0x10u, 0x20u, 0x30u)),
               "theme-import reads the clipboard's theme in under a free name and chooses it");
     cli_check(asked("theme-icon-remove", "*.txt") && (theme_at(1u)->icons == 0u),
               "theme-icon-remove takes the icon off the chosen theme");
-    cli_check(asked("theme-delete", NULL) && (themes->count == 1u) && (s_window.theme_chosen == 1u) &&
+    cli_check(asked("theme-delete", NULL) && (themes_now()->count == 1u) && (cli_theme_commands_state()->chosen == 1u) &&
                   (s_window.palette->signal == accent),
               "theme-delete takes the chosen theme out and goes back to the scheme's colors");
     char folder[PATH_MAX_LEN];
@@ -2573,13 +2581,12 @@ static void theme_image_checked(void)
     (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_red, .size = sizeof(s_red),
                      .fresh = 1);
     file_written("not.png", "no image\n");
-    GuiThemes *const themes = &s_window.themes;
     const Color ground = editor_corner();
-    const unsigned int before = themes->count;
-    cli_check(asked("theme-image", "red.png") && (themes->count == before + 1u) && (s_window.theme_chosen == before) &&
+    const unsigned int before = themes_now()->count;
+    cli_check(asked("theme-image", "red.png") && (themes_now()->count == before + 1u) && (cli_theme_commands_state()->chosen == before) &&
                   cellul.has(&(CatenaFinitaCfg){
-                      .src = theme_at(before)->image, .other = "red.png", .cap = GUI_THEME_IMAGE, .other_cap = 8u}) &&
-                  (theme_at(before)->image_share == GUI_THEME_IMAGE_SHARE) && (s_window.theme_image.width == 2u),
+                      .src = theme_at(before)->image, .other = "red.png", .cap = CLI_THEME_IMAGE, .other_cap = 8u}) &&
+                  (theme_at(before)->image_share == CLI_THEME_IMAGE_SHARE) && (s_window.theme_image.width == 2u),
               "theme-image reads the tree's PNG into a new theme from the scheme's colors");
     const Color tenth = editor_corner();
     cli_check((RED_OF(tenth) > RED_OF(ground)) && (GREEN_OF(tenth) <= GREEN_OF(ground)) &&
@@ -2594,14 +2601,14 @@ static void theme_image_checked(void)
     cli_check(theme_at(before)->image_share == 40u, "a share that does not read, or past 100, leaves the share");
     cli_check(!asked("theme-image", "not.png") && !asked("theme-image", "gone.png") &&
                   cellul.has(&(CatenaFinitaCfg){
-                      .src = theme_at(before)->image, .other = "red.png", .cap = GUI_THEME_IMAGE, .other_cap = 8u}) &&
+                      .src = theme_at(before)->image, .other = "red.png", .cap = CLI_THEME_IMAGE, .other_cap = 8u}) &&
                   (s_window.theme_image.width == 2u),
               "a file that is no PNG, or is not there, is refused and the theme keeps its image");
     cli_check(asked("theme-image-remove", NULL) && (theme_at(before)->image[0] == '\0') &&
                   (s_window.theme_image.pixels == NULL),
               "theme-image-remove takes the image off and gives its pages back");
     cli_check(editor_corner() == ground, "the frame draws the ground alone again");
-    cli_check(asked("theme-delete", NULL) && (themes->count == before), "the theme of the check goes");
+    cli_check(asked("theme-delete", NULL) && (themes_now()->count == before), "the theme of the check goes");
 }
 
 // 1 where the tab `at` has the group `name`, empty for none, and the fold `folded`
@@ -3092,14 +3099,14 @@ static void scheme_checked(void)
               "a word that names no scheme is refused, and the scheme stays");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
     cli_check(s_window.palette_own.scheme == SCHEME_DARK, "the system's light scheme waits while it is off");
-    cli_check(asked("auto-detect-color-scheme", "on") && s_window.scheme_follows &&
+    cli_check(asked("auto-detect-color-scheme", "on") && cli_theme_commands_state()->follows &&
                   (s_window.palette_own.scheme == SCHEME_LIGHT) && view_checked_on("Auto Detect Color Scheme"),
               "System Scheme follows the system's light scheme, with its check mark");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
     cli_check((s_window.palette_own.scheme == SCHEME_DARK) && (s_window.palette->background_fill == dark_ground),
               "and a change of the system's scheme shows at once");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
-    cli_check(asked("toggle-light-dark-themes", "dark") && !s_window.scheme_follows &&
+    cli_check(asked("toggle-light-dark-themes", "dark") && !cli_theme_commands_state()->follows &&
                   (s_window.palette_own.scheme == SCHEME_DARK),
               "a chosen scheme turns System Scheme off");
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);

@@ -647,15 +647,13 @@ static void displayed(const char *path, unsigned long long line)
 
 // ---- the View menu ----
 
-void test_a_tool_is_found_by_its_name_and_a_command_of_the_view_by_its_id(void)
+void test_a_tool_is_found_by_its_name(void)
 {
     // the tool's place in the list, wherever a tool put before it moves it
     const unsigned int debug = window_tool_named(&(GuiWindowCtx){.name = "debug"});
     TEST_ASSERT_TRUE(debug < g_tools_count);
     TEST_ASSERT_EQUAL_STRING("debug", g_tools[debug].name);
     TEST_ASSERT_EQUAL_UINT(g_tools_count, window_tool_named(&(GuiWindowCtx){.name = "nowhere"}));
-    TEST_ASSERT_TRUE(window_view_is(&(GuiWindowCtx){.name = "toggle-light-dark-themes"}));
-    TEST_ASSERT_FALSE(window_view_is(&(GuiWindowCtx){.name = "debug"}));
 }
 
 // ---- the place on display ----

@@ -417,7 +417,7 @@ def cmd_source_format_only(a):
     """Each C file that the tree changes under the folders, and its kind. A file of the kind format holds the text that
     clang-format gives of its committed text. A file of the kind edited holds other text. A new file has no committed
     text."""
-    listed = subprocess.run(["git", "diff", "--name-only", "--", *a.folders], cwd=ROOT, capture_output=True, text=True,
+    listed = subprocess.run(["git", "diff", "--name-only", "--diff-filter=d", "--", *a.folders], cwd=ROOT, capture_output=True, text=True,
                             check=True).stdout.split()
     rows = []
     for name in (name for name in listed if name.endswith((".c", ".h"))):
