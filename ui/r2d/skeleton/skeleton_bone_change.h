@@ -1,0 +1,82 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_bone_change.h: the edits of the bones of a skeleton, each one as a run of its text. The caller gives the
+// pose on show, and the calls hold no state (skeleton_bone_change.c)
+#ifndef R2D_SKELETON_BONE_CHANGE_H
+#define R2D_SKELETON_BONE_CHANGE_H
+#include "../../../includes/reddo/reddo2d/edit.h"
+#include "skeleton_run.h"
+
+typedef struct R2dSkeletonBoneChangeCfg R2dSkeletonBoneChangeCfg;
+
+// Each call puts its change of the text of `run` into the run, with a cell of the owner of the run. A run with no line
+// is no change
+//
+// a new bone under the bone `bone` of the pose `pose`, with its origin at `x`, `y`
+void r2d_skeleton_bone_change_made(const R2dSkeletonBoneChangeCfg *args);
+// a new bone under the bone `bone` of the pose `pose`, with its origin at the tip of that bone
+void r2d_skeleton_bone_change_grown(const R2dSkeletonBoneChangeCfg *args);
+// A new bone under the bone `bone` that takes the slots with a bit in `slot_picks_read`, and the name of the `slot`
+// `slot`. The place in the new text of the bone that each `slot` had goes into `rode_out`. 1, or 0 for no change
+int r2d_skeleton_bone_change_slotted(const R2dSkeletonBoneChangeCfg *args);
+// The tip of the bone `bone` of `pose` moved from the place `from_read` to `x`, `y`, with the bits `keep` of the keys.
+// Each bone with a bit in `picks_read` changes its length with it. `touched_out` keeps the bits of the values of each
+// bone that changed since the press
+void r2d_skeleton_bone_change_stretched(const R2dSkeletonBoneChangeCfg *args);
+// The chains of the bones that go under the bone `parent`, into `names_out`, with their count as the answer. They are
+// the bone `bone` and each one with a bit in `picks_read`. A bone under another one of them goes with that one. The new
+// parent and each bone over it stay
+unsigned int r2d_skeleton_bone_change_moving(const R2dSkeletonBoneChangeCfg *args);
+// The bone with the chain `name_out` under the bone with the chain `parent_name`, at its world place in `pose`.
+// The new chain of the bone goes into `name_out`
+void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args);
+// Each bone of `pose` with a bit in `picks_read` split into `count` bones by the options `options`, REDDO2D_SPLIT_*.
+// The cursor goes with the bone `bone`. The bits of the bones in the new text go into `picks_out`
+void r2d_skeleton_bone_change_split(const R2dSkeletonBoneChangeCfg *args);
+
+struct R2dSkeletonBoneChangeCfg
+{
+    const Reddo2dSkeleton *skeleton_read;
+    R2dSkeletonRun *run;
+    Reddo2dPose *pose;
+    unsigned int bone;
+    unsigned int parent;
+    unsigned int slot;
+    float x;
+    float y;
+    const float *from_read;
+    unsigned int keep;
+    unsigned int count;
+    unsigned int options;
+    const unsigned long long *picks_read;
+    const unsigned long long *slot_picks_read;
+    const char *parent_name;
+    char *name_out;
+    char (*names_out)[REDDO2D_CHAIN_BYTES];
+    unsigned int *rode_out;
+    unsigned int *touched_out;
+    unsigned long long *picks_out;
+};
+
+typedef struct
+{
+    void (*made)(const R2dSkeletonBoneChangeCfg *args);
+    void (*grown)(const R2dSkeletonBoneChangeCfg *args);
+    int (*slotted)(const R2dSkeletonBoneChangeCfg *args);
+    void (*stretched)(const R2dSkeletonBoneChangeCfg *args);
+    unsigned int (*moving)(const R2dSkeletonBoneChangeCfg *args);
+    void (*parented)(const R2dSkeletonBoneChangeCfg *args);
+    void (*split)(const R2dSkeletonBoneChangeCfg *args);
+} R2dSkeletonBoneChangeNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonBoneChangeNs, made, grown, slotted, stretched, moving, parented, split);
+EMBED_TABLE_STORAGE R2dSkeletonBoneChangeNs r2d_skeleton_bone_change EMBED_UNUSED = {
+    .made = r2d_skeleton_bone_change_made,
+    .grown = r2d_skeleton_bone_change_grown,
+    .slotted = r2d_skeleton_bone_change_slotted,
+    .stretched = r2d_skeleton_bone_change_stretched,
+    .moving = r2d_skeleton_bone_change_moving,
+    .parented = r2d_skeleton_bone_change_parented,
+    .split = r2d_skeleton_bone_change_split,
+};
+
+#endif

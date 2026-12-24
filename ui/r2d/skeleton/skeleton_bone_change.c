@@ -1,0 +1,196 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_bone_change.c: the edits of the bones of a skeleton, each one as a run of its text
+#include "skeleton_bone_change.h"
+
+#include "../../../includes/platform/platform.h"
+#include "../../../includes/reddo/reddo2d/skeleton_line.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+
+// the bytes that a new statement takes at most past its name, and those that a write adds to a statement at most
+#define BONE_CHANGE_ADDS 256u
+// the bytes of a dot, a number and two quotes at most
+#define BONE_CHANGE_LINK 16u
+// the bytes that a new bone of a split adds past its name: its numbers, its color, its icon and its checks
+#define BONE_CHANGE_SPLIT_ADDS 640u
+
+// the cell of `run` of `room` bytes, and the line `out` over it. 1, or 0 where the pool has no room
+static int bone_change_begun(R2dSkeletonRun *run, size_t room, VerbaLinea *out)
+{
+    run->cell = g_platform_guard->temporary_buf_alloc(room, run->owner);
+    if (run->cell == NULL)
+    {
+        return 0;
+    }
+    *out = mmgr_line_over(run->cell, room);
+    return 1;
+}
+
+// the length of the text of `run`. A text under REDDO2D_FILE_BYTES alone reads as a skeleton, and it fits an unsigned
+// int
+static unsigned int bone_change_length(const R2dSkeletonRun *run)
+{
+    return (unsigned int)run->length;
+}
+
+void r2d_skeleton_bone_change_made(const R2dSkeletonBoneChangeCfg *args)
+{
+    VerbaLinea out;
+    if (!bone_change_begun(args->run, REDDO2D_CHAIN_BYTES + BONE_CHANGE_ADDS, &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    const int made =
+        EMBED_CALL(reddo2d_edit_bone.made, Reddo2dEditCfg, .skeleton_read = args->skeleton_read,
+                   .pose_read = args->pose, .bone = args->bone, .x = args->x, .y = args->y, .text = args->run->text,
+                   .length = bone_change_length(args->run), .out = &out, .places_out = places, .lines_out = &line);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
+}
+
+void r2d_skeleton_bone_change_grown(const R2dSkeletonBoneChangeCfg *args)
+{
+    const Reddo2dPoseBone *const bone = &args->pose->bones[args->bone];
+    const float length = bone->local.length;
+    R2dSkeletonBoneChangeCfg tip = *args;
+    tip.x = bone->world_x + (bone->a * length);
+    tip.y = bone->world_y + (bone->c * length);
+    r2d_skeleton_bone_change_made(&tip);
+}
+
+int r2d_skeleton_bone_change_slotted(const R2dSkeletonBoneChangeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    // each record names two slots at most, and a chain is under REDDO2D_CHAIN_BYTES
+    const size_t names = (size_t)skeleton->count.slots + skeleton->count.constraints + skeleton->count.keys +
+                         (2u * (size_t)skeleton->count.attachments);
+    VerbaLinea out;
+    if (!bone_change_begun(args->run, (size_t)args->run->length + (names * REDDO2D_CHAIN_BYTES) + BONE_CHANGE_ADDS,
+                           &out))
+    {
+        return 0;
+    }
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    const int made = EMBED_CALL(reddo2d_edit_bone.slotted, Reddo2dEditCfg, .skeleton_read = skeleton,
+                                .bone = args->bone, .slot = args->slot, .vertex_picks = args->slot_picks_read,
+                                .text = args->run->text, .length = bone_change_length(args->run), .out = &out,
+                                .places_out = places, .lines_out = &line, .owner = args->run->owner);
+    for (unsigned int slot = 0u; slot < skeleton->count.slots; slot += 1u)
+    {
+        // the new bone moves each bone after it one place on in the table
+        const unsigned int rode = skeleton->slots[slot].bone;
+        args->rode_out[slot] = rode + ((skeleton->bones[rode].line >= line) ? 1u : 0u);
+    }
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
+    return made;
+}
+
+void r2d_skeleton_bone_change_stretched(const R2dSkeletonBoneChangeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    unsigned int changed[REDDO2D_BONES];
+    const int stretched = EMBED_CALL(reddo2d_edit_bone.stretched, Reddo2dEditCfg, .poses = args->pose,
+                                     .bone = args->bone, .places_read = args->from_read, .x = args->x, .y = args->y,
+                                     .keep = args->keep, .vertex_picks = args->picks_read, .changed_out = changed);
+    VerbaLinea out;
+    if (!stretched ||
+        !bone_change_begun(args->run, (size_t)args->run->length + ((size_t)skeleton->count.bones * BONE_CHANGE_ADDS),
+                           &out))
+    {
+        return;
+    }
+    // a value that a move before this one changed goes with it, also where it is back at the press
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        args->touched_out[at] |= changed[at];
+    }
+    unsigned int places[2] = {0u, 0u};
+    const int made = EMBED_CALL(reddo2d_edit_bone.written, Reddo2dEditCfg, .text = args->run->text,
+                                .length = bone_change_length(args->run), .pose_read = args->pose,
+                                .changed_read = args->touched_out, .out = &out, .places_out = places);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
+               .line = made ? skeleton->bones[args->bone].line : 0u);
+}
+
+unsigned int r2d_skeleton_bone_change_moving(const R2dSkeletonBoneChangeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    unsigned int count = 0u;
+    unsigned char under[REDDO2D_BONES] = {0u};
+    unsigned char over[REDDO2D_BONES] = {0u};
+    for (unsigned int at = args->parent; at != REDDO2D_NONE; at = skeleton->bones[at].parent)
+    {
+        over[at] = 1u;
+    }
+    // a parent stands before its child bones in the table
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        const unsigned int own = skeleton->bones[at].parent;
+        const int held = (own != REDDO2D_NONE) && (under[own] != 0u);
+        const int picked = ((args->picks_read[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL;
+        const int takes =
+            ((at == args->bone) || picked) && (own != REDDO2D_NONE) && (own != args->parent) && (over[at] == 0u);
+        if (takes && !held)
+        {
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = args->names_out[count], .src = skeleton->bones[at].name,
+                       .cap = REDDO2D_CHAIN_BYTES);
+            count += 1u;
+        }
+        under[at] = (takes || held) ? 1u : 0u;
+    }
+    return count;
+}
+
+void r2d_skeleton_bone_change_parented(const R2dSkeletonBoneChangeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const unsigned int bone = EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                                         .kind = REDDO2D_SKELETON_BONE, .name = args->name_out);
+    const unsigned int parent =
+        EMBED_CALL(reddo2d_skeleton_line.named, Reddo2dSkeletonLineCfg, .skeleton_read = skeleton,
+                   .kind = REDDO2D_SKELETON_BONE, .name = args->parent_name);
+    // each word that names a thing takes the chain of the new parent and one link more
+    const size_t names = (size_t)skeleton->count.bones + skeleton->count.slots + skeleton->count.constraints +
+                         skeleton->count.keys + skeleton->count.links + (2u * (size_t)skeleton->count.attachments);
+    const size_t adds = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->parent_name, .cap = REDDO2D_CHAIN_BYTES) +
+                        BONE_CHANGE_LINK;
+    VerbaLinea out;
+    if ((bone == REDDO2D_NONE) || (parent == REDDO2D_NONE) ||
+        !bone_change_begun(args->run, (size_t)args->run->length + (names * adds) + BONE_CHANGE_ADDS, &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    const int made = EMBED_CALL(reddo2d_edit_bone.parented, Reddo2dEditCfg, .skeleton_read = skeleton,
+                                .poses = args->pose, .bone = bone, .parent = parent, .text = args->run->text,
+                                .length = bone_change_length(args->run), .out = &out, .places_out = places,
+                                .lines_out = &line, .name_out = args->name_out, .owner = args->run->owner);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
+}
+
+void r2d_skeleton_bone_change_split(const R2dSkeletonBoneChangeCfg *args)
+{
+    // the bones and the new bones are REDDO2D_BONES at most
+    const size_t adds = (size_t)REDDO2D_BONES * (REDDO2D_CHAIN_BYTES + BONE_CHANGE_SPLIT_ADDS);
+    VerbaLinea out;
+    if (!bone_change_begun(args->run, (size_t)args->run->length + adds, &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    const int made =
+        EMBED_CALL(reddo2d_edit_bone.split, Reddo2dEditCfg, .skeleton_read = args->skeleton_read, .poses = args->pose,
+                   .bone = args->bone, .count = args->count, .options = args->options, .vertex_picks = args->picks_read,
+                   .text = args->run->text, .length = bone_change_length(args->run), .out = &out, .places_out = places,
+                   .lines_out = &line, .picks_out = args->picks_out, .owner = args->run->owner);
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
+}
