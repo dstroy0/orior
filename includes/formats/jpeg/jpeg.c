@@ -10,12 +10,12 @@
 #include "jpeg.h"
 
 #include "../../platform/platform_pool.h"
+#include "jpeg_tables.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the components of a frame, the tables of each class, and the coefficients of a block
+// the components of a frame, and the tables of each class
 #define JPEG_PARTS 4u
 #define JPEG_TABLES 4u
-#define JPEG_BLOCK 64u
 // the longest Huffman code, and the bits that a code's first lookup takes
 #define JPEG_CODE_BITS 16u
 #define JPEG_LOOK_BITS 8u
@@ -40,12 +40,6 @@
 #define JPEG_APP0 0xe0u
 #define JPEG_APP14 0xeeu
 #define JPEG_TEM 0x01u
-
-// the place in a block of each coefficient in the order of the scans
-static const unsigned char s_natural[JPEG_BLOCK] = {
-    0u,  1u,  8u,  16u, 9u,  2u,  3u,  10u, 17u, 24u, 32u, 25u, 18u, 11u, 4u,  5u,  12u, 19u, 26u, 33u, 40u, 48u,
-    41u, 34u, 27u, 20u, 13u, 6u,  7u,  14u, 21u, 28u, 35u, 42u, 49u, 56u, 57u, 50u, 43u, 36u, 29u, 22u, 15u, 23u,
-    30u, 37u, 44u, 51u, 58u, 59u, 52u, 45u, 38u, 31u, 39u, 46u, 53u, 60u, 61u, 54u, 47u, 55u, 62u, 63u};
 
 // One Huffman table. The codes of each length run from `first` for `count` codes, and their symbols start at `place`.
 // `look` takes the next JPEG_LOOK_BITS bits. It gives the code that they start with, as its length times 256 and its
@@ -740,15 +734,6 @@ static unsigned int jpeg_walked(JpegImage *image, int scans)
 // shares of each output are the cosines of T.81 over 2, in parts of 1 << 14. The result drops `shift` bits
 static void jpeg_line_transformed(const long long *from, long long *to, unsigned int apart, unsigned int shift)
 {
-    // cos(k pi / 16) / 2 for k from 1 to 7, in parts of 1 << 14
-    static const long long s_even[4][4] = {{5793LL, 7568LL, 5793LL, 3135LL},
-                                           {5793LL, 3135LL, -5793LL, -7568LL},
-                                           {5793LL, -3135LL, -5793LL, 7568LL},
-                                           {5793LL, -7568LL, 5793LL, -3135LL}};
-    static const long long s_odd[4][4] = {{8035LL, 6811LL, 4551LL, 1598LL},
-                                          {6811LL, -1598LL, -8035LL, -4551LL},
-                                          {4551LL, -8035LL, 1598LL, 6811LL},
-                                          {1598LL, -4551LL, 6811LL, -8035LL}};
     const long long half = 1LL << (shift - 1u);
     for (unsigned int out = 0u; out < 4u; out += 1u)
     {

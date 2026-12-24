@@ -206,7 +206,7 @@ done
 for source in "$TOP/includes/codecs/inflate"/*.c; do
     SOURCES+=("$source")
 done
-SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/codecs/zip/zip_crc.c")
+SOURCES+=("$TOP/includes/formats/png/png.c" "$TOP/includes/formats/jpeg/jpeg.c" "$TOP/includes/formats/jpeg/jpeg_write.c" "$TOP/includes/codecs/zip/zip_crc.c")
 # the GIF file that an animation goes into, a frame at a time
 SOURCES+=("$TOP/includes/formats/gif/gif.c")
 # the pages of a PDF file, which the preview draws

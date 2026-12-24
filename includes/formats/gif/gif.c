@@ -9,6 +9,7 @@
 #include "gif.h"
 
 #include "../../platform/platform_pool.h"
+#include "../../raster/raster_over.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -163,16 +164,6 @@ EMBED_INLINE void gif_error_shared(int *here, int *below, unsigned int x, int er
     below[x + 2u] += error;
 }
 
-// A color over the ground `ground`, opaque. The channels of the color carry its alpha, and each sum stops at 255
-EMBED_INLINE Color gif_over(Color color, Color ground)
-{
-    const unsigned int rest = 255u - ALPHA_OF(color);
-    const unsigned int red = RED_OF(color) + (((RED_OF(ground) * rest) + 127u) / 255u);
-    const unsigned int green = GREEN_OF(color) + (((GREEN_OF(ground) * rest) + 127u) / 255u);
-    const unsigned int blue = BLUE_OF(color) + (((BLUE_OF(ground) * rest) + 127u) / 255u);
-    return FORMATS_RGB((red > 255u) ? 255u : red, (green > 255u) ? 255u : green, (blue > 255u) ? 255u : blue);
-}
-
 // The cover of a premultiplied color: its alpha, or its largest channel where that is more. An additive light has no
 // alpha, and it thus covers by its strength
 EMBED_INLINE unsigned int gif_cover(Color color)
@@ -203,12 +194,12 @@ static void gif_pixels_taken(const GifCfg *args, Color *taken, int *errors)
             const Color color = (ALPHA_OF(row[x]) < args->alpha_threshold) ? 0u : row[x];
             if (args->ground_kind == GIF_GROUND_FULL)
             {
-                out[x] = gif_over(color, args->ground);
+                out[x] = raster_over(color, args->ground);
                 continue;
             }
             if ((color == 0u) || (args->ground_kind == GIF_GROUND_MATTE))
             {
-                out[x] = (color == 0u) ? 0u : gif_over(color, args->ground);
+                out[x] = (color == 0u) ? 0u : raster_over(color, args->ground);
                 continue;
             }
             const unsigned int cover = gif_cover(color);
