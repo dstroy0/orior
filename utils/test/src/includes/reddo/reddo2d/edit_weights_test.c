@@ -6,6 +6,7 @@
 #include "../../../../../../includes/arith/arith.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_weights.h"
+#include "../../../../../../includes/reddo/reddo2d/edit_weights_tool.h"
 #include "../../../../../../includes/reddo/reddo2d/statement.h"
 #include "../../../ui/cli/cli_check.h"
 
@@ -485,6 +486,52 @@ static void text_checked(void)
               "Remove of each bone gives the text its vertices and its key back");
 }
 
+// What the Weights tool finds in a table of four vertices and two bones, with no pose and no editor
+static void tool_checked(void)
+{
+    static const float s_shares[4][2] = {{1.0f, 0.0f}, {0.75f, 0.25f}, {0.25f, 0.75f}, {0.0f, 1.0f}};
+    s_weights.bones = 2u;
+    s_weights.bone[0] = 4u;
+    s_weights.bone[1] = 7u;
+    s_weights.vertices = 4u;
+    for (unsigned int vertex = 0u; vertex < 4u; vertex += 1u)
+    {
+        s_weights.weight[vertex][0] = s_shares[vertex][0];
+        s_weights.weight[vertex][1] = s_shares[vertex][1];
+    }
+    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
+    EMBED_CALL(reddo2d_weights_tool.boned, Reddo2dWeightsToolCfg, .weights_read = &s_weights, .bone_picks = 2ULL,
+               .picks_out = picks);
+    cli_check(picks[0] == 14ULL, "the vertices of a bone are those with a weight on it");
+    picks[0] = 6ULL;
+    const float first = EMBED_CALL(reddo2d_weights_tool.weighed, Reddo2dWeightsToolCfg, .weights_read = &s_weights,
+                                   .bone_picks = 2ULL, .vertex_picks = picks);
+    const float greatest = EMBED_CALL(reddo2d_weights_tool.weighed, Reddo2dWeightsToolCfg, .weights_read = &s_weights,
+                                      .bone_picks = 2ULL, .vertex_picks = picks, .greatest = 1u);
+    cli_check((first == 0.25f) && (greatest == 0.75f),
+              "the weight of a selection is that of its first vertex, or the greatest one");
+    const Reddo2dWeightsRow held = EMBED_CALL(reddo2d_weights_tool.row, Reddo2dWeightsToolCfg,
+                                              .weights_read = &s_weights, .bone = 0u, .vertex_picks = picks);
+    const Reddo2dWeightsRow all =
+        EMBED_CALL(reddo2d_weights_tool.row, Reddo2dWeightsToolCfg, .weights_read = &s_weights, .bone = 0u);
+    cli_check((held.weight == 0.75f) && (held.mixed == 1u) && (held.weighs == 1u) && (all.has == 1u) &&
+                  (all.weighs == 0u),
+              "a row has the first weight and says that the others differ, and gives none with no selection");
+    s_other.bones = 3u;
+    s_other.bone[0] = 7u;
+    s_other.bone[1] = 9u;
+    s_other.bone[2] = 4u;
+    unsigned char places[REDDO2D_BOUND_BONES] = {0u};
+    const unsigned long long both =
+        EMBED_CALL(reddo2d_weights_tool.matched, Reddo2dWeightsToolCfg, .weights_read = &s_weights,
+                   .other_read = &s_other, .places_out = places);
+    cli_check((both == 3ULL) && (places[0] == 2u) && (places[1] == 0u) && (places[2] == 1u),
+              "a bone of another table has its place in the list, and a bone out of the list has none");
+    cli_check(EMBED_CALL(reddo2d_weights_tool.placed, Reddo2dWeightsToolCfg, .bone_picks = 1ULL, .places_read = places,
+                         .count = 3u) == 4ULL,
+              "a selected bone of the list gives the bit of the same bone in the other table");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -502,5 +549,6 @@ int program_main(int word_count, char **words)
     s_place = 8.0f;
     text_checked();
     s_place = 0.0f;
+    tool_checked();
     return cli_on_check();
 }
