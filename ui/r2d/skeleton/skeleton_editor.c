@@ -918,6 +918,9 @@ static R2dSkeletonWeightsShown skeleton_editor_weights_shown(void);
 static int skeleton_editor_weights_followed(void);
 static void skeleton_editor_weights_released(void);
 static const unsigned long long *skeleton_editor_weights_bound(void);
+// The bones of the mesh `from` bound to the new mesh `mesh` in the pose `pose`, with the weights of Auto. 1, or 0 where
+// the pool has no cell (skeleton_editor.c)
+static int skeleton_editor_weights_kept(const Reddo2dPose *pose, const Reddo2dEditMesh *from, Reddo2dEditMesh *mesh);
 // 1 while the Weights tool works on the weights of the selection, and the change of the tool from `from` to `to`
 // (skeleton_editor.c)
 static int skeleton_editor_weighing(void);
@@ -14125,9 +14128,10 @@ static float skeleton_editor_mesh_shares(const float *one, const float *two, con
     return arith_abs_f32(area);
 }
 
-static float skeleton_editor_mesh_image_at(const Reddo2dEditMesh *mesh, float x, float y, float *image_out)
+// The place `x`, `y` of the frame on the image of `from` as its triangles lie, into `image_out`. The answer is the
+// scale from the frame to the image, or 0 where no triangle has an area
+static float mesh_image_over(const Reddo2dEditMesh *from, float x, float y, float *image_out)
 {
-    const Reddo2dEditMesh *const from = skeleton_editor_mesh_flat() ? &s_skeleton_mesh.corners : mesh;
     const float *const world = from->set.world;
     float least = 0.0f;
     float scale = 0.0f;
@@ -14156,6 +14160,11 @@ static float skeleton_editor_mesh_image_at(const Reddo2dEditMesh *mesh, float x,
         scale = (grown > 0.0f) ? grown : scale;
     }
     return scale;
+}
+
+static float skeleton_editor_mesh_image_at(const Reddo2dEditMesh *mesh, float x, float y, float *image_out)
+{
+    return mesh_image_over(skeleton_editor_mesh_flat() ? &s_skeleton_mesh.corners : mesh, x, y, image_out);
 }
 
 // the places of the vertices of the mesh in the frame, as the viewport shows them
@@ -14249,7 +14258,13 @@ static void mesh_change_run(const Reddo2dSkeleton *skeleton, void *context)
         args.pose_read = pose;
         args.mesh_read = (args.mesh_read != NULL) ? args.mesh_read : &s_mesh_text;
         args.mesh_out = &s_mesh_made;
-        if (read->change(&args))
+        int made = read->change(&args);
+        // a new mesh has no weights: it keeps the bones of the old one, and Auto gives their weights
+        if (made && (s_mesh_text.set.weighted != 0u) && (s_mesh_made.renewed != 0u))
+        {
+            made = skeleton_editor_weights_kept(pose, &s_mesh_text, &s_mesh_made);
+        }
+        if (made)
         {
             mesh_run_made(read, skeleton, pose, at, &s_mesh_made);
         }
@@ -25663,14 +25678,28 @@ static void skeleton_editor_tree_read(void)
 
 static int skeleton_editor_tree_followed(void)
 {
+    SkeletonEditor *const editor = &s_skeleton_editor;
     DocumentMarks marks;
     // the first bake of a file gives its first rows
-    if ((s_skeleton_editor.rows == 0u) || !document_marks(s_skeleton_editor.key, &marks) ||
-        (marks.serial == s_tree_serial))
+    if ((editor->rows == 0u) || !document_marks(editor->key, &marks) || (marks.serial == s_tree_serial))
     {
         return 0;
     }
+    // Undo and redo can move the line of the statement that leads the selection. The selection keeps it by the identity
+    // of its row while the cursor stands on it
+    unsigned long long lead = 0ULL;
+    for (unsigned int row = 0u; (lead == 0ULL) && (row < editor->rows); row += 1u)
+    {
+        const int leads = (unsigned long long)editor->tree[row].line == (editor->pick_cursor + 1ULL);
+        lead = leads ? editor->tree[row].id : 0ULL;
+    }
     skeleton_editor_tree_read();
+    const unsigned long long line = skeleton_editor_cursor_line();
+    for (unsigned int row = 0u; (lead != 0ULL) && (line != 0ULL) && (row < editor->rows); row += 1u)
+    {
+        const int stays = (editor->tree[row].id == lead) && ((unsigned long long)editor->tree[row].line == line);
+        editor->pick_cursor = stays ? (line - 1ULL) : editor->pick_cursor;
+    }
     return 1;
 }
 
@@ -27576,10 +27605,16 @@ int r2d_skeleton_visible_keyed(const R2dSkeletonEditorCfg *args)
 #define WEIGHTS_BONES_MOST ((float)REDDO2D_VERTEX_BONES)
 // the difference of two weights that show as one
 #define WEIGHTS_SAME 0.0005f
-// the actions past those of the buttons: a new place of a bone in the list, the table of a stroke, and a paste
+// The actions past those of the buttons: a new place of a bone in the list and the table of a stroke. Then come the
+// paste of weights and the paste of bones
 #define WEIGHTS_ORDER R2D_SKELETON_WEIGHTS_ACTIONS
 #define WEIGHTS_TABLE (R2D_SKELETON_WEIGHTS_ACTIONS + 1u)
 #define WEIGHTS_PASTE (R2D_SKELETON_WEIGHTS_ACTIONS + 2u)
+#define WEIGHTS_BONES (R2D_SKELETON_WEIGHTS_ACTIONS + 3u)
+// what the last copy took: nothing, the weights of vertices, or the bones of the list
+#define WEIGHTS_COPY_NONE 0u
+#define WEIGHTS_COPY_VERTICES 1u
+#define WEIGHTS_COPY_BONES 2u
 
 // a lock: the `slot`, the attachment and the bone
 typedef struct
@@ -27627,7 +27662,27 @@ typedef struct
     unsigned int to;
 } WeightsWork;
 
-static SkeletonWeights s_weights = {.sliders = {4.0f, 0.05f, 0.0f, 1.0f, 0.25f, 0.5f}};
+// The other attachments of the selection with weights. First come their count, and the bits of the slots at the last
+// read. A bit for each bone of the list that each of them has follows.
+// Then come the `slot` of each, its attachment, and the place of each of its bones in the list from 1, 0 for none.
+// `cell` holds the table of each, and then the table of each at the press of a stroke. It stays from one read of the
+// selection to the next, and thus it is in the persistent tier
+typedef struct
+{
+    unsigned int count;
+    unsigned long long picked[R2D_SKELETON_SLOT_WORDS];
+    unsigned long long common;
+    unsigned int slot[R2D_SKELETON_WEIGHTS_MESHES];
+    unsigned int attachment[R2D_SKELETON_WEIGHTS_MESHES];
+    unsigned char place[R2D_SKELETON_WEIGHTS_MESHES][REDDO2D_BOUND_BONES];
+    Reddo2dEditWeights *cell;
+} SkeletonWeightsOthers;
+
+static SkeletonWeightsOthers s_weights_others;
+// the attachments that the view shows, and the table that a stroke writes
+static R2dSkeletonWeightsMesh s_weights_meshes[R2D_SKELETON_WEIGHTS_MESHES + 1u];
+static const Reddo2dEditWeights *s_weights_stroked;
+static SkeletonWeights s_weights = {.sliders = {4.0f, 0.05f, 0.0f, 1.0f, 0.25f, 0.5f, WEIGHTS_BONES_MOST}};
 static WeightsLock s_weights_locks[WEIGHTS_LOCKS];
 static unsigned int s_weights_lock_count;
 static WeightsWork s_weights_work;
@@ -27642,8 +27697,9 @@ static char s_weights_names[REDDO2D_BOUND_BONES][REDDO2D_CHAIN_BYTES];
 static unsigned int s_weights_lines[REDDO2D_BOUND_BONES];
 static R2dSkeletonWeightsRow s_weights_rows[R2D_SKELETON_WEIGHTS_ROWS];
 
-// the copied weights put on the selected vertices (skeleton_editor.c)
+// the copied weights put on the selected vertices, and the copied bones bound to the attachment (skeleton_editor.c)
 static int weights_copies_put(const Reddo2dWeightsCfg *args);
+static int weights_copied_bound(const Reddo2dWeightsCfg *args);
 
 static int weights_named(const char *one, const char *other)
 {
@@ -27732,7 +27788,104 @@ static const Reddo2dEditWeights *weights_previewed(void)
     s_weights.pruned = EMBED_CALL(reddo2d_weights.pruned, Reddo2dWeightsCfg, .weights = &s_weights_made,
                                   .vertex_picks = weights_vertices(), .count = (unsigned int)s_weights.sliders[0],
                                   .value = s_weights.sliders[1]);
+    for (unsigned int other = 0u; (weights_vertices() == NULL) && (other < s_weights_others.count); other += 1u)
+    {
+        s_weights.pruned +=
+            EMBED_CALL(reddo2d_weights.pruned, Reddo2dWeightsCfg, .weights = &s_weights_others.cell[other],
+                       .count = (unsigned int)s_weights.sliders[0], .value = s_weights.sliders[1], .counts_alone = 1u);
+    }
     return &s_weights_made;
+}
+
+// The `slot` `slot` into the other attachments of the selection, where it shows one with weights that the lead `lead`
+// and the ones before it are not
+static void weights_other_found(const Reddo2dPose *pose, unsigned int slot, unsigned int lead)
+{
+    SkeletonWeightsOthers *const others = &s_weights_others;
+    const unsigned int at = weights_target(pose->skeleton, pose, slot);
+    int known = (at == REDDO2D_NONE) || (at == lead) || (others->count == R2D_SKELETON_WEIGHTS_MESHES);
+    for (unsigned int other = 0u; other < others->count; other += 1u)
+    {
+        known = known || (others->attachment[other] == at);
+    }
+    if (!known)
+    {
+        others->slot[others->count] = slot;
+        others->attachment[others->count] = at;
+        others->count += 1u;
+    }
+}
+
+static void weights_others_emptied(void)
+{
+    if (s_weights_others.cell != NULL)
+    {
+        g_platform_guard->buf_release(s_weights_others.cell, g_skeleton_owner);
+        s_weights_others.cell = NULL;
+    }
+    s_weights_others.count = 0u;
+}
+
+// The tables of the other attachments of the selection read from `pose`, whose lead is the attachment `lead`. The list
+// then has the bones that each attachment has
+static void weights_others_read(const Reddo2dPose *pose, unsigned int lead)
+{
+    SkeletonWeightsOthers *const others = &s_weights_others;
+    const unsigned int bones = s_weights_table.bones;
+    for (unsigned int slot = 0u; slot < pose->skeleton->count.slots; slot += 1u)
+    {
+        if (skeleton_editor_slot_picked(slot))
+        {
+            weights_other_found(pose, slot, lead);
+        }
+    }
+    others->cell = (others->count == 0u)
+                       ? NULL
+                       : g_platform_guard->persistent_buf_alloc(2u * (size_t)others->count * sizeof(Reddo2dEditWeights),
+                                                                g_skeleton_owner);
+    // with no cell, the weights work on the lead alone
+    others->count = (others->cell != NULL) ? others->count : 0u;
+    unsigned int kept = 0u;
+    for (unsigned int other = 0u; other < others->count; other += 1u)
+    {
+        Reddo2dEditWeights *const table = &others->cell[kept];
+        // the read of a mesh and of vertices needs a room of its own, and no change is under way
+        if (!weights_read(pose, others->slot[other], others->attachment[other], &s_mesh_made, &s_weights_set_made,
+                          table))
+        {
+            continue;
+        }
+        unsigned long long both = 0ULL;
+        for (unsigned int own = 0u; own < table->bones; own += 1u)
+        {
+            unsigned int place = 0u;
+            for (unsigned int bone = 0u; bone < bones; bone += 1u)
+            {
+                place = (s_weights_table.bone[bone] == table->bone[own]) ? (bone + 1u) : place;
+            }
+            // the list has REDDO2D_BOUND_BONES bones at most, and a byte holds their count
+            others->place[kept][own] = (unsigned char)place;
+            both |= (place != 0u) ? (1ULL << (place - 1u)) : 0ULL;
+        }
+        others->common &= both;
+        others->slot[kept] = others->slot[other];
+        others->attachment[kept] = others->attachment[other];
+        kept += 1u;
+    }
+    others->count = kept;
+}
+
+// the bits of the bones of the other attachment `other` that are in the selection of the list
+static unsigned long long weights_other_picks(unsigned int other)
+{
+    const unsigned int bones = s_weights_others.cell[other].bones;
+    unsigned long long picks = 0ULL;
+    for (unsigned int own = 0u; own < bones; own += 1u)
+    {
+        const unsigned int place = s_weights_others.place[other][own];
+        picks |= ((place != 0u) && (((s_weights.picks >> (place - 1u)) & 1ULL) != 0ULL)) ? (1ULL << own) : 0ULL;
+    }
+    return picks;
 }
 
 // The table of the selection read from `skeleton`, with the names of its bones. Another attachment ends the picks
@@ -27749,6 +27902,10 @@ static void weights_text_read(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int at = (s_skeleton_editor.shape != 0u) ? weights_target(skeleton, pose, slot) : REDDO2D_NONE;
     weights->ready =
         (at != REDDO2D_NONE) && weights_read(pose, slot, at, &s_mesh_text, &s_weights_set, &s_weights_table);
+    if (weights->ready)
+    {
+        weights_others_read(pose, at);
+    }
     g_platform_guard->buf_release(pose, g_skeleton_owner);
     if (!weights->ready)
     {
@@ -27770,9 +27927,20 @@ static void weights_text_read(const Reddo2dSkeleton *skeleton, void *context)
                    .cap = REDDO2D_CHAIN_BYTES);
     }
     const unsigned long long whole = (bones < 64u) ? ((1ULL << bones) - 1ULL) : ~0ULL;
-    weights->picks = same ? (weights->picks & whole) : 0ULL;
+    s_weights_others.common &= whole;
+    weights->picks = same ? (weights->picks & s_weights_others.common) : 0ULL;
     weights->first = same ? weights->first : 0u;
     s_weights_table.locked = weights_locked();
+}
+
+// the bits of the slots of the selection into `slots`, each 0 where the selection is empty
+static void weights_slots_read(unsigned long long *slots)
+{
+    const int held = skeleton_editor_picks_held();
+    for (unsigned int word = 0u; word < R2D_SKELETON_SLOT_WORDS; word += 1u)
+    {
+        slots[word] = held ? s_skeleton_editor.slot_picks[word] : 0ULL;
+    }
 }
 
 // the table read again from the text of the view on show
@@ -27783,6 +27951,9 @@ static void weights_table_read(void)
     s_weights.serial = document_marks(editor->key, &marks) ? marks.serial : 0ULL;
     s_weights.shape = editor->shape;
     s_weights.ready = 0;
+    weights_others_emptied();
+    s_weights_others.common = ~0ULL;
+    weights_slots_read(s_weights_others.picked);
     if (editor->shape != 0u)
     {
         SkeletonVertexRead read = {.use = weights_text_read};
@@ -27795,8 +27966,12 @@ static int skeleton_editor_weights_followed(void)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     DocumentMarks marks;
+    unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
+    weights_slots_read(slots);
+    const int same =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = slots, .other = s_weights_others.picked, .bytes = sizeof(slots)) == 0;
     if (!s_panes.pane[R2D_SKELETON_PANE_WEIGHTS].open || !document_marks(editor->key, &marks) ||
-        ((marks.serial == s_weights.serial) && (editor->shape == s_weights.shape)))
+        ((marks.serial == s_weights.serial) && (editor->shape == s_weights.shape) && same))
     {
         return 0;
     }
@@ -27866,11 +28041,13 @@ static int weights_acted(const Reddo2dWeightsCfg *args)
         reddo2d_weights.updated(args);
         return args->weights->bones != 0u;
     case WEIGHTS_TABLE:
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->weights->weight, .src = s_weights_table.weight,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->weights->weight, .src = s_weights_stroked->weight,
                    .bytes = sizeof(s_weights_table.weight));
         return 1;
     case WEIGHTS_PASTE:
         return weights_copies_put(args);
+    case WEIGHTS_BONES:
+        return weights_copied_bound(args);
     default:
         reddo2d_weights.ordered(args);
         return 1;
@@ -27965,15 +28142,105 @@ static int weights_written(const char *key, unsigned int drag)
     return skeleton_editor_run_put(key, &read.run) != 0u;
 }
 
+// 1 where the attachment of the pane leads the selection as a change of the weights begins
+static int s_weights_leads;
+
+static void weights_lead_read(void)
+{
+    s_weights_leads =
+        skeleton_editor_picks_held() && ((s_skeleton_editor.pick_cursor + 1ULL) == (unsigned long long)s_weights.line);
+}
+
 // A change of the weights in the view `key` ended. The cursor goes back to the statement that leads the selection, and
-// the tree and the table read the new text
+// the tree and the table read the new text. A change of an attachment above the lead moves the line of the lead, and
+// the selection follows it
 static void weights_settled(const char *key)
 {
-    const unsigned long long line =
-        skeleton_editor_picks_held() ? s_skeleton_editor.pick_cursor + 1ULL : (unsigned long long)s_weights.line;
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    if (s_weights_leads && (s_weights.line != 0u))
+    {
+        editor->pick_cursor = (unsigned long long)s_weights.line - 1ULL;
+    }
+    const int leads = s_weights_leads || skeleton_editor_picks_held();
+    const unsigned long long line = leads ? (editor->pick_cursor + 1ULL) : (unsigned long long)s_weights.line;
     skeleton_editor_cursor_placed(key, line);
     skeleton_editor_tree_read();
     weights_table_read();
+}
+
+// The work s_weights_work done on each other attachment of the selection in the view `key`. Where `changed` is 1, the
+// lead has it too, and its write began the step of undo. The selected bones are those with the names of the bones of
+// the lead. The answer is 1 where the text of one of them changed
+static int weights_others_put(const char *key, int changed)
+{
+    static char s_names[REDDO2D_BOUND_BONES][REDDO2D_CHAIN_BYTES];
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int shape = editor->shape;
+    const unsigned int first = s_weights.first;
+    const unsigned long long picks = s_weights.picks;
+    const unsigned int named = s_weights_table.bones;
+    const unsigned int count = s_weights_others.count;
+    const unsigned int action = s_weights_work.action;
+    // Remove, Auto and Swap work on the selected bones of the list, and the other actions do not
+    const int picking = (action == R2D_SKELETON_WEIGHTS_REMOVE) || (action == R2D_SKELETON_WEIGHTS_AUTO) ||
+                        (action == R2D_SKELETON_WEIGHTS_SWAP);
+    unsigned int slots[R2D_SKELETON_WEIGHTS_MESHES];
+    int written = changed;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_names, .src = s_weights_names, .bytes = sizeof(s_names));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slots, .src = s_weights_others.slot, .bytes = sizeof(slots));
+    for (unsigned int other = 0u; other < count; other += 1u)
+    {
+        editor->shape = slots[other] + 1u;
+        weights_table_read();
+        unsigned long long own = 0ULL;
+        for (unsigned int at = 0u; at < (named * s_weights_table.bones); at += 1u)
+        {
+            // each bone of the attachment against each name of the list
+            const unsigned int name = at % named;
+            const unsigned int bone = at / named;
+            const int same = (((picks >> name) & 1ULL) != 0ULL) && weights_named(s_names[name], s_weights_names[bone]);
+            own |= same ? (1ULL << bone) : 0ULL;
+        }
+        // No selected bone means each bone, and an attachment that has none of the selected ones stays. The attachment
+        // that gives the weights of Weld stays too
+        const int gives = (action == R2D_SKELETON_WEIGHTS_WELD) && (slots[other] == s_weights_work.slot);
+        if (s_weights.ready && !gives && (!picking || (picks == 0ULL) || (own != 0ULL)))
+        {
+            s_weights.picks = own;
+            written |= weights_written(key, written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+        }
+    }
+    editor->shape = shape;
+    weights_table_read();
+    s_weights.picks = picks;
+    s_weights.first = first;
+    return written;
+}
+
+static int skeleton_editor_weights_kept(const Reddo2dPose *pose, const Reddo2dEditMesh *from, Reddo2dEditMesh *mesh)
+{
+    static Reddo2dEditMesh s_bound;
+    unsigned int bones[REDDO2D_BOUND_BONES];
+    Reddo2dWeightsCfg args = {
+        .pose_read = pose, .vertices_read = &from->set, .weights = &s_weights_other, .owner = g_skeleton_owner};
+    if (!reddo2d_weights.taken(&args))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones, .src = s_weights_other.bone, .bytes = sizeof(bones));
+    args.vertices_read = &mesh->set;
+    args.mesh_read = mesh;
+    args.mesh_out = &s_bound;
+    args.weights = &s_weights_made;
+    args.weights_read = &s_weights_made;
+    args.bones = bones;
+    args.count = s_weights_other.bones;
+    if (!reddo2d_weights.taken(&args) || !reddo2d_weights.bound(&args) || !reddo2d_weights.put(&args))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mesh, .src = &s_bound, .bytes = sizeof(Reddo2dEditMesh));
+    return 1;
 }
 
 // The action `work` on the selection of the view `key` as one step of undo. The selection stays. 1 where the text
@@ -27991,7 +28258,16 @@ static int weights_put(const char *key, const WeightsWork *work)
         return 0;
     }
     s_weights_work = *work;
-    const int changed = weights_written(key, VIEW_DRAG_NONE);
+    // The selected vertices belong to the lead, and an action with them changes it alone. So do a new order of the list
+    // and a paste of weights
+    const int every = (s_weights_others.count != 0u) && (weights_vertices() == NULL) &&
+                      (work->action != WEIGHTS_ORDER) && (work->action != WEIGHTS_PASTE);
+    weights_lead_read();
+    int changed = weights_written(key, every ? VIEW_DRAG_BEGUN : VIEW_DRAG_NONE);
+    if (every)
+    {
+        changed = weights_others_put(key, changed);
+    }
     if (changed)
     {
         weights_settled(key);
@@ -28015,8 +28291,10 @@ static int weights_put(const char *key, const WeightsWork *work)
 #define WEIGHTS_DABS 32.0f
 
 // The state of the tool. First come the brush, the bits of the checks and what the stroke does. Then come the press
-// with its grip, the last place of the brush, and whether the press adds or gives the opposite brush. Then comes
-// whether the stroke wrote to the text.
+// with its grip, the last place of the pointer, and whether the press adds or gives the opposite brush. Then come
+// whether it takes an edge loop, whether Alt is down, and the weight that Direct gives. Then comes whether the stroke
+// wrote to the text.
+//
 // Last comes the selection of the tool, which stays while another tool is on. It is whether there is one, its `shape`
 // and the name of its attachment, its vertices and its bones
 typedef struct
@@ -28028,6 +28306,9 @@ typedef struct
     float last[2];
     int adds;
     int flips;
+    int loops;
+    int alt;
+    float risen;
     int written;
     int kept;
     unsigned int kept_shape;
@@ -28041,7 +28322,7 @@ static SkeletonWeightsTool s_weights_tool = {.checks = R2D_SKELETON_WEIGHTS_PIES
 static Reddo2dEditWeights s_weights_copied;
 static unsigned long long s_weights_copied_picks[REDDO2D_EDIT_VERTEX_WORDS];
 static char s_weights_copied_names[REDDO2D_BOUND_BONES][REDDO2D_CHAIN_BYTES];
-static int s_weights_copies;
+static unsigned int s_weights_copies = WEIGHTS_COPY_NONE;
 // the place in the list of each bone of the skeleton, from 1, and 0 for a bone that the list does not have
 static unsigned char s_weights_bone_at[REDDO2D_BONES];
 
@@ -28063,15 +28344,15 @@ static int skeleton_editor_weights_stroking(void)
 }
 
 // The vertices of the table put at their places in the frame on show, where the brush finds them
-static void weights_places_put(void)
+static void weights_places_put(Reddo2dEditWeights *table, unsigned int slot)
 {
     const SkeletonEditor *const editor = &s_skeleton_editor;
     for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &editor->outlines[at];
-        const int own = (outline->attachment != REDDO2D_NONE) && (editor->shape == (outline->slot + 1u)) &&
-                        (outline->count == s_weights_table.vertices);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_weights_table.world,
+        const int own =
+            (outline->attachment != REDDO2D_NONE) && (outline->slot == slot) && (outline->count == table->vertices);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = table->world,
                    .src = &editor->outline_places[own ? (2u * outline->first) : 0u],
                    .bytes = own ? (2u * (size_t)outline->count * sizeof(float)) : 0u);
     }
@@ -28083,6 +28364,12 @@ static void weights_stroke_begun(void)
     s_weights_tool.written = 0;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_weights_other, .src = &s_weights_table,
                .bytes = sizeof(Reddo2dEditWeights));
+    const unsigned int others = s_weights_others.count;
+    if (others != 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_weights_others.cell[others], .src = s_weights_others.cell,
+                   .bytes = (size_t)others * sizeof(Reddo2dEditWeights));
+    }
 }
 
 // the weights of the table back as they were at the press
@@ -28092,13 +28379,66 @@ static void weights_stroke_reset(void)
                .bytes = sizeof(s_weights_table.weight));
 }
 
+// the line of the statement of the attachment that the shape of the editor shows, and whether it is a mesh
+static void weights_line_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
+    if (pose == NULL)
+    {
+        return;
+    }
+    const unsigned int at = weights_target(skeleton, pose, s_skeleton_editor.shape - 1u);
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+    s_weights.line = (at != REDDO2D_NONE) ? skeleton->attachments[at].line : 0u;
+    s_weights.mesh = (at != REDDO2D_NONE) && (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_MESH);
+}
+
+// The tables of the other attachments of the selection written into the text of the view `key`. The writes are a part
+// of the step of undo of the stroke. A write can move the lines under it, and thus each write reads its line first. 1
+// where the text changed
+static int weights_others_stroked(const char *key)
+{
+    SkeletonEditor *const editor = &s_skeleton_editor;
+    const unsigned int shape = editor->shape;
+    int changed = 0;
+    for (unsigned int other = 0u; other < s_weights_others.count; other += 1u)
+    {
+        if (weights_other_picks(other) == 0ULL)
+        {
+            continue;
+        }
+        editor->shape = s_weights_others.slot[other] + 1u;
+        SkeletonVertexRead read = {.use = weights_line_read};
+        skeleton_editor_vertices_each(key, &read);
+        s_weights_stroked = &s_weights_others.cell[other];
+        const int written =
+            (s_weights.line != 0u) && weights_written(key, s_weights_tool.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+        s_weights_tool.written |= written;
+        changed |= written;
+    }
+    editor->shape = shape;
+    SkeletonVertexRead lead = {.use = weights_line_read};
+    skeleton_editor_vertices_each(key, &lead);
+    return changed;
+}
+
 // The table written into the text of the view `key`, as a part of the step of undo of the stroke. The table stays as
 // it is until the stroke ends. 1 where the text changed
 static int weights_stroke_put(const char *key)
 {
     s_weights_work = (WeightsWork){.action = WEIGHTS_TABLE};
-    const int changed = weights_written(key, s_weights_tool.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+    s_weights_stroked = &s_weights_table;
+    if (!s_weights_tool.written)
+    {
+        weights_lead_read();
+    }
+    int changed = weights_written(key, s_weights_tool.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     s_weights_tool.written |= changed;
+    if ((weights_vertices() == NULL) && (s_weights_others.count != 0u))
+    {
+        changed |= weights_others_stroked(key);
+    }
     DocumentMarks marks;
     s_weights.serial = document_marks(key, &marks) ? marks.serial : s_weights.serial;
     return changed;
@@ -28160,6 +28500,44 @@ static void skeleton_editor_weights_tooled(unsigned int from, unsigned int to)
     }
 }
 
+// the brush that works now: with Alt it is Remove for Add, and Add for Remove
+static unsigned int weights_brush(int flips)
+{
+    const unsigned int own = s_weights_tool.brush;
+    const unsigned int turned =
+        (own == R2D_SKELETON_WEIGHTS_ADD) ? R2D_SKELETON_WEIGHTS_TAKE : R2D_SKELETON_WEIGHTS_ADD;
+    const int turns = flips && ((own == R2D_SKELETON_WEIGHTS_ADD) || (own == R2D_SKELETON_WEIGHTS_TAKE));
+    return turns ? turned : own;
+}
+
+int r2d_skeleton_weights_flipped(const R2dSkeletonEditorCfg *args)
+{
+    const unsigned int before = weights_brush(s_weights_tool.alt);
+    s_weights_tool.alt = args->flips;
+    return skeleton_editor_weighing() && (before != weights_brush(args->flips));
+}
+
+void r2d_skeleton_weights_boned(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    if (!skeleton_editor_weighing() || (s_weights.picks == 0ULL))
+    {
+        return;
+    }
+    paths_picks_put(REDDO2D_NONE);
+    for (unsigned int vertex = 0u; vertex < s_weights_table.vertices; vertex += 1u)
+    {
+        unsigned long long weighs = 0ULL;
+        for (unsigned int bone = 0u; bone < s_weights_table.bones; bone += 1u)
+        {
+            weighs |= (s_weights_table.weight[vertex][bone] > 0.0f) ? (1ULL << bone) : 0ULL;
+        }
+        s_skeleton_editor.vertex_picks[vertex / 64u] |=
+            ((weighs & s_weights.picks) != 0ULL) ? (1ULL << (vertex % 64u)) : 0ULL;
+    }
+    skeleton_editor_order_followed();
+}
+
 void r2d_skeleton_weights_moded(const R2dSkeletonEditorCfg *args)
 {
     s_weights_tool.brush = (args->at < R2D_SKELETON_WEIGHTS_BRUSHES) ? args->at : s_weights_tool.brush;
@@ -28181,9 +28559,15 @@ void r2d_skeleton_weights_begun(const R2dSkeletonEditorCfg *args)
     tool->last[1] = args->y;
     tool->adds = args->adds;
     tool->flips = args->flips;
+    tool->loops = (args->keep & REDDO2D_EDIT_ANGLE) != 0u;
+    tool->risen = 0.0f;
     if (skeleton_editor_weighing())
     {
-        weights_places_put();
+        weights_places_put(&s_weights_table, s_skeleton_editor.shape - 1u);
+        for (unsigned int other = 0u; other < s_weights_others.count; other += 1u)
+        {
+            weights_places_put(&s_weights_others.cell[other], s_weights_others.slot[other]);
+        }
         weights_stroke_begun();
     }
 }
@@ -28192,12 +28576,8 @@ void r2d_skeleton_weights_begun(const R2dSkeletonEditorCfg *args)
 static void weights_brushed(float x, float y)
 {
     SkeletonWeightsTool *const tool = &s_weights_tool;
-    // Alt gives Remove for Add, and Add for Remove
-    const unsigned int turned =
-        (tool->brush == R2D_SKELETON_WEIGHTS_ADD) ? R2D_SKELETON_WEIGHTS_TAKE : R2D_SKELETON_WEIGHTS_ADD;
-    const int turns = tool->flips && (tool->brush != R2D_SKELETON_WEIGHTS_REPLACE);
     const Reddo2dWeightBrush brush = {// the brushes stand after Direct in the order of REDDO2D_BRUSH_*
-                                      .kind = (turns ? turned : tool->brush) - R2D_SKELETON_WEIGHTS_ADD,
+                                      .kind = weights_brush(tool->flips) - R2D_SKELETON_WEIGHTS_ADD,
                                       .strength = s_weights.sliders[R2D_SKELETON_WEIGHTS_STRENGTH],
                                       .size = weights_radius(),
                                       .feather = s_weights.sliders[R2D_SKELETON_WEIGHTS_FEATHER]};
@@ -28214,6 +28594,18 @@ static void weights_brushed(float x, float y)
                    .weights_read = &s_weights_other, .brush_read = &brush, .bone_picks = s_weights.picks,
                    .vertex_picks = weights_vertices(), .shares_read = skeleton_editor_soft_shares(),
                    .x = tool->last[0] + (across * share), .y = tool->last[1] + (down * share));
+        // with no selected vertex, the brush works on each attachment of the selection
+        for (unsigned int other = 0u; (weights_vertices() == NULL) && (other < s_weights_others.count); other += 1u)
+        {
+            const unsigned long long picks = weights_other_picks(other);
+            if (picks == 0ULL)
+            {
+                continue;
+            }
+            EMBED_CALL(reddo2d_weights.brushed, Reddo2dWeightsCfg, .weights = &s_weights_others.cell[other],
+                       .weights_read = &s_weights_others.cell[s_weights_others.count + other], .brush_read = &brush,
+                       .bone_picks = picks, .x = tool->last[0] + (across * share), .y = tool->last[1] + (down * share));
+        }
     }
     tool->last[0] = x;
     tool->last[1] = y;
@@ -28248,16 +28640,49 @@ unsigned int r2d_skeleton_weights_stroked(const R2dSkeletonEditorCfg *args)
     }
     if (direct)
     {
+        // while Shift is down, the same way of the pointer gives a smaller part of the weight
+        const float share = ((args->keep & REDDO2D_EDIT_ANGLE) != 0u) ? VALUES_FINE : 1.0f;
+        tool->risen += share * ((tool->last[1] - args->y) / (tool->press[2] * WEIGHTS_RISE));
+        tool->last[0] = args->x;
+        tool->last[1] = args->y;
         weights_stroke_reset();
         EMBED_CALL(reddo2d_weights.moved, Reddo2dWeightsCfg, .weights = &s_weights_table, .bone_picks = s_weights.picks,
                    .vertex_picks = weights_vertices(), .shares_read = skeleton_editor_soft_shares(),
-                   .value = -down / (tool->press[2] * WEIGHTS_RISE));
+                   .value = tool->risen);
     }
     else
     {
         weights_brushed(args->x, args->y);
     }
     return weights_stroke_put(args->key) ? R2D_SKELETON_WEIGHTS_WRITES : R2D_SKELETON_WEIGHTS_STAYS;
+}
+
+// The edge loop of the hull or of the manual edges under the press `press` into the selection, as Shift does in Edit
+// Mesh. 1 where the press is on an edge of the mesh
+static int weights_loop_picked(const R2dSkeletonEditorCfg *press)
+{
+    // the read gives the mesh of the selection
+    weights_table_read();
+    float image[2] = {0.0f, 0.0f};
+    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
+    const float scale =
+        (s_weights.ready && s_weights.mesh) ? mesh_image_over(&s_mesh_text, press->x, press->y, image) : 0.0f;
+    if ((scale == 0.0f) ||
+        !EMBED_CALL(reddo2d_edit_mesh.edge_picked, Reddo2dEditCfg, .mesh_read = &s_mesh_text, .x = image[0],
+                    .y = image[1], .grip = press->grip * scale, .picks_out = picks, .options = REDDO2D_MESH_LOOP))
+    {
+        return 0;
+    }
+    if (!s_weights_tool.adds)
+    {
+        paths_picks_put(REDDO2D_NONE);
+    }
+    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    {
+        s_skeleton_editor.vertex_picks[word] |= picks[word];
+    }
+    skeleton_editor_order_followed();
+    return 1;
 }
 
 int r2d_skeleton_weights_clicked(const R2dSkeletonEditorCfg *args)
@@ -28290,6 +28715,10 @@ int r2d_skeleton_weights_clicked(const R2dSkeletonEditorCfg *args)
         }
         s_skeleton_editor.vertex_picks[vertex / 64u] ^= bit;
         skeleton_editor_order_followed();
+        return 1;
+    }
+    if (tool->loops && weights_loop_picked(&press))
+    {
         return 1;
     }
     const unsigned long long line = r2d_skeleton_editor_press(&press);
@@ -28328,14 +28757,38 @@ void r2d_skeleton_weights_all(const R2dSkeletonEditorCfg *args)
     skeleton_editor_order_followed();
 }
 
+// The names of the selected bones of the list as the copy, and with `every` those of each bone where none is in the
+// selection. 1 where there is one
+static int weights_bones_copied(int every)
+{
+    const unsigned long long picks = s_weights.picks;
+    unsigned int count = 0u;
+    for (unsigned int bone = 0u; bone < s_weights_table.bones; bone += 1u)
+    {
+        if (((picks >> bone) & 1ULL) == ((picks == 0ULL) && every ? 1ULL : 0ULL))
+        {
+            continue;
+        }
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_weights_copied_names[count], .src = s_weights_names[bone],
+                   .cap = REDDO2D_CHAIN_BYTES);
+        count += 1u;
+    }
+    s_weights_copied.bones = (count != 0u) ? count : s_weights_copied.bones;
+    s_weights_copies = (count != 0u) ? WEIGHTS_COPY_BONES : s_weights_copies;
+    return count != 0u;
+}
+
 int r2d_skeleton_weights_copied(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
-    if (!skeleton_editor_weighing() || (weights_vertices() == NULL) || (s_weights_table.bones == 0u))
+    if (!s_weights.ready || (s_weights_table.bones == 0u))
     {
         return 0;
     }
-    s_weights_copies = 1;
+    if (!skeleton_editor_weighing() || (weights_vertices() == NULL))
+    {
+        return weights_bones_copied(args->every);
+    }
+    s_weights_copies = WEIGHTS_COPY_VERTICES;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_weights_copied, .src = &s_weights_table,
                .bytes = sizeof(Reddo2dEditWeights));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_weights_copied_picks, .src = s_skeleton_editor.vertex_picks,
@@ -28347,11 +28800,44 @@ int r2d_skeleton_weights_copied(const R2dSkeletonEditorCfg *args)
 
 int r2d_skeleton_weights_pasted(const R2dSkeletonEditorCfg *args)
 {
-    if (!skeleton_editor_weighing() || (weights_vertices() == NULL) || !s_weights_copies)
+    if (s_weights.ready && (s_weights_copies == WEIGHTS_COPY_BONES))
+    {
+        return weights_put(args->key, &(WeightsWork){.action = WEIGHTS_BONES}) ? 2 : 1;
+    }
+    if (!skeleton_editor_weighing() || (weights_vertices() == NULL) || (s_weights_copies == WEIGHTS_COPY_NONE))
     {
         return 0;
     }
     return weights_put(args->key, &(WeightsWork){.action = WEIGHTS_PASTE}) ? 2 : 1;
+}
+
+// the bone of `skeleton` that has the name of the copied bone `bone`, REDDO2D_NONE for none
+static unsigned int weights_copied_bone(const Reddo2dSkeleton *skeleton, unsigned int bone)
+{
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        found = weights_named(skeleton->bones[at].name, s_weights_copied_names[bone]) ? at : found;
+    }
+    return found;
+}
+
+// The copied bones bound to the attachment of `args` after those of its list. A bone that the skeleton does not have
+// stays out. 1 where the list has a new bone
+static int weights_copied_bound(const Reddo2dWeightsCfg *args)
+{
+    unsigned int bones[REDDO2D_BOUND_BONES];
+    unsigned int count = 0u;
+    for (unsigned int bone = 0u; bone < s_weights_copied.bones; bone += 1u)
+    {
+        bones[count] = weights_copied_bone(args->pose_read->skeleton, bone);
+        count += (bones[count] != REDDO2D_NONE) ? 1u : 0u;
+    }
+    const unsigned int before = args->weights->bones;
+    Reddo2dWeightsCfg bound = *args;
+    bound.bones = bones;
+    bound.count = count;
+    return (count != 0u) && reddo2d_weights.bound(&bound) && (args->weights->bones != before);
 }
 
 // The copied weights put on the selected vertices of `args`. Each copied bone is the bone of its name in the skeleton,
@@ -28363,11 +28849,7 @@ static int weights_copies_put(const Reddo2dWeightsCfg *args)
                .bytes = sizeof(Reddo2dEditWeights));
     for (unsigned int bone = 0u; bone < s_weights_other.bones; bone += 1u)
     {
-        unsigned int found = REDDO2D_NONE;
-        for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-        {
-            found = weights_named(skeleton->bones[at].name, s_weights_copied_names[bone]) ? at : found;
-        }
+        const unsigned int found = weights_copied_bone(skeleton, bone);
         if (found == REDDO2D_NONE)
         {
             return 0;
@@ -28380,17 +28862,20 @@ static int weights_copies_put(const Reddo2dWeightsCfg *args)
     return reddo2d_weights.pasted(&paste);
 }
 
-// The weight that the slider Weight shows: that of the first selected bone on the first selected vertex, or 0
+// The weight that the slider Weight shows: that of the first selected bone on the first selected vertex, or 0. While a
+// drag changes the weights, it is the greatest weight of the selected bones on the selected vertices
 static float weights_slider_weight(void)
 {
     const unsigned long long *const vertices = weights_vertices();
+    const int drags = (s_weights_tool.stroke == WEIGHTS_STROKE_MOVED) || (s_weights.slider != 0u);
     float weight = 0.0f;
     int found = 0;
     for (unsigned int vertex = 0u; (vertices != NULL) && (vertex < s_weights_table.vertices); vertex += 1u)
     {
         for (unsigned int bone = 0u; bone < s_weights_table.bones; bone += 1u)
         {
-            const int own = !found && (((vertices[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL) &&
+            const int greater = !found || (drags && (s_weights_table.weight[vertex][bone] > weight));
+            const int own = greater && (((vertices[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL) &&
                             (((s_weights.picks >> bone) & 1ULL) != 0ULL);
             weight = own ? s_weights_table.weight[vertex][bone] : weight;
             found |= own;
@@ -28418,12 +28903,33 @@ static void weights_tool_shown(const Reddo2dEditWeights *table, R2dSkeletonWeigh
     const SkeletonWeightsTool *const tool = &s_weights_tool;
     const int weighs = skeleton_editor_weighing();
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_weights_bone_at, .val = 0, .bytes = sizeof(s_weights_bone_at));
+    R2dSkeletonWeightsMesh *const lead = &s_weights_meshes[0];
+    lead->table = table;
+    lead->slot = s_skeleton_editor.shape - 1u;
     for (unsigned int bone = 0u; weighs && (bone < s_weights_table.bones); bone += 1u)
     {
+        const int common = ((s_weights_others.common >> bone) & 1ULL) != 0ULL;
         // the list has REDDO2D_BOUND_BONES bones at most, and a byte holds their count
-        s_weights_bone_at[s_weights_table.bone[bone] % REDDO2D_BONES] = (unsigned char)(bone + 1u);
+        lead->place[bone] = common ? (unsigned char)(bone + 1u) : 0u;
+        s_weights_bone_at[s_weights_table.bone[bone] % REDDO2D_BONES] = lead->place[bone];
     }
-    shown->brush = tool->brush;
+    for (unsigned int other = 0u; weighs && (other < s_weights_others.count); other += 1u)
+    {
+        R2dSkeletonWeightsMesh *const mesh = &s_weights_meshes[1u + other];
+        mesh->table = &s_weights_others.cell[other];
+        mesh->slot = s_weights_others.slot[other];
+        for (unsigned int own = 0u; own < mesh->table->bones; own += 1u)
+        {
+            const unsigned int place = s_weights_others.place[other][own];
+            const int common = (place != 0u) && (((s_weights_others.common >> (place - 1u)) & 1ULL) != 0ULL);
+            mesh->place[own] = common ? s_weights_others.place[other][own] : 0u;
+        }
+    }
+    shown->mesh = s_weights_meshes;
+    shown->meshes = weighs ? (1u + s_weights_others.count) : 0u;
+    shown->brush = weights_brush(tool->alt || ((tool->stroke == WEIGHTS_STROKE_MOVED) && tool->flips));
+    // the slider of the limit is from 1 to 7
+    shown->limit = (unsigned int)s_weights.sliders[R2D_SKELETON_WEIGHTS_LIMIT];
     shown->checks = tool->checks;
     shown->radius = weights_radius();
     shown->picks = s_weights.picks;
@@ -28488,6 +28994,10 @@ static void weights_turned(int opens)
     if (opens)
     {
         weights_table_read();
+    }
+    else
+    {
+        weights_others_emptied();
     }
 }
 
@@ -28607,6 +29117,12 @@ int r2d_skeleton_weights_opted(const R2dSkeletonEditorCfg *args)
     return prunes && weights_put(args->key, &(WeightsWork){.action = R2D_SKELETON_WEIGHTS_PRUNE});
 }
 
+// 1 where the slider `at` gives a count of bones
+static int weights_counts(unsigned int at)
+{
+    return (at == 0u) || (at == R2D_SKELETON_WEIGHTS_LIMIT);
+}
+
 int r2d_skeleton_weights_slid(const R2dSkeletonEditorCfg *args)
 {
     if (args->at >= R2D_SKELETON_WEIGHTS_SLIDERS)
@@ -28620,7 +29136,7 @@ int r2d_skeleton_weights_slid(const R2dSkeletonEditorCfg *args)
     }
     s_weights.slider = args->at + 1u;
     s_weights.sliders[args->at] =
-        (args->at == 0u) ? arith_round_f32(1.0f + (share * (WEIGHTS_BONES_MOST - 1.0f))) : share;
+        weights_counts(args->at) ? arith_round_f32(1.0f + (share * (WEIGHTS_BONES_MOST - 1.0f))) : share;
     return (args->at == R2D_SKELETON_WEIGHTS_WEIGHT) && weights_slider_set(args->key, share);
 }
 
@@ -28660,8 +29176,8 @@ static float slider_number(unsigned int pane, unsigned int at)
     case R2D_SKELETON_PANE_PREVIEW:
         return s_preview.sliders[s_preview.track][at];
     case R2D_SKELETON_PANE_WEIGHTS:
-        return (at == 0u) ? s_weights.sliders[0]
-                          : ((at == R2D_SKELETON_WEIGHTS_SIZE) ? radius : (100.0f * s_weights.sliders[at]));
+        return weights_counts(at) ? s_weights.sliders[at]
+                                  : ((at == R2D_SKELETON_WEIGHTS_SIZE) ? radius : (100.0f * s_weights.sliders[at]));
     case R2D_SKELETON_PANE_MESH_TOOLS:
         return (at == R2D_SKELETON_SOFT_SIZE) ? radius : (100.0f * s_soft.sliders[at]);
     case R2D_SKELETON_PANE_PLAYBACK:
@@ -28687,7 +29203,7 @@ static int slider_number_put(unsigned int pane, unsigned int at, float number)
         const float counted = (number - 1.0f) / (WEIGHTS_BONES_MOST - 1.0f);
         const float shared = (at == R2D_SKELETON_WEIGHTS_SIZE) ? soft_share(number) : (0.01f * number);
         changed = r2d_skeleton_weights_slid(
-            &(R2dSkeletonEditorCfg){.key = key, .at = at, .place = (at == 0u) ? counted : shared});
+            &(R2dSkeletonEditorCfg){.key = key, .at = at, .place = weights_counts(at) ? counted : shared});
         skeleton_editor_weights_released();
     }
     else if (pane == R2D_SKELETON_PANE_MESH_TOOLS)
@@ -28755,6 +29271,12 @@ void r2d_skeleton_weights_picked(const R2dSkeletonEditorCfg *args)
         return;
     }
     const unsigned long long bit = 1ULL << args->at;
+    if (args->flips)
+    {
+        // the release of a press on a picked bone, with no drag: of several bones it alone stays, and one bone goes
+        s_weights.picks = (s_weights.picks == bit) ? 0ULL : bit;
+        return;
+    }
     // a press on a picked bone keeps the picks for a drag, and with `adds` it turns the bone alone
     s_weights.picks =
         args->adds ? (s_weights.picks ^ bit) : (((s_weights.picks & bit) != 0ULL) ? s_weights.picks : bit);
@@ -28794,20 +29316,42 @@ void r2d_skeleton_weights_locked(const R2dSkeletonEditorCfg *args)
 int r2d_skeleton_weights_ordered(const R2dSkeletonEditorCfg *args)
 {
     const unsigned int bones = s_weights_table.bones;
-    if ((args->at >= bones) || (args->handle >= bones) || (args->at == args->handle))
+    // the bones of the drag give no place for the drop
+    if ((args->at >= bones) || (args->handle >= bones) || (args->at == args->handle) ||
+        (((s_weights.picks >> args->handle) & 1ULL) != 0ULL))
     {
         return 0;
     }
+    unsigned int moves = 0u;
+    unsigned int before = (args->at < args->handle) ? 1u : 0u;
+    for (unsigned int bone = 0u; bone < bones; bone += 1u)
+    {
+        const int moving = ((s_weights.picks >> bone) & 1ULL) != 0ULL;
+        moves += moving ? 1u : 0u;
+        before += (!moving && (bone < args->handle)) ? 1u : 0u;
+    }
     const int changed =
         weights_put(args->key, &(WeightsWork){.action = WEIGHTS_ORDER, .from = args->at, .to = args->handle});
-    // the bone that moved is the pick
-    s_weights.picks = changed ? (1ULL << args->handle) : s_weights.picks;
+    // The bones that moved are the picks, side by side. The drop takes a bone that stays, and thus they are at most 63
+    s_weights.picks = changed ? (((1ULL << moves) - 1ULL) << before) : s_weights.picks;
     return changed;
+}
+
+// the count of the bones of the list: those that each attachment of the selection has
+static unsigned int weights_listed(void)
+{
+    unsigned int count = 0u;
+    for (unsigned int bone = 0u; bone < s_weights_table.bones; bone += 1u)
+    {
+        // a bit is 1 or 0
+        count += (unsigned int)((s_weights_others.common >> bone) & 1ULL);
+    }
+    return count;
 }
 
 void r2d_skeleton_weights_scrolled(const R2dSkeletonEditorCfg *args)
 {
-    const unsigned int bones = s_weights_table.bones;
+    const unsigned int bones = weights_listed();
     const long long most = (bones > R2D_SKELETON_WEIGHTS_ROWS) ? (long long)(bones - R2D_SKELETON_WEIGHTS_ROWS) : 0LL;
     const long long asked = (long long)s_weights.first + (long long)args->rows;
     // the first row lies between 0 and the count of the bones
@@ -28875,6 +29419,7 @@ static void weights_row_made(const Reddo2dEditWeights *table, unsigned int bone,
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES, .byte = '.');
     *row = (R2dSkeletonWeightsRow){.name = (dot != NULL) ? (dot + 1) : name,
                                    .line = s_weights_lines[bone],
+                                   .bone = bone,
                                    // a bit is 1 or 0
                                    .picked = (unsigned int)((s_weights.picks >> bone) & 1ULL),
                                    .locked = (unsigned int)((s_weights_table.locked >> bone) & 1ULL)};
@@ -28898,15 +29443,24 @@ static void weights_row_made(const Reddo2dEditWeights *table, unsigned int bone,
 static R2dSkeletonWeightsShown skeleton_editor_weights_shown(void)
 {
     const SkeletonWeights *const weights = &s_weights;
-    const unsigned int bones = s_panes.pane[R2D_SKELETON_PANE_WEIGHTS].open ? s_weights_table.bones : 0u;
+    const unsigned int bones = s_panes.pane[R2D_SKELETON_PANE_WEIGHTS].open ? weights_listed() : 0u;
     const unsigned int most = (bones > R2D_SKELETON_WEIGHTS_ROWS) ? (bones - R2D_SKELETON_WEIGHTS_ROWS) : 0u;
     const unsigned int first = (weights->first < most) ? weights->first : most;
     const unsigned int left = bones - first;
     const unsigned int rows = (left < R2D_SKELETON_WEIGHTS_ROWS) ? left : R2D_SKELETON_WEIGHTS_ROWS;
     const Reddo2dEditWeights *const table = weights_previewed();
-    for (unsigned int at = 0u; at < rows; at += 1u)
+    unsigned int at = 0u;
+    for (unsigned int bone = 0u; bone < s_weights_table.bones; bone += 1u)
     {
-        weights_row_made(table, first + at, &s_weights_rows[at]);
+        if (((s_weights_others.common >> bone) & 1ULL) == 0ULL)
+        {
+            continue;
+        }
+        if ((at >= first) && (at < (first + rows)))
+        {
+            weights_row_made(table, bone, &s_weights_rows[at - first]);
+        }
+        at += 1u;
     }
     R2dSkeletonWeightsShown shown = {.mode = weights->mode,
                                      .ready = weights->ready,

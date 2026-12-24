@@ -307,8 +307,8 @@
 #define R2D_SKELETONVIEW_REPLACE_ROW (R2D_SKELETONVIEW_REPLACE_ACTION + R2D_SKELETONVIEW_REPLACE_ACTIONS)
 #define R2D_SKELETONVIEW_REPLACE_PARTS (R2D_SKELETONVIEW_REPLACE_ROW + R2D_SKELETON_REPLACE_ROWS)
 // The parts of its own of the Weights pane: the names and the
-// colors of the bones list. Then come the actions, the two options of Weld or of Prune, and the sliders. Last come the
-// three checks and the four modes of the tool
+// colors of the bones list. Then come the actions, the two options of Weld or of Prune, and the sliders. The three
+// checks and the four modes of the tool follow. Last come the buttons over the list: its vertices, Copy and Paste
 #define R2D_SKELETONVIEW_WEIGHTS R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_WEIGHTS)
 #define R2D_SKELETONVIEW_WEIGHTS_LIST 3u
 #define R2D_SKELETONVIEW_WEIGHTS_COLOR (R2D_SKELETONVIEW_WEIGHTS_LIST + R2D_SKELETON_WEIGHTS_ROWS)
@@ -317,7 +317,9 @@
 #define R2D_SKELETONVIEW_WEIGHTS_SLIDER (R2D_SKELETONVIEW_WEIGHTS_OPTION + 2u)
 #define R2D_SKELETONVIEW_WEIGHTS_CHECK (R2D_SKELETONVIEW_WEIGHTS_SLIDER + R2D_SKELETON_WEIGHTS_SLIDERS)
 #define R2D_SKELETONVIEW_WEIGHTS_BRUSH (R2D_SKELETONVIEW_WEIGHTS_CHECK + R2D_SKELETON_WEIGHTS_CHECKS)
-#define R2D_SKELETONVIEW_WEIGHTS_PARTS (R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_BRUSHES)
+#define R2D_SKELETONVIEW_WEIGHTS_TOP (R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_BRUSHES)
+#define R2D_SKELETONVIEW_WEIGHTS_TOPS 3u
+#define R2D_SKELETONVIEW_WEIGHTS_PARTS (R2D_SKELETONVIEW_WEIGHTS_TOP + R2D_SKELETONVIEW_WEIGHTS_TOPS)
 // The parts of its own of the Mesh Tools pane: the two checks, then the two sliders
 #define R2D_SKELETONVIEW_SOFT R2D_SKELETONVIEW_PANE(R2D_SKELETON_PANE_MESH_TOOLS)
 #define R2D_SKELETONVIEW_SOFT_CHECK 3u
@@ -457,8 +459,9 @@ _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVI
 const WorkTable *r2d_skeletonview_work_table(void);
 
 // A key pressed or released, or the end of the focus. The view keeps whether J and U are down, for the pan and the zoom
-// of a drag (skeletonview_camera.c)
-void r2d_skeletonview_camera_given(const Input *input);
+// of a drag. It keeps whether Alt is down for the brushes of the Weights tool, and the answer is 1 where the pane shows
+// another brush (skeletonview_camera.c)
+int r2d_skeletonview_camera_given(const Input *input);
 
 // 1 while a press on a row of the tree that can begin a drag is down, or 0
 int r2d_skeletonview_drag_held(void);

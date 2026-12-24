@@ -933,9 +933,11 @@ static void r2d_input(const EachInputCfg *args)
     }
     else if (!r2d->game || (menus_levels() != 0u) || !EMBED_CALL(gameview_play.given, GameviewPlayCfg, .input = input))
     {
-        // the next press in the viewport reads the keys that are down, and no frame changes before it
-        r2d_skeletonview_camera_given(input);
-        return;
+        // the next press in the viewport reads the keys that are down, and Alt alone can change the frame before it
+        if (!r2d_skeletonview_camera_given(input))
+        {
+            return;
+        }
     }
     if (!r2d_closed(r2d))
     {

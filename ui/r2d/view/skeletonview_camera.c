@@ -286,18 +286,22 @@ int skeletonview_camera_wheel(const SkeletonviewCtx *args)
     return 1;
 }
 
-void r2d_skeletonview_camera_given(const Input *input)
+int r2d_skeletonview_camera_given(const Input *input)
 {
     if (input->type == INPUT_BLUR)
     {
         s_hold.pan_key = 0;
         s_hold.zoom_key = 0;
-        return;
+        return EMBED_CALL(r2d_skeleton_weights.flipped, R2dSkeletonEditorCfg, .flips = 0);
     }
     const int down = input->type == INPUT_KEY_PRESSED;
     if (!down && (input->type != INPUT_KEY_RELEASED))
     {
-        return;
+        return 0;
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = input->name, .other = "Alt", .cap = 16ULL))
+    {
+        return EMBED_CALL(r2d_skeleton_weights.flipped, R2dSkeletonEditorCfg, .flips = down);
     }
     // a key with a modifier is a shortcut, and its release ends the hold as each release does
     const int holds = down && ((input->mods & (MOD_CONTROL | MOD_ALT | MOD_SHIFT)) == 0u);
@@ -305,6 +309,7 @@ void r2d_skeletonview_camera_given(const Input *input)
     const int zooms = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = input->name, .other = "U", .cap = 16ULL);
     s_hold.pan_key = pans ? holds : s_hold.pan_key;
     s_hold.zoom_key = zooms ? holds : s_hold.zoom_key;
+    return 0;
 }
 
 // the hold of the press of `work` begun for the camera `at`, and what it does, `does`

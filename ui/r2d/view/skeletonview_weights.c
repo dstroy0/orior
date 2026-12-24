@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_weights.c: the floating Weights pane of the skeleton view (skeletonview_panes.c), as the Weights view of
 // Spine. The bones list stands at its top. The actions follow in two rows: Bind, Remove, Auto,
-// Smooth, Prune, Weld, Swap and Update.
+// Smooth, Prune, Weld, Swap and Update. Over the list, a button selects the vertices of the selected bones. Copy and
+// Paste take the weights of the selected vertices, or the bones.
 //
 // Each bone of the list has its color, its name, and its weight on the selected vertices. The weight is `*` where the
 // vertices differ. The name of a bone with weights is bright. A press on the color locks the bone, and a lock then
 // stands on it.
 //
-// A drag of a name moves the bone in the list. A right press on a bone selects it in the tree.
+// A drag of a name moves the selected bones in the list. A right press on a bone selects it in the tree. A press on a
+// selected bone takes it out of the selection.
 //
 // Prune shows its two sliders and the count of the weights that go. Weld shows All and `Overlapping`, and the next
 // press on an attachment then gives the weights.
 //
 // The foot of the pane has the settings of the Weights tool (skeletonview_weights_tool.c). They are the checks Pies,
 // Overlay and Selected, and the modes Direct, Add, Remove and Replace. Direct has the slider Weight, and each brush has
-// Strength, Size and Feather
+// Strength, Size and Feather. The slider Influence limit gives the most bones of a vertex with no problem
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -32,8 +34,8 @@ static const char *const s_weights_words[R2D_SKELETON_WEIGHTS_ACTIONS] = {"Bind"
                                                                           "Prune", "Weld",   "Swap", "Update"};
 static const char *const s_weights_welds[2] = {"All", "Overlapping"};
 static const char *const s_weights_prunes[2] = {"OK", "Cancel"};
-static const char *const s_weights_sliders[R2D_SKELETON_WEIGHTS_SLIDERS] = {"Bones",    "Threshold", "Weight",
-                                                                            "Strength", "Size",      "Feather"};
+static const char *const s_weights_sliders[R2D_SKELETON_WEIGHTS_SLIDERS] = {
+    "Bones", "Threshold", "Weight", "Strength", "Size", "Feather", "Influence limit"};
 static const char *const s_weights_checks[R2D_SKELETON_WEIGHTS_CHECKS] = {"Pies", "Overlay", "Selected"};
 static const char *const s_weights_brushes[R2D_SKELETON_WEIGHTS_BRUSHES] = {"Direct", "Add", "Remove", "Replace"};
 _Static_assert((REDDO2D_WELD_ALL == 0u) && (REDDO2D_WELD_OVERLAPPING == 1u),
@@ -45,12 +47,15 @@ static const Color s_weights_colors[WEIGHTS_COLORS] = {0xffe6194bu, 0xff3cb44bu,
                                                        0xff911eb4u, 0xff008080u, 0xfffabebeu, 0xff9a6324u};
 
 // A drag of a bone of the list. It holds whether a press on a name is down, the bone of the press, and the bone under
-// the pointer, REDDO2D_NONE for none
+// the pointer, REDDO2D_NONE for none. Then come whether the press was on a selected bone, and whether the pointer left
+// the row of the press
 typedef struct
 {
     int held;
     unsigned int from;
     unsigned int over;
+    int was;
+    int left;
 } SkeletonviewWeightsDrag;
 
 static SkeletonviewWeightsDrag s_weights_drag;
@@ -78,13 +83,19 @@ void skeletonview_weights_laid(const SkeletonviewCtx *args)
     const int direct = weights->brush == R2D_SKELETON_WEIGHTS_DIRECT;
     // Direct has one slider, and a brush has three. The checks and the modes take a row each
     const int settings = direct ? 1 : 3;
-    const int height = ((2 + list + actions + sliders + options + settings) * high) + (2 * gap);
+    // the buttons over the list and the slider of the limit take a row each
+    const int height = ((4 + list + actions + sliders + options + settings) * high) + (2 * gap);
     const Rect content =
         EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
                    .laid_out = args->laid_out, .at = R2D_SKELETON_PANE_WEIGHTS, .rect = {0, 0, width, height});
     const int inner = content.width;
     const int left = content.x;
-    const int listed = content.y;
+    const int listed = content.y + high;
+    const int across = inner / (int)WEIGHTS_ACROSS;
+    Rect *const tops = &parts[R2D_SKELETONVIEW_WEIGHTS_TOP];
+    tops[0] = (Rect){left + (2 * across) - high, content.y, high, high};
+    tops[1] = (Rect){left + (2 * across), content.y, across, high};
+    tops[2] = (Rect){left + (3 * across), content.y, across, high};
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_ROWS; at += 1u)
     {
         // a row of the list is one of a few, far inside an int
@@ -95,7 +106,6 @@ void skeletonview_weights_laid(const SkeletonviewCtx *args)
             shows ? (Rect){left + high, down, inner - high, high} : (Rect){0, 0, 0, 0};
     }
     const int acting = listed + (list * high) + gap;
-    const int across = inner / (int)WEIGHTS_ACROSS;
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_ACTIONS; at += 1u)
     {
         parts[R2D_SKELETONVIEW_WEIGHTS_ACTION + at] = (Rect){
@@ -122,12 +132,26 @@ void skeletonview_weights_laid(const SkeletonviewCtx *args)
         parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + setting + (unsigned int)at] =
             (Rect){left, tooled + ((2 + at) * high), inner, high};
     }
+    parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + R2D_SKELETON_WEIGHTS_LIMIT] =
+        (Rect){left, tooled + ((2 + settings) * high), inner, high};
     for (unsigned int at = 0u; (options != 0) && (at < 2u); at += 1u)
     {
         // the count of the weights that go stands at the left of the two options of Prune
         parts[R2D_SKELETONVIEW_WEIGHTS_OPTION + at] =
             (Rect){left + ((2 + (int)at) * across), lower + (sliders * high), across, high};
     }
+}
+
+// the Weights tool on where another tool is on. 1 where it was off
+static int weights_tool_taken(const R2dSkeletonEditorShown *shown)
+{
+    if (shown->tool == R2D_SKELETON_TOOL_WEIGHTS)
+    {
+        return 0;
+    }
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = R2D_SKELETON_TOOL_WEIGHTS,
+               .axes = shown->axes);
+    return 1;
 }
 
 // the slider `at` put at the place of the pointer. 1 where the text changed
@@ -138,6 +162,25 @@ static int weights_slider_put(const SkeletonviewCtx *args)
                       .place = skeletonview_slider_share(rect, args->work->x));
 }
 
+// The press on the button `at` over the list: the vertices of the selected bones, Copy or Paste. 1 where the text
+// changed
+static int weights_top_press(const SkeletonviewCtx *args)
+{
+    const char *const key = args->shown->key;
+    if (args->at == 0u)
+    {
+        weights_tool_taken(args->shown);
+        EMBED_CALL(r2d_skeleton_weights.boned, R2dSkeletonEditorCfg, .key = key);
+        return 0;
+    }
+    if (args->at == 1u)
+    {
+        (void)EMBED_CALL(r2d_skeleton_weights.copied, R2dSkeletonEditorCfg, .every = 1);
+        return 0;
+    }
+    return EMBED_CALL(r2d_skeleton_weights.pasted, R2dSkeletonEditorCfg, .key = key) == 2;
+}
+
 unsigned int skeletonview_weights_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -146,13 +189,22 @@ unsigned int skeletonview_weights_press(const SkeletonviewCtx *args)
     s_weights_drag.held = 0;
     const char *const key = args->shown->key;
     int changed = 0;
-    if (part >= R2D_SKELETONVIEW_WEIGHTS_BRUSH)
+    if (part >= R2D_SKELETONVIEW_WEIGHTS_TOP)
+    {
+        changed = EMBED_CALL(weights_top_press, SkeletonviewCtx, .shown = args->shown,
+                             .at = part - R2D_SKELETONVIEW_WEIGHTS_TOP);
+    }
+    else if (part >= R2D_SKELETONVIEW_WEIGHTS_BRUSH)
     {
         EMBED_CALL(r2d_skeleton_weights.moded, R2dSkeletonEditorCfg, .at = part - R2D_SKELETONVIEW_WEIGHTS_BRUSH);
     }
     else if (part >= R2D_SKELETONVIEW_WEIGHTS_CHECK)
     {
-        EMBED_CALL(r2d_skeleton_weights.checked, R2dSkeletonEditorCfg, .at = part - R2D_SKELETONVIEW_WEIGHTS_CHECK);
+        // with another tool on, the checks are off, and a press on one takes the Weights tool alone
+        if (!weights_tool_taken(args->shown))
+        {
+            EMBED_CALL(r2d_skeleton_weights.checked, R2dSkeletonEditorCfg, .at = part - R2D_SKELETONVIEW_WEIGHTS_CHECK);
+        }
     }
     else if (part >= R2D_SKELETONVIEW_WEIGHTS_SLIDER)
     {
@@ -172,14 +224,15 @@ unsigned int skeletonview_weights_press(const SkeletonviewCtx *args)
     else if (part >= R2D_SKELETONVIEW_WEIGHTS_COLOR)
     {
         EMBED_CALL(r2d_skeleton_weights.locked, R2dSkeletonEditorCfg,
-                   .at = weights->first + part - R2D_SKELETONVIEW_WEIGHTS_COLOR);
+                   .at = weights->row[part - R2D_SKELETONVIEW_WEIGHTS_COLOR].bone);
     }
     else
     {
-        const unsigned int bone = weights->first + part - R2D_SKELETONVIEW_WEIGHTS_LIST;
+        const unsigned int bone = weights->row[part - R2D_SKELETONVIEW_WEIGHTS_LIST].bone;
         const int adds = (work->mods & (MOD_CONTROL | MOD_SHIFT)) != 0u;
+        const int was = ((weights->picks >> bone) & 1ULL) != 0ULL;
         EMBED_CALL(r2d_skeleton_weights.picked, R2dSkeletonEditorCfg, .at = bone, .adds = adds);
-        s_weights_drag = (SkeletonviewWeightsDrag){.held = !adds, .from = bone, .over = REDDO2D_NONE};
+        s_weights_drag = (SkeletonviewWeightsDrag){.held = !adds, .from = bone, .over = REDDO2D_NONE, .was = was};
     }
 
     return changed ? WORK_EDITED : WORK_TAKEN;
@@ -232,8 +285,9 @@ int skeletonview_weights_dragged(const SkeletonviewCtx *args)
     {
         const Rect rect = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS][R2D_SKELETONVIEW_WEIGHTS_LIST + row];
         const int over = (work->y >= rect.y) && (work->y < (rect.y + rect.height));
-        s_weights_drag.over = over ? (weights->first + row) : s_weights_drag.over;
+        s_weights_drag.over = over ? weights->row[row].bone : s_weights_drag.over;
     }
+    s_weights_drag.left |= s_weights_drag.over != s_weights_drag.from;
     return 1;
 }
 
@@ -241,7 +295,11 @@ void skeletonview_weights_released(const SkeletonviewCtx *args)
 {
     const SkeletonviewWeightsDrag drag = s_weights_drag;
     s_weights_drag.held = 0;
-    if (drag.held && (drag.over != REDDO2D_NONE))
+    if (drag.held && drag.was && !drag.left)
+    {
+        EMBED_CALL(r2d_skeleton_weights.picked, R2dSkeletonEditorCfg, .at = drag.from, .flips = 1);
+    }
+    else if (drag.held && (drag.over != REDDO2D_NONE))
     {
         (void)EMBED_CALL(r2d_skeleton_weights.ordered, R2dSkeletonEditorCfg, .key = args->shown->key, .at = drag.from,
                          .handle = drag.over);
@@ -286,7 +344,7 @@ static void weights_row_draw(const SkeletonviewCtx *args)
     const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS];
     const Rect name = parts[R2D_SKELETONVIEW_WEIGHTS_LIST + args->at];
     const Rect color = parts[R2D_SKELETONVIEW_WEIGHTS_COLOR + args->at];
-    const unsigned int bone = weights->first + args->at;
+    const unsigned int bone = row->bone;
     const int inset = color.height / 5;
     const Rect box = {color.x + inset, color.y + inset, color.width - (2 * inset), color.height - (2 * inset)};
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = name, .text = "",
@@ -319,9 +377,9 @@ static void weights_row_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = value, .x = value.x, .text = text,
                    .length = length, .color = palette->text_2);
     }
-    if (s_weights_drag.held && (s_weights_drag.over == bone) && (s_weights_drag.from != bone))
+    if (s_weights_drag.held && (s_weights_drag.over == bone) && (row->picked == 0u))
     {
-        // the bone goes after the row on its way down, and before it on its way up
+        // the bones go after the row on their way down, and before it on their way up
         const int foot = (s_weights_drag.from < bone) ? (name.height - 1) : 0;
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                    .rect = (Rect){color.x, name.y + foot, color.width + name.width, 1}, .color = palette->link);
@@ -339,7 +397,8 @@ static void weights_slider_draw(const SkeletonviewCtx *args)
     mmgr_line_put(&line, s_weights_sliders[args->at]);
     mmgr_line_put(&line, " ");
     const size_t word = line.at;
-    if (args->at == 0u)
+    const int counts = (args->at == 0u) || (args->at == R2D_SKELETON_WEIGHTS_LIMIT);
+    if (counts)
     {
         // the count of the bones is a small whole number, not negative
         mmgr_line_decimal(&line, (unsigned int)value, 1u);
@@ -357,7 +416,7 @@ static void weights_slider_draw(const SkeletonviewCtx *args)
     const SkeletonviewSlider slider = {.rect = parts[R2D_SKELETONVIEW_WEIGHTS_SLIDER + args->at],
                                        .text = text,
                                        .length = line.at,
-                                       .share = (args->at == 0u) ? ((value - 1.0f) / most) : value,
+                                       .share = counts ? ((value - 1.0f) / most) : value,
                                        .held = weights->slider == (args->at + 1u),
                                        .shown = args->shown,
                                        .word = word,
@@ -379,9 +438,15 @@ void skeletonview_weights_draw(const SkeletonviewCtx *args)
     const Rect *const parts = args->laid->panes[R2D_SKELETON_PANE_WEIGHTS];
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
     const Rect action = parts[R2D_SKELETONVIEW_WEIGHTS_ACTION];
-    const Rect list = {parts[1].x, parts[2].y + parts[2].height, parts[1].width + parts[2].width,
-                       action.y - parts[2].y - parts[2].height};
+    const Rect *const tops = &parts[R2D_SKELETONVIEW_WEIGHTS_TOP];
+    const int listed = tops[0].y + tops[0].height;
+    const Rect list = {parts[1].x, listed, parts[1].width + parts[2].width, action.y - listed};
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = list, .color = palette->well);
+    const Rect named = {action.x, tops[0].y, tops[0].x - action.x, tops[0].height};
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = named, .text = "Bones:");
+    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = tops[0], .text = "pointer");
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = tops[1], .text = "Copy");
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = tops[2], .text = "Paste");
     for (unsigned int at = 0u; at < weights->rows; at += 1u)
     {
         EMBED_CALL(weights_row_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = args->laid, .at = at);
@@ -392,10 +457,21 @@ void skeletonview_weights_draw(const SkeletonviewCtx *args)
                    .rect = parts[R2D_SKELETONVIEW_WEIGHTS_ACTION + at], .text = s_weights_words[at],
                    .lit = weights_lit(weights, at) ? 1ULL : 0ULL);
     }
+    // the checks work with the Weights tool alone, and with another tool on they are dim
+    const int tooled = args->shown->tool == R2D_SKELETON_TOOL_WEIGHTS;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_CHECKS; at += 1u)
     {
-        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
-                   .rect = parts[R2D_SKELETONVIEW_WEIGHTS_CHECK + at], .text = s_weights_checks[at],
+        const Rect check = parts[R2D_SKELETONVIEW_WEIGHTS_CHECK + at];
+        if (!tooled)
+        {
+            EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = check, .x = check.x + pad,
+                       .text = s_weights_checks[at],
+                       .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = s_weights_checks[at]),
+                       .color = palette->text_3);
+            continue;
+        }
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = check, .text = s_weights_checks[at],
                    .lit = (unsigned long long)((weights->checks >> at) & 1u));
     }
     for (unsigned int at = 0u; at < R2D_SKELETON_WEIGHTS_BRUSHES; at += 1u)

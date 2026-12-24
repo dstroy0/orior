@@ -64,6 +64,8 @@ static const char s_square[] = "skeleton square\n"
 
 // the place of the pose, x and y
 static float s_place;
+// the root as a bone to bind
+static const unsigned int s_root_bone[1] = {0u};
 
 // The text of `length` bytes read and posed. The vertices of its one attachment go into the mesh of the check, and its
 // weights into the table. 1 where each goes
@@ -258,6 +260,18 @@ static void tools_checked(void)
     EMBED_CALL(reddo2d_weights.ordered, Reddo2dWeightsCfg, .weights = &s_weights, .from = 1u, .to = 0u);
     cli_check((s_weights.bone[0] == 2u) && (s_weights.bone[1] == 1u) && weighs(0u, 1.0f, 0.0f),
               "a bone moves in the list with its weights");
+    EMBED_CALL(reddo2d_weights.bound, Reddo2dWeightsCfg, .pose_read = &s_pose, .vertices_read = &s_mesh.set,
+               .mesh_read = &s_mesh, .weights = &s_weights, .bones = s_root_bone, .count = 1u, .owner = g_view_owner);
+    EMBED_CALL(reddo2d_weights.ordered, Reddo2dWeightsCfg, .weights = &s_weights, .from = 0u, .to = 2u,
+               .bone_picks = 3ULL);
+    const int moved = (s_weights.bone[0] == 0u) && (s_weights.bone[1] == 2u) && (s_weights.bone[2] == 1u);
+    EMBED_CALL(reddo2d_weights.ordered, Reddo2dWeightsCfg, .weights = &s_weights, .from = 2u, .to = 0u,
+               .bone_picks = 6ULL);
+    cli_check(moved && (s_weights.bone[0] == 2u) && (s_weights.bone[1] == 1u) && (s_weights.bone[2] == 0u) &&
+                  weighs(0u, 1.0f, 0.0f),
+              "the selected bones move in the list together");
+    EMBED_CALL(reddo2d_weights.removed, Reddo2dWeightsCfg, .pose_read = &s_pose, .weights = &s_weights,
+               .bone_picks = 4ULL);
     EMBED_CALL(reddo2d_weights.removed, Reddo2dWeightsCfg, .pose_read = &s_pose, .weights = &s_weights,
                .bone_picks = 1ULL);
     cli_check((s_weights.bones == 1u) && (s_weights.bone[0] == 1u) && whole(),

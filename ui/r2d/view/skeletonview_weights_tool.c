@@ -6,7 +6,8 @@
 //
 // While the tool is on, Overlay fills the triangles of the mesh with the colors of its bones, each by its weight. Pies
 // draws a disc at each vertex, with a slice for the weight of each bone. The bones have the colors of the list, and a
-// ring at the pointer shows the size of the brush
+// ring at the pointer shows the size of the brush. A vertex with more bones than Influence limit has a red ring round
+// its disc
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -23,22 +24,41 @@
 // a triangle under this double area has no pixel
 #define OVERLAY_LEAST 0.0001f
 
-// 1 where the bone `bone` of the list shows its color. With Selected on, the other bones show black
-static int tool_bone_shows(const R2dSkeletonWeightsShown *weights, unsigned int bone)
+// the color of a bone that the list does not have, as another attachment of the selection has it not
+#define TOOL_BONE_DIM 0xff505050u
+
+// 1 where the list has the bone `bone` of the attachment `mesh` selected
+static int tool_bone_picked(const R2dSkeletonWeightsShown *weights, const R2dSkeletonWeightsMesh *mesh,
+                            unsigned int bone)
 {
-    return ((weights->checks & R2D_SKELETON_WEIGHTS_SELECTED) == 0u) || (((weights->picks >> bone) & 1ULL) != 0ULL);
+    const unsigned int place = mesh->place[bone];
+    return (place != 0u) && (((weights->picks >> (place - 1u)) & 1ULL) != 0ULL);
+}
+
+// 1 where the bone `bone` of the attachment `mesh` shows its color. With Selected on, the other bones show black
+static int tool_bone_shows(const R2dSkeletonWeightsShown *weights, const R2dSkeletonWeightsMesh *mesh,
+                           unsigned int bone)
+{
+    return ((weights->checks & R2D_SKELETON_WEIGHTS_SELECTED) == 0u) || tool_bone_picked(weights, mesh, bone);
+}
+
+// the color of the bone `bone` of the attachment `mesh`, that of its place in the list
+static Color tool_bone_color(const R2dSkeletonWeightsMesh *mesh, unsigned int bone)
+{
+    return (mesh->place[bone] != 0u) ? skeletonview_weights_color(mesh->place[bone] - 1u) : TOOL_BONE_DIM;
 }
 
 // the red, the green and the blue of the vertex `vertex`, each from 0 to 255: the colors of its bones by their weights
-static void overlay_color(const R2dSkeletonWeightsShown *weights, unsigned int vertex, float *color)
+static void overlay_color(const R2dSkeletonWeightsShown *weights, const R2dSkeletonWeightsMesh *mesh,
+                          unsigned int vertex, float *color)
 {
     color[0] = 0.0f;
     color[1] = 0.0f;
     color[2] = 0.0f;
-    for (unsigned int bone = 0u; bone < weights->bones; bone += 1u)
+    for (unsigned int bone = 0u; bone < mesh->table->bones; bone += 1u)
     {
-        const float weight = tool_bone_shows(weights, bone) ? weights->table->weight[vertex][bone] : 0.0f;
-        const Color own = skeletonview_weights_color(bone);
+        const float weight = tool_bone_shows(weights, mesh, bone) ? mesh->table->weight[vertex][bone] : 0.0f;
+        const Color own = tool_bone_color(mesh, bone);
         color[0] += weight * (float)RED_OF(own);
         color[1] += weight * (float)GREEN_OF(own);
         color[2] += weight * (float)BLUE_OF(own);
@@ -156,32 +176,28 @@ static void overlay_filled(const Raster *raster, const Rect *clip, const Overlay
     }
 }
 
-// the outline of the selection on show with as many vertices as the table of the weights, or NULL
-static const Reddo2dBakeOutline *tool_outline(const SkeletonviewCtx *args)
+// the outline of the attachment `mesh` on show with as many vertices as its table, or NULL
+static const Reddo2dBakeOutline *tool_outline(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh *mesh)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
     const Reddo2dBakeOutline *found = NULL;
-    if (shown->weights.table == NULL)
-    {
-        return NULL;
-    }
     for (unsigned int at = 0u; at < shown->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
-        const int own = (outline->attachment != REDDO2D_NONE) && (outline->slot == shown->shape_slot) &&
-                        (outline->type != REDDO2D_ATTACHMENT_REGION) &&
-                        (outline->count == shown->weights.table->vertices);
+        const int own = (outline->attachment != REDDO2D_NONE) && (outline->slot == mesh->slot) &&
+                        (outline->type != REDDO2D_ATTACHMENT_REGION) && (outline->count == mesh->table->vertices);
         found = own ? outline : found;
     }
     return found;
 }
 
-void skeletonview_weights_overlay_draw(const SkeletonviewCtx *args)
+// the overlay of the attachment `mesh`
+static void overlay_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh *mesh)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
-    const Reddo2dBakeOutline *const outline = tool_outline(args);
-    if ((outline == NULL) || ((shown->weights.checks & R2D_SKELETON_WEIGHTS_OVERLAY) == 0u))
+    const Reddo2dBakeOutline *const outline = tool_outline(args, mesh);
+    if (outline == NULL)
     {
         return;
     }
@@ -206,13 +222,23 @@ void skeletonview_weights_overlay_draw(const SkeletonviewCtx *args)
                 triangle.place[corner][1] =
                     (float)EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid,
                                       .place = places[(2u * vertex) + 1u], .start = laid->box.y);
-                overlay_color(&shown->weights, vertex, triangle.color[corner]);
+                overlay_color(&shown->weights, mesh, vertex, triangle.color[corner]);
             }
             if (overlay_sloped(&triangle))
             {
                 overlay_filled(raster, &clip, &triangle);
             }
         }
+    }
+}
+
+void skeletonview_weights_overlay_draw(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
+    const int fills = (weights->checks & R2D_SKELETON_WEIGHTS_OVERLAY) != 0u;
+    for (unsigned int at = 0u; fills && (at < weights->meshes); at += 1u)
+    {
+        overlay_draw(args, &weights->mesh[at]);
     }
 }
 
@@ -236,21 +262,48 @@ static void pie_turns_read(PieTurns *turns)
     }
 }
 
-// the disc of the vertex `vertex` at `x`, `y` of the raster, in the radius `radius`
-static void pie_draw(const SkeletonviewCtx *args, const PieTurns *turns, unsigned int vertex, int x, int y, int radius)
+// 1 where the vertex `vertex` has weights on more bones than Influence limit
+static int pie_over(const R2dSkeletonWeightsShown *weights, const R2dSkeletonWeightsMesh *mesh, unsigned int vertex)
 {
+    unsigned int count = 0u;
+    for (unsigned int bone = 0u; bone < mesh->table->bones; bone += 1u)
+    {
+        count += (mesh->table->weight[vertex][bone] > 0.0f) ? 1u : 0u;
+    }
+    return count > weights->limit;
+}
+
+// The disc of a vertex: the attachment and its vertex, its middle on the raster, and its radius
+typedef struct
+{
+    const R2dSkeletonWeightsMesh *mesh;
+    unsigned int vertex;
+    int x;
+    int y;
+    int radius;
+} Pie;
+
+static void pie_draw(const SkeletonviewCtx *args, const PieTurns *turns, const Pie *pie)
+{
+    const R2dSkeletonWeightsMesh *const mesh = pie->mesh;
+    const unsigned int vertex = pie->vertex;
+    const int radius = pie->radius;
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
     const Raster *const raster = args->work->raster;
     const Rect whole = {0, 0, (int)raster->width, (int)raster->height};
     const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = whole, .other = args->laid->viewport);
     const unsigned int pitch = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = raster->width);
+    // the ring round the disc keeps it apart from the overlay, and that of a problem is one pixel wider
+    const int over = pie_over(weights, mesh, vertex);
+    const Color ring = over ? args->work->palette->fail : args->work->palette->well;
+    const int inner = radius - (over ? 2 : 1);
     for (int down = -radius; down <= radius; down += 1)
     {
         for (int across = -radius; across <= radius; across += 1)
         {
             const int far = (down * down) + (across * across);
-            const int column = x + across;
-            const int row = y + down;
+            const int column = pie->x + across;
+            const int row = pie->y + down;
             const int inside = (column >= clip.x) && (column < (clip.x + clip.width)) && (row >= clip.y) &&
                                (row < (clip.y + clip.height)) && (far <= (radius * radius));
             if (!inside)
@@ -261,27 +314,27 @@ static void pie_draw(const SkeletonviewCtx *args, const PieTurns *turns, unsigne
             // the slice of a bone starts where the slices of the bones before it end
             float end = 0.0f;
             Color color = args->work->palette->well;
-            for (unsigned int bone = 0u; bone < weights->bones; bone += 1u)
+            for (unsigned int bone = 0u; bone < mesh->table->bones; bone += 1u)
             {
                 const float start = end;
-                end += weights->table->weight[vertex][bone];
-                color = ((turn >= start) && (turn < end)) ? skeletonview_weights_color(bone) : color;
+                end += mesh->table->weight[vertex][bone];
+                color = ((turn >= start) && (turn < end)) ? tool_bone_color(mesh, bone) : color;
             }
-            // the ring round the disc keeps it apart from the overlay
-            const int edge = far > ((radius - 1) * (radius - 1));
-            raster->pixels[((size_t)row * pitch) + (size_t)column] = edge ? args->work->palette->well : color;
+            const int edge = far > (inner * inner);
+            raster->pixels[((size_t)row * pitch) + (size_t)column] = edge ? ring : color;
         }
     }
 }
 
-// 1 where the vertex `vertex` shows its disc. With Selected on, that is a selected vertex, or one with a weight on a
-// selected bone
-static int pie_shows(const R2dSkeletonWeightsShown *weights, unsigned int vertex, int lit)
+// 1 where the vertex `vertex` shows its disc. With Selected on, that is a selected vertex, one with a weight on a
+// selected bone, or one past Influence limit
+static int pie_shows(const R2dSkeletonWeightsShown *weights, const R2dSkeletonWeightsMesh *mesh, unsigned int vertex,
+                     int lit)
 {
-    int shows = lit || ((weights->checks & R2D_SKELETON_WEIGHTS_SELECTED) == 0u);
-    for (unsigned int bone = 0u; !shows && (bone < weights->bones); bone += 1u)
+    int shows = lit || ((weights->checks & R2D_SKELETON_WEIGHTS_SELECTED) == 0u) || pie_over(weights, mesh, vertex);
+    for (unsigned int bone = 0u; !shows && (bone < mesh->table->bones); bone += 1u)
     {
-        shows = (((weights->picks >> bone) & 1ULL) != 0ULL) && (weights->table->weight[vertex][bone] > 0.0f);
+        shows = tool_bone_picked(weights, mesh, bone) && (mesh->table->weight[vertex][bone] > 0.0f);
     }
     return shows;
 }
@@ -299,25 +352,27 @@ static void brush_draw(const SkeletonviewCtx *args)
     skeletonview_ring_draw(args, weights->pointer, inner, args->work->palette->text_3);
 }
 
-void skeletonview_weights_pies_draw(const SkeletonviewCtx *args)
+// the discs of the vertices of the attachment `mesh`
+static void pies_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh *mesh)
 {
     const R2dSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
-    const Reddo2dBakeOutline *const outline = tool_outline(args);
+    const Reddo2dBakeOutline *const outline = tool_outline(args, mesh);
     if (outline == NULL)
     {
         return;
     }
+    // the selected vertices are those of the first attachment
+    const int lead = mesh == shown->weights.mesh;
     const int own = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = PIE_RADIUS);
     const int large = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = PIE_RADIUS_LIT);
     PieTurns turns = {.radius = (large < PIE_RADIUS_MOST) ? large : PIE_RADIUS_MOST};
     pie_turns_read(&turns);
     const float *const places = shown->outline_places + (2u * outline->first);
-    const int pies = (shown->weights.checks & R2D_SKELETON_WEIGHTS_PIES) != 0u;
-    for (unsigned int vertex = 0u; pies && (vertex < outline->count); vertex += 1u)
+    for (unsigned int vertex = 0u; vertex < outline->count; vertex += 1u)
     {
-        const int lit = R2D_SKELETONVIEW_VERTEX_BIT(shown->vertex_picks, vertex);
-        if (!pie_shows(&shown->weights, vertex, lit))
+        const int lit = lead && R2D_SKELETONVIEW_VERTEX_BIT(shown->vertex_picks, vertex);
+        if (!pie_shows(&shown->weights, mesh, vertex, lit))
         {
             continue;
         }
@@ -325,7 +380,22 @@ void skeletonview_weights_pies_draw(const SkeletonviewCtx *args)
                                  .start = laid->box.x);
         const int y = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid,
                                  .place = places[(2u * vertex) + 1u], .start = laid->box.y);
-        pie_draw(args, &turns, vertex, x, y, (lit || (own > turns.radius)) ? turns.radius : own);
+        const Pie pie = {mesh, vertex, x, y, (lit || (own > turns.radius)) ? turns.radius : own};
+        pie_draw(args, &turns, &pie);
+    }
+}
+
+void skeletonview_weights_pies_draw(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
+    if (weights->meshes == 0u)
+    {
+        return;
+    }
+    const int pies = (weights->checks & R2D_SKELETON_WEIGHTS_PIES) != 0u;
+    for (unsigned int at = 0u; pies && (at < weights->meshes); at += 1u)
+    {
+        pies_draw(args, &weights->mesh[at]);
     }
     brush_draw(args);
 }
@@ -335,7 +405,8 @@ unsigned int skeletonview_weights_tool_press(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = work, .laid = args->laid);
     EMBED_CALL(r2d_skeleton_weights.begun, R2dSkeletonEditorCfg, .key = args->shown->key, .x = place.x, .y = place.y,
-               .grip = place.grip, .adds = (work->mods & MOD_CONTROL) != 0u, .flips = (work->mods & MOD_ALT) != 0u);
+               .grip = place.grip, .adds = (work->mods & MOD_CONTROL) != 0u, .flips = (work->mods & MOD_ALT) != 0u,
+               .keep = ((work->mods & MOD_SHIFT) != 0u) ? REDDO2D_EDIT_ANGLE : 0u);
     return WORK_TAKEN;
 }
 
@@ -347,8 +418,9 @@ unsigned int skeletonview_weights_stroked(const SkeletonviewCtx *args)
     }
     const SkeletonviewPlace place =
         EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args->work, .laid = args->laid);
-    const unsigned int stroked = EMBED_CALL(r2d_skeleton_weights.stroked, R2dSkeletonEditorCfg, .key = args->shown->key,
-                                            .x = place.x, .y = place.y);
+    const unsigned int stroked =
+        EMBED_CALL(r2d_skeleton_weights.stroked, R2dSkeletonEditorCfg, .key = args->shown->key, .x = place.x,
+                   .y = place.y, .keep = ((args->work->mods & MOD_SHIFT) != 0u) ? REDDO2D_EDIT_ANGLE : 0u);
     if (stroked == R2D_SKELETON_WEIGHTS_BOXES)
     {
         // the box takes this move and the next ones

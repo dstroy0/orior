@@ -95,7 +95,8 @@ int reddo2d_weights_pasted(const Reddo2dWeightsCfg *args);
 // Update of Spine: each vertex takes its place on the axes of each bone as the pose `pose_read` has them. No vertex
 // moves in that pose
 void reddo2d_weights_updated(const Reddo2dWeightsCfg *args);
-// the bone `from` of the list moved to the place `to`
+// The bone `from` of the list moved to the place `to`. Where the bits `bone_picks` have that bone, each bone of the
+// bits goes there with it, in the order of the list
 void reddo2d_weights_ordered(const Reddo2dWeightsCfg *args);
 // The vertices of `vertices_read` with the weights `weights_read` into `vertices_out`. A vertex takes its
 // REDDO2D_VERTEX_BONES greatest weights. With no bone in the list, the vertices have no weights and stay at their world

@@ -402,6 +402,22 @@ void reddo2d_weights_removed(const Reddo2dWeightsCfg *args)
     }
 }
 
+// The bones of the bits `moves` after the first `count` places of `order`. The new count
+static unsigned int weights_moves_put(unsigned long long moves, unsigned int bones, unsigned int *order,
+                                      unsigned int count)
+{
+    unsigned int put = count;
+    for (unsigned int at = 0u; at < bones; at += 1u)
+    {
+        if (weights_has(moves, at))
+        {
+            order[put] = at;
+            put += 1u;
+        }
+    }
+    return put;
+}
+
 void reddo2d_weights_ordered(const Reddo2dWeightsCfg *args)
 {
     Reddo2dEditWeights *const weights = args->weights;
@@ -409,13 +425,22 @@ void reddo2d_weights_ordered(const Reddo2dWeightsCfg *args)
     {
         return;
     }
+    const unsigned long long own = 1ULL << args->from;
+    const unsigned long long moves = ((args->bone_picks & own) != 0ULL) ? args->bone_picks : own;
+    const int down = args->from < args->to;
     unsigned int order[REDDO2D_BOUND_BONES];
+    unsigned int count = 0u;
     for (unsigned int at = 0u; at < weights->bones; at += 1u)
     {
-        // the bones between the two places go one place toward the place that the bone leaves
-        const int after = (args->from < args->to) && (at >= args->from) && (at < args->to);
-        const int before = (args->from > args->to) && (at > args->to) && (at <= args->from);
-        order[at] = (at == args->to) ? args->from : (after ? (at + 1u) : (before ? (at - 1u) : at));
+        // on the way down the bones go after the bone at the place, and on the way up before it
+        const int here = at == args->to;
+        count = (here && !down) ? weights_moves_put(moves, weights->bones, order, count) : count;
+        if (!weights_has(moves, at))
+        {
+            order[count] = at;
+            count += 1u;
+        }
+        count = (here && down) ? weights_moves_put(moves, weights->bones, order, count) : count;
     }
     weights_arranged(weights, order, weights->bones);
 }
