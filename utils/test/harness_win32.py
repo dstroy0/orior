@@ -866,6 +866,22 @@ def window_moved(handle, left, top):
         user32.ShowWindow(handle, SW_SHOWMAXIMIZED)
 
 
+def left_clear(rect, area):
+    """The left edge for a window at `rect` on the display area `area` that keeps it off the person's pointer. It is the
+    window's own left edge where the pointer is not over the window. Else it is the side of the area that the pointer is
+    not on. The own edge stays where no side has the room. The pointer does not move."""
+    point = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(point))
+    left, top, right, bottom = rect
+    if not (left <= point.x < right and top <= point.y < bottom):
+        return left
+    width = right - left
+    for side in (area[0], area[2] - width):
+        if side >= area[0] and side + width <= area[2] and not side <= point.x < side + width:
+            return side
+    return left
+
+
 def window_topmost(handle):
     """The window put above every other window, and it stays above them until it ends. The window that has the focus
     keeps it."""

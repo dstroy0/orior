@@ -147,7 +147,9 @@ def windows_ended():
 def window_placed(process_id, display, titled=True):
     """The process's window waited for and moved onto the display's working area. It stays above every other window
     there, the telemetry's windows too. The window of a started tab has its own title; with `titled` 0 the place
-    takes any title, as r2d's title is the name of its file. True once it is there."""
+    takes any title, as r2d's title is the name of its file. A window under the person's pointer goes to the side of the
+    display that the pointer is not on, where one has the room. Else the moves of that pointer join the moves that the
+    harness posts. True once it is there."""
     win = screen()
     display = display or display_numbered(1)
     areas = win.displays()
@@ -164,11 +166,12 @@ def window_placed(process_id, display, titled=True):
         rect = win.window_rect(handle)
         centre_x = (rect[0] + rect[2]) // 2
         centre_y = (rect[1] + rect[3]) // 2
-        if left <= centre_x < right and top <= centre_y < bottom:
+        clear = win.left_clear(rect, areas[display])
+        if left <= centre_x < right and top <= centre_y < bottom and clear == rect[0]:
             win.window_topmost(handle)
             print("window %d on %s at %d,%d" % (process_id, display, rect[0], rect[1]))
             return True
-        win.window_moved(handle, left, top)
+        win.window_moved(handle, clear if left <= centre_x < right else left, top)
     print("the window of %d did not show on %s" % (process_id, display))
     return False
 
