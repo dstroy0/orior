@@ -23,6 +23,8 @@ int cli_view_opens_command(const CliViewCommandsCfg *args);
 const CliViewOpen *cli_view_opens_taken(void);
 // The file `path` left for the view to open, with no place in it. 1, or 0 where the path is too long
 int cli_view_opens_file(const char *path);
+// The same with the cursor at `place`
+int cli_view_opens_place(const char *path, const Position *place);
 // The file taken last did not open. A step to a problem goes on to the next problem, whose file is then the one to open
 void cli_view_opens_failed(void);
 

@@ -17,6 +17,7 @@
 #include "../editor/quick.h"
 #include "../machine/settings_sync.h"
 #include "../preview/latex_export.h"
+#include "../scripts/scripts.h"
 
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/command_line/command_line_base.h"
@@ -24,9 +25,11 @@
 #include "../../../../includes/editor/view.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers.h"
 #include "../../../../includes/system_calls/system_calls.h"
 #include "../../../../includes/terminal/terminal_tabs.h"
+#include "../../../../includes/text/text.h"
 
 // what the commands ask of the window
 static unsigned int s_wish;
@@ -200,17 +203,7 @@ static int profile_opened(const CliViewCommandsCfg *args)
     {
         return tool_refused("profile.file-outside");
     }
-    // the open of a file reads a colon and the line from 1 as its place
-    char place[PATH_MAX_LEN];
-    VerbaLinea placed = {place, sizeof(place), 0ULL};
-    mmgr_line_put(&placed, row.path);
-    mmgr_line_ch(&placed, ':');
-    mmgr_line_decimal(&placed, (unsigned long long)row.line + 1ULL, 1u);
-    if (mmgr_line_finish(&placed) == 0ULL)
-    {
-        return tool_refused("view-files.path-longer-than-path");
-    }
-    return cli_view_opens_file(place);
+    return cli_view_opens_place(row.path, &(Position){row.line, 0ULL});
 }
 
 // the graph of the profile on one function, one step out, or whole again
@@ -260,6 +253,100 @@ static int program_menus(const CliViewCommandsCfg *args)
     return (EMBED_CALL(reader_menus.file, ReaderMenusCfg, .path_out = path, .err_msg = &err_msg) &&
             EMBED_CALL(path_err_msg_name_internal.home_reveal, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg)) ||
            tool_refused_why(&err_msg, why);
+}
+
+// The bound of the pool, in mebibytes, saved for the next start. A word that is no number inside the bounds is a refusal
+static int program_budget(const CliViewCommandsCfg *args)
+{
+    const char *const word = args->words[0];
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
+    const unsigned long long mib =
+        text_text_number(&(TextAtSizeCfg){.text = word, .at = 0ULL, .size = size, .end = &end});
+    char text[ERR_MSG_MAX_LEN];
+    VerbaLinea said = {text, sizeof(text), 0ULL};
+    const int inside =
+        (size != 0ULL) && (end == size) && (mib >= POOL_BUDGET_LEAST_MIB) && (mib <= POOL_BUDGET_MOST_MIB);
+    if (!inside)
+    {
+        command_line_message_put(
+            &(MessageCfg){.id = "view.memory-budget-bounds",
+                          .out = &said,
+                          .number_names = (const char *const[]){"u", "u2"},
+                          .numbers = (const unsigned long long[]){POOL_BUDGET_LEAST_MIB, POOL_BUDGET_MOST_MIB},
+                          .number_count = 2u});
+        (void)mmgr_line_finish(&said);
+        notice_post(&(NoticesCfg){.text = text, .failed = 1});
+        return 0;
+    }
+    char value[24];
+    VerbaLinea number = {value, sizeof(value), 0ULL};
+    mmgr_line_decimal(&number, mib, 1u);
+    (void)mmgr_line_finish(&number);
+    EMBED_CALL(cli_view_settings.save, CliViewSettingsCfg, .key = POOL_BUDGET_KEY, .value = value);
+    command_line_message_put(&(MessageCfg){.id = "view.memory-budget-set",
+                                           .out = &said,
+                                           .number_names = (const char *const[]){"u"},
+                                           .numbers = (const unsigned long long[]){mib},
+                                           .number_count = 1u});
+    mmgr_line_put(&said, command_line_message("debug-pane-commands.next-start"));
+    (void)mmgr_line_finish(&said);
+    notice_post(&(NoticesCfg){.text = text});
+    return 1;
+}
+
+// the plugins that a notice names at most
+#define PROGRAM_SLOW_PLUGINS_NAMED 5u
+
+// A notice of the plugins that took the most time. It gives the time, the asks and the longest ask of each
+static int program_slow_plugins(const CliViewCommandsCfg *args)
+{
+    (void)args;
+    const unsigned long long bytes = (unsigned long long)CLI_SCRIPTS_TIMED * sizeof(CliScriptsTimed);
+    // Explicit cast reads the temporary cell as the records of time
+    CliScriptsTimed *const timed = (CliScriptsTimed *)g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
+    unsigned long long untimed = 0ULL;
+    const unsigned int count =
+        (timed != NULL) ? EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = timed, .untimed_out = &untimed)
+                        : 0u;
+    char text[ERR_MSG_MAX_LEN];
+    VerbaLinea said = {text, sizeof(text), 0ULL};
+    mmgr_line_put(&said, command_line_message((count != 0u) ? "view.slow-plugins" : "view.slow-plugins-none"));
+    const unsigned int named = (count < PROGRAM_SLOW_PLUGINS_NAMED) ? count : PROGRAM_SLOW_PLUGINS_NAMED;
+    for (unsigned int at = 0u; at < named; at += 1u)
+    {
+        mmgr_line_put(&said, (at != 0u) ? "; " : "");
+        command_line_message_put(&(MessageCfg){
+            .id = "view.slow-plugin",
+            .out = &said,
+            .names = (const char *const[]){"id"},
+            .values = (const char *const[]){timed[at].id},
+            .count = 1u,
+            .number_names = (const char *const[]){"spent", "asks", "most"},
+            .numbers = (const unsigned long long[]){timed[at].spent_ms, timed[at].asks, timed[at].most_ms},
+            .number_count = 3u});
+    }
+    if (count > named)
+    {
+        command_line_message_put(
+            &(MessageCfg){.id = "view.slow-plugins-more",
+                          .out = &said,
+                          .number_names = (const char *const[]){"count"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(count - named)},
+                          .number_count = 1u});
+    }
+    if (untimed != 0ULL)
+    {
+        command_line_message_put(&(MessageCfg){.id = "view.slow-plugins-untimed",
+                                               .out = &said,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){untimed},
+                                               .number_count = 1u});
+    }
+    g_platform_guard->buf_release(timed, g_view_owner);
+    (void)mmgr_line_finish(&said);
+    notice_post(&(NoticesCfg){.text = text});
+    return 1;
 }
 
 // The language servers that serve no open view stopped, and a notice with how many. The paths of the views are in one
@@ -344,6 +431,7 @@ int cli_tool_commands_command(const CliViewCommandsCfg *args)
         {"container-terminal", 1u, containers_terminal},
         {"containers-read", 0u, containers_read},
         {"containers-type", 1u, containers_type},
+        {"find-slow-plugin", 0u, program_slow_plugins},
         {"menus-and-toolbar", 0u, program_menus},
         {"profile", 0u, profile_started},
         {"profile-open", 1u, profile_opened},
@@ -353,6 +441,7 @@ int cli_tool_commands_command(const CliViewCommandsCfg *args)
         {"profile-zoom-out", 0u, profile_zoomed},
         {"servers-stop-idle", 0u, program_servers},
         {"stop-profile", 0u, profile_stopped},
+        {POOL_BUDGET_KEY, 1u, program_budget},
         {CLI_SYNC_PLACE_KEY, 1u, program_sync_place},
     };
     for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)

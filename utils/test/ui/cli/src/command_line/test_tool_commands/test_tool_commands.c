@@ -24,6 +24,7 @@
 #include "ui/cli/src/deploy/containers_pane.h"
 #include "ui/cli/src/editor/quick.h"
 #include "ui/cli/src/preview/latex_export.h"
+#include "ui/cli/src/scripts/scripts.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----
@@ -257,6 +258,26 @@ static const CliProjectCommandsNs s_test_project = {.remote = remote_given};
 static const CliViewSettingsNs s_test_settings = {.save = setting_given};
 static const ReaderMenusNs s_test_menus = {.file = menus_file_given};
 static const PathErrMsgNameNs s_test_reveal = {.home_reveal = reveal_given};
+// the count of the plugins that took time
+static unsigned int s_slow;
+
+static unsigned int timed_given(const CliScriptsCfg *args)
+{
+    for (unsigned int at = 0u; at < s_slow; at += 1u)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->timed_out[at].id, .src = "tex", .cap = NAME_MAX_LEN});
+        args->timed_out[at].spent_ms = 30ULL;
+        args->timed_out[at].asks = 2ULL;
+        args->timed_out[at].most_ms = 20ULL;
+    }
+    *args->untimed_out = 0ULL;
+    return s_slow;
+}
+
+static const struct
+{
+    unsigned int (*timed)(const CliScriptsCfg *args);
+} s_test_scripts = {timed_given};
 static const CliQuickNs s_test_quick = {.open = quick_given};
 static const CliLatexExportNs s_test_latex = {.command = latex_given};
 static const CliDbPaneTreeNs s_test_database = {.command = database_given};
@@ -274,6 +295,7 @@ static const CliDbPaneTreeNs s_test_database = {.command = database_given};
 #define path_err_msg_name_internal s_test_reveal
 #define servers_stop_idle stop_idle_given
 #define cli_quick s_test_quick
+#define cli_scripts s_test_scripts
 #define cli_latex_export s_test_latex
 #define cli_db_pane_tree s_test_database
 #include "ui/cli/src/command_line/tool_commands.c"
@@ -290,6 +312,7 @@ static const CliDbPaneTreeNs s_test_database = {.command = database_given};
 #undef path_err_msg_name_internal
 #undef servers_stop_idle
 #undef cli_quick
+#undef cli_scripts
 #undef cli_latex_export
 #undef cli_db_pane_tree
 
@@ -316,6 +339,7 @@ void setUp(void)
     s_profiling = 0;
     s_placed = 1;
     s_paths = 99u;
+    s_slow = 0u;
     s_path_last[0] = '\0';
     s_calls[0] = '\0';
     s_notice[0] = '\0';
@@ -456,7 +480,9 @@ void test_a_function_of_the_profile_waits_for_the_view_at_its_line(void)
     TEST_ASSERT_EQUAL_INT(1, ran("profile-open", "f", NULL));
     const CliViewOpen *const open = cli_view_opens_taken();
     TEST_ASSERT_NOT_NULL(open);
-    TEST_ASSERT_EQUAL_STRING("a.py:5", open->path);
+    TEST_ASSERT_EQUAL_STRING("a.py", open->path);
+    TEST_ASSERT_TRUE(open->placed);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, open->place.line);
     s_placed = 0;
     TEST_ASSERT_EQUAL_INT(0, ran("profile-open", "f", NULL));
     said("profile.file-outside");
@@ -489,6 +515,26 @@ void test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open(void)
     s_takes = 0;
     TEST_ASSERT_EQUAL_INT(0, ran("menus-and-toolbar", NULL, NULL));
     TEST_ASSERT_EQUAL_STRING("refused", s_notice);
+}
+
+void test_the_memory_budget_saves_a_number_inside_its_bounds(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("memory-budget", "500", NULL));
+    TEST_ASSERT_EQUAL_STRING(" memory-budget-500", s_calls);
+    TEST_ASSERT_TRUE(s_notice[0] != '\0');
+    TEST_ASSERT_EQUAL_INT(0, ran("memory-budget", "12", NULL));
+    TEST_ASSERT_EQUAL_INT(0, ran("memory-budget", "500x", NULL));
+    TEST_ASSERT_EQUAL_INT(1, ran("memory-budget", NULL, NULL));
+    TEST_ASSERT_EQUAL_STRING(" memory-budget-500 ask-memory-budget", s_calls);
+}
+
+void test_the_plugins_that_took_the_most_time_are_in_a_notice(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, ran("find-slow-plugin", NULL, NULL));
+    said("view.slow-plugins-none");
+    s_slow = 7u;
+    TEST_ASSERT_EQUAL_INT(1, ran("find-slow-plugin", NULL, NULL));
+    CLI_TEST_ASSERT_CONTAINS("tex", s_notice);
 }
 
 void test_the_servers_of_no_open_view_stop(void)

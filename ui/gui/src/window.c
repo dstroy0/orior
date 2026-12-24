@@ -264,8 +264,6 @@ static void window_file_reread(void *context, const char *path);
 static int window_place_go(const GuiWindowCtx *args);
 static void window_file_open(const GuiWindowCtx *args);
 static void window_pane_opened(const GuiWindowCtx *args);
-static int window_comments_is(const GuiWindowCtx *args);
-static int window_comments_run(const GuiWindowCtx *args);
 // The pull request's comments taken as their job ends. A failure goes to a notice
 static void window_comments_step(const GuiWindowCtx *args);
 static void window_tool_toggle(const GuiWindowCtx *args);
@@ -2670,13 +2668,6 @@ static int window_command_run(const GuiWindowCtx *args)
                          .count = args->count);
         window->pending = 1;
     }
-    else if (EMBED_CALL(window_comments_is, GuiWindowCtx, .name = name))
-    {
-        // a command of the Review popup on a review comment by its id
-        ran = EMBED_CALL(window_comments_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                         .count = args->count);
-        window->pending = 1;
-    }
     else if (EMBED_CALL(window_split_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                         .count = args->count))
     {
@@ -3073,79 +3064,6 @@ static void window_quick_chosen(const GuiWindowCtx *args)
     }
 }
 
-// The commands of the Review popup, each on a review comment by its id. Open opens the comment's
-// file at the line where it sits. Show Changes shows the file's changes. Resolve resolves the comment or opens it
-// again, Delete deletes it, and Copy Comment puts its body on the clipboard. An id of `P` and a number names a comment
-// of the pull request (forge_comments.h). The step takes the pull request's list as its job ends
-
-// the commands of the Review popup, in the order of their acts
-static const char *const s_comment_commands[5] = {"comment-open", "comment-changes", "comment-resolve",
-                                                  "comment-delete", "comment-copy"};
-
-static int window_comments_is(const GuiWindowCtx *args)
-{
-    return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_comment_commands,
-                      .count = sizeof(s_comment_commands) / sizeof(s_comment_commands[0]));
-}
-
-// The command `name` on the comment of the pull request whose id is the first of `words`. A resolve and a delete run
-// in a job of the forge's list, and the list comes again as the job ends. A failure goes to a notice
-EMBED_INLINE int window_comments_forge_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const char *const id = args->words[0];
-    static CliForgeComment s_comment;
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_forge_comments.find, CliForgeCommentsCfg, .id = id, .comment_out = &s_comment))
-    {
-        command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
-                                               .out = &err_msg,
-                                               .names = (const char *const[]){"id"},
-                                               .values = (const char *const[]){id},
-                                               .count = 1u});
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : id, .failed = 1});
-        return 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-open"))
-    {
-        const Position place = {(s_comment.line != 0ULL) ? s_comment.line - 1ULL : 0ULL, 0ULL};
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = s_comment.path, .place = &place);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-changes"))
-    {
-        const char *const words[1] = {s_comment.path};
-        return EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = "show-changes", .words = words,
-                          .count = 1u);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-copy"))
-    {
-        EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = s_comment.text);
-        notice_post(&(NoticesCfg){.text = command_line_message("review-comments.copied")});
-        return 1;
-    }
-    int started = 0;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-resolve"))
-    {
-        // `done` resolves its thread and `open` opens it again, and no word turns it over
-        const char *const word = (args->count > 1u) ? args->words[1] : "";
-        const int done = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "done");
-        const int open = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "open");
-        started = EMBED_CALL(cli_forge_comments.resolve, CliForgeCommentsCfg, .id = id,
-                             .done = done || (!open && !s_comment.done), .err_msg = &err_msg);
-    }
-    else
-    {
-        started = EMBED_CALL(cli_forge_comments.remove, CliForgeCommentsCfg, .id = id, .err_msg = &err_msg);
-    }
-    if (!started && (mmgr_line_finish(&err_msg) != 0ULL))
-    {
-        notice_post(&(NoticesCfg){.text = why, .failed = 1});
-    }
-    return started;
-}
-
 static void window_comments_step(const GuiWindowCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
@@ -3159,66 +3077,6 @@ static void window_comments_step(const GuiWindowCtx *args)
         notice_post(&(NoticesCfg){.text = why, .failed = 1});
     }
     args->window->pending = 1;
-}
-
-static int window_comments_run(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    if (args->count == 0u)
-    {
-        // the comment's id comes first, and a person gives it where the call has none
-        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name);
-    }
-    const char *const id = args->words[0];
-    if (id[0] == 'P')
-    {
-        return EMBED_CALL(window_comments_forge_run, GuiWindowCtx, .window = window, .name = args->name,
-                          .words = args->words, .count = args->count);
-    }
-    const unsigned int at = EMBED_CALL(cli_comments.find, CliCommentsCfg, .id = id);
-    CliComment comment;
-    if ((at == CLI_COMMENTS_NONE) || !EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = at, .comment_out = &comment))
-    {
-        char said[ERR_MSG_MAX_LEN];
-        VerbaLinea line = {said, sizeof(said), 0ULL};
-        command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
-                                               .out = &line,
-                                               .names = (const char *const[]){"id"},
-                                               .values = (const char *const[]){id},
-                                               .count = 1u});
-        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : id, .failed = 1});
-        return 0;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-open"))
-    {
-        unsigned int line = comment.line;
-        (void)EMBED_CALL(cli_comments.anchored, CliCommentsCfg, .root = command_line_root(), .at = at,
-                         .line_out = &line);
-        const Position place = {line, 0ULL};
-        EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = comment.path, .place = &place);
-        return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-changes"))
-    {
-        const char *const words[1] = {comment.path};
-        return EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = "show-changes", .words = words,
-                          .count = 1u);
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-resolve"))
-    {
-        // `done` resolves it and `open` opens it again, and no word turns it over
-        const char *const word = (args->count > 1u) ? args->words[1] : "";
-        const int done = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "done");
-        const int open = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "open");
-        return EMBED_CALL(cli_comments.resolve, CliCommentsCfg, .id = id, .done = done || (!open && !comment.done));
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-delete"))
-    {
-        return EMBED_CALL(cli_comments.remove, CliCommentsCfg, .id = id);
-    }
-    EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = comment.body);
-    notice_post(&(NoticesCfg){.text = command_line_message("review-comments.copied")});
-    return 1;
 }
 
 // The dialog's system window on the view's thread. It holds the dialog's raster and lattice, and
@@ -9130,108 +8988,9 @@ static void window_hints_want(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 static int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {POOL_BUDGET_KEY, "find-slow-plugin", GUI_WINDOW_SCHEME_KEY};
+    static const char *const s_view_switches[] = {GUI_WINDOW_SCHEME_KEY};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
-}
-
-// View, Memory Budget. The window's pool takes the MiB of the first word at the next start, and the setting holds them.
-// With no word, the window asks for one. A number past the bounds is a refusal that names the bounds
-static int window_budget_run(const GuiWindowCtx *args)
-{
-    if (args->count == 0u)
-    {
-        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = args->window, .name = args->name);
-    }
-    const char *const word = args->words[0];
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
-    unsigned long long end = 0ULL;
-    const unsigned long long mib =
-        text_text_number(&(TextAtSizeCfg){.text = word, .at = 0ULL, .size = size, .end = &end});
-    char text[ERR_MSG_MAX_LEN];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
-    const int inside =
-        (size != 0ULL) && (end == size) && (mib >= POOL_BUDGET_LEAST_MIB) && (mib <= POOL_BUDGET_MOST_MIB);
-    if (!inside)
-    {
-        command_line_message_put(
-            &(MessageCfg){.id = "view.memory-budget-bounds",
-                          .out = &said,
-                          .number_names = (const char *const[]){"u", "u2"},
-                          .numbers = (const unsigned long long[]){POOL_BUDGET_LEAST_MIB, POOL_BUDGET_MOST_MIB},
-                          .number_count = 2u});
-        (void)mmgr_line_finish(&said);
-        notice_post(&(NoticesCfg){.text = text, .failed = 1});
-        return 1;
-    }
-    char value[24];
-    VerbaLinea number = {value, sizeof(value), 0ULL};
-    mmgr_line_decimal(&number, mib, 1u);
-    (void)mmgr_line_finish(&number);
-    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = POOL_BUDGET_KEY, .value = value);
-    command_line_message_put(&(MessageCfg){.id = "view.memory-budget-set",
-                                           .out = &said,
-                                           .number_names = (const char *const[]){"u"},
-                                           .numbers = (const unsigned long long[]){mib},
-                                           .number_count = 1u});
-    mmgr_line_put(&said, command_line_message("debug-pane-commands.next-start"));
-    (void)mmgr_line_finish(&said);
-    notice_post(&(NoticesCfg){.text = text});
-    return 1;
-}
-
-// the most plugins that the notice of Find the Slow Plugin names
-#define WINDOW_SLOW_PLUGINS_NAMED 5u
-
-// View, Find the Slow Plugin. A notice names the plugins whose code took the most milliseconds since orior started,
-// slowest first. The records go on a temporary cell, which the call gives back before it returns
-static int window_slow_plugins_run(void)
-{
-    const unsigned long long bytes = (unsigned long long)CLI_SCRIPTS_TIMED * sizeof(CliScriptsTimed);
-    // Explicit cast reads the temporary cell as the records of time
-    CliScriptsTimed *const timed = (CliScriptsTimed *)g_platform_guard->temporary_buf_alloc(bytes, g_view_owner);
-    unsigned long long untimed = 0ULL;
-    const unsigned int count =
-        (timed != NULL) ? EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = timed, .untimed_out = &untimed)
-                        : 0u;
-    char text[ERR_MSG_MAX_LEN];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&said, command_line_message((count != 0u) ? "view.slow-plugins" : "view.slow-plugins-none"));
-    const unsigned int named = (count < WINDOW_SLOW_PLUGINS_NAMED) ? count : WINDOW_SLOW_PLUGINS_NAMED;
-    for (unsigned int at = 0u; at < named; at += 1u)
-    {
-        mmgr_line_put(&said, (at != 0u) ? "; " : "");
-        command_line_message_put(&(MessageCfg){
-            .id = "view.slow-plugin",
-            .out = &said,
-            .names = (const char *const[]){"id"},
-            .values = (const char *const[]){timed[at].id},
-            .count = 1u,
-            .number_names = (const char *const[]){"spent", "asks", "most"},
-            .numbers = (const unsigned long long[]){timed[at].spent_ms, timed[at].asks, timed[at].most_ms},
-            .number_count = 3u});
-    }
-    if (count > named)
-    {
-        command_line_message_put(
-            &(MessageCfg){.id = "view.slow-plugins-more",
-                          .out = &said,
-                          .number_names = (const char *const[]){"count"},
-                          .numbers = (const unsigned long long[]){(unsigned long long)(count - named)},
-                          .number_count = 1u});
-    }
-    if (untimed != 0ULL)
-    {
-        command_line_message_put(&(MessageCfg){.id = "view.slow-plugins-untimed",
-                                               .out = &said,
-                                               .number_names = (const char *const[]){"count"},
-                                               .numbers = (const unsigned long long[]){untimed},
-                                               .number_count = 1u});
-    }
-    g_platform_guard->buf_release(timed, g_view_owner);
-    (void)mmgr_line_finish(&said);
-    notice_post(&(NoticesCfg){.text = text});
-    return 1;
 }
 
 // the View menu's commands with their `words`, `count` of them: 1 where one ran, 0 where `name` is none of them
@@ -9258,15 +9017,6 @@ static int window_view_run(const GuiWindowCtx *args)
                          .value = "false");
         EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
         return 1;
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-slow-plugin"))
-    {
-        return window_slow_plugins_run();
-    }
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = POOL_BUDGET_KEY))
-    {
-        return EMBED_CALL(window_budget_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
-                          .count = args->count);
     }
     return 0;
 }

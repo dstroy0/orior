@@ -20,6 +20,7 @@
 #include "ui/cli/src/deploy/containers_pane.h"
 #include "ui/cli/src/editor/quick.h"
 #include "ui/cli/src/preview/latex_export.h"
+#include "ui/cli/src/scripts/scripts.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -33,6 +34,8 @@ extern void test_a_profile_stops_only_where_one_runs(void);
 extern void test_a_function_of_the_profile_waits_for_the_view_at_its_line(void);
 extern void test_the_graph_of_the_profile_zooms_in_and_out(void);
 extern void test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open(void);
+extern void test_the_memory_budget_saves_a_number_inside_its_bounds(void);
+extern void test_the_plugins_that_took_the_most_time_are_in_a_notice(void);
 extern void test_the_servers_of_no_open_view_stop(void);
 extern void test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have(void);
 
@@ -122,6 +125,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_memory_budget_saves_a_number_inside_its_bounds");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_plugins_that_took_the_most_time_are_in_a_notice");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_servers_of_no_open_view_stop");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have");
@@ -132,17 +139,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_tool_commands/test_tool_commands.c");
-  run_test(test_the_containers_read_and_change_their_kind_with_the_pane_at_the_foot, "test_the_containers_read_and_change_their_kind_with_the_pane_at_the_foot", 367);
-  run_test(test_a_container_starts_and_stops_and_one_that_is_busy_says_so, "test_a_container_starts_and_stops_and_one_that_is_busy_says_so", 382);
-  run_test(test_the_logs_and_the_programs_of_a_container_run_in_a_tab_of_the_terminal, "test_the_logs_and_the_programs_of_a_container_run_in_a_tab_of_the_terminal", 397);
-  run_test(test_a_folder_of_a_container_opens_as_a_far_tree, "test_a_folder_of_a_container_opens_as_a_far_tree", 415);
-  run_test(test_a_python_file_on_display_profiles_here_or_on_a_far_machine, "test_a_python_file_on_display_profiles_here_or_on_a_far_machine", 427);
-  run_test(test_a_profile_stops_only_where_one_runs, "test_a_profile_stops_only_where_one_runs", 445);
-  run_test(test_a_function_of_the_profile_waits_for_the_view_at_its_line, "test_a_function_of_the_profile_waits_for_the_view_at_its_line", 454);
-  run_test(test_the_graph_of_the_profile_zooms_in_and_out, "test_the_graph_of_the_profile_zooms_in_and_out", 469);
-  run_test(test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open, "test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open", 483);
-  run_test(test_the_servers_of_no_open_view_stop, "test_the_servers_of_no_open_view_stop", 494);
-  run_test(test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have, "test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have", 506);
+  run_test(test_the_containers_read_and_change_their_kind_with_the_pane_at_the_foot, "test_the_containers_read_and_change_their_kind_with_the_pane_at_the_foot", 391);
+  run_test(test_a_container_starts_and_stops_and_one_that_is_busy_says_so, "test_a_container_starts_and_stops_and_one_that_is_busy_says_so", 406);
+  run_test(test_the_logs_and_the_programs_of_a_container_run_in_a_tab_of_the_terminal, "test_the_logs_and_the_programs_of_a_container_run_in_a_tab_of_the_terminal", 421);
+  run_test(test_a_folder_of_a_container_opens_as_a_far_tree, "test_a_folder_of_a_container_opens_as_a_far_tree", 439);
+  run_test(test_a_python_file_on_display_profiles_here_or_on_a_far_machine, "test_a_python_file_on_display_profiles_here_or_on_a_far_machine", 451);
+  run_test(test_a_profile_stops_only_where_one_runs, "test_a_profile_stops_only_where_one_runs", 469);
+  run_test(test_a_function_of_the_profile_waits_for_the_view_at_its_line, "test_a_function_of_the_profile_waits_for_the_view_at_its_line", 478);
+  run_test(test_the_graph_of_the_profile_zooms_in_and_out, "test_the_graph_of_the_profile_zooms_in_and_out", 495);
+  run_test(test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open, "test_the_place_of_the_sync_saves_and_the_menus_of_the_reader_open", 509);
+  run_test(test_the_memory_budget_saves_a_number_inside_its_bounds, "test_the_memory_budget_saves_a_number_inside_its_bounds", 520);
+  run_test(test_the_plugins_that_took_the_most_time_are_in_a_notice, "test_the_plugins_that_took_the_most_time_are_in_a_notice", 531);
+  run_test(test_the_servers_of_no_open_view_stop, "test_the_servers_of_no_open_view_stop", 540);
+  run_test(test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have, "test_a_part_with_its_own_commands_gets_the_names_that_the_table_does_not_have", 552);
 
   return UNITY_END();
 }

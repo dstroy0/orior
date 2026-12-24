@@ -3516,7 +3516,7 @@ static void memory_budget_checked(void)
     char folder[PATH_MAX_LEN];
     (void)EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
     char value_text[NAME_MAX_LEN];
-    cli_check(asked("memory-budget", "12") && (pool_budget_bytes() == POOL_BYTES),
+    cli_check(!asked("memory-budget", "12") && (pool_budget_bytes() == POOL_BYTES),
               "a budget under the least saves nothing, and the pool keeps its own size");
     cli_check(asked("memory-budget", "500"), "a budget inside the bounds runs");
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
