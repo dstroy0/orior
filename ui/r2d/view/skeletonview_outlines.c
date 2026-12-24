@@ -400,6 +400,8 @@ int skeletonview_row_skin_draw(const SkeletonviewCtx *args)
         x +=
             side + EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_GAP);
     }
+    x = EMBED_CALL(skeletonview_row_icon_draw, SkeletonviewCtx, .work = args->work, .shown = args->shown,
+                   .rect = args->rect, .at = args->at, .x = x);
     const int pads =
         2 * EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_PAD);
     const int skinned = row->skin[0] != '\0';

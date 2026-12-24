@@ -9,6 +9,7 @@
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/editor/document.h"
+#include "../../../includes/reddo/reddo2d/warning.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 int skeleton_editor_read(const SkeletonEditorRead *args)
@@ -146,6 +147,35 @@ static void tree_noted(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *fr
     }
 }
 
+// the warning of the row `from`, and the kind and the color of the icon of a constraint, into `row`
+static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *warnings, const Reddo2dTreeRow *from,
+                        R2dSkeletonTreeRow *row)
+{
+    const unsigned int place = from->place;
+    row->warned = 0u;
+    row->constraint = REDDO2D_NONE;
+    row->constraint_bone = REDDO2D_NONE;
+    if ((from->kind == REDDO2D_TREE_BONE) && (place < REDDO2D_BONES))
+    {
+        // one bit of a word, 0 or 1
+        row->warned = (unsigned int)((warnings->bones[place / 64u] >> (place % 64u)) & 1ULL);
+    }
+    else if ((from->kind == REDDO2D_TREE_ATTACHMENT) && (place < skeleton->count.attachments))
+    {
+        row->warned = (unsigned int)EMBED_CALL(reddo2d_warning.attached, Reddo2dWarningCfg, .skeleton_read = skeleton,
+                                               .warnings_read = warnings, .attachment = place);
+    }
+    else if ((from->kind == REDDO2D_TREE_CONSTRAINT) && (place < skeleton->count.constraints))
+    {
+        const Reddo2dConstraint *const constraint = &skeleton->constraints[place];
+        const int colored = (constraint->kind == REDDO2D_CONSTRAINT_PATH) && (constraint->links != 0u);
+        // one bit of a word, 0 or 1
+        row->warned = (unsigned int)((warnings->constraints >> (place % 64u)) & 1ULL);
+        row->constraint = constraint->kind;
+        row->constraint_bone = colored ? REDDO2D_SKELETON_INDEX(skeleton->links[constraint->first_link]) : REDDO2D_NONE;
+    }
+}
+
 // The rows of the tree of `skeleton` into a temporary cell at their count. The attachments of the active skin stand
 // under their placeholders, and its bones and constraints under it. Each row goes into the table of the editor with
 // the name that it shows, and the cell goes back
@@ -218,6 +248,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
             : "";
     // the rows under a skin follow its row, deeper than it
     int in_skin = 0;
+    Reddo2dWarnings warnings;
+    EMBED_CALL(reddo2d_warning.read, Reddo2dWarningCfg, .skeleton_read = skeleton, .warnings_out = &warnings);
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
         in_skin = (rows[at].kind == REDDO2D_TREE_SKIN) || (in_skin && (rows[at].depth > 1u));
@@ -278,6 +310,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         row->hidden = tree_name_hidden(row->name, hidden_skin);
         skeleton_editor_link_found(at);
         tree_noted(skeleton, &rows[at], in_skin, row);
+        tree_warned(skeleton, &warnings, &rows[at], row);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     skeleton_editor_folds_put(&folds, &hidden_folds);

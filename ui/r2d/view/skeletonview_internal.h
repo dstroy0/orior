@@ -764,6 +764,10 @@ unsigned int skeletonview_choose_row_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_choose_viewport_press(const SkeletonviewCtx *args);
 void skeletonview_choose_draw(const SkeletonviewCtx *args);
 
+// The icon of a constraint and the warning in the row `at` of the tree, whose place is `rect`, drawn from `x` on
+// (skeletonview_row_icon.c). The answer is the place after them
+int skeletonview_row_icon_draw(const SkeletonviewCtx *args);
+
 // The position handles of the selected path drawn (skeletonview_position.c). The next one takes a press in the viewport
 // that is on a handle, and gives WORK_PASSED for each other press
 void skeletonview_position_draw(const SkeletonviewCtx *args);

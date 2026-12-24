@@ -7010,6 +7010,64 @@ static void position_checked(Raster *raster, Work *work, const WindowFrame *fram
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The warnings of the tree, and the kind and the color of the icon of a constraint
+static void warnings_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                             const Palette *palette)
+{
+    static const char s_gauge[] = "skeleton gauge\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "bone root\n"
+                                  "bone root.arm length 4 skin true\n"
+                                  "bone root.arm.hand skin true\n"
+                                  "bone root.nub\n"
+                                  "slot root.rail attachment rail\n"
+                                  "skin default\n"
+                                  "attachment root.rail.rail path\n"
+                                  "vertices 4 -6 4 -6 4 -2 4 2 4 6 4 6\n"
+                                  "end\n"
+                                  "attachment root.rail.glove path\n"
+                                  "vertices 1 root.arm.hand 0 0 1 1 root.arm.hand 0 0 1 1 root.arm.hand 0 1 1\n"
+                                  "vertices 1 root.arm.hand 0 2 1 1 root.arm.hand 0 3 1 1 root.arm.hand 0 3 1\n"
+                                  "end\n"
+                                  "end\n"
+                                  "skin red bones root.arm\n"
+                                  "end\n"
+                                  "path follow bones root.nub target root.rail mixRotate 0 mixX 0\n"
+                                  "physics sway bone root.nub rotate 1\n";
+    file_written("skel/gauge.skeleton", s_gauge);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/gauge.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/gauge.skeleton", s_gauge, 1ULL);
+    (void)editor_stepped(key, "skel/gauge.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    drawn(raster, work, frame, glyphs, palette);
+    const R2dSkeletonEditorShown shown = shown_read();
+    const R2dSkeletonTreeRow *const hand = &shown.tree[tree_row_found(REDDO2D_TREE_BONE, "hand")];
+    const R2dSkeletonTreeRow *const arm = &shown.tree[tree_row_found(REDDO2D_TREE_BONE, "arm")];
+    const R2dSkeletonTreeRow *const glove = &shown.tree[tree_row_found(REDDO2D_TREE_ATTACHMENT, "glove")];
+    const R2dSkeletonTreeRow *const follow = &shown.tree[tree_row_found(REDDO2D_TREE_CONSTRAINT, "follow")];
+    const R2dSkeletonTreeRow *const sway = &shown.tree[tree_row_found(REDDO2D_TREE_CONSTRAINT, "sway")];
+    cli_check((hand->warned == 1u) && (arm->warned == 0u) && (glove->warned == 1u) && (sway->warned == 1u) &&
+                  (follow->warned == 0u),
+              "a bone, an attachment and a constraint show their warnings in the tree");
+    cli_check((follow->constraint == REDDO2D_CONSTRAINT_PATH) && (sway->constraint == REDDO2D_CONSTRAINT_PHYSICS) &&
+                  (arm->constraint == REDDO2D_NONE),
+              "a constraint has the icon of its kind");
+    cli_check((follow->constraint_bone == 3u) && (sway->constraint_bone == REDDO2D_NONE),
+              "the icon of a path constraint takes the color of its first bone");
+    (void)row_pressed(work, frame, glyphs, REDDO2D_TREE_CONSTRAINT, "sway");
+    cli_check(constraint_typed(work, frame, glyphs, "Rotation", "0") &&
+                  constraint_typed(work, frame, glyphs, "Y", "50"),
+              "the constraint moves its bone, and turns it no more");
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    cli_check(shown_read().tree[tree_row_found(REDDO2D_TREE_CONSTRAINT, "sway")].warned == 0u,
+              "an edit that mends the constraint takes its warning away");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -7134,6 +7192,7 @@ int program_main(int word_count, char **words)
     bone_shape_checked(&raster, &work, &frame, &glyphs, palette);
     notes_checked(&raster, &work, &frame, &glyphs, palette);
     position_checked(&raster, &work, &frame, &glyphs, palette);
+    warnings_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

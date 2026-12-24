@@ -668,6 +668,12 @@ typedef struct
     char skin[REDDO2D_CHAIN_BYTES];
     unsigned int note_count;
     unsigned int notes[R2D_SKELETON_NOTES];
+    // 1 where the row has a warning (warning.h)
+    unsigned int warned;
+    // The kind of a constraint, REDDO2D_NONE for a row of another kind. Then comes the bone that gives its icon the
+    // color, REDDO2D_NONE for none
+    unsigned int constraint;
+    unsigned int constraint_bone;
 } R2dSkeletonTreeRow;
 
 // The camera of the viewport: the pixels of one unit of the pose, 0 where the whole frame fits the viewport. Then the

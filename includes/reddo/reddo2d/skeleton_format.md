@@ -747,6 +747,20 @@ A bone that a constraint moves is hollow in the viewport, and each other bone wi
 the tree, a bone has a link for each constraint that moves it, and a target has a crosshair. A press on one of these
 annotations selects its constraint.
 
+Each constraint has the icon of its kind in the tree, and that of a path constraint has the color of its first bone. A
+warning stands beside the icon of a bone, an attachment or a constraint whose pose can be wrong:
+
+| Row | Warning |
+|---|---|
+| a bone | a skin has a bone over it, and does not have the bone |
+| an attachment | it has weights for a bone with a warning |
+| an attachment of a skin | it has weights for a bone of other skins alone |
+| a constraint | a skin has its target bone, and does not have the constraint |
+| a constraint | skins have each of its bones, and none of them has the constraint |
+| a path constraint with Chain Scale | its bones have different parents, and the first is not the parent of the others |
+| a physics constraint | each of X, Y, Rotation, Scale X and Shear X is 0 |
+| a physics constraint | Rotation, Scale X or Shear X is over 0, and the bone has no length |
+
 A selected path has a handle for each path constraint whose target it is. The handle is at the position of the
 constraint, in the color of its first bone. A drag of the handle changes the position. Past the ends of an open path the position
 goes on along the dashed lines. With Ctrl a press passes the handle, and takes a knot under it. In animate mode the new

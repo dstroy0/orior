@@ -81,6 +81,7 @@ static const float s_bone_particles[] = {5.0f, 4.0f,  1.0f, 8.5f,  2.8f,  1.0f, 
                                          7.5f, 7.2f,  1.0f, 11.2f, 6.2f,  1.0f, 5.2f, 10.6f, 1.0f,
                                          9.5f, 10.6f, 1.0f, 12.8f, 10.0f, 1.0f, 7.8f, 13.2f, 1.0f};
 const IconShape icons_shapes[] = {
+    {"alert", {"M8 2.4L14.4 13.4H1.6z", "M8 6.2V9.8M8 11.5V11.7", NULL}, NULL, 0u, 0},
     {"angle", {"M13.4 12.6H2.6L10.6 3.4", "M9 12.6a5 5 0 0 0-1.7-5.4", NULL}, NULL, 0u, 0},
     {"bell", {"M4.2 11.2V7.6a3.8 3.8 0 0 1 7.6 0v3.6l1.2 1.4H3z", "M6.6 13.9a1.5 1.5 0 0 0 2.8 0", NULL}, NULL, 0u, 0},
     {"bone_arrowLeftRight",
@@ -259,6 +260,7 @@ const IconShape icons_shapes[] = {
      NULL,
      0u,
      0},
+    {"path", {"M2.5 12.5C4.5 2.5 11.5 13.5 13.5 3.5", NULL, NULL}, NULL, 0u, 0},
     {"pause", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M4 3h3v10H4zM9 3h3v10H9z"},
     {"pencil", {"M11 2.8l2.2 2.2-7.8 7.8-3 .8 .8-3zM9.6 4.2l2.2 2.2", NULL, NULL}, NULL, 0u, 0},
     {"pipeline", {"M1.5 6h3.2v4H1.5zM6.4 6h3.2v4H6.4zM11.3 6h3.2v4h-3.2z", "M4.7 8h1.7M9.6 8h1.7", NULL}, NULL, 0u, 0},
@@ -304,6 +306,7 @@ const IconShape icons_shapes[] = {
      NULL,
      0u,
      0},
+    {"spring", {"M1.5 8H3.5L5 4 7.5 12 10 4 12 8H14.5", NULL, NULL}, NULL, 0u, 0},
     {"stage", {"M8 2.3 14 5.3 8 8.3 2 5.3z", "M2 8.1l6 3 6-3", "M2 10.9l6 3 6-3"}, NULL, 0u, 0},
     {"structure", {"M2.5 2.5h4v3h-4zM9.5 6.5h4v3h-4zM9.5 11h4v3h-4z", "M4.5 5.5v7h5M4.5 8h5", NULL}, NULL, 0u, 0},
     {"tag", {"M2.5 2.5h5l6 6-5 5-6-6z", NULL, NULL}, s_tag_dots, 1u, 0},
