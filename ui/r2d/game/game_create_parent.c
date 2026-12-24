@@ -124,3 +124,34 @@ void game_parent_built(const EachTextLengthCfg *args)
                                    .to_column = game_inspector_units(args->text + last->at, from - last->at),
                                    .ready = reads && (bytes != 0ULL)};
 }
+
+int game_parent_ranged(const Reddo2dGame *game, const unsigned char *tops, GameCreateParentEntry *entry)
+{
+    const unsigned int count = game->count.placements;
+    entry->first = REDDO2D_NONE;
+    long long x = 0LL;
+    long long y = 0LL;
+    int level = 1;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (tops[at] == 0u)
+        {
+            continue;
+        }
+        const Reddo2dPlacement *const placement = &game->placements[at];
+        entry->first = (entry->first == REDDO2D_NONE) ? at : entry->first;
+        entry->last = at;
+        entry->tops += 1u;
+        level = level && (placement->parent == game->placements[entry->first].parent);
+        // REDDO2D_INSTANCES places of 32 bits are far inside a long long
+        x += placement->x;
+        y += placement->y;
+    }
+    if (entry->tops == 0u)
+    {
+        return 0;
+    }
+    entry->x = x / (long long)entry->tops;
+    entry->y = y / (long long)entry->tops;
+    return level;
+}

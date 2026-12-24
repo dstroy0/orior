@@ -40,4 +40,9 @@ void game_parent_line_put(const GameCreateParentEntry *entry, VerbaLinea *out);
 // The lines built into the cell, inside the call that reads the text
 void game_parent_built(const EachTextLengthCfg *args);
 
+// The tops that `tops` marks, with the first of them, the last one, their count and the mean of their places, into
+// `entry`. `tops` holds a mark for each instance of `game`. 1, or 0 where there is none or where two of them have
+// different parents
+int game_parent_ranged(const Reddo2dGame *game, const unsigned char *tops, GameCreateParentEntry *entry);
+
 #endif

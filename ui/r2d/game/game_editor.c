@@ -2823,8 +2823,7 @@ static unsigned char s_parent_tops[REDDO2D_INSTANCES];
 // the place of each instance among the instances of the new text
 static unsigned int s_parent_places[REDDO2D_INSTANCES];
 
-// The tops marked, with the first of them, the last one and the mean of their places. 1, or 0 where there is none or
-// where two of them have different parents
+// The tops of the selection marked, then the range of them that game_parent_ranged gives
 static int parent_ranged(GameCreateParentEntry *entry)
 {
     const Reddo2dGame *const game = entry->args->game;
@@ -2834,32 +2833,7 @@ static int parent_ranged(GameCreateParentEntry *entry)
     }
     const unsigned int count = game->count.placements;
     r2d_game_picks.tops(&(R2dGamePicksCfg){.index = entry->args->index, .count = count, .tops_out = s_parent_tops});
-    entry->first = REDDO2D_NONE;
-    long long x = 0LL;
-    long long y = 0LL;
-    int level = 1;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        if (s_parent_tops[at] == 0u)
-        {
-            continue;
-        }
-        const Reddo2dPlacement *const placement = &game->placements[at];
-        entry->first = (entry->first == REDDO2D_NONE) ? at : entry->first;
-        entry->last = at;
-        entry->tops += 1u;
-        level = level && (placement->parent == game->placements[entry->first].parent);
-        // REDDO2D_INSTANCES places of 32 bits are far inside a long long
-        x += placement->x;
-        y += placement->y;
-    }
-    if (entry->tops == 0u)
-    {
-        return 0;
-    }
-    entry->x = x / (long long)entry->tops;
-    entry->y = y / (long long)entry->tops;
-    return level;
+    return game_parent_ranged(game, s_parent_tops, entry);
 }
 
 static int game_create_parent_offered(const GameCreateParentCfg *args)
