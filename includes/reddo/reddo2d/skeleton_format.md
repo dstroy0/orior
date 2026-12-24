@@ -748,7 +748,7 @@ pose. The list shows the order at the frame on show, and the Dopesheet has one r
 New Event in the Inspector puts an event after the last one while Events is the selection, and the new event becomes the
 selection. An event shows Integer, Float, String and Audio Path in the Inspector. An event with an audio path shows
 Volume and Balance too. In setup mode a field writes the statement of the event, and a value at its default has no key
-there (`skeleton_editor_event.c`).
+there (`skeleton_editor.c`).
 
 In animate mode the fields show the values of the key at the frame on show, or else those of the statement. A new value
 is a change that no key holds, and Audio Path takes none. The key button of the event, `K` and Auto Key key each value of
@@ -758,7 +758,7 @@ A playback shows the name of each event that it meets for 0.6 seconds, at the to
 of the event hides the name. The name hides too where the filters of the Dopesheet and of the Graph both leave out the
 events.
 
-A constraint shows its properties in the Inspector, in the words of Spine (`skeleton_editor_constraint.c`). A press on
+A constraint shows its properties in the Inspector, in the words of Spine (`skeleton_editor.c`). A press on
 the name of a bone or of the target selects it. A mix and each other share shows from 0 to 100, and the statement holds
 it from 0 to 1. An ik of two bones has Positive and Softness, and an ik of one bone has Compress.
 
@@ -773,7 +773,7 @@ each physics constraint. The wheel moves the rows where the Inspector has no roo
 for them.
 
 New IK Constraint, New Transform Constraint, New Path Constraint and New Physics Constraint stand in the Inspector for
-the selected bones in setup mode (`skeleton_editor_choose.c`). The next press on a bone, in the tree or in the viewport,
+the selected bones in setup mode (`skeleton_editor.c`). The next press on a bone, in the tree or in the viewport,
 is the target. A path constraint takes a `slot` or a path, and a physics constraint has no target. An ik takes one bone,
 or a bone and its child.
 
@@ -930,7 +930,7 @@ The row whose statement holds the cursor is lit. A press on a row puts the curso
 the viewport. The wheel scrolls the rows.
 
 A row with rows under it has an arrow, and a line goes down from the arrow through those rows. A press on the arrow
-closes or opens the row (`skeleton_editor_fold.c`). A press with Alt gives each row under it the same state, as in the
+closes or opens the row (`skeleton_editor.c`). A press with Alt gives each row under it the same state, as in the
 Hierarchy of Unity. A press on a bone in the viewport opens the rows over it, and the tree scrolls to its row. A row
 stays closed over an edit of the text while its name and the rows over it stay.
 

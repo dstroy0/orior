@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_constraint.c: the properties of a constraint in the Inspector, under its name, as Spine lays them out.
-// The editor gives the rows (skeleton_editor_constraint.c). A name selects its bone or its `slot`, and a check turns on
+// The editor gives the rows (skeleton_editor.c). A name selects its bone or its `slot`, and a check turns on
 // or off. A number opens its field, and a choice has a word for each of its modes. A row with a timeline has its key
 // button at the right end, and Global stands before it.
 //

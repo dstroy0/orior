@@ -4,7 +4,7 @@
 // onto another bone puts it under that bone at the release. The row of the new parent has a frame until then.
 //
 // While Set Parent is on for a bone, a press on a bone in the viewport takes it as the new parent. A press on no bone
-// does nothing (skeleton_editor_bone_parent.c)
+// does nothing (skeleton_editor.c)
 #include "skeletonview_internal.h"
 
 // how far the pointer goes from the press before a drag begins

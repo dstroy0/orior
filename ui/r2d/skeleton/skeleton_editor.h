@@ -12,30 +12,30 @@
 //
 // The main toolbar picks the tool, Rotate, Translate, Scale or Shear, and the axes, Local, Parent or World. A press on
 // a bone selects it. A drag of the bone moves it by the tool in the axes, and the statement of the bone takes its new
-// values. The writes of one drag undo as one step (skeleton_editor.c, skeleton_editor_drag.c).
+// values. The writes of one drag undo as one step (skeleton_editor.c).
 //
 // The tree shows the bones as a hierarchy, with their slots and attachments, then the skins, the constraints, the
 // events and the animations (reddo2d/tree.h). Each new sheet reads the text of the view again for the tree. A text
-// that does not read keeps the tree of the last text that did (skeleton_editor_tree.c).
+// that does not read keeps the tree of the last text that did (skeleton_editor.c).
 //
 // The mode is Setup or Animate, as Spine's switch names them. Animate mode shows the active animation at the frame on
 // show, with its bones. A pick of an animation in the tree makes it the active animation and goes to animate mode. The
 // controls of the playback move the frame on show, or play the animation forward or backward. A new sheet finds the
-// active animation again by its name (skeleton_editor_play.c).
+// active animation again by its name (skeleton_editor.c).
 //
 // A drag of a bone in animate mode gives the bone a change that no key holds. A change of the frame on show loses it.
 // A key button keys its tool on the lit bone, K keys each change, and Auto Key keys each change as the drag makes it.
-// Each key goes into the body of the active animation at the frame on show (skeleton_editor_pose.c).
+// Each key goes into the body of the active animation at the frame on show (skeleton_editor.c).
 //
 // The Dopesheet and the Graph are two tabs at the foot of animate mode, and one of them is on show. The Graph shows a
 // curve for each value of each timeline of the record whose statement or key holds the cursor. With no such record, it
 // shows the curves of each bone. A dot shows or hides curves, and the two tabs share one selection of keys. Frame and
 // Auto fit the plot, and the wheel zooms it. A right drag pans it, and Alt with a right drag zooms each axis apart
-// (skeleton_editor_graph.c, skeleton_editor_plot.c).
+// (skeleton_editor.c).
 //
 // A press on a key of the plot selects it, and a drag in empty room draws a box. A drag of the selected keys moves them
 // in time, and each of their curves on show by the rise of the pointer. A drag of a handle of a bezier gives its key a
-// bezier of its own (skeleton_editor_curve.c)
+// bezier of its own (skeleton_editor.c)
 #ifndef R2D_SKELETON_EDITOR_H
 #define R2D_SKELETON_EDITOR_H
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
@@ -367,7 +367,7 @@ typedef struct
 } R2dSkeletonConstraintRow;
 
 // The properties of the picked constraint. A selected region or mesh gives the rows of its sequence there
-// (skeleton_editor_sequence.c). There are 0 rows for each other selection
+// (skeleton_editor.c). There are 0 rows for each other selection
 typedef struct
 {
     unsigned int rows;
@@ -384,16 +384,16 @@ typedef struct
 #define R2D_SKELETON_FIELDS 3u
 #define R2D_SKELETON_FIELD_VALUES 3u
 #define R2D_SKELETON_VALUES 7u
-// the field of Length of a bone in the Inspector, after the fields of the tools (skeleton_editor_bone_keys.c)
+// the field of Length of a bone in the Inspector, after the fields of the tools (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_LENGTH (R2D_SKELETON_FIELD_VALUES + R2D_SKELETON_VALUES)
-// the field of the digits of a color, and the digits that it takes (skeleton_editor_bone_color.c)
+// the field of the digits of a color, and the digits that it takes (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_COLOR (R2D_SKELETON_FIELD_LENGTH + 1u)
 #define R2D_SKELETON_COLOR_DIGITS "0123456789abcdefABCDEF"
-// the field of the number of bones of Split (skeleton_editor_bone_split.c)
+// the field of the number of bones of Split (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_SPLIT (R2D_SKELETON_FIELD_COLOR + 1u)
-// the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor_event.c)
+// the fields of an event, in the order of R2D_SKELETON_EVENT_* (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_SPLIT + 1u)
-// the fields of the rows of a constraint (skeleton_editor_constraint.c)
+// the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
 #define R2D_SKELETON_FIELD_DIGITS 7u
 #define R2D_SKELETON_FIELD_BYTES 24u
@@ -640,7 +640,7 @@ typedef struct
 // A bone and a `slot` of the hierarchy have a visibility dot for the viewport, R2D_SKELETON_TREE_DOT_ON or
 // R2D_SKELETON_TREE_DOT_OFF. It is R2D_SKELETON_TREE_DOT_NONE for each other row.
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
-// where its arrow hides them (skeleton_editor_fold.c). `selected` is 1 for the row of a selected bone
+// where its arrow hides them (skeleton_editor.c). `selected` is 1 for the row of a selected bone
 // or attachment.
 //
 // Last in the record are the annotations of a bone or a `slot`, and their count. Each is the place of a constraint,
@@ -940,24 +940,24 @@ void r2d_skeleton_editor_moded(const R2dSkeletonEditorCfg *args);
 // not an animation of the sheet
 int r2d_skeleton_editor_animated(const R2dSkeletonEditorCfg *args);
 // The visibility dot of the skin of the row `at` of the tree used, as Spine sets the active skin. The skin becomes the
-// active skin, or no skin is active where it was. 1, or 0 where the row has no dot (skeleton_editor_skin.c)
+// active skin, or no skin is active where it was. 1, or 0 where the row has no dot (skeleton_editor.c)
 int r2d_skeleton_editor_skinned(const R2dSkeletonEditorCfg *args);
 // The row `at` of the tree picked by a press. The group Skins picked shows New Skin under the tree, and a `slot` picked
-// shows New Skin Placeholder. A skin picked shows Duplicate (skeleton_editor_skin.c)
+// shows New Skin Placeholder. A skin picked shows Duplicate (skeleton_editor.c)
 void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args);
 // New Skin of Spine on the view `key`: the block of a new skin goes into the text as one step of undo. The line of its
-// statement from 1, or 0 where the text takes no block (skeleton_editor_skin.c)
+// statement from 1, or 0 where the text takes no block (skeleton_editor.c)
 unsigned int r2d_skeleton_editor_skin_made(const R2dSkeletonEditorCfg *args);
 // New Skin Placeholder of Spine on the view `key`: a `placeholder` statement of the picked `slot` goes into the text as
 // one step of undo. The line of the statement from 1, or 0 where no press picked a `slot` or the text takes none
-// (skeleton_editor_skin.c)
+// (skeleton_editor.c)
 unsigned int r2d_skeleton_editor_placeholder_made(const R2dSkeletonEditorCfg *args);
 // A press on the skin icon of the row `at`. Each skin that names its bone or its constraint opens, and the rows of the
 // record under them are the selection, as in Spine. The answer is the line from 1 of the first of them, 0 for none
-// (skeleton_editor_link.c)
+// (skeleton_editor.c)
 unsigned int r2d_skeleton_editor_skin_row(const R2dSkeletonEditorCfg *args);
 // Add to Skin of Spine on the view `key`. With the mode off, the mode goes on and the picked bone or constraint goes
-// into the active skin. With the mode on, the mode goes off. 1 where the text changes (skeleton_editor_link.c)
+// into the active skin. With the mode on, the mode goes off. 1 where the text changes (skeleton_editor.c)
 int r2d_skeleton_editor_skin_added(const R2dSkeletonEditorCfg *args);
 // The picked bone or constraint into the active skin while the mode of Add to Skin is on. 1 where the text changes
 int r2d_skeleton_editor_skin_linked(const R2dSkeletonEditorCfg *args);
@@ -1037,7 +1037,7 @@ void r2d_skeleton_sheet_setting_turned(const R2dSkeletonEditorCfg *args);
 // the view setting `at` on where `on` is 1, and off where it is 0. Where it is so already, nothing changes
 void r2d_skeleton_sheet_setting_set(const R2dSkeletonEditorCfg *args);
 // A drag of the edge `at` of the kept boxes begun, 2 for each box and 1 for the right edge, with the press at the
-// frame `place`. 1, or 0 for a box of one frame or no selection (skeleton_editor_box.c)
+// frame `place`. 1, or 0 for a box of one frame or no selection (skeleton_editor.c)
 int r2d_skeleton_sheet_edged(const R2dSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args);
@@ -1236,10 +1236,10 @@ int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_key_shown(const R2dSkeletonEditorCfg *args);
 // The key button of the mesh, the path, the `boundingbox` or the clip of the row `at` of the tree used, as Spine keys a
 // deform. Its change that no key holds takes the key, else its vertices at the frame on show. Its `slot` must show it
-// there. 1 where the text changed (skeleton_editor_deform.c)
+// there. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_key_deformed(const R2dSkeletonEditorCfg *args);
 // The key button of the bone of the row `at` of the tree used. Each change of its transform that no key holds takes a
-// key. 1 where the text changed (skeleton_editor_pose.c)
+// key. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_key_boned(const R2dSkeletonEditorCfg *args);
 
 // the calls of the keys of the skeleton editor
@@ -1263,7 +1263,7 @@ EMBED_TABLE_STORAGE R2dSkeletonKeyNs r2d_skeleton_key EMBED_UNUSED = {
 };
 
 // Each option of Compensation that the bits `at` of REDDO2D_COMPENSATE_* name turned on or off
-// (skeleton_editor_compensate.c)
+// (skeleton_editor.c)
 void r2d_skeleton_compensate_turned(const R2dSkeletonEditorCfg *args);
 
 // the call of Compensation
@@ -1535,7 +1535,7 @@ EMBED_TABLE_STORAGE R2dSkeletonFieldNs r2d_skeleton_field EMBED_UNUSED = {
 };
 
 // A press on the number field `at` of the transform tools, at the height `y` in pixels. It opens the field, and a drag
-// can begin there (skeleton_editor_values.c)
+// can begin there (skeleton_editor.c)
 void r2d_skeleton_value_pressed(const R2dSkeletonEditorCfg *args);
 // 1 while a press holds a number field
 int r2d_skeleton_value_held(const R2dSkeletonEditorCfg *args);
@@ -1569,7 +1569,7 @@ EMBED_TABLE_STORAGE R2dSkeletonValueNs r2d_skeleton_value EMBED_UNUSED = {
 };
 
 // The pane of Duplicate opened for the picked skin of the view `key`, with the options that the skin has a use for. 1,
-// or 0 with no skin picked (skeleton_editor_duplicate.c)
+// or 0 with no skin picked (skeleton_editor.c)
 int r2d_skeleton_duplicate_opened(const R2dSkeletonEditorCfg *args);
 // The option `at` of the pane turned on or off, where the pane shows it
 void r2d_skeleton_duplicate_turned(const R2dSkeletonEditorCfg *args);
@@ -1596,7 +1596,7 @@ EMBED_TABLE_STORAGE R2dSkeletonDuplicateNs r2d_skeleton_duplicate EMBED_UNUSED =
 
 // The answer on the pane of the image resize for the view `key`: Yes for `at` 1, and No for 0. Yes scales the texture
 // coordinates of the mesh. Its statement takes the new size of the image with each answer, as one step of undo. The
-// line of the statement from 1, or 0 where the pane does not show (skeleton_editor_resize.c)
+// line of the statement from 1, or 0 where the pane does not show (skeleton_editor.c)
 unsigned int r2d_skeleton_resize_answered(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1609,9 +1609,9 @@ EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
 };
 
 // The viewport at the zoom `zoom`, with the place `x`, `y` of the frame at its middle. A zoom of 0 fits the whole frame
-// (skeleton_editor_camera.c)
+// (skeleton_editor.c)
 void r2d_skeleton_camera_placed(const R2dSkeletonEditorCfg *args);
-// the rulers of the viewport turned on or off (skeleton_editor_camera.c)
+// the rulers of the viewport turned on or off (skeleton_editor.c)
 void r2d_skeleton_camera_ruled(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1626,7 +1626,7 @@ EMBED_TABLE_STORAGE R2dSkeletonCameraNs r2d_skeleton_camera EMBED_UNUSED = {
 };
 
 // The viewport option `at` turned on or off: a kind times R2D_SKELETON_OPTION_COLUMNS, and then the column
-// (skeleton_editor_options.c)
+// (skeleton_editor.c)
 void r2d_skeleton_options_turned(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1639,15 +1639,15 @@ EMBED_TABLE_STORAGE R2dSkeletonOptionsNs r2d_skeleton_options EMBED_UNUSED = {
 };
 
 // The property `at` of each selected bone turned on or off, one of R2D_SKELETON_BONE_*, as the bone of the cursor
-// turns. 1 where the text changed (skeleton_editor_bone_keys.c)
+// turns. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_bone_keys_turned(const R2dSkeletonEditorCfg *args);
 
 // Inherit of each selected bone keyed at the frame on show, as one step of undo. 1 where the text changed
-// (skeleton_editor_bone_keys.c)
+// (skeleton_editor.c)
 int r2d_skeleton_bone_keys_keyed(const R2dSkeletonEditorCfg *args);
 
 // Separate of the tool `tool` turned on or off for each selected bone, as the bone of the cursor turns. Its keys in the
-// active animation change as one step of undo. 1 where the text changed (skeleton_editor_separate.c)
+// active animation change as one step of undo. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_bone_keys_separated(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1664,15 +1664,15 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneKeysNs r2d_skeleton_bone_keys EMBED_UNUSED = 
 };
 
 // The part `at` of the color of the picked `slot` keyed at the frame on show, R2D_SKELETON_SLOT_COLOR or _ALPHA. With
-// Separate off, one key holds both. 1 where the text changed (skeleton_editor_slot.c)
+// Separate off, one key holds both. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args);
 // Tint Black of the picked `slot` turned on or off, with its color keys in each animation, as one step of undo. 1 where
-// the text changed (skeleton_editor_slot.c)
+// the text changed (skeleton_editor.c)
 int r2d_skeleton_slot_tinted(const R2dSkeletonEditorCfg *args);
-// The blend `at` of REDDO2D_BLEND_* given to the picked `slot`. 1 where the text changed (skeleton_editor_slot.c)
+// The blend `at` of REDDO2D_BLEND_* given to the picked `slot`. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_slot_blended(const R2dSkeletonEditorCfg *args);
 // Separate of the color and the alpha of the picked `slot` turned on or off, for the active animation. 1 where the text
-// changed (skeleton_editor_separate.c)
+// changed (skeleton_editor.c)
 int r2d_skeleton_slot_separated(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1691,10 +1691,10 @@ EMBED_TABLE_STORAGE R2dSkeletonSlotNs r2d_skeleton_slot EMBED_UNUSED = {
 };
 
 // New Event of Spine in the text of the view `key`, as one step of undo. The new event becomes the pick. The answer is
-// the line of its statement from 1, or 0 where the text does not change (skeleton_editor_event.c)
+// the line of its statement from 1, or 0 where the text does not change (skeleton_editor.c)
 unsigned int r2d_skeleton_event_made(const R2dSkeletonEditorCfg *args);
 // The event of the row `at` of the tree keyed at the frame on show with its values on show. 1 where the text changed
-// (skeleton_editor_event.c)
+// (skeleton_editor.c)
 int r2d_skeleton_event_keyed(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1709,7 +1709,7 @@ EMBED_TABLE_STORAGE R2dSkeletonEventNs r2d_skeleton_event EMBED_UNUSED = {
 };
 
 // A press on the row `at` of the properties of the picked constraint: a check, the word `to` of a choice, Match, or
-// Link sliders. 1 where the text changed (skeleton_editor_constraint.c). The next three are in that file too
+// Link sliders. 1 where the text changed (skeleton_editor.c). The next three are in that file too
 int r2d_skeleton_constraint_pressed(const R2dSkeletonEditorCfg *args);
 // The bones or the target of the name in the row `at`. The bones become the selection. The answer is the line of the
 // first one from 1, 0 for none
@@ -1719,7 +1719,7 @@ int r2d_skeleton_constraint_keyed(const R2dSkeletonEditorCfg *args);
 // Global of the row `at` turned in the statement. 1 where the text changed
 int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
 // The constraint of the row `at` under Constraints put into the gap `to` of the list, 0 over its first row, in setup
-// mode. 1 where the text changed (skeleton_editor_constraint_order.c). The next one is Reset, in that file too
+// mode. 1 where the text changed (skeleton_editor.c). The next one is Reset, in that file too
 int r2d_skeleton_constraint_ordered(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_constraint_settled(const R2dSkeletonEditorCfg *args);
 // Copy of the settings of the picked constraint, 1 where there is one. With `on` 0 the copy goes, as another copy is
@@ -1731,10 +1731,10 @@ int r2d_skeleton_constraint_copied(const R2dSkeletonEditorCfg *args);
 #define R2D_SKELETON_PASTE_WRITTEN 2u
 unsigned int r2d_skeleton_constraint_pasted(const R2dSkeletonEditorCfg *args);
 // The row under Constraints of the annotation `to` of the row `at`, the count of the rows for none
-// (skeleton_editor_constraint_order.c)
+// (skeleton_editor.c)
 unsigned int r2d_skeleton_constraint_noted(const R2dSkeletonEditorCfg *args);
 // The constraint of the row `at` put into the selection of constraints, or out of it. The answer is the row of the
-// constraint that then shows its properties, the count of the rows for none (skeleton_editor_constraint_picks.c)
+// constraint that then shows its properties, the count of the rows for none (skeleton_editor.c)
 unsigned int r2d_skeleton_constraint_added(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1775,7 +1775,7 @@ EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED
 #define R2D_SKELETON_CHOOSE_CLEARED 5u
 // New of a constraint of the kind `at`, REDDO2D_CONSTRAINT_*, for the selected bones of the view `key`. The next press
 // is its target, and a second call ends the mode. A physics constraint goes into the text at once. The answer is the
-// line of its statement, 0 while the text does not change (skeleton_editor_choose.c). The next three are in that file
+// line of its statement, 0 while the text does not change (skeleton_editor.c). The next three are in that file
 unsigned int r2d_skeleton_choose_begun(const R2dSkeletonEditorCfg *args);
 // The pencil of the name in the row `at` of the properties turned on or off. With `on` 1 the name goes out of the
 // constraint at once. The answer is as for a new constraint
@@ -1802,7 +1802,7 @@ EMBED_TABLE_STORAGE R2dSkeletonChooseNs r2d_skeleton_choose EMBED_UNUSED = {
 
 // The `slot` of the row `at` under Draw Order put into the gap `to` of the list, 0 over its first row. Setup mode
 // writes the new order. Animate mode holds it as a change, or keys it with Auto Key. 1 where the text changed
-// (skeleton_editor_draw_order.c). The next three are in that file too
+// (skeleton_editor.c). The next three are in that file too
 int r2d_skeleton_draw_order_placed(const R2dSkeletonEditorCfg *args);
 // 1 where the selection has a `slot`: the picked `slot`, or that of the picked attachment
 int r2d_skeleton_draw_order_offered(const R2dSkeletonEditorCfg *args);
@@ -1826,7 +1826,7 @@ EMBED_TABLE_STORAGE R2dSkeletonDrawOrderNs r2d_skeleton_draw_order EMBED_UNUSED 
     .keyed = r2d_skeleton_draw_order_keyed,
 };
 
-// The pane `at` of R2D_SKELETON_BONE_PANE_* opened, or closed where it is open (skeleton_editor_bone_color.c). The next
+// The pane `at` of R2D_SKELETON_BONE_PANE_* opened, or closed where it is open (skeleton_editor.c). The next
 // calls are in that file too
 void r2d_skeleton_bone_color_opened(const R2dSkeletonEditorCfg *args);
 // The icon `name` given to each selected bone, empty for the shape of a bone. 1 where the text changed
@@ -1858,7 +1858,7 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneColorNs r2d_skeleton_bone_color EMBED_UNUSED 
     .made = r2d_skeleton_bone_color_made,
 };
 
-// The pane of Split of Spine opened for the selected bones, or closed (skeleton_editor_bone_split.c). The next calls
+// The pane of Split of Spine opened for the selected bones, or closed (skeleton_editor.c). The next calls
 // are in that file too
 void r2d_skeleton_split_opened(const R2dSkeletonEditorCfg *args);
 void r2d_skeleton_split_closed(const R2dSkeletonEditorCfg *args);
@@ -1891,7 +1891,7 @@ EMBED_TABLE_STORAGE R2dSkeletonSplitNs r2d_skeleton_split EMBED_UNUSED = {
 };
 
 // Pixels of Spine turned on or off. While it is on, a tool puts a region at whole and half pixels alone
-// (skeleton_editor_region.c)
+// (skeleton_editor.c)
 void r2d_skeleton_pixels_turned(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1905,7 +1905,7 @@ EMBED_TABLE_STORAGE R2dSkeletonPixelsNs r2d_skeleton_pixels EMBED_UNUSED = {
 
 // Copy of Spine for the selection of the view `key`. The selected vertices go first, else the bones and the
 // attachments, each with its values and its place in the world. 1, or 0 where the selection has none of them
-// (skeleton_editor_transforms.c). The next three are in that file too
+// (skeleton_editor.c). The next three are in that file too
 int r2d_skeleton_transform_copied(const R2dSkeletonEditorCfg *args);
 // The paste asked for. The pane of World and Local shows where the copy can go onto the selection. 1, or 0 where the
 // last copy was of keys
@@ -1935,7 +1935,7 @@ EMBED_TABLE_STORAGE R2dSkeletonTransformNs r2d_skeleton_transform EMBED_UNUSED =
 #define R2D_SKELETON_PARENTING_ATTACHMENT 1u
 #define R2D_SKELETON_PARENTING_BONE 2u
 // Set Parent of Spine turned on or off for the picked attachment, or for the selected bones in setup mode. It turns on
-// for an attachment only while a skin is active (skeleton_editor_parent.c)
+// for an attachment only while a skin is active (skeleton_editor.c)
 void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args);
 // The picked attachment of the view `key` moved into the active skin, for the skin placeholder of the row `at` of the
 // tree. The change goes into the text as one step of undo, and Set Parent ends. The line of the attachment from 1, or 0
@@ -1947,10 +1947,10 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args);
 unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args);
 // The selected bones of the view `key` moved under the bone of the row `at` of the tree, as one step of undo. Each
 // keeps its place in the world and stays the selection, and Set Parent ends. The line of a moved bone from 1, or 0
-// where no bone moves (skeleton_editor_bone_parent.c)
+// where no bone moves (skeleton_editor.c)
 unsigned int r2d_skeleton_parent_bone_put(const R2dSkeletonEditorCfg *args);
 // New Bone of Spine at the tip of the bone on show of the view `key`, as one step of undo. The new bone is the
-// selection. Its line from 1, or 0 where the text does not change (skeleton_editor_bone_parent.c)
+// selection. Its line from 1, or 0 where the text does not change (skeleton_editor.c)
 unsigned int r2d_skeleton_parent_grown(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -1972,13 +1972,13 @@ EMBED_TABLE_STORAGE R2dSkeletonParentNs r2d_skeleton_parent EMBED_UNUSED = {
 
 // Mesh of Spine for the picked attachment of the view `key`, in setup mode. A region of an image becomes a mesh, and a
 // mesh becomes a region, as one step of undo. The line of the attachment from 1, or 0 where the text does not change
-// (skeleton_editor_mesh.c)
+// (skeleton_editor.c)
 unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args);
 // Edit Mesh of Spine turned on or off for the picked mesh. It goes on with the Modify tool and no selected vertex
-// (skeleton_editor_mesh_edit.c)
+// (skeleton_editor.c)
 void r2d_skeleton_mesh_edited(const R2dSkeletonEditorCfg *args);
 // The word `at` of Edit Mesh pressed, from R2D_SKELETON_MESH_MODIFY on. A tool becomes the tool, and an option turns.
-// New begins a new hull, and closes it where it is on. 1 where the text changed (skeleton_editor_mesh_tools.c)
+// New begins a new hull, and closes it where it is on. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_mesh_picked(const R2dSkeletonEditorCfg *args);
 // the next tool of Edit Mesh, as the right press of Spine gives it. New ends
 void r2d_skeleton_mesh_switched(const R2dSkeletonEditorCfg *args);
@@ -1991,21 +1991,21 @@ int r2d_skeleton_mesh_deleted(const R2dSkeletonEditorCfg *args);
 // keys. 1 where the text changed
 int r2d_skeleton_mesh_reset(const R2dSkeletonEditorCfg *args);
 // Freeze of the properties of a mesh: its rotation goes to 0 and its scale to 1, and its vertices stay. 1 where the
-// text changed (skeleton_editor_mesh_shape.c)
+// text changed (skeleton_editor.c)
 int r2d_skeleton_mesh_frozen(const R2dSkeletonEditorCfg *args);
-// Wireframe of the picked mesh turned. 1 where the text changed (skeleton_editor_mesh_shape.c)
+// Wireframe of the picked mesh turned. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_mesh_wired(const R2dSkeletonEditorCfg *args);
 // `New Linked Mesh` of Spine for the picked mesh or linked mesh of the view `key`, as one step of undo. The linked mesh
 // is the selection. The line of its statement from 1, or 0 where the text does not change
-// (skeleton_editor_attachment.c)
+// (skeleton_editor.c)
 unsigned int r2d_skeleton_mesh_linked(const R2dSkeletonEditorCfg *args);
-// Inherit timelines of the picked linked mesh turned. 1 where the text changed (skeleton_editor_mesh_shape.c)
+// Inherit timelines of the picked linked mesh turned. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_mesh_inherited(const R2dSkeletonEditorCfg *args);
 // A press on the part `at` of the settings of Trace: a setting, or R2D_SKELETON_TRACE_REFRESH. A press on a setting
-// begins its drag at the share `place`, from 0 to 1. 1 where the text changed (skeleton_editor_mesh_trace.c)
+// begins its drag at the share `place`, from 0 to 1. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_mesh_traced(const R2dSkeletonEditorCfg *args);
 // The setting of the drag moved to the share `place`, and the hull made again. 1 where the text changed
-// (skeleton_editor_mesh_trace.c)
+// (skeleton_editor.c)
 int r2d_skeleton_mesh_valued(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -2042,7 +2042,7 @@ EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .inherited = r2d_skeleton_mesh_inherited,
 };
 
-// The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). An attachment that its
+// The bone of the statement at the line `line`, from 1, selected (skeleton_editor.c). An attachment that its
 // `slot` shows goes the same way. Where `adds` is 1, as Ctrl gives, it goes into the selection or out of it.
 // Else one outside the selection becomes the whole selection, and a selected one keeps the selection.
 //
@@ -2079,7 +2079,7 @@ EMBED_TABLE_STORAGE R2dSkeletonBonesNs r2d_skeleton_bones EMBED_UNUSED = {
 
 // The row of the tree of the group `at` from 0, or of the selection a step back or forward for the two numbers above.
 // The view then selects that row, and `put` gives it its bones and its vertices. REDDO2D_NONE where there is none
-// (skeleton_editor_selects.c). The next two are in that file too
+// (skeleton_editor.c). The next two are in that file too
 unsigned int r2d_skeleton_select_found(const R2dSkeletonEditorCfg *args);
 // the selected bones and vertices of the selection that `found` gave last
 void r2d_skeleton_select_put(const R2dSkeletonEditorCfg *args);
@@ -2109,21 +2109,21 @@ EMBED_TABLE_STORAGE R2dSkeletonSelectNs r2d_skeleton_select EMBED_UNUSED = {
 // the vertices of the selection count, and else those of each outline. The press selects the attachment and the
 // vertex, and with `adds` the vertex goes into the selection or out of it. A press without `adds`
 // begins a drag of the selected vertices. The answer is the line of the statement of the attachment from 1, or 0 for
-// no vertex (skeleton_editor_vertices.c)
+// no vertex (skeleton_editor.c)
 unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *args);
 // A double press with Ctrl at `x`, `y` on a vertex of the selection in animate mode, inside `grip` of it. Each deformed
 // vertex becomes the selection where that vertex has a mark, else each vertex with none, as in Spine. 1, or 0 for no
-// vertex there (skeleton_editor_vertices.c)
+// vertex there (skeleton_editor.c)
 int r2d_skeleton_vertices_alike(const R2dSkeletonEditorCfg *args);
 // A drag of the tool of the toolbar on the selected attachment begun, from the press at `x`, `y` in empty space.
 // Rotate, Translate and Scale change the selected vertices, or each vertex where the selection has none. A release with
 // no move deselects the vertices. 1, or 0 with no attachment as the selection or a tool that takes none
-// (skeleton_editor_vertices.c)
+// (skeleton_editor.c)
 int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args);
 // A press at `x`, `y` inside the image of a region or of a mesh that is not the selection. The one in front becomes the
 // selection, and a drag of the tool of the toolbar begins on it. The answer is the line of its statement from 1. It is
 // 0 for no such image, in the edit of a path or a mesh, or with Shear or the Pose tool. With `adds` at 1, or for an
-// image among several selected things, the answer is the line alone (skeleton_editor_vertices.c)
+// image among several selected things, the answer is the line alone (skeleton_editor.c)
 unsigned long long r2d_skeleton_vertices_imaged(const R2dSkeletonEditorCfg *args);
 // The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox`, a clip, a mesh or a region that its
 // `slot` shows becomes the selection, and a row of another kind ends the selection
@@ -2131,15 +2131,15 @@ void r2d_skeleton_vertices_shaped(const R2dSkeletonEditorCfg *args);
 // The key `at` of R2D_SKELETON_SHAPE_* of the selected path turned in its statement. 1 where the text changed
 int r2d_skeleton_vertices_keyed(const R2dSkeletonEditorCfg *args);
 // The selected vertices of the selected mesh deselected, and the mesh stays the selection. 1, or 0 where the selection
-// is no mesh or has no vertex (skeleton_editor_mesh_shape.c)
+// is no mesh or has no vertex (skeleton_editor.c)
 int r2d_skeleton_vertices_emptied(const R2dSkeletonEditorCfg *args);
 
 // A press on the paperclip icon of the row `at` of the tree, in the view `key`. The `slot` then shows the attachment,
 // or none where it showed that attachment. In animate mode the change waits for a key, or Auto Key keys it. 1 where the
-// text changed (skeleton_editor_visible.c)
+// text changed (skeleton_editor.c)
 int r2d_skeleton_visible_turned(const R2dSkeletonEditorCfg *args);
 // A press on the key button of the `slot` of the row `at`. The attachment that the `slot` shows takes a key at the
-// frame on show. 1 where the text changed (skeleton_editor_visible.c)
+// frame on show. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_visible_keyed(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -2175,9 +2175,9 @@ EMBED_TABLE_STORAGE R2dSkeletonVerticesNs r2d_skeleton_vertices EMBED_UNUSED = {
 };
 
 // A press at `x`, `y` on the crosshair of the origin of Rotate and Scale, inside `grip` of it. A drag then moves the
-// origin. 1, or 0 where the press is not on it (skeleton_editor_origin.c)
+// origin. 1, or 0 where the press is not on it (skeleton_editor.c)
 int r2d_skeleton_origin_pressed(const R2dSkeletonEditorCfg *args);
-// The pointer moved to `x`, `y` with no press, and `at` is 1 where it is on the viewport (skeleton_editor_origin.c)
+// The pointer moved to `x`, `y` with no press, and `at` is 1 where it is on the viewport (skeleton_editor.c)
 void r2d_skeleton_origin_pointed(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -2195,9 +2195,9 @@ EMBED_TABLE_STORAGE R2dSkeletonOriginNs r2d_skeleton_origin EMBED_UNUSED = {
 #define R2D_SKELETON_HANDLE_NUMBERS 6u
 
 // A press on the handle `at`, 1 for X and 2 for Y. The tool that begins next follows the line of the handle until the
-// release. 1, or 0 where no handles show (skeleton_editor_handles.c)
+// release. 1, or 0 where no handles show (skeleton_editor.c)
 int r2d_skeleton_handle_pressed(const R2dSkeletonEditorCfg *args);
-// the pointer moved onto the handle `at` with no press, or off the handles for 0 (skeleton_editor_handles.c)
+// the pointer moved onto the handle `at` with no press, or off the handles for 0 (skeleton_editor.c)
 void r2d_skeleton_handle_pointed(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -2221,7 +2221,7 @@ EMBED_TABLE_STORAGE R2dSkeletonHandleNs r2d_skeleton_handle EMBED_UNUSED = {
 // new bone, which takes the name of the first.
 //
 // The answer is the line from 1 of the selection.
-// It is 0 in animate mode, or where the selection is no bone (skeleton_editor_bone.c). The next two are in that file
+// It is 0 in animate mode, or where the selection is no bone (skeleton_editor.c). The next two are in that file
 // too
 unsigned long long r2d_skeleton_bone_created(const R2dSkeletonEditorCfg *args);
 // A press at `x`, `y` on the tip of a selected bone, inside `grip` of it, in setup mode with Rotate, Translate or
@@ -2244,7 +2244,7 @@ EMBED_TABLE_STORAGE R2dSkeletonBoneNs r2d_skeleton_bone EMBED_UNUSED = {
 };
 
 // A press at `x`, `y` on a position handle of the selected path, inside `grip` of it. The drag then moves the position
-// of its constraint along the path. 1, or 0 where the press is on none (skeleton_editor_position.c)
+// of its constraint along the path. 1, or 0 where the press is on none (skeleton_editor.c)
 int r2d_skeleton_position_pressed(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -2271,7 +2271,7 @@ EMBED_TABLE_STORAGE R2dSkeletonPositionNs r2d_skeleton_position EMBED_UNUSED = {
 #define R2D_SKELETON_PATH_REFUSED 3u
 
 // Edit Path of Spine turned on or off. It goes on only in setup mode, with a path as the selection, and with the
-// Create tool (skeleton_editor_paths.c)
+// Create tool (skeleton_editor.c)
 void r2d_skeleton_paths_turned(const R2dSkeletonEditorCfg *args);
 // The tool `at` of R2D_SKELETON_PATH_* picked in the view `key`. New deletes each vertex of the path, and its first
 // knot stays in the editor until the second
@@ -2290,7 +2290,7 @@ unsigned int r2d_skeleton_paths_pressed(const R2dSkeletonEditorCfg *args);
 // `New Bounding Box`, `New Clipping`, `New Path` or `New Point` of Spine for the picked bone or `slot` of the view
 // `key`, as one step of undo. `at` is the type of the attachment, a REDDO2D_ATTACHMENT_* value. A new outline is the
 // selection, and its edit turns on with the New tool. The line of its statement from 1, or 0 where the text does not
-// change (skeleton_editor_attachment.c)
+// change (skeleton_editor.c)
 unsigned int r2d_skeleton_paths_made(const R2dSkeletonEditorCfg *args);
 
 typedef struct
@@ -2311,7 +2311,7 @@ EMBED_TABLE_STORAGE R2dSkeletonPathsNs r2d_skeleton_paths EMBED_UNUSED = {
 };
 
 // The floating Preview opened or closed. A close ends its pose bake, and the tracks keep their animations
-// (skeleton_editor_preview.c)
+// (skeleton_editor.c)
 void r2d_skeleton_preview_turned(const R2dSkeletonEditorCfg *args);
 // A drag of the title of the Preview begun, with the press at `x`, `y` in the pane. A closed pane begins no drag
 void r2d_skeleton_preview_held(const R2dSkeletonEditorCfg *args);
@@ -2377,9 +2377,9 @@ EMBED_TABLE_STORAGE R2dSkeletonFoldNs r2d_skeleton_fold EMBED_UNUSED = {
 };
 
 // A press on the visibility dot of the row `at` of the tree, a bone or a `slot`. The dot takes the other of its two
-// states, and with `every` each dot under it takes the same state (skeleton_editor_hide.c)
+// states, and with `every` each dot under it takes the same state (skeleton_editor.c)
 void r2d_skeleton_hide_turned(const R2dSkeletonEditorCfg *args);
-// each bone and each `slot` on show in the viewport again (skeleton_editor_hide.c)
+// each bone and each `slot` on show in the viewport again (skeleton_editor.c)
 void r2d_skeleton_hide_none(const R2dSkeletonEditorCfg *args);
 
 typedef struct

@@ -4220,3 +4220,14 @@ number	source
 0x107e	utils/test/ui/cli/src/command_line/test_view_commands/unity_runner.c
 0x107f	utils/test/ui/cli/src/command_line/test_view_layout/test_view_layout.c
 0x1080	utils/test/ui/cli/src/command_line/test_view_layout/unity_runner.c
+0x1081	includes/reddo/reddo2d/edit_weights.c
+0x1082	includes/reddo/reddo2d/edit_weights.h
+0x1083	includes/reddo/reddo2d/edit_weights_auto.c
+0x1084	includes/reddo/reddo2d/edit_weights_internal.h
+0x1085	utils/test/src/includes/reddo/reddo2d/edit_weights_test.c
+0x1086	utils/test/ui/cli/src/code/test_line_history/test_line_history.c
+0x1087	utils/test/ui/cli/src/code/test_line_history/unity_runner.c
+0x1088	utils/test/ui/cli/src/command_line/test_view_opens/test_view_opens.c
+0x1089	utils/test/ui/cli/src/command_line/test_view_opens/unity_runner.c
+0x108a	utils/test/ui/cli/src/command_line/test_view_switches/test_view_switches.c
+0x108b	utils/test/ui/cli/src/command_line/test_view_switches/unity_runner.c

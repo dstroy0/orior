@@ -13,7 +13,7 @@
 // Ctrl, it begins a box. The middle button always begins one.
 // A press on the end of a handle of Translate, Scale or Shear begins a drag along that axis (skeletonview_handles.c).
 //
-// With Create, each press makes a bone under the selected bone (skeleton_editor_bone.c). With no bone selected, a press
+// With Create, each press makes a bone under the selected bone (skeleton_editor.c). With no bone selected, a press
 // selects one. With Rotate, Translate or Scale, a press on the tip of a selected bone takes its length first.
 //
 // The press picks the row of the bone in the tree too, and so Add to Skin shows while a skin is active. While the mode

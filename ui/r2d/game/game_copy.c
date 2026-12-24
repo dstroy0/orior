@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_copy.c: Cut, Copy, Paste, Duplicate and Delete of an instance (game_copy.h). The clipboard is a static block, as
-// that of the keys is (ui/r2d/skeleton/skeleton_editor_clipboard.c). A duplicate takes a block on the temporary tier,
+// that of the keys is (ui/r2d/skeleton/skeleton_editor.c). A duplicate takes a block on the temporary tier,
 // and the clipboard stays.
 //
 // A paste goes in as one replace after the last instance, as a new instance does (game_create.c). A parent with no name

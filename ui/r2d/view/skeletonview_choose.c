@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_choose.c: the words of a new constraint in the Inspector, and the presses of the choose mode
-// (skeleton_editor_choose.c). The words stand under the other words of the selected bones in setup mode. The word of
+// (skeleton_editor.c). The words stand under the other words of the selected bones in setup mode. The word of
 // the kind that waits for its target is lit. A kind that does not take the selected bones stands in the third text
 // color
 #include "skeletonview_internal.h"

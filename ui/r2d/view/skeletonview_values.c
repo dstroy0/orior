@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_values.c: the number fields of the transform tools, in the second row of the toolbar. Each field stands
-// under the word of its tool. They show while a bone is the selection (skeleton_editor_values.c).
+// under the word of its tool. They show while a bone is the selection (skeleton_editor.c).
 //
 // A press opens a field, and a drag up or down from it changes its number. The wheel over a field changes it too. A
 // toolbar with no room for the fields at their least width shows none

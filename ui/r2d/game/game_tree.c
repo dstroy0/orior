@@ -4,7 +4,7 @@
 // of the game give before the fill. The cell is on the persistent tier, as the frame of the editor is.
 // It stays from one read of the game to the next.
 //
-// The arrows copy those of the tree of a skeleton (ui/r2d/skeleton/skeleton_editor_fold.c). The identity of a row is a
+// The arrows copy those of the tree of a skeleton (ui/r2d/skeleton/skeleton_editor.c). The identity of a row is a
 // digest of its kind, its name and the identity of the row over it. That of an instance leaves out the row over it, and
 // thus its states stay with a new parent. The name of an instance is the name of no other one. An instance with no name
 // has its turn among such instances of its object in its identity, as they show one name.
